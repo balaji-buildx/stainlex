@@ -1,5 +1,6 @@
 import { ClientCoreTestSlot } from '../enums/client-core-test-slot.enum.js';
 import type { IClientCoreTestTemplate } from '../interfaces/i-client-core-test-template.js';
+import { isQueryStringLibraryShipped } from './query-string-library.constant.js';
 
 /**
  * The client-core test templates every SDK ships under `tests/`, in path order so the output never
@@ -39,5 +40,15 @@ export const clientCoreTestTemplates: readonly IClientCoreTestTemplate[] = [
     path: 'retries.test.ts',
     slots: [ClientCoreTestSlot.testClientImport, ClientCoreTestSlot.testClientOptions],
   },
-  { path: 'stringifyQuery.test.ts', slots: [] },
+  {
+    path: 'stringifyQuery.test.ts',
+    slots: [],
+    isWrittenFor: (model) => !isQueryStringLibraryShipped(model),
+  },
+  {
+    path: 'stringifyQuery.test.ts',
+    sourcePath: 'stringifyQuery-qs.test.ts',
+    slots: [],
+    isWrittenFor: isQueryStringLibraryShipped,
+  },
 ];

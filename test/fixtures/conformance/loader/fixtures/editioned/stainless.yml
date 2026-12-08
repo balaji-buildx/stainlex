@@ -1,0 +1,5 @@
+organization:
+  name: loader
+targets:
+  typescript: { package_name: loader }
+  go: { package_name: loader, edition: go.2025-10-08 }

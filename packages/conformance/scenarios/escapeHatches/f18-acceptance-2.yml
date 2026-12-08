@@ -1,4 +1,4 @@
-fixture: client-core
+fixture: client-core-static
 description: 'F18 acceptance 2: an undocumented post /undocumented through the client verb helper is authenticated and retried like a generated method.'
 client: { env: { ACME_API_KEY: k_env } }
 routes:

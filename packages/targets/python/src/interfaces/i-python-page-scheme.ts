@@ -1,0 +1,36 @@
+import type { ParameterLocation, PaginationKind } from '@stainlex/sdk-model';
+
+import type { IPythonField } from './i-python-field.js';
+import type { IPythonPageCursor } from './i-python-page-cursor.js';
+
+/**
+ * A pagination scheme checked against what the observed SDKs show, and read into the names and
+ * fields `PaginationFileService` writes a page class from.
+ */
+export interface IPythonPageScheme {
+  /** The class name without its `Sync` or `Async` prefix, such as `CursorPage`. */
+  className: string;
+  /** The page kind: `cursor`, `cursor_id`, `page_number` or `fake_page`, the four with an observed page. */
+  kind: PaginationKind;
+  /** The Python name of the field holding the items. */
+  itemsName: string;
+  /**
+   * How many of {@link fields} the items field follows, so the class keeps the config order (observed
+   * in H alone: A's and L's configs are not pinned).
+   */
+  itemsPosition: number;
+  /** The page's other fields, in config order. */
+  fields: readonly IPythonField[];
+  /** The `has_next_page` field, or `null` when the scheme has none. */
+  hasNextPage: IPythonField | null;
+  /** The total page count field a `page_number` page stops at, or `null` for another kind. */
+  totalPageCountField: IPythonField | null;
+  /** The cursor the next page is requested with, or `null` for a page that never has one. */
+  next: IPythonPageCursor | null;
+  /** The cursor the previous page is requested with, or `null` when the scheme only pages forward. */
+  previous: IPythonPageCursor | null;
+  /** The item's field a `cursor_id` scheme reads its cursors from, or `null` for another kind. */
+  itemCursorField: IPythonField | null;
+  /** Where the next-page parameters are sent: the query, or the JSON body. */
+  paramLocation: ParameterLocation;
+}

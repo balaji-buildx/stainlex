@@ -1,34 +1,37 @@
-import type { IOpenApiSchema } from '@stainlex/openapi';
-
 import {
   fieldRequestEncodings,
+  readRequestBodyEncoding,
   toRequestEncoding,
   toResponseKind,
 } from '../constants/media-type-encoding.constant.js';
+import { configAttributeDefaults } from '../constants/method-config-defaults.constant.js';
+import { readOperationText } from '../constants/operation-text.constant.js';
+import { toRootNestedName } from '../constants/root-nested-name.constant.js';
 import { isParamsField } from '../constants/parameter-presence.constant.js';
-import { isWholeBodySpread } from '../constants/whole-body-placement.constant.js';
+import { isSchemaMaybeString } from '../constants/schema-shape.constant.js';
+import {
+  findEmptyWholeBody,
+  isWholeBodySpread,
+} from '../constants/whole-body-placement.constant.js';
 import { ParameterLocation } from '../enums/parameter-location.enum.js';
 import { PrimitiveKind } from '../enums/primitive-kind.enum.js';
 import { RequestEncoding } from '../enums/request-encoding.enum.js';
 import { TypeReferenceKind } from '../enums/type-reference-kind.enum.js';
 import { UnmodelledShapeKind } from '../enums/unmodelled-shape-kind.enum.js';
+import type { IDeprecationModel } from '../interfaces/i-deprecation-model.js';
 import type { IEndpoint } from '../interfaces/i-endpoint.js';
 import type { IMethodBindingSource } from '../interfaces/i-method-binding-source.js';
 import type { IMethodMappingParts } from '../interfaces/i-method-mapping-parts.js';
+import type { IMethodEncodings } from '../interfaces/i-method-encodings.js';
 import type { IMethodModel } from '../interfaces/i-method-model.js';
 import type { IMethodStreamingModel } from '../interfaces/i-method-streaming-model.js';
 import type { IMethodParameters } from '../interfaces/i-method-parameters.js';
+import type { INestedNamingRoot } from '../interfaces/i-nested-naming-root.js';
 import type { IParameterModel } from '../interfaces/i-parameter-model.js';
 import type { IRequestDefaultsModel } from '../interfaces/i-request-defaults-model.js';
 import type { ISdkModelBuildContext } from '../interfaces/i-sdk-model-build-context.js';
 import type { TypeReference } from '../interfaces/i-type-reference.js';
 import type { IUnmodelledShape } from '../interfaces/i-unmodelled-shape.js';
-
-/** What a freshly bound method has before its config's attributes are read over it (F6, F34, F35). */
-const configAttributeDefaults: Pick<
-  IMethodModel,
-  'isDocumented' | 'skipTestReason' | 'docsResponseProperty'
-> = { isDocumented: true, skipTestReason: null, docsResponseProperty: null };
 
 /**
  * Binds one SDK method to the spec endpoint it calls (F6): everything about a method that comes
@@ -75,37 +78,37 @@ export class MethodBindingService {
   ): IMethodModel | null {
     const { methodParameterService, methodTypeNamingService, responseEnvelopeService } =
       this.methodParts;
-    const { methodTokens } = source;
     this.methodParts.endpointShapeReportService.reportSpecShapes(endpoint, context);
     const encodings = this.readEncodings(source, endpoint);
     if (!this.checkBodies(source, endpoint, encodings.requestEncoding, context)) {
       return null;
     }
     const methodParameters = methodParameterService.buildParameters(source, endpoint, context);
-    const { bodyParameterName, composedModels } = methodParameters;
-    const { responseType, responseEnvelopeProperty, isResponseEnvelopePropertyRequired } =
-      responseEnvelopeService.buildResponseType(source, endpoint, context);
-    const paramsTypeName = this.claimParamsTypeName(source, endpoint, methodParameters, context);
+    const envelope = responseEnvelopeService.buildResponseType(source, endpoint, context);
+    const { responseType, responseEnvelopeProperty, isResponseEnvelopePropertyRequired } = envelope;
+    const paramsRoot = this.claimParamsRoot(source, endpoint, methodParameters, context);
     const responseTypeName = this.nameResponseType(responseType, source, context);
-    const parameters = this.nameParameters(source, methodParameters, paramsTypeName, context);
-    const streaming = this.buildStreaming(source, endpoint, paramsTypeName, context);
+    const parameters = this.nameParameters(source, methodParameters, paramsRoot, context);
+    const streaming = this.buildStreaming(source, endpoint, paramsRoot.name, context);
     return {
-      name: methodTokens.at(-1) ?? '',
+      name: source.methodTokens.at(-1) ?? '',
       specPointer: endpoint.specPointer,
+      configKeyPath: null,
       aliasOf: null,
       httpMethod: endpoint.httpMethod,
       path: endpoint.path,
       parameters,
-      paramsTypeName,
-      paramsComposedModels: composedModels,
+      paramsTypeName: paramsRoot.name,
+      paramsComposedModels: methodParameters.composedModels,
+      bodyModelName: methodParameters.bodyModelName,
       paramsObjectConstraints: methodParameters.objectConstraints,
-      bodyParameterName,
-      isBodySpread: isWholeBodySpread(parameters, bodyParameterName, streaming),
+      bodyParameterName: methodParameters.bodyParameterName,
+      isBodySpread: isWholeBodySpread(parameters, methodParameters.bodyParameterName, streaming),
       requestMediaType: endpoint.requestBody?.mediaType ?? null,
       ...encodings,
       responseType: methodTypeNamingService.nameNestedResponse(
         responseType,
-        responseTypeName,
+        { name: responseTypeName, isComponentRoot: envelope.isResponseSchemaComponent },
         source,
         context,
       ),
@@ -114,18 +117,51 @@ export class MethodBindingService {
       responseTypeName,
       responseMediaType: endpoint.successResponse?.mediaType ?? null,
       streaming,
+      unconfiguredEventStream: this.buildEventStream(source, endpoint, context),
       unmodelledShapes: this.listUnmodelledShapes(endpoint, methodParameters, context),
       excludedTargets: [],
-      deprecation: this.methodParts.schemaExtensionService.readDeprecation(
-        endpoint.operation,
-        endpoint.specPointer,
-        context,
-      ),
+      deprecation: this.readDeprecation(endpoint, context),
+      ...readOperationText(endpoint.operation),
       pagination: null,
       requestDefaults: this.buildRequestDefaults(source, context),
       ...configAttributeDefaults,
       ...this.methodParts.carriedExtensionService.readOperationExtensions(endpoint, context),
     };
+  }
+
+  /**
+   * Models a stream the method has no block for (`StreamingModelService.buildUnconfiguredEventStream`),
+   * then claims its event type's name when the event is a plain `string`: the inferred response
+   * name, `<Resource><Method>Response`, as H declares `InstanceLogsResponse = string` for the
+   * events of `instances.logs` and lists it in `api.md` (hypeman-ts
+   * `src/resources/instances/instances.ts:132,790`, `api.md:48@22f83f9d`). An event that is a
+   * declared model keeps its name, as H streams `BuildEvent` (`src/resources/builds.ts:54`).
+   *
+   * @param source - the method.
+   * @param endpoint - its endpoint, whose success response holds the event schema.
+   * @param context - the build context, whose claimed type names the event's name joins.
+   * @returns the stream, or `null` when the method has none of this kind.
+   */
+  private buildEventStream(
+    source: IMethodBindingSource,
+    endpoint: IEndpoint,
+    context: ISdkModelBuildContext,
+  ): IMethodStreamingModel | null {
+    const { streamingModelService, methodTypeNamingService: naming } = this.methodParts;
+    const stream = streamingModelService.buildUnconfiguredEventStream(source, endpoint, context);
+    if (stream === null || stream.eventType.kind === TypeReferenceKind.model) {
+      return stream;
+    }
+    return { ...stream, eventTypeName: naming.claimResponseTypeName(source, context) };
+  }
+
+  /** Reads the operation's deprecation (`SchemaExtensionService.readDeprecation`). */
+  private readDeprecation(
+    endpoint: IEndpoint,
+    context: ISdkModelBuildContext,
+  ): IDeprecationModel | null {
+    const { operation, specPointer } = endpoint;
+    return this.methodParts.schemaExtensionService.readDeprecation(operation, specPointer, context);
   }
 
   /**
@@ -165,6 +201,7 @@ export class MethodBindingService {
     const eventTypeName = isEventNamed
       ? methodTypeNamingService.claimStreamEventTypeName(source, context)
       : null;
+    const eventRoot = { name: eventTypeName, isComponentRoot: false };
     return {
       ...streaming,
       paramsBaseName:
@@ -177,7 +214,7 @@ export class MethodBindingService {
               context,
             ),
       eventType:
-        methodTypeNamingService.nameNestedResponse(eventType, eventTypeName, source, context) ??
+        methodTypeNamingService.nameNestedResponse(eventType, eventRoot, source, context) ??
         eventType,
       eventTypeName,
     };
@@ -188,40 +225,16 @@ export class MethodBindingService {
    * types and its `streaming` block (F14, F15); whether the request body is required, and whether the
    * success response's schema may be a string (`IMethodModel.isResponseSchemaMaybeString`, task 138).
    */
-  private readEncodings(
-    source: IMethodBindingSource,
-    endpoint: IEndpoint,
-  ): Pick<
-    IMethodModel,
-    'requestEncoding' | 'responseKind' | 'isRequestBodyRequired' | 'isResponseSchemaMaybeString'
-  > {
+  private readEncodings(source: IMethodBindingSource, endpoint: IEndpoint): IMethodEncodings {
     return {
-      requestEncoding: toRequestEncoding(endpoint.requestBody?.mediaType ?? null),
+      ...readRequestBodyEncoding(endpoint.requestBody),
       responseKind: toResponseKind(
         endpoint.successResponse?.mediaType ?? null,
         source.declaration.streaming !== undefined,
       ),
       isRequestBodyRequired: endpoint.requestBody?.isRequired === true,
-      isResponseSchemaMaybeString: this.isSchemaMaybeString(
-        endpoint.successResponse?.schema ?? null,
-      ),
+      isResponseSchemaMaybeString: isSchemaMaybeString(endpoint.successResponse?.schema ?? null),
     };
-  }
-
-  /**
-   * Whether a schema may be a string, read as `IMethodModel.isResponseSchemaMaybeString` says: it
-   * states `type: string`, or is a `$ref` or a composition, which is not followed.
-   *
-   * @param schema - the success response's schema, or `null` when it has none.
-   */
-  private isSchemaMaybeString(schema: IOpenApiSchema | null): boolean {
-    if (schema === null) {
-      return false;
-    }
-    const isUnfollowed = [schema.$ref, schema.allOf, schema.anyOf, schema.oneOf].some(
-      (part) => part !== undefined,
-    );
-    return isUnfollowed || [schema.type ?? []].flat().includes('string');
   }
 
   /**
@@ -295,41 +308,31 @@ export class MethodBindingService {
    * Claims the params type name of a method with a params object, or with an empty whole body,
    * which the name names; for any other method, reports a params name nothing takes.
    *
-   * @returns the name, or `null` when the method has neither.
+   * @returns the name, or `null` when the method has neither, and whether the request body is a
+   *   component schema, which its nested names start under (`INestedTypeNameModel.isComponentRoot`).
    */
-  private claimParamsTypeName(
+  private claimParamsRoot(
     source: IMethodBindingSource,
     endpoint: IEndpoint,
     methodParameters: IMethodParameters,
     context: ISdkModelBuildContext,
-  ): string | null {
+  ): INestedNamingRoot {
+    const { methodTypeNamingService } = this.methodParts;
+    const isComponentRoot = methodTypeNamingService.isRequestBodyComponent(endpoint);
     const isNamed =
       this.hasParamsObject(methodParameters) ||
-      this.findEmptyWholeBody(methodParameters.parameters) !== undefined;
+      findEmptyWholeBody(methodParameters.parameters) !== undefined;
     if (!isNamed) {
       this.reportUnusedParamsName(endpoint, context);
-      return null;
+      return { name: null, isComponentRoot };
     }
-    return this.methodParts.methodTypeNamingService.claimParamsTypeName(source, endpoint, context);
+    const name = methodTypeNamingService.claimParamsTypeName(source, endpoint, context);
+    return { name, isComponentRoot };
   }
 
   /** Whether a method has a params object: a params field, or a composed model its body inherits. */
   private hasParamsObject({ parameters, composedModels }: IMethodParameters): boolean {
     return composedModels.length > 0 || parameters.some(isParamsField);
-  }
-
-  /**
-   * Finds the positional parameter holding a body sent whole that is an empty object
-   * (`x-stainless-empty-object`, or closed by `additionalProperties: false`).
-   */
-  private findEmptyWholeBody(parameters: readonly IParameterModel[]): IParameterModel | undefined {
-    return parameters.find(
-      ({ isPositional, location, type }) =>
-        isPositional &&
-        location === ParameterLocation.body &&
-        type.kind === TypeReferenceKind.object &&
-        type.isEmptyObject,
-    );
   }
 
   /**
@@ -341,20 +344,20 @@ export class MethodBindingService {
   private nameParameters(
     source: IMethodBindingSource,
     methodParameters: IMethodParameters,
-    paramsTypeName: string | null,
+    paramsRoot: INestedNamingRoot,
     context: ISdkModelBuildContext,
   ): IParameterModel[] {
     const named = this.methodParts.methodTypeNamingService.nameNestedParams(
       methodParameters.parameters,
-      paramsTypeName,
+      paramsRoot,
       source,
       context,
     );
-    const emptyBody = this.findEmptyWholeBody(named);
-    if (paramsTypeName === null || this.hasParamsObject(methodParameters)) {
+    const emptyBody = findEmptyWholeBody(named);
+    if (paramsRoot.name === null || this.hasParamsObject(methodParameters)) {
       return named;
     }
-    const nestedName = { parentNames: [], name: paramsTypeName };
+    const nestedName = toRootNestedName(paramsRoot.name);
     return named.map((parameter) =>
       parameter === emptyBody && parameter.type.kind === TypeReferenceKind.object
         ? { ...parameter, type: { ...parameter.type, nestedName } }

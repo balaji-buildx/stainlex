@@ -13,6 +13,17 @@ import type { ISdkModelBuildContext } from '../interfaces/i-sdk-model-build-cont
 
 import type { TargetAttributeService } from './target-attribute.service.js';
 
+/** The `skip_test_reason` map keys of the TypeScript SDK: `typescript`, then its synonyms (`node`). */
+const typescriptLanguages: readonly string[] = [
+  typescriptTarget,
+  ...Object.keys(nodeTargetSynonyms).filter(
+    (synonym) => nodeTargetSynonyms[synonym] === typescriptTarget,
+  ),
+];
+
+/** The `skip_test_reason` map key of the Python SDK, its target name (F22). */
+const pythonLanguage = 'python';
+
 /**
  * Reads what a configured method's own config says (F6): its declaration, its attributes, and the
  * keys its variant cannot apply, which both the `http` and the `alias` mapping read the same way.
@@ -57,7 +68,12 @@ export class MethodConfigReadService {
     context: ISdkModelBuildContext,
   ): Pick<
     IMethodModel,
-    'excludedTargets' | 'deprecation' | 'isDocumented' | 'skipTestReason' | 'docsResponseProperty'
+    | 'excludedTargets'
+    | 'deprecation'
+    | 'isDocumented'
+    | 'skipTestReason'
+    | 'pythonSkipTestReason'
+    | 'docsResponseProperty'
   > {
     return {
       excludedTargets: this.targetAttributeService.resolveExcludedTargets(
@@ -69,7 +85,10 @@ export class MethodConfigReadService {
       ),
       deprecation: this.targetAttributeService.resolveDeprecation(declaration.deprecated),
       isDocumented: declaration.document !== false,
-      skipTestReason: this.resolveSkipTestReason(declaration.skip_test_reason),
+      skipTestReason: this.resolveSkipTestReason(declaration.skip_test_reason, typescriptLanguages),
+      pythonSkipTestReason: this.resolveSkipTestReason(declaration.skip_test_reason, [
+        pythonLanguage,
+      ]),
       docsResponseProperty: this.resolveDocsResponseProperty(declaration.docs?.response_property),
     };
   }
@@ -87,23 +106,23 @@ export class MethodConfigReadService {
   }
 
   /**
-   * Reads a method's `skip_test_reason` for the TypeScript SDK (F35).
+   * Reads a method's `skip_test_reason` for one SDK (F35).
    *
    * @param skipTestReason - the string form, a map of reasons by language, or absent.
-   * @returns the string; else the map's `typescript` entry, then the entry of a `node` synonym; else
-   *   `null`. The order between the two spellings is UNCONFIRMED, and a `default` key is not read,
-   *   because no source documents one for this key.
+   * @param languages - the map keys that name the SDK, in the order they are tried: `typescript`
+   *   then its `node` synonym, or `python`.
+   * @returns the string; else the map's entry of the first key it has; else `null`. The order
+   *   between the TypeScript spellings is UNCONFIRMED, and a `default` key is not read, because no
+   *   source documents one for this key.
    */
-  private resolveSkipTestReason(skipTestReason: IMethodConfig['skip_test_reason']): string | null {
+  private resolveSkipTestReason(
+    skipTestReason: IMethodConfig['skip_test_reason'],
+    languages: readonly string[],
+  ): string | null {
     if (skipTestReason === undefined || typeof skipTestReason === 'string') {
       return skipTestReason ?? null;
     }
-    const synonyms = Object.keys(nodeTargetSynonyms).filter(
-      (synonym) => nodeTargetSynonyms[synonym] === typescriptTarget,
-    );
-    const language = [typescriptTarget, ...synonyms].find((name) =>
-      Object.hasOwn(skipTestReason, name),
-    );
+    const language = languages.find((name) => Object.hasOwn(skipTestReason, name));
     return language === undefined ? null : (skipTestReason[language] ?? null);
   }
 

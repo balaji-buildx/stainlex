@@ -1,0 +1,14 @@
+fixture: editioned
+description: Refused for go under build variant v1, with a go divergence of its own.
+client: {}
+routes: []
+calls: [{ target: accounts.retrieve, mode: await }]
+expect: { requests: [], outcomes: [{ result: null }] }
+divergences:
+  - target: go
+    editions: [go.2025-10-08]
+    routes: [{ method: GET, path: /accounts/a, responses: [{ action: respond, status: 200, body: {} }] }]
+    timeoutMs: 90000
+    expect: { requests: [{ method: GET, path: /accounts/a }], outcomes: [{ result: {} }] }
+targetExceptions:
+  - { target: go, kind: notWritten, owner: F23, reason: v1 SSE, buildVariant: v1 }

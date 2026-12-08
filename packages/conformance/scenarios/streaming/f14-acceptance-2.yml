@@ -15,4 +15,28 @@ expect:
   requests: [{ method: GET, path: /events, rawQuery: '' }]
   outcomes: [{ error: { kind: client, errorClass: api, message: { equals: overloaded } } }]
   origins: [https://api.conformance.invalid]
-divergences: []
+divergences:
+  - target: go
+    editions: [go.2025-10-08, go.2026-2-3, go.2026-03-10, go.2026-04-15]
+    # Go has one exported error type, for a status (go-output-observed-v1, "Errors"), and A returns a stream's error
+    # event as a plain error whose text carries the event's data as sent (A packages/ssestream/ssestream.go:172-174@80df704),
+    # with the line feed the decoder appends to each data line (A :97): a client error with no class.
+    expect:
+      requests: [{ method: GET, path: /events, rawQuery: '' }]
+      outcomes:
+        - error:
+            {
+              kind: client,
+              message: { equals: "received error while streaming: {\"message\":\"overloaded\"}\n" },
+            }
+      origins: [https://api.conformance.invalid]
+targetExceptions:
+  - target: python
+    kind: notWritten
+    owner: F22 (M5)
+    reason: 'method events.stream: a stream no param switches on, which no pinned Python SDK shows (ON-65)'
+  - target: go
+    kind: notWritten
+    buildVariant: v1
+    owner: 'phase 3, re-check on new evidence'
+    reason: 'streaming is not written for go v1: no pinned v1 Go SDK shows it (task 440, M5 task 456)'

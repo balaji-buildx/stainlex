@@ -27,6 +27,7 @@ const primitiveKindByOptionType: Readonly<Record<IClientOptionConfig['type'], Pr
 /** The encodings of a body sent whole, which no body option can join (ruling N6). */
 const wholeBodyEncodings: readonly RequestEncoding[] = [
   RequestEncoding.binary,
+  RequestEncoding.ndjson,
   RequestEncoding.text,
 ];
 
@@ -132,7 +133,11 @@ export class ClientOptionModelService {
         code: 'Config/NotYetHonoured',
         severity: DiagnosticSeverity.warning,
         message: `${keyPath} is not honoured yet, because no method has a path parameter named ${transport.name}.`,
-        location: { spec: null, config: context.configDocument.positions.positionOf(keyPath) },
+        location: {
+          spec: null,
+          config: context.configDocument.positions.positionOf(keyPath),
+          surface: null,
+        },
         target: null,
         fix: `Name a path parameter of the spec in ${keyPath}, or remove it.`,
       });
@@ -141,7 +146,7 @@ export class ClientOptionModelService {
 
   /**
    * Raises `Config/KeyNotApplicable` (Warning) at each `send_as_body_param` when some method sends
-   * its body whole as binary or text: such a body is no object, so the option is never sent on it
+   * its body whole as binary, NDJSON or text: such a body is no object, so the option is never sent on it
    * (ruling N6), and P1 forbids dropping it silently. One finding per option names every such
    * endpoint. The key still applies to the methods with an object body, so it is a Warning, not the
    * code's usual Error. Unconfirmed against Stainless.
@@ -181,8 +186,12 @@ export class ClientOptionModelService {
       context.collector.add({
         code: 'Config/KeyNotApplicable',
         severity: DiagnosticSeverity.warning,
-        message: `${keyPath} does not apply to a binary or text body, so ${transport.name} is not sent on ${endpoints.join(', ')}.`,
-        location: { spec: null, config: context.configDocument.positions.positionOf(keyPath) },
+        message: `${keyPath} does not apply to a binary, NDJSON or text body, so ${transport.name} is not sent on ${endpoints.join(', ')}.`,
+        location: {
+          spec: null,
+          config: context.configDocument.positions.positionOf(keyPath),
+          surface: null,
+        },
         target: null,
         fix: 'Accept that these endpoints go without the option, or send it in a header or the query instead.',
       });
@@ -393,7 +402,11 @@ export class ClientOptionModelService {
       code: 'Config/NotYetHonoured',
       severity: DiagnosticSeverity.error,
       message,
-      location: { spec: null, config: context.configDocument.positions.positionOf(keyPath) },
+      location: {
+        spec: null,
+        config: context.configDocument.positions.positionOf(keyPath),
+        surface: null,
+      },
       target: null,
       fix,
     });

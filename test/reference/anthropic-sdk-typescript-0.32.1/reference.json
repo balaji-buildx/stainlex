@@ -1,0 +1,70 @@
+{
+  "tests": {
+    "repository": "anthropics/anthropic-sdk-typescript",
+    "commit": "52bed053aa9bb0e1ac6537d4f957b9c54d9dcfbc",
+    "cacheDirectory": "anthropic-sdk-typescript-0.32.1-source",
+    "include": ["^scripts/", "^[.]stats[.]yml$", "^api[.]md$"],
+    "files": [
+      {
+        "path": ".stats.yml",
+        "sha256": "3d6532647393ca906bf27bd798f533acfb97d35b31a572c646a893f9fe7ef764"
+      },
+      {
+        "path": "api.md",
+        "sha256": "54a2f26c9a52a7b2d41f8aded27d2fd56689868ef8b6c5862ee96530ac44d3ac"
+      },
+      {
+        "path": "scripts/bootstrap",
+        "sha256": "8dbacca4a92900b82da2f5832998148ef5e5a1effe75d1a923d1d4a152d01b9b"
+      },
+      {
+        "path": "scripts/build",
+        "sha256": "10e66191db9bb08e0524cfe6bed2663ec74df03c901216ac51d45dc79a6b3234"
+      },
+      {
+        "path": "scripts/build-all",
+        "sha256": "7fd9c09489d6915db62306f59762bfc1bbcafe760ab397b112e3ec7734656610"
+      },
+      {
+        "path": "scripts/format",
+        "sha256": "ee54d4d00b439f477a7d2ca761a8c8479b52d81abc0b32777eb04bca871b0e47"
+      },
+      {
+        "path": "scripts/lint",
+        "sha256": "3d42c9a3592d74247a89b453a93b4607492f9b66db7932f44ad5b7cbcd3a1f07"
+      },
+      {
+        "path": "scripts/mock",
+        "sha256": "ccb1c61d6caf92cdd85f4356ef0fffb2e4f6df2ecfbf9e8145bb9d146b1f0bff"
+      },
+      {
+        "path": "scripts/publish-packages.ts",
+        "sha256": "961c6bc1e084dcb0a7567908a591ca7e6da991deb6e172c4a37b71db4b5babc5"
+      },
+      {
+        "path": "scripts/test",
+        "sha256": "2e32e405766b650fa827e44b623b8b598abe441e3b144480c8d7d0a059e67c74"
+      },
+      {
+        "path": "scripts/utils/check-is-in-git-install.sh",
+        "sha256": "0c09f8caf4da0c07d323337a0be7c9ee0b9f979735686525415e4e4701aac6d4"
+      },
+      {
+        "path": "scripts/utils/check-version.cjs",
+        "sha256": "b424c13066c0c90fb0e6f8d67a6fef10cc1073977e90278e5a79ca612c410619"
+      },
+      {
+        "path": "scripts/utils/fix-index-exports.cjs",
+        "sha256": "9efacea40a618fbaad41ce39ccca2bdbe404bf14eab76f26739745566e787f7c"
+      },
+      {
+        "path": "scripts/utils/make-dist-package-json.cjs",
+        "sha256": "54bf8f4d432516cbbc5ccc0f83d180209bac32ffd7e6d6fb6cb3d5a3b6c6836a"
+      },
+      {
+        "path": "scripts/utils/postprocess-files.cjs",
+        "sha256": "9db29083cd49b0872248c5d835da0e95b4296d13b73715544ae7123fc9b9a16a"
+      }
+    ]
+  }
+}

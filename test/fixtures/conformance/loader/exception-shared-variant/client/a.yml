@@ -1,0 +1,10 @@
+fixture: basic
+description: Two go exceptions for build variant v1.
+client: {}
+routes: []
+calls: [{ target: accounts.retrieve, mode: await }]
+expect: { requests: [], outcomes: [{ result: null }] }
+divergences: []
+targetExceptions:
+  - { target: go, kind: notWritten, owner: F23, reason: v1 SSE, buildVariant: v1 }
+  - { target: go, kind: notApplicable, owner: F21, reason: browser-only, buildVariant: v1 }

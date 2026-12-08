@@ -1,73 +1,69 @@
-import { type IMethodModel, type ISdkModel, ModelNamingService } from '@stainlex/sdk-model';
+import {
+  type IMethodModel,
+  type IPrimitiveTypeReference,
+  type ISdkModel,
+  type IUnionTypeReference,
+  type IUnionVariantModel,
+  ModelNamingService,
+  PrimitiveKind,
+  type TypeReference,
+  TypeReferenceKind,
+} from '@stainlex/sdk-model';
+import {
+  createTestValueModule,
+  type ITestValueContext,
+  type ITestValueTypeReader,
+} from '@stainlex/writer-kit';
 
+import { typescriptTarget } from '../constants/typescript-target.constant.js';
 import { TypePosition } from '../enums/type-position.enum.js';
-import type { ITestValueContext } from '../interfaces/i-test-value-context.js';
-import type { ITestValueParts } from '../interfaces/i-test-value-parts.js';
+import type { ITypeScope } from '../interfaces/i-type-scope.js';
 import { ComposedTypeService } from './composed-type.service.js';
 import { IndexSignatureService } from './index-signature.service.js';
 import { LiteralTypeService } from './literal-type.service.js';
-import { PatternCharacterService } from './pattern-character.service.js';
-import { PatternValueService } from './pattern-value.service.js';
 import { ScalarCompositionService } from './scalar-composition.service.js';
-import { ScalarValueService } from './scalar-value.service.js';
-import { TestValueFindingService } from './test-value-finding.service.js';
-import { FieldSelectionService } from './field-selection.service.js';
-import { ObjectVariantService } from './object-variant.service.js';
-import { TestValueListService } from './test-value-list.service.js';
-import { TestValueObjectService } from './test-value-object.service.js';
-import { TestValueOmissionService } from './test-value-omission.service.js';
-import { TestValueVariantService } from './test-value-variant.service.js';
-import { TestValueEntryService } from './test-value-entry.service.js';
-import { TestValueMatchService } from './test-value-match.service.js';
-import { ScalarMatchService } from './scalar-match.service.js';
-import { TestValueCandidateService } from './test-value-candidate.service.js';
 import { TestValueService } from './test-value.service.js';
 import { TypePositionService } from './type-position.service.js';
 import { TypeScriptNamingService } from './typescript-naming.service.js';
+import { TypeScriptTestValueTypeReader } from './typescript.test-value-type-reader.js';
 
 /** The type-position service the test-value services and the contexts share. */
 export const testTypePositionService = new TypePositionService(
   new TypeScriptNamingService(new ModelNamingService()),
 );
 
-const patternValueService = new PatternValueService(new PatternCharacterService());
-const scalarValueService = new ScalarValueService(new LiteralTypeService(), patternValueService);
-
-/** The services a test value is derived with, as `typescript.module.ts` builds them. */
-const testValueFindingService = new TestValueFindingService();
-const testValueOmissionService = new TestValueOmissionService();
-const testValueMatchService = new TestValueMatchService(
+/** The composed-type service the reader of each context decides scalar compositions with. */
+export const testComposedTypeService = new ComposedTypeService(
   testTypePositionService,
-  new ScalarMatchService(patternValueService),
+  new IndexSignatureService(),
+  new ScalarCompositionService(),
 );
-export const testValueParts: ITestValueParts = {
-  typeScriptNamingService: new TypeScriptNamingService(new ModelNamingService()),
-  scalarValueService,
-  typePositionService: testTypePositionService,
-  composedTypeService: new ComposedTypeService(
-    testTypePositionService,
-    new IndexSignatureService(),
-    new ScalarCompositionService(),
-  ),
-  testValueFindingService,
-  fieldSelectionService: new FieldSelectionService(),
-  objectVariantService: new ObjectVariantService(),
-  testValueEntryService: new TestValueEntryService(testValueFindingService),
-  testValueVariantService: new TestValueVariantService(
-    testValueMatchService,
-    new TestValueCandidateService(scalarValueService, testTypePositionService),
-    testValueOmissionService,
-  ),
-  testValueMatchService,
-  testValueOmissionService,
-};
+
+/** The services a test value is derived with, and the deriver, as `typescript-type.module.ts` builds them. */
+export const { parts: testValueParts, testValueDeriverService } =
+  createTestValueModule(typescriptTarget);
 
 /** The test-value writer under test. */
 export const testValueService = new TestValueService(
   testValueParts,
-  new TestValueObjectService(testValueParts),
-  new TestValueListService(testValueParts),
+  testValueDeriverService,
+  new TypeScriptNamingService(new ModelNamingService()),
+  new LiteralTypeService(),
 );
+
+/**
+ * Builds the reader of a scope's types, as the endpoint test writer builds it.
+ *
+ * @param typeScope - the scope.
+ * @returns the reader.
+ */
+export function readTypes(typeScope: ITypeScope): ITestValueTypeReader {
+  return new TypeScriptTestValueTypeReader(
+    testTypePositionService,
+    testComposedTypeService,
+    typeScope,
+  );
+}
 
 /**
  * Builds the context a request's test value is written in, collecting no findings.
@@ -83,7 +79,7 @@ export function buildRequestContext(
   return {
     includesOptional,
     model,
-    typeScope: testTypePositionService.buildScope(TypePosition.request, model.models),
+    typeReader: readTypes(testTypePositionService.buildScope(TypePosition.request, model.models)),
     isCoerced: false,
     modelsInProgress: [],
     findings: null,
@@ -104,3 +100,44 @@ export function findMethod(model: ISdkModel, name: string): IMethodModel {
   }
   return method;
 }
+
+export const text: IPrimitiveTypeReference = {
+  kind: TypeReferenceKind.primitive,
+  primitive: PrimitiveKind.string,
+  format: null,
+  constraints: null,
+  isNullable: false,
+  isRecursionCut: false,
+};
+/** A property's pointer and carried extensions, when neither matters to the test. */
+export const carriedNone = {
+  specPointer: '',
+  paginationPurpose: null,
+  excludedTargets: [],
+  deprecation: null,
+  terraform: null,
+  isReadOnly: false,
+  isWriteOnly: false,
+  example: null,
+};
+
+/** A union variant of a type, when nothing else about the variant matters to the test. */
+export const unionVariant = (type: TypeReference): IUnionVariantModel => ({
+  name: 'Variant',
+  type,
+  discriminatorValue: null,
+  deprecation: null,
+  reference: null,
+  excludedTargets: [],
+  namingOverrides: [],
+});
+
+/** A union of the given types, none discriminated, when nothing else about it matters to the test. */
+export const unionOf = (...types: TypeReference[]): IUnionTypeReference => ({
+  kind: TypeReferenceKind.union,
+  variants: types.map(unionVariant),
+  discriminatorProperty: null,
+  isExclusive: false,
+  isNullable: false,
+  namingOverrides: [],
+});

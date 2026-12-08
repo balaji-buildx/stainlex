@@ -1,0 +1,16 @@
+package widget
+
+// Widget is a widget.
+type Widget struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	// Notes is custom.
+	Notes []string `json:"-"`
+}
+
+// Shape is anything with an area.
+type Shape interface {
+	Area() float64
+	// Perimeter is custom.
+	Perimeter() float64
+}

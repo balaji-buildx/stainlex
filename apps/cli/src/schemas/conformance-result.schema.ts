@@ -1,9 +1,12 @@
-import { ContractRow } from '@stainlex/core';
+import {
+  cliResultSchemaVersion,
+  ContractRow,
+  nullValueSchema,
+  ScenarioOutcomeKind,
+} from '@stainlex/core';
 import type { JSONSchemaType } from 'ajv';
 
-import { cliResultSchemaVersion } from '../constants/cli-result-schema-version.constant.js';
 import type { IConformanceJsonReport } from '../interfaces/i-conformance-json-report.js';
-import { nullValueSchema } from './diagnostic.schema.js';
 
 /**
  * The schema of the `stainlex conformance --format json` document (F42, MB-14).
@@ -20,7 +23,15 @@ export const conformanceResultSchema: JSONSchemaType<IConformanceJsonReport> = {
   title: 'stainlex conformance --format json result',
   type: 'object',
   additionalProperties: false,
-  required: ['schemaVersion', 'target', 'runtime', 'results', 'uncoveredRows', 'isFailing'],
+  required: [
+    'schemaVersion',
+    'target',
+    'runtime',
+    'results',
+    'uncoveredRows',
+    'exceptedRows',
+    'isFailing',
+  ],
   properties: {
     schemaVersion: { type: 'integer', const: cliResultSchemaVersion },
     target: { type: 'string' },
@@ -30,17 +41,21 @@ export const conformanceResultSchema: JSONSchemaType<IConformanceJsonReport> = {
       items: {
         type: 'object',
         additionalProperties: false,
-        required: ['id', 'fixture', 'row', 'isPassed', 'failures'],
+        required: ['id', 'fixture', 'row', 'outcome', 'failures'],
         properties: {
           id: { type: 'string' },
           fixture: { type: 'string' },
           row: { type: 'string', enum: Object.values(ContractRow) },
-          isPassed: { type: 'boolean' },
+          outcome: { type: 'string', enum: Object.values(ScenarioOutcomeKind) },
           failures: { type: 'array', items: { type: 'string' } },
         },
       },
     },
     uncoveredRows: {
+      type: 'array',
+      items: { type: 'string', enum: Object.values(ContractRow) },
+    },
+    exceptedRows: {
       type: 'array',
       items: { type: 'string', enum: Object.values(ContractRow) },
     },

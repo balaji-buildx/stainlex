@@ -6,9 +6,14 @@ import type { IBuildOutcome } from '../interfaces/i-build-outcome.js';
 import type { IBuildRun } from '../interfaces/i-build-run.js';
 import type { IBuildParts } from '../interfaces/i-build-parts.js';
 import type { IBuildRequest } from '../interfaces/i-build-request.js';
-import type { IBuildWithModel } from '../interfaces/i-build-with-model.js';
+import type { IBuildSourceRequest } from '../interfaces/i-build-source-request.js';
+import type { IBuildWithRunState } from '../interfaces/i-build-with-run-state.js';
+import type { IInspectedModel } from '../interfaces/i-inspected-model.js';
+import type { IInspectedSources } from '../interfaces/i-inspected-sources.js';
 import type { ILintWithInputs } from '../interfaces/i-lint-with-inputs.js';
+import type { IMigrateRequest } from '../interfaces/i-migrate-request.js';
 import type { ISpecOutcome } from '../interfaces/i-spec-outcome.js';
+import type { ITargetBuildInputs } from '../interfaces/i-target-build-inputs.js';
 
 /**
  * Runs the pipeline stage by stage, in the order of {@link BuildStage} (phase 1 plan, M0 task 11).
@@ -21,6 +26,8 @@ import type { ISpecOutcome } from '../interfaces/i-spec-outcome.js';
  *     which then writes nothing, the run fails whatever `--fail-on` says (ruling G45);
  *   - a Fatal. The stage that finds it throws `PipelineStoppedException`; this service turns that
  *     into a failing outcome holding every finding, the Fatal included, so none is lost.
+ * - `build --integrate` builds each target in a scratch directory and commits it onto its clone's
+ *   `generated` branch through `IntegrationService`, instead of replacing the output path (F37).
  * - A workspace pinned to another `generator_version` is the same kind of stop: an Error, then the
  *   remaining stages report their findings, and nothing is built (F3).
  * - Diagnostics below the Fatal do not stop the build: with `--fail-on warning` a build with one
@@ -80,13 +87,59 @@ export class BuildService {
    * writes each fixture's driver from it (F20).
    *
    * @param request - the run's inputs and threshold.
-   * @returns the outcome, and the model the write-targets stage was given, or `null` when the run
-   *   stopped before that stage.
+   * @returns the outcome, the model the write-targets stage was given, or `null` when the run
+   *   stopped before that stage, and the ignore rules and path scope the run ended with.
    */
-  async buildWithModel(request: IBuildRequest): Promise<IBuildWithModel> {
-    const run = this.createRun(request, BuildStage.writeTargets);
+  buildWithModel(request: IBuildRequest): Promise<IBuildWithRunState> {
+    return this.runWithState(request, BuildStage.writeTargets);
+  }
+
+  /**
+   * Runs `lint` and also returns what the run ended with, as `buildWithModel` does: the config's
+   * targets and the ignore rules, which `release status` needs to detect breaks (F38, 577-B).
+   *
+   * @param request - the run's inputs and threshold.
+   * @returns the outcome, the model, the ignore rules, the path scope and the config's targets.
+   */
+  lintWithRunState(request: IBuildRequest): Promise<IBuildWithRunState> {
+    return this.runWithState(request, BuildStage.buildSdkModel);
+  }
+
+  /**
+   * Runs the stages up to `lastStage` and returns the outcome with the state the run ended with.
+   *
+   * @param request - the run's inputs and threshold.
+   * @param lastStage - the last stage to run.
+   * @returns the outcome, the model, the ignore rules, the path scope and the config's targets.
+   */
+  private async runWithState(
+    request: IBuildRequest,
+    lastStage: BuildStage,
+  ): Promise<IBuildWithRunState> {
+    const run = this.createRun(request, lastStage);
     const outcome = await this.run(request, run);
-    return { outcome, model: run.model };
+    return {
+      outcome,
+      model: run.model,
+      suppressionRules: run.suppressionRules,
+      pathScope: run.pathScope,
+      targets: run.loaded?.config?.targets ?? {},
+    };
+  }
+
+  /**
+   * Runs the stages up to and including the SDK model, as `lint` does, and returns what they loaded
+   * and built: the raw inputs, the model and the ignore rules (F46 `adopt`, which measures a
+   * candidate spec and config without writing anything).
+   *
+   * @param request - the run's inputs.
+   * @returns what was loaded, the model (`null` when the run stopped before it) and the rules.
+   * @throws DomainException for a deliberate failure, such as a missing spec.
+   */
+  async inspectModel(request: IBuildRequest): Promise<IInspectedModel> {
+    const run = this.createRun(request, BuildStage.buildSdkModel);
+    await this.run(request, run);
+    return { loaded: run.loaded, model: run.model, suppressionRules: run.suppressionRules };
   }
 
   /**
@@ -109,31 +162,64 @@ export class BuildService {
       const document = sources?.modelSource.spec.bundledDocument ?? null;
       return this.parts.buildOutcomeService.toSpecOutcome(request, run, document);
     } catch (error) {
-      if (error instanceof PipelineStoppedException) {
-        const { diagnostics, isFailing } = this.parts.buildOutcomeService.toStoppedOutcome(
-          error,
-          run,
-        );
-        return { diagnostics, document: null, isFailing };
-      }
-      if (error instanceof DomainException) {
-        this.parts.workspaceRelativePathService.applyRelativePaths(error, run.pathScope);
-      }
-      throw error;
+      const { diagnostics, isFailing } = this.resolveSourceStop(error, run);
+      return { diagnostics, document: null, isFailing };
     }
+  }
+
+  /**
+   * Runs the stages up to and including loading the spec and returns what they loaded and found,
+   * for a command that reads the inputs without building (F46 `migrate`).
+   *
+   * @param request - the run's inputs.
+   * @returns what was loaded before the run ended, which is `null` only when it stopped before the
+   *   config was read, and the findings.
+   * @throws DomainException for a deliberate failure, such as a missing spec.
+   * @remarks
+   * As for `transformSpec`, no ignore rule is reported as stale, since the checks a rule is about
+   * did not all run.
+   */
+  async inspectSources(request: IMigrateRequest): Promise<IInspectedSources> {
+    const run = this.createRun(request, BuildStage.loadSpec);
+    try {
+      await this.parts.buildSourceService.loadSources(request, run);
+      const diagnostics = this.parts.buildOutcomeService.finaliseDiagnostics(run, false);
+      return { loaded: run.loaded, diagnostics };
+    } catch (error) {
+      const { diagnostics } = this.resolveSourceStop(error, run);
+      return { loaded: run.loaded, diagnostics };
+    }
+  }
+
+  /**
+   * Turns a stop of the source stages into an outcome: a Fatal ends the run with every finding; a
+   * deliberate failure has its paths made relative and is rethrown for the front end to report.
+   *
+   * @throws DomainException for a deliberate failure, and anything else unchanged.
+   */
+  private resolveSourceStop(error: unknown, run: IBuildRun): IBuildOutcome {
+    if (error instanceof PipelineStoppedException) {
+      return this.parts.buildOutcomeService.toStoppedOutcome(error, run);
+    }
+    if (error instanceof DomainException) {
+      this.parts.workspaceRelativePathService.applyRelativePaths(error, run.pathScope);
+    }
+    throw error;
   }
 
   /**
    * A run's starting state: an empty collector, no ignore rules yet, and the start directory as
    * the path scope until discovery finds the workspace.
    */
-  private createRun(request: IBuildRequest, lastStage: BuildStage): IBuildRun {
+  private createRun(request: IBuildSourceRequest, lastStage: BuildStage): IBuildRun {
     return {
       collector: this.parts.diagnosticsModule.createCollector(),
       suppressionRules: [],
       lastStage,
       pathScope: this.parts.workspaceRelativePathService.createStartScope(request.startDirectory),
       inputPaths: [],
+      configPath: null,
+      loaded: null,
       areInputPathsComplete: false,
       model: null,
     };
@@ -168,8 +254,9 @@ export class BuildService {
    */
   private async runStages(request: IBuildRequest, run: IBuildRun): Promise<IBuildOutcome> {
     const { collector, lastStage } = run;
-    const sources = await this.parts.buildSourceService.loadSources(request, run);
-    if (sources === null) {
+    const { buildSourceService, targetBuildService } = this.parts;
+    const loadedSources = await buildSourceService.loadSources(request, run);
+    if (loadedSources === null) {
       const outcome = this.parts.buildOutcomeService.toOutcome(
         request,
         run,
@@ -180,25 +267,25 @@ export class BuildService {
       // `--fail-on never` cannot turn it into a success (ruling G45).
       return lastStage === BuildStage.writeTargets ? { ...outcome, isFailing: true } : outcome;
     }
-    const { targetBuildService } = this.parts;
+    const sources = buildSourceService.selectTargets(loadedSources, request.selectedTargets);
     const model = this.parts.sdkModelBuilderService.build(sources.modelSource, collector);
     const blockedTargets = targetBuildService.reportUnwritableShapes(model, sources, collector);
+    run.model = model;
     if (lastStage === BuildStage.buildSdkModel) {
       return this.parts.buildOutcomeService.toOutcome(request, run, noTargetsOutcome, true);
     }
-    run.model = model;
-    const targetsOutcome = await targetBuildService.buildTargets(
-      {
-        model,
-        config: sources.modelSource.config,
-        spec: sources.modelSource.spec,
-        enabledTargets: sources.enabledTargets,
-        blockedTargets,
-        targetOutputPaths: sources.workspace.targetOutputPaths,
-        isTestStepSkipped: request.isTestStepSkipped,
-      },
-      collector,
-    );
+    const targetInputs: ITargetBuildInputs = {
+      model,
+      config: sources.modelSource.config,
+      spec: sources.modelSource.spec,
+      enabledTargets: sources.enabledTargets,
+      blockedTargets,
+      targetOutputPaths: sources.workspace.targetOutputPaths,
+      isTestStepSkipped: request.isTestStepSkipped,
+    };
+    const targetsOutcome = request.isIntegrating
+      ? await this.parts.integrationService.integrate(targetInputs, request, collector)
+      : await targetBuildService.buildTargets(targetInputs, collector);
     return this.parts.buildOutcomeService.toOutcome(request, run, targetsOutcome, true);
   }
 }

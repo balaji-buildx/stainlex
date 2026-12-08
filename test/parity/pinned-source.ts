@@ -98,6 +98,36 @@ export function isGitTree(value: unknown): value is IGitTree {
   );
 }
 
+/** The bytes of an empty file, which `raw.githubusercontent.com` refuses to serve (it answers 501). */
+export const emptyBytes = new Uint8Array();
+
+/**
+ * Says whether a git object SHA-1 is the empty blob's, so the file is known to have no bytes and is
+ * never downloaded.
+ *
+ * @param blobSha - a blob's SHA-1 from a tree listing.
+ * @returns `true` for the SHA-1 of the empty blob.
+ */
+export function isEmptyBlob(blobSha: string): boolean {
+  return blobSha === toGitBlobSha1(emptyBytes);
+}
+
+/**
+ * Reads one kept file: downloaded, except an empty blob, which has no bytes and is never requested.
+ *
+ * @param source - the source the entry belongs to.
+ * @param entry - the tree entry to read.
+ * @param download - reads one URL's bytes.
+ * @returns the file's bytes.
+ */
+async function readPinnedEntry(
+  source: IPinnedSource,
+  entry: IGitTreeEntry,
+  download: (url: string) => Promise<Uint8Array>,
+): Promise<Uint8Array> {
+  return isEmptyBlob(entry.sha) ? emptyBytes : download(rawFileUrl(source, entry.path));
+}
+
 /**
  * Downloads every file a pin keeps and checks each against the listing's git blob hash, all or
  * nothing.
@@ -125,7 +155,7 @@ export async function downloadPinnedEntries(
   const failures: string[] = [];
   for (const entry of selectPinnedEntries(listing, source.include)) {
     try {
-      const bytes = await download(rawFileUrl(source, entry.path));
+      const bytes = await readPinnedEntry(source, entry, download);
       if (toGitBlobSha1(bytes) !== entry.sha) {
         throw new Error(`its git blob hash is not the listed ${entry.sha}`);
       }

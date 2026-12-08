@@ -37,6 +37,9 @@ paths:
                 attachments: { type: array, items: { type: string, format: binary } }
                 purpose: { type: string }
                 meta: { $ref: '#/components/schemas/Meta' }
+            encoding:
+              meta: { contentType: 'application/json; charset=utf-8' }
+              purpose: { contentType: text/plain }
       responses: { '200': { description: ok, content: { application/json: { schema: { type: object, properties: { id: { type: string }, meta: { $ref: '#/components/schemas/Meta' } } } } } } }
   /files/raw:
     put:
@@ -128,6 +131,13 @@ describe('file uploads, request encodings and response kinds (F15)', () => {
       primitive: PrimitiveKind.string,
     });
     expect(upload.responseKind).toBe(ResponseKind.json);
+  });
+
+  it('lists the multipart parts whose encoding contentType is JSON, and none for another body', async () => {
+    const { model } = await buildInlineSdkModel(filesSpec, filesConfig);
+
+    expect(requireMethod(model, 'upload').jsonEncodedParts).toEqual(['meta']);
+    expect(requireMethod(model, 'put_raw').jsonEncodedParts).toEqual([]);
   });
 
   it('a $ref in a multipart body is expanded there with its file, and its JSON use keeps a string', async () => {
@@ -280,8 +290,19 @@ paths:
   /lines:
     post:
       requestBody:
+        required: true
         content: { application/x-ndjson: { schema: { type: object, properties: { a: { type: string } } } } }
       responses: { '200': { description: ok, content: { application/x-ndjson: { schema: { type: object } } } } }
+  /optional-lines:
+    post:
+      requestBody:
+        content: { application/x-ndjson: { schema: { type: object, properties: { a: { type: string } } } } }
+      responses: { '204': { description: ok } }
+  /jsonl:
+    post:
+      requestBody:
+        content: { application/jsonl: { schema: { type: object, properties: { a: { type: string } } } } }
+      responses: { '204': { description: ok } }
   /notes:
     put:
       requestBody:
@@ -324,6 +345,8 @@ resources:
       mixed: get /mixed
       stream: { endpoint: get /stream, streaming: { param_discriminator: null } }
       lines: post /lines
+      jsonl: post /jsonl
+      optional_lines: post /optional-lines
       notes: put /notes
       anything: post /anything
       bare: post /bare
@@ -359,14 +382,42 @@ describe('the other request encodings and response kinds (F15, fix round 1)', ()
     expect(requireMethod(model, 'stream').responseKind).toBe(ResponseKind.sse);
   });
 
-  it('application/x-ndjson is an ndjson request with no body parameter and a jsonl response', async () => {
+  it('application/x-ndjson is an ndjson request with one required file body parameter and a jsonl response', async () => {
     const { model } = await buildInlineSdkModel(encodingsSpec, encodingsConfig);
 
     expect(requireMethod(model, 'lines')).toMatchObject({
       requestEncoding: RequestEncoding.ndjson,
+      bodyParameterName: 'body',
+      parameters: [
+        {
+          name: 'body',
+          isRequired: true,
+          isPositional: true,
+          type: { kind: TypeReferenceKind.primitive, primitive: PrimitiveKind.file },
+        },
+      ],
+      responseKind: ResponseKind.jsonl,
+    });
+  });
+
+  it('an optional application/x-ndjson body gets no body parameter, as no source shows one', async () => {
+    const { model } = await buildInlineSdkModel(encodingsSpec, encodingsConfig);
+
+    expect(requireMethod(model, 'optional_lines')).toMatchObject({
+      requestEncoding: RequestEncoding.ndjson,
+      isRequestBodyRequired: false,
       parameters: [],
       bodyParameterName: null,
-      responseKind: ResponseKind.jsonl,
+    });
+  });
+
+  it('application/jsonl is a jsonl request with no body parameter', async () => {
+    const { model } = await buildInlineSdkModel(encodingsSpec, encodingsConfig);
+
+    expect(requireMethod(model, 'jsonl')).toMatchObject({
+      requestEncoding: RequestEncoding.jsonl,
+      parameters: [],
+      bodyParameterName: null,
     });
   });
 

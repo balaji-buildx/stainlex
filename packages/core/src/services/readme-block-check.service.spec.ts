@@ -2,21 +2,23 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { createArtefactsModule } from '@stainlex/artefacts';
+import { ReadmeBlockUnitService } from '@stainlex/artefacts';
 import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics';
-import { SpecPointerService } from '@stainlex/openapi';
 import { ModelNamingService } from '@stainlex/sdk-model';
 import { createTypescriptModule } from '@stainlex/target-typescript';
-import { TargetWriterRegistryService } from '@stainlex/writer-kit';
+import {
+  type IChildProcessOutcome,
+  type IChildProcessRequest,
+  TargetWriterRegistryService,
+} from '@stainlex/writer-kit';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ReadmeBlockCheckOutputException } from '../exceptions/readme-block-check-output.exception.js';
-import type { IChildProcessOutcome } from '../interfaces/i-child-process-outcome.js';
-import type { IChildProcessRequest } from '../interfaces/i-child-process-request.js';
 import { buildAcmeSdkModel } from './acme-model.spec-support.js';
 import { CheckCommandRunnerService } from './check-command-runner.service.js';
 import { ChildProcessService } from './child-process.service.js';
 import { EnvService } from './env.service.js';
+import { ToolchainService } from './toolchain.service.js';
 import { ReadmeBlockCheckService } from './readme-block-check.service.js';
 
 const model = await buildAcmeSdkModel();
@@ -64,17 +66,17 @@ function tscOutcome(exitCode: number, output: string, isOutputCut = false): IChi
 }
 
 describe('ReadmeBlockCheckService (F34, Gate TS-6, OD-61)', () => {
-  const { typeScriptWriter, typeScriptNamingService } = createTypescriptModule(
-    new ModelNamingService(),
-  );
+  const { typeScriptWriter } = createTypescriptModule(new ModelNamingService());
   const childProcessService = new ChildProcessService(new EnvService(), 1_000);
+  const toolchainService = new ToolchainService(new EnvService());
   const checkCommandRunnerService = new CheckCommandRunnerService(
     new TargetWriterRegistryService([typeScriptWriter]),
     childProcessService,
+    toolchainService,
     1_000,
   );
   const service = new ReadmeBlockCheckService(
-    createArtefactsModule(typeScriptNamingService, new SpecPointerService()).readmeBlockUnitService,
+    new ReadmeBlockUnitService(),
     childProcessService,
     checkCommandRunnerService,
     1_000,
@@ -113,7 +115,13 @@ describe('ReadmeBlockCheckService (F34, Gate TS-6, OD-61)', () => {
   /** Runs the check over the README above. */
   async function check(): Promise<void> {
     await service.check(
-      { target: 'typescript', model, readmeContent: readme, workingDirectory },
+      {
+        target: 'typescript',
+        model,
+        readmeContent: readme,
+        workingDirectory,
+        command: typeScriptWriter.readmeCheckCommand,
+      },
       collector,
     );
   }
@@ -161,7 +169,7 @@ describe('ReadmeBlockCheckService (F34, Gate TS-6, OD-61)', () => {
       { code: 'ReadmeExample/TypeCheckFailed', severity: 'error', target: 'typescript' },
       { code: 'ReadmeExample/TypeCheckFailed', severity: 'error', target: 'typescript' },
     ]);
-    expect(failures[0]?.location).toEqual({ spec: null, config: null });
+    expect(failures[0]?.location).toEqual({ spec: null, config: null, surface: null });
     expect(failures[0]?.message).toBe(
       "README block 2 (Retries) does not type-check: README.md:10:23 TS2339 Property 'nope' does not exist on type 'Accounts'.; README.md:9:32 TS2345 Argument of type 'string' is not assignable to parameter of type 'number'. Type 'string' is not assignable to type 'number'.",
     );
@@ -218,7 +226,13 @@ describe('ReadmeBlockCheckService (F34, Gate TS-6, OD-61)', () => {
     fakeTsc(tscOutcome(0, ''));
 
     await service.check(
-      { target: 'typescript', model, readmeContent: '# Acme\n', workingDirectory },
+      {
+        target: 'typescript',
+        model,
+        readmeContent: '# Acme\n',
+        workingDirectory,
+        command: typeScriptWriter.readmeCheckCommand,
+      },
       collector,
     );
 

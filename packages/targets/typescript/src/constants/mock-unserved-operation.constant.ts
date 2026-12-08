@@ -1,21 +1,13 @@
 import {
   ArrayFormat,
   type IMethodModel,
-  isJsonMediaType,
   isParameterRequiredInSignature,
   type ISdkModel,
   ParameterLocation,
   RequestEncoding,
-  toMediaTypeEssence,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
-
-/**
- * The response media types Prism 5.16.0 serves a generated body as: JSON, XML and `text/*`
- * (`prism-http-server` `dist/serialize.js`). Any other is served only when the body it generated is
- * a string; otherwise Prism answers 500, "Cannot find serializer".
- */
-const servedMediaTypePattern = /^(?:application\/(?:[^/]+\+)?(?:json|xml)|text\/[^/]+)$/;
+import type { ITestValueContext } from '@stainlex/writer-kit';
 
 /**
  * Says why a multipart request no test can send as the spec declares it, worded to follow `is`: a
@@ -30,10 +22,7 @@ const servedMediaTypePattern = /^(?:application\/(?:[^/]+\+)?(?:json|xml)|text\/
  * @param model - the SDK model, for `multipartSettings.arrayFormat`.
  * @returns the reason, or `null` when every required part keeps its name.
  */
-export const describeRenamedMultipartPart = (
-  method: IMethodModel,
-  model: ISdkModel,
-): string | null => {
+const describeRenamedMultipartPart = (method: IMethodModel, model: ISdkModel): string | null => {
   if (method.requestEncoding !== RequestEncoding.multipart) {
     return null;
   }
@@ -64,7 +53,7 @@ export const describeRenamedMultipartPart = (
  * @param includesOptional - whether the test sends the optional params.
  * @returns the reason, or `null` when the body is sent with a field or need not be sent.
  */
-export const describeEmptyRequiredForm = (
+const describeEmptyRequiredForm = (
   method: IMethodModel,
   includesOptional: boolean,
 ): string | null => {
@@ -82,20 +71,18 @@ export const describeEmptyRequiredForm = (
 };
 
 /**
- * Says why no test of an operation gets a success response from the mock, worded to follow `is`:
- * its success body is of a media type Prism serves only as JSON, XML or text, and its schema is not
- * a string (`IMethodModel.isResponseSchemaMaybeString`), so Prism has no string to send and answers 500.
+ * Says why the TypeScript runtime cannot send an operation's request as the spec declares it,
+ * worded to follow `is`: a multipart part it renames (`describeRenamedMultipartPart`), else, in the
+ * test with only required params, a required form body it sends empty (`describeEmptyRequiredForm`).
+ * `TestValueFindingService.findOperationSkip` checks it after the reasons every target shares.
  *
  * @param method - the method.
- * @returns the reason, or `null` when the mock can serve the body.
+ * @param context - the SDK model, and whether the test sends the optional params.
+ * @returns the reason, or `null` when the runtime sends the request as declared.
  */
-export const describeUnservedResponse = (method: IMethodModel): string | null => {
-  const { responseMediaType } = method;
-  if (responseMediaType === null || method.isResponseSchemaMaybeString) {
-    return null;
-  }
-  const essence = toMediaTypeEssence(responseMediaType);
-  return isJsonMediaType(essence) || servedMediaTypePattern.test(essence)
-    ? null
-    : `a ${essence} response with no string schema, which the mock cannot serialise`;
-};
+export const describeRuntimeSkip = (
+  method: IMethodModel,
+  context: ITestValueContext,
+): string | null =>
+  describeRenamedMultipartPart(method, context.model) ??
+  describeEmptyRequiredForm(method, context.includesOptional);

@@ -1,9 +1,12 @@
 import { type IModelDefinition, type TypeReference, TypeReferenceKind } from '@stainlex/sdk-model';
-import { type IUnwritableShape, UnwritableShapeKind } from '@stainlex/writer-kit';
+import {
+  type IComposedTypeSource,
+  type IUnwritableShape,
+  UnwritableShapeKind,
+} from '@stainlex/writer-kit';
 
 import { typeNestingLimit } from '../constants/type-nesting-limit.constant.js';
 import { toUnwritableShape } from '../constants/unwritable-shape-owners.constant.js';
-import type { IComposedTypeSource } from '../interfaces/i-composed-type-source.js';
 import type { IDeclaredType } from '../interfaces/i-declared-type.js';
 import type { INestedTypeHolder } from '../interfaces/i-nested-type-holder.js';
 import type { ITypeScope } from '../interfaces/i-type-scope.js';

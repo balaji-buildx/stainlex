@@ -383,6 +383,17 @@ describe('streaming handlers (F14, M2-Q41)', () => {
     ]);
   });
 
+  it('an empty event_type list fails validation, so no handler matches on no types', async () => {
+    await expect(
+      buildWithHandlers(`streaming:
+  on_event:
+    - { event_type: [], handle: yield }
+`),
+    ).rejects.toThrow(
+      'Config/SchemaViolation: streaming.on_event[0].event_type: must NOT have fewer than 1 items',
+    );
+  });
+
   it.each([
     ['kind: event without event_type', '{ kind: event, handle: yield }', 'event_type'],
     ['kind: data without data_starts_with', '{ kind: data, handle: done }', 'data_starts_with'],

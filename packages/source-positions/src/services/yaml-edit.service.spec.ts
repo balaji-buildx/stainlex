@@ -72,4 +72,57 @@ describe('YamlEditService', () => {
 
     expect(service.removeIn(text, ['ignored', 'FatalError'])).toBe('ignored:\n  Kept: true\n');
   });
+
+  it('reports whether a key is present', () => {
+    expect(service.hasIn(source, ['targets', 'typescript'])).toBe(true);
+    expect(service.hasIn(source, ['targets', 'node'])).toBe(false);
+  });
+
+  it('reads a string value, and null for an absent key or a non-string', () => {
+    expect(service.readStringIn(source, ['targets', 'typescript', 'package_name'])).toBe('acme');
+    expect(service.readStringIn('a: { b: 1 }', ['a', 'b'])).toBeNull();
+    expect(service.readStringIn('a: 1', ['z'])).toBeNull();
+  });
+
+  it('renames a key in place, keeping its value, its comment and its siblings', () => {
+    expect(
+      service.renameKey(source, ['diagnostics', 'ignored', 'Model/Recommended'], 'Model/Other'),
+    ).toBe(source.replace('Model/Recommended', 'Model/Other'));
+  });
+
+  it('leaves the text alone when the key to rename is absent', () => {
+    expect(service.renameKey(source, ['targets', 'node'], 'typescript')).toBe(source);
+  });
+
+  it('prints comments above keys, one # line per text line, and nothing else changes', () => {
+    const value = { a: { b: 1, c: [1, 2] }, d: 'x' };
+    const comments = [
+      { segments: ['a'], text: 'init: first' },
+      { segments: ['a', 'c'], text: 'init: nested\nd: injected' },
+      { segments: ['missing'], text: 'ignored' },
+    ];
+
+    const text = service.stringify(value, comments);
+
+    expect(text).toBe(
+      [
+        '# init: first',
+        'a:',
+        '  b: 1',
+        '  # init: nested',
+        '  # d: injected',
+        '  c:',
+        '    - 1',
+        '    - 2',
+        'd: x',
+        '',
+      ].join('\n'),
+    );
+    expect(service.stringify(value, [])).toBe(
+      text
+        .split('\n')
+        .filter((line) => !line.trimStart().startsWith('#'))
+        .join('\n'),
+    );
+  });
 });

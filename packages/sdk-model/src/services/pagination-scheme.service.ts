@@ -319,6 +319,7 @@ export class PaginationSchemeService {
         unmergedTypes: [],
         objectConstraints: null,
         isNullable: false,
+        description: null,
         isEmptyObject: false,
         nestedName: null,
         hasArraySuffix: false,

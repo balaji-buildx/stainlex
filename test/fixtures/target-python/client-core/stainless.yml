@@ -1,0 +1,16 @@
+# The Python walking skeleton's reduction of `packages/conformance/fixtures/client-core` (M4 task 325):
+# what scenario `client/f10-acceptance-1` exercises, and nothing the skeleton refuses (one
+# environment, one bearer credential read from ACME_API_KEY, one GET method).
+organization: { name: acme }
+environments:
+  production: https://production.conformance.invalid
+client_settings:
+  opts:
+    api_key: { type: string, read_env: ACME_API_KEY, auth: { security_scheme: BearerAuth } }
+resources:
+  cards:
+    models: { card: Card }
+    methods:
+      retrieve: get /cards/{card_id}
+targets:
+  python: { package_name: acme }

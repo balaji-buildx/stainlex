@@ -11,18 +11,20 @@ import {
 import { ModelNamingService } from '@stainlex/sdk-model';
 import { createTypescriptModule } from '@stainlex/target-typescript';
 import {
+  type IChildProcessOutcome,
   type ITargetWriter,
   TargetCheckStep,
   TargetWriterRegistryService,
+  ToolchainKind,
 } from '@stainlex/writer-kit';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { CheckCommandUnavailableException } from '../exceptions/check-command-unavailable.exception.js';
 import { MissingTargetWriterException } from '../exceptions/missing-target-writer.exception.js';
-import type { IChildProcessOutcome } from '../interfaces/i-child-process-outcome.js';
 import { CheckCommandRunnerService } from './check-command-runner.service.js';
 import { ChildProcessService } from './child-process.service.js';
 import { EnvService } from './env.service.js';
+import { ToolchainService } from './toolchain.service.js';
 
 /** tsc and Jest each start a toolchain, which takes a few seconds on a cold machine. */
 const toolchainTimeoutMs = 60_000;
@@ -31,12 +33,14 @@ const toolchainTimeoutMs = 60_000;
 const commandTimeoutMs = 45_000;
 
 const childProcessService = new ChildProcessService(new EnvService(), 1_000);
+const toolchainService = new ToolchainService(new EnvService());
 
 describe('CheckCommandRunnerService', () => {
   const { typeScriptWriter } = createTypescriptModule(new ModelNamingService());
   const runner = new CheckCommandRunnerService(
     new TargetWriterRegistryService([typeScriptWriter]),
     childProcessService,
+    toolchainService,
     commandTimeoutMs,
   );
   const temporaryRoot = mkdtempSync(join(tmpdir(), 'stainlex-check-runner-'));
@@ -231,15 +235,18 @@ describe('CheckCommandRunnerService', () => {
           {
             step: TargetCheckStep.test,
             command: 'typescript/bin/tsc',
+            toolchain: ToolchainKind.nodePackage,
             args: ['--noEmit', '-p', 'tsconfig.json'],
           },
         ],
         write: typeScriptWriter.write.bind(typeScriptWriter),
         inspect: typeScriptWriter.inspect.bind(typeScriptWriter),
+        buildCheckConfigFiles: typeScriptWriter.buildCheckConfigFiles.bind(typeScriptWriter),
       };
       const noisyRunner = new CheckCommandRunnerService(
         new TargetWriterRegistryService([noisyWriter]),
         childProcessService,
+        toolchainService,
         commandTimeoutMs,
       );
       const lines = Array.from(
@@ -303,6 +310,7 @@ describe('CheckCommandRunnerService', () => {
     const fixedRunner = new CheckCommandRunnerService(
       new TargetWriterRegistryService([typeScriptWriter]),
       new FixedOutcomeChildProcessService(new EnvService(), 1_000),
+      toolchainService,
       commandTimeoutMs,
     );
 
@@ -333,15 +341,18 @@ describe('CheckCommandRunnerService', () => {
           {
             step: TargetCheckStep.test,
             command: 'typescript/bin/tsc',
+            toolchain: ToolchainKind.nodePackage,
             args: ['--watch', '-p', 'tsconfig.json'],
           },
         ],
         write: typeScriptWriter.write.bind(typeScriptWriter),
         inspect: typeScriptWriter.inspect.bind(typeScriptWriter),
+        buildCheckConfigFiles: typeScriptWriter.buildCheckConfigFiles.bind(typeScriptWriter),
       };
       const impatientRunner = new CheckCommandRunnerService(
         new TargetWriterRegistryService([watchingWriter]),
         childProcessService,
+        toolchainService,
         3_000,
       );
       writeTypeScriptProject('export const total: number = 1;\n');
@@ -415,10 +426,12 @@ describe('CheckCommandRunnerService', () => {
       ),
       write: typeScriptWriter.write.bind(typeScriptWriter),
       inspect: typeScriptWriter.inspect.bind(typeScriptWriter),
+      buildCheckConfigFiles: typeScriptWriter.buildCheckConfigFiles.bind(typeScriptWriter),
     };
     const lintOnlyRunner = new CheckCommandRunnerService(
       new TargetWriterRegistryService([lintOnlyWriter]),
       childProcessService,
+      toolchainService,
       commandTimeoutMs,
     );
 
@@ -441,14 +454,21 @@ describe('CheckCommandRunnerService', () => {
       ...typeScriptWriter,
       target: 'missing-tsc',
       checkCommands: [
-        { step: TargetCheckStep.lint, command: 'no-such-typescript/bin/tsc', args: [] },
+        {
+          step: TargetCheckStep.lint,
+          command: 'no-such-typescript/bin/tsc',
+          toolchain: ToolchainKind.nodePackage,
+          args: [],
+        },
       ],
       write: typeScriptWriter.write.bind(typeScriptWriter),
       inspect: typeScriptWriter.inspect.bind(typeScriptWriter),
+      buildCheckConfigFiles: typeScriptWriter.buildCheckConfigFiles.bind(typeScriptWriter),
     };
     const missingTscRunner = new CheckCommandRunnerService(
       new TargetWriterRegistryService([missingTscWriter]),
       childProcessService,
+      toolchainService,
       commandTimeoutMs,
     );
 

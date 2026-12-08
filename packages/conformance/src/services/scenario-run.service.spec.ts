@@ -1,4 +1,5 @@
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { ToolchainKind } from '@stainlex/writer-kit';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -11,11 +12,12 @@ import { runsDirectoryName } from '../constants/conformance-run.constant.js';
 import { CallMode } from '../enums/call-mode.enum.js';
 import { ContractRow } from '../enums/contract-row.enum.js';
 import { FileSource } from '../enums/file-source.enum.js';
+import { ScenarioOutcomeKind } from '../enums/scenario-outcome-kind.enum.js';
 import { ScriptedAction } from '../enums/scripted-action.enum.js';
-import { ScenarioInvalidException } from '../exceptions/scenario-invalid.exception.js';
 import type { IDriverReport } from '../interfaces/i-driver-report.js';
 import type { IDriverRunOutcome } from '../interfaces/i-driver-run-outcome.js';
 import type { IDriverRunRequest } from '../interfaces/i-driver-run-request.js';
+import type { IDivergence } from '../interfaces/i-divergence.js';
 import type { ILoadedScenario } from '../interfaces/i-loaded-scenario.js';
 import type { IScenario } from '../interfaces/i-scenario.js';
 import type { IScenarioResult } from '../interfaces/i-scenario-result.js';
@@ -32,7 +34,11 @@ const context: IScenarioRunContext = {
   target: 'typescript',
   fixtureDirectory: '/fixtures/basic',
   executable: '/runtimes/node',
-  runCommand: { command: '/fixtures/basic/build/conformance/src/driver.js', args: [] },
+  runCommand: {
+    command: '/fixtures/basic/build/conformance/src/driver.js',
+    toolchain: ToolchainKind.nodePackage,
+    args: [],
+  },
 };
 
 /** The report a driver writes when the scenario's one call returned `{ id: 'a' }`. */
@@ -48,9 +54,13 @@ const matchingReport: IDriverReport = {
  * Builds the `harness/smoke` scenario: one `GET /items` answered `200 { id: 'a' }`.
  *
  * @param overrides - the scenario fields that differ.
+ * @param fixtureEditions - the target editions its fixture writes; none by default.
  * @returns the loaded scenario.
  */
-function loadedScenario(overrides: Partial<IScenario> = {}): ILoadedScenario {
+function loadedScenario(
+  overrides: Partial<IScenario> = {},
+  fixtureEditions: ILoadedScenario['fixtureEditions'] = [],
+): ILoadedScenario {
   const scenario: IScenario = {
     fixture: 'basic',
     description: 'One call, one request.',
@@ -71,6 +81,7 @@ function loadedScenario(overrides: Partial<IScenario> = {}): ILoadedScenario {
       outcomes: [{ result: { id: 'a' } }],
     },
     divergences: [],
+    targetExceptions: [],
     ...overrides,
   };
   return {
@@ -78,6 +89,7 @@ function loadedScenario(overrides: Partial<IScenario> = {}): ILoadedScenario {
     id: 'smoke',
     path: 'packages/conformance/scenarios/harness/smoke.yml',
     scenario,
+    fixtureEditions,
   };
 }
 
@@ -113,14 +125,16 @@ function fakeRun(
  *
  * @param run - the driver runner's `run`.
  * @param loaded - the scenario; {@link loadedScenario} by default.
+ * @param runContext - the target and fixture; {@link context} by default.
  * @returns the result.
  */
 function runScenario(
   run: IDriverRunner['run'],
   loaded: ILoadedScenario = loadedScenario(),
+  runContext: IScenarioRunContext = context,
 ): Promise<IScenarioResult> {
   const { scenarioRunService } = createConformanceModule(yamlSourceService, { run });
-  return scenarioRunService.run(loaded, context);
+  return scenarioRunService.run(loaded, runContext);
 }
 
 /**
@@ -136,7 +150,7 @@ function firstRequest(run: FakeDriverRun): IDriverRunRequest {
 }
 
 describe('ScenarioRunService', () => {
-  it('a passing scenario has isPassed true, and its port refuses connections afterwards', async () => {
+  it('a passing scenario has the outcome pass, and its port refuses connections afterwards', async () => {
     const driverRun = fakeRun();
 
     const result = await runScenario(driverRun);
@@ -145,7 +159,7 @@ describe('ScenarioRunService', () => {
       id: 'smoke',
       fixture: 'basic',
       row: ContractRow.harness,
-      isPassed: true,
+      outcome: ScenarioOutcomeKind.pass,
       failures: [],
     });
     await expect(fetch(firstRequest(driverRun).input.serverOrigin)).rejects.toThrow();
@@ -289,7 +303,7 @@ describe('ScenarioRunService', () => {
   it("an invalid report fails with 'invalid driver report' and the excerpt", async () => {
     const result = await runScenario(fakeRun({ reportText: '{"outcomes":[]}' }));
 
-    expect(result.isPassed).toBe(false);
+    expect(result.outcome).toBe(ScenarioOutcomeKind.fail);
     expect(result.failures).toHaveLength(1);
     expect(result.failures[0]).toContain('invalid driver report');
     expect(result.failures[0]).toContain('driver output tail');
@@ -300,7 +314,7 @@ describe('ScenarioRunService', () => {
       fakeRun({ isTimedOut: true, exitCode: null, reportText: null }),
     );
 
-    expect(result.isPassed).toBe(false);
+    expect(result.outcome).toBe(ScenarioOutcomeKind.fail);
     expect(result.failures).toHaveLength(1);
     expect(result.failures[0]).toContain('driver timed out after 60000 ms');
     expect(result.failures[0]).toContain('driver output tail');
@@ -309,7 +323,7 @@ describe('ScenarioRunService', () => {
   it('exit code 3 fails, naming the code', async () => {
     const result = await runScenario(fakeRun({ exitCode: 3 }));
 
-    expect(result.isPassed).toBe(false);
+    expect(result.outcome).toBe(ScenarioOutcomeKind.fail);
     expect(result.failures).toHaveLength(1);
     expect(result.failures[0]).toContain('driver exited with code 3');
     expect(result.failures[0]).toContain('driver output tail');
@@ -347,26 +361,26 @@ describe('ScenarioRunService', () => {
     ]);
   });
 
-  it('a divergence naming typescript throws ScenarioInvalidException', async () => {
-    const driverRun = fakeRun();
+  it('a divergence for the newer typescript edition is not selected when the fixture writes none', async () => {
     const loaded = loadedScenario({
       divergences: [
         {
           target: 'typescript',
-          editions: ['typescript.2025-10-08'],
+          editions: ['typescript.2025-10-10'],
           expect: { requests: [], outcomes: [{}] },
         },
       ],
     });
 
-    await expect(runScenario(driverRun, loaded)).rejects.toThrow(ScenarioInvalidException);
-    expect(driverRun).not.toHaveBeenCalled();
+    const result = await runScenario(fakeRun(), loaded);
+
+    expect(result).toMatchObject({ outcome: ScenarioOutcomeKind.pass, failures: [] });
   });
 
   it('an unexpected request fails a scenario whose report matches', async () => {
     const result = await runScenario(fakeRun({}, ['/items', '/unscripted']));
 
-    expect(result.isPassed).toBe(false);
+    expect(result.outcome).toBe(ScenarioOutcomeKind.fail);
     expect(result.failures).toContain('request 1 was unmatched: GET /unscripted');
   });
 
@@ -381,5 +395,144 @@ describe('ScenarioRunService', () => {
     await expect(runScenario(driverRun)).rejects.toThrow('spawn failed');
     expect(serverOrigin).not.toBe('');
     await expect(fetch(serverOrigin)).rejects.toThrow();
+  });
+});
+
+/** The `go` run context of the divergence specs. */
+const goContext: IScenarioRunContext = { ...context, target: 'go' };
+
+/** Every edition the registry has for `go`. */
+const everyGoEdition = ['go.2025-10-08', 'go.2026-2-3', 'go.2026-03-10', 'go.2026-04-15'];
+
+/**
+ * A `go` divergence whose route `GET /things` answers `{ id: 'b' }` and whose expectation is that one
+ * request and result.
+ *
+ * @param fields - the divergence fields that differ.
+ * @returns the divergence.
+ */
+function goDivergence(fields: Partial<IDivergence> = {}): IDivergence {
+  return {
+    target: 'go',
+    editions: ['go.2025-10-08'],
+    routes: [
+      {
+        method: 'GET',
+        path: '/things',
+        responses: [{ action: ScriptedAction.respond, status: 200, body: { id: 'b' } }],
+      },
+    ],
+    expect: {
+      requests: [{ method: 'GET', path: '/things' }],
+      outcomes: [{ result: { id: 'b' } }],
+    },
+    ...fields,
+  };
+}
+
+/** A driver that requests `GET /things` and reports `{ id: 'b' }`, as the divergence expects. */
+function divergentRun(): FakeDriverRun {
+  return fakeRun(
+    { reportText: JSON.stringify({ ...matchingReport, outcomes: [{ result: { id: 'b' } }] }) },
+    ['/things'],
+  );
+}
+
+describe('ScenarioRunService divergence selection (M5 task 401)', () => {
+  it('divergence selected by target and edition', async () => {
+    const driverRun = divergentRun();
+    const loaded = loadedScenario({ divergences: [goDivergence()] }, [
+      { target: 'go', edition: 'go.2025-10-08' },
+    ]);
+
+    const result = await runScenario(driverRun, loaded, goContext);
+
+    expect(result).toMatchObject({ outcome: ScenarioOutcomeKind.divergence, failures: [] });
+    expect(firstRequest(driverRun).timeoutMs).toBe(60_000);
+  });
+
+  it('a fixture that writes no go edition builds under the oldest, go.2025-10-08, which selects it (ON-53)', async () => {
+    const oldestOnly = loadedScenario({ divergences: [goDivergence()] });
+    const everyEdition = loadedScenario({
+      divergences: [goDivergence({ editions: everyGoEdition })],
+    });
+
+    const results = await Promise.all([
+      runScenario(divergentRun(), oldestOnly, goContext),
+      runScenario(divergentRun(), everyEdition, goContext),
+    ]);
+
+    expect(results.map(({ outcome }) => outcome)).toEqual([
+      ScenarioOutcomeKind.divergence,
+      ScenarioOutcomeKind.divergence,
+    ]);
+  });
+
+  it('a divergence is not selected for another written edition, a newer edition than the oldest, or another target', async () => {
+    const otherEdition = loadedScenario({ divergences: [goDivergence()] }, [
+      { target: 'go', edition: 'go.2026-03-10' },
+    ]);
+    const newerOnly = loadedScenario({
+      divergences: [goDivergence({ editions: ['go.2026-03-10'] })],
+    });
+    const otherTarget = loadedScenario({
+      divergences: [goDivergence({ editions: everyGoEdition })],
+    });
+
+    const results = await Promise.all([
+      runScenario(fakeRun(), otherEdition, goContext),
+      runScenario(fakeRun(), newerOnly, goContext),
+      runScenario(fakeRun(), otherTarget),
+    ]);
+
+    expect(results.map(({ outcome }) => outcome)).toEqual([
+      ScenarioOutcomeKind.pass,
+      ScenarioOutcomeKind.pass,
+      ScenarioOutcomeKind.pass,
+    ]);
+  });
+
+  it('a target with no registered edition and none written selects no divergence', async () => {
+    const loaded = loadedScenario({
+      divergences: [goDivergence({ target: 'fake', editions: [] })],
+    });
+
+    const result = await runScenario(fakeRun(), loaded, { ...context, target: 'fake' });
+
+    expect(result.outcome).toBe(ScenarioOutcomeKind.pass);
+  });
+
+  it('a selected divergence whose expectation is not met fails', async () => {
+    const loaded = loadedScenario({ divergences: [goDivergence({ editions: everyGoEdition })] });
+
+    const result = await runScenario(fakeRun({}, ['/things']), loaded, goContext);
+
+    expect(result.outcome).toBe(ScenarioOutcomeKind.fail);
+    expect(result.failures).not.toEqual([]);
+  });
+
+  it('divergence timeoutMs overrides 60000', async () => {
+    // Stands in for a driver that sleeps 61 s: it times out under any limit below that.
+    const slowRun = vi.fn(async (request: IDriverRunRequest): Promise<IDriverRunOutcome> => {
+      const run = divergentRun();
+      const outcome = await run(request);
+      return request.timeoutMs < 61_000
+        ? { ...outcome, isTimedOut: true, exitCode: null }
+        : outcome;
+    });
+    const slow = loadedScenario({
+      divergences: [goDivergence({ editions: everyGoEdition, timeoutMs: 90_000 })],
+    });
+    const unchanged = loadedScenario({ divergences: [goDivergence({ editions: everyGoEdition })] });
+
+    const results = await Promise.all([
+      runScenario(slowRun, slow, goContext),
+      runScenario(slowRun, unchanged, goContext),
+    ]);
+
+    expect(results[0]).toMatchObject({ outcome: ScenarioOutcomeKind.divergence, failures: [] });
+    expect(results[1].failures).toEqual([
+      'driver timed out after 60000 ms; driver output: driver output tail',
+    ]);
   });
 });

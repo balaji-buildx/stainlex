@@ -11,7 +11,8 @@ export interface ISuppressionRule {
   kind: SuppressionKind;
   /**
    * What `kind` narrows to, or `null` for `everywhere`. For `location`, a spec JSON pointer (it
-   * starts with `/`) or a config key path; for `target`, the target's name.
+   * starts with `/`), a config key path or a surface symbol written `<target>:<symbol>` (F41, the
+   * acknowledgement of a break); for `target`, the target's name.
    */
   value: string | null;
   /**
@@ -19,6 +20,11 @@ export interface ISuppressionRule {
    * names both, which matches only a diagnostic matching both.
    */
   target: string | null;
+  /**
+   * Why the owner accepts what the rule silences, or `null` when the entry gives none. An
+   * acknowledged break is reported with it (F41).
+   */
+  reason: string | null;
   /** Where the rule is written in the config, so a stale rule can be pointed at. */
   ruleLocation: IConfigLocation | null;
 }

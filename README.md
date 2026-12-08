@@ -1,63 +1,198 @@
 # stainlex
 
-**An open-source SDK generator with the full functionality of Stainless, and it reads your existing
-`stainless.yml` as-is.**
+**Open-source SDK generator, compatible with Stainless. Point it at your OpenAPI spec and your existing
+`stainless.yml`, unchanged, and get idiomatic, publish-ready SDKs.**
 
-Give stainlex an OpenAPI spec and a config, and it generates idiomatic, publish-ready SDKs for
-TypeScript, Python, Go, Java, Kotlin, Ruby, PHP and C#, plus a Terraform provider, a CLI and an MCP
-server. Every SDK includes:
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](package.json)
+![Node 24](https://img.shields.io/badge/node-24-339933.svg)
+![pnpm 11](https://img.shields.io/badge/pnpm-11-F69220.svg)
+![Status: phase 2 built](https://img.shields.io/badge/status-phase%202%20built-orange.svg)
 
-- retries, pagination, streaming, typed errors and webhook verification;
-- generated tests;
-- a README and changelog;
-- automated release PRs.
+Stainless wound down its hosted SDK generator on 2026-05-18. Stainlex lets its customers keep generating,
+regenerating and releasing their SDKs with no breaking change for their users. It runs locally and in
+your own CI. It needs no account and sends no telemetry.
 
-Hand-written code in your SDK repos survives every regeneration.
+- **Your config works unchanged.** An unchanged `stainless.yml` is a valid stainlex config. A key stainlex
+  does not honour yet raises a diagnostic; nothing is silently ignored.
+- **Your users see no break.** The generated public surface matches the last Stainless build, and the
+  parity suite checks it against pinned Stainless-generated SDKs.
+- **Your custom code survives.** `stainlex adopt` takes over an existing Stainless-generated repository,
+  and every regeneration keeps the code you wrote by hand.
+- **Your releases keep flowing.** Release PRs, changelogs and publishing run through your own CI, carrying
+  on from your current version.
 
-Stainless wound down its hosted SDK generator on 2026-05-18. Stainlex lets its customers keep
-regenerating and releasing without a breaking change for their users:
+---
 
-- an unchanged `stainless.yml` is a valid stainlex config;
-- `stainlex adopt` takes over an existing Stainless-generated repository with its custom code intact.
+## Contents
 
-> **Status:** phase 1, milestone M0 (walking skeleton). `stainlex build` and `stainlex lint` generate
-> and check a TypeScript SDK for a small fixture API. Everything else is specified in the
-> [wiki](wiki/README.md) and not built yet.
+- [Targets](#targets)
+- [Quick start](#quick-start)
+- [Commands](#commands)
+- [Migrating from Stainless](#migrating-from-stainless)
+- [What every SDK includes](#what-every-sdk-includes)
+- [Principles](#principles)
+- [Project status](#project-status)
+- [Contributing](#contributing)
+- [Licence](#licence)
 
-## Read this first
+## Targets
 
-| | |
+| Target | Status |
 |---|---|
-| [What we are building](wiki/00-orientation/what-we-are-building.md) | The whole idea, one page |
-| [Why now](wiki/00-orientation/why-now.md) | The Stainless wind-down and what it left customers holding |
-| [Specification](wiki/02-spec/index.md) | All 46 features, with phase and status |
-| [Migration](wiki/04-migration/index.md) | Moving from Stainless with zero breaking changes |
+| TypeScript | Built ([F21](wiki/02-spec/f21-typescript.md)) |
+| Python | Built ([F22](wiki/02-spec/f22-python.md)) |
+| Go (v1 and v2 surfaces) | Built ([F23](wiki/02-spec/f23-go.md)) |
+| Java, Kotlin, Ruby, PHP, C#, Terraform, CLI, MCP server | Specified, planned for later phases ([spec index](wiki/02-spec/index.md)) |
 
-## Principles in one line each
+## Quick start
+
+Stainlex is not published to npm yet, so build it from source.
+
+**Requirements:** Node 24 and pnpm 11. Building the Python or Go targets also needs Python with
+[uv](https://docs.astral.sh/uv/), or Go.
+
+```sh
+git clone https://github.com/balaji-buildx/stainlex.git
+cd stainlex
+pnpm install
+pnpm build
+```
+
+A project is a directory with a `.stainless/workspace.json`. That file names the spec, the config and where
+each target is written:
+
+```json
+{
+  "openapi_spec": "../openapi.yml",
+  "stainless_config": "../stainless.yml",
+  "targets": { "typescript": { "output_path": "../out/typescript" } }
+}
+```
+
+The config is an ordinary `stainless.yml`:
+
+```yaml
+organization: { name: acme, docs: https://docs.acme.example, contact: dev@acme.example }
+environments: { production: https://api.acme.example }
+client_settings:
+  opts:
+    api_key: { type: string, read_env: ACME_API_KEY, auth: { security_scheme: BearerAuth } }
+resources:
+  accounts:
+    models: { account: Account }
+    methods:
+      retrieve: get /accounts/{account_id}
+      create: post /accounts
+targets:
+  typescript: { package_name: acme }
+```
+
+Then, from that directory:
+
+```sh
+node path/to/stainlex/apps/cli/dist/main.js lint    # check the spec and config, write nothing
+node path/to/stainlex/apps/cli/dist/main.js build   # generate every enabled target and run its checks
+```
+
+[`test/fixtures/acme/m0`](test/fixtures/acme/m0) is this example, ready to run. With no config yet,
+`stainlex init` writes a first one guessed from your spec.
+
+`build` writes only to an `output_path` that holds nothing else ([F42](wiki/02-spec/f42-stainlex-cli.md)).
+To regenerate into an SDK repository that has custom code in it, use `build --integrate`
+([F37](wiki/02-spec/f37-custom-code-preservation.md)).
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `build` | Generate every enabled target and run its checks. `--integrate` regenerates into your SDK repository and keeps custom code; `--target` picks one target |
+| `lint` | Load the config and spec and print diagnostics only |
+| `init` | Write a first config guessed from the spec, never over an existing file ([F9](wiki/02-spec/f09-config-bootstrap.md)) |
+| `migrate` | Report how every key of an existing `stainless.yml` and every spec extension is handled ([F46](wiki/02-spec/f46-stainless-migration.md)) |
+| `adopt <repo>` | Take over a Stainless-generated SDK repository: regenerate its baseline, classify the drift, verify, and with `--push` publish it ([F46](wiki/02-spec/f46-stainless-migration.md)) |
+| `diff <base> [head]` | Diff the SDK public surface between two revisions of the spec and config, flagging breaking changes ([F41](wiki/02-spec/f41-breaking-change-detection.md)) |
+| `preview` | Show what the working tree changes against a base: diagnostics, SDK diff, breaking changes ([F40](wiki/02-spec/f40-preview-builds-and-ci.md)) |
+| `release` | Show the release state of the repository ([F38](wiki/02-spec/f38-versioning-and-release.md)) |
+| `conformance` | Run the runtime conformance scenarios against a target |
+| `schema`, `spec`, `workspace` | Print the config JSON schema, print the transformed spec, create or show the workspace file |
+
+Global options include `--format pretty|json|jsonl` and `--fail-on <severity>`. Run
+`stainlex <command> --help` for the rest.
+
+**In CI:** [`apps/action`](apps/action) is a GitHub Action with `build`, `preview` and `merge` modes. It
+builds preview SDKs on pull requests, comments with the diff, and merges into your SDK repositories
+([F40](wiki/02-spec/f40-preview-builds-and-ci.md)). It runs in your CI with your tokens.
+
+## Migrating from Stainless
+
+1. Run `stainlex migrate` against your existing `stainless.yml` to see how each key is handled.
+2. Run `stainlex adopt <repo>` on each SDK repository. It regenerates the Stainless baseline, checks that
+   the result matches, and commits the adoption with your custom code intact.
+3. Swap Stainless's GitHub workflow for stainlex's action. The next release continues from your current
+   version.
+
+The full guide is in [Migration](wiki/04-migration/index.md).
+
+## What every SDK includes
+
+- Retries, timeouts, pagination, streaming, file uploads and typed errors.
+- Webhook verification and authentication from your security schemes.
+- Generated tests and a mock server.
+- A README, an `api.md` reference and a changelog.
+- Automated release PRs and publishing workflows (npm, PyPI, the Go module proxy).
+
+Coverage per target is tracked on each feature page. A few runtime features, such as Go's webhooks and
+WebSockets, are planned for phase 3.
+
+## Principles
 
 Stainless compatibility is a contract · the public surface belongs to your users · deterministic output ·
 idiomatic code per language · custom code is never lost · loud diagnostics with fixes · one runtime
 contract for every target · local-first with no telemetry · editions, not surprises · no paywalls.
 [Details](wiki/01-principles/principles.md).
 
-## Build and run
+## Project status
 
-Node 24 and pnpm 11 are required.
+**Phase 2 is built, and its sign-off is pending** ([D127](wiki/06-decisions/decision-log-phase-2-close.md),
+2026-12-08).
 
-- `pnpm install && pnpm build` builds every package and the CLI.
-- `pnpm check` runs the full gate: harness, lint, typecheck, build, unit and end-to-end tests.
-- `node apps/cli/dist/main.js build` generates an SDK from the directory holding `.stainless/workspace.json`,
-  which names the spec, the config and each target's `output_path`. `lint` checks the same inputs
-  without writing anything. `test/fixtures/acme/m0` is a working example.
-- In M0, point `output_path` at a directory you do not work in: `build` refuses one that holds `.git` or
-  any file it does not write ([F42](wiki/02-spec/f42-stainlex-cli.md)).
+- **Phase 1:** the TypeScript target, the CLI and the conformance suite. Signed off with D96.
+- **Phase 2:** the Python and Go targets, custom-code preservation, versioning and release, publishing,
+  preview builds, breaking-change detection, `init`, `migrate` and `adopt`.
 
-## Tooling
+Items moved to phase 3 are listed on each feature page. The [roadmap](wiki/05-roadmap/build-order.md) gives
+the build order.
 
-- `pnpm install && pnpm wiki:serve` serves the wiki as a browsable site at http://localhost:3100.
-- `python tools/verify-wiki.py` checks links, orphans, indexes, page budget, front-matter and migration
-  key coverage.
-- `python tools/generate-exports.py` regenerates `wiki/_exports/`.
+## Contributing
 
-*Stainlex is an independent project. It is not affiliated with Stainless or Anthropic. "Stainless" is
-used only to describe compatibility.*
+Everything about the project lives in the [wiki](wiki/README.md): the specification, the Stainless reference
+material, the decisions, and the implementation plans. Read these first:
+
+1. [What we are building](wiki/00-orientation/what-we-are-building.md)
+2. [Principles](wiki/01-principles/principles.md)
+3. [Code conventions](wiki/07-implementation/conventions/code-conventions-v1.md) and
+   [naming conventions](wiki/07-implementation/conventions/naming-conventions-v1.md)
+
+**Development commands:**
+
+| Command | What it runs |
+|---|---|
+| `pnpm check` | The full local gate: harness, lint, typecheck, build, toolchain check, unit and end-to-end tests |
+| `pnpm test:parity` | The parity suite against pinned Stainless-generated SDKs |
+| `pnpm check:matrix` | The runtime matrices (Node, Python × Pydantic, Go versions) |
+| `pnpm wiki:serve` | The wiki as a browsable site at http://localhost:3100 |
+| `python tools/verify-wiki.py` | Wiki links, indexes, page budgets and front-matter |
+
+**Rules that never bend:**
+- Every Stainless behaviour stainlex honours traces to a cited source. Anything unverified is marked
+  UNCONFIRMED.
+- Output is byte-for-byte deterministic.
+- Custom code is never overwritten.
+- No hosted service and no telemetry.
+
+## Licence
+
+[Apache-2.0](package.json).
+
+*Stainlex is an independent project. It is not affiliated with Stainless or Anthropic. "Stainless" is used
+only to describe compatibility.*

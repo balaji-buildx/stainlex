@@ -11,7 +11,7 @@ import { type IOutputFile, UnwritableShapeKind } from '@stainlex/writer-kit';
 import { afterAll, describe, expect, it } from 'vitest';
 
 import { createTypescriptModule } from '../typescript.module.js';
-import { compileStrictly } from './typescript-compile.spec-support.js';
+import { compileStrictly } from '../test-support/typescript-compile.spec-support.js';
 import { requireShape } from './unwritable-shape.spec-support.js';
 
 const context = { generatorVersion: '0.0.0-test' };
@@ -60,6 +60,11 @@ paths:
   /events:
     get:
       responses: { '200': { description: OK, content: { text/event-stream: { schema: { $ref: '#/components/schemas/Event' } } } } }
+  /logs:
+    get:
+      parameters:
+        - { name: tail, in: query, schema: { type: integer } }
+      responses: { '200': { description: OK, content: { text/event-stream: { schema: { type: string } } } } }
   /results:
     get:
       responses: { '200': { description: OK, content: { application/x-jsonl: { schema: { $ref: '#/components/schemas/Event' } } } } }
@@ -362,6 +367,42 @@ describe('streaming methods in TypeScript (F14, AN-M2b 9-10)', () => {
     );
   });
 
+  it('a text/event-stream response with no streaming block always streams, its string event named as the response (H5)', async () => {
+    // hypeman-ts `instances.logs` and `builds.events` have no block (kernel-hypeman-9f6b1712
+    // stainless.yml:98): `query: InstanceLogsParams | undefined = {}`, `APIPromise<Stream<InstanceLogsResponse>>`,
+    // `stream: true`, `InstanceLogsResponse = string`; api.md `logs(id, { ...params }) -> string` and
+    // `events(id, { ...params }) -> BuildEvent` (src/resources/instances/instances.ts:128-139,790,
+    // src/resources/builds.ts:50-61, api.md:48,58,197@22f83f9d).
+    const model = await buildModel(['      logs: get /logs', '      watch: get /events']);
+    const resource = squash(contentOf(await typeScriptWriter.write(model, context), resourcePath));
+    const [messages] = model.resources;
+    const logs = messages?.methods.find(({ name }) => name === 'logs');
+    const watch = messages?.methods.find(({ name }) => name === 'watch');
+    if (logs === undefined || watch === undefined) {
+      throw new Error('the logs and watch methods were not bound');
+    }
+    const owner = { clientPath: 'client.messages', filePath: resourcePath };
+    const { languageProfile } = typeScriptWriter;
+
+    expect(typeScriptWriter.findUnwritableShapes(model)).toEqual([]);
+    expect(resource).toContain(
+      'logs(query: MessageLogsParams | undefined = {}, options?: RequestOptions): APIPromise<Stream<MessageLogsResponse>> {',
+    );
+    expect(resource).toContain(
+      "return this._client.get('/logs', { query, ...options, headers: buildHeaders([{ Accept: 'text/event-stream' }, options?.headers]), stream: true });",
+    );
+    expect(resource).toContain('export type MessageLogsResponse = string;');
+    expect(resource).toContain('watch(options?: RequestOptions): APIPromise<Stream<Event>> {');
+    expect(resource).not.toContain('__binaryResponse');
+    expect(languageProfile.findWrittenStreaming(logs)?.eventTypeName).toBe('MessageLogsResponse');
+    expect(languageProfile.renderApiMdMethodLine(logs, owner, model)).toBe(
+      `- <code title="get /logs">client.messages.<a href="./${resourcePath}">logs</a>({ ...params }) -> string</code>`,
+    );
+    expect(languageProfile.renderApiMdMethodLine(watch, owner, model)).toBe(
+      `- <code title="get /events">client.messages.<a href="./${resourcePath}">watch</a>() -> Event</code>`,
+    );
+  });
+
   it('results writes JSONLDecoder through _thenUnwrap', async () => {
     const resource = await writeResource(writtenMethods);
 
@@ -559,6 +600,7 @@ describe('streaming methods TypeScript refuses (F14, P1)', () => {
                     isNullable: false,
                     isEmptyObject: false,
                   },
+                  itemName: 'Event',
                   hasPageAlias: false,
                 },
               }

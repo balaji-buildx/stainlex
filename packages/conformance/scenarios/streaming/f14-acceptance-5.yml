@@ -43,3 +43,16 @@ expect:
     - result: { received: [{ type: hello }, { type: ack }], closeCode: 1000, reconnects: 1 }
   origins: [wss://api.conformance.invalid]
 divergences: []
+targetExceptions:
+  - {
+      target: python,
+      kind: notWritten,
+      owner: 'phase 3, re-check on new evidence',
+      reason: 'WebSocket methods are not written for python: no observed generic instance (task 416)',
+    }
+  - {
+      target: go,
+      kind: notWritten,
+      owner: 'phase 3, re-check on new evidence',
+      reason: 'WebSocket methods are not written for go: no pinned Go SDK shows one (task 440, M5 task 459)',
+    }

@@ -6,6 +6,10 @@ area: core
 phase: 1
 depends_on: [F1, F6, F7]
 stainless_keys: [x-stainless-override-schema, x-stainless-only]
+open_in_later_phase:
+  - criterion: `x-stainless-param: false`: no source
+    owner: phase 3
+    reason: re-check on new evidence (the M4 task 308 note, 2026-11-10)
 ---
 
 # F8 — `x-stainless-*` OpenAPI extensions
@@ -273,3 +277,10 @@ which is left as first written. The code already names that owner (`honoured-ext
 - Acceptance 1: `f8-acceptance-1` (`every-extension.acceptance.spec.ts`, the aggregate test and one per extension field): every catalogue extension at its placement gives no extension diagnostics and sets its model field. The TypeScript output half is built for the extensions whose owners landed in M1b (the M1b status note above).
 - Acceptance 2: `f8-acceptance-2`. Acceptance 3: `f8-acceptance-3`. Acceptance 4: `f8-acceptance-4`, at the SDK-model level, the D31 standard; it is re-checked on Go output with F23 (phase 2), as F6 acceptance 4 is.
 - Owned by phase 2 or by another feature, and not holding the page: the output half of the carried-only extensions on Go, Terraform, snippets and examples ([F23](f23-go.md), [F29](f29-terraform.md), [F36](f36-code-samples.md), [F45](f45-docs-site.md)); `x-stainless-param: false` and a string `x-stainless-param` that names nothing, F8 (phase 2, task 235 note above); the TypeScript naming overrides other than a declared model's `type_name`, F7 (phase 2); the Go rename, the array suffix on a declared model and the model extensions on a schema that is no declared model; `x-stainless-pagination-property` keys other than `purpose` (F13, phase 2, D86); request-body Terraform attributes (F29).
+
+**2026-11-10 (M4 task 308, D103): carry-over evidence verdicts.** Sources: recon R4 and R5 (pinned SHAs, retrieved 2026-11-10) and the [M4 design](../07-implementation/phase-2/m4-design-v1.md) §3.4 and §5. A file counts only under the provenance rule (design §3.4, D103 item 2: Stainless banner on a release before the generator switch; a bannerless runtime file only when identical across two independent same-vintage SDKs). "Phase 3" below means owner "phase 3, re-check on new evidence" (D103 item 4); the diagnostic or refusal stays. No status change.
+
+- `x-stainless-param` string form: EVIDENCE FOUND (R5 §7; CF-SPEC `R2 Bucket.json` line 5620 with CF-TS `r2/buckets/buckets.ts:203-209`, `storage_class` sent as header `cf-r2-storage-class`). A string on a nested schema property does not rename a header argument. Owner: M5c build row.
+- `x-stainless-param: false`: NO SOURCE (R5 §7). Owner: phase 3.
+
+**2026-11-10 (M5c task 498): the string form is built.** The R2 header parameters carry the string on the parameter's own schema (`cf-r2-storage-class`: `allOf` of the storage-class component, with `x-stainless-param: storage_class`). The SDK model already read that placement (erratum 40-R1), and the TypeScript writer writes it: the params field is `storage_class` and the header goes out as `cf-r2-storage-class`, as CF-TS `r2/buckets/buckets.ts:203-209` shows. Task 498 pins it with `x-stainless-param-header.acceptance.spec.ts`. The same spec's other R2 header, `cf-r2-jurisdiction`, takes the string through a `$ref` to a component schema (`r2_jurisdiction`); that placement is still `OAS/ExtensionMisplaced` and the header keeps its wire name, because no source here shows the SDK name for it (UNCONFIRMED, D38). `x-stainless-param: false` stays `Config/NotYetHonoured`, owner phase 3.

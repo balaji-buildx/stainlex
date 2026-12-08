@@ -36,8 +36,8 @@ const clientResourceTokens: readonly string[] = ['resources', '$client'];
  *   raises `Pagination/NotConfigured` (Note) once per build, and one with `paginated` set raises
  *   `Method/PaginatedWithoutMatchingScheme`. When the Note fires is UNCONFIRMED (D38): its
  *   catalogue entry says only that no pagination is configured.
- * - A method whose item is a declared model also gets a page alias, decided by
- *   `PageAliasService`.
+ * - A method whose item is a declared model, or an inline object that takes the method's response
+ *   name, also gets a page alias, decided by `PageAliasService`.
  * - `paginated` comes from the method's config entry, else from its operation's
  *   `x-stainless-method`. An alias takes its target's page.
  */
@@ -73,7 +73,6 @@ export class PaginationService {
       models,
       context,
       isNotConfiguredReported: false,
-      pageAliasSchemes: new Map(),
     };
     return {
       resources: tree.resources.map((resource) =>
@@ -148,7 +147,7 @@ export class PaginationService {
         : this.decideMatched(method, declaration, scope);
     return choice === null
       ? null
-      : this.pageAliasService.buildPagination(choice, resourceTokens, declaration, scope);
+      : this.pageAliasService.buildPagination(choice, method.responseTypeName, declaration, scope);
   }
 
   /**
@@ -291,17 +290,19 @@ export class PaginationService {
           paginated === undefined
             ? methodLocation
             : this.locate(context, [...methodTokens, 'paginated']),
+        resourceTokens,
       };
     }
     const specMethod = context.specMethodDeclarations.find(
       ({ resourceKeyTokens, name }) =>
         name === method.name && resourceKeyTokens.join('\n') === resourceTokens.join('\n'),
     );
-    const location = specMethod?.location ?? { spec: null, config: null };
+    const location = specMethod?.location ?? { spec: null, config: null, surface: null };
     return {
       paginated: specMethod?.declaration.paginated,
       methodLocation: location,
       paginatedLocation: location,
+      resourceTokens,
     };
   }
 

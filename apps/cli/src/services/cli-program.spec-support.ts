@@ -1,6 +1,6 @@
 import { EventEmitter } from 'node:events';
 
-import type { IStainlexCore } from '@stainlex/core';
+import { DiffReportService, type IStainlexCore } from '@stainlex/core';
 import { createDiagnosticsModule } from '@stainlex/diagnostics';
 
 import type { IHostProcess } from '../interfaces/i-host-process.js';
@@ -22,7 +22,8 @@ export class CapturingReporter extends DiagnosticsReporterService {
   stderr = '';
 
   constructor() {
-    super(createDiagnosticsModule().diagnosticJsonService);
+    const { diagnosticJsonService } = createDiagnosticsModule();
+    super(diagnosticJsonService, new DiffReportService(diagnosticJsonService));
   }
 
   override writeOut(text: string): void {
@@ -45,10 +46,35 @@ function failUncalled(): never {
  */
 export const uncalledWorkspaceWatchAndConformanceMethods: Pick<
   IStainlexCore,
-  'initWorkspace' | 'describeWorkspace' | 'watchLint' | 'runConformance'
+  | 'init'
+  | 'initWorkspace'
+  | 'describeWorkspace'
+  | 'fixLint'
+  | 'watchLint'
+  | 'watchFixLint'
+  | 'runConformance'
+  | 'diff'
+  | 'migrate'
+  | 'adopt'
+  | 'resumeAdoption'
+  | 'rollBackAdoption'
+  | 'releaseStatus'
+  | 'preview'
+  | 'watchPreview'
 > = {
+  init: failUncalled,
   initWorkspace: failUncalled,
   describeWorkspace: failUncalled,
+  fixLint: failUncalled,
   watchLint: failUncalled,
+  watchFixLint: failUncalled,
   runConformance: failUncalled,
+  diff: failUncalled,
+  migrate: failUncalled,
+  adopt: failUncalled,
+  resumeAdoption: failUncalled,
+  rollBackAdoption: failUncalled,
+  releaseStatus: failUncalled,
+  preview: failUncalled,
+  watchPreview: failUncalled,
 };

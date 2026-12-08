@@ -12,6 +12,15 @@ import type { IDeclaredModel } from './i-declared-model.js';
 export interface ISharedTypeRegistry {
   /** The shared type name of each `$ref` registered so far, for example `#/components/schemas/Address` → `Address`. */
   namesByReference: Map<string, string>;
+  /**
+   * The shared type names registered so far, filled only by `NormalizerService` as it registers a
+   * schema: an inferred method type name is checked against them SDK-wide, apart from the inferred
+   * names, which are checked per resource family (F7, M5c).
+   *
+   * @remarks
+   * A lookup only, never iterated (P3).
+   */
+  typeNames: Set<string>;
   /** Each registered schema as a model to define under `$shared`, in the order first used. */
   models: IDeclaredModel[];
   /** The declared models' names, which a shared name must not take. */

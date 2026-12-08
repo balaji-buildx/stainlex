@@ -23,6 +23,7 @@ export class BuildInputService {
       run.inputPaths.push(workspace.workspaceFilePath);
     }
     run.inputPaths.push(workspace.configPath);
+    run.configPath = workspace.configPath;
   }
 
   /**
@@ -37,6 +38,8 @@ export class BuildInputService {
       outcome,
       inputPaths: [...new Set(run.inputPaths)].sort(),
       areInputPathsComplete: run.areInputPathsComplete,
+      rootDirectory: run.pathScope.rootDirectory,
+      configPath: run.configPath,
     };
   }
 }

@@ -86,7 +86,7 @@ export function createPaginationParts(
     ),
     paginationService: new PaginationService(
       new PaginationMatchService(),
-      new PageAliasService(shared.modelNamingService),
+      new PageAliasService(shared.modelNamingService, shared.nestedTypeNamingService),
       keyPathService,
     ),
   };

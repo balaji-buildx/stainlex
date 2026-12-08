@@ -1,0 +1,3 @@
+# example.com/sdk
+# [example.com/sdk]
+vet.exe: .\client_test.go:7:22: client.Messages.Create undefined (type *Messages has no field or method Create)

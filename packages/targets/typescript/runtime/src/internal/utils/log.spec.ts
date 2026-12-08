@@ -53,12 +53,12 @@ describe('readLogLevel', () => {
     expect(readLogLevel('', 'x', client)).toBeUndefined();
   });
 
-  it('warns about a bad value, naming its source, and ignores it', () => {
+  it('hypeman-ts-22f83f9d H1: warns about a bad value in the reference words, naming its source, and ignores it', () => {
     const { client, logger } = clientAt('warn');
 
     expect(readLogLevel('loud', 'ClientOptions.logLevel', client)).toBeUndefined();
     expect(logger.lines).toEqual([
-      'warn Ignoring ClientOptions.logLevel "loud": a log level is one of off, error, warn, info or debug.',
+      'warn ClientOptions.logLevel was set to "loud", expected one of ["off","error","warn","info","debug"]',
     ]);
   });
 });

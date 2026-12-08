@@ -66,6 +66,22 @@ describe('diagnosticCatalogue', () => {
     });
   });
 
+  it('Migration/ExportIncomplete is an error or a warning owned by F4', () => {
+    expect(definitionOf('Migration/ExportIncomplete')).toEqual({
+      code: 'Migration/ExportIncomplete',
+      allowedSeverities: [DiagnosticSeverity.warning, DiagnosticSeverity.error],
+      owner: 'F4',
+    });
+  });
+
+  it('Adoption/HostedReferenceInCustomCode is an error owned by F4', () => {
+    expect(definitionOf('Adoption/HostedReferenceInCustomCode')).toEqual({
+      code: 'Adoption/HostedReferenceInCustomCode',
+      allowedSeverities: [DiagnosticSeverity.error],
+      owner: 'F4',
+    });
+  });
+
   it('lists each code once', () => {
     const codes = diagnosticCatalogue.map((definition) => definition.code);
 

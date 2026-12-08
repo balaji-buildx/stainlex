@@ -16,7 +16,7 @@ import { type IOutputFile, type IUnwritableShape, UnwritableShapeKind } from '@s
 import { afterAll, describe, expect, it } from 'vitest';
 
 import { createTypescriptModule } from '../typescript.module.js';
-import { compileStrictly } from './typescript-compile.spec-support.js';
+import { compileStrictly } from '../test-support/typescript-compile.spec-support.js';
 
 const { yamlSourceService } = createSourcePositionsModule();
 const configModule = createConfigModule(yamlSourceService);
@@ -506,6 +506,9 @@ describe('per-endpoint security in TypeScript (F11 contract 5)', () => {
     expect(contentOf(files, 'src/resources/pings.ts')).toContain(
       '__security: [{ bearerAuth: true }, { undefined: true }]',
     );
+    expect(contentOf(files, 'src/internal/request-options.ts')).toContain(
+      '__security?: SecurityRequirement',
+    );
   });
 
   it('edition 2025-10-08 writes no __security, and the M1 e2e output is byte-identical', async () => {
@@ -527,9 +530,10 @@ describe('per-endpoint security in TypeScript (F11 contract 5)', () => {
     expect(client).not.toContain('#selectHelpers');
     expect(client).not.toContain('authQuery');
     expect(client).toContain(
-      "options.path,\n      // As the reference SDK does: a call's query is an object of named values.\n      options.query as Record<string, unknown> | null | undefined,\n    );",
+      "options.path,\n      // As the reference SDK does: a call's query is an object of named values.\n      options.query as Record<string, unknown> | null | undefined,\n      options.defaultBaseURL,\n    );",
     );
     expect(legacy.files.map(({ content }) => content).join('\n')).not.toContain('__security:');
+    expect(contentOf(legacy.files, 'src/internal/request-options.ts')).not.toContain('__security');
   });
 
   it('per_endpoint_security: false writes the legacy output under edition 2026-01-30', async () => {
@@ -580,7 +584,7 @@ describe('per-endpoint security in TypeScript (F11 contract 5)', () => {
     expect(outcome.output).toBe('');
   });
 
-  it('a cookie API key stays refused as unsupportedSecurityScheme, owner F11 (phase 2)', async () => {
+  it('a cookie API key with a token name is not refused as unsupportedSecurityScheme (M5c task 509)', async () => {
     const model = await buildModel({
       rootSecurity: '[{ CookieAuth: [] }]',
       options: ['    session: { type: string, auth: { security_scheme: CookieAuth } }'],
@@ -589,9 +593,7 @@ describe('per-endpoint security in TypeScript (F11 contract 5)', () => {
     const shapes = typeScriptWriter
       .findUnwritableShapes(model)
       .filter(({ kind }) => kind === UnwritableShapeKind.unsupportedSecurityScheme);
-    expect(shapes.map(({ owner, specPointer }) => [owner, specPointer])).toEqual([
-      ['F11 (phase 2)', '/components/securitySchemes/CookieAuth'],
-    ]);
+    expect(shapes).toEqual([]);
   });
 
   it('the generated SDK of a three-scheme per-endpoint config type-checks', async () => {

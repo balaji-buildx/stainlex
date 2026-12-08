@@ -1,4 +1,4 @@
-fixture: serialisation
+fixture: serialisation-plain
 description: 'F19 acceptance 1, default formats: an array is comma-joined and a nested object is bracketed.'
 client: {}
 routes:
@@ -12,4 +12,26 @@ expect:
     - { method: GET, path: /items, rawQuery: 'ids=a%2Cb&filter%5Bstatus%5D=open' }
   outcomes: [{ result: { id: i1, name: n1, status: active } }]
   origins: [https://api.conformance.invalid]
-divergences: []
+divergences:
+  - target: python
+    editions: [python.2025-10-08, python.2025-11-20]
+    # Python sends its query keys in request order, required first, then each group alphabetically
+    # (M7 task 636): O's query dict reads service_date, trip_id, stop_sequence, time, vehicle_id
+    # where its spec lists tripId, serviceDate, vehicleId, stopSequence, time
+    # (O resources/arrival_and_departure.py:88-92@b90fe1f).
+    expect:
+      requests:
+        - { method: GET, path: /items, rawQuery: 'filter%5Bstatus%5D=open&ids=a%2Cb' }
+      outcomes: [{ result: { id: i1, name: n1, status: active } }]
+      origins: [https://api.conformance.invalid]
+targetExceptions:
+  - target: go
+    kind: notWritten
+    buildVariant: v2
+    owner: 'phase 3, re-check on new evidence'
+    reason: 'query list, query object and query date-time: PARTIALLY PINNED, v1 only (K, L, O); no v2 Stainless Go SDK shows them (task 463 evidence survey; openai-go is not Stainless-generated, D103)'
+  - target: go
+    kind: notWritten
+    buildVariant: v1
+    owner: 'phase 3, re-check on new evidence'
+    reason: "notWritten on go v1: its own method items.list is refused (the nullable query cursor: NOT PINNED: K's and L's specs are not pinned, and O's pinned spec (c42d3d0a) has no nullable parameter; its inline query object filter is pinned at K message.go:1380,1434-1452@4b86a0d, but writing it alone unlocks nothing) (task 464 v1 survey of K, L and O; openai-go is not Stainless-generated, D103); re-check on new evidence"

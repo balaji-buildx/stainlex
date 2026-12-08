@@ -6,6 +6,10 @@ area: artefact
 phase: 1
 depends_on: [F6, F10, F20, F21]
 stainless_keys: [client_settings.default_client_example_name, readme, readme.example_requests, readme.example_requests.default, readme.example_requests.headline, readme.example_requests.pagination, readme.example_requests.errors, readme.example_requests.retries, readme.example_requests.nested_params, readme.example_requests.http_agent, readme.example_requests.raw_response, readme.example_requests.timeouts, readme.example_requests.default_headers, readme.example_requests.streaming, readme.example_requests.file_uploads, "readme.example_requests.*.type", "readme.example_requests.*.endpoint", "readme.example_requests.*.params", "readme.example_requests.*.response_property", "readme.example_requests.*.assign_to", readme.example_types, readme.include_stainless_attribution, "targets.*.readme_title", "targets.*.screencast", settings.license, settings.license.name, settings.license.contents, settings.license.extension, settings.file_header, organization.contact, organization.docs, organization.security_contact, organization.security_policy_url, organization.security_policy_terms, "resources.*.methods.*.docs.response_property", codeflow.code_owners, readme.example_requests.errors.example_properties, readme.example_requests.file_uploads.file_param, readme.example_requests.file_uploads.file_path, readme.example_types.object, readme.example_types.nullable, readme.example_types.enum, readme.example_types.union, readme.example_types.intersection, "readme.example_types.*.type", "readme.example_types.*.model", "readme.example_types.*.property", "readme.example_types.*.option", "resources.*.document", "resources.*.methods.*.document"]
+open_in_later_phase:
+  - criterion: `readme.example_types`: no source for the rendering, the key stays `Config/NotYetHonoured`
+    owner: phase 3
+    reason: re-check on new evidence (the M4 task 308 note, 2026-11-10)
 ---
 
 # F34 — README, `api.md` and repo scaffolding
@@ -237,7 +241,7 @@ the [parity gate plan](../07-implementation/phase-1/parity-gate-plan-v1.md) §15
 - Declining `@scarf/scarf`'s build script is stainlex's own choice for the generated SDK (OD-73); no Stainless source.
 
 **Re-owned past M2.** OD-60 and OD-62 name no F34 kind. Task 104 deleted the `noPackageName` kind and its F34 owner entry
-(F21 note above). Not in M2c: `enable_treeshaking` (M2-Q28) (task-140-brief).
+(F21 note above). Not in M2c: `enable_treeshaking` (M2-Q28) (task-140-brief); built in M5c task 507 (2026-11-12): with the option on, the README gets a `### Tree shaking` section first under Advanced usage ([F21 status note](f21-typescript-status.md)).
 
 **Open, with owners**
 - `readme.example_types` and its dotted-path resolver (OD-61, the part called 133a2) still raise `Config/NotYetHonoured`
@@ -276,3 +280,11 @@ the [parity gate plan](../07-implementation/phase-1/parity-gate-plan-v1.md) §15
   `pagination` and `errors` slots' `assign_to`.
 
 **2026-11-10 (M3 task 240, D86): status `built`.** Acceptance 1 to 6 pass (`f34-acceptance-1` to `-6`, task 134). `docs.response_property` and `streaming.assign_to` are honoured (task 233); `readme.example_types` is re-owned to phase 2 (D86, above). Acceptance 5 meets its offline precondition in CI through the pnpm store seed (commit `4f9955e7`); its first green run on CI is recorded with the M3 proof (task 241).
+
+**2026-11-10 (M4 task 308, D103): carry-over evidence verdicts.** Sources: recon R4 and R5 (pinned SHAs, retrieved 2026-11-10) and the [M4 design](../07-implementation/phase-2/m4-design-v1.md) §3.4 and §5. A file counts only under the provenance rule (design §3.4, D103 item 2: Stainless banner on a release before the generator switch; a bannerless runtime file only when identical across two independent same-vintage SDKs). "Phase 3" below means owner "phase 3, re-check on new evidence" (D103 item 4); the diagnostic or refusal stays. No status change.
+
+- `readme.example_types`: NO SOURCE for the rendering (R5 §6). No README shows a section built from a configured model (OA-GO, CF-GO and LI-GO use canned placeholder names). The key stays `Config/NotYetHonoured`. Owner: phase 3.
+
+**Note, 2026-12-05 (M7 task 636, parity round 1).** A `pagination` slot on an SDK with no paginated method is a
+`Config/KeyNotApplicable` Warning now, not an Error, and the README leaves the section out, as OneBusAway's README does
+under such a config ([F4](f04-diagnostics.md), dated note).

@@ -50,6 +50,7 @@ const emptyObject: IObjectTypeReference = {
   composedModels: [],
   unmergedTypes: [],
   objectConstraints: null,
+  description: null,
   isEmptyObject: true,
   nestedName: null,
   isNullable: false,
@@ -107,6 +108,12 @@ describe('ScalarCompositionService', () => {
       minItems: number | null,
       maxItems: number | null,
     ): IArrayTypeReference => ({ ...arrayOfString, items, minItems, maxItems });
+    const modelOf = (name: string): IModelTypeReference => ({
+      kind: TypeReferenceKind.model,
+      name,
+      isNullable: false,
+      isEmptyObject: false,
+    });
 
     it('is the one list of the parts, with the largest minItems and the smallest maxItems', () => {
       const string = primitive(PrimitiveKind.string);
@@ -139,8 +146,44 @@ describe('ScalarCompositionService', () => {
       });
       expect(nested).toEqual({
         valueType: null,
-        refusal: 'its list parts have items that are not all scalars',
+        refusal: 'its list parts have items that are not all scalars or the same type',
       });
+    });
+
+    it('keeps the one item type of lists that declare the same items, whatever it is (task 500)', () => {
+      const bindings = listOf(modelOf('Binding'), 2, null);
+      const composed = service.resolveScalarComposition([
+        part([bindings, listOf(modelOf('Binding'), null, 3)]),
+      ]);
+
+      expect(composed).toEqual({ valueType: listOf(modelOf('Binding'), 2, 3), refusal: null });
+    });
+
+    it('keeps the one item type of lists whose inline-object items differ only in their description (task 432)', () => {
+      const item: IObjectTypeReference = {
+        ...emptyObject,
+        isEmptyObject: false,
+        properties: [idProperty],
+      };
+      const composed = service.resolveScalarComposition([
+        part([
+          listOf({ ...item, description: 'One.' }, null, null),
+          listOf({ ...item, description: 'Two.' }, null, null),
+        ]),
+      ]);
+
+      expect(composed).toEqual({
+        valueType: listOf({ ...item, description: 'One.' }, null, null),
+        refusal: null,
+      });
+    });
+
+    it('still refuses lists whose items differ and are not scalars', () => {
+      const composed = service.resolveScalarComposition([
+        part([listOf(modelOf('Binding'), null, null), listOf(modelOf('Other'), null, null)]),
+      ]);
+
+      expect(composed?.valueType).toBeNull();
     });
 
     it('ignores an empty object beside the lists, which says nothing about a value', () => {

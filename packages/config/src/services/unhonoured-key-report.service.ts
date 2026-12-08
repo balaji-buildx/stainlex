@@ -11,6 +11,7 @@ import type { IConfigDocument } from '../interfaces/i-config-document.js';
 import type { IKeyOwnershipEntry } from '../interfaces/i-key-ownership-entry.js';
 import type { INotYetHonouredOutcome } from '../interfaces/i-not-yet-honoured-outcome.js';
 import type { IUnhonouredKeyReportScope } from '../interfaces/i-unhonoured-key-report-scope.js';
+import type { IUnhonouredKeyRules } from '../interfaces/i-unhonoured-key-rules.js';
 import type { KeyOwnershipRegistryService } from './key-ownership-registry.service.js';
 import type { KeyPathService } from './key-path.service.js';
 
@@ -32,7 +33,8 @@ const unknownTargetSubject = 'a known Stainless target';
  *    walked the same way. An unhonoured key inside any target with no writer raises nothing more.
  * 2. An honoured key, or a container above one (`client_settings`, `organization`), raises nothing;
  *    the walk continues where documented keys lie beneath it.
- * 3. A documented key that is not honoured raises `Config/NotYetHonoured`. F2's tiers set the
+ * 3. A documented key that is not honoured raises `Config/NotYetHonoured`, unless it is set to the
+ *    documented default its report waits for (`documentedDefaultKeys`). F2's tiers set the
  *    severity, in order: a key of a target with no writer is a Warning (the target is skipped); a
  *    key whose effect Stainless never documented is a Warning (D22); a key that would change a
  *    generated target's output is an Error (P2); anything else is a Note. The walk continues into
@@ -55,14 +57,12 @@ export class UnhonouredKeyReportService {
   /**
    * @param keyOwnershipRegistryService - says who owns a key and suggests corrections.
    * @param keyPathService - reads key paths and matches them against patterns.
-   * @param honouredKeys - the patterns stainlex honours today.
-   * @param undocumentedEffectKeys - the D22 patterns, which stay Warnings.
+   * @param rules - the honoured, D22 and documented-default key lists.
    */
   constructor(
     private readonly keyOwnershipRegistryService: KeyOwnershipRegistryService,
     private readonly keyPathService: KeyPathService,
-    private readonly honouredKeys: readonly string[],
-    private readonly undocumentedEffectKeys: readonly string[],
+    private readonly rules: IUnhonouredKeyRules,
   ) {}
 
   /**
@@ -131,11 +131,7 @@ export class UnhonouredKeyReportService {
     if (this.isHonoured(tokens, documentedTokens)) {
       return this.keyOwnershipRegistryService.hasDocumentedDescendants(keyPath);
     }
-    if (
-      this.honouredKeys.some((keyPattern) =>
-        this.keyPathService.isAncestorOf(keyPattern, documentedTokens),
-      )
-    ) {
+    if (this.isAboveHonouredKey(documentedTokens)) {
       return true;
     }
     const owner = this.keyOwnershipRegistryService.ownerOf(keyPath);
@@ -222,10 +218,48 @@ export class UnhonouredKeyReportService {
    * key as its `typescript` twin, OD-53).
    */
   private isHonoured(tokens: readonly string[], documentedTokens: readonly string[]): boolean {
-    return this.honouredKeys.some(
+    return this.rules.honouredKeys.some(
       (keyPattern) =>
         this.keyPathService.matches(keyPattern, tokens) ||
         this.keyPathService.matches(keyPattern, documentedTokens),
+    );
+  }
+
+  /**
+   * Tells whether a key is honoured as the report judges it: it is an honoured key, or a container
+   * above one (`client_settings`, `organization`), so it is never a finding of its own.
+   *
+   * @param keyPath - the key, as written; a `node` target name is read as `typescript`.
+   * @returns `true` when the report raises nothing on the key itself.
+   */
+  isHonouredKey(keyPath: string): boolean {
+    const documentedTokens = this.keyOwnershipRegistryService.parseAsDocumented(keyPath);
+    return (
+      this.isHonoured(this.keyPathService.parse(keyPath), documentedTokens) ||
+      this.isAboveHonouredKey(documentedTokens)
+    );
+  }
+
+  /** Tells whether a key is a container above an honoured key. */
+  private isAboveHonouredKey(documentedTokens: readonly string[]): boolean {
+    return this.rules.honouredKeys.some((keyPattern) =>
+      this.keyPathService.isAncestorOf(keyPattern, documentedTokens),
+    );
+  }
+
+  /**
+   * Tells whether a key is set to the documented default its report waits for: set so, the SDK is
+   * what it is with the key unset, so nothing is ignored (M5b task 460, `documentedDefaultKeys`).
+   */
+  private isSetToDocumentedDefault(
+    keyPath: string,
+    tokens: readonly string[],
+    document: IConfigDocument,
+  ): boolean {
+    const documentedDefault = this.rules.documentedDefaultKeys.get(keyPath);
+    return (
+      documentedDefault !== undefined &&
+      this.keyPathService.readValue(document.data, tokens) === documentedDefault
     );
   }
 
@@ -240,7 +274,10 @@ export class UnhonouredKeyReportService {
     owner: IKeyOwnershipEntry,
     scope: IUnhonouredKeyReportScope,
   ): void {
-    if (this.isInUnshippedTarget(tokens, scope)) {
+    if (
+      this.isInUnshippedTarget(tokens, scope) ||
+      this.isSetToDocumentedDefault(keyPath, tokens, scope.document)
+    ) {
       return;
     }
     const outcome = this.resolveTier(tokens, owner, scope);
@@ -281,7 +318,7 @@ export class UnhonouredKeyReportService {
       return this.resolveNoWriterTier(ownerTargets);
     }
     if (
-      this.undocumentedEffectKeys.some((keyPattern) =>
+      this.rules.undocumentedEffectKeys.some((keyPattern) =>
         this.keyPathService.matches(keyPattern, tokens),
       )
     ) {
@@ -373,7 +410,7 @@ export class UnhonouredKeyReportService {
     const [section, targetName] = this.keyPathService.parse(keyPath);
     return {
       ...finding,
-      location: { spec: null, config: document.positions.positionOf(keyPath) },
+      location: { spec: null, config: document.positions.positionOf(keyPath), surface: null },
       target: section === targetsSection && targetName !== undefined ? targetName : null,
     };
   }

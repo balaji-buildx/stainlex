@@ -4,15 +4,17 @@ import { join } from 'node:path';
 
 import { SpecPointerService } from '@stainlex/openapi';
 import { ModelNamingService } from '@stainlex/sdk-model';
-import { createTypescriptModule } from '@stainlex/target-typescript';
 import { afterAll, describe, expect, it } from 'vitest';
 
+import {
+  buildModel,
+  createTypeScriptWriter,
+} from '../../../targets/typescript/src/test-support/sdk-pipeline.spec-support.js';
 import { createArtefactsModule } from '../artefacts.module.js';
-import { buildModel } from './sdk-pipeline.spec-support.js';
 
-const { typeScriptNamingService } = createTypescriptModule(new ModelNamingService());
+const typeScriptWriter = createTypeScriptWriter(new ModelNamingService());
 const { readmeFileService } = createArtefactsModule(
-  typeScriptNamingService,
+  typeScriptWriter.languageProfile,
   new SpecPointerService(),
 );
 const temporaryDirectory = mkdtempSync(join(tmpdir(), 'stainlex-readme-streaming-'));

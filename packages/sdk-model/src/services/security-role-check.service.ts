@@ -124,7 +124,11 @@ export class SecurityRoleCheckService {
       code: 'Security/InvalidSchemeRole',
       severity: DiagnosticSeverity.error,
       message: `${keyPath}: ${message}`,
-      location: { spec: null, config: context.configDocument.positions.positionOf(keyPath) },
+      location: {
+        spec: null,
+        config: context.configDocument.positions.positionOf(keyPath),
+        surface: null,
+      },
       target: null,
       fix: 'Give each option of the scheme one of its roles with auth.role, each role once.',
     });

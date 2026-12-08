@@ -193,3 +193,29 @@ The first re-runs found regressions the fixtures could not show; each is a decis
 - OD-77: an example becomes a test value only if it matches its TypeScript type exactly, and every string literal the generator writes goes through one escaping renderer (multi-line PEM examples).
 - OD-78: the test client sets credentials for every written operation's security, not only the first usable alternative (about 540 tests got 401 from Prism).
 - OD-79: 68 generated tests Prism cannot serve are skipped and recorded (required multipart object or array parts, schema-less or multipart responses, an empty required form body).
+
+**2026-11-10 (M5c task 500).** The last row of the table above, the multipart `bindings` list whose two parts
+declare the same item type, is no longer refused: F35 derives it (see its status page, 2026-11-10). A lint of
+the full config reports 21 `Unsupported/NotYetWritten` errors, not 23.
+
+## M5 task 492 re-run (2026-11-11): the per-resource method-name scope
+
+A guard run for the per-resource method-name scope. The scope is built in the
+[M5c design](../phase-2/m5c-method-scope-design-v1.md), which predicts no change: the derived config declares
+no sub-resources, so every method type is in the root family. Two runs were taken one after the other on the
+same machine (13th Gen Intel Core i5-13450HX, win32 10.0.26300, Node v24.22.2). Each command ran three times;
+the figures are medians, under the 6 GiB heap cap. The spec, the derived config and the pruning are unchanged.
+
+| Command | Methods | Before (`p2-integration` `d6a3bc48`) | After (`p2-lane-a` `a11e147c`) |
+|---|---|---|---|
+| `lint`, full config | 3,645 | 186.8 s, 2,464,112 KB | 122.1 s, 2,464,200 KB |
+| `build`, pruned config | 3,624 | 766.0 s, 3,946,464 KB | 611.7 s, 4,018,928 KB |
+
+**Result: no change.**
+- Method counts and `buildFailedTargets` (`[]`) are equal.
+- Every diagnostic count of both commands is equal, `Name/Collision` included (6,256).
+
+**Wall time is not comparable.** Other worktrees were building on the same machine during both runs, so the
+times are well above the quiet M2c figures (88.5 s and 409.4 s). The difference between the two runs is
+contention, not the change: the after-run is the faster one. A quiet re-run is needed before these times are
+quoted as performance.

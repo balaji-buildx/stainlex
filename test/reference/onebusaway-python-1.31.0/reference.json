@@ -1,0 +1,728 @@
+{
+  "specUrl": "https://raw.githubusercontent.com/OneBusAway/sdk-config/c42d3d0ae390ee3c08d2b8d2051a9ca2f180ab6b/stainless/openapi.yml",
+  "specSha256": "977d906002b853801259f210ac4dae12f1b42f873f51f53c1e43ba19add0ea15",
+  "specCacheFile": "onebusaway-c42d3d0a-openapi.yml",
+  "tests": {
+    "repository": "OneBusAway/python-sdk",
+    "commit": "b90fe1f15304f94c8af9ef80c489d118039b48c4",
+    "cacheDirectory": "onebusaway-python-1.31.0-source",
+    "include": [
+      "^src/",
+      "^tests/",
+      "^scripts/",
+      "^pyproject[.]toml$",
+      "^[.]stats[.]yml$",
+      "^README[.]md$",
+      "^api[.]md$",
+      "^noxfile[.]py$",
+      "^Brewfile$",
+      "^[.]python-version$"
+    ],
+    "files": [
+      {
+        "path": ".python-version",
+        "sha256": "16457064a67eebfcf1b4778722f77c7e27867d4f946ff9c4d8745a7ea7967057"
+      },
+      {
+        "path": ".stats.yml",
+        "sha256": "9a68e9692aa52138b0d1dfd57041b92c6aa627369e2ce7f0dca39745b835d9c8"
+      },
+      {
+        "path": "Brewfile",
+        "sha256": "a064f6b3f6588ed2ec992b326643c2b8a5d10706d99091f3bceb01deeacdfe9a"
+      },
+      {
+        "path": "README.md",
+        "sha256": "f221b48befe3a43ace386502c37f7c281150db5703f3da848b68192b8f6e5feb"
+      },
+      {
+        "path": "api.md",
+        "sha256": "801a9d810f2f58052a5515011f3cdc53a81aab446e0273eb48209281ea15ae56"
+      },
+      {
+        "path": "noxfile.py",
+        "sha256": "2b2e2e75449b60948a4feef4edcc79ef3786ee425e34b2072157f954fc1f31d2"
+      },
+      {
+        "path": "pyproject.toml",
+        "sha256": "5aac6831b9065f1164b6a26bc1888eba95c4b897dce31d7be8ede44fa3d4e48f"
+      },
+      {
+        "path": "scripts/bootstrap",
+        "sha256": "b4f0693d8cc2aaa05d4e3e8938da75fedda0790fd056dc38eff218283cf1a3a1"
+      },
+      {
+        "path": "scripts/format",
+        "sha256": "c25cecdb749aa337fc412cd654762c04cd016c7653a621274b9380911f466043"
+      },
+      {
+        "path": "scripts/lint",
+        "sha256": "789104e77a3a174e77dfc493e8a5211785d089f9fe9522fe4349f0b0e919b222"
+      },
+      {
+        "path": "scripts/mock",
+        "sha256": "0e27ba555d51426cab806f1802a122b1c98de8acd0901ba65e88b1c185babe15"
+      },
+      {
+        "path": "scripts/test",
+        "sha256": "440bf4c7ba26267afa4404fcd337a7c259b6ced1629c3c3547f07dee2b9662b6"
+      },
+      {
+        "path": "scripts/utils/ruffen-docs.py",
+        "sha256": "da4c57fe200f40d65dc9cefdfb1fa65245c407daa595b6522f43c44f14b271af"
+      },
+      {
+        "path": "scripts/utils/upload-artifact.sh",
+        "sha256": "9652d8a68f5b1a862c383902e3f46d752f32ea7f97cb048692cfe52b15b65167"
+      },
+      {
+        "path": "src/onebusaway/__init__.py",
+        "sha256": "81eca58c0c42376d59bd76506b79fa48cff7a02025a7094d5f8db7b13fe4ade8"
+      },
+      {
+        "path": "src/onebusaway/_base_client.py",
+        "sha256": "140d13e8ee17a8f328416bcc3d24cb06fbece279a11e249d91195c1c2e0f82b6"
+      },
+      {
+        "path": "src/onebusaway/_client.py",
+        "sha256": "ea5bae2a92287b7627c7b10453d35f6a8f9ade8eead04da6dba8350b10ddb847"
+      },
+      {
+        "path": "src/onebusaway/_compat.py",
+        "sha256": "ffd82e41fcd89cbdc336db9d5f95bb4f671d4ac931f3d0790057e13d00f13149"
+      },
+      {
+        "path": "src/onebusaway/_constants.py",
+        "sha256": "4b5e0f173c8df7e237d70895ed298894be466b430b1f176f7a022719d5c7eed3"
+      },
+      {
+        "path": "src/onebusaway/_exceptions.py",
+        "sha256": "813bb992c1f2ba07e1269bda7db33ffaa1e4845b949ef6f9703bc63ea30f85f1"
+      },
+      {
+        "path": "src/onebusaway/_files.py",
+        "sha256": "49562a344d4bfb0626d46722c85f790422460b582c580aaf5ef4b2a2cfbfacda"
+      },
+      {
+        "path": "src/onebusaway/_models.py",
+        "sha256": "25069c6a3ba112b956602a620daeecfe22b8ac756e6b7e8cf8491a189fcf9ab5"
+      },
+      {
+        "path": "src/onebusaway/_qs.py",
+        "sha256": "6527d0bfa6ab1810685a5732eb4ccad7398f1362237b48bc93329d9e8c565235"
+      },
+      {
+        "path": "src/onebusaway/_resource.py",
+        "sha256": "b7e0a45a99e6d94c84d6e8aff3b18e0e5c91710ffc87979799256813ed6edf9c"
+      },
+      {
+        "path": "src/onebusaway/_response.py",
+        "sha256": "8f32cad4763b4d2a5acc3cda9a28f2de4bdd40d4d8dcaf0d391319f0d828fbba"
+      },
+      {
+        "path": "src/onebusaway/_streaming.py",
+        "sha256": "37279624c9c49ba0f020a4abb9966e3375951e1e95cc7832cd1d91b32367314d"
+      },
+      {
+        "path": "src/onebusaway/_types.py",
+        "sha256": "d153b838bdada5b735054c464a5076cd7640c903fab5be55bc29e94d32ff76e3"
+      },
+      {
+        "path": "src/onebusaway/_utils/__init__.py",
+        "sha256": "9d0abe8856b96314da5b249a2e281ab5ec39ac781347433be453589b89ab3b5b"
+      },
+      {
+        "path": "src/onebusaway/_utils/_compat.py",
+        "sha256": "df7db8e9e0dc977a702fa916b04855b93e0092b77c819116f4b3d39b8eb9a219"
+      },
+      {
+        "path": "src/onebusaway/_utils/_datetime_parse.py",
+        "sha256": "6c0053b3405ceab69b745be72305e312158bd794dc460599ffa5c64ea37cc549"
+      },
+      {
+        "path": "src/onebusaway/_utils/_json.py",
+        "sha256": "6e5f79bae216c2049f5d7fa03f5b6b2bf94300fc09ba361f274e42c68d92102e"
+      },
+      {
+        "path": "src/onebusaway/_utils/_logs.py",
+        "sha256": "b55200865effbdb40be2727c41d2c01c9d18cd061b5b68130139a39de63f2712"
+      },
+      {
+        "path": "src/onebusaway/_utils/_path.py",
+        "sha256": "0e4dbde257afb895cfe5ee26db46110c36453e5ef37a05ef73d29bddd502c092"
+      },
+      {
+        "path": "src/onebusaway/_utils/_proxy.py",
+        "sha256": "6a09678f6c814c3c865fd02493672b647ae5d74a2a46671e532d99a74d3c5c4b"
+      },
+      {
+        "path": "src/onebusaway/_utils/_reflection.py",
+        "sha256": "6661a42204ff3eec1e772341aeb2866f1a16b64a72b49354d6e5384079e610c5"
+      },
+      {
+        "path": "src/onebusaway/_utils/_resources_proxy.py",
+        "sha256": "b07c52819e72ca85a19dff88ac462044a089731cd0287adc47950dcb689921ae"
+      },
+      {
+        "path": "src/onebusaway/_utils/_streams.py",
+        "sha256": "48c0bdd1d88515e729120ff38034556dd4778521088155628f8b5a0fe9e830b3"
+      },
+      {
+        "path": "src/onebusaway/_utils/_sync.py",
+        "sha256": "1c19d9924067cf1b703997b4db5d82e04ca846fc614d5b53acb143cf6ff15428"
+      },
+      {
+        "path": "src/onebusaway/_utils/_transform.py",
+        "sha256": "3630b39a77ea62bb008a450742283a37d41fb9355b2a2a6e3f7babf6670d17e1"
+      },
+      {
+        "path": "src/onebusaway/_utils/_typing.py",
+        "sha256": "37fe4f3ee14db1aca06ed03f9e965df7c4953752d042f15328be9b9163c16465"
+      },
+      {
+        "path": "src/onebusaway/_utils/_utils.py",
+        "sha256": "da73cecc3acf7b61800e92c244ce1b3504bc32eecb8c48821bf2c9d8000bea38"
+      },
+      {
+        "path": "src/onebusaway/_version.py",
+        "sha256": "4cf1be19b8bae01cdb43cc26632a3c3c39c1c8cc940e16ee69247558d4f47d78"
+      },
+      {
+        "path": "src/onebusaway/lib/.keep",
+        "sha256": "c2e36bcfee525e8de325a24e260cf8bc51cce35607fe0db4179711428d2f2deb"
+      },
+      {
+        "path": "src/onebusaway/py.typed",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "path": "src/onebusaway/resources/__init__.py",
+        "sha256": "9e4e1cabef8337c971354273530bb3aa498ba5b28e2e701681318a7b30641d40"
+      },
+      {
+        "path": "src/onebusaway/resources/agencies_with_coverage.py",
+        "sha256": "1899e583c755b59e092d692abc333442cfa4b40b1b4e5f7f1140cadc7373f10f"
+      },
+      {
+        "path": "src/onebusaway/resources/agency.py",
+        "sha256": "cfdf8eebf9ca1126a067b1d32c60d0da3e5a14bf335c4b13150e678a081c5cc7"
+      },
+      {
+        "path": "src/onebusaway/resources/arrival_and_departure.py",
+        "sha256": "f7274c4f99f57fa79627362fe196882f8a81d2d18f56d4784a215a38eb3a327a"
+      },
+      {
+        "path": "src/onebusaway/resources/arrivals_and_departures_for_location.py",
+        "sha256": "4ae3ea68a39256571e527ace2122462a26f015cc6ef125f1e4a517b200989d04"
+      },
+      {
+        "path": "src/onebusaway/resources/block.py",
+        "sha256": "c24cc78f7138e883e2861afdd765555c7f6acf409f4f6c4bcbb71dafa345333f"
+      },
+      {
+        "path": "src/onebusaway/resources/config.py",
+        "sha256": "175d7b739dddd2e44876f8a4405bd8ab5bb22f049b79cb19291e749556c24d77"
+      },
+      {
+        "path": "src/onebusaway/resources/current_time.py",
+        "sha256": "ac55dc41ee21de7968218a30907b3be820973b8599bde2624bfc623c95cb4896"
+      },
+      {
+        "path": "src/onebusaway/resources/report_problem_with_stop.py",
+        "sha256": "85b0a00ac7d36d8567128af0f94514a1bd3b2d94c04350d983d8a2293cb705a8"
+      },
+      {
+        "path": "src/onebusaway/resources/report_problem_with_trip.py",
+        "sha256": "f9a85ade985022a17978316b4e9f7b3236d81bb7a046b35735a1046542f5a2d1"
+      },
+      {
+        "path": "src/onebusaway/resources/route.py",
+        "sha256": "7c7bed99090300f90c6e9389294b4c93f05485057beff5a9a26b77feac92c01a"
+      },
+      {
+        "path": "src/onebusaway/resources/route_ids_for_agency.py",
+        "sha256": "7380a3874abdeae91a31318bf5f98d239b961a1e43e97e8225c182ab612883a3"
+      },
+      {
+        "path": "src/onebusaway/resources/routes_for_agency.py",
+        "sha256": "4ccf7e5e8a22e7a9bc975f7634f30d23b4138f84a0040c641b716ba06a0d4300"
+      },
+      {
+        "path": "src/onebusaway/resources/routes_for_location.py",
+        "sha256": "b9a7a270643fddf05e3e500eb5f3dc1f01a9c001bba02032460681be340bf51e"
+      },
+      {
+        "path": "src/onebusaway/resources/schedule_for_route.py",
+        "sha256": "7263fcd9ded503f803e9312c1f3cb5116fa0e0b29cf0e44f907e08473ef444c4"
+      },
+      {
+        "path": "src/onebusaway/resources/schedule_for_stop.py",
+        "sha256": "fb05346a2d78612af7ac93dc5e774a684b543276f4fe78081bd8d5d4d841adff"
+      },
+      {
+        "path": "src/onebusaway/resources/search_for_route.py",
+        "sha256": "d25679ca2de032e6563940b5bee74e327ee1c52483efb476b78c998275e7732d"
+      },
+      {
+        "path": "src/onebusaway/resources/search_for_stop.py",
+        "sha256": "aa2c6fb8a9ec26252c9bbe954f82e03a229252534c1260257d339f125f4c8a9d"
+      },
+      {
+        "path": "src/onebusaway/resources/shape.py",
+        "sha256": "f8b7771281f25a8dce101eac32bc8415b4a0a505fca59822c5b83ff4f9218b6f"
+      },
+      {
+        "path": "src/onebusaway/resources/stop.py",
+        "sha256": "547737022555ae2d40ca48c5aa4bf6c70dfa195c8c4cd6af750382ca2cc3307e"
+      },
+      {
+        "path": "src/onebusaway/resources/stop_ids_for_agency.py",
+        "sha256": "1ecc1c258dd95a508f9e7d3a6740d4d820195d09085d23a3d74d5714c9953938"
+      },
+      {
+        "path": "src/onebusaway/resources/stops_for_agency.py",
+        "sha256": "4677b601514cf9f053f52c14245651fcbbdf1acc262c4a7d03d301b61d6a53d5"
+      },
+      {
+        "path": "src/onebusaway/resources/stops_for_location.py",
+        "sha256": "1c2cf08f111819d168266be1a0a718204de43a357763cbc0b28e055b6f7ffa60"
+      },
+      {
+        "path": "src/onebusaway/resources/stops_for_route.py",
+        "sha256": "6890ec5b674ee9368ba5e9d069203d369b3b95ae2715085c32d261dd7dc16796"
+      },
+      {
+        "path": "src/onebusaway/resources/trip.py",
+        "sha256": "f69b8818a9e44ae00cd78fe55e12fb8d04e31e61b47b1d985d26a5287d00e53f"
+      },
+      {
+        "path": "src/onebusaway/resources/trip_details.py",
+        "sha256": "c704191fd49d2a9da2973039a9e582ab9251365f2a62dc43d99b91ada0da075b"
+      },
+      {
+        "path": "src/onebusaway/resources/trip_for_vehicle.py",
+        "sha256": "8d71bf10ad29149b417c447748a82546afdee89b0757d2abaf0604e4e8f96ad5"
+      },
+      {
+        "path": "src/onebusaway/resources/trips_for_location.py",
+        "sha256": "53fc0b7d2b11cfc403a968c32e05a34c83d8b915b6534dc0b2e44f609e67d88b"
+      },
+      {
+        "path": "src/onebusaway/resources/trips_for_route.py",
+        "sha256": "072a04d9e6803171fe9f156b84d78fadc354116b15dab2719cd03dd74e906d79"
+      },
+      {
+        "path": "src/onebusaway/resources/vehicles_for_agency.py",
+        "sha256": "dfd43ebbeb8cdb2d8b43c61785e5ec985a9ff2ea5d50a1b81850a8bb3b9b5eaf"
+      },
+      {
+        "path": "src/onebusaway/types/__init__.py",
+        "sha256": "25307c1fc44509b4f31bc864d573c14fd35c55c6c1ae77632c24c3f160d5d21a"
+      },
+      {
+        "path": "src/onebusaway/types/agencies_with_coverage_list_response.py",
+        "sha256": "3fa6becd55df9631647138e5e41318fdc88ef4fb63dc4649ea7bdf0f049b43cc"
+      },
+      {
+        "path": "src/onebusaway/types/agency_retrieve_response.py",
+        "sha256": "34aec7355c04e3156d58f873a57fbe251538d8406d0ef8d7c88f52ae50b74493"
+      },
+      {
+        "path": "src/onebusaway/types/arrival_and_departure_list_params.py",
+        "sha256": "14cd5d611fd3b94e461ebce76ab34c7062401772d54c864be93e4a1d4702e14d"
+      },
+      {
+        "path": "src/onebusaway/types/arrival_and_departure_list_response.py",
+        "sha256": "155e5f6d2c8c64adb3fe87f0d6879d222bf7770c7daf6ad0da6dade95df67a4f"
+      },
+      {
+        "path": "src/onebusaway/types/arrival_and_departure_retrieve_params.py",
+        "sha256": "89a402bb202c916a27e37211f0467e7d19d3722784fdb5f7b57555271cff7d63"
+      },
+      {
+        "path": "src/onebusaway/types/arrival_and_departure_retrieve_response.py",
+        "sha256": "7129cb4e048767e7d5d802ebd392328c0bb0c17d213bb67a8cb4f5e6a834859d"
+      },
+      {
+        "path": "src/onebusaway/types/arrivals_and_departures_for_location_list_params.py",
+        "sha256": "35ad42d834779f8cb714504e030fc2ae788e3de5e177e098d430af66620121d6"
+      },
+      {
+        "path": "src/onebusaway/types/arrivals_and_departures_for_location_list_response.py",
+        "sha256": "7f1bd98fc938ec89fb516599ff76017f64be6a449028eac36abebd7a72bcb80e"
+      },
+      {
+        "path": "src/onebusaway/types/block_retrieve_response.py",
+        "sha256": "a9080807aea0f03dddc7c0fb1ce9896b5672a51291ec6193bd10c0ee6768864e"
+      },
+      {
+        "path": "src/onebusaway/types/config_retrieve_response.py",
+        "sha256": "fd660258e828a717451abe9fb361d18baac76357ad1408441315fd377e1bafba"
+      },
+      {
+        "path": "src/onebusaway/types/current_time_retrieve_response.py",
+        "sha256": "cb70f274720143427ceaa5d6d72ea995a94fe3bfee80d7e3d58a31abaecf0943"
+      },
+      {
+        "path": "src/onebusaway/types/report_problem_with_stop_retrieve_params.py",
+        "sha256": "8554030bcd9fcbef9a55b2d35857f7cc4a84caa238ba4d6094dcb1513b501897"
+      },
+      {
+        "path": "src/onebusaway/types/report_problem_with_trip_retrieve_params.py",
+        "sha256": "4ab502a183e3af4cd9c2ae3b4e2405119b01864f6a2667c3bdbba17695d2af48"
+      },
+      {
+        "path": "src/onebusaway/types/route_ids_for_agency_list_response.py",
+        "sha256": "42416f3bfc09395b974ed4584fec4c4e4d8937a93b001adf02e90e8c03a68e63"
+      },
+      {
+        "path": "src/onebusaway/types/route_retrieve_response.py",
+        "sha256": "e7dd6a3df4f62c57dbe4bcd377966904a376222a5200913a038980f14749b757"
+      },
+      {
+        "path": "src/onebusaway/types/routes_for_agency_list_response.py",
+        "sha256": "01b1c378fc34a5dcde289c631c34f657b6c83141262fc8b9a2ab44ddb9d0d0d5"
+      },
+      {
+        "path": "src/onebusaway/types/routes_for_location_list_params.py",
+        "sha256": "d9fc87522e3357b83fc52df9ab771a1161627e8b6b44f4b20e236ab55cab5c9a"
+      },
+      {
+        "path": "src/onebusaway/types/routes_for_location_list_response.py",
+        "sha256": "f8fc8dc8bab1111b2f4b952f3646d0258d18f14c34ec1d4c790b8e1dc5a7137a"
+      },
+      {
+        "path": "src/onebusaway/types/schedule_for_route_retrieve_params.py",
+        "sha256": "ba335f5dc2fa3a2815113d8a1bfc9aae9ab1ca721588b679cf20166b084472f4"
+      },
+      {
+        "path": "src/onebusaway/types/schedule_for_route_retrieve_response.py",
+        "sha256": "b8a5de381db30fd720bfe5fc775dc97f14b8a6ccc1786e009cede16a3482450f"
+      },
+      {
+        "path": "src/onebusaway/types/schedule_for_stop_retrieve_params.py",
+        "sha256": "6d9714277171c1cc0cc3c2a228fcbd81c2bc08868f8b8237e98a222f868fb98e"
+      },
+      {
+        "path": "src/onebusaway/types/schedule_for_stop_retrieve_response.py",
+        "sha256": "75cc098df83f915774ee723cbcc0cbb839c9b1c8b148eab67adecfba49d9257e"
+      },
+      {
+        "path": "src/onebusaway/types/search_for_route_list_params.py",
+        "sha256": "d8f7f7dbfa540e0c20a9ef6b5d392fd199272fb962b4f97caf99be8b5bede154"
+      },
+      {
+        "path": "src/onebusaway/types/search_for_route_list_response.py",
+        "sha256": "0da2763a95cfc3300b40cd01071274646ca0329d0591158e3dc2160336fe1e91"
+      },
+      {
+        "path": "src/onebusaway/types/search_for_route_retrieve_params.py",
+        "sha256": "29d3a67dee05b096aa2f62a68b2808b8df68f4d2855ffe21b6fc5e8f3cc3a8c8"
+      },
+      {
+        "path": "src/onebusaway/types/search_for_route_retrieve_response.py",
+        "sha256": "7d3d7354ae46e5e1cdc9e5cbc97807f3be1f72310a00e84f7dc35e4f93abe9a3"
+      },
+      {
+        "path": "src/onebusaway/types/search_for_stop_list_params.py",
+        "sha256": "c10f739a833caac1296312e10e93755e7833c897604655f36a375757b2995f5d"
+      },
+      {
+        "path": "src/onebusaway/types/search_for_stop_list_response.py",
+        "sha256": "02b888a72e0c98b3f23fa9b18499fe75bb090a2b21c26c8f85606abf1b6cd02f"
+      },
+      {
+        "path": "src/onebusaway/types/search_for_stop_retrieve_params.py",
+        "sha256": "4000856069952022d228b256cdbd780b0186fb5b4ca490ebe6b290494914e003"
+      },
+      {
+        "path": "src/onebusaway/types/search_for_stop_retrieve_response.py",
+        "sha256": "0a06c147898d058bb57b38728ca626d6cdc02c6d583ec72fe4596a550855a38f"
+      },
+      {
+        "path": "src/onebusaway/types/shape_retrieve_response.py",
+        "sha256": "110e6c186800e2adc993814ba65849ed6f38d5611407656048a85750028b4d5f"
+      },
+      {
+        "path": "src/onebusaway/types/shared/__init__.py",
+        "sha256": "ba2f4ce6bfda85ab2eca4b142550071d8b5d5ef8372ffbb1560258e8b31d88f6"
+      },
+      {
+        "path": "src/onebusaway/types/shared/references.py",
+        "sha256": "ed8eaaad16ff0bb8ed9e51ad1e42565ddb14c30e831498e739720535e3e75ffb"
+      },
+      {
+        "path": "src/onebusaway/types/shared/response_wrapper.py",
+        "sha256": "d22d7ad4cecf0bc88fab647336df03c59165bd2bdd803f7105cb34ba0111d2b6"
+      },
+      {
+        "path": "src/onebusaway/types/stop_ids_for_agency_list_response.py",
+        "sha256": "e2bc4fc3195afeb7bc283fd6adf2127ef25a89fc08f4bfa84a825c6ba4748c1e"
+      },
+      {
+        "path": "src/onebusaway/types/stop_retrieve_response.py",
+        "sha256": "f36ed0aa4fb18fba3feffc7a6ac87fda83823331b7cf2a66afe66dcfe102c3f2"
+      },
+      {
+        "path": "src/onebusaway/types/stops_for_agency_list_response.py",
+        "sha256": "eeeb2d366fba8156a4619fa99a3def0da3417d0221d1add81b5ffe1334053bf5"
+      },
+      {
+        "path": "src/onebusaway/types/stops_for_location_list_params.py",
+        "sha256": "dbae7de69f0c08333e510ff3dc3facf5e0fc665b9f79dd41319d4168f830de69"
+      },
+      {
+        "path": "src/onebusaway/types/stops_for_location_list_response.py",
+        "sha256": "6cad5987b236bb8eea5fcc8251b376fc9de921eb05992f80a7f17322fb015980"
+      },
+      {
+        "path": "src/onebusaway/types/stops_for_route_list_params.py",
+        "sha256": "8f8e4584ac57561bec2afdf551d2e16051b442077c07f44b6048047499c11397"
+      },
+      {
+        "path": "src/onebusaway/types/stops_for_route_list_response.py",
+        "sha256": "6b902174651fbb024e740690dfab4a0bde026e86732a30ab1530bbf20493fcc0"
+      },
+      {
+        "path": "src/onebusaway/types/trip_detail_retrieve_params.py",
+        "sha256": "18d7572e58e79c43320aaab01f2c1e2e181c5e204405c6aa84731b911f541fd9"
+      },
+      {
+        "path": "src/onebusaway/types/trip_detail_retrieve_response.py",
+        "sha256": "2476c44f8702fe3821949b9ce3b077f2a458be7523ffc2dc9a360634d43a36f7"
+      },
+      {
+        "path": "src/onebusaway/types/trip_for_vehicle_retrieve_params.py",
+        "sha256": "6c65450be0854cf303f8364ebb355123785195809f2ca0f8ad929c044b602932"
+      },
+      {
+        "path": "src/onebusaway/types/trip_for_vehicle_retrieve_response.py",
+        "sha256": "2c926f1c536225ee5b548508cca7f52ce2d5add067c03904bbd1855c6a2ad54e"
+      },
+      {
+        "path": "src/onebusaway/types/trip_retrieve_response.py",
+        "sha256": "55262086142ec52b91873cfbd6dce0e6889ca198caeb09af6c2e70f4753462a8"
+      },
+      {
+        "path": "src/onebusaway/types/trips_for_location_list_params.py",
+        "sha256": "e085a63e5fd35d226eb5f15422e5e8b5a46c3179c9511b7085994b3da873c5ec"
+      },
+      {
+        "path": "src/onebusaway/types/trips_for_location_list_response.py",
+        "sha256": "66ea11ee86e8cc2316d4c93389760f38b1e561ae2f183f36d96ba3a76ff9361b"
+      },
+      {
+        "path": "src/onebusaway/types/trips_for_route_list_params.py",
+        "sha256": "e9511247061049ef70982ce86b4f1559ded8837d19fe2891fc74136fae4b51d8"
+      },
+      {
+        "path": "src/onebusaway/types/trips_for_route_list_response.py",
+        "sha256": "999c1b8e80f1996e55b5aec047a6ac9c2a6f7317a4ce0ff363c14744aa507d7b"
+      },
+      {
+        "path": "src/onebusaway/types/vehicles_for_agency_list_params.py",
+        "sha256": "5f9e5d7856ade3970ed5e46c2d9a88cd56b83c367d3eb9b31c0d8ab87e86bd64"
+      },
+      {
+        "path": "src/onebusaway/types/vehicles_for_agency_list_response.py",
+        "sha256": "d6731aa5ea975e76ebedf0a29fe718b84bbca9a59c8570e44f5eef23c3809368"
+      },
+      {
+        "path": "src/open_transit/lib/.keep",
+        "sha256": "c2e36bcfee525e8de325a24e260cf8bc51cce35607fe0db4179711428d2f2deb"
+      },
+      {
+        "path": "tests/__init__.py",
+        "sha256": "8a42a1e6e726f6a148f99e369ce2b184184423e60769ac6fb1275d3bf371d3e6"
+      },
+      {
+        "path": "tests/api_resources/__init__.py",
+        "sha256": "8a42a1e6e726f6a148f99e369ce2b184184423e60769ac6fb1275d3bf371d3e6"
+      },
+      {
+        "path": "tests/api_resources/test_agencies_with_coverage.py",
+        "sha256": "c2d6c248bb98dd2d171560c3153e50b15aae8c04674c1fa00c4e354885ec1ca5"
+      },
+      {
+        "path": "tests/api_resources/test_agency.py",
+        "sha256": "9f2e7dbb1b98936af777f220b3b5b51f3a35d8b1136bb327cf58bb9713993279"
+      },
+      {
+        "path": "tests/api_resources/test_arrival_and_departure.py",
+        "sha256": "88957bfe20ae27aaa186ed4c094ae5b7cb46540853b4e22138329f78d89e599b"
+      },
+      {
+        "path": "tests/api_resources/test_arrivals_and_departures_for_location.py",
+        "sha256": "98c72f4d237ab1fa70754e58e7381fa1edfd23dbf250653f1316e3ac771b9045"
+      },
+      {
+        "path": "tests/api_resources/test_block.py",
+        "sha256": "a9c79eda4f59746986b487307cebfe15e87bac29c7671c8a46ceadb1e94ad60d"
+      },
+      {
+        "path": "tests/api_resources/test_config.py",
+        "sha256": "0e1cbe39b1a9f992a302aefee074948a6f666d0a05c42dae6583de6c2897ffba"
+      },
+      {
+        "path": "tests/api_resources/test_current_time.py",
+        "sha256": "0c75f67e651f8401d3fb9fe26db5a47bd8c55d631c86652b38c5c1addd7ff669"
+      },
+      {
+        "path": "tests/api_resources/test_report_problem_with_stop.py",
+        "sha256": "b4b88ab10c1688794c223f5350f36845b4d232255c89dff79c4a2bb15b8fc0fe"
+      },
+      {
+        "path": "tests/api_resources/test_report_problem_with_trip.py",
+        "sha256": "48b9cdcbde35683aa7d9da884f4c61f8aab87c963b3320b9a9b95ebb91d3cc1b"
+      },
+      {
+        "path": "tests/api_resources/test_route.py",
+        "sha256": "2c9246caa599ad720e05efa4330621392938cc9c1f8a2b1a4e9d53aebc1e7818"
+      },
+      {
+        "path": "tests/api_resources/test_route_ids_for_agency.py",
+        "sha256": "114cc377a1adedc93874cbdd17f9e7d192b4b969c3a6ca5af24d4e3b41698a5f"
+      },
+      {
+        "path": "tests/api_resources/test_routes_for_agency.py",
+        "sha256": "b9036b0e2e47a3b607f8f2f0315367e4305c6c0961f6c36148522f610d30ede3"
+      },
+      {
+        "path": "tests/api_resources/test_routes_for_location.py",
+        "sha256": "3bee65de09bdade0b745bb939a6b5a95de3f34508482c8c1c4cd5e4fce7b9aa1"
+      },
+      {
+        "path": "tests/api_resources/test_schedule_for_route.py",
+        "sha256": "cece386e5c94e5f5f58d34e55442d6efbdc49cc267f56fa188199ef5b686b2f2"
+      },
+      {
+        "path": "tests/api_resources/test_schedule_for_stop.py",
+        "sha256": "57c82a011ea78b65e78c9198706cff3cc7b4db426046dc849e7bf215098d6fdf"
+      },
+      {
+        "path": "tests/api_resources/test_search_for_route.py",
+        "sha256": "4f5a2255e2e1e220273f7fc1afbede293cb0fb0e527bc537a0c59adda7b41629"
+      },
+      {
+        "path": "tests/api_resources/test_search_for_stop.py",
+        "sha256": "5dded0952969c54f9fb59c6445ff57b1c3ed150fa74afa16cff78a93aae69d55"
+      },
+      {
+        "path": "tests/api_resources/test_shape.py",
+        "sha256": "41d7cc88803768063c645d87509a459af7dc49d87c672b31a185e70cad53221a"
+      },
+      {
+        "path": "tests/api_resources/test_stop.py",
+        "sha256": "a7edbce30e21657391c73b96d373cf84b266fcf4d01ea2419f6b511961e6ab61"
+      },
+      {
+        "path": "tests/api_resources/test_stop_ids_for_agency.py",
+        "sha256": "88dcbc7804209083d2eca52c1485fd952ef5207325bef58a61bfc792b870747a"
+      },
+      {
+        "path": "tests/api_resources/test_stops_for_agency.py",
+        "sha256": "fe636a4b69838447b5516ccd8957e5a98621f11bebd25c57dba76fdcae046c91"
+      },
+      {
+        "path": "tests/api_resources/test_stops_for_location.py",
+        "sha256": "f397a00da4e7f8a4a795b738335e9ec963717db241b08784802725a404f14b4a"
+      },
+      {
+        "path": "tests/api_resources/test_stops_for_route.py",
+        "sha256": "bbaba5140c3635b80fed0b29fee59fa636ccfe1e21c553bdb8c57e44d832c766"
+      },
+      {
+        "path": "tests/api_resources/test_trip.py",
+        "sha256": "6582e8db33c2c9d921211210a9046cc02b2db4af02704baeb504642d5e595534"
+      },
+      {
+        "path": "tests/api_resources/test_trip_details.py",
+        "sha256": "b54ca8d1e34ab431b59550e6856b14a2b8fd84c9e1b4533de90697d0857b54ec"
+      },
+      {
+        "path": "tests/api_resources/test_trip_for_vehicle.py",
+        "sha256": "c9a19b6a130039391fbfefe1533723b50c4175b3515d7b132413e735a45270f7"
+      },
+      {
+        "path": "tests/api_resources/test_trips_for_location.py",
+        "sha256": "3347bc9a1a32d3a9ffe8b40b9299246e31a68683d9fb1d148044b0470cb5d9aa"
+      },
+      {
+        "path": "tests/api_resources/test_trips_for_route.py",
+        "sha256": "efc9cddd8a3e043803299f04b2ffe79c0563c8a4efb934b0db7bbb4bb924d24f"
+      },
+      {
+        "path": "tests/api_resources/test_vehicles_for_agency.py",
+        "sha256": "9b0071dcf1d04c749ec228b49eedabca2c8888c1634461eee0722049fac75249"
+      },
+      {
+        "path": "tests/conftest.py",
+        "sha256": "6ca022b5269da2dbd375fa133d0c97cd5bb048ada2ae12cc8fc55e9cf5fd1fad"
+      },
+      {
+        "path": "tests/sample_file.txt",
+        "sha256": "d9014c4624844aa5bac314773d6b689ad467fa4e1d1a50a1b8a99d5a95f72ff5"
+      },
+      {
+        "path": "tests/test_client.py",
+        "sha256": "08505a3a0a9b923dc76a2b3c1ec6258dd2336546f720343a0db4ff28410c495a"
+      },
+      {
+        "path": "tests/test_extract_files.py",
+        "sha256": "adeda3163f0f0dff4fe933d869b4a11902826a3886a2ae190b611ea9e12386b5"
+      },
+      {
+        "path": "tests/test_files.py",
+        "sha256": "8290ea3cfe10694edcca4660b5af587e8ed062a31bf29cdb37fe03a1705a6120"
+      },
+      {
+        "path": "tests/test_models.py",
+        "sha256": "f93f215084e39b70b302e09b2f11a89818124cfc2141ff19fd8fb042b2e2dfe0"
+      },
+      {
+        "path": "tests/test_qs.py",
+        "sha256": "7ecb7e2e715d42075048d1fa96de65847b036c4bb91dcae959bcc1b78eb4a9a5"
+      },
+      {
+        "path": "tests/test_required_args.py",
+        "sha256": "eaafe230382138fa4cb020c605d493328155b6d759e619fd98667e3c46f2e254"
+      },
+      {
+        "path": "tests/test_response.py",
+        "sha256": "226ef0fabee99d451cf476d78bcb0bcb99ac0c3e55d77fbdae7b7d1c9679b025"
+      },
+      {
+        "path": "tests/test_streaming.py",
+        "sha256": "49e44347237c7d729cb1dbd4ecd5e91c69de50a930b8f3e6f733125e38839f96"
+      },
+      {
+        "path": "tests/test_transform.py",
+        "sha256": "0a793e116d308cad0a846a1ae87587f32e604296317867601c572ee5a080bae1"
+      },
+      {
+        "path": "tests/test_utils/test_datetime_parse.py",
+        "sha256": "947fd278e7142bccca4570eeac4b0ac0c36aa15958add77ebc32a0ba9e90c0d0"
+      },
+      {
+        "path": "tests/test_utils/test_json.py",
+        "sha256": "f408c9a894db4ec278c9ae268ecf24db36277292fcee45c9253f0a7385748102"
+      },
+      {
+        "path": "tests/test_utils/test_path.py",
+        "sha256": "438e7e90a8293b727f5143f9a705bc97b60f3781bd6b5b5c8b4e1a731e392693"
+      },
+      {
+        "path": "tests/test_utils/test_proxy.py",
+        "sha256": "1590f828e33e678f1ad56db965808d5b30c0084bc22cad0d1b532372673e9ad0"
+      },
+      {
+        "path": "tests/test_utils/test_typing.py",
+        "sha256": "595166e8a75282a9029130537214b4a7eb3807d130f7f1db6b3200c22afec6c4"
+      },
+      {
+        "path": "tests/utils.py",
+        "sha256": "14561350f384aac2ff9cc3f7d015ef4034a8b0b9f590944af278643c1a138f2b"
+      }
+    ]
+  }
+}

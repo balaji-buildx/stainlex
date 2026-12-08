@@ -13,7 +13,7 @@ describe('createDiagnosticsModule', () => {
       code: 'OpenAPISpecFatalError',
       severity: DiagnosticSeverity.fatal,
       message: 'The spec cannot be parsed.',
-      location: { spec: null, config: null },
+      location: { spec: null, config: null, surface: null },
       target: null,
       fix: null,
     });

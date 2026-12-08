@@ -1,4 +1,6 @@
-import { type Document, parseDocument } from 'yaml';
+import { Document, isMap, isScalar, parseDocument } from 'yaml';
+
+import type { IYamlComment } from '../interfaces/i-yaml-comment.js';
 
 /**
  * Edits one key of a YAML document through the parser's document model, so comments, key order and
@@ -48,6 +50,82 @@ export class YamlEditService {
       document.deleteIn(segments);
     }
     return this.print(document);
+  }
+
+  /**
+   * Tells whether a key is present.
+   *
+   * @param text - the YAML document.
+   * @param segments - the key, from the root.
+   * @returns `true` when the key exists, whatever its value (a key holding `null` counts).
+   */
+  hasIn(text: string, segments: readonly string[]): boolean {
+    return this.parse(text).hasIn(segments);
+  }
+
+  /**
+   * Reads a string value.
+   *
+   * @param text - the YAML document.
+   * @param segments - the key, from the root.
+   * @returns the value, or `null` when the key is absent or holds anything but a string.
+   */
+  readStringIn(text: string, segments: readonly string[]): string | null {
+    const value = this.parse(text).getIn(segments);
+    return typeof value === 'string' ? value : null;
+  }
+
+  /**
+   * Renames a mapping key where it stands, keeping its value, its comments and its place among its
+   * siblings.
+   *
+   * @param text - the YAML document.
+   * @param segments - the key, from the root.
+   * @param newName - the key's new name.
+   * @returns the edited document, or `text` itself when the key is absent. A key repeated in its
+   *   mapping is renamed at its first occurrence only.
+   */
+  renameKey(text: string, segments: readonly string[], newName: string): string {
+    const document = this.parse(text);
+    const parent = document.getIn(segments.slice(0, -1), true);
+    const pair = isMap(parent)
+      ? parent.items.find(({ key }) => isScalar(key) && key.value === segments.at(-1))
+      : undefined;
+    if (pair === undefined || !isScalar(pair.key)) {
+      return text;
+    }
+    pair.key.value = newName;
+    return this.print(document);
+  }
+
+  /**
+   * Prints plain data as a new YAML document, with whole-line comments above chosen keys.
+   *
+   * @param value - plain data; mappings print in their key order.
+   * @param comments - the comments to print, each above the key its path names; a path that names no
+   *   key is ignored.
+   * @returns the document: two-space indent, one line per scalar (no folding), LF, final newline.
+   * @remarks
+   * Only whole-line comments are written, so removing every line that starts with `#` leaves the data
+   * exactly as printed without comments. A `Map` prints its entries in insertion order, which is how
+   * a caller keeps a documented key order that a plain object cannot hold (JavaScript always lists an
+   * integer-like key such as `2` first).
+   */
+  stringify<TValue>(value: TValue, comments: readonly IYamlComment[]): string {
+    const document = new Document(value);
+    for (const { segments, text } of comments) {
+      const parent = document.getIn(segments.slice(0, -1), true);
+      const pair = isMap(parent)
+        ? parent.items.find(({ key }) => isScalar(key) && key.value === segments.at(-1))
+        : undefined;
+      if (pair !== undefined && isScalar(pair.key)) {
+        const lines = text.split(/\r\n|\r|\n/).map((line) => ` ${line}`);
+        pair.key.commentBefore = [pair.key.commentBefore, ...lines]
+          .filter((line) => line !== undefined && line !== null)
+          .join('\n');
+      }
+    }
+    return document.toString({ indent: 2, lineWidth: 0 });
   }
 
   private parse(text: string): Document {

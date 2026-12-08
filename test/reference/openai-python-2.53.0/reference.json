@@ -1,0 +1,131 @@
+{
+  "tests": {
+    "repository": "openai/openai-python",
+    "commit": "5e36cd326fa2ebe00260386e7a27fe1c8c02d4fd",
+    "cacheDirectory": "openai-python-2.53.0-source",
+    "include": [
+      "^src/openai/_client[.]py$",
+      "^src/openai/resources/beta/assistants[.]py$",
+      "^src/openai/_base_client[.]py$",
+      "^src/openai/_exceptions[.]py$",
+      "^src/openai/_streaming[.]py$",
+      "^src/openai/_utils/_utils[.]py$",
+      "^src/openai/auth/_workload[.]py$",
+      "^src/openai/resources/files[.]py$",
+      "^src/openai/resources/images[.]py$",
+      "^src/openai/resources/audio/speech[.]py$",
+      "^src/openai/resources/beta/realtime/realtime[.]py$",
+      "^src/openai/resources/webhooks/webhooks[.]py$",
+      "^src/openai/types/webhooks/__init__[.]py$",
+      "^src/openai/pagination[.]py$",
+      "^src/openai/_constants[.]py$",
+      "^src/openai/resources/skills/skills[.]py$",
+      "^src/openai/resources/containers/files/files[.]py$",
+      "^src/openai/_utils/_logs[.]py$",
+      "^pyproject[.]toml$",
+      "^[.]python-version$",
+      "^src/openai/_models[.]py$",
+      "^src/openai/_types[.]py$",
+      "^src/openai/types/realtime/realtime_audio_formats[.]py$",
+      "^src/openai/types/realtime/realtime_audio_formats_param[.]py$"
+    ],
+    "files": [
+      {
+        "path": ".python-version",
+        "sha256": "530c2caacda13e76abd6bcdac0c57392e89e85eadfd0bee30f6101a173a9bc14"
+      },
+      {
+        "path": "pyproject.toml",
+        "sha256": "031aa760859198d0cf71b49c542cd8aad0cafc2325f6884bc6fd60eb5e55faf4"
+      },
+      {
+        "path": "src/openai/_base_client.py",
+        "sha256": "5539c83d01c27e1bbf1ad34e59cc872202feb6c8bf81b56fadbeeb2b81a3e869"
+      },
+      {
+        "path": "src/openai/_client.py",
+        "sha256": "532a82686174a0b9e9ed8ece9c3de3f8891dd319a4839802c06f7a6e4d8799f4"
+      },
+      {
+        "path": "src/openai/_constants.py",
+        "sha256": "ace7e06c293099027477a40f94cad2f9d761ca9b5c4f8e62b874972c3dd70fa0"
+      },
+      {
+        "path": "src/openai/_exceptions.py",
+        "sha256": "d8032cda3acc18a75386e641fe1b57f84512aa2107243fe47e8c8c5b1eaf119b"
+      },
+      {
+        "path": "src/openai/_models.py",
+        "sha256": "a85b5516d8a03022ee8a615fab432fe0f78b500dc4c35d0707e80626d95c8d46"
+      },
+      {
+        "path": "src/openai/_streaming.py",
+        "sha256": "3178ebb721f4ff3cda6d479520ba2bddcdc7096e2a99827c6a0bc150fe44534a"
+      },
+      {
+        "path": "src/openai/_types.py",
+        "sha256": "3947cc81519a2390adb44798be0215c86068b99a318e95ef0e2215235323258f"
+      },
+      {
+        "path": "src/openai/_utils/_logs.py",
+        "sha256": "7fd191469292edbe8fde9e9e5d59794044578bd3a08787edbfea915386039a6a"
+      },
+      {
+        "path": "src/openai/_utils/_utils.py",
+        "sha256": "3a97c900e6fcfe92b0eed77c135898ba3a7a1a7068125929425d4838c4517311"
+      },
+      {
+        "path": "src/openai/auth/_workload.py",
+        "sha256": "9aef466d8d4e394dcfe1aff5d7619a412d4234a16f3bd39c885f47a789891975"
+      },
+      {
+        "path": "src/openai/pagination.py",
+        "sha256": "55f2c8803b0afcf7ce72c6895cdebfffe2c31c91a732dea62f07266b49490751"
+      },
+      {
+        "path": "src/openai/resources/audio/speech.py",
+        "sha256": "694bf259ca2a4f93caca422f4bd0245a45297a63374bc6d8c765b73648a6386c"
+      },
+      {
+        "path": "src/openai/resources/beta/assistants.py",
+        "sha256": "a148eba77d549cc0f35f9aa77fb6cfc03abd8e207ffd9cc3b071f8209e52947a"
+      },
+      {
+        "path": "src/openai/resources/beta/realtime/realtime.py",
+        "sha256": "a701e0c8ef1521f2d2a948aee28e8abbacbf95dff159aba4b42d0bd7892d44e5"
+      },
+      {
+        "path": "src/openai/resources/containers/files/files.py",
+        "sha256": "cfe533eabdf17c9a1bf24a65790a41db6cac4edf37393455f1bed47f11ef5c06"
+      },
+      {
+        "path": "src/openai/resources/files.py",
+        "sha256": "68a33d5faddce09fee93bcf80871831bf30982da676c2902078c39b29c1d53aa"
+      },
+      {
+        "path": "src/openai/resources/images.py",
+        "sha256": "f4d2e79b4de0f62137d38c4171603efc23fd1ca02e70483314028c7f7146544d"
+      },
+      {
+        "path": "src/openai/resources/skills/skills.py",
+        "sha256": "9c563225d0578d8ef17b4f4cacbf8a5ced04d11e6f592bd8d3b4230e54238d6a"
+      },
+      {
+        "path": "src/openai/resources/webhooks/webhooks.py",
+        "sha256": "f8ab1f4ce97942bc0b7f0cf04e62d03a0e83292cdb87db1575a4b2560618a0d0"
+      },
+      {
+        "path": "src/openai/types/realtime/realtime_audio_formats.py",
+        "sha256": "4194d38a125e4960b010550ada48dfe27bda64d5d69c57c22925d979ef976be4"
+      },
+      {
+        "path": "src/openai/types/realtime/realtime_audio_formats_param.py",
+        "sha256": "3743450f5a5b87a66571b10d2afd74369f8ad9054f588a45b0bce5d24a0f8abb"
+      },
+      {
+        "path": "src/openai/types/webhooks/__init__.py",
+        "sha256": "b9419cbeec9805f5ec890b9eecec45d6fe0fb4f460218e78a4e146722db9c552"
+      }
+    ]
+  }
+}

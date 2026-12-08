@@ -18,6 +18,8 @@ export interface IClientBaseSlotFill<TSlot extends string = ClientBaseSlot> {
    *   line, which differs from no fill at all.
    * - **A value fill** is a single expression that replaces the marker and its stand-in token. `''`
    *   is meaningful only for a block: on a value slot it leaves nothing where the value was.
+   * - **`null`** keeps the template's own stand-in, with the markers removed: the slot is written
+   *   as the template has it.
    */
-  code: string;
+  code: string | null;
 }

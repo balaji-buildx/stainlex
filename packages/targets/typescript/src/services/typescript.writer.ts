@@ -2,17 +2,25 @@ import { availableParallelism } from 'node:os';
 
 import type { ISdkModel } from '@stainlex/sdk-model';
 import {
+  type ICheckConfigContext,
+  type ILanguageProfile,
   type IOutputFile,
   type ITargetCheckCommand,
   type ITargetWriter,
   type ITargetWriterContext,
+  TargetReleaseState,
   type ITargetInspection,
+  type IToolCommand,
   type IUnwritableShape,
   TargetCheckStep,
+  ToolchainKind,
   UnwritableSdkModelException,
 } from '@stainlex/writer-kit';
 
+import { isSecuritySelectionWritten } from '../constants/client-credentials-scheme.constant.js';
 import { resolveJestWorkerCount } from '../constants/jest-worker-count.constant.js';
+import { isQueryStringLibraryShipped } from '../constants/query-string-library.constant.js';
+import { readmeCheckTsconfigFileName } from '../constants/readme-check-tsconfig.constant.js';
 import { topLevelTestFilePath } from '../constants/resource-file-paths.constant.js';
 import { reservedTypeNames } from '../constants/reserved-type-names.constant.js';
 import {
@@ -26,6 +34,13 @@ import type { ITypeScriptSourceFile } from '../interfaces/i-typescript-source-fi
 import type { ITypeScriptWriterParts } from '../interfaces/i-typescript-writer-parts.js';
 
 /**
+ * Whether a runtime file ships exactly as written, with no generated-file header and no Prettier
+ * pass: a file that is not TypeScript, such as the vendored qs's `LICENSE.md` and `README.md`, which
+ * keep the neoqs notice byte for byte as hypeman-ts `22f83f9d` ships it.
+ */
+const isShippedAsWritten = ({ path }: IOutputFile): boolean => !path.endsWith('.ts');
+
+/**
  * Writes a TypeScript SDK shaped like a Stainless-generated one (lithic-node v0.143.0) from the SDK
  * model alone (F21).
  *
@@ -34,8 +49,9 @@ import type { ITypeScriptWriterParts } from '../interfaces/i-typescript-writer-p
  * classes and the root modules that only re-export (M2c task 118) are generated in `src/`; everything else there is a runtime file copied from `runtime/src/`. The client file starts
  * with the client base template, `runtime/src/client-base.ts`, filled from the SDK model (D71). Each resource also gets an endpoint test file
  * under `tests/api-resources/` (F35), and `tests/` holds the client-core unit tests built from
- * `runtime/tests/` (Gate TS-8, M2c task 125). Every file is stamped with the generator version and
- * formatted by Prettier, so the output is the same bytes on every platform and run (P3).
+ * `runtime/tests/` (Gate TS-8, M2c task 125). Every TypeScript file is stamped with the generator
+ * version and formatted by Prettier, so the output is the same bytes on every platform and run (P3);
+ * a runtime file that is not TypeScript ships as written (`isShippedAsWritten`).
  *
  * The check commands are package bin specifiers, resolved from stainlex's own installation and run
  * with Node, so checking an SDK needs no network and no shell. They run from a directory holding
@@ -49,6 +65,8 @@ import type { ITypeScriptWriterParts } from '../interfaces/i-typescript-writer-p
  * SDK ships.
  */
 export class TypeScriptWriter implements ITargetWriter {
+  readonly releaseState = TargetReleaseState.shipped;
+
   readonly target = typescriptTarget;
 
   readonly reservedTypeNames = reservedTypeNames;
@@ -57,19 +75,33 @@ export class TypeScriptWriter implements ITargetWriter {
     {
       step: TargetCheckStep.lint,
       command: typescriptCompilerCommand,
+      toolchain: ToolchainKind.nodePackage,
       args: ['--noEmit', '-p', 'tsconfig.json'],
     },
     {
       step: TargetCheckStep.test,
       command: 'jest/bin/jest.js',
+      toolchain: ToolchainKind.nodePackage,
       args: ['--ci', `--maxWorkers=${resolveJestWorkerCount(availableParallelism())}`],
     },
   ];
 
+  /** tsc over the README units, with the check-only `tsconfig.readme.json` (Gate TS-6, OD-61). */
+  readonly readmeCheckCommand: IToolCommand = {
+    command: typescriptCompilerCommand,
+    toolchain: ToolchainKind.nodePackage,
+    args: ['--noEmit', '--pretty', 'false', '-p', readmeCheckTsconfigFileName],
+  };
+
   /**
    * @param parts - the file builders, the renderer and the formatter.
+   * @param languageProfile - the TypeScript language profile, built from the same services as
+   *   `parts`, so the files beside the source name and place what this writer writes.
    */
-  constructor(private readonly parts: ITypeScriptWriterParts) {}
+  constructor(
+    private readonly parts: ITypeScriptWriterParts,
+    readonly languageProfile: ILanguageProfile,
+  ) {}
 
   /** {@inheritDoc ITargetWriter.inspect} */
   inspect(model: ISdkModel): ITargetInspection {
@@ -103,7 +135,11 @@ export class TypeScriptWriter implements ITargetWriter {
    *   it with the declared models a TypeScript `type_name` renames renamed and the members excluded
    *   from TypeScript omitted.
    * @param context - the generator version, stamped into every file's header.
-   * @returns the generated and runtime files, formatted.
+   * @returns the generated and runtime files, formatted, then the package files (`package.json`,
+   *   the tsconfigs, Jest, the scripts and the CI workflow) as their service writes them: not
+   *   formatted, with `settings.file_header` but no generated-file line, and an `exports` map
+   *   built from the paths of the files above. The package files are built from `sdkModel` as
+   *   given, not the model the source is written from.
    * @throws UnwritableSdkModelException, as an internal guard, for a model with a shape
    *   `findUnwritableShapes` lists, which core never writes: a shape is refused, never written as
    *   code that compiles and cannot work (P1).
@@ -150,22 +186,51 @@ export class TypeScriptWriter implements ITargetWriter {
       resourceIndexFile,
     ].map((sourceFile) => sourceFileRendererService.render(sourceFile));
     const clientCoreTestFiles = await this.parts.clientCoreTestFileService.buildTestFiles(model);
+    const sourceFiles = await this.formatSourceFiles(model, context, [
+      clientFile,
+      ...generatedFiles,
+      ...resourceIndexFileService.buildRootModuleFiles(),
+      ...runtimeFiles.filter((file) => !isShippedAsWritten(file)),
+      ...clientCoreTestFiles,
+      ...this.buildTestFiles(locations, model),
+    ]);
+    return [
+      ...sourceFiles,
+      ...runtimeFiles.filter(isShippedAsWritten),
+      ...this.parts.typeScriptPackageFilesService.build(
+        sdkModel,
+        sourceFiles.map(({ path }) => path),
+      ),
+    ];
+  }
+
+  /**
+   * Stamps every source file with the generated-file header and formats it with Prettier.
+   *
+   * @param model - the SDK model, as the writer writes it, for `settings.file_header`.
+   * @param context - the generator version the header names.
+   * @param files - the source, runtime and test files, unformatted.
+   * @returns the files, formatted, in the same order.
+   */
+  private formatSourceFiles(
+    model: ISdkModel,
+    context: ITargetWriterContext,
+    files: readonly IOutputFile[],
+  ): Promise<IOutputFile[]> {
     const header = this.parts.fileHeaderService.buildSourceFileHeader(
       model.client.fileHeader,
       context.generatorVersion,
     );
     return Promise.all(
-      [
-        clientFile,
-        ...generatedFiles,
-        ...resourceIndexFileService.buildRootModuleFiles(model),
-        ...runtimeFiles,
-        ...clientCoreTestFiles,
-        ...this.buildTestFiles(locations, model),
-      ].map((file) =>
+      files.map((file) =>
         this.parts.formatter.format({ path: file.path, content: `${header}${file.content}` }),
       ),
     );
+  }
+
+  /** {@inheritDoc ITargetWriter.buildCheckConfigFiles} */
+  buildCheckConfigFiles(model: ISdkModel, context: ICheckConfigContext): readonly IOutputFile[] {
+    return this.parts.typeScriptPackageFilesService.buildCheckConfigFiles(model, context);
   }
 
   /**
@@ -191,23 +256,46 @@ export class TypeScriptWriter implements ITargetWriter {
 
   /**
    * Reads the runtime files the SDK ships and fills their templates from the model: the query
-   * format (F19), the streaming handlers (F14) and the multipart array format (F15).
+   * format (F19), the streaming handlers (F14), the multipart array format (F15) and tree shaking (F21).
    *
    * @param model - the SDK model, as the writer writes it.
    * @returns the runtime files, filled; the WebSocket runtime only for an SDK with a written
-   *   websocket method.
+   *   websocket method, and the vendored qs only for one with a non-primitive query parameter.
    */
   private async buildRuntimeFiles(model: ISdkModel): Promise<readonly IOutputFile[]> {
-    const runtimeTemplates = await this.parts.runtimeFilesService.readRuntimeFiles(
+    const { runtimeFilesService } = this.parts;
+    const runtimeFiles = await runtimeFilesService.readRuntimeFiles(
       model.client.className,
       hasWrittenWebSocketMethod(model),
       model.client.securitySchemes,
+      {
+        isTreeShakable: model.client.isTreeShakable,
+        isPaged: model.paginationSchemes.length > 0,
+      },
     );
+    const runtimeTemplates = isQueryStringLibraryShipped(model)
+      ? await runtimeFilesService.addQueryStringLibrary(runtimeFiles)
+      : runtimeFiles;
+    const { clientBaseTemplateService } = this.parts;
+    const isSecurityOptionSent =
+      isSecuritySelectionWritten(model.client) || hasWrittenWebSocketMethod(model);
     return this.parts.multipartFormatFillService.fillUploadsTemplate(
       model,
       this.parts.streamingHandlerFillService.fillStreamingTemplate(
         model,
-        this.parts.clientBaseTemplateService.fillQueryFormat(model.querySettings, runtimeTemplates),
+        clientBaseTemplateService.fillRequestOptions(
+          isSecurityOptionSent,
+          clientBaseTemplateService.fillQueryFormat(
+            model.querySettings,
+            clientBaseTemplateService.fillResourceTemplate(
+              model.client.isTreeShakable,
+              clientBaseTemplateService.fillParseTemplate(
+                model.paginationSchemes.length > 0,
+                runtimeTemplates,
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -236,16 +324,17 @@ export class TypeScriptWriter implements ITargetWriter {
     const { endpointTestFileService, resourceLayoutService } = this.parts;
     const clientMethods = resourceLayoutService.listWrittenMethods(model.client.methods);
     return [
-      ...locations.flatMap(({ testFilePath, propertyPath, resource }) =>
-        testFilePath === null
+      ...locations.flatMap((location) =>
+        location.testFilePath === null
           ? []
           : [
               endpointTestFileService.buildTestFile(
                 {
-                  path: testFilePath,
-                  receiver: ['client', ...propertyPath].join('.'),
-                  title: `resource ${resource.name}`,
-                  methods: resourceLayoutService.listWrittenMethods(resource.methods),
+                  path: location.testFilePath,
+                  receiver: ['client', ...location.propertyPath].join('.'),
+                  title: `resource ${location.resource.name}`,
+                  methods: resourceLayoutService.listWrittenMethods(location.resource.methods),
+                  treeShakableResource: model.client.isTreeShakable ? location : null,
                 },
                 model,
               ),
@@ -260,6 +349,7 @@ export class TypeScriptWriter implements ITargetWriter {
                 receiver: 'client',
                 title: 'top level methods',
                 methods: clientMethods,
+                treeShakableResource: null,
               },
               model,
             ),

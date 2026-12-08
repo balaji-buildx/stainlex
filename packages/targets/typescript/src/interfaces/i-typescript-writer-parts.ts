@@ -16,6 +16,7 @@ import type { ResourceLayoutService } from '../services/resource-layout.service.
 import type { RuntimeFilesService } from '../services/runtime-files.service.js';
 import type { SourceFileRendererService } from '../services/source-file-renderer.service.js';
 import type { StreamingHandlerFillService } from '../services/streaming-handler-fill.service.js';
+import type { TypeScriptPackageFilesService } from '../services/typescript-package-files.service.js';
 import type { UnwritableShapeFinderService } from '../services/unwritable-shape-finder.service.js';
 import type { WebSocketFileService } from '../services/web-socket-file.service.js';
 
@@ -60,6 +61,8 @@ export interface ITypeScriptWriterParts {
   sourceFileRendererService: SourceFileRendererService;
   /** Formats every output file. */
   formatter: IFormatter;
+  /** Writes the package files beside the source: `package.json`, the tsconfigs, Jest and scripts. */
+  typeScriptPackageFilesService: TypeScriptPackageFilesService;
   /** Lists every shape of the SDK model the writer cannot write yet (design §3C). */
   unwritableShapeFinderService: UnwritableShapeFinderService;
   /** Renames the declared models a TypeScript `type_name` renames, before anything is written. */

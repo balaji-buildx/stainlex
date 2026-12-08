@@ -77,7 +77,19 @@ describe('TargetBuildService through createStainlexCore (design §3C)', () => {
       allowRemoteRefs: false,
       failOn: FailOnThreshold.error,
       isTestStepSkipped: false,
+      isIntegrating: false,
+      isPushing: false,
+      isResuming: false,
     };
+  }
+
+  /** Adds a `constants.package` value to the acme config. */
+  function addPackageConstant(text: string): string {
+    return replaceOnce(
+      text,
+      'resources:\n',
+      'constants:\n  package: { MAX_RETRIES: 3 }\nresources:\n',
+    );
   }
 
   /** Where the fixture's workspace file sends the TypeScript output. */
@@ -186,6 +198,34 @@ describe('TargetBuildService through createStainlexCore (design §3C)', () => {
     expect(diagnostics.map(({ code }) => code)).not.toContain('Unsupported/NotYetWritten');
   });
 
+  it('reports an Unsupported/ConstantNotEmitted Note per constants.package value a target does not emit, at its config key, and blocks no target', async () => {
+    const request = prepareFixture('stainless.yml', (text) => addPackageConstant(text));
+    vi.spyOn(TypeScriptWriter.prototype, 'inspect').mockReturnValue({
+      shapes: [],
+      warnings: [],
+      unemittedConstants: ['MAX_RETRIES'],
+    });
+
+    const { diagnostics } = await core.lint(request);
+
+    const notes = diagnostics.filter(({ code }) => code === 'Unsupported/ConstantNotEmitted');
+    expect(notes).toHaveLength(1);
+    expect(notes[0]).toMatchObject({
+      severity: 'note',
+      target: 'typescript',
+      location: { spec: null, config: { keyPath: 'constants.package.MAX_RETRIES' }, surface: null },
+    });
+    expect(diagnostics.map(({ code }) => code)).not.toContain('Unsupported/NotYetWritten');
+  });
+
+  it('raises no Unsupported/ConstantNotEmitted Note for the TypeScript target, which emits every constants.package value', async () => {
+    const request = prepareFixture('stainless.yml', (text) => addPackageConstant(text));
+
+    const { diagnostics } = await core.lint(request);
+
+    expect(diagnostics.map(({ code }) => code)).not.toContain('Unsupported/ConstantNotEmitted');
+  });
+
   it('an unknown README example param is ReadmeExample/UnknownProperty at lint', async () => {
     const request = prepareFixture('stainless.yml', (text) =>
       replaceOnce(text, 'params: { name: Jane }', 'params: { name: Jane, nick: J }'),
@@ -197,7 +237,11 @@ describe('TargetBuildService through createStainlexCore (design §3C)', () => {
       outcome.diagnostics.find(({ code }) => code === 'ReadmeExample/UnknownProperty'),
     ).toMatchObject({
       severity: 'note',
-      location: { spec: null, config: { keyPath: 'readme.example_requests.default.params.nick' } },
+      location: {
+        spec: null,
+        config: { keyPath: 'readme.example_requests.default.params.nick' },
+        surface: null,
+      },
     });
     expect(outcome.isFailing).toBe(false);
   });
@@ -247,7 +291,11 @@ describe('TargetBuildService through createStainlexCore (design §3C)', () => {
 
     expect(
       outcome.diagnostics.find(({ code }) => code === 'Unsupported/NotYetWritten')?.location,
-    ).toMatchObject({ spec: null, config: { keyPath: 'resources.accounts.custom' } });
+    ).toMatchObject({
+      spec: null,
+      config: { keyPath: 'resources.accounts.custom' },
+      surface: null,
+    });
   });
   let stepsRun: TargetCheckStep[] = [];
   let mockServerStart: MockInstance<IMockServer['start']>;
@@ -707,7 +755,7 @@ describe('TargetBuildService: README blocks type-check against the built SDK (F3
     expect(typeCheckFailures()[0]).toMatchObject({
       severity: 'error',
       target: 'typescript',
-      location: { spec: null, config: null },
+      location: { spec: null, config: null, surface: null },
     });
     expect(typeCheckFailures()[0]?.message).toContain(`README.md:${readmeLine}:`);
     expect(outcome).toMatchObject({ error: null, failedTargets: [], isFailing: true });

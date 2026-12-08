@@ -86,8 +86,12 @@ function buildModel(
 ): IModelDefinition {
   return {
     name,
+    nameBeforeClassRename: null,
+    isMethodReached: true,
+    isForcedReached: false,
     specPointer: '',
     resourcePath: ['cards'],
+    isStandaloneApi: false,
     properties,
     additionalProperties: null,
     isClosed: false,
@@ -143,6 +147,7 @@ const bothSidedResponseScope = typePositionService.buildScope(
 const responseScope = typePositionService.buildScope(TypePosition.response, models);
 const inlineObject: IObjectTypeReference = {
   kind: TypeReferenceKind.object,
+  description: null,
   isEmptyObject: false,
   properties: [property('card', model('Card'), true)],
   additionalProperties: null,

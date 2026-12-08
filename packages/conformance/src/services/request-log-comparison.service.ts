@@ -11,6 +11,7 @@ import type { IDriverReport } from '../interfaces/i-driver-report.js';
 import type { IExpectedGap } from '../interfaces/i-expected-gap.js';
 import type { IExpectedLogs } from '../interfaces/i-expected-logs.js';
 import type { IExpectedRequest } from '../interfaces/i-expected-request.js';
+import type { IGapMeasurement } from '../interfaces/i-gap-measurement.js';
 import type { IRecordedRequest } from '../interfaces/i-recorded-request.js';
 import type { IScenarioExpectation } from '../interfaces/i-scenario-expectation.js';
 import type { OutcomeComparisonService } from './outcome-comparison.service.js';
@@ -47,7 +48,8 @@ type RequestMatcherPart = (typeof requestMatcherParts)[number];
  *    SHA-256 against the byte cycle's; `multipart` compares the part count, then each part in order
  *    (name exact, `filename` and `contentType` through the matcher, `text` exact, `bytes` as above);
  *    an expected `responseEnd` is exact, and a request that recorded none (`null`) fails it.
- * 4. **Gaps**, measured from the server's monotonic stamps against the D68 bands, never exactly.
+ * 4. **Gaps**, measured from the server's monotonic stamps of one answer and the next arrival against
+ *    the exact D68 bands; a gap an event-loop stall may explain fails as inconclusive.
  * 5. **Outcomes**, through the {@link OutcomeComparisonService}.
  *
  * A later field adds one more step here or in the outcome half, without changing the ones above.
@@ -306,30 +308,93 @@ export class RequestLogComparisonService {
   }
 
   /**
-   * One measured gap, `receivedAtMs[to] − receivedAtMs[from]`, against its D68 band:
-   * `[backoffJitterFloor·baseMs − gapToleranceBelowMs, baseMs + gapToleranceAboveMs]` for `backoff`,
-   * `[baseMs − gapToleranceBelowMs, baseMs + gapToleranceAboveMs]` for `directed`, both inclusive.
-   * Nothing when either request is missing: the count failure already says so.
+   * Whether an event-loop stall may explain a gap that failed its band: the gap is over the upper
+   * edge, and the later request's head may have arrived early enough to be inside it. Such a gap is
+   * inconclusive, never a pass; the scenario run service re-runs the scenario on it.
+   *
+   * @param expectation - what the scenario expects; only its gaps are read.
+   * @param recorded - the server's log, in arrival order.
+   * @returns true when at least one gap is stall-inconclusive.
+   */
+  isStallInconclusive(
+    expectation: IScenarioExpectation,
+    recorded: readonly IRecordedRequest[],
+  ): boolean {
+    return (expectation.gaps ?? []).some((gap) => {
+      const measurement = this.measureGap(gap, recorded);
+      return measurement !== null && this.isStallCovered(measurement);
+    });
+  }
+
+  /**
+   * One measured gap against its exact D68 band, `[backoffJitterFloor·baseMs −
+   * gapToleranceBelowMs, baseMs + gapToleranceAboveMs]` for `backoff` and `[baseMs −
+   * gapToleranceBelowMs, baseMs + gapToleranceAboveMs]` for `directed`, both inclusive.
+   *
+   * @remarks
+   * The gap runs from the server's answer to `from` (`respondedAtMs`), since a client cannot start
+   * waiting before it has the answer, to the arrival stamp of `to` (`receivedAtMs`). A gap passes only
+   * inside the exact band; the stamp lateness never widens it. A gap over the upper edge whose
+   * arrival window (`earliestReceivedAtMs` to `receivedAtMs`) reaches back inside the band fails as
+   * inconclusive, naming the stall. Nothing when either request is missing, since the count failure
+   * already says so; a `from` request that was never answered (`hang`, or an upgrade) has nothing to
+   * measure from and fails.
    */
   private compareGap(
     gap: IExpectedGap,
     gapIndex: number,
     recorded: readonly IRecordedRequest[],
   ): string[] {
-    const from = recorded[gap.from];
-    const to = recorded[gap.to];
-    if (from === undefined || to === undefined) {
-      return [];
-    }
-    const measuredMs = to.receivedAtMs - from.receivedAtMs;
-    const floor = gap.kind === GapKind.backoff ? backoffJitterFloor : 1;
-    const lowerMs = floor * gap.baseMs - gapToleranceBelowMs;
-    const upperMs = gap.baseMs + gapToleranceAboveMs;
-    if (measuredMs >= lowerMs && measuredMs <= upperMs) {
+    if (recorded[gap.from] === undefined || recorded[gap.to] === undefined) {
       return [];
     }
     const subject = `gap ${gapIndex} (request ${gap.from} to ${gap.to}, ${gap.kind} ${gap.baseMs} ms)`;
-    const got = Number(measuredMs.toFixed(1));
-    return [`${subject}: expected ${lowerMs} to ${upperMs} ms, got ${got} ms`];
+    const measurement = this.measureGap(gap, recorded);
+    if (measurement === null) {
+      return [
+        `${subject}: request ${gap.from} was never answered, so there is nothing to measure from`,
+      ];
+    }
+    const { measuredMs, stampLatenessMs, lowerMs, upperMs } = measurement;
+    if (measuredMs >= lowerMs && measuredMs <= upperMs) {
+      return [];
+    }
+    const band = `expected ${lowerMs} to ${upperMs} ms, got ${Number(measuredMs.toFixed(1))} ms`;
+    if (this.isStallCovered(measurement)) {
+      const stallMs = Number(stampLatenessMs.toFixed(1));
+      return [
+        `${subject}: inconclusive: an event-loop stall of ${stallMs} ms covered the retry's arrival (${band})`,
+      ];
+    }
+    return [`${subject}: ${band}`];
+  }
+
+  /**
+   * Measures one gap and its band.
+   *
+   * @returns the measurement, or `null` when a request is missing or `from` was never answered.
+   */
+  private measureGap(
+    gap: IExpectedGap,
+    recorded: readonly IRecordedRequest[],
+  ): IGapMeasurement | null {
+    const from = recorded[gap.from];
+    const to = recorded[gap.to];
+    if (from === undefined || from.respondedAtMs === null || to === undefined) {
+      return null;
+    }
+    const floor = gap.kind === GapKind.backoff ? backoffJitterFloor : 1;
+    return {
+      measuredMs: to.receivedAtMs - from.respondedAtMs,
+      stampLatenessMs: to.receivedAtMs - to.earliestReceivedAtMs,
+      lowerMs: floor * gap.baseMs - gapToleranceBelowMs,
+      upperMs: gap.baseMs + gapToleranceAboveMs,
+    };
+  }
+
+  /** Whether a gap over its upper edge may have arrived inside the band, by its stamp lateness. */
+  private isStallCovered(measurement: IGapMeasurement): boolean {
+    const { measuredMs, stampLatenessMs, upperMs } = measurement;
+    return measuredMs > upperMs && measuredMs - stampLatenessMs <= upperMs;
   }
 }

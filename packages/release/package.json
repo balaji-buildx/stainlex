@@ -1,0 +1,27 @@
+{
+  "name": "@stainlex/release",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -b tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run --root ../.. --project unit --project unit-process packages/release/"
+  },
+  "dependencies": {
+    "@stainlex/config": "workspace:*",
+    "@stainlex/diagnostics": "workspace:*",
+    "@stainlex/repo": "workspace:*",
+    "@stainlex/sdk-model": "workspace:*",
+    "@stainlex/source-positions": "workspace:*",
+    "@stainlex/surface": "workspace:*",
+    "@stainlex/writer-kit": "workspace:*"
+  }
+}

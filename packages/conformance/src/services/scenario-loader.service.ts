@@ -1,8 +1,8 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { readdir, readFile } from 'node:fs/promises';
 import { basename, join, relative } from 'node:path';
 
-import { toPosixPath } from '@stainlex/config';
+import { isJsonObject, isJsonValue, type ITargetEdition, toPosixPath } from '@stainlex/config';
 import {
   type IParsedYaml,
   type ISourcePosition,
@@ -11,24 +11,28 @@ import {
 } from '@stainlex/source-positions';
 import type { Ajv, ErrorObject, ValidateFunction } from 'ajv';
 
-import { repositoryDirectory } from '../constants/conformance-paths.constant.js';
+import { fixtureConfigName, repositoryDirectory } from '../constants/conformance-paths.constant.js';
 import {
   resolveNodePosition,
   toNodePointer,
 } from '../constants/scenario-node-position.constant.js';
 import { scenarioIdPattern } from '../constants/scenario-patterns.constant.js';
+import { findTargetException } from '../constants/target-exception.constant.js';
 import { ContractRow } from '../enums/contract-row.enum.js';
+import { TargetExceptionKind } from '../enums/target-exception-kind.enum.js';
 import { ScenarioInvalidException } from '../exceptions/scenario-invalid.exception.js';
 import type { ILoadedScenario } from '../interfaces/i-loaded-scenario.js';
 import type { IScenario } from '../interfaces/i-scenario.js';
 import type { IScenarioExpectation } from '../interfaces/i-scenario-expectation.js';
 import type { IScenarioFile } from '../interfaces/i-scenario-file.js';
 import type { IScenarioSource } from '../interfaces/i-scenario-source.js';
+import type { IScriptedRoute } from '../interfaces/i-scripted-route.js';
+import type { ITargetVariantNames } from '../interfaces/i-target-variant-names.js';
 import { scenarioSchema } from '../schemas/scenario.schema.js';
 import type { ScenarioConsistencyService } from './scenario-consistency.service.js';
+import type { TargetEntryConsistencyService } from './target-entry-consistency.service.js';
 
 const scenarioExtension = '.yml';
-const fixtureConfigName = 'stainless.yml';
 /** Each contract row by its folder name, which is its value. */
 const contractRowByFolder = new Map<string, ContractRow>(
   Object.values(ContractRow).map((row) => [row, row]),
@@ -49,6 +53,11 @@ const contractRowByFolder = new Map<string, ContractRow>(
  * 5. name a fixture whose `stainless.yml` exists;
  * 6. have an id no earlier scenario has.
  *
+ * Then every fixture passes the isolation audit (M5 task 401): a fixture with a `notWritten`
+ * exception for a target and build variant has an exception holding there on every scenario, so a
+ * refused build cannot take an unrelated scenario with it. Each scenario also carries the target
+ * editions its fixture's `stainless.yml` writes, which divergence selection reads.
+ *
  * The files are read in parallel and checked in path order, so the same tree always reports the same
  * first fault (P3).
  */
@@ -59,11 +68,13 @@ export class ScenarioLoaderService {
    * @param yamlSourceService - parses each file with the position of every node.
    * @param ajv - the package's Ajv instance; the schema is compiled once, here.
    * @param scenarioConsistencyService - the checks that span more than one node.
+   * @param targetEntryConsistencyService - the checks on the divergences and target exceptions.
    */
   constructor(
     private readonly yamlSourceService: YamlSourceService,
     ajv: Ajv,
     private readonly scenarioConsistencyService: ScenarioConsistencyService,
+    private readonly targetEntryConsistencyService: TargetEntryConsistencyService,
   ) {
     this.validateScenario = ajv.compile<IScenario>(scenarioSchema);
   }
@@ -73,14 +84,25 @@ export class ScenarioLoaderService {
    *
    * @param scenariosRoot - the directory holding one folder per contract row.
    * @param fixturesRoot - the directory holding one folder per fixture.
+   * @param variantsByTarget - the build and run variant names each target's conformance driver builds
+   *   and runs, which a `targetExceptions` entry's `buildVariant` and `runVariant` must name (M5
+   *   tasks 402 and 425).
    * @returns the scenarios, sorted by their repository-relative POSIX path (P3).
-   * @throws ScenarioInvalidException for the first file, in path order, that breaks a rule, or for
-   *   the second of two files with one id.
+   * @throws ScenarioInvalidException for the first file, in path order, that breaks a rule, for
+   *   the second of two files with one id, or for the first scenario the isolation audit refuses.
    */
-  async loadAll(scenariosRoot: string, fixturesRoot: string): Promise<ILoadedScenario[]> {
+  async loadAll(
+    scenariosRoot: string,
+    fixturesRoot: string,
+    variantsByTarget: ReadonlyMap<string, ITargetVariantNames>,
+  ): Promise<ILoadedScenario[]> {
     const files = await this.readScenarioFiles(scenariosRoot);
-    const loaded = files.map((file) => this.loadOne(file, fixturesRoot));
+    const editionsByFixture = new Map<string, ITargetEdition[]>();
+    const loaded = files.map((file) =>
+      this.loadOne(file, fixturesRoot, editionsByFixture, variantsByTarget),
+    );
     this.assertUniqueIds(loaded);
+    this.assertFixturesIsolated(loaded);
     return loaded;
   }
 
@@ -115,8 +137,15 @@ export class ScenarioLoaderService {
    *
    * @param file - the file as read.
    * @param fixturesRoot - the directory holding one folder per fixture.
+   * @param editionsByFixture - the editions of each fixture read so far, so each is read once.
+   * @param variantsByTarget - the build and run variant names each target's driver builds and runs.
    */
-  private loadOne(file: IScenarioFile, fixturesRoot: string): ILoadedScenario {
+  private loadOne(
+    file: IScenarioFile,
+    fixturesRoot: string,
+    editionsByFixture: Map<string, ITargetEdition[]>,
+    variantsByTarget: ReadonlyMap<string, ITargetVariantNames>,
+  ): ILoadedScenario {
     const { path, rawBytes } = file;
     const [rowFolder = '', fileName = '', ...deeper] = file.segments;
     const id = basename(fileName, scenarioExtension);
@@ -133,27 +162,127 @@ export class ScenarioLoaderService {
     }
     const source = this.parse(path, rawBytes);
     const scenario = this.validate(source);
-    this.assertConsistent(source, scenario, fixturesRoot);
-    return { row, id, path, scenario };
+    this.assertConsistent(source, scenario, fixturesRoot, variantsByTarget);
+    return {
+      row,
+      id,
+      path,
+      scenario,
+      fixtureEditions: this.resolveFixtureEditions(
+        fixturesRoot,
+        scenario.fixture,
+        editionsByFixture,
+      ),
+    };
+  }
+
+  /** A fixture's target editions, read once per fixture and kept in `editionsByFixture`. */
+  private resolveFixtureEditions(
+    fixturesRoot: string,
+    fixture: string,
+    editionsByFixture: Map<string, ITargetEdition[]>,
+  ): ITargetEdition[] {
+    const fixtureEditions =
+      editionsByFixture.get(fixture) ?? this.readFixtureEditions(fixturesRoot, fixture);
+    editionsByFixture.set(fixture, fixtureEditions);
+    return fixtureEditions;
   }
 
   /**
-   * The cross-checks after the schema: the file arguments, the `binary` answers, every expectation
-   * against the calls, then the fixture.
+   * The target editions a fixture's `stainless.yml` writes, at `targets.<target>.edition`, in the
+   * file's order. A target with no `edition` string is left out, and divergence selection then uses
+   * that target's oldest registered edition, as F3 resolves a missing one (ruling ON-53).
+   */
+  private readFixtureEditions(fixturesRoot: string, fixture: string): ITargetEdition[] {
+    const configPath = join(fixturesRoot, fixture, fixtureConfigName);
+    const { data } = this.yamlSourceService.parse(configPath, readFileSync(configPath));
+    const targets = isJsonValue(data) && isJsonObject(data) ? data.targets : undefined;
+    if (!isJsonObject(targets)) {
+      return [];
+    }
+    return Object.entries(targets).flatMap(([target, targetConfig]) => {
+      const edition = isJsonObject(targetConfig) ? targetConfig.edition : undefined;
+      return typeof edition === 'string' ? [{ target, edition }] : [];
+    });
+  }
+
+  /**
+   * The isolation audit (M5 tasks 401 and 425, design §3.0.4): for each `notWritten` exception, every
+   * scenario of its fixture has an exception (either kind) for its target that holds for its build
+   * variant, or for every variant when it names none, and for every run variant (a `notWritten`
+   * exception names none, since a refused build fails every run variant).
+   *
+   * @throws ScenarioInvalidException at the first scenario, in path order, without one, naming the
+   *   fixture, the target and the build variant.
+   */
+  private assertFixturesIsolated(loaded: readonly ILoadedScenario[]): void {
+    for (const { scenario } of loaded) {
+      const refusals = scenario.targetExceptions.filter(
+        ({ kind }) => kind === TargetExceptionKind.notWritten,
+      );
+      for (const { target, buildVariant } of refusals) {
+        const unexcepted = loaded.find(
+          (other) =>
+            other.scenario.fixture === scenario.fixture &&
+            findTargetException(other.scenario, target, buildVariant, undefined) === undefined,
+        );
+        if (unexcepted !== undefined) {
+          throw new ScenarioInvalidException(
+            { file: unexcepted.path, line: 1, column: 1 },
+            `the fixture '${scenario.fixture}' is notWritten for '${target}'${this.describeBuildVariant(buildVariant)}, so every scenario on it needs an exception for that target, and this one has none${this.describeRunVariantGap(unexcepted, target, buildVariant)}`,
+          );
+        }
+      }
+    }
+  }
+
+  /** ` under build variant 'v1'` for a build variant, else nothing. */
+  private describeBuildVariant(buildVariant: string | undefined): string {
+    return buildVariant === undefined ? '' : ` under build variant '${buildVariant}'`;
+  }
+
+  /**
+   * ` that holds for every run variant` when the scenario's only exceptions for the target under the
+   * build variant each name one run variant, else nothing.
+   */
+  private describeRunVariantGap(
+    other: ILoadedScenario,
+    target: string,
+    buildVariant: string | undefined,
+  ): string {
+    const isRunVariantScoped = other.scenario.targetExceptions.some(
+      (exception) =>
+        exception.target === target &&
+        exception.runVariant !== undefined &&
+        (exception.buildVariant === undefined || exception.buildVariant === buildVariant),
+    );
+    return isRunVariantScoped ? ' that holds for every run variant' : '';
+  }
+
+  /**
+   * The cross-checks after the schema: the file arguments, the `binary` answers, the target entries
+   * and their build variants, every expectation against the calls, then the fixture.
    */
   private assertConsistent(
     source: IScenarioSource,
     scenario: IScenario,
     fixturesRoot: string,
+    variantsByTarget: ReadonlyMap<string, ITargetVariantNames>,
   ): void {
     const { calls } = scenario;
     this.scenarioConsistencyService.assertFileArguments(source, calls);
-    this.scenarioConsistencyService.assertBinaryResponses(source, scenario.routes);
-    this.scenarioConsistencyService.assertWebSocketRoutes(source, scenario.routes);
+    this.assertRoutes(source, scenario.routes, ['routes']);
+    this.targetEntryConsistencyService.assertTargetEntriesSelectable(
+      source,
+      scenario,
+      variantsByTarget,
+    );
     this.scenarioConsistencyService.assertExpectation(source, calls, scenario.expect, ['expect']);
     this.assertLogsCaptured(source, scenario, scenario.expect, ['expect']);
     scenario.divergences.forEach((divergence, divergenceIndex) => {
-      const expectSegments = ['divergences', String(divergenceIndex), 'expect'];
+      const divergenceSegments = ['divergences', String(divergenceIndex)];
+      const expectSegments = [...divergenceSegments, 'expect'];
+      this.assertRoutes(source, divergence.routes ?? [], [...divergenceSegments, 'routes']);
       this.assertLogsCaptured(source, scenario, divergence.expect, expectSegments);
       this.scenarioConsistencyService.assertExpectation(
         source,
@@ -169,6 +298,16 @@ export class ScenarioLoaderService {
         `the fixture '${scenario.fixture}' has no fixtures/${scenario.fixture}/${fixtureConfigName}`,
       );
     }
+  }
+
+  /** The route checks, on the scenario's routes or a divergence's. */
+  private assertRoutes(
+    source: IScenarioSource,
+    routes: readonly IScriptedRoute[],
+    routesSegments: readonly string[],
+  ): void {
+    this.scenarioConsistencyService.assertBinaryResponses(source, routes, routesSegments);
+    this.scenarioConsistencyService.assertWebSocketRoutes(source, routes, routesSegments);
   }
 
   /**
@@ -212,11 +351,15 @@ export class ScenarioLoaderService {
     return { path, parsed };
   }
 
-  /** Checks the data against the schema, refusing the first violation at its node. */
+  /**
+   * Checks the data against the schema, refusing the first violation at its node, and gives
+   * `targetExceptions` its default `[]`.
+   */
   private validate(source: IScenarioSource): IScenario {
     const { data } = source.parsed;
     if (this.validateScenario(data)) {
-      return data;
+      // The schema leaves `targetExceptions` optional, so the guard's type claims more than the file.
+      return Object.hasOwn(data, 'targetExceptions') ? data : { ...data, targetExceptions: [] };
     }
     const [firstError] = this.validateScenario.errors ?? [];
     if (firstError === undefined) {

@@ -30,6 +30,13 @@ export interface IFileSystem {
    */
   writeFile(path: string, content: string): Promise<void>;
   /**
+   * Sets a file's mode to `0o755`. Where the operating system has no executable bit (Windows) this
+   * changes nothing and is not an error.
+   *
+   * @param path - the file to make executable. It must exist.
+   */
+  makeExecutable(path: string): Promise<void>;
+  /**
    * Renames a file or directory.
    *
    * @param from - the existing path.

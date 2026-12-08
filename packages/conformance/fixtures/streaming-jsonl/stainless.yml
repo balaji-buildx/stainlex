@@ -1,0 +1,10 @@
+organization: { name: conformance }
+environments:
+  production: https://api.conformance.invalid
+resources:
+  batches:
+    models: { batch_record: BatchRecord }
+    methods:
+      export: get /batches/{batch_id}/export
+targets:
+  typescript: { package_name: conformance-streaming-jsonl }

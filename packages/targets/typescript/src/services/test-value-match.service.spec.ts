@@ -5,35 +5,34 @@ import {
   type IPrimitiveTypeReference,
   type IPropertyModel,
   type IValueConstraintsModel,
-  ModelNamingService,
   PrimitiveKind,
   type TypeReference,
   TypeReferenceKind,
   ModelWireUse,
 } from '@stainlex/sdk-model';
 import { describe, expect, it } from 'vitest';
+import {
+  type ITestValueEntry,
+  type ITestValueMatchScope,
+  PatternCharacterService,
+  PatternValueService,
+  ScalarMatchService,
+  type TestValue,
+  TestValueKind,
+  TestValueMatchService,
+} from '@stainlex/writer-kit';
 
-import { TestValueKind } from '../enums/test-value-kind.enum.js';
 import { TypePosition } from '../enums/type-position.enum.js';
-import type { ITestValueEntry } from '../interfaces/i-test-value-entry.js';
-import type { ITestValueMatchScope } from '../interfaces/i-test-value-match-scope.js';
-import type { TestValue } from '../interfaces/i-test-value.js';
-import { PatternCharacterService } from './pattern-character.service.js';
-import { PatternValueService } from './pattern-value.service.js';
-import { ScalarMatchService } from './scalar-match.service.js';
-import { TestValueMatchService } from './test-value-match.service.js';
-import { TypePositionService } from './type-position.service.js';
-import { TypeScriptNamingService } from './typescript-naming.service.js';
+import {
+  readTypes,
+  testTypePositionService as typePositionService,
+} from './test-value.spec-support.js';
 
-const typePositionService = new TypePositionService(
-  new TypeScriptNamingService(new ModelNamingService()),
-);
 const service = new TestValueMatchService(
-  typePositionService,
   new ScalarMatchService(new PatternValueService(new PatternCharacterService())),
 );
 const scope: ITestValueMatchScope = {
-  typeScope: typePositionService.buildScope(TypePosition.request, []),
+  typeReader: readTypes(typePositionService.buildScope(TypePosition.request, [])),
   enteredModels: [],
   isOneOfExclusive: false,
   isExcessPropertyRefused: false,
@@ -110,6 +109,7 @@ const objectOf = (
   objectConstraints,
   isClosed: false,
   isNullable: false,
+  description: null,
   isEmptyObject: false,
   nestedName: null,
   namingOverrides: [],
@@ -331,8 +331,12 @@ describe('TestValueMatchService (T8b)', () => {
     const definition: IModelDefinition = {
       ...objectOf([property('id', true)]),
       name: 'Thing',
+      nameBeforeClassRename: null,
+      isMethodReached: true,
+      isForcedReached: false,
       specPointer: null,
       resourcePath: [],
+      isStandaloneApi: false,
       nonObjectType: null,
       description: null,
       aliasOf: null,
@@ -347,7 +351,7 @@ describe('TestValueMatchService (T8b)', () => {
     };
     const thingScope: ITestValueMatchScope = {
       ...scope,
-      typeScope: typePositionService.buildScope(TypePosition.request, [definition]),
+      typeReader: readTypes(typePositionService.buildScope(TypePosition.request, [definition])),
     };
     const reference = (name: string): TypeReference => ({
       kind: TypeReferenceKind.model,

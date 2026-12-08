@@ -3,5 +3,13 @@
   "commit": "6894347048548b3cf1393a10527858ac8151f930",
   "path": "stainless/openapi.stainless.yml",
   "licence": "Apache-2.0",
-  "retrieved": "2026-10-31"
+  "retrieved": "2026-10-31",
+  "identicalRevisions": [
+    {
+      "commit": "c42d3d0ae390ee3c08d2b8d2051a9ca2f180ab6b",
+      "date": "2026-08-23T07:01:54Z",
+      "url": "https://github.com/OneBusAway/sdk-config/blob/c42d3d0ae390ee3c08d2b8d2051a9ca2f180ab6b/stainless/openapi.stainless.yml",
+      "md5": "083b9514f7446815ea1df4807432bf65"
+    }
+  ]
 }

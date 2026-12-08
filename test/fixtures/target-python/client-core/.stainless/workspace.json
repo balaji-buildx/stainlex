@@ -1,0 +1,5 @@
+{
+  "openapi_spec": "../openapi.yml",
+  "stainless_config": "../stainless.yml",
+  "targets": { "python": { "output_path": "../../../.fixtures/client-core/sdk" } }
+}

@@ -13,7 +13,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { createTypescriptModule } from '../typescript.module.js';
 import { createStubServer, importGeneratedClient } from './stub-server.spec-support.js';
-import { compileStrictly } from './typescript-compile.spec-support.js';
+import { compileStrictly } from '../test-support/typescript-compile.spec-support.js';
 
 const fixtureRoot = fileURLToPath(
   new URL('../../../../../test/fixtures/sdk-model/', import.meta.url),

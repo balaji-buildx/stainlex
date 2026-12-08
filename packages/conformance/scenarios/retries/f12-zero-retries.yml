@@ -1,4 +1,4 @@
-fixture: client-core
+fixture: client-core-static
 description: 'F12 contract 1: with max_retries 0, a 503 gets exactly one attempt and the call ends in status 503.'
 client: { options: { max_retries: 0 }, env: { ACME_API_KEY: k_env } }
 routes:

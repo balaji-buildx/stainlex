@@ -1,0 +1,70 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`ModelFileService and TypesIndexService (M5a task 409) > writes a discriminated union model as Annotated[Union[...], PropertyInfo(discriminator=...)] (A types/content_block.py:22-37@40155da) > types/shape.py 1`] = `
+"from typing import Union
+from typing_extensions import Annotated, TypeAlias
+
+from .circle import Circle
+from .square import Square
+from .._utils import PropertyInfo
+
+__all__ = ["Shape"]
+
+Shape: TypeAlias = Annotated[Union[Circle, Square], PropertyInfo(discriminator="kind")]
+"
+`;
+
+exports[`ModelFileService and TypesIndexService (M5a task 409) > writes a model that is not an object as a TypeAlias, and a closed enum both sides use with no twin (A types/model.py:8; web_search_tool_result_error_code.py:7@40155da, task 481) > types/status.py 1`] = `
+"from typing_extensions import Literal, TypeAlias
+
+__all__ = ["Status"]
+
+Status: TypeAlias = Literal["open", "closed"]
+"
+`;
+
+exports[`ModelFileService and TypesIndexService (M5a task 409) > writes a model: required fields first, an optional enum as Optional[Literal[...]] = None > serialisation types/item.py 1`] = `
+"from typing import Optional
+from typing_extensions import Literal
+
+from .._models import BaseModel
+
+__all__ = ["Item"]
+
+
+class Item(BaseModel):
+    id: str
+
+    name: str
+
+    status: Optional[Literal["active", "closed"]] = None
+"
+`;
+
+exports[`ModelFileService and TypesIndexService (M5a task 409) > writes an aliased field through FieldInfo, required and optional (O types/agency_retrieve_response.py:27@b90fe1f) > serialisation types/item.py, aliased 1`] = `
+"from typing import Optional
+
+from pydantic import Field as FieldInfo
+
+from .._models import BaseModel
+
+__all__ = ["Item"]
+
+
+class Item(BaseModel):
+    item_id: str = FieldInfo(alias="itemId")
+
+    display_name: Optional[str] = FieldInfo(alias="display.name", default=None)
+"
+`;
+
+exports[`ModelFileService and TypesIndexService (M5a task 409) > writes every pagination model, and the index re-exporting each with X as X > pagination types/card.py 1`] = `
+"from .._models import BaseModel
+
+__all__ = ["Card"]
+
+
+class Card(BaseModel):
+    id: str
+"
+`;

@@ -1,0 +1,9 @@
+fixture: basic
+description: Excepted for python under sync only, so async still builds and runs against a refused fixture.
+client: {}
+routes: []
+calls: [{ target: accounts.retrieve, mode: await }]
+expect: { requests: [], outcomes: [{ result: null }] }
+divergences: []
+targetExceptions:
+  - { target: python, kind: notApplicable, owner: F22, reason: no abort surface, runVariant: sync }

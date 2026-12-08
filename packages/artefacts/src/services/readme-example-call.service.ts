@@ -9,13 +9,13 @@ import {
   isSpreadBody,
   listSpreadBodyFieldNames,
 } from '@stainlex/sdk-model';
-import type { LiteralTypeService, TypeScriptNamingService } from '@stainlex/target-typescript';
+import type { ILanguageProfile, IRenderedArgument } from '@stainlex/writer-kit';
 
 import type { IReadmeExampleCall } from '../interfaces/i-readme-example-call.js';
 import type { ReadmeSuppliedValues } from '../interfaces/i-readme-supplied-values.js';
 
 /**
- * Renders a README example as a call against the generated TypeScript SDK, the way the SDK's own
+ * Renders a README example as a call against the generated SDK, the way the SDK's own
  * method signature takes it: positional parameters first, then one params object.
  *
  * @remarks
@@ -26,13 +26,10 @@ import type { ReadmeSuppliedValues } from '../interfaces/i-readme-supplied-value
  */
 export class ReadmeExampleCallService {
   /**
-   * @param typeScriptNamingService - cases resource, method and argument names the way the writer does.
-   * @param literalTypeService - writes every string value, escaped as the writer's own literals are.
+   * @param languageProfile - the target's profile: cases resource, method and property names the
+   *   way the writer does, and writes every string value escaped as the writer's own literals are.
    */
-  constructor(
-    private readonly typeScriptNamingService: TypeScriptNamingService,
-    private readonly literalTypeService: LiteralTypeService,
-  ) {}
+  constructor(private readonly languageProfile: ILanguageProfile) {}
 
   /**
    * Builds the call for one README example.
@@ -66,7 +63,7 @@ export class ReadmeExampleCallService {
     const callee = [
       model.readme.clientVariableName,
       ...[...example.resourcePath, method.name].map((name) =>
-        this.typeScriptNamingService.toCamelCase(name, model.casing),
+        this.languageProfile.toMemberName(name, model.casing),
       ),
     ].join('.');
     return {
@@ -117,18 +114,15 @@ export class ReadmeExampleCallService {
       .filter((parameter) => isParamsField(parameter) && !isSpreadBody(method, parameter))
       .map(({ wireName, name }): [string, string] => [wireName, name]);
     const spread = listSpreadBodyFieldNames(method).map((name): [string, string] => [name, name]);
-    const fields = [...named, ...spread].flatMap(([wireName, name]) => {
+    const fields = [...named, ...spread].flatMap(([wireName, name]): IRenderedArgument[] => {
       const value = this.renderValue(example, wireName, suppliedValues);
-      return value === null
-        ? []
-        : [`${this.typeScriptNamingService.toPropertyKey(name)}: ${value}`];
+      return value === null ? [] : [{ name, valueSource: value, comment: null }];
     });
-    if (fields.length > 0) {
-      return `{ ${fields.join(', ')} }`;
-    }
     const hasParamsObject =
       method.paramsComposedModels.length > 0 || method.parameters.some(isParamsField);
-    return hasParamsObject ? '{}' : null;
+    return fields.length > 0 || hasParamsObject
+      ? this.languageProfile.renderParamsObject(fields)
+      : null;
   }
 
   /**
@@ -150,25 +144,29 @@ export class ReadmeExampleCallService {
   }
 
   /**
-   * Writes a JSON value as TypeScript source: strings single-quoted, objects with their keys quoted
-   * only when they are not identifiers, arrays and nested values to any depth.
+   * Writes a JSON value as source in the target's language: scalars as the profile writes them,
+   * `null`, arrays and objects through the profile too, to any depth.
    *
    * @param value - the value from the example's `params`.
    */
   toLiteral(value: JsonValue): string {
-    if (typeof value === 'string') {
-      return this.literalTypeService.renderLiteral(value);
+    if (value === null) {
+      return this.languageProfile.nullLiteral;
     }
     if (Array.isArray(value)) {
-      return `[${value.map((item: JsonValue) => this.toLiteral(item)).join(', ')}]`;
-    }
-    if (value !== null && typeof value === 'object') {
-      const entries = Object.entries(value).map(
-        ([name, item]) =>
-          `${this.typeScriptNamingService.toPropertyKey(name)}: ${this.toLiteral(item)}`,
+      return this.languageProfile.renderArrayLiteral(
+        value.map((item: JsonValue) => this.toLiteral(item)),
       );
-      return entries.length === 0 ? '{}' : `{ ${entries.join(', ')} }`;
     }
-    return String(value);
+    if (typeof value === 'object') {
+      return this.languageProfile.renderObjectLiteral(
+        Object.entries(value).map(([name, item]) => ({
+          name,
+          valueSource: this.toLiteral(item),
+          comment: null,
+        })),
+      );
+    }
+    return this.languageProfile.toScalarLiteral(value);
   }
 }

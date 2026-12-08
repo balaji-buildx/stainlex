@@ -16,14 +16,6 @@ import type { PromiseOrValue } from '../internal/types';
  * leaves it unread.
  */
 export class APIPromise<T> extends Promise<WithRequestID<T>> {
-  /**
-   * The base methods `Promise` builds a new promise with (`then`, `catch` and `finally` called on
-   * the base class directly) build a plain one: their executor is not a request.
-   */
-  static override get [Symbol.species](): PromiseConstructor {
-    return Promise;
-  }
-
   #client: BaseStainlexClient;
   /** The parsed body, read on the first `then`, `catch` or `finally` and kept for every later one. */
   #parsedBody: Promise<WithRequestID<T>> | null = null;
@@ -87,13 +79,13 @@ export class APIPromise<T> extends Promise<WithRequestID<T>> {
 
   override then<TResult1 = WithRequestID<T>, TResult2 = never>(
     onfulfilled?: ((value: WithRequestID<T>) => TResult1 | PromiseLike<TResult1>) | null,
-    onrejected?: ((reason: unknown) => TResult2 | PromiseLike<TResult2>) | null,
+    onrejected?: ((reason: any) => TResult2 | PromiseLike<TResult2>) | null,
   ): Promise<TResult1 | TResult2> {
     return this.parse().then(onfulfilled, onrejected);
   }
 
   override catch<TResult = never>(
-    onrejected?: ((reason: unknown) => TResult | PromiseLike<TResult>) | null,
+    onrejected?: ((reason: any) => TResult | PromiseLike<TResult>) | null,
   ): Promise<WithRequestID<T> | TResult> {
     return this.parse().catch(onrejected);
   }

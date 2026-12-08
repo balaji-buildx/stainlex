@@ -55,7 +55,7 @@ target. It never silently produces no output.
 | `targets.*.publish.github.release_assets` | honoured | [F39](../02-spec/f39-publishing.md) | 2 | |
 | `targets.*.publish.github.release_assets[].name` | honoured | [F39](../02-spec/f39-publishing.md) | 2 | Object form only. |
 | `targets.*.publish.github.release_assets[].path` | honoured | [F39](../02-spec/f39-publishing.md) | 2 | Relative to the repo root. |
-| `targets.*.publish.release.branch` | honoured | [F38](../02-spec/f38-versioning-and-release.md) | 2 | |
+| `targets.*.publish.release.branch` | honoured | [F38](../02-spec/f38-versioning-and-release.md) | 2 | Else `production_repo`'s `#branch`, else `main` (F38's order, UNCONFIRMED against Stainless). One resolver serves `build --integrate`, the `diff --sdk-repo` baseline and the release mode; `preview` reads the key alone (M6-H). |
 | `targets.*.publish.release.prerelease` | honoured | [F38](../02-spec/f38-versioning-and-release.md) | 2 | |
 
 ---

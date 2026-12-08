@@ -53,6 +53,7 @@ const integer: IPrimitiveTypeReference = { ...text, primitive: PrimitiveKind.int
 const unknownType: IPrimitiveTypeReference = { ...text, primitive: PrimitiveKind.unknown };
 const emptyObject: IObjectTypeReference = {
   kind: TypeReferenceKind.object,
+  description: null,
   isEmptyObject: false,
   properties: [],
   additionalProperties: null,
@@ -159,8 +160,12 @@ describe('IndexSignatureService', () => {
   it('declares a map model as an interface with one index signature', () => {
     const model: IModelDefinition = {
       name: 'Tags',
+      nameBeforeClassRename: null,
+      isMethodReached: true,
+      isForcedReached: false,
       specPointer: '',
       resourcePath: ['things'],
+      isStandaloneApi: false,
       properties: [],
       additionalProperties: text,
       isClosed: false,

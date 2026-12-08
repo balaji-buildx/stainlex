@@ -10,10 +10,15 @@ Stainless and native `stainless.yml` migration, is built. Pages are **versioned*
 
 | Page | What it covers |
 |---|---|
-| [Phase 1 plan v1](phase-1-plan-v1.md) | **Current.** Milestones M0–M3 (walking skeleton, pipeline to spec, runtime contract plus the TypeScript target, close the phase), engineering standards, verification, risks, names awaiting confirmation, and the spec corrections made alongside it. |
+| [Phase 2 plan v1](phase-2-plan-v1.md) | **Current.** Phase 2, Python, Go and migration: the recon, four milestones (M4 evidence and seams, M5 targets, M6 workflow, M7 migration and close), standards, the acceptance coverage table, the decisions each design settles, and risks. Approved (D101). Built; sign-off pending (2026-12-08, [D127](../06-decisions/decision-log-phase-2-close.md), a draft). |
+| [Phase 2 milestone pages](phase-2/index.md) | The phase 2 milestone designs and task plans. |
+| [Phase 1 plan v1](phase-1-plan-v1.md) | Closed (D96). Milestones M0–M3 (walking skeleton, pipeline to spec, runtime contract plus the TypeScript target, close the phase), engineering standards, verification, risks, names awaiting confirmation, and the spec corrections made alongside it. |
 | [Phase 1 task plans](phase-1/index.md) | The task-level, test-first plans for M0: foundations (tasks 1–5) and generation (tasks 6–11). |
 | [Conventions](conventions/index.md) | Code and naming conventions adopted from Amethyst. They govern the generator's source, not the SDKs it writes. |
 | [Architecture v2](architecture-v2.md) | **Current.** Packages and the downward dependency rule, the composition root, the writer registry, the ports, hashes versus cache keys, and the failure modes designed out. |
-| [Stack decisions v2](stack-decisions-v2.md) | **Current.** S1–S8, all settled: Node 24, pnpm 11, the OpenAPI tooling, Vitest, release-please, the Vue 3 Studio, `commander`, and Prettier. |
+| [Stack decisions v5](stack-decisions-v5.md) | **Current.** S16, the baseline test-suite seeds (D106): the TypeScript baselines' jest toolchain at their pinned lockfiles' versions in pnpm's store, and anthropic-sdk-python's `docstring-parser` and `inline-snapshot` in the wheelhouse. S1–S4 and S6–S8 stay in v2, S9–S12 in v3, S5 and S13–S15 in v4. |
+| [Stack decisions v4](stack-decisions-v4.md) | Superseded by v5, which carries S5 and S13–S15 unchanged. S5 amended (release-please's file shapes, no release-please dependency) and S13–S15, the M6 repo-workflow stack: web-tree-sitter 0.27.1 with the TypeScript, Python and Go grammars, the in-process npm, PyPI and Go proxy fakes, and esbuild 0.28.2 for the action bundle. S1–S4 and S6–S8 stay in v2, S9–S12 in v3. |
+| [Stack decisions v3](stack-decisions-v3.md) | Superseded by v4, which carries S9–S12 unchanged. S9–S12, the phase 2 toolchain: uv, ruff WASM 0.17.3 and pyright 1.1.399, mypy 1.17 (required from 2026-11-14), and Go with gofmt and `go vet`. S1–S8 stay in v2. |
+| [Stack decisions v2](stack-decisions-v2.md) | Superseded by v3, which adds S9–S12. S1–S8 remain current and are carried by reference. |
 | [Architecture v1](architecture-v1.md) | Superseded by v2. Kept for the record; it used "IR" and "emitter". |
 | [Stack decisions v1](stack-decisions-v1.md) | Superseded by v2. Kept for the record. |

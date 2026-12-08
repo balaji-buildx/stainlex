@@ -1,4 +1,4 @@
-fixture: client-core
+fixture: client-core-static
 description: 'F10 acceptance 1, environment half: with no api_key argument, the key is read from ACME_API_KEY.'
 client: { env: { ACME_API_KEY: k_env } }
 routes:

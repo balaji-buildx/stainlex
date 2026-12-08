@@ -1,5 +1,6 @@
 import {
   auditedContractRows,
+  ConformanceBuildVariantUnknownException,
   ConformanceDriverMissingException,
   ConformanceRuntimeInvalidException,
   ContractRow,
@@ -8,6 +9,7 @@ import {
   type IScenarioResult,
   type IStainlexCore,
   ScenarioInvalidException,
+  ScenarioOutcomeKind,
   ScenarioPatternUnmatchedException,
 } from '@stainlex/core';
 import { Ajv } from 'ajv';
@@ -43,7 +45,7 @@ function failUncalled(): never {
  * @param id - the scenario id.
  */
 function createPassedResult(row: ContractRow, id: string): IScenarioResult {
-  return { id, fixture: 'basic', row, isPassed: true, failures: [] };
+  return { id, fixture: 'basic', row, outcome: ScenarioOutcomeKind.pass, failures: [] };
 }
 
 /** A run that passed every scenario of every audited row. */
@@ -52,6 +54,7 @@ const passingReport: IConformanceReport = {
   runtime: null,
   results: auditedContractRows.map((row) => createPassedResult(row, `${row}-1`)),
   uncoveredRows: [],
+  exceptedRows: [],
   isFailing: false,
 };
 
@@ -65,11 +68,12 @@ const failingReport: IConformanceReport = {
       id: 'not-found',
       fixture: 'basic',
       row: ContractRow.errors,
-      isPassed: false,
+      outcome: ScenarioOutcomeKind.fail,
       failures: ['the status was 500, expected 404', 'no error class was thrown'],
     },
   ],
   uncoveredRows: [],
+  exceptedRows: [],
   isFailing: true,
 };
 
@@ -81,6 +85,7 @@ const uncoveredReport: IConformanceReport = {
     .filter((row) => row !== ContractRow.webhooks)
     .map((row) => createPassedResult(row, `${row}-1`)),
   uncoveredRows: [ContractRow.webhooks],
+  exceptedRows: [],
   isFailing: true,
 };
 
@@ -126,7 +131,13 @@ describe('stainlex conformance', () => {
     expect(laterPhaseCommands.map(({ name }) => name)).not.toContain('conformance');
     expect(exitCode).toBe(ExitCode.success);
     expect(requests).toEqual([
-      { target: 'typescript', scenarioPatterns: null, runtime: null, isIsolated: false },
+      {
+        target: 'typescript',
+        scenarioPatterns: null,
+        runtime: null,
+        isIsolated: false,
+        buildVariant: null,
+      },
     ]);
     expect(stdout).toBe(
       [
@@ -144,6 +155,7 @@ describe('stainlex conformance', () => {
       runtime: null,
       results: [createPassedResult(ContractRow.retries, 'backoff')],
       uncoveredRows: [],
+      exceptedRows: [],
       isFailing: false,
     };
 
@@ -159,9 +171,30 @@ describe('stainlex conformance', () => {
         scenarioPatterns: ['retries/*', 'slow'],
         runtime: null,
         isIsolated: false,
+        buildVariant: null,
       },
     ]);
     expect(stdout).toBe('PASS retries/backoff\n1 passed, 0 failed; rows covered 1/12\n');
+  });
+
+  it('a scenario re-run after an event-loop stall says so on its verdict line', async () => {
+    const report: IConformanceReport = {
+      target: 'typescript',
+      runtime: null,
+      results: [{ ...createPassedResult(ContractRow.retries, 'backoff'), rerunCount: 1 }],
+      uncoveredRows: [],
+      exceptedRows: [],
+      isFailing: false,
+    };
+
+    const { stdout } = await runCli(
+      ['conformance', '--scenario', 'retries/*', '--target', 'typescript'],
+      report,
+    );
+
+    expect(stdout).toBe(
+      'PASS retries/backoff (re-run 1 after an event-loop stall)\n1 passed, 0 failed; rows covered 1/12\n',
+    );
   });
 
   it('a pattern matching nothing exits 2', async () => {
@@ -224,6 +257,7 @@ describe('stainlex conformance', () => {
         scenarioPatterns: null,
         runtime: '/tools/bun.exe',
         isIsolated: false,
+        buildVariant: null,
       },
     ]);
     expect(pretty.stdout.split('\n')[0]).toBe('runtime bun 1.2.19');
@@ -240,8 +274,45 @@ describe('stainlex conformance', () => {
 
     expect(exitCode).toBe(ExitCode.success);
     expect(requests).toEqual([
-      { target: 'typescript', scenarioPatterns: null, runtime: null, isIsolated: true },
+      {
+        target: 'typescript',
+        scenarioPatterns: null,
+        runtime: null,
+        isIsolated: true,
+        buildVariant: null,
+      },
     ]);
+  });
+
+  it('--build-variant reaches the pipeline (M5 task 463)', async () => {
+    const { exitCode, requests } = await runCli([
+      'conformance',
+      '--target',
+      'go',
+      '--build-variant',
+      'v2',
+    ]);
+
+    expect(exitCode).toBe(ExitCode.success);
+    expect(requests).toEqual([
+      {
+        target: 'go',
+        scenarioPatterns: null,
+        runtime: null,
+        isIsolated: false,
+        buildVariant: 'v2',
+      },
+    ]);
+  });
+
+  it('a --build-variant the driver lacks exits 2', async () => {
+    const { exitCode, stderr } = await runCli(
+      ['conformance', '--target', 'go', '--build-variant', 'v3'],
+      new ConformanceBuildVariantUnknownException('go', 'v3', ['v1', 'v2']),
+    );
+
+    expect(exitCode).toBe(ExitCode.usage);
+    expect(stderr).toContain("error: The go conformance driver has no build variant 'v3'");
   });
 
   it('--runtime with a missing file exits 2', async () => {
@@ -295,6 +366,7 @@ describe('stainlex conformance', () => {
     expect(json.exitCode).toBe(ExitCode.failed);
     expect(JSON.parse(json.stdout)).toMatchObject({
       uncoveredRows: ['webhooks'],
+      exceptedRows: [],
       isFailing: true,
     });
   });
@@ -322,14 +394,56 @@ describe('stainlex conformance', () => {
       'runtime',
       'results',
       'uncoveredRows',
+      'exceptedRows',
       'isFailing',
     ]);
     expect(document).toMatchObject({
-      schemaVersion: 2,
+      schemaVersion: 6,
       target: 'typescript',
       runtime: null,
       results: report.results,
       isFailing: report.isFailing,
     });
+  });
+
+  it('the five outcomes print their verdicts, an excepted row prints EXCEPTED, and it exits 0 (M5 task 401)', async () => {
+    const report: IConformanceReport = {
+      target: 'go',
+      runtime: null,
+      results: [
+        createPassedResult(ContractRow.retries, 'backoff'),
+        {
+          ...createPassedResult(ContractRow.errors, 'status'),
+          outcome: ScenarioOutcomeKind.divergence,
+        },
+        {
+          ...createPassedResult(ContractRow.client, 'browser'),
+          outcome: ScenarioOutcomeKind.notApplicable,
+        },
+        {
+          ...createPassedResult(ContractRow.webhooks, 'signed'),
+          outcome: ScenarioOutcomeKind.notWritten,
+        },
+      ],
+      uncoveredRows: [],
+      exceptedRows: [ContractRow.client, ContractRow.webhooks],
+      isFailing: false,
+    };
+
+    const { exitCode, stdout } = await runCli(['conformance', '--target', 'go'], report);
+
+    expect(exitCode).toBe(ExitCode.success);
+    expect(stdout).toBe(
+      [
+        'PASS retries/backoff',
+        'DIVERGENCE errors/status',
+        'NOT-APPLICABLE client/browser',
+        'NOT-WRITTEN webhooks/signed',
+        'EXCEPTED client',
+        'EXCEPTED webhooks',
+        '2 passed, 0 failed, 2 excepted; rows covered 2/12',
+        '',
+      ].join('\n'),
+    );
   });
 });

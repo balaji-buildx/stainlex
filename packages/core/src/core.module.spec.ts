@@ -9,15 +9,26 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { createBootstrapModule } from '@stainlex/bootstrap';
+import { SpecPointerService } from '@stainlex/openapi';
 import { FailOnThreshold } from '@stainlex/diagnostics';
+import { createMigrateModule } from '@stainlex/migrate';
+import { createMockServerModule } from '@stainlex/mock-server';
+import { GitBranchService, GitRepositoryService } from '@stainlex/repo';
+import { NodeFileSystem } from '@stainlex/writer-kit';
 import { afterAll, describe, expect, it } from 'vitest';
 
 import { createStainlexCore } from './core.module.js';
+import { ChildProcessService } from './services/child-process.service.js';
+import { EnvService } from './services/env.service.js';
+import { ToolchainService } from './services/toolchain.service.js';
 import { MissingOutputPathException } from './exceptions/missing-output-path.exception.js';
-import { SpecFileNotFoundException } from '@stainlex/config';
+import { TargetSelectionInvalidException } from './exceptions/target-selection-invalid.exception.js';
+import { createConfigModule, SpecFileNotFoundException } from '@stainlex/config';
+import { createSourcePositionsModule, YamlEditService } from '@stainlex/source-positions';
 import type { IBuildRequest } from './interfaces/i-build-request.js';
 import { replaceOnce } from '../../../test/support/replace-once.mjs';
 
@@ -63,6 +74,9 @@ describe('createStainlexCore', () => {
       allowRemoteRefs: false,
       failOn,
       isTestStepSkipped: false,
+      isIntegrating: false,
+      isPushing: false,
+      isResuming: false,
     };
   }
 
@@ -518,5 +532,215 @@ ${text}`,
       isFailing: true,
     });
     expect(existsSync(outputPathOf(request))).toBe(false);
+  });
+});
+
+describe('createStainlexCore().build --target (D110)', () => {
+  const core = createStainlexCore({
+    clock: { now: () => new Date(0) },
+    random: { nextFloat: () => 0.5 },
+  });
+  const temporaryRoot = mkdtempSync(join(tmpdir(), 'stainlex-core-target-'));
+  let counter = 0;
+
+  afterAll(() => {
+    rmSync(temporaryRoot, { recursive: true, force: true });
+  });
+
+  /**
+   * Copies the acme fixture with its `typescript` target block replaced.
+   *
+   * @param targetBlocks - the blocks under `targets`, in place of the fixture's one.
+   * @param isMapped - whether the workspace file keeps mapping typescript to an output path.
+   * @returns a build request for the copy, with nothing selected.
+   */
+  function prepareTargets(targetBlocks: string, isMapped: boolean): IBuildRequest {
+    counter += 1;
+    const directory = join(temporaryRoot, `run-${counter}`);
+    cpSync(fixtureDirectory, directory, { recursive: true });
+    const configPath = join(directory, 'stainless.yml');
+    writeFileSync(
+      configPath,
+      replaceOnce(
+        readFileSync(configPath, 'utf8'),
+        'typescript: { package_name: acme }',
+        targetBlocks,
+      ),
+    );
+    if (!isMapped) {
+      writeFileSync(
+        join(directory, '.stainless/workspace.json'),
+        '{"openapi_spec":"../openapi.yml","stainless_config":"../stainless.yml"}\n',
+      );
+    }
+    return {
+      startDirectory: directory,
+      configOverride: null,
+      specOverrides: [],
+      isVerbose: false,
+      allowRemoteRefs: false,
+      failOn: FailOnThreshold.error,
+      isTestStepSkipped: false,
+      isIntegrating: false,
+      isPushing: false,
+      isResuming: false,
+    };
+  }
+
+  /** Two enabled targets, neither mapped: the build stops at the first one it would write. */
+  const twoTargets = 'typescript: { package_name: acme }\n  python: { package_name: acme }';
+
+  it.each([['typescript'], ['python']])(
+    'builds only the selected target: --target %s stops at that target alone',
+    async (target) => {
+      const outcome = await core.build({
+        ...prepareTargets(twoTargets, false),
+        selectedTargets: [target],
+      });
+
+      expect(outcome.error).toBeInstanceOf(MissingOutputPathException);
+      expect(outcome.error).toMatchObject({ target });
+    },
+  );
+
+  it('keeps every enabled target without --target: the first unmapped one stops the build', async () => {
+    const outcome = await core.build(prepareTargets(twoTargets, false));
+
+    expect(outcome.error).toBeInstanceOf(MissingOutputPathException);
+    expect(outcome.error).toMatchObject({ target: 'typescript' });
+  });
+
+  it.each([
+    ['an unknown target', 'kotlin', 'typescript: { package_name: acme }', 'no targets.kotlin'],
+    [
+      'a disabled target',
+      'python',
+      'typescript: { package_name: acme }\n  python: { package_name: acme, skip: true }',
+      'targets.python sets skip: true',
+    ],
+    [
+      'a target with no writer',
+      'ruby',
+      'typescript: { package_name: acme }\n  ruby: { gem_name: acme }',
+      'stainlex has no writer for it yet',
+    ],
+    [
+      'node, which the config names and the loader reads as typescript',
+      'node',
+      'node: { package_name: acme }',
+      'targets.node is built as the typescript target; pass --target typescript',
+    ],
+  ])(
+    'refuses %s as a usage error naming it, and writes nothing',
+    async (_name, target, blocks, reason) => {
+      const request = prepareTargets(blocks, true);
+
+      const outcome = await core.build({ ...request, selectedTargets: ['typescript', target] });
+
+      expect(outcome.error).toBeInstanceOf(TargetSelectionInvalidException);
+      expect(outcome.error).toMatchObject({ code: 'targetSelectionInvalid', exitCode: 2, target });
+      expect(outcome.error?.message).toContain(reason);
+      expect(outcome.writtenTargets).toEqual([]);
+      expect(existsSync(join(request.startDirectory, 'out/typescript'))).toBe(false);
+    },
+  );
+});
+
+describe('createStainlexCore().describeWorkspace', () => {
+  it('exposes the workspace root its paths are relative to, found above the start directory', () => {
+    const workspaceRoot = mkdtempSync(join(tmpdir(), 'stainlex-core-root-'));
+    try {
+      cpSync(fixtureDirectory, workspaceRoot, { recursive: true });
+      const startDirectory = join(workspaceRoot, 'api/v1');
+      mkdirSync(startDirectory, { recursive: true });
+      const core = createStainlexCore({
+        clock: { now: () => new Date(0) },
+        random: { nextFloat: () => 0.5 },
+      });
+
+      const status = core.describeWorkspace({
+        startDirectory,
+        configOverride: null,
+        specOverrides: [],
+        isVerbose: false,
+        allowRemoteRefs: false,
+        failOn: FailOnThreshold.error,
+        isTestStepSkipped: true,
+        isIntegrating: false,
+        isPushing: false,
+        isResuming: false,
+      });
+
+      expect(resolve(status.rootDirectory)).toBe(resolve(workspaceRoot));
+      expect(status.workspace.targetOutputPaths).toEqual([
+        { target: 'typescript', outputPath: 'out/typescript' },
+      ]);
+    } finally {
+      rmSync(workspaceRoot, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('the package modules', () => {
+  it('resolves the bootstrap and migrate modules', () => {
+    const bootstrapModule = createBootstrapModule(
+      new SpecPointerService(),
+      createConfigModule(createSourcePositionsModule().yamlSourceService).editionService,
+      new YamlEditService(),
+    );
+
+    expect(Object.keys(bootstrapModule).sort()).toEqual([
+      'authGuessService',
+      'initYamlEmitterService',
+      'methodGuessService',
+      'modelGuessService',
+      'paginationGuessService',
+      'resourceGuessService',
+      'specWalkService',
+    ]);
+    expect(
+      Object.keys(
+        createMigrateModule(
+          createConfigModule(createSourcePositionsModule().yamlSourceService),
+          {
+            fileSystem: new NodeFileSystem(),
+            gitRepositoryService: new GitRepositoryService(
+              new ChildProcessService(new EnvService(), 0),
+              'git',
+            ),
+            gitBranchService: new GitBranchService(
+              new ChildProcessService(new EnvService(), 0),
+              'git',
+            ),
+          },
+          { now: () => new Date(0) },
+          {
+            processRunner: new ChildProcessService(new EnvService(), 0),
+            toolchain: new ToolchainService(new EnvService()),
+            mockServer: createMockServerModule(new ChildProcessService(new EnvService(), 0))
+              .mockServer,
+            limits: { timeoutMs: 1_000, outputLimitChars: 1_000 },
+            inheritedPythonPath: null,
+          },
+        ),
+      ),
+    ).toEqual([
+      'adoptionDatePairingService',
+      'adoptionInputPinningService',
+      'adoptionLayoutService',
+      'adoptionPreconditionService',
+      'adoptionReleaseStateService',
+      'adoptionWorkflowScanService',
+      'adoptionWorkspaceService',
+      'adoptionDriftService',
+      'adoptionInvariantService',
+      'adoptionReportService',
+      'createAdoptionForgeSteps',
+      'exportCheckService',
+      'migrationClassificationService',
+      'migrationReportService',
+      'migrationRewriteService',
+      'parityRunnerService',
+    ]);
   });
 });

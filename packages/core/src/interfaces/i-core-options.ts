@@ -1,3 +1,4 @@
+import type { IAssistProvider } from '@stainlex/bootstrap';
 import type { IConformanceDirectories } from '@stainlex/conformance';
 import type { IClock, IRandom } from '@stainlex/writer-kit';
 
@@ -20,4 +21,9 @@ export interface ICoreOptions {
    * change (M2b task 85).
    */
   conformanceDirectories?: IConformanceDirectories;
+  /**
+   * The providers `init` may ask for extra comment lines (D13). Left out, there are none and `init`
+   * calls nothing; stainlex ships no provider, so only a test passes one.
+   */
+  assistProviders?: readonly IAssistProvider[];
 }

@@ -1,10 +1,9 @@
 import type { ISdkModel } from '@stainlex/sdk-model';
+import { readmeUnitDirectory, requirePackageName } from '@stainlex/writer-kit';
 
-import { readmeUnitDirectory } from '../constants/readme-check.constant.js';
 import { closingFence, typeScriptFence } from '../constants/readme-fence.constant.js';
 import type { IReadmeBlockUnit } from '../interfaces/i-readme-block-unit.js';
 import type { IReadmeBlock } from '../interfaces/i-readme-block.js';
-import type { TypeScriptPackageFilesService } from './typescript-package-files.service.js';
 
 /** A Markdown heading of any level: its text is the first group. */
 const headingPattern = /^#{1,6} (.+)$/;
@@ -27,11 +26,6 @@ const moduleMarker = 'export {};';
  *   `declare const <client>: <Class>;` when the block does not create the client itself.
  */
 export class ReadmeBlockUnitService {
-  /**
-   * @param typeScriptPackageFilesService - reads the package name the preamble imports.
-   */
-  constructor(private readonly typeScriptPackageFilesService: TypeScriptPackageFilesService) {}
-
   /**
    * Finds every TypeScript block of a README, in order.
    *
@@ -70,11 +64,12 @@ export class ReadmeBlockUnitService {
    *
    * @param model - the SDK model: the client's class and variable names, and the package name.
    * @param readme - the README's text, LF only.
+   * @param target - the target the README belongs to, whose package the preamble imports.
    * @returns the units, in block order, at `readme/<n>.ts`.
-   * @throws MissingPackageNameException when the model names no TypeScript package.
+   * @throws MissingPackageNameException when the model names no package for the target.
    */
-  buildUnits(model: ISdkModel, readme: string): readonly IReadmeBlockUnit[] {
-    const packageName = this.typeScriptPackageFilesService.requirePackageName(model);
+  buildUnits(model: ISdkModel, readme: string, target: string): readonly IReadmeBlockUnit[] {
+    const packageName = requirePackageName(model, target);
     const { className } = model.client;
     const variable = model.readme.clientVariableName;
     return this.extractBlocks(readme).map((block) => {

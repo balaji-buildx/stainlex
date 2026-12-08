@@ -1,3 +1,5 @@
+import { isDeepStrictEqual } from 'node:util';
+
 import {
   type IArrayTypeReference,
   type IPrimitiveTypeReference,
@@ -6,9 +8,9 @@ import {
   type TypeReference,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
+import type { IScalarComposition } from '@stainlex/writer-kit';
 
 import type { IComposedPart } from '../interfaces/i-composed-part.js';
-import type { IScalarComposition } from '../interfaces/i-scalar-composition.js';
 
 /**
  * Decides what a composition (`allOf`) with a scalar part, of lists, or with a non-object part is,
@@ -97,10 +99,21 @@ export class ScalarCompositionService {
   }
 
   /**
+   * An item type as the same-type rule compares it: an inline object without its own description,
+   * which documents the schema and does not change what value satisfies it (task 432 added it to the
+   * SDK model; the TypeScript writer does not read it).
+   */
+  private withoutDescription(type: TypeReference): TypeReference {
+    return type.kind === TypeReferenceKind.object ? { ...type, description: null } : type;
+  }
+
+  /**
    * Finds the one list of an intersection of lists (`A[] & B[]`): every part's items must be scalars
-   * that one item satisfies (`narrowScalars`), and the list has at least the largest `minItems` and
-   * at most the smallest `maxItems` of the parts, so a test value respects each part (F35, D41).
-   * Items that are not all scalars are not proved satisfiable together.
+   * that one item satisfies (`narrowScalars`), or the one same type (`A[] & A[]`, whose items are
+   * `A`), and the list has at least the largest `minItems` and at most the smallest `maxItems` of
+   * the parts, so a test value respects each part (F35, D41). Items that are neither are not proved
+   * satisfiable together. The same-type rule is stainlex's own, UNCONFIRMED against Stainless
+   * (task 500): an item that satisfies one of two identical schemas satisfies both.
    *
    * @param first - the first array part, whose other fields the list keeps.
    * @param lists - every array part of the composition, `first` included.
@@ -110,10 +123,19 @@ export class ScalarCompositionService {
     lists: readonly IArrayTypeReference[],
   ): IScalarComposition {
     const items = lists.map((list) => list.items);
-    if (!items.every((type) => this.isScalarType(type))) {
-      return { valueType: null, refusal: 'its list parts have items that are not all scalars' };
+    const firstItems = this.withoutDescription(first.items);
+    const isSameItemType = items.every((type) =>
+      isDeepStrictEqual(this.withoutDescription(type), firstItems),
+    );
+    if (!isSameItemType && !items.every((type) => this.isScalarType(type))) {
+      return {
+        valueType: null,
+        refusal: 'its list parts have items that are not all scalars or the same type',
+      };
     }
-    const narrowed = this.narrowScalars(items);
+    const narrowed = isSameItemType
+      ? { valueType: first.items, refusal: null }
+      : this.narrowScalars(items);
     if (narrowed.valueType === null) {
       return { valueType: null, refusal: `its list parts' items conflict: ${narrowed.refusal}` };
     }

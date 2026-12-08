@@ -1,31 +1,144 @@
+// Re-exported so a target, which may import only the SDK model and the writer kit, can give a
+// finding its catalogued severity (`ITargetWarning.severity`).
+export { DiagnosticSeverity } from '@stainlex/diagnostics';
+export { buildCommentBlock, buildSourceFileHeader } from './constants/comment-block.constant.js';
+export {
+  singleConformanceBuildVariants,
+  singleConformanceRunVariants,
+} from './constants/conformance-variants.constant.js';
+export { initialSdkVersion } from './constants/initial-sdk-version.constant.js';
+export { executableSuffix } from './constants/executable-suffix.constant.js';
+export { goTarget } from './constants/go-target.constant.js';
+export {
+  goGoldenToolchainVersion,
+  goOfflineEnvironment,
+} from './constants/go-toolchain.constant.js';
+export { isStreamRead } from './constants/mock-unserved-operation.constant.js';
+export {
+  observedCheckoutActionReference,
+  observedCiCheckoutActionReference,
+  observedCiSetupGoActionReference,
+  observedSetupGoActionReference,
+  observedSetupNodeActionReference,
+  pinnedCheckoutActionReference,
+  pinnedSetupNodeActionReference,
+  pinnedSetupUvActionReference,
+} from './constants/github-action-references.constant.js';
+export { packageManagerCommands } from './constants/package-manager-commands.constant.js';
+export {
+  brewBootstrapLines,
+  buildShellScript,
+  scriptOpeningLines,
+  stampScriptFileHeader,
+} from './constants/shell-script.constant.js';
+export {
+  renderMockScriptLines,
+  renderMockTestPreludeLines,
+  renderValidatorFlags,
+  steadyCommand,
+  steadyPackage,
+} from './constants/steady-mock-scripts.constant.js';
+export { testValueOmittedCode } from './constants/test-value-omitted-code.constant.js';
+export {
+  describeUndeclaredRequired,
+  noFiniteValueReason,
+} from './constants/test-value-omission-reason.constant.js';
+export { readmeUnitDirectory } from './constants/readme-unit-directory.constant.js';
+export { listReachedHandlers } from './constants/streaming-handlers.constant.js';
+export { requirePackageName } from './constants/target-package.constant.js';
+export { typeNameCategory } from './constants/type-name-category.constant.js';
+export { testValueShapeOwner } from './constants/test-value-shape-owner.constant.js';
+export { ArtefactKind } from './enums/artefact-kind.enum.js';
 export { ConformanceCallShape } from './enums/conformance-call-shape.enum.js';
+export { PatternFailure } from './enums/pattern-failure.enum.js';
+export { ReadmeSectionKind } from './enums/readme-section-kind.enum.js';
+export { RuntimeAdmissionClause } from './enums/runtime-admission-clause.enum.js';
 export { TargetCheckStep } from './enums/target-check-step.enum.js';
+export { TargetReleaseState } from './enums/target-release-state.enum.js';
+export { TestValueKind } from './enums/test-value-kind.enum.js';
+export { ToolchainKind } from './enums/toolchain-kind.enum.js';
 export { UnwritableShapeKind } from './enums/unwritable-shape-kind.enum.js';
 export { DuplicateTargetWriterException } from './exceptions/duplicate-target-writer.exception.js';
+export { FormatterFailedException } from './exceptions/formatter-failed.exception.js';
+export { MissingPackageNameException } from './exceptions/missing-package-name.exception.js';
 export { OutputPathNotOwnedException } from './exceptions/output-path-not-owned.exception.js';
 export { OutputWriteFailedException } from './exceptions/output-write-failed.exception.js';
+export { TargetConfigurationException } from './exceptions/target-configuration.exception.js';
+export { UnresolvableToolchainException } from './exceptions/unresolvable-toolchain.exception.js';
 export { UnwritableSdkModelException } from './exceptions/unwritable-sdk-model.exception.js';
+export type { ICheckConfigContext } from './interfaces/i-check-config-context.js';
+export type { IChildProcessOutcome } from './interfaces/i-child-process-outcome.js';
+export type { IChildProcessRequest } from './interfaces/i-child-process-request.js';
+export type { IComposedTypeSource } from './interfaces/i-composed-type-source.js';
+export type { IArtefactSupport } from './interfaces/i-artefact-support.js';
+export type { IConformanceBuildVariant } from './interfaces/i-conformance-build-variant.js';
+export type { IConformanceOverlayDefault } from './interfaces/i-conformance-overlay-default.js';
 export type { IConformanceMethodName } from './interfaces/i-conformance-method-name.js';
 export type { IConformanceNameMap } from './interfaces/i-conformance-name-map.js';
 export type { IConformanceNamePair } from './interfaces/i-conformance-name-pair.js';
 export type { IConformanceWebSocketEntry } from './interfaces/i-conformance-web-socket-entry.js';
+export type { IDiscriminatorSetting } from './interfaces/i-discriminator-setting.js';
 export type { IFileSystemEntry } from './interfaces/i-file-system-entry.js';
 export type { IOutputFile } from './interfaces/i-output-file.js';
+export type { IPackageManagerCommands } from './interfaces/i-package-manager-commands.js';
 export type { IPreparedOutput } from './interfaces/i-prepared-output.js';
+export type { IApiMdMethodOwner } from './interfaces/i-api-md-method-owner.js';
+export type { IRenderedArgument } from './interfaces/i-rendered-argument.js';
+export type { IRuntimeProvenanceEntry } from './interfaces/i-runtime-provenance-entry.js';
+export type { IScalarComposition } from './interfaces/i-scalar-composition.js';
 export type { ITargetCheckCommand } from './interfaces/i-target-check-command.js';
 export type { ITargetInspection } from './interfaces/i-target-inspection.js';
 export type { ITargetWarning } from './interfaces/i-target-warning.js';
 export type { ITargetWriterContext } from './interfaces/i-target-writer-context.js';
+export type { ITestAmbiguousValue } from './interfaces/i-test-ambiguous-value.js';
+export type { ITestFileValue } from './interfaces/i-test-file-value.js';
+export type { ITestListValue } from './interfaces/i-test-list-value.js';
+export type { ITestObjectValue } from './interfaces/i-test-object-value.js';
+export type { ITestOmittedValue } from './interfaces/i-test-omitted-value.js';
+export type { ITestScalarValue } from './interfaces/i-test-scalar-value.js';
+export type { ITestValueContext } from './interfaces/i-test-value-context.js';
+export type { ITestValueEntry } from './interfaces/i-test-value-entry.js';
+export type { ITestValueFindings } from './interfaces/i-test-value-findings.js';
+export type { ITestValueMatchScope } from './interfaces/i-test-value-match-scope.js';
+export type { ITestValueModule } from './interfaces/i-test-value-module.js';
+export type { ITestValueOmission } from './interfaces/i-test-value-omission.js';
+export type { ITestValueOutcome } from './interfaces/i-test-value-outcome.js';
+export type { ITestValueParts } from './interfaces/i-test-value-parts.js';
+export type { TestValue } from './interfaces/i-test-value.js';
 export type { IToolCommand } from './interfaces/i-tool-command.js';
+export type { IToolEnvironmentVariable } from './interfaces/i-tool-environment-variable.js';
+export type { IUnionPart } from './interfaces/i-union-part.js';
 export type { IUnwritableShape } from './interfaces/i-unwritable-shape.js';
 export type { IWriterKitModule } from './interfaces/i-writer-kit-module.js';
+export type { IWrittenResource } from './interfaces/i-written-resource.js';
 export type { IClock } from './ports/clock.port.js';
 export type { IConformanceDriver } from './ports/conformance-driver.port.js';
 export type { IFileSystem } from './ports/file-system.port.js';
 export type { IFormatter } from './ports/formatter.port.js';
+export type { ILanguageProfile } from './ports/language-profile.port.js';
+export type { IProcessRunner } from './ports/process-runner.port.js';
 export type { IRandom } from './ports/random.port.js';
 export type { ITargetWriter } from './ports/target-writer.port.js';
+export type { ITestValueTypeReader } from './ports/test-value-type-reader.port.js';
+export type { IToolchain } from './ports/toolchain.port.js';
 export { NodeFileSystem } from './services/node.file-system.js';
+export { FieldSelectionService } from './services/field-selection.service.js';
+export { ModelRenameService } from './services/model-rename.service.js';
+export { ObjectVariantService } from './services/object-variant.service.js';
+export { PatternCharacterService } from './services/pattern-character.service.js';
+export { PatternValueService } from './services/pattern-value.service.js';
+export { ScalarMatchService } from './services/scalar-match.service.js';
+export { ScalarValueService } from './services/scalar-value.service.js';
+export { TestValueCandidateService } from './services/test-value-candidate.service.js';
+export { TestValueDeriverService } from './services/test-value-deriver.service.js';
+export { TestValueEntryService } from './services/test-value-entry.service.js';
+export { TestValueFindingService } from './services/test-value-finding.service.js';
+export { TestValueListService } from './services/test-value-list.service.js';
+export { TestValueMatchService } from './services/test-value-match.service.js';
+export { TestValueOmissionService } from './services/test-value-omission.service.js';
+export { TestValueObjectService } from './services/test-value-object.service.js';
+export { TestValueVariantService } from './services/test-value-variant.service.js';
 export { OutputFileWriterService } from './services/output-file-writer.service.js';
 export { TargetWriterRegistryService } from './services/target-writer-registry.service.js';
+export { createTestValueModule } from './test-value.module.js';
 export { createWriterKitModule } from './writer-kit.module.js';

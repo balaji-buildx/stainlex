@@ -2,12 +2,14 @@ import type { Stream } from '../core/streaming';
 import type { HeadersLike } from './headers';
 import type { HTTPMethod, MergedRequestInit } from './types';
 
+// @stainlex-slot securityRequirementType
 /**
  * One way a request may authenticate: the security schemes it sends together, each by its key (the
  * scheme's name in camelCase), with `true`, or the OAuth2 scopes it asks for. `{}` sends no
  * credential.
  */
 export type SecurityRequirement = Record<string, true | readonly string[]>;
+// @stainlex-slot-end
 
 export type FinalRequestOptions = RequestOptions & { method: HTTPMethod; path: string };
 
@@ -81,6 +83,12 @@ export type RequestOptions = {
   stream?: boolean | undefined;
 
   /**
+   * Overrides the client's base URL for this call, unless the `baseURL` option or the base URL
+   * environment variable set one: the server of the call's own endpoint.
+   */
+  defaultBaseURL?: string | undefined;
+
+  /**
    * Gives the call's `Response` itself, its body unread, instead of a parsed value: the caller reads
    * the bytes, streams them or writes them to a file.
    */
@@ -89,6 +97,7 @@ export type RequestOptions = {
   /** The `Stream` class a `stream` response is read with, in place of `Stream` itself. */
   __streamClass?: typeof Stream;
 
+  // @stainlex-slot securityOption
   /**
    * @internal
    * The credentials this request may send, written by the SDK for each method: one requirement, or
@@ -96,4 +105,5 @@ export type RequestOptions = {
    * credential the client has is sent.
    */
   __security?: SecurityRequirement | readonly SecurityRequirement[];
+  // @stainlex-slot-end
 };

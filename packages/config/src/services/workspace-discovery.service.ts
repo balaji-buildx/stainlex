@@ -83,6 +83,7 @@ export class WorkspaceDiscoveryService {
     const workspace: IWorkspace = {
       rootDirectory: toPosixPath(rootDirectory),
       workspaceFilePath,
+      projectName: workspaceFile?.project ?? null,
       specPaths: this.resolveSpecPaths(
         start,
         request.specOverrides,
@@ -90,6 +91,7 @@ export class WorkspaceDiscoveryService {
         workspaceFile,
       ),
       configPath: toPosixPath(configChoice.path),
+      discoveryStep: configChoice.step,
       targetOutputPaths: this.resolveTargetOutputPaths(workspaceDirectory, workspaceFile),
       generatorVersion,
       generatorVersionLocation,
@@ -310,7 +312,20 @@ export class WorkspaceDiscoveryService {
         step: ConfigDiscoveryStep.workspaceStainlessConfig,
       };
     }
-    return { path: this.findConfigFile(start), step: ConfigDiscoveryStep.currentDirectoryFallback };
+    const path = this.findConfigFile(start);
+    return { path, step: this.toCurrentDirectoryStep(basename(path)) };
+  }
+
+  /** Names the compatibility mode rule-5 rung a current-directory config file name matched. */
+  private toCurrentDirectoryStep(fileName: string): ConfigDiscoveryStep {
+    const [stainlexYml, stainlessYml] = configFileNames;
+    if (fileName === stainlexYml) {
+      return ConfigDiscoveryStep.currentDirectoryStainlexYml;
+    }
+    if (fileName === stainlessYml) {
+      return ConfigDiscoveryStep.currentDirectoryStainlessYml;
+    }
+    return ConfigDiscoveryStep.currentDirectoryPerProjectConfig;
   }
 
   private stopOnAmbiguousConfig(directory: string, candidates: readonly string[]): never {
@@ -318,7 +333,7 @@ export class WorkspaceDiscoveryService {
       code: 'Migration/AmbiguousConfigFile',
       severity: DiagnosticSeverity.fatal,
       message: `${toPosixPath(directory)} holds more than one config file (${candidates.join(', ')}), and stainlex will not pick one silently.`,
-      location: { spec: null, config: null },
+      location: { spec: null, config: null, surface: null },
       target: null,
       fix: 'Delete all but one, or name the one to use with --config.',
     });

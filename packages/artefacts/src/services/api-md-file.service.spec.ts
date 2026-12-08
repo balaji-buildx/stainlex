@@ -7,13 +7,16 @@ import {
   type ISdkModel,
   type IWebhookUnwrapMethodModel,
   ModelNamingService,
+  PrimitiveKind,
   ResponseKind,
   StreamFormat,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
-import { TypeScriptNamingService } from '@stainlex/target-typescript';
+import type { ILanguageProfile, IWrittenResource } from '@stainlex/writer-kit';
 import { describe, expect, it } from 'vitest';
 
+import { createTypeScriptWriter } from '../../../targets/typescript/src/test-support/sdk-pipeline.spec-support.js';
+import { createStubLanguageProfile } from '../../../writer-kit/src/services/language-profile.spec-support.js';
 import { createArtefactsModule } from '../artefacts.module.js';
 import { loadAcmeFixture } from './acme-fixture.spec-support.js';
 
@@ -47,7 +50,7 @@ function modelWith(
 }
 
 const { apiMdFileService } = createArtefactsModule(
-  new TypeScriptNamingService(new ModelNamingService()),
+  createTypeScriptWriter(new ModelNamingService()).languageProfile,
   new SpecPointerService(),
 );
 
@@ -199,17 +202,53 @@ describe('ApiMdFileService', () => {
     expect(content).toContain('watch</a>(accountID) -> Stream<AccountEvent></code>');
   });
 
+  it('an event stream with no streaming block lists its string event type and shows `string` (H5, hypeman-ts api.md:48,58@22f83f9d)', () => {
+    const logs: IMethodModel = {
+      ...acmeRetrieve,
+      name: 'logs',
+      responseKind: ResponseKind.binary,
+      responseType: null,
+      responseTypeName: null,
+      streaming: null,
+      unconfiguredEventStream: {
+        isConfigured: false,
+        format: StreamFormat.sse,
+        paramDiscriminator: null,
+        paramsBaseName: null,
+        eventType: {
+          kind: TypeReferenceKind.primitive,
+          primitive: PrimitiveKind.string,
+          format: null,
+          constraints: null,
+          isNullable: false,
+          isRecursionCut: false,
+        },
+        eventTypeName: 'ModelLogsResponse',
+        excludedTargets: [],
+      },
+    };
+    const { content } = apiMdFileService.build(modelWith({ ...modelsResource, methods: [logs] }));
+
+    expect(content).toContain('>ModelLogsResponse</a></code>');
+    expect(content).toContain('logs</a>(accountID) -> string</code>');
+  });
+
   it('a paginated method shows its page alias', () => {
     const { responseType } = acmeRetrieve;
     assertDefined(responseType);
     const list: IMethodModel = {
       ...acmeRetrieve,
       name: 'list',
-      pagination: { schemeName: 'cursor_page', itemType: responseType, hasPageAlias: true },
+      pagination: {
+        schemeName: 'cursor_page',
+        itemType: responseType,
+        itemName: 'Account',
+        hasPageAlias: true,
+      },
     };
     const { content } = apiMdFileService.build(modelWith({ ...modelsResource, methods: [list] }));
 
-    expect(content).toContain('list</a>(accountID) -> AccountsPage</code>');
+    expect(content).toContain('list</a>(accountID) -> AccountsCursorPage</code>');
   });
 
   it('a method with no response body shows void', () => {
@@ -246,5 +285,66 @@ describe('ApiMdFileService', () => {
     expect(
       content.indexOf('client.<a href="./src/resources/top-level.ts">retrieve</a>'),
     ).toBeLessThan(content.indexOf('# Shared'));
+  });
+});
+
+describe('ApiMdFileService, models-only groups in resource order (task 481)', () => {
+  /** A profile that lists groups in resource order and writes the given resource locations. */
+  function buildWithWritten(names: readonly string[]): string {
+    const profile: ILanguageProfile = {
+      ...createStubLanguageProfile('stub'),
+      listsModelOnlyGroupsInResourceOrder: true,
+      listWrittenResources: (): IWrittenResource[] => [
+        {
+          resource: modelsResource,
+          names,
+          className: 'Models',
+          propertyPath: names,
+          filePath: 'models',
+        },
+      ],
+    };
+    const { apiMdFileService: service } = createArtefactsModule(profile, new SpecPointerService());
+    return service.build(modelWith(modelsResource)).content;
+  }
+
+  it('places a written resource the resource tree reaches', () => {
+    expect(buildWithWritten(['models'])).toContain('# models');
+  });
+
+  it('throws, as an internal guard, for a written resource the resource tree does not reach, rather than leaving it out', () => {
+    expect(() => buildWithWritten(['elsewhere'])).toThrow(
+      'api.md places no group for the written resource elsewhere, which the resource tree lacks',
+    );
+  });
+});
+
+describe('ApiMdFileService, TypeScript models-only groups in resource order (follow-up 481-U)', () => {
+  it('lists a models-only sub-resource where its resource stands, `$shared` still first (isaacus-typescript api.md:55-57@3c85fd30)', () => {
+    const models = { ...modelsResource, name: 'models' };
+    const ilgs: IResourceModel = {
+      ...modelsResource,
+      name: 'ilgs',
+      methods: [],
+      subresources: [{ ...modelsResource, name: 'v1', methods: [], subresources: [] }],
+    };
+    const shared: IModelDefinition = {
+      ...acmeAccountModel,
+      name: 'Shared',
+      resourcePath: ['$shared'],
+    };
+    const document: IModelDefinition = {
+      ...acmeAccountModel,
+      name: 'Document',
+      resourcePath: ['ilgs', 'v1'],
+    };
+    const { content } = apiMdFileService.build({
+      ...acmeFixture.model,
+      resources: [models, ilgs],
+      models: [{ ...acmeAccountModel, resourcePath: ['models'] }, shared, document],
+    });
+
+    const headings = content.split('\n').filter((line) => line.startsWith('#'));
+    expect(headings).toEqual(['# Acme', '# Shared', '# Models', '# Ilgs', '## V1']);
   });
 });

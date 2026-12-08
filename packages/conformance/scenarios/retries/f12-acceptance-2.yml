@@ -1,4 +1,4 @@
-fixture: client-core
+fixture: client-core-static
 description: 'F12 acceptance 2: a 400 is not retried, so exactly one attempt is made and the call ends in status 400.'
 client: { env: { ACME_API_KEY: k_env } }
 routes:

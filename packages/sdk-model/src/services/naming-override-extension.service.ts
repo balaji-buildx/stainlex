@@ -5,6 +5,7 @@ import type { OpenApiSchemaNode } from '@stainlex/openapi';
 import { TypeReferenceKind } from '../enums/type-reference-kind.enum.js';
 import type { IArrayTypeReference } from '../interfaces/i-array-type-reference.js';
 import type { IEnumTypeReference } from '../interfaces/i-enum-type-reference.js';
+import type { INamingOverrideCarrier } from '../interfaces/i-naming-override-carrier.js';
 import type { INamingOverrideModel } from '../interfaces/i-naming-override-model.js';
 import type { IObjectTypeReference } from '../interfaces/i-object-type-reference.js';
 import type { ISchemaContext } from '../interfaces/i-schema-context.js';
@@ -104,6 +105,7 @@ export class NamingOverrideExtensionService {
       return type;
     }
     if (!this.isReference(node) && this.isCarrier(type)) {
+      this.updateCarrier(context, jsonPointer, 1);
       return { ...type, namingOverrides: [...type.namingOverrides, ...overrides] };
     }
     if (!unionVariantPointerPattern.test(jsonPointer)) {
@@ -172,6 +174,57 @@ export class NamingOverrideExtensionService {
       jsonPointer,
       context,
     );
+  }
+
+  /**
+   * Withdraws a union's carried overrides when normalizer V1 merges it into another union: the type
+   * built from it is not written, so its overrides are carried only if another use of the schema
+   * carries them. The report waits for the build's end, so it does not depend on which use the build
+   * reaches first.
+   *
+   * @param overrides - the merged union's own overrides.
+   * @param jsonPointer - the pointer of the merged union's schema.
+   * @param context - the build's carriers.
+   */
+  withdrawMergedOverrides(
+    overrides: readonly INamingOverrideModel[],
+    jsonPointer: string,
+    context: ISchemaContext,
+  ): void {
+    if (overrides.length > 0) {
+      this.updateCarrier(context, jsonPointer, -1, overrides);
+    }
+  }
+
+  /**
+   * Reports, once the build has walked every use, the overrides of each union normalizer V1 merged
+   * away that no direct use carried (`reportUncarried`).
+   *
+   * @param context - the build's carriers and its collector.
+   */
+  reportUncarriedMergedOverrides(context: ISchemaContext): void {
+    for (const [jsonPointer, { carrierCount, mergedOverrides }] of context.namingOverrideCarriers) {
+      if (carrierCount <= 0) {
+        this.reportUncarried(mergedOverrides, jsonPointer, context);
+      }
+    }
+  }
+
+  /** Counts a type that carries a schema's overrides, or a merge that withdraws one. */
+  private updateCarrier(
+    context: ISchemaContext,
+    jsonPointer: string,
+    change: number,
+    mergedOverrides: readonly INamingOverrideModel[] = [],
+  ): void {
+    const carrier: INamingOverrideCarrier = context.namingOverrideCarriers.get(jsonPointer) ?? {
+      carrierCount: 0,
+      mergedOverrides: [],
+    };
+    context.namingOverrideCarriers.set(jsonPointer, {
+      carrierCount: carrier.carrierCount + change,
+      mergedOverrides: mergedOverrides.length > 0 ? mergedOverrides : carrier.mergedOverrides,
+    });
   }
 
   /**

@@ -7,12 +7,16 @@ import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics'
 import { createOpenapiModule, NodeRemoteDocumentFetcher } from '@stainlex/openapi';
 import { createSdkModelModule, type ISdkModel } from '@stainlex/sdk-model';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
-import type { ITargetWarning, IUnwritableShape } from '@stainlex/writer-kit';
+import { type ITargetWarning, type IUnwritableShape, TestValueKind } from '@stainlex/writer-kit';
 import { describe, expect, it } from 'vitest';
 
-import { TestValueKind } from '../enums/test-value-kind.enum.js';
 import { createTypescriptModule } from '../typescript.module.js';
-import { buildRequestContext, findMethod, testValueService } from './test-value.spec-support.js';
+import {
+  buildRequestContext,
+  findMethod,
+  testValueDeriverService,
+  testValueService,
+} from './test-value.spec-support.js';
 
 /** A test value as written, and the kind of its structured value. */
 interface IDerivedValue {
@@ -485,7 +489,7 @@ describe('an object beside a oneOf of declared models no candidate makes exclusi
     const context = buildRequestContext(model, false);
     return {
       text: testValueService.renderValue(value.type, 'value', context),
-      kind: testValueService.deriveValue(value.type, 'value', context)?.kind ?? null,
+      kind: testValueDeriverService.deriveValue(value.type, 'value', context)?.kind ?? null,
     };
   }
 
@@ -533,7 +537,7 @@ describe('a params object body with minProperties (T4)', () => {
     const method = findMethod(model, 'create');
 
     expect(
-      testValueService
+      testValueDeriverService
         .selectParamsFields(
           method.parameters,
           method.paramsObjectConstraints,
@@ -640,6 +644,28 @@ describe('a test value with no valid derivation, through the writer (T11, D4)', 
         description: `parameter subnet of method things.update: the test is skipped, because ${reason}`,
       },
     ]);
+  });
+});
+
+describe('a plain call whose body keywords need a field with no valid value, through the writer (task 474 fix round 2)', () => {
+  it('skips the test with only required params when minProperties selects an ambiguous field, and warns of it', async () => {
+    const { tests, warnings } = await writeThingsTests(
+      buildOmissionSpec(ambiguousSubnet).replace(
+        '              required: [name]',
+        '              minProperties: 2\n              required: [name]',
+      ),
+    );
+    const reason = 'subnet is a oneOf value that may match UnionVariant0, UnionVariant1';
+
+    expect(tests).toContain(
+      [
+        `  // skipped: ${reason}`,
+        "  test.skip('create: only required params', async () => {});",
+      ].join('\n'),
+    );
+    expect(warnings.map(({ description }) => description)).toContain(
+      `parameter subnet of method things.create: the test is skipped, because ${reason}`,
+    );
   });
 });
 

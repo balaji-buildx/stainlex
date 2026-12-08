@@ -67,17 +67,47 @@ apps/
 |---|---|
 | `apps/cli` | `core`, `diagnostics` |
 | `core` | every package below: it is the composition root |
-| `artefacts` | `config`, `openapi`, `source-positions`, `sdk-model`, `writer-kit`, `diagnostics`, and `targets/typescript` |
+| `artefacts` | `config`, `openapi`, `source-positions`, `sdk-model`, `writer-kit`, `diagnostics`, `surface`, and `targets/typescript` |
 | `targets/typescript` | `sdk-model`, `writer-kit` (plus Prettier) |
 | `mock-server` | `sdk-model`, `diagnostics` |
 | `writer-kit` | `sdk-model`, `diagnostics` |
 | `sdk-model` | `config`, `openapi`, `diagnostics` |
+| `bootstrap` | `openapi`, `sdk-model` (phase 2) |
+| `migrate` | `config`, `diagnostics`, `sdk-model`, `source-positions` (phase 2) |
 | `config`, `openapi` | `source-positions`, `diagnostics` |
 | `source-positions`, `diagnostics` | no stainlex package |
+
+*Note, 2026-11-11 (M6 task 545).* `artefacts → surface` is a downward edge (`surface` depends on `diagnostics`,
+`repo` and `writer-kit`, not on `artefacts`): the generated breaking-change workflow reuses the baseline test layouts
+instead of listing the paths again.
 
 `artefacts → targets/typescript` is a sideways edge, taken so the README uses the writer's own name
 casing. It is to be inverted when a second target arrives. Some packages' specs also use other
 packages as `devDependencies`; product code does not.
+
+**Note (2026-11-11, M7 task 605).** `bootstrap` also depends on `diagnostics`, which the table above does not list: its method naming raises `Name/Collision` through the diagnostic collector, as `sdk-model` and the other packages do. The edge runs downwards.
+
+**Note (2026-11-12, M7 task 612).** `migrate` depends on `config` (key ownership, the honoured-key judgement, editions, the deprecated-key table), `sdk-model` (F8's extension catalogue and honoured list) and `diagnostics` (the collector the edition resolution fills). All three edges run downwards. `source-positions` was a `devDependency`, used only by its specs; see the task 614 note.
+
+**Note (2026-11-12, M7 task 614).** Correcting the task 612 note: `migrate` depends on `source-positions` at runtime, because `MigrationRewriteService` (`migrate --write`) edits the config through `YamlEditService`. The edge runs downwards; `source-positions` depends on no stainlex package, and `config` already uses it.
+
+**Note (2026-11-13, M6b task 571).** `release` (`@stainlex/release`) is built: `ConventionalCommitService` and `VersionRulesService`, the version rules of [F38](../02-spec/f38-versioning-and-release.md) reimplemented without release-please (ON-36), with the release-please field values from [release and publish workflows observed](../03-stainless-reference/release-workflow-observed-v1.md) §2. It depends on `repo` (first-parent history through `GitCommitReaderService`, and its `IGitTrailer`) and `diagnostics` (`DomainException`), both downwards; `writer-kit` is a `devDependency`, used only by its specs. Task 571 also adds `GitCommitReaderService` to `repo` (a commit's whole message, and the commits a release covers with each merge's commits counted once); its rules are pinned to release-please by `test/reference/release-please-ea20bc26` (ON-43, [F38 update](../02-spec/f38-versioning-and-release.md)). The file-placement harness needed no change: it scans every `packages/*/src`.
+
+**Note (2026-11-13, M6b task 579).** `release` gains the `IRegistryPublisher` port (`ports/registry-publisher.port.ts`) and its npm adapter, `NpmRegistryPublisher`, which writes `.github/workflows/publish-npm.yml` and `bin/publish-npm` from the SDK model ([F39](../02-spec/f39-publishing.md)). `release` now depends on `sdk-model` (the model it reads) and `writer-kit` (`IOutputFile`, `packageManagerCommands`) at runtime; `writer-kit` was a `devDependency`. `core` depends on `release`: `target-build.wiring.ts` binds the registry publishers, each with the target whose output carries its files (npm for TypeScript), and `TargetBuildService` writes them with that target's files. All edges run downwards. The npm setting reaches the publisher through `ITargetPackageModel.registries`, read by `TargetOptionModelService`, never from the raw config. The placement table gains the `.registry-publisher.ts` row.
+
+**Note (2026-11-14, M5 task 473).** `writer-kit` gains F35's test-value deriver, lifted from the TypeScript target
+(ON-67): `TestValueDeriverService` and the services it runs, the `TestValue` model, and the `ITestValueTypeReader`
+port (`ports/test-value-type-reader.port.ts`). The deriver reads a target's types only through that port. TypeScript
+implements it in `TypeScriptTestValueTypeReader`, over `TypePositionService` and `ComposedTypeService`, and keeps the
+writing of each value in `TestValueService`. `writer-kit` takes `config`, `openapi` and `source-positions` as
+`devDependencies`, used only by its specs (`test/fixture-model.ts`); its runtime edges are unchanged. The placement
+table gains the `.test-value-type-reader.ts` row.
+
+**Note (2026-11-13, M6b task 572).** `release` gains `ReleaseConfigService`, `ReleaseManifestService`, `ExtraFilesUpdaterService` and their shared `ReleaseJsonService`: `release-please-config.json`, `.release-please-manifest.json` and the `extra-files` rewrite, without release-please (ON-36). The config is read only in the shapes the pinned SDKs show (`Release/UnsupportedOption`, Error, for the rest); the manifest and config keep key order, indentation and trailing newline, which differ between the pinned SDKs, so a read then write is byte-identical. The specs rebuild six pinned SDKs' config and manifest from the observed fields and check their SHA-256 against `reference.json`. `release` now depends on `config` (downwards) for `JsonValue` and its guards, and the updaters follow release-please's `Generic`, `GenericJson` and `GenericYaml` sources, pinned in `test/reference/release-please-ea20bc26`. `Release/UnsupportedOption` carries the config file, line, column and key path; `Release/ExtraFileNotUpdated` (Warning) is raised when an `extra-files` entry has nothing to update.
+
+**Note (2026-11-13, M6b task 580).** `release` gains `PypiRegistryPublisher` beside the npm adapter; it writes `.github/workflows/publish-pypi.yml` and `bin/publish-pypi`. `target-build.wiring.ts` binds it to the `python` target. The PyPI setting reaches it through `ITargetPackageModel.registries`, as npm's does. `sdk-model` resolves `IPythonTargetModel.useUv` through the new `pythonUv` edition switch, so the publisher never reads an edition. No dependency edge changed.
+
+**Note (2026-11-21, M6b task 578).** `release` gains `ReleaseBreakDetectionService`, which recomputes F41's detected breaks in the SDK repository, offline, for the release PR: the surface at the last released tag against `next`, each side written out by `GitRepositoryService.archiveRevision`, read by the target's `ISurfaceReader` and judged by `BreakingClassifierService`, with the reason of the matching `diagnostics.ignored` rule (`DiagnosticSuppressionService`). `release` now depends on `surface` (downwards: `surface` depends on `diagnostics`, `repo` and `writer-kit`, never on `release`). The `Breaking/SurfaceChanged` diagnostic both `core`'s `DiffSurfaceService` and this service raise is built by one function, `buildSurfaceBreakDiagnostic`, moved into `surface`.
 
 `tools/check-file-placement.mjs` enforces two import rules, not a general layering rule:
 - a non-spec file under `packages/targets/*/src` may import only `@stainlex/sdk-model` and
@@ -134,6 +164,7 @@ target means registering one writer. Nothing else changes.
 | `IRegistryPublisher` | Publishing workflows and pre-flight checks per registry | Phase 2 |
 | `ISurfaceReader` | Reads a target's public surface for diffing | Phase 2 |
 | `IAssistProvider` | Optional LLM assistance, off by default ([D13](../06-decisions/decision-log.md)) | None enabled |
+| `ITestValueTypeReader` | Tells writer-kit's test-value deriver how one target writes its types at one position: a model's written name, its declared fields, and what a composition of scalars is (task 473) | `TypeScriptTestValueTypeReader`; Python in task 474 |
 
 ---
 
@@ -263,3 +294,26 @@ This amends **SDK runtime files** (the 2026-11-06 amendment above); the text abo
 - `internal/uploads.ts` and `core/streaming.ts` ship at their reference paths (the Anthropic SDK 0.85.0 has both,
   `AN-M2b 1` and `5`), so no public path is added (P2). Their slots are set by M2b tasks 68 and 72.
 - The reads behind this are on [TypeScript output observed](../03-stainless-reference/typescript-output-observed.md#m2b-reads-2026-11-07).
+
+## Amendment, 2026-11-28 (M6 close, task 598): the four M6 packages
+
+This gathers what the dated notes above say about `@stainlex/surface`, `@stainlex/repo`, `@stainlex/release` and `apps/action`, as built at `688cb72d`. The notes stay as written. Edges are read from each `package.json`.
+
+| Package | Role | Depends on (stainlex) |
+|---|---|---|
+| `surface` | Reads a target's public surface, diffs it, classifies breaks, runs the baseline compile check ([F41](../02-spec/f41-breaking-change-detection.md)) | `diagnostics`, `repo`, `writer-kit` |
+| `repo` | Git reads and writes, the generated branch, the cherry-pick queue, the custom-code invariant, the AST merge, the forge hosts, config branches ([F37](../02-spec/f37-custom-code-preservation.md)) | `diagnostics`, `writer-kit` |
+| `release` | Versions, release-please files, changelog, release PR, tag and forge release, registry publishers, doctor ([F38](../02-spec/f38-versioning-and-release.md), [F39](../02-spec/f39-publishing.md)) | `config`, `diagnostics`, `repo`, `sdk-model`, `source-positions`, `surface`, `writer-kit` |
+| `apps/action` | The CI action's seven modes and the generated workflows ([F40](../02-spec/f40-preview-builds-and-ci.md)) | `config`, `core`, `diagnostics`, `release`, `repo`, `source-positions`, `surface`, `writer-kit` |
+
+All edges run downwards: `repo` depends on neither `surface` nor `release`, and `surface` does not depend on `release`. `core` and `apps/cli` sit above all four, and `artefacts` depends on `surface`.
+
+**Ports and adapters.** From the port files:
+- `repo`: `IGitHost`, which extends `IReviewRequestHost` and `IReleaseHost` (`LocalGitHost` and `GithubGitHost` implement it; `GitlabReviewRequestHost` implements `IReviewRequestHost` only), `IIntegratedTreeCheck` (core implements it as `IntegratedTreeCheckService`), `IMergeGrammar` (TypeScript, Python and Go grammars).
+- `surface`: `ISurfaceReader` (TypeScript, Python, Go) and `ICompatibilityRules`, one rule set per language.
+- `release`: `IRegistryPublisher` (npm, PyPI, Go).
+- Of the phase 2 rows in the Ports table above, `IGitHost`, `IRegistryPublisher` and `ISurfaceReader` now have adapters. `IAssistProvider` still has none.
+
+**The action.** Seven modes (`ActionMode`): `build`, `push`, `preview`, `comment`, `merge`, `sync`, `release`. The plan named five; `push` and `comment` came from the fork-safety design (589). `apps/action` bundles with esbuild into `dist/` (`main.mjs`, one directory per mode with its `action.yml`, `workflows/`, `gitlab/`, `check-toolchain/`, the wasm grammars), generated by `tools/bundle-action.mjs` and `tools/generate-action-metadata.mjs`. The bundle is released by hand as the root tree of a commit on the `action-dist` branch (task 596).
+
+**Wiring still missing.** Since 569-W, core's integration composition root constructs `ConfigBranchService`, and `build --integrate --config-branch <B>` reaches it, with post-merge vetting. No action mode passes a config branch yet, and nothing calls `mergeIntoParent`. `build --integrate` on the CLI wires the local review host; only the action opens a conflict review on a forge (586-F).

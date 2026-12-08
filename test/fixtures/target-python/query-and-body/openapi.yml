@@ -1,0 +1,54 @@
+openapi: 3.0.3
+info:
+  title: Python query and body
+  version: 1.0.0
+paths:
+  /sessions/{session_id}/messages/search:
+    post:
+      operationId: searchMessages
+      parameters:
+        - name: session_id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: reverse
+          in: query
+          description: Whether to reverse the order of results
+          schema:
+            type: boolean
+        - name: page
+          in: query
+          description: Page number
+          schema:
+            type: integer
+        - name: size
+          in: query
+          description: Page size
+          schema:
+            type: integer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                filters:
+                  type: object
+                  additionalProperties: true
+      responses:
+        '200':
+          description: The message.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+components:
+  schemas:
+    Message:
+      type: object
+      required:
+        - id
+      properties:
+        id:
+          type: string

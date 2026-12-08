@@ -1,9 +1,12 @@
 import type { BaseStainlexClient } from '../client';
 import { APIUserAbortError } from '../core/error';
+// @stainlex-slot pageImport
 import type { AbstractPage } from '../core/pagination';
+// @stainlex-slot-end
 import { Stream } from '../core/streaming';
 import { requestIDHeader } from './headers';
 import type { FinalRequestOptions } from './request-options';
+import { formatRequestDetails, writeLog } from './utils/log';
 
 /**
  * What a sent request produced: its response, body unread, the options it was sent with, the
@@ -25,7 +28,9 @@ export type APIResponseProps = {
  */
 export type WithRequestID<T> =
   T extends object ?
+    // @stainlex-slot pageExclusion
     T extends readonly unknown[] | Response | AbstractPage<unknown> ?
+      // @stainlex-slot-end
       T
     : T & { _request_id?: string | null }
   : T;
@@ -40,9 +45,15 @@ export type WithRequestID<T> =
  *
  * The caller's signal stays linked to the request while the body is read, so an abort then surfaces as
  * `APIUserAbortError` rather than as a failed read.
+ *
+ * A body that is read is followed by the debug line `[<id>] response parsed`, as in the reference
+ * SDK (AN 0.85.0 `src/internal/parse.ts:63-72`, which hypeman-ts `22f83f9d` `tests/index.test.ts`
+ * pins), with the status and duration. Unlike the reference it prints neither the body nor the URL,
+ * which the debug line of the response already carries redacted, so a credential in either cannot
+ * reach the log from here.
  */
 export async function defaultParseResponse<T>(
-  _client: BaseStainlexClient,
+  client: BaseStainlexClient,
   props: APIResponseProps,
 ): Promise<WithRequestID<T>> {
   if (props.options.stream === true) {
@@ -54,14 +65,26 @@ export async function defaultParseResponse<T>(
     // Whoever sets `__binaryResponse` declares the method's value a `Response`.
     return props.response as WithRequestID<T>;
   }
+  let body: WithRequestID<T>;
   try {
-    return await readBody<T>(props.response);
+    body = await readBody<T>(props.response);
   } catch (error) {
     if (props.options.signal?.aborted === true) {
       throw new APIUserAbortError();
     }
     throw error;
   }
+  const { requestLogID, retryOfRequestLogID, response, startTime } = props;
+  writeLog(
+    client,
+    'debug',
+    `[${requestLogID}] response parsed`,
+    formatRequestDetails(
+      { retryOfRequestLogID, status: response.status, durationMs: Date.now() - startTime },
+      [],
+    ),
+  );
+  return body;
 }
 
 /** Reads one response body as `defaultParseResponse` describes. */

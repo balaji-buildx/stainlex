@@ -74,8 +74,10 @@ export class ModelDefinitionService {
         {
           ...this.buildFields(declaredModel, context),
           name: declaredModel.name,
+          nameBeforeClassRename: declaredModel.nameBeforeClassRename,
           specPointer: declaredModel.reference?.slice('#'.length) ?? null,
           resourcePath: declaredModel.resourcePath,
+          isStandaloneApi: declaredModel.isStandaloneApi,
           description: declaredModel.schema?.description ?? null,
           aliasOf,
           deprecation: declaredModel.deprecation,
@@ -89,8 +91,10 @@ export class ModelDefinitionService {
           isForced: declaredModel.isForced,
           isParamsForced: declaredModel.isParamsForced,
           ...this.readCarriedExtensions(declaredModel, context),
-          // A placeholder until `ModelWireUseService.recordWireUse` walks the built methods.
+          // Placeholders until `ModelWireUseService.recordWireUse` walks the built methods.
           wireUse: ModelWireUse.response,
+          isMethodReached: false,
+          isForcedReached: false,
         },
       ];
     });
@@ -121,7 +125,9 @@ export class ModelDefinitionService {
    * A schema that is a lone `allOf` of another model with a `required` beside it is typed as an
    * object composing that model (`ObjectConstraintService.requireProperties`). At a declared model's
    * root it stays the alias D56 writes (`type X = Model`, `| null` when nullable), and the names it
-   * requires stay in `objectConstraints.composedRequired` for its test values (D2 N1).
+   * requires stay in `objectConstraints.composedRequired` for its test values (D2 N1). A nullable model used only as
+   * object properties is declared without `null`, which each property takes instead
+   * (`listPropertyOnlyNullableReferences`, parity round 5); any other nullable model keeps its `null`.
    */
   private buildFields(
     declaredModel: IDeclaredModel,
@@ -131,23 +137,25 @@ export class ModelDefinitionService {
       return { ...noObjectFields, nonObjectType: null };
     }
     const ownModelPointer = declaredModel.reference.slice('#'.length);
-    const type = this.parts.typeReferenceService.buildTypeReference(
+    const builtType = this.parts.typeReferenceService.buildTypeReference(
       declaredModel.schema,
       { ...context, ownModelPointer },
       this.parts.specPointerService.parse(ownModelPointer) ?? [],
     );
+    // A model that also covers `deduplicate` entries may be used through them anywhere, so it keeps the
+    // form before round 5 (fix round 3).
+    const isPropertyOnly =
+      declaredModel.duplicateReferences.length === 0 &&
+      context.propertyOnlyNullableReferences.has(declaredModel.reference);
+    const type = isPropertyOnly ? { ...builtType, isNullable: false } : builtType;
     const scope = this.parts.nestedTypeNamingService.createNestedScope(
       declaredModel.name,
       declaredModel.location,
       context,
+      true,
     );
     if (type.kind === TypeReferenceKind.union) {
-      const nonObjectType = this.parts.nestedTypeNamingService.nameNestedType(
-        type,
-        declaredModel.name,
-        scope,
-        [],
-      );
+      const nonObjectType = this.parts.nestedTypeNamingService.nameUnionVariants(type, scope, []);
       return { ...noObjectFields, nonObjectType };
     }
     if (type.kind !== TypeReferenceKind.object) {

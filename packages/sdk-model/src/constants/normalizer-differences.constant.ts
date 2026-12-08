@@ -15,7 +15,9 @@ import type { INormalizerDifference } from '../interfaces/i-normalizer-differenc
  * - Pinned (M1a task 17): `duplicatedInlinedTypes` and `genericMetadataWins`. The second is scoped
  *   by the Anthropic 0.85.0 SDK, which is V1 output: a property written `anyOf: [{$ref}, {type:
  *   null}]` documents the referenced schema's description, while one written `{$ref, description}`
- *   keeps its own (UNCONFIRMED beyond those two forms, D38).
+ *   keeps its own (UNCONFIRMED beyond those two forms, D38). The isaacus SDKs add a third: a property
+ *   written `oneOf: [{inline, description}, {type: null}]` beside its own description documents the
+ *   variant's (432-D).
  * - Unpinned: the other three. No source shows what output they change, so V1 and V2 behave alike
  *   for them (D38). The parity cost of each is in the task 17 report.
  */

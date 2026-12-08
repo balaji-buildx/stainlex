@@ -237,6 +237,7 @@ describe('carried property and parameter extensions (F8)', () => {
     });
     expect(create.parameters[0]?.type).toMatchObject({
       kind: TypeReferenceKind.object,
+      description: null,
       isEmptyObject: true,
       nestedName: { parentNames: [], name: 'ThingCreateParams' },
     });
@@ -440,6 +441,7 @@ describe('fix round 2: placements and override residuals (F8)', () => {
     const [everyone, tags] = model.models[0]?.properties ?? [];
     expect(everyone?.type).toMatchObject({
       kind: TypeReferenceKind.object,
+      description: null,
       isEmptyObject: true,
       nestedName: { parentNames: ['Thing'], name: 'Everyone' },
     });

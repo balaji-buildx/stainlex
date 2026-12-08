@@ -4,16 +4,24 @@ export { deprecatedKeys } from './constants/deprecated-keys.constant.js';
 export { documentStart } from './constants/document-start.constant.js';
 export { editionRegistry, topLevelEditionScope } from './constants/edition-registry.constant.js';
 export { keyOwnership } from './constants/key-ownership.constant.js';
+export { documentedDefaultKeys } from './constants/documented-default-keys.constant.js';
 export { honouredKeys } from './constants/honoured-keys.constant.js';
 export {
+  findReadmeExampleConfig,
+  listReadmeExampleKeyTokens,
+  pythonRawStreamingSlot,
   readmeExampleSlotNames,
   readmeExampleTypeForms,
+  type ReadmeExampleName,
   type ReadmeExampleSlotName,
   type ReadmeExampleTypeForm,
 } from './constants/readme-example-slots.constant.js';
 export { nodeTargetSynonyms, typescriptTarget } from './constants/node-target-synonyms.constant.js';
-export { languageNames } from './constants/schema-fragments.constant.js';
+export { defaultReleaseBranch, resolveReleaseBranch } from './constants/release-branch.constant.js';
+export { findTargetsNamingRepository } from './constants/target-repository.constant.js';
+export { headerNamePattern, languageNames } from './constants/schema-fragments.constant.js';
 export { undocumentedEffectKeys } from './constants/undocumented-effect-keys.constant.js';
+export { ConfigDiscoveryStep } from './enums/config-discovery-step.enum.js';
 export { EditionSwitch } from './enums/edition-switch.enum.js';
 export { ConfigFileNotFoundException } from './exceptions/config-file-not-found.exception.js';
 export { OutputPathOverlapException } from './exceptions/output-path-overlap.exception.js';
@@ -40,6 +48,10 @@ export type { IEditionSwitchReportScope } from './interfaces/i-edition-switch-re
 export type { IJsonObject, JsonValue } from './interfaces/i-json-value.js';
 export { isJsonArray, isJsonObject, isJsonValue } from './constants/json-value-guards.constant.js';
 export { toPosixPath } from './constants/posix-path.constant.js';
+export {
+  stainlessWorkspaceFileName,
+  stainlexDirectoryName,
+} from './constants/workspace-file-names.constant.js';
 export type { IKeyOwnershipEntry } from './interfaces/i-key-ownership-entry.js';
 export type { IKeyPositionIndex } from './interfaces/i-key-position-index.js';
 export type { IMatchesSchemaTargetConfig } from './interfaces/i-matches-schema-target-config.js';
@@ -55,11 +67,21 @@ export type { IOAuthFlowConfig } from './interfaces/i-oauth-flow-config.js';
 export type { ISecuritySchemeConfig } from './interfaces/i-security-scheme-config.js';
 export type { ICasingConfig } from './interfaces/i-casing-config.js';
 export type { ICodeflowConfig } from './interfaces/i-codeflow-config.js';
+export type { IGithubPublishConfig } from './interfaces/i-github-publish-config.js';
+export type { IReleaseAssetConfig } from './interfaces/i-release-asset-config.js';
+export type { IReleasePublishConfig } from './interfaces/i-release-publish-config.js';
+export type { ISharedPublishConfig } from './interfaces/i-shared-publish-config.js';
 export type { IConstantsConfig } from './interfaces/i-constants-config.js';
 export type { ICustomCasingConfig } from './interfaces/i-custom-casing-config.js';
 export type { IModelConfig } from './interfaces/i-model-config.js';
 export type { IOpenApiConfig } from './interfaces/i-openapi-config.js';
 export type { IOrganizationConfig } from './interfaces/i-organization-config.js';
+export type { IGoOptionsConfig } from './interfaces/i-go-options-config.js';
+export type { IGoTargetConfig } from './interfaces/i-go-target-config.js';
+export type { IPythonClientSettingsConfig } from './interfaces/i-python-client-settings-config.js';
+export type { IPythonHttpLimitsConfig } from './interfaces/i-python-http-limits-config.js';
+export type { IPythonOptionsConfig } from './interfaces/i-python-options-config.js';
+export type { IPythonSettingsConfig } from './interfaces/i-python-settings-config.js';
 export type { IPythonTargetConfig } from './interfaces/i-python-target-config.js';
 export type { IReadmeConfig } from './interfaces/i-readme-config.js';
 export type {
@@ -86,6 +108,10 @@ export type { ISkippableTargetConfig } from './interfaces/i-skippable-target-con
 export type { ITargetsConfig } from './interfaces/i-targets-config.js';
 export type { ITypeScriptTargetConfig } from './interfaces/i-typescript-target-config.js';
 export type { ITypeScriptOptions } from './interfaces/i-typescript-options.js';
+export type { ITypeScriptPublishConfig } from './interfaces/i-typescript-publish-config.js';
+export type { INpmPublishConfig } from './interfaces/i-npm-publish-config.js';
+export type { IPypiPublishConfig } from './interfaces/i-pypi-publish-config.js';
+export type { IPythonPublishConfig } from './interfaces/i-python-publish-config.js';
 export type { IBrowserConfig } from './interfaces/i-browser-config.js';
 export type { INodeMigrationConfig } from './interfaces/i-node-migration-config.js';
 export type { IDiscoveryRequest } from './interfaces/i-discovery-request.js';

@@ -35,6 +35,9 @@ suggestion (P7).
    - `max_retries: 0` means exactly one attempt.
 2. **Precedence.** A per-request option beats the method's `default_request_options`, which beats a
    constructor option, which beats the config default.
+   **Known divergence (Python):** the observed Python method default applies only while the client keeps
+   the default timeout, so a constructor or `copy` timeout beats it. Reproduced under the Stainless-defined
+   editions ([F20](f20-target-contract.md) divergence table; [F22 client-core notes](f22-python-client-core.md)).
 3. **What is retried.**
    - Connection failures and timeouts are retried.
    - Responses with status 408, 409, 429 or ≥ 500 are retried.
@@ -225,3 +228,7 @@ read from D79 / M2-Q14).
   header changed. `f12-acceptance-6` now expects no header on that call.
 
 **2026-11-10 (M3 task 240, D86): status `built`.** Acceptance 1 to 6 pass as the conformance scenarios `f12-acceptance-1` to `-6` (`retries`, `idempotency` and `timeouts` rows), in the M2b and M2c proof runs. Nothing the page owns is open.
+
+**Note 2026-11-22** (M5c Go task 458, contracts 7 and 9). A Go client with `client_settings.idempotency.header` gives every request but a `GET` that has no such header `stainless-go-retry-<uuid4>`, set where the request is built, so it is made once per call, kept by every retry, and carried by the OAuth token request too; a header the caller sets is never replaced. The `go` is the runtime's language token (H internal/requestconfig/requestconfig.go:71@8dd4897). No pinned Go SDK shows a client-made key (UNCONFIRMED, as is the prefix); no public name is added. See [Go output observed, part 8](../03-stainless-reference/go-output-observed-v1-8.md).
+
+**Note 2026-12-04** (fix of the `f20-acceptance-2` load flake). This amends the D68 note's "measured from the scripted server's arrival stamps". A gap now runs from the server's answer to the earlier request (stamped in the same step as the answer's first write, or the connection's reset or end) to the later request's arrival stamp, and it passes only inside D68's exact band, `[0.75·base − 25, base + 250]` for `backoff`. The failures seen under load are consistent with the runner's event loop, which hosts every scripted server, being blocked while a request arrived: stalls of 100 to 523 ms were measured beside each driver spawn (`uv_spawn` runs on the loop), and `spawnSync('taskkill')` on the stop paths blocks it too. The server therefore also records the earliest the request's head can have arrived, its loop turn before the stamping one, but only as a detector, never to widen the band. When a gap is over the upper edge and that arrival window reaches back inside the band, the gap is inconclusive: the scenario is run again, up to 2 re-runs, and only an attempt measured inside the exact band passes. When every attempt is still stall-affected, the scenario fails with "inconclusive: an event-loop stall of N ms covered the retry's arrival". Re-runs are counted on the result (`rerunCount`) and printed on its verdict line. So a doubled delay, a missing jitter floor and a delay that never doubles can never pass: without a stall they fail on the first attempt, and under one they are re-run and at worst fail as inconclusive. This is stainlex's own measurement rule, not Stainless behaviour; the backoff formula itself is contract 5.

@@ -7,8 +7,8 @@ import type {
  * The `readme.example_requests` section of `stainless.yml` (F34).
  *
  * @remarks
- * `default` is the slot the other slots inherit from. The Python-only `raw_streaming_response` and
- * the per-language overrides are reported as not yet honoured.
+ * `default` is the slot the other slots inherit from. The Python-only `raw_streaming_response` is
+ * read from `python`; the other per-language overrides are reported as not yet honoured.
  */
 export interface IReadmeExampleRequestsConfig {
   /** The request the usage example is rendered from, and the base every other slot inherits. */
@@ -35,4 +35,14 @@ export interface IReadmeExampleRequestsConfig {
   readonly streaming?: IReadmeExampleSlotConfig;
   /** The file-upload example. */
   readonly file_uploads?: IReadmeExampleSlotConfig;
+  /** The Python overrides; only `raw_streaming_response` is read. */
+  readonly python?: IReadmePythonExampleRequestsConfig;
+}
+
+/**
+ * The `readme.example_requests.python` section: the Python-only raw streaming example (F22).
+ */
+export interface IReadmePythonExampleRequestsConfig {
+  /** The raw streaming response example, written over `default`'s keys like any other slot. */
+  readonly raw_streaming_response?: IReadmeExampleSlotConfig;
 }

@@ -7,18 +7,18 @@ phase: 1
 depends_on: [F3, F10, F11, F12, F13, F14, F15, F16, F17, F18, F19, F20]
 stainless_keys: [targets.typescript, targets.typescript.package_name, targets.typescript.options.browser, targets.typescript.options.browser.state, targets.typescript.options.browser.message, targets.typescript.options.browser.headers, targets.typescript.options.node_migration, targets.typescript.options.node_migration.previous_version, targets.typescript.options.node_migration.migrated_version, targets.typescript.options.enable_treeshaking, targets.typescript.options.package_manager, targets.node, targets.node.package_name, targets.node.options.browser.state, x-stainless-typescript-use-array-suffix]
 open_in_later_phase:
-  - criterion: Acceptance 1, the F20 suite on Node 20, Node 22, Deno and Bun (the Node 20 and Deno part)
-    owner: phase 2
-    reason: the floor moved from Node 18 to Node 20 at the phase 1 sign-off (D96) and no Node 20 run is recorded yet; Node 20 has the global File but not the global WebSocket the two browser WebSocket scenarios use; the Deno run fails at driver module resolution (0 of 120); CI run 4, D72
+  - criterion: Acceptance 1, the Deno row `f14-websocket-browser-reconnect`
+    owner: phase 3
+    reason: D115 (the user, 2026-12-06) accepts task 499's local run as the Node 20 and Deno matrix run; Deno runs 119 of 120 and this row's cause is not found (UNCONFIRMED); Node 20's two browser WebSocket rows are the D96 floor (no global WebSocket before Node 22)
   - criterion: Acceptance 4, output parity against the last Stainless build of a migrated SDK
-    owner: phase 2
-    reason: it needs a migrated SDK and stainlex adopt (F46); re-owned by D86
-  - criterion: Must-do, options.enable_treeshaking
-    owner: phase 2
-    reason: the key is accepted but no writer emits subpath imports or src/tree-shakable.ts; owner confirmed with the phase 1 sign-off (D96)
-  - criterion: Must-do, NDJSON request bodies
-    owner: phase 2
-    reason: re-owned to phase 2 by D86 (F15 nonJsonRequestBody)
+    owner: phase 3
+    reason: re-check on new evidence (D108, 2026-12-06; task 633 found no adopted tier A TypeScript fixture)
+  - criterion: `nullable-model-alias` (3): one instance, no rule
+    owner: phase 3
+    reason: re-check on new evidence (the M4 task 308 note, 2026-11-10)
+  - criterion: `resource-namespace-omits-model` (2): observed with no rule
+    owner: phase 3
+    reason: re-check on new evidence (the M4 task 308 note, 2026-11-10)
 ---
 
 # F21 — TypeScript target
@@ -64,8 +64,10 @@ implementation of the [target contract](f20-target-contract.md).
   a browser. `dangerous_allow` requires the caller to pass `dangerouslyAllowBrowser: true`. `allow`
   permits it. `options.browser.message` customises the error text and `options.browser.headers` adds
   headers to browser requests.
-- **Tree-shaking.** `options.enable_treeshaking: true` adds per-resource subpath imports and a
-  `src/tree-shakable.ts` entry point. It is off unless set.
+- **Tree-shaking.** `options.enable_treeshaking: true` writes a base class per resource (`BaseCharacters`,
+  with a `_key`), `BaseX` exports beside each class, `src/tree-shakable.ts` with `createClient({ resources })`,
+  a README section and generated tests that also run against the base classes (M5c task 507; [status
+  note](f21-typescript-status.md)). It is off unless set, and then the output is what it was before the option.
 - **Package manager.** `options.package_manager` selects pnpm or yarn for the repo scripts. The default
   is yarn under `typescript.2025-10-08` and pnpm from `typescript.2025-10-10`
   ([F3](f03-editions.md)).
@@ -157,3 +159,43 @@ implementation of the [target contract](f20-target-contract.md).
 [F17](f17-webhooks.md), [F18](f18-escape-hatches.md), [F19](f19-serialisation-and-presence.md),
 [F20](f20-target-contract.md)
 **Applies:** [P1, P2, P4, P7, P9](../01-principles/principles.md) · **Catalogue:** [all features](index.md)
+
+**2026-11-10 (M4 task 308, D103): carry-over evidence verdicts.** Sources: recon R4 and R5 (pinned SHAs, retrieved 2026-11-10) and the [M4 design](../07-implementation/phase-2/m4-design-v1.md) §3.4 and §5. A file counts only under the provenance rule (design §3.4, D103 item 2: Stainless banner on a release before the generator switch; a bannerless runtime file only when identical across two independent same-vintage SDKs). "Phase 3" below means owner "phase 3, re-check on new evidence" (D103 item 4); the diagnostic or refusal stays. No status change.
+
+- `runtime-typed-forms` (20), `page-runtime-departures` (6), `runtime-own-members` (5) and `per-endpoint-base-url` (3): EVIDENCE FOUND (R4 §6). The runtime files carry the Stainless banner in AN (43686025, 2026-04-07), LI (a443d3c3, 2026-06-23) and OA v7.0.0 (cf810ed5, 2026-07-27), all before Castiron (banners checked 2026-11-10). Citations: `core/error.ts:11,61-63`, `core/api-promise.ts:33,87,93`, `core/pagination.ts:148,230,295`, `client.ts:784-790`, `internal/request-options.ts:77`, `client.ts:522-524`, bot commit 9be46a80. Of the five own-member rows, `[Symbol.species]` is absent from every SDK and `__security` belongs to per-endpoint security (OA only). The per-endpoint trigger (config `servers`) is unobserved. Owner: M5c build rows.
+- `nullable-model-alias` (3): PARTIAL, one instance (R4 §6; AN `beta/messages/messages.ts:1163,1572,3027`). Owner: phase 3. **2026-12-06 (M7 parity round 5): EVIDENCE FOUND for property uses, fixed there.** Four pins agree: a component that is itself nullable is declared without `null` and each object property that `$ref`s it takes it (AN; hypeman-ts `resources.ts:88,299@22f83f9d`; anthropic-sdk-python `beta_iterations_usage.py:16`, `beta_usage.py:30@40155dac`; hypeman-go `resource.go:358@8dd4897f`). The shared model now writes it ([typescript output observed 2](../03-stainless-reference/typescript-output-observed-2.md) AN-M7 9); the rule and its 3 rows leave the M3 list. Only a component used solely as properties takes the rule. One with any other use (response, request body, union variant, array item) keeps the pre-round-5 form, its declaration nullable, because no pin shows a mixed use (fix round 2; UNCONFIRMED, owner phase 3).
+- `resource-namespace-omits-model` (2): PARTIAL, observed with no rule (R4 §6; AN `messages/messages.ts:2640`). Owner: phase 3.
+- `error-type-field` (21) and `InputSchema#required` (1): hand-written (R4 §6; AN `core/error.ts:22-37` from human commit 4bf637d9, `beta/messages/messages.ts:2350` from human commit 2768590e). Moved to [F37](f37-custom-code-preservation.md); dropped from F21.
+- NDJSON request bodies (the `open_in_later_phase` entry): owner M5c (TS); see [F15](f15-file-uploads.md). *Done 2026-11-11 (M5c task 497): the TypeScript target writes `application/x-ndjson` request bodies (F15 note of that date); the entry is removed (2026-12-08). JSON Lines bodies and an optional NDJSON body stay refused, F15's.*
+
+**2026-11-10 (M5c task 490, evidence triage).** Rule: [provenance appendix](../07-implementation/phase-2-plan-v1.md) (banner before any generator switch; a line in a generated file from a bot codegen commit; identical across independent SDKs). "Phase 3" means owner "phase 3, re-check on new evidence". Pins and citations: [M5 TypeScript pool](../07-implementation/phase-2/m5-typescript-pool-v1.md). 
+- `enable_treeshaking`: **ADMITTED, M5c task 507.** `src/tree-shakable.ts` is the same 102 lines in five independent bannered SDKs (cloudflare, together, beeper, hubspot, believe); the believe commit `e335bef3` (bot) is a clean before/after of the whole option (Base resource classes with `_key`, `BaseX` index exports, `tsc-multi.json` `pureClassAssignment`, README section, doubled generated tests).
+- The F21 refusal kinds listed in the 2026-11-08 task 116 note and the OD-71 gaps (a 3.1 sibling `description` beside a `$ref`; only the first `$ref` hop checked): **phase 3.** Each needs a spec paired with its generated output; none was paired (live spec URLs return 404), and no bannered SDK read shows the shape.
+
+**2026-12-05 (M7 task 636, parity round 1).** A request body the spec marks `required: true` keeps the params argument that carries it required (`body: XParams`, no `| null | undefined = {}`), even when no field of it is required; the generated "only required params" test passes `{}`. Pins: hypeman-ts `22f83f9d` `src/resources/instances/instances.ts:52,177` (and its `tests/api-resources/instances/instances.test.ts:245`), grid-js-sdk `f876a478` `src/resources/config.ts:46`; AN 0.85.0's spec has no such operation. A method with a positional body field keeps the optional form, since no pin shows one (UNCONFIRMED).
+
+**2026-12-05 (M7 task 639, parity round 4).** A positional path argument, and any local named for a parameter, is
+the wire name camelCased after splitting a camelCase wire name at its humps, so its initialisms are upper-cased as a
+snake_case name's are: `{snapshotId}` is `snapshotID` (hypeman-ts `22f83f9d` `src/resources/snapshots.ts:35`,
+`src/resources/instances/volumes.ts:22`). The split is the TypeScript writer's (`TypeScriptNamingService.toParameterName`),
+as the Go writer's is; the shared namer is unchanged. The runtime's client hooks name their parameters as AN 0.85.0
+does (observed H-M7 1).
+
+**2026-12-05 (M7 task 639, parity round 4b, controller rulings).** Evidence in [observed, H-M7 7 to 17](../03-stainless-reference/typescript-output-observed-2.md).
+- **TypeScript-only, pinned (H, I, G):** one environment writes no `environment` option and no `environments` map,
+  and `#baseURLOverridden` compares with its URL; one security scheme returns its header from `authHeaders` with no
+  per-scheme helper; an SDK with no pagination writes no `getAPIList`/`requestAPIList`, ships no
+  `core/pagination.ts` or `src/pagination.ts`, and leaves the page type out of `WithRequestID` (this narrows N1,
+  which read AN, an SDK that pages). `buildRequest` copies its options as the pins do, and hands the caller's own to
+  `buildHeaders`, so the idempotency key still survives retries.
+- **Shared model (F7):** a model named like its own resource's class keeps its name (H and hypeman-go both keep
+  `Resources`); TypeScript merges the class and the interface, re-exports the name once and assigns no class to
+  the client for it. The sub-resource clash (`SnapshotSchedule`) is still renamed: TypeScript would have to reach the
+  model through the parent's module namespace, which its type writers cannot name per file yet.
+- **Pin conflicts (ruling 3):** none follows the config `edition` (H-M7 15), so stainlex follows the newest pin that
+  carries the file. Without `enable_treeshaking` no `Base<Client>` is written: the client base template is the client
+  class (narrows D62's output; OA `cf810ed5`). `protected _options` and `requestID` stay (OA, AN; UNCONFIRMED, as OA's lines were not checked line by line), and so do the
+  `…Param` pairs (CF). AN's split is a measured version difference in the re-pinned M3 list; hypeman's older forms
+  are recorded with its verdict.
+
+**Status note, 2026-12-08 (M7 close, [D115](../06-decisions/decision-log-phase-2-close.md)).** By the user's decision of 2026-12-06 (triage B-2), task 499's local run is the matrix run for acceptance 1's Node 20 and Deno part ([F21 status](f21-typescript-status.md)). Node 20's 118 of 120 is the floor: its two failing rows are the browser WebSocket scenarios, and Node 20 has no global `WebSocket`. Deno's one failing row, `f14-websocket-browser-reconnect`, is owned by phase 3. Bun is not covered by the ruling: its only record is CI run 4 (120 of 120, Bun 1.4.4). The NDJSON entry is removed, done by M5c task 497. The page stays `in-progress`, with every open entry owned by phase 3.

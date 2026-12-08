@@ -83,6 +83,12 @@ export interface IClientModel {
    * edition `typescript.2025-10-10` and `yarn` before it (F21, F34, M2c task 107).
    */
   packageManager: PackageManager;
+  /**
+   * Whether `targets.typescript.options.enable_treeshaking` is `true`: the TypeScript SDK writes a base
+   * class per resource, `src/tree-shakable.ts` and the doubled generated tests; `false` when unset
+   * (F21, M5c task 507).
+   */
+  isTreeShakable: boolean;
   /** The default timeout of one attempt. */
   timeoutMs: number;
   /**

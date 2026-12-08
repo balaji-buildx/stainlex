@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Enforces where a generator-source file lives, from what its name says it is, and what a target
-// package may import.
+// Enforces where a generator-source file lives, from what its name says it is, what a target
+// package may import, and that `artefacts` imports no target.
 //
 // This is a harness rule, not a taste rule. An agent asked to "add a service" has to guess where it
 // goes unless something tells it, and a guess that passes review once becomes the precedent for the
@@ -17,11 +17,17 @@
 // runtime rule, because the driver is compiled beside a generated SDK where `@stainlex/*` does not
 // exist; its specs are exempt, as under `src/`.
 //
+// `packages/artefacts` writes the files beside an SDK's source for every target, so it reads a
+// target's rules only through `ILanguageProfile` (M4) and imports no target package. Its specs may
+// still build a target to test against, but only through that target's `src/test-support/`.
+// A target's `src/test-support/` holds only `*.spec-support.ts` files: test code, exempt from the
+// placement and target rules as a spec is, and never imported by a target's production code.
+//
 // Usage: node tools/check-file-placement.mjs [--root <dir>]   (default: the repository)
 // Output: one `<relative path>: <rule>` line per violation on stdout; exit 1 if there are any.
 
 import { readFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { join, posix } from 'node:path';
 import process from 'node:process';
 import {
   findImportSpecifiers,
@@ -45,7 +51,13 @@ const projectRoot = resolveProjectRoot();
  * `node.file-watcher.ts` (the `IFileWatcher` adapter behind `lint --watch`, M1a) and
  * `node.scripted-server.ts` (the `IScriptedServer` adapter of the conformance harness, M2a) and
  * `typescript.conformance-driver.ts` (a target's `IConformanceDriver`, M2a) and
- * `child-process.driver-runner.ts` (core's `IDriverRunner` adapter, M2a).
+ * `child-process.driver-runner.ts` (core's `IDriverRunner` adapter, M2a) and
+ * `typescript.language-profile.ts` (a target's `ILanguageProfile`, M4) and
+ * `local.git-host.ts` (the `IGitHost` adapter for a laptop with no forge, M6b) and
+ * `npm.registry-publisher.ts` (an `IRegistryPublisher` adapter, M6b task 579) and
+ * `gitlab.review-request-host.ts` (an `IReviewRequestHost` adapter, M6b task 593) and
+ * `typescript.test-value-type-reader.ts` (a target's `ITestValueTypeReader`, M5 task 473) and
+ * `typescript.merge-grammar.ts` (an `IMergeGrammar` of the AST merge, M6 task 561).
  * `*.spec-support.ts` holds fixtures shared by specs, and sits in `services/` beside the specs that
  * load it.
  */
@@ -63,6 +75,14 @@ const folderBySuffix = [
   { suffix: '.scripted-server.ts', folder: 'services' },
   { suffix: '.conformance-driver.ts', folder: 'services' },
   { suffix: '.driver-runner.ts', folder: 'services' },
+  { suffix: '.language-profile.ts', folder: 'services' },
+  { suffix: '.git-host.ts', folder: 'services' },
+  { suffix: '.registry-publisher.ts', folder: 'services' },
+  { suffix: '.review-request-host.ts', folder: 'services' },
+  { suffix: '.surface-reader.ts', folder: 'services' },
+  { suffix: '.compatibility-rules.ts', folder: 'services' },
+  { suffix: '.test-value-type-reader.ts', folder: 'services' },
+  { suffix: '.merge-grammar.ts', folder: 'services' },
   { suffix: '.spec-support.ts', folder: 'services' },
   { suffix: '.port.ts', folder: 'ports' },
   { suffix: '.enum.ts', folder: 'enums' },
@@ -98,6 +118,14 @@ const generatorPackageScope = '@stainlex/';
 /** A package's source: `packages/<pkg>/src`, `packages/targets/<target>/src` or `apps/<app>/src`. */
 const sourcePathPattern = /^(?:packages\/targets\/[^/]+|packages\/[^/]+|apps\/[^/]+)\/src\/(.+)$/;
 const targetSourcePathPattern = /^(packages\/targets\/[^/]+)\/src\//;
+// A target's test code, which the specs of other packages may build the target through.
+const targetTestSupportPathPattern = /^packages\/targets\/[^/]+\/src\/test-support\//;
+/** The one kind of file a target's `src/test-support/` holds. */
+const specSupportSuffix = '.spec-support.ts';
+/** The package that must not import a target, and the prefix every target package's name has. */
+const artefactsSourcePath = 'packages/artefacts/src/';
+const targetPackagePrefix = '@stainlex/target-';
+const targetsPath = 'packages/targets/';
 // Group 1 is the tree's own path, group 2 its name (`runtime` or `conformance`).
 const shippedTreePathPattern = /^(packages\/targets\/[^/]+\/(runtime|conformance))\//;
 // `.fixtures` holds the conformance SDKs built from `packages/conformance/fixtures/` (D78): generated
@@ -142,9 +170,7 @@ function findPlacementViolation(fileName, parentFolder, atPackageRoot) {
  */
 function findTargetImportViolation(specifier, importingPath, targetPackagePath) {
   if (specifier.startsWith('.')) {
-    return isRelativeImportOutside(specifier, importingPath, targetPackagePath)
-      ? `a target may not import outside its own package, not '${specifier}'`
-      : null;
+    return findTargetRelativeImportViolation(specifier, importingPath, targetPackagePath);
   }
 
   if (!specifier.startsWith(generatorPackageScope)) {
@@ -156,6 +182,80 @@ function findTargetImportViolation(specifier, importingPath, targetPackagePath) 
   return targetAllowedPackages.includes(packageName)
     ? null
     : `a target may import only ${targetAllowedPackages.join(', ')} of the stainlex packages, not '${specifier}'`;
+}
+
+/**
+ * Returns the violation for one relative import written inside a target package: it must stay in
+ * the package, and only test code may reach the target's `src/test-support/`.
+ *
+ * @param {string} specifier the relative module specifier as written
+ * @param {string} importingPath repo-relative path of the importing file
+ * @param {string} targetPackagePath repo-relative path of the target package
+ * @returns {string | null} the rule that was broken, or null
+ */
+function findTargetRelativeImportViolation(specifier, importingPath, targetPackagePath) {
+  if (isRelativeImportOutside(specifier, importingPath, targetPackagePath)) {
+    return `a target may not import outside its own package, not '${specifier}'`;
+  }
+
+  const resolved = posix.normalize(posix.join(posix.dirname(importingPath), specifier));
+
+  return targetTestSupportPathPattern.test(resolved) && !isTestFile(importingPath)
+    ? `a target's production code may not import its test support, not '${specifier}'`
+    : null;
+}
+
+/**
+ * Tells whether a file is test code: a spec, or a spec's shared support.
+ *
+ * @param {string} path repo-relative path of the file
+ * @returns {boolean} true for `*.spec.ts` and `*.spec-support.ts`
+ */
+function isTestFile(path) {
+  return path.endsWith('.spec.ts') || path.endsWith('.spec-support.ts');
+}
+
+/**
+ * Returns the violation for one import specifier written inside `packages/artefacts`.
+ *
+ * @param {string} specifier the module specifier as written
+ * @param {string} importingPath repo-relative path of the importing file
+ * @returns {string | null} the rule that was broken, or null
+ */
+function findArtefactsImportViolation(specifier, importingPath) {
+  if (specifier.startsWith(targetPackagePrefix)) {
+    return `artefacts may not import a target package, not '${specifier}'`;
+  }
+
+  if (!specifier.startsWith('.')) {
+    return null;
+  }
+
+  const resolved = posix.normalize(posix.join(posix.dirname(importingPath), specifier));
+
+  if (!resolved.startsWith(targetsPath)) {
+    return null;
+  }
+
+  return isTestFile(importingPath) && targetTestSupportPathPattern.test(resolved)
+    ? null
+    : `artefacts may reach a target only from a spec, through its test support, not '${specifier}'`;
+}
+
+/**
+ * Returns every artefacts import violation in one file of `packages/artefacts/src`, a spec included.
+ *
+ * @param {string} absolutePath the file to check
+ * @param {string} path its repo-relative path
+ * @returns {Promise<string[]>} `<path>: <rule>` lines
+ */
+async function findArtefactsViolations(absolutePath, path) {
+  const source = await readFile(absolutePath, 'utf8');
+
+  return findImportSpecifiers(source)
+    .map((specifier) => findArtefactsImportViolation(specifier, path))
+    .filter((violation) => violation !== null)
+    .map((violation) => `${path}: ${violation}`);
 }
 
 /**
@@ -250,11 +350,25 @@ for (const directory of ['packages', 'apps']) {
       continue;
     }
 
+    if (path.startsWith(artefactsSourcePath)) {
+      violations.push(...(await findArtefactsViolations(absolutePath, path)));
+    }
+
     const sourceMatch = sourcePathPattern.exec(path);
 
+    const isTargetTestSupport = targetTestSupportPathPattern.test(path);
+
+    if (isTargetTestSupport && !path.endsWith(specSupportSuffix)) {
+      violations.push(
+        `${path}: a target's src/test-support/ holds only *${specSupportSuffix} files`,
+      );
+      continue;
+    }
+
     // A spec sits beside whatever it tests, so its own name says nothing about placement, and it
-    // may import test tooling that a target's product code may not.
-    if (sourceMatch === null || path.endsWith('.spec.ts')) {
+    // may import test tooling that a target's product code may not. A target's test support is
+    // the same kind of file, gathered in one folder.
+    if (sourceMatch === null || path.endsWith('.spec.ts') || isTargetTestSupport) {
       continue;
     }
 

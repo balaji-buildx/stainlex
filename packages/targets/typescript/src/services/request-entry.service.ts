@@ -172,7 +172,7 @@ export class RequestEntryService {
     const template = path.replace(
       pathParameterPattern,
       (_segment, wireName: string) =>
-        `\${encodeURIComponent(${values.get(wireName) ?? this.typeScriptNamingService.toCamelCase(wireName, casing)})}`,
+        `\${encodeURIComponent(${values.get(wireName) ?? this.typeScriptNamingService.toParameterName(wireName, casing)})}`,
     );
     return `\`${template}\``;
   }

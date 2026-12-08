@@ -12,7 +12,7 @@ import { type IOutputFile, type IUnwritableShape, UnwritableShapeKind } from '@s
 import { afterAll, describe, expect, it } from 'vitest';
 
 import { createTypescriptModule } from '../typescript.module.js';
-import { compileStrictly } from './typescript-compile.spec-support.js';
+import { compileStrictly } from '../test-support/typescript-compile.spec-support.js';
 
 const fixtureRoot = fileURLToPath(
   new URL('../../../../../test/fixtures/sdk-model/', import.meta.url),
@@ -175,6 +175,18 @@ describe('param_model: a params model in every request position (F7, F21)', () =
     expect(test).toContain("client.cards.rename('card_id', { token: 'token' })");
     expect(test).toContain("card: { token: 'token', label: 'label', holder: { name: 'name' } },");
     expect(test).toContain("client.cards.addTag('card_id')");
+  });
+
+  it('hypeman-ts-22f83f9d H5: requires the params argument when the spec requires the body, though no field is required', async () => {
+    const { files } = await buildParamsFixture();
+    const cards = readWritten(files, 'src/resources/cards.ts');
+    const test = readWritten(files, 'tests/api-resources/cards.test.ts');
+
+    // hypeman-ts 22f83f9d src/resources/instances/instances.ts:52,177 and grid-js-sdk f876a478
+    // src/resources/config.ts:46: a `required: true` body with no required field is a required argument.
+    expect(cards).toContain('body: CardFreezeParams,');
+    expect(test).toContain("client.cards.freeze('card_id', {})");
+    expect(compileStrictly(files, temporaryDirectory)).toEqual({ status: 0, output: '' });
   });
 
   it('compiles strictly, with a caller passing params models', async () => {

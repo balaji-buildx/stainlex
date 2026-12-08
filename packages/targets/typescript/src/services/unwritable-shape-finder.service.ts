@@ -1,4 +1,5 @@
 import {
+  findDeclaredResponseType,
   type IMethodModel,
   type IModelDefinition,
   type ISdkModel,
@@ -253,7 +254,8 @@ export class UnwritableShapeFinderService {
   }
 
   /**
-   * Lists what a method's response type cannot be written with: declared as an interface of its
+   * Lists what a method's response type cannot be written with (a paginated method's is its inline
+   * item, as `findDeclaredResponseType` says, and a declared-model item has none): declared as an interface of its
    * properties under its inferred name when it is a plain object, else written in place, and the
    * nested types of an object either way, as `ResourceTypeDeclarationService` declares them.
    */
@@ -262,7 +264,8 @@ export class UnwritableShapeFinderService {
     subject: string,
     responseScope: ITypeScope,
   ): IUnwritableShape[] {
-    const { responseType, responseTypeName, specPointer } = method;
+    const { responseTypeName, specPointer } = method;
+    const responseType = findDeclaredResponseType(method);
     return responseType === null
       ? []
       : this.parts.typeShapeService.listDeclaredTypeShapes(

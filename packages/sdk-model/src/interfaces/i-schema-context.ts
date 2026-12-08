@@ -1,5 +1,6 @@
 import type { SchemaDirection } from '../enums/schema-direction.enum.js';
 import type { ICasingModel } from './i-casing-model.js';
+import type { INamingOverrideCarrier } from './i-naming-override-carrier.js';
 import type { ISharedTypeRegistry } from './i-shared-type-registry.js';
 import type { ISpecContext } from './i-spec-context.js';
 
@@ -24,6 +25,15 @@ export interface ISchemaContext extends ISpecContext {
    * A lookup only, never iterated, so its insertion order cannot reach the output (P3).
    */
   modelNamesByDuplicatePointer: ReadonlyMap<string, string>;
+  /**
+   * The references, as written, of the nullable component schemas used only as object properties
+   * (`listPropertyOnlyNullableReferences`): each such model is declared without `null`, and each
+   * property that uses it takes the `null` (parity round 5).
+   *
+   * @remarks
+   * A lookup only, never iterated, so its insertion order cannot reach the output (P3).
+   */
+  propertyOnlyNullableReferences: ReadonlySet<string>;
   /**
    * Whether a union variant's `title` names it before its ref name: edition `2026-02-23`'s
    * `unionVariantNameFromTitle` switch, after `prefer_title_over_refnames` (F3, F7).
@@ -65,4 +75,15 @@ export interface ISchemaContext extends ISpecContext {
    * `settings.normalizer`; F3, F7, D34, D42).
    */
   sharedTypes: ISharedTypeRegistry | null;
+  /**
+   * Where each schema's `x-stainless-naming` has been carried, by the schema's JSON pointer, so a
+   * union normalizer V1 merges away is reported only when no direct use carries its overrides,
+   * whichever the build reaches first (F7).
+   *
+   * @remarks
+   * Mutated as the build walks, in the config's source order, and read once at the build's end
+   * (`NamingOverrideExtensionService.reportUncarriedMergedOverrides`); never iterated into output
+   * order (P3), because the findings it yields are sorted by the collector.
+   */
+  namingOverrideCarriers: Map<string, INamingOverrideCarrier>;
 }

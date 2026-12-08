@@ -229,6 +229,11 @@ Source: https://www.stainless.com/docs/sdks/configure/readme/ (retrieved 2026-10
 | `readme.example_requests.streaming` | honoured | [F34](../02-spec/f34-readme-and-repo-scaffolding.md) | 1 | |
 | `readme.example_requests.file_uploads` | honoured | [F34](../02-spec/f34-readme-and-repo-scaffolding.md) | 1 | |
 | `readme.example_requests.python.raw_streaming_response` | honoured | [F22](../02-spec/f22-python.md) | 2 | Python only. It sits in the Python per-language override, `readme.example_requests.python`, which takes the same slots as the base map plus this one. |
+| `readme.example_requests.python.raw_streaming_response.type` | honoured | [F22](../02-spec/f22-python.md) | 2 | UNCONFIRMED (shape inferred from the generic example, raw/01-config-schema.md:115; no capture shows these keys under the Python override). |
+| `readme.example_requests.python.raw_streaming_response.endpoint` | honoured | [F22](../02-spec/f22-python.md) | 2 | UNCONFIRMED (shape inferred from the generic example, raw/01-config-schema.md:115; no capture shows these keys under the Python override). |
+| `readme.example_requests.python.raw_streaming_response.params` | honoured | [F22](../02-spec/f22-python.md) | 2 | UNCONFIRMED (shape inferred from the generic example, raw/01-config-schema.md:115; no capture shows these keys under the Python override). |
+| `readme.example_requests.python.raw_streaming_response.assign_to` | honoured | [F22](../02-spec/f22-python.md) | 2 | UNCONFIRMED (shape inferred from the generic example, raw/01-config-schema.md:115; no capture shows these keys under the Python override). |
+| `readme.example_requests.python.raw_streaming_response.response_property` | honoured | [F22](../02-spec/f22-python.md) | 2 | UNCONFIRMED (shape inferred from the generic example, raw/01-config-schema.md:115; no capture shows these keys under the Python override). |
 | `readme.example_requests.*.type` | honoured | [F34](../02-spec/f34-readme-and-repo-scaffolding.md) | 1 | `request`. |
 | `readme.example_requests.*.endpoint` | honoured | [F34](../02-spec/f34-readme-and-repo-scaffolding.md) | 1 | |
 | `readme.example_requests.*.params` | honoured | [F34](../02-spec/f34-readme-and-repo-scaffolding.md) | 1 | |
@@ -313,7 +318,7 @@ Source for transforms: https://www.stainless.com/docs/openapi/transforms/referen
 |---|---|---|---|---|
 | `codeflow.release_environment` | honoured | [F39](../02-spec/f39-publishing.md) | 2 | GitHub environment name used by the publish workflows. It must match the npm and PyPI trusted-publisher entries ([publishing handover](publishing-handover.md)). |
 | `codeflow.publish_packages` | honoured (local) | [F39](../02-spec/f39-publishing.md) | 2 | In Stainless the hosted app acted on it. In stainlex it controls whether the generated release workflow publishes when a release PR merges. Raises `Migration/HostedServiceKey`. |
-| `codeflow.reviewers` | honoured (local) | [F38](../02-spec/f38-versioning-and-release.md) | 2 | Reviewers requested on release PRs and conflict PRs, by the user's own CI identity rather than `stainless-app[bot]`. Raises `Migration/HostedServiceKey`. |
+| `codeflow.reviewers` | honoured (local) | [F38](../02-spec/f38-versioning-and-release.md) | 2 | Reviewers requested on the release PR, by the user's own CI identity rather than `stainless-app[bot]` ([config reference](../03-stainless-reference/config-reference.md): "default reviewers assigned to the release PR"). No source names conflict PRs, so stainlex requests none there. Raises `Migration/HostedServiceKey`. |
 | `codeflow.code_owners` | honoured | [F34](../02-spec/f34-readme-and-repo-scaffolding.md) | 1 | **UNCONFIRMED:** exact output. Stainlex writes it to a `CODEOWNERS` file. |
 | `codeflow.detect_breaking_changes` | honoured | [F41](../02-spec/f41-breaking-change-detection.md) | 2 | Free here, where Stainless reserved it for Enterprise. |
 

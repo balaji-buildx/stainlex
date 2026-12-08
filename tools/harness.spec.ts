@@ -6,6 +6,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { listDeterminismFixtures } from '../test/support/determinism-fixtures.mts';
 import { replaceOnce } from '../test/support/replace-once.mjs';
 import type { IPackageManifest } from './interfaces/package-manifest.interface.ts';
 
@@ -107,6 +108,7 @@ describe('check-file-placement', () => {
     'node.scripted-server.ts',
     'typescript.conformance-driver.ts',
     'child-process.driver-runner.ts',
+    'typescript.language-profile.ts',
     'acme-fixture.spec-support.ts',
   ])('accepts %s in services/ and flags it anywhere else', async (fileName) => {
     const placed = await createRepositoryWith(
@@ -309,6 +311,122 @@ describe('check-file-placement', () => {
       "typescript.writer.ts: a target may not import outside its own package, not '../../../../core/src/x'",
     );
   });
+
+  it('flags artefacts importing a target package, in production code and in a spec', async () => {
+    const production = await createRepositoryWith(
+      'packages/artefacts/src/services/api-md-file.service.ts',
+      "import { ResourceLayoutService } from '@stainlex/target-typescript';\n",
+    );
+    const spec = await createRepositoryWith(
+      'packages/artefacts/src/services/api-md-file.service.spec.ts',
+      "import { createTypescriptModule } from '@stainlex/target-typescript';\n",
+    );
+
+    const productionRun = runChecker('check-file-placement.mjs', production);
+    const specRun = runChecker('check-file-placement.mjs', spec);
+
+    expect(productionRun.status).toBe(1);
+    expect(productionRun.stdout).toContain(
+      "packages/artefacts/src/services/api-md-file.service.ts: artefacts may not import a target package, not '@stainlex/target-typescript'",
+    );
+    expect(specRun.status).toBe(1);
+    expect(specRun.stdout).toContain(
+      "api-md-file.service.spec.ts: artefacts may not import a target package, not '@stainlex/target-typescript'",
+    );
+  });
+
+  it('flags artefacts production code reaching into a target by a relative import', async () => {
+    const root = await createRepositoryWith(
+      'packages/artefacts/src/services/api-md-file.service.ts',
+      "import { x } from '../../../targets/typescript/src/test-support/sdk-pipeline.spec-support.js';\n",
+    );
+
+    const run = runChecker('check-file-placement.mjs', root);
+
+    expect(run.status).toBe(1);
+    expect(run.stdout).toContain(
+      "api-md-file.service.ts: artefacts may reach a target only from a spec, through its test support, not '../../../targets/typescript/src/test-support/sdk-pipeline.spec-support.js'",
+    );
+  });
+
+  it("lets an artefacts spec build a target through its test support, and flags one reaching the target's source", async () => {
+    const allowed = await createRepositoryWith(
+      'packages/artefacts/src/services/api-md-file.service.spec.ts',
+      "import { createTypeScriptWriter } from '../../../targets/typescript/src/test-support/sdk-pipeline.spec-support.js';\n",
+    );
+    const refused = await createRepositoryWith(
+      'packages/artefacts/src/services/api-md-file.service.spec.ts',
+      "import { createTypescriptModule } from '../../../targets/typescript/src/typescript.module.js';\n",
+    );
+
+    expect(runChecker('check-file-placement.mjs', allowed).status).toBe(0);
+    const run = runChecker('check-file-placement.mjs', refused);
+    expect(run.status).toBe(1);
+    expect(run.stdout).toContain(
+      "api-md-file.service.spec.ts: artefacts may reach a target only from a spec, through its test support, not '../../../targets/typescript/src/typescript.module.js'",
+    );
+  });
+
+  it("exempts a target's test support from the target rules, as a spec is", async () => {
+    const root = await createRepositoryWith(
+      'packages/targets/typescript/src/test-support/sdk-pipeline.spec-support.ts',
+      "import { createConfigModule } from '@stainlex/config';\n",
+    );
+
+    expect(runChecker('check-file-placement.mjs', root).status).toBe(0);
+  });
+
+  it("flags a file in a target's test support that is not a *.spec-support.ts", async () => {
+    const root = await createRepositoryWith(
+      'packages/targets/typescript/src/test-support/sdk-pipeline.ts',
+      "import { createConfigModule } from '@stainlex/config';\n",
+    );
+
+    const run = runChecker('check-file-placement.mjs', root);
+
+    expect(run.status).toBe(1);
+    expect(run.stdout).toContain(
+      "packages/targets/typescript/src/test-support/sdk-pipeline.ts: a target's src/test-support/ holds only *.spec-support.ts files",
+    );
+  });
+
+  it("flags a target's production code importing its test support, and lets its specs and spec support import it", async () => {
+    const production = await createRepositoryWith(
+      'packages/targets/typescript/src/services/typescript.writer.ts',
+      "import { compileStrictly } from '../test-support/typescript-compile.spec-support.js';\n",
+    );
+    const spec = await createRepositoryWith(
+      'packages/targets/typescript/src/services/typescript.writer.spec.ts',
+      "import { compileStrictly } from '../test-support/typescript-compile.spec-support.js';\n",
+    );
+    const specSupport = await createRepositoryWith(
+      'packages/targets/typescript/src/services/test-value.spec-support.ts',
+      "import { compileStrictly } from '../test-support/typescript-compile.spec-support.js';\n",
+    );
+
+    const run = runChecker('check-file-placement.mjs', production);
+
+    expect(run.status).toBe(1);
+    expect(run.stdout).toContain(
+      "typescript.writer.ts: a target's production code may not import its test support, not '../test-support/typescript-compile.spec-support.js'",
+    );
+    expect(runChecker('check-file-placement.mjs', spec).status).toBe(0);
+    expect(runChecker('check-file-placement.mjs', specSupport).status).toBe(0);
+  });
+
+  it("flags an artefacts spec importing a target's *.spec-support.ts outside its test support", async () => {
+    const root = await createRepositoryWith(
+      'packages/artefacts/src/services/readme-spread-body.spec.ts',
+      "import { compileStrictly } from '../../../targets/typescript/src/services/typescript-compile.spec-support.js';\n",
+    );
+
+    const run = runChecker('check-file-placement.mjs', root);
+
+    expect(run.status).toBe(1);
+    expect(run.stdout).toContain(
+      "readme-spread-body.spec.ts: artefacts may reach a target only from a spec, through its test support, not '../../../targets/typescript/src/services/typescript-compile.spec-support.js'",
+    );
+  });
 });
 
 describe('check-no-hosted-stainless', () => {
@@ -364,6 +482,73 @@ describe('check-no-hosted-stainless', () => {
       expect(run.stdout).toContain(`apps/cli/src/demo.ts: contains '${identifier.toLowerCase()}'`);
     },
   );
+});
+
+describe('check-no-hosted-stainless allow-list', () => {
+  const allowedPath = 'packages/config/src/constants/hosted-stainless-identifiers.constant.ts';
+  const leak = "export const registry = 'https://pkg.stainless.com/acme';\n";
+
+  it('passes the allowed constants file', async () => {
+    const root = await createRepositoryWith(allowedPath, leak);
+
+    expect(runChecker('check-no-hosted-stainless.mjs', root).status).toBe(0);
+  });
+
+  it('flags the same identifier in any other file', async () => {
+    const root = await createRepositoryWith(
+      'packages/config/src/constants/other.constant.ts',
+      leak,
+    );
+
+    const run = runChecker('check-no-hosted-stainless.mjs', root);
+
+    expect(run.status).toBe(1);
+    expect(run.stdout).toContain("other.constant.ts: contains 'pkg.stainless.com'");
+  });
+
+  it('fails when two packages each hold the allowed file, naming both', async () => {
+    const root = await createRepositoryWith(allowedPath, leak);
+    const secondPath = join(root, 'packages', 'other', 'src', 'constants');
+    await mkdir(secondPath, { recursive: true });
+    await writeFile(join(secondPath, 'hosted-stainless-identifiers.constant.ts'), leak);
+
+    const run = runChecker('check-no-hosted-stainless.mjs', root);
+
+    expect(run.status).toBe(1);
+    expect(run.stdout).toContain(allowedPath);
+    expect(run.stdout).toContain(
+      'packages/other/src/constants/hosted-stainless-identifiers.constant.ts',
+    );
+  });
+
+  it.each([
+    'packages/targets/typescript/src/constants/hosted-stainless-identifiers.constant.ts',
+    'packages/config/src/hosted-stainless-identifiers.constant.ts',
+  ])('flags a file with the allowed name at a different path: %s', async (path) => {
+    const root = await createRepositoryWith(path, leak);
+
+    expect(runChecker('check-no-hosted-stainless.mjs', root).status).toBe(1);
+  });
+
+  it('does not exempt the allowed name when scanning generated output', async () => {
+    const root = await createRepositoryWith(allowedPath, leak);
+
+    expect(runChecker('check-no-hosted-stainless.mjs', root, '--sdk-output').status).toBe(1);
+  });
+});
+
+describe('the hosted-identifiers constants file in this repository', () => {
+  it('finds exactly one hosted-identifiers file, under packages/repo', () => {
+    const packagesRoot = join(repositoryRoot, 'packages');
+    const found = readdirSync(packagesRoot, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .map(
+        (entry) => `packages/${entry.name}/src/constants/hosted-stainless-identifiers.constant.ts`,
+      )
+      .filter((path) => existsSync(join(repositoryRoot, path)));
+
+    expect(found).toEqual(['packages/repo/src/constants/hosted-stainless-identifiers.constant.ts']);
+  });
 });
 
 describe('generate-key-ownership', () => {
@@ -534,5 +719,59 @@ describe('fixture third-party dependencies (D78)', () => {
 
   it.each(fixtureDependencies)('declares %s only where D78 and OD-28 allow', async (dependency) => {
     expect(await listDeclaringPackages(dependency)).toEqual(allowedDeclarers.get(dependency));
+  });
+});
+
+describe('the determinism fixture list', () => {
+  const fixtures = listDeterminismFixtures(repositoryRoot);
+
+  it('lists a TypeScript, a Python, a Go and the init fixture in a fixed order', () => {
+    const names = fixtures.map(({ name }) => name);
+
+    expect(names.filter((name) => !name.startsWith('conformance/'))).toEqual([
+      'acme/m0',
+      'acme/m1',
+      'readme',
+      'endpoints-30',
+      'determinism/python',
+      'determinism/go',
+      'init/petstore-swagger2',
+    ]);
+    expect(names.filter((name) => name.startsWith('conformance/'))).toEqual(
+      names.filter((name) => name.startsWith('conformance/')).sort(),
+    );
+    expect(names).toEqual(listDeterminismFixtures(repositoryRoot).map(({ name }) => name));
+  });
+
+  it('builds one target per fixture: the Python and Go fixtures their own, the rest TypeScript', () => {
+    const targetsByName = new Map(fixtures.map(({ name, target }) => [name, target]));
+
+    expect(targetsByName.get('determinism/python')).toBe('python');
+    expect(targetsByName.get('determinism/go')).toBe('go');
+    expect(
+      fixtures
+        .filter(({ name }) => !['determinism/python', 'determinism/go'].includes(name))
+        .map(({ target }) => target),
+    ).toEqual(
+      fixtures
+        .filter(({ name }) => !['determinism/python', 'determinism/go'].includes(name))
+        .map(() => 'typescript'),
+    );
+  });
+
+  it('sources the init fixture from the petstore spec, which `stainlex init` turns into a config', () => {
+    const init = fixtures.find(({ name }) => name === 'init/petstore-swagger2');
+
+    expect(init?.initSpecFileName).toBe('openapi3.yaml');
+    expect(existsSync(join(init?.directory ?? '', 'openapi3.yaml'))).toBe(true);
+  });
+
+  it('gives every other fixture a config of its own, so none runs `init`', () => {
+    const others = fixtures.filter(({ name }) => name !== 'init/petstore-swagger2');
+
+    expect(others.filter(({ initSpecFileName }) => initSpecFileName !== null)).toEqual([]);
+    expect(others.filter(({ directory }) => !existsSync(join(directory, 'stainless.yml')))).toEqual(
+      [],
+    );
   });
 });

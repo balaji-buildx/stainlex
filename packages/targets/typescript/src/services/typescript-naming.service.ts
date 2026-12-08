@@ -17,6 +17,12 @@ const paramVariantSuffix = 'Param';
 /** Splits a config or wire name into words: snake_case, kebab-case, dots or spaces. */
 const wordSeparatorPattern = /[^A-Za-z0-9]+/;
 
+/**
+ * A lower-case letter or digit followed by a capital: a camelCase hump in a wire name, split before
+ * the SDK model's namer cases the name, as the Go writer splits it (`GoNamingService`).
+ */
+const camelHumpPattern = /([a-z0-9])([A-Z])/g;
+
 /** A name usable as a bare TypeScript property key or identifier. */
 const identifierPattern = /^[A-Za-z_$][A-Za-z0-9_$]*$/;
 
@@ -45,6 +51,21 @@ export class TypeScriptNamingService {
    */
   toCamelCase(name: string, casing: ICasingModel): string {
     return this.modelNamingService.toCamelCase(name, casing);
+  }
+
+  /**
+   * Cases a parameter's name for a positional argument or a local: its SDK name camelCased, with a
+   * camelCase wire name split at its humps first, so its initialisms are upper-cased as a snake_case
+   * name's are.
+   *
+   * @param name - a snake_case or camelCase name, for example `account_id` or `snapshotId`.
+   * @param casing - the SDK model's casing.
+   * @returns the camelCase name: `accountID`; `snapshotId` is `snapshotID` (hypeman-ts
+   *   `src/resources/snapshots.ts:35@22f83f9`, `instances/volumes.ts:22`). The shared namer is not
+   *   changed, so no other target's names move.
+   */
+  toParameterName(name: string, casing: ICasingModel): string {
+    return this.toCamelCase(name.replace(camelHumpPattern, '$1_$2'), casing);
   }
 
   /**
@@ -101,12 +122,13 @@ export class TypeScriptNamingService {
   /**
    * Names the alias of a paginated method's page, declared beside its models (F13).
    *
-   * @param itemModelName - the PascalCase name of the item's declared model, for example `ModelInfo`.
+   * @param itemName - the PascalCase name of the item's type, for example `ModelInfo`.
+   * @param schemeName - the pagination scheme's config name, which names the page class.
    * @param casing - the SDK model's casing.
-   * @returns the alias name: `ModelInfosPage`.
+   * @returns the alias name: `ModelInfosPage`, or `DisputeV2sCursorPage` for the `cursor_page` scheme.
    */
-  toPageAliasName(itemModelName: string, casing: ICasingModel): string {
-    return this.modelNamingService.resolvePageAliasName(itemModelName, casing);
+  toPageAliasName(itemName: string, schemeName: string, casing: ICasingModel): string {
+    return this.modelNamingService.resolvePageAliasName(itemName, schemeName, casing);
   }
 
   /**

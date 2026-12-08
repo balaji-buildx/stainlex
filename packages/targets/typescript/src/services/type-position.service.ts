@@ -7,10 +7,10 @@ import {
   type TypeReference,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
+import type { IComposedTypeSource } from '@stainlex/writer-kit';
 
 import { reservedTypeNames } from '../constants/reserved-type-names.constant.js';
 import { TypePosition } from '../enums/type-position.enum.js';
-import type { IComposedTypeSource } from '../interfaces/i-composed-type-source.js';
 import type { ITypeScope } from '../interfaces/i-type-scope.js';
 import type { TypeScriptNamingService } from './typescript-naming.service.js';
 

@@ -1,6 +1,6 @@
 ---
 title: Pending work by phase
-status: living list, updated 2026-11-08 (M2c close, task 139)
+status: living list, updated 2026-11-10
 ---
 
 # Pending work by phase
@@ -70,7 +70,7 @@ ticked off here as they land.
   - the POSIX process-group kill;
   - the real `NodeFileWatcher` on Linux and macOS;
   - the no-hard-link fallback of `workspace init` on a real FAT/exFAT volume.
-- [ ] D51 hardening: a committed junction or symlink inside the repository that points at a UNC share is
+- [x] D51 hardening **(done: M5c task 506)**: a committed junction or symlink inside the repository that points at a UNC share is
   still realpath'd, so it reaches the network. Follow links one hop at a time with a lexical check per hop
   (M1a fix wave, residual concern 1). Not reachable by a spec edit alone.
 - [ ] `child-process.service.spec.ts` failed once under full-suite load during M1b Task 30 and passed alone and on rerun. Capture the cause if it recurs.
@@ -99,25 +99,25 @@ open names its owner outside M2 here:
 
 | Open row (above) | Owner | Source |
 |---|---|---|
-| F19 list or object path parameter (`pathParameterType`); `contentSerialisedParameter`; `headerParameterType` | F19 (phase 2) | OD-62 |
+| F19 list or object path parameter (`pathParameterType`); `contentSerialisedParameter`; `headerParameterType` | F19 (phase 2); task 490: owner phase 3, re-check on new evidence (M5c task 490, 2026-11-10; [pool](../07-implementation/phase-2/m5-typescript-pool-v1.md)) | OD-62 |
 | F8/F15 `x-stainless-param: false`, `excludedMediaType`, `fileInDeclaredModel` | F15 (phase 2); F8 (phase 2) for the `x-stainless-param` text | M2b task 86; TS-4; OD-62 |
 | `paginatedMultipartBody` | F15 (phase 2) | OD-62; re-owned by D86 (2026-11-10) |
-| F11 `missingCredentialOption`, `misplacedAuthKey`, `authBoundTransport`, `duplicateAuthHeader`; F10 option kinds | F11, F10 (phase 2) | OD-62 |
-| F21 kinds (`httpMethod`, `unsafeLocalName`, `intersection`, `aliasCycle`, `hiddenModel`, `excludedModelUsed`, `filePathCollision`, `clientMemberCollision`, `nestingDepth`, `duplicateParamsField`, `indexSignatureConflict`, non-omittable `emptyUnion`) | F21 (phase 2) | TS-4; OD-60; OD-72 |
-| F7 `namingOverride`; `paramVariantTypeNameClash` | F7 (phase 2) | TS-10; OD-58.2 |
+| F11 `missingCredentialOption`, `misplacedAuthKey`, `authBoundTransport`, `duplicateAuthHeader`; F10 option kinds | F11, F10 (phase 2); task 490: `duplicateAuthHeader` was lifted under per-endpoint security in M5c task 508 (done 2026-11-13; still refused with per-endpoint security off, for an alternative needing two same-header schemes together, and for a shared query parameter), the F11 cookie API key in 509, `missingCredentialOption` and the F10 option kinds are owner phase 3, re-check on new evidence (M5c task 490, 2026-11-10; [pool](../07-implementation/phase-2/m5-typescript-pool-v1.md)) | OD-62 |
+| F21 kinds (`httpMethod`, `unsafeLocalName`, `intersection`, `aliasCycle`, `hiddenModel`, `excludedModelUsed`, `filePathCollision`, `clientMemberCollision`, `nestingDepth`, `duplicateParamsField`, `indexSignatureConflict`, non-omittable `emptyUnion`) | F21 (phase 2); task 490: owner phase 3, re-check on new evidence (M5c, 2026-11-10; [pool](../07-implementation/phase-2/m5-typescript-pool-v1.md)) | TS-4; OD-60; OD-72 |
+| F7 `namingOverride`; `paramVariantTypeNameClash` | F7 (phase 2); task 490: owner phase 3, re-check on new evidence (M5c task 490, 2026-11-10; [pool](../07-implementation/phase-2/m5-typescript-pool-v1.md)) | TS-10; OD-58.2 |
 | F35 `testValue`, `unsatisfiableComposition` | F35 (phase 2) | OD-62; task 124 |
 | F14 WebSocket kinds (`webSocketEventShape`, `webSocketTypeNameClash`, `webSocketPathParameter`) | F14 (phase 2) | OD-62; re-owned by D86 and OM-1 (task 232, 2026-11-10) |
 | F14 `streamingMethodShape` refusals (a dual-mode JSON Lines stream, a dual-mode method with a non-JSON or unwrapped non-streaming response, a non-boolean `param_discriminator`, a paginated stream) | F14 (phase 2) | task 240 (2026-11-10): no M3 task builds it and no source shows the shape; owner text in `unwritable-shape-owners.constant.ts` updated; OM-6 |
 | F14 WebSocket upgrade rejected with 401 under OAuth2 does not invalidate or replay the token (was `M3, F14 and F11`, pending-work-m2b-close.md) | F14 (phase 2) | OM-7 (task 240, 2026-11-10): no M3 task owns it and no source shows Stainless's WebSocket auth replay |
 | F13 spec-schema pagination keys | F13 (phase 2) | OD-7; re-owned by D86 (task 234) |
-| F10-F19 and F20 close: F20 acceptance 3 and 4 evidence check; runtime matrix gaps (Bun, Deno, Node 18, now Node 20 by D96); the Bun `f15-acceptance-5` stall | M3 (F20, F21) | OD-74; D72; F20 and F21 status notes |
-| F18 `.asResponse()` and `_thenUnwrap`; F19 `+json` request body media type; F11 non-Latin-1 basic credential and `disable_base64`; F11 row 21; F6 response-kind heuristic; F6/F7 row 25; F13 T43-a and `continue_on_empty_items`; F7 `param_model` helpers and `force_params_generation`; F7 row 16 | Each feature's own phase 2 (F18, F19, F11, F6, F13, F7) | OD-76 (replaces "unassigned", 2026-11-08) |
+| F10-F19 and F20 close: F20 acceptance 3 and 4 evidence check; runtime matrix gaps (Bun, Deno, Node 18, now Node 20 by D96; Node 20 and Deno recorded in M5c task 499, Bun and Node 18 still open); the Bun `f15-acceptance-5` stall | M3 (F20, F21) | OD-74; D72; F20 and F21 status notes |
+| F19 `+json request body media type; F11 non-Latin-1 basic credential and `disable_base64`; F11 row 21; F6 response-kind heuristic; F6/F7 row 25; F13 T43-a and `continue_on_empty_items`; F7 `param_model` helpers and `force_params_generation`; F7 row 16 | Each feature's own phase 2 (F19, F11, F6, F13, F7); task 490: F19 `+json`, F6/F7 row 25 and F13 T43-a are owner phase 3, re-check on new evidence (M5c task 490, 2026-11-10; [pool](../07-implementation/phase-2/m5-typescript-pool-v1.md)) | OD-76 (replaces "unassigned", 2026-11-08) |
 | `lint --watch --format jsonl` | F42 (phase 2) | OD-76 |
 | `Unsupported/ConstantNotEmitted` | F8 (phase 2) | OD-76 |
 | The composition-root duplicates | M3, close-the-phase cleanup | OD-76 |
-| The OD-71 known gaps | F21 (phase 2) | OD-76 |
+| The OD-71 known gaps | F21 (phase 2); task 490: owner phase 3, re-check on new evidence (M5c task 490, 2026-11-10; [pool](../07-implementation/phase-2/m5-typescript-pool-v1.md)); `enable_treeshaking` was built in M5c task 507 (done 2026-11-12) | OD-76 |
 | F15 `nonJsonRequestBody`: NDJSON and JSONL request bodies (5 Cloudflare methods at the M2c benchmark re-run; added 2026-11-08) | F15 (phase 2) | M2-Q22; M1b benchmark page; re-owned to phase 2 by D86 (2026-11-10) |
-| F7 a declared model named like a sub-resource class (a model `Cards` beside `accounts.cards`): the build fails at `tsc` with no diagnostic, because resource class names are not in `claimedTypeNames`. Not new, but M3 task 223a's sub-resource re-exports (`Accounts.Cards = CardsAPI.Cards;`, `export import Cards = …` in the parent namespace) add break sites. A fixture is in the task 223a review, item I-3 (added 2026-11-10) | F7 (phase 2) | D38; M3 task 223a review I-3 |
+| **Done 2026-11-12 (M5c task 494).** F7 a declared model named like a sub-resource class (a model `Cards` beside `accounts.cards`): the build failed at `tsc` with no diagnostic, because resource class names are not in `claimedTypeNames`. Not new, but M3 task 223a's sub-resource re-exports (`Accounts.Cards = CardsAPI.Cards;`, `export import Cards = …` in the parent namespace) add break sites. A fixture is in the task 223a review, item I-3 (added 2026-11-10) | F7 (phase 2) | D38; M3 task 223a review I-3 |
 
 - [x] F19 (moved from M1b): `readOnly`/`writeOnly` are left out of inline request and response types
   (ruling F-d), but not inside a declared model used in a request, nor consistently inside a
@@ -151,7 +151,7 @@ open names its owner outside M2 here:
   API key in the query are written since M2a protocol tasks 42 and 43, and `multipleSecuritySchemes` is
   gone. **Done 2026-11-07 (M2a protocol tasks 44–46):** the refusal is retired, and the `f11-*`
   conformance scenarios pass (F11 dated note).
-- [ ] F11 (owner phase 2): an API key in a cookie is refused as `unsupportedSecurityScheme`.
+- [ ] F11 (phase 2): an API key `in: header` whose name is not an HTTP token is not refused. The cookie key is **done 2026-11-13 (M5c task 509)**, F11 dated note.
 - [ ] F11 (M2, ruling P12-b): a config that binds no option to a scheme some configured operation requires
   (its own `security`, else the root list, unless `{}` is an alternative) is refused as
   `missingCredentialOption`, because the client would send no credential. A bound digest option does not
@@ -211,8 +211,8 @@ open names its owner outside M2 here:
   **Dated note, 2026-11-07 (M2b task 86):** not ticked. M2b built F14, F15, F17 and the F20 command and matrix runner,
   but F20's acceptance 1, 2 and 5 and F21's close are open. Each item is on the
   [M2b close page](pending-work-m2b-close.md).
-- [ ] F18: the real `APIPromise` with `.asResponse()`/`.withResponse()`, and `_thenUnwrap` given the
-  published body (task 19).
+- [x] F18: the real `APIPromise` with `.asResponse()`/`.withResponse()`, and `_thenUnwrap` given the
+  published body (task 19). **Done (M5c tasks 495 and 496).**
   **Dated note, 2026-11-07 (M2a close, task 56):** `.withResponse()` is proven against the reference SDK by
   parity case `wire.models.retrieve.raw-response` (client task 23). `.asResponse()` and `_thenUnwrap` have no
   recorded proof in this task, so the row stays open. Owner: F18, M2b with F14's streaming responses.
@@ -220,11 +220,11 @@ open names its owner outside M2 here:
 - [x] F35 completed. Make generated test values type-derived from examples, enums and formats. **Done 2026-11-08 (M2c tasks 123, 124 and 127; `2a1e3785`, `681513e2`, `44c949c5`, `d0775222`, `1b2ff643`):** examples come first, through the `$ref` chain (OD-57), and `f35-acceptance-1` to `-5` pass. Whether the three Prism `422` tests of the compile case (OD-51.5) are cleared is measured by the Task 138 benchmark ([M1b benchmark page](../07-implementation/phase-1/m1b-benchmark-v1.md)).
 - [x] G47-I6, process control. **Done 2026-11-06 (M2a foundation task 6):** Prism is launched through
   `IProcessLauncher`, which is bound to `ChildProcessService`, so `stop` and `kill` tree-kill it.
-- [ ] `lint --watch --format jsonl`. Today `--watch --format json` is a usage error.
-- [ ] `Unsupported/ConstantNotEmitted` is reserved. Raise it once a target lacks `constants.package`.
-- [ ] F7 (M1b final review, row 16): a union normalizer V1 merges in one place may carry its overrides
+- [x] `lint --watch --format jsonl`. Today `--watch --format json` is a usage error. **Done (M5c task 501).**
+- [x] `Unsupported/ConstantNotEmitted` is reserved. Raise it once a target lacks `constants.package`. **Done (M5c task 498).**
+- [x] F7 (M1b final review, row 16): a union normalizer V1 merges in one place may carry its overrides
   at a direct use elsewhere, so the merge's report says nothing carries them; for a `go`-only entry
-  that is a harmless false Note (Task 33 re-review).
+  that is a harmless false Note (Task 33 re-review). **Done 2026-11-12 (M5c task 494).**
 - [ ] F11 (row 21): the refusal of a misplaced `x-stainless-auth` key gives one generic message for
   `scheme_keyword` and `disable_base64`; name the key that is misplaced (Task 42).
 - [ ] F6/F7 (row 25): a parameter's own `x-stainless-skip` is reported `Config/NotYetHonoured` rather
@@ -236,7 +236,7 @@ open names its owner outside M2 here:
   Task 9; the 11 `OAS/ExtensionMisplaced` Warnings are the parameter and operation placements.
 - [x] F21 (row 44): the client methods `open`, `ping` and `close` are checked by text assertions only;
   add type-level or wire tests in a test-hardening pass (Task 40). **Done 2026-11-08 (M2c task 119, `e8ddcd59`):** they are type-checked.
-- [ ] Composition root (M1b final review M17, predates M1b): `TransformTargetService` is built twice in
+- [x] Composition root (M1b final review M17, predates M1b) **(done: M5c task 505, already built in M17)**: `TransformTargetService` is built twice in
   `openapi.module.ts`, and `typescript.module.ts` and `artefacts.module.ts` each build a
   `ModelNamingService` apart from `sdk-model.module.ts`'s. Share one instance each.
 
@@ -337,20 +337,21 @@ Moved here from §0 at the M1b final review (row 58). Each names its owner.
   - `readme.streaming.assign_to` is honoured (**done 2026-11-10, M3 task 233**). `readme.example_types` stays `Config/NotYetHonoured`, owner F34 (phase 2) (D86): no source shows its rendered section.
   - OD-68 option (b): a unique fixture build directory per conformance run, which would let e2e files run in parallel again (serial e2e costs 18 to 20 minutes). Changes D78's layout, so M3. **Done 2026-11-10 (M3 task 216, OM-15):** `conformance --isolated` is built; parallel e2e is not switched on (D88).
   - F20 acceptance 3 and 4: the task 87 report records no evidence for them. An evidence check (F20 page, M2b close part 2).
-  - Test-file budgets (added 2026-11-10, task 222 review): `packages/targets/typescript/src/services/option-transports.acceptance.spec.ts` (805 lines) and `packages/sdk-model/src/services/method-parameter.service.spec.ts` (919 lines) are over the 800-line test-file cap. Split each. Owner: phase 2 (test hygiene).
+  - Test-file budgets (added 2026-11-10, task 222 review): `packages/targets/typescript/src/services/option-transports.acceptance.spec.ts` (805 lines) and `packages/sdk-model/src/services/method-parameter.service.spec.ts` (919 lines) are over the 800-line test-file cap. Split each. Owner: phase 2 (test hygiene). **Done 2026-11-10 (M5 task 504), no split needed:** the cap counts non-blank, non-comment lines (ESLint `max-lines`, `testBudget`), and the two files count 640 and 787, both under 800; the 805 and 919 were raw line counts. No other spec is over the cap.
   - Page budgets: [F21](../02-spec/f21-typescript.md) (393 lines) and [F35](../02-spec/f35-tests-and-mock-server.md) (397) are near the 400-line cap. Split each before the next M3 note. **Done 2026-11-10 (M3 task 200).**
 
 ---
 
 ## 4. Phase 2 — Python, Go and migration (v1.0 part 2)
 
+The M5 build rows, the phase 3 re-check list and the M4 ticks are on [pending work: phase 2](pending-work-phase-2.md).
 - [ ] F22 Python and F23 Go. The Go fields are carried model-only today (D31), and the per-target naming hook
   from M1b must exist first.
 - [ ] F37 repo model and custom-code preservation:
   - `custom: true` becomes `keep_files` (F6 is held at `in-progress` for this);
   - the output-folder rule is relaxed (D37);
   - G53, the output-path edge cases.
-- [ ] F9, F38–F41 and F46 (migration).
+- [ ] F9 is `built`; F38–F41 and F46 are `in-progress` (`check-phase-gate.py --closing 2`); phase 3 entries: [phase 2 list](pending-work-phase-2.md).
 - [ ] **F15 (added 2026-11-08, M2c task 138 fix 3 review):** the TypeScript runtime ignores a
   multipart part's `encoding.contentType`. A required object part the spec encodes as
   `application/json` (Cloudflare Workers `metadata`) is sent as bracketed parts (`metadata[x]`), so a

@@ -1,9 +1,17 @@
-import type { ReadmeExampleSlotName } from '@stainlex/config';
+import type { ReadmeExampleName } from '@stainlex/config';
 import { BrowserState } from '@stainlex/sdk-model';
+import { type ILanguageProfile, ReadmeSectionKind } from '@stainlex/writer-kit';
 
+import type {
+  IReadmeSectionSource,
+  ReadmeSectionBuilders,
+} from '../interfaces/i-readme-section-builders.js';
 import type { IReadmeSectionContext } from '../interfaces/i-readme-section-context.js';
 import type { IReadmeSlotSectionText } from '../interfaces/i-readme-slot-section-text.js';
 import type { ReadmeSnippetService } from './readme-snippet.service.js';
+
+/** The heading of the group of sections about using the client beyond its methods. */
+const advancedUsageHeading = '## Advanced usage';
 
 /**
  * Writes the README's advanced-usage sections: raw responses, default headers, nested params, the
@@ -15,11 +23,89 @@ import type { ReadmeSnippetService } from './readme-snippet.service.js';
  * substance. Logging, undocumented requests, raw responses and browser support describe what every
  * generated client has, so they are always written. A section never names a request type.
  */
-export class ReadmeAdvancedSectionService {
+export class ReadmeAdvancedSectionService implements IReadmeSectionSource {
   /**
    * @param readmeSnippetService - builds the code, client construction and calls the sections hold.
+   * @param languageProfile - lists the written resources and names their base classes, for the
+   *   tree-shaking section.
    */
-  constructor(private readonly readmeSnippetService: ReadmeSnippetService) {}
+  constructor(
+    private readonly readmeSnippetService: ReadmeSnippetService,
+    private readonly languageProfile: ILanguageProfile,
+  ) {}
+
+  /** {@inheritDoc IReadmeSectionSource.listBuilders} */
+  listBuilders(): ReadmeSectionBuilders {
+    return {
+      [ReadmeSectionKind.nestedParams]: (context) => this.buildNestedParams(context),
+      [ReadmeSectionKind.advancedUsage]: () => advancedUsageHeading,
+      [ReadmeSectionKind.treeShaking]: (context) => this.buildTreeShaking(context),
+      [ReadmeSectionKind.rawResponses]: (context) => this.buildRawResponses(context),
+      [ReadmeSectionKind.logging]: (context) => this.buildLogging(context),
+      [ReadmeSectionKind.undocumentedRequests]: (context) =>
+        this.buildUndocumentedRequests(context),
+      [ReadmeSectionKind.httpAgent]: (context) => this.buildHttpAgent(context),
+      [ReadmeSectionKind.defaultHeaders]: (context) => this.buildDefaultHeaders(context),
+      [ReadmeSectionKind.browserSupport]: (context) => this.buildBrowserSupport(context),
+    };
+  }
+
+  /**
+   * Writes the tree-shaking section: `createClient` with the SDK's first top-level resource and its
+   * first sub-resource, both read from the SDK model (F21, M5c task 507). It covers what the section
+   * of a Stainless README covers (`README.md:199-275@e335bef`), in stainlex's own words, and shows a
+   * method call only when the `default` README example calls the first resource, so no call is
+   * invented.
+   *
+   * @param context - the section context.
+   * @returns the section, or `null` when `enable_treeshaking` is off, the target has no base
+   *   classes, or the SDK writes no top-level resource.
+   */
+  buildTreeShaking(context: IReadmeSectionContext): string | null {
+    const resources = this.languageProfile.listWrittenResources(context.model);
+    const firstResource = resources.find(({ names }) => names.length === 1);
+    if (
+      !context.model.client.isTreeShakable ||
+      this.languageProfile.toBaseClassName === undefined ||
+      firstResource === undefined
+    ) {
+      return null;
+    }
+    const firstSubresource = resources.find(({ names }) => names.length > 1);
+    const imported = [
+      { name: firstResource.className, filePath: firstResource.filePath },
+      ...(firstSubresource === undefined
+        ? []
+        : [
+            {
+              name: this.languageProfile.toBaseClassName(firstSubresource.className),
+              filePath: firstSubresource.filePath,
+            },
+          ]),
+    ];
+    const slotCall = this.readmeSnippetService.findSlotCall(context, 'default');
+    const callLines =
+      slotCall?.call.callee.startsWith(`client.${firstResource.propertyPath.join('.')}.`) === true
+        ? ['', `await ${this.readmeSnippetService.renderCall(slotCall.call)};`]
+        : [];
+    return [
+      '### Tree shaking',
+      `Instead of the full client, \`createClient\` builds one with only the resources you name, so a bundler can leave out the rest. Each resource has two classes: the full one (\`${firstResource.className}\`), which brings its sub-resources, and a base one (\`${this.languageProfile.toBaseClassName(firstResource.className)}\`), which does not.`,
+      this.readmeSnippetService.fence([
+        `import { createClient } from '${context.packageName}/tree-shakable';`,
+        ...imported.map(
+          ({ name, filePath }) =>
+            `import { ${name} } from '${context.packageName}/${filePath.replace(/^src\//, '').replace(/\.ts$/, '')}';`,
+        ),
+        '',
+        'const client = createClient({',
+        `  resources: [${imported.map(({ name }) => name).join(', ')}],`,
+        '});',
+        ...callLines,
+      ]),
+      `The client is typed from the resources you pass, so TypeScript rejects a resource you left out. \`Partial${context.model.client.className}\` names that type when you need to write it.`,
+    ].join('\n\n');
+  }
 
   /**
    * Writes the raw-response section from the `raw_response` slot's call: `asResponse()` and
@@ -60,7 +146,13 @@ export class ReadmeAdvancedSectionService {
       heading: '### Default headers',
       prose:
         'Headers sent with every request are set with the `defaultHeaders` option, and one request can add its own with `headers`:',
-      clientLines: ["defaultHeaders: { 'X-My-Header': 'my-value' },"],
+      clientOptions: [
+        {
+          name: 'defaultHeaders',
+          valueSource: "{ 'X-My-Header': 'my-value' }",
+          comment: null,
+        },
+      ],
       requestComment: 'Or, add headers to one request:',
       requestOptions: "{ headers: { 'X-My-Header': 'my-value' } }",
     });
@@ -97,7 +189,7 @@ export class ReadmeAdvancedSectionService {
       heading: '### Configuring the HTTP client',
       prose:
         "The `fetchOptions` option is passed to every `fetch` call, which is where a proxy `dispatcher` from `undici` goes. A request can give its own, which are laid over the client's:",
-      clientLines: ['fetchOptions: { keepalive: true },'],
+      clientOptions: [{ name: 'fetchOptions', valueSource: '{ keepalive: true }', comment: null }],
       requestComment: 'Or, for one request:',
       requestOptions: '{ fetchOptions: { keepalive: true } }',
     });
@@ -115,7 +207,11 @@ export class ReadmeAdvancedSectionService {
       `The client logs at \`warn\` by default. Set the \`logLevel\` option, or the \`${model.client.environmentVariablePrefix}_LOG\` environment variable, to \`debug\`, \`info\`, \`warn\`, \`error\` or \`off\`. Credentials are written as \`***\`.`,
       this.readmeSnippetService.fence([
         this.readmeSnippetService.buildClientConstruction(model, [
-          "logLevel: 'debug', // log every request and response",
+          {
+            name: 'logLevel',
+            valueSource: "'debug'",
+            comment: 'log every request and response',
+          },
         ]),
       ]),
       'Pass a `logger` with `debug`, `info`, `warn` and `error` methods to write the lines somewhere other than `console`.',
@@ -166,7 +262,7 @@ export class ReadmeAdvancedSectionService {
         'The client throws when it is constructed in a browser-like environment, because every user of the page could read the credentials it sends. If you accept that risk, opt in:',
         this.readmeSnippetService.fence([
           this.readmeSnippetService.buildClientConstruction(model, [
-            'dangerouslyAllowBrowser: true,',
+            { name: 'dangerouslyAllowBrowser', valueSource: 'true', comment: null },
           ]),
         ]),
       );
@@ -185,7 +281,7 @@ export class ReadmeAdvancedSectionService {
    */
   private buildSlotSection(
     context: IReadmeSectionContext,
-    slot: ReadmeExampleSlotName,
+    slot: ReadmeExampleName,
     section: IReadmeSlotSectionText,
   ): string | null {
     if (this.readmeSnippetService.findOwnSlotCall(context, slot) === null) {

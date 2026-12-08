@@ -9,6 +9,7 @@ import { Ajv } from 'ajv';
 import { afterAll, describe, expect, it } from 'vitest';
 
 import { ExitCode } from '../enums/exit-code.enum.js';
+import type { IJsonReport } from '../interfaces/i-json-report.js';
 import { workspaceStatusSchema } from '../schemas/workspace-status.schema.js';
 import { CliProgramService } from './cli-program.service.js';
 import { CapturingReporter, FakeHostProcess } from './cli-program.spec-support.js';
@@ -235,7 +236,7 @@ describe('stainlex lint --watch', () => {
         code: 'UserGeneratedFatalError',
         severity: DiagnosticSeverity.fatal,
         message: 'The config is not well-formed YAML.',
-        location: { spec: null, config: null },
+        location: { spec: null, config: null, surface: null },
         target: null,
         fix: null,
       },
@@ -250,7 +251,7 @@ describe('stainlex lint --watch', () => {
   /**
    * A pipeline whose watch reports a broken run, a fault and a fixed run, then waits to be stopped.
    */
-  function createWatchingCore(watchCalls: AbortSignal[]): IStainlexCore {
+  function createWatchingCore(watchCalls: AbortSignal[], fixFlags: boolean[] = []): IStainlexCore {
     const unused = (): never => {
       throw new Error('not called by lint --watch');
     };
@@ -260,11 +261,32 @@ describe('stainlex lint --watch', () => {
       build: unused,
       lint: unused,
       transformSpec: unused,
+      init: unused,
       initWorkspace: unused,
       describeWorkspace: unused,
+      fixLint: unused,
       runConformance: unused,
+      diff: unused,
+      migrate: unused,
+      adopt: unused,
+      resumeAdoption: unused,
+      rollBackAdoption: unused,
+      releaseStatus: unused,
+      preview: unused,
+      watchPreview: unused,
       watchLint: async (_request, onOutcome, onFault, signal): Promise<void> => {
         watchCalls.push(signal);
+        fixFlags.push(false);
+        onOutcome(failingOutcome);
+        onFault(new Error('a stainlex bug'));
+        onOutcome(passingOutcome);
+        await new Promise<void>((resolve) => {
+          signal.addEventListener('abort', () => resolve());
+        });
+      },
+      watchFixLint: async (_request, onOutcome, onFault, signal): Promise<void> => {
+        watchCalls.push(signal);
+        fixFlags.push(true);
         onOutcome(failingOutcome);
         onFault(new Error('a stainlex bug'));
         onOutcome(passingOutcome);
@@ -310,7 +332,61 @@ describe('stainlex lint --watch', () => {
     expect(hostProcess.listenerCount('SIGINT')).toBe(0);
   });
 
-  it('lint --watch --format json is invalid usage until jsonl lands', async () => {
+  it('lint --watch --format jsonl prints one parseable result per run, faults on stderr', async () => {
+    const hostProcess = new FakeHostProcess();
+
+    const running = runCli(
+      '/work',
+      ['lint', '--watch', '--format', 'jsonl'],
+      createWatchingCore([]),
+      hostProcess,
+    );
+    await new Promise((resolve) => setImmediate(resolve));
+    hostProcess.emit('SIGINT');
+    const run = await running;
+
+    const lines = run.stdout.split('\n');
+    expect(lines.pop()).toBe('');
+    expect(lines).toHaveLength(2);
+    const results = lines.map((line) => JSON.parse(line) as IJsonReport);
+    expect(results.map((result) => result.isFailing)).toEqual([true, false]);
+    expect(results.map((result) => result.schemaVersion)).toEqual([6, 6]);
+    expect(results[0]?.diagnostics).toHaveLength(1);
+    expect(run.stderr).toBe(
+      'internal error: a stainlex bug\nRun again with --debug for the stack trace.\n',
+    );
+    expect(run.exitCode).toBe(ExitCode.interrupted);
+  });
+
+  it.each([
+    ['--watch alone', ['lint', '--watch', '--format', 'jsonl'], false],
+    ['--watch --fix', ['lint', '--watch', '--fix', '--format', 'jsonl'], true],
+  ])('%s tells the watch whether every run fixes the config', async (_name, args, expected) => {
+    const fixFlags: boolean[] = [];
+    const hostProcess = new FakeHostProcess();
+
+    const running = runCli('/work', args, createWatchingCore([], fixFlags), hostProcess);
+    await new Promise((resolve) => setImmediate(resolve));
+    hostProcess.emit('SIGINT');
+    const run = await running;
+
+    expect(fixFlags).toEqual([expected]);
+    expect(run.stdout.split('\n').filter((line) => line !== '')).toHaveLength(2);
+  });
+
+  it('lint --fix runs the fixing lint, which lint alone never does, and prints its outcome', async () => {
+    const core: IStainlexCore = {
+      ...createWatchingCore([]),
+      fixLint: () => Promise.resolve(passingOutcome),
+    };
+
+    const run = await runCli('/work', ['lint', '--fix'], core);
+
+    expect(run.exitCode).toBe(ExitCode.success);
+    expect(run.stdout).toBe('0 diagnostic(s); the run succeeded.\n');
+  });
+
+  it('lint --watch --format json is invalid usage and names jsonl', async () => {
     const watchCalls: AbortSignal[] = [];
 
     const run = await runCli(
@@ -320,7 +396,24 @@ describe('stainlex lint --watch', () => {
     );
 
     expect(run.exitCode).toBe(ExitCode.usage);
-    expect(run.stderr).toContain('--watch');
+    expect(run.stderr).toContain('--format jsonl');
     expect(watchCalls).toEqual([]);
   });
+
+  it.each([[['lint']], [['build']], [['spec', '--transformed']]])(
+    '--format jsonl is invalid usage outside lint --watch: %j',
+    async (args) => {
+      const watchCalls: AbortSignal[] = [];
+
+      const run = await runCli(
+        '/work',
+        [...args, '--format', 'jsonl'],
+        createWatchingCore(watchCalls),
+      );
+
+      expect(run.exitCode).toBe(ExitCode.usage);
+      expect(run.stderr).toContain('lint --watch and preview --watch only');
+      expect(watchCalls).toEqual([]);
+    },
+  );
 });

@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { ClientBaseSlotFault } from '../enums/client-base-slot-fault.enum.js';
 import { ClientBaseSlot } from '../enums/client-base-slot.enum.js';
 import { QueryFormatSlot } from '../enums/query-format-slot.enum.js';
+import { RequestOptionsSlot } from '../enums/request-options-slot.enum.js';
 import { ClientBaseSlotException } from '../exceptions/client-base-slot.exception.js';
 import type { IClientBaseSlotFill } from '../interfaces/i-client-base-slot-fill.js';
 import { ClientBaseTemplateService } from './client-base-template.service.js';
@@ -154,6 +155,29 @@ describe('ClientBaseTemplateService.fillTemplate', () => {
       replaceFill(ClientBaseSlot.statics, ''),
     );
     expect(output).toContain('class A {\n}\n');
+  });
+
+  it('a null fill keeps the stand-in and removes the markers, for a block and for a value', () => {
+    const template = buildTemplate(
+      new Map([
+        [
+          ClientBaseSlot.statics,
+          '  // @stainlex-slot statics\n  static X = 1;\n  // @stainlex-slot-end\n',
+        ],
+        [ClientBaseSlot.defaultTimeout, 'const t = /* @stainlex-slot defaultTimeout */ 60000;\n'],
+      ]),
+    );
+    const fills = buildFills().map((fill) =>
+      fill.slot === ClientBaseSlot.statics || fill.slot === ClientBaseSlot.defaultTimeout
+        ? { slot: fill.slot, code: null }
+        : fill,
+    );
+
+    const output = service.fillTemplate(template, clientBaseSlots, fills);
+
+    expect(output).toContain('  static X = 1;\n');
+    expect(output).toContain('const t = 60000;\n');
+    expect(output).not.toContain('@stainlex-slot statics');
   });
 
   it('missing: a slot with no marker names the slot', () => {
@@ -401,7 +425,7 @@ describe('the query template, runtime/src/internal/utils/query.ts (task 48, ruli
     const other = { path: 'src/internal/utils/sleep.ts', content: '/* @stainlex-slot x */ 1' };
 
     const [query, untouched] = service.fillQueryFormat(
-      { arrayFormat: ArrayFormat.repeat, nestedFormat: NestedFormat.dots },
+      { arrayFormat: ArrayFormat.repeat, nestedFormat: NestedFormat.dots, targetDefaults: [] },
       [template, other],
     );
 
@@ -414,7 +438,7 @@ describe('the query template, runtime/src/internal/utils/query.ts (task 48, ruli
     const template = await readQueryTemplate();
 
     const [query] = service.fillQueryFormat(
-      { arrayFormat: ArrayFormat.comma, nestedFormat: NestedFormat.brackets },
+      { arrayFormat: ArrayFormat.comma, nestedFormat: NestedFormat.brackets, targetDefaults: [] },
       [template],
     );
 
@@ -424,7 +448,7 @@ describe('the query template, runtime/src/internal/utils/query.ts (task 48, ruli
     let fault: unknown;
     try {
       service.fillQueryFormat(
-        { arrayFormat: ArrayFormat.repeat, nestedFormat: NestedFormat.dots },
+        { arrayFormat: ArrayFormat.repeat, nestedFormat: NestedFormat.dots, targetDefaults: [] },
         [{ path: 'src/internal/utils/sleep.ts', content: '' }],
       );
     } catch (error) {
@@ -434,6 +458,57 @@ describe('the query template, runtime/src/internal/utils/query.ts (task 48, ruli
     expect(fault).toBeInstanceOf(ClientBaseSlotException);
     expect(fault).toMatchObject({
       slot: QueryFormatSlot.queryArrayFormat,
+      fault: ClientBaseSlotFault.missing,
+    });
+  });
+});
+
+describe('the request options template, runtime/src/internal/request-options.ts (M5c task 495)', () => {
+  /** The runtime file the request options template ships as. */
+  const requestOptionsPath = 'src/internal/request-options.ts';
+
+  /** Reads the template as it ships, before its slots are filled. */
+  async function readRequestOptionsTemplate(): Promise<IOutputFile> {
+    const files = await new RuntimeFilesService().readRuntimeFiles('Acme', false, []);
+    const template = files.find(({ path }) => path === requestOptionsPath);
+    if (template === undefined) {
+      throw new Error(`${requestOptionsPath} is not a runtime file`);
+    }
+    return template;
+  }
+
+  it('an SDK that sends __security keeps the option and its type, and loses only the markers', async () => {
+    const template = await readRequestOptionsTemplate();
+
+    const [filled] = service.fillRequestOptions(true, [template]);
+
+    expect(filled?.content).toContain('export type SecurityRequirement');
+    expect(filled?.content).toContain('__security?: SecurityRequirement');
+    expect(filled?.content).not.toContain('@stainlex-slot');
+  });
+
+  it('an SDK that never sends __security has neither the option nor its type nor a marker', async () => {
+    const template = await readRequestOptionsTemplate();
+
+    const [filled] = service.fillRequestOptions(false, [template]);
+
+    expect(filled?.content).not.toContain('SecurityRequirement');
+    expect(filled?.content).not.toContain('__security');
+    expect(filled?.content).toContain('defaultBaseURL?: string | undefined;');
+    expect(filled?.content).not.toContain('@stainlex-slot');
+  });
+
+  it('a missing request options template is a missing slot', () => {
+    let fault: unknown;
+    try {
+      service.fillRequestOptions(true, []);
+    } catch (error) {
+      fault = error;
+    }
+
+    expect(fault).toBeInstanceOf(ClientBaseSlotException);
+    expect(fault).toMatchObject({
+      slot: RequestOptionsSlot.securityRequirementType,
       fault: ClientBaseSlotFault.missing,
     });
   });

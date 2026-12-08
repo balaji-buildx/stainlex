@@ -16,13 +16,12 @@ import {
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
-import type { IUnwritableShape } from '@stainlex/writer-kit';
+import { type ITestValueContext, type IUnwritableShape, TestValueKind } from '@stainlex/writer-kit';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
-import { TestValueKind } from '../enums/test-value-kind.enum.js';
-import type { ITestValueContext } from '../interfaces/i-test-value-context.js';
 import {
   buildRequestContext,
+  testValueDeriverService,
   testValueParts,
   testValueService,
 } from './test-value.spec-support.js';
@@ -120,6 +119,7 @@ const objectOf = (
   objectConstraints: null,
   isClosed: false,
   isNullable: false,
+  description: null,
   isEmptyObject: false,
   nestedName: null,
   namingOverrides: [],
@@ -206,6 +206,7 @@ const holding = (child: TypeReference): IObjectTypeReference => ({
   unmergedTypes: [],
   objectConstraints: null,
   isNullable: false,
+  description: null,
   isEmptyObject: false,
   nestedName: null,
   namingOverrides: [],
@@ -404,7 +405,7 @@ describe('a oneOf test value matches one variant alone (T8b)', () => {
     };
     const subnet = unionOf(true, text(), text());
 
-    expect(testValueService.deriveValue(subnet, 'subnet', context)).toEqual({
+    expect(testValueDeriverService.deriveValue(subnet, 'subnet', context)).toEqual({
       kind: TestValueKind.ambiguous,
       value: { kind: TestValueKind.scalar, value: 'subnet' },
       name: 'subnet',

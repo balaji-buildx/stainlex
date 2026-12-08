@@ -22,3 +22,6 @@ expect:
     - result: { received: [{ type: ack }], closeCode: 1000, reconnects: 0 }
   origins: [wss://api.conformance.invalid]
 divergences: []
+targetExceptions:
+  - { target: python, kind: notApplicable, owner: F21, reason: browser-only }
+  - { target: go, kind: notApplicable, owner: F21, reason: browser-only }

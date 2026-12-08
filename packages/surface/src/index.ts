@@ -1,0 +1,72 @@
+export {
+  goBaselineCheckCommands,
+  goBaselineTests,
+  pythonBaselineCheckCommands,
+  pythonBaselineTests,
+  typescriptBaselineTests,
+} from './constants/baseline-test-layouts.constant.js';
+export { scratchSeedExclusions } from './constants/scratch-seed.constant.js';
+export { CompatibilityVerdict } from './enums/compatibility-verdict.enum.js';
+export { ParameterPassing } from './enums/parameter-passing.enum.js';
+export { SurfaceChangeKind } from './enums/surface-change-kind.enum.js';
+export { SurfaceDeclarationKind } from './enums/surface-declaration-kind.enum.js';
+export { SurfaceMemberKind } from './enums/surface-member-kind.enum.js';
+export { SurfaceSymbolKind } from './enums/surface-symbol-kind.enum.js';
+export { SurfaceClassificationException } from './exceptions/surface-classification.exception.js';
+export { SurfaceExtractionException } from './exceptions/surface-extraction.exception.js';
+export { goGoldenToolchainVersion } from '@stainlex/writer-kit';
+export { pythonGoldenInterpreterVersion } from './constants/python-golden-interpreter.constant.js';
+export type { IBreakingClassification } from './interfaces/i-breaking-classification.js';
+export type { IClassifiedSurfaceChange } from './interfaces/i-classified-surface-change.js';
+export type { IKeyedPair } from './interfaces/i-keyed-pair.js';
+export type { IPublicSurface } from './interfaces/i-public-surface.js';
+export type { IOwnerMove } from './interfaces/i-owner-move.js';
+export { BaselineCheckOutputUnreadableException } from './exceptions/baseline-check-output-unreadable.exception.js';
+export { BaselineCheckUnavailableException } from './exceptions/baseline-check-unavailable.exception.js';
+export type { IChangeSurfaces } from './interfaces/i-change-surfaces.js';
+export type { IBaselineCommandScope } from './interfaces/i-baseline-command-scope.js';
+export type { IBaselineCommandScopeResolver } from './interfaces/i-baseline-command-scope-resolver.js';
+export type { IBaselineCheckLimits } from './interfaces/i-baseline-check-limits.js';
+export type { IBaselineCheckRequest } from './interfaces/i-baseline-check-request.js';
+export type { IBaselineCompileOutcome } from './interfaces/i-baseline-compile-outcome.js';
+export type { IBaselineCompileRequest } from './interfaces/i-baseline-compile-request.js';
+export type { IBaselineTestFailure } from './interfaces/i-baseline-test-failure.js';
+export type { IBaselineTestLayout } from './interfaces/i-baseline-test-layout.js';
+export type { IScratchCheckRequest } from './interfaces/i-scratch-check-request.js';
+export type { IScratchCheckRun } from './interfaces/i-scratch-check-run.js';
+export type { IScratchConfigBuilder } from './interfaces/i-scratch-config-builder.js';
+export type { IScratchFile } from './interfaces/i-scratch-file.js';
+export type { ISdkSurface } from './interfaces/i-sdk-surface.js';
+export type { ISurfaceChange } from './interfaces/i-surface-change.js';
+export type { ISurfaceDeclaration } from './interfaces/i-surface-declaration.js';
+export type { ISurfaceExport } from './interfaces/i-surface-export.js';
+export type { ISurfaceMember } from './interfaces/i-surface-member.js';
+export type { ISurfaceOwner } from './interfaces/i-surface-owner.js';
+export type { ISurfaceParameter } from './interfaces/i-surface-parameter.js';
+export type { ISurfaceResourceMethod } from './interfaces/i-surface-resource-method.js';
+export type { ISurfaceSignature } from './interfaces/i-surface-signature.js';
+export type { ISurfaceScriptFailure } from './interfaces/i-surface-script-failure.js';
+export type { ISurfaceSignatureParameter } from './interfaces/i-surface-signature-parameter.js';
+export type { ISurfaceSymbol } from './interfaces/i-surface-symbol.js';
+export type { ISurfaceType } from './interfaces/i-surface-type.js';
+export type { ICompatibilityRules } from './ports/compatibility-rules.port.js';
+export type { ISurfaceReader } from './ports/surface-reader.port.js';
+export { PythonSurfaceReader } from './services/python.surface-reader.js';
+export { BreakingClassifierService } from './services/breaking-classifier.service.js';
+export { GoCompatibilityRules } from './services/go.compatibility-rules.js';
+export { GoSurfaceReader } from './services/go.surface-reader.js';
+export { resolveToolInvocation } from './services/baseline-check-invocation.js';
+export { BaselineCompileCheckService } from './services/baseline-compile-check.service.js';
+export { readBaselineTestFiles } from './services/baseline-test-files.js';
+export { parseGoCheckFailures } from './services/parse-go-check-failures.js';
+export { parsePyrightCheckFailures } from './services/parse-pyright-check-failures.js';
+export { parseTscCheckFailures } from './services/parse-tsc-check-failures.js';
+export { identifyDeclaration } from './services/surface-declaration.js';
+export { pairByKey, SurfaceDiffService } from './services/surface-diff.service.js';
+export { extractSurface } from './services/surface-extractor.js';
+export { describeSurfaceChange } from './services/surface-change-text.js';
+export { buildSurfaceBreakDiagnostic } from './services/surface-break-diagnostic.js';
+export { compareOrdinal, describeTypeText } from './services/surface-type-text.js';
+export { TypeScriptCompatibilityRules } from './services/typescript.compatibility-rules.js';
+export { TypeScriptSurfaceReader } from './services/typescript.surface-reader.js';
+export { PythonCompatibilityRules } from './services/python.compatibility-rules.js';

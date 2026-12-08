@@ -41,21 +41,27 @@ export type PlatformGlobals = {
 };
 
 /**
- * The runtime globals a browser-like environment is recognised by: a `window` that holds a
- * `document`, and a `navigator`. Either may be absent.
+ * A browser's globals, declared here rather than taken from the DOM library or `@types/node`, as AN
+ * 0.85.0 declares `navigator` in its own `detect-platform.ts`, so the SDK compiles against any
+ * `@types/node` from the Node 20 floor up: Node 20's types declare no global `navigator`. A runtime
+ * without them leaves them undefined, which `typeof` reads without throwing.
  */
-export type BrowserGlobals = {
-  window?: { document?: object | undefined } | undefined;
-  navigator?: object | undefined;
-};
+declare const window: { document?: unknown } | undefined;
+declare const navigator: unknown;
 
 /**
  * Whether the SDK runs in a browser-like environment: one with a `window` that holds a `document`,
- * and a `navigator`. A `navigator` alone, as Node 21 and later define, or a `window` without a
- * `document`, as Deno 1 defines, is not one. The globals are read on every call, never cached.
+ * and a `navigator`, read as AN 0.85.0's `isRunningInBrowser` reads them (`internal/detect-platform.ts:5-14`).
+ * A `navigator` alone, as Node 21 and later define, or a `window` without a `document`, as Deno 1
+ * defines, is not one. The globals are read on every call, never cached.
  */
-export const isRunningInBrowser = (globals: BrowserGlobals = globalThis): boolean =>
-  globals.window?.document !== undefined && globals.navigator !== undefined;
+export const isRunningInBrowser = (): boolean => {
+  // Not `window?.document`: an optional chain still throws on an undeclared global, which `typeof` does not.
+  if (typeof window === 'undefined') {
+    return false;
+  }
+  return typeof window.document !== 'undefined' && typeof navigator !== 'undefined';
+};
 
 /** The operating system each lower-cased Node or Deno platform name stands for. */
 const operatingSystems = new Map<string, OperatingSystem>([

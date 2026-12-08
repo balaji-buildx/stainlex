@@ -20,7 +20,8 @@ export enum UnwritableShapeKind {
   httpMethod = 'httpMethod',
   /**
    * A request body no encoding writes yet. Since M2b (task 69) multipart, form-urlencoded, binary and
-   * text bodies are written, so only an NDJSON body is (M2-Q22).
+   * text bodies are written, and since M5c (task 497) so are NDJSON ones, so only a JSON Lines body
+   * that is not NDJSON (`application/jsonl`, `application/x-jsonl`) is (M2-Q22).
    */
   nonJsonRequestBody = 'nonJsonRequestBody',
   /**
@@ -75,9 +76,10 @@ export enum UnwritableShapeKind {
   /** A client method, or a top-level resource, named like another member of the client. */
   clientMemberCollision = 'clientMemberCollision',
   /**
-   * A security scheme whose credentials the target cannot send: an API key in a cookie (phase 2).
-   * OAuth2 client credentials are written from protocol task 45. A digest scheme is skipped with a
-   * Warning, not refused.
+   * A security scheme whose credentials the target cannot send: an API key in a cookie whose name is
+   * not an HTTP token, which the TypeScript SDK would send as a header name (M5c task 509). OAuth2
+   * client credentials are written from protocol task 45. A digest scheme is skipped with a Warning,
+   * not refused.
    */
   unsupportedSecurityScheme = 'unsupportedSecurityScheme',
   /**
@@ -180,4 +182,11 @@ export enum UnwritableShapeKind {
    * TypeScript) another written type already has, which would declare or export one name twice.
    */
   paramVariantTypeNameClash = 'paramVariantTypeNameClash',
+  /**
+   * A shape the Python or Go writer does not write (M5a task 417, M5b task 460, each replacing its
+   * walking skeleton's scope check), the reason in the description: one its writer services throw
+   * on, one a rule refuses because no pinned SDK shows it (design §3.0.1), or one design §5
+   * re-owns. Unconfirmed name.
+   */
+  notYetWritten = 'notYetWritten',
 }

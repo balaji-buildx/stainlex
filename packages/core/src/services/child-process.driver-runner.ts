@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
+import { ToolchainKind } from '@stainlex/writer-kit';
 import {
   type IDriverRunner,
   type IDriverRunOutcome,
@@ -9,6 +10,8 @@ import {
   runsDirectoryName,
 } from '@stainlex/conformance';
 
+import { resolveRuntimeLaunchArguments } from '../constants/runtime-launch-arguments.constant.js';
+import { toToolEnvironment } from '../constants/tool-environment.constant.js';
 import type { ChildProcessService } from './child-process.service.js';
 
 /**
@@ -22,10 +25,14 @@ const driverOutputLimitChars = 2000;
  * (F20, D70).
  *
  * @remarks
- * - Per run, it writes `<directory>/runs/<runKey>/input.json`, then runs `request.executable` with the
- *   driver's script, its arguments, and the input and report paths, in the fixture root.
- * - The child is isolated: its environment is the scenario's `client.env` plus only what Node needs
- *   to start (D70 layer 4), so no proxy or `NODE_OPTIONS` of stainlex's reaches it.
+ * - Per run, it writes `<directory>/runs/<runKey>/input.json`, then runs `request.executable` with its
+ *   launch arguments (Deno's `run` and scoped permissions; none for Node and Bun), the driver's
+ *   script, its arguments, and the input and report paths, in the fixture root.
+ * - A `builtBinary` command is the executable itself (ON-11): no launch arguments and no script
+ *   precede its arguments and the two paths.
+ * - The child is isolated: its environment is the run command's own `env`, then the scenario's
+ *   `client.env` over it, plus only what Node needs to start (D70 layer 4), so no proxy or
+ *   `NODE_OPTIONS` of stainlex's reaches it.
  * - It is no third spawn path: the run goes through `ChildProcessService.run()`, so `stop` and `kill`
  *   reach a driver as they reach a check command.
  * - A driver that cannot start, or is refused because stainlex is stopping, is an outcome with no
@@ -47,11 +54,15 @@ export class ChildProcessDriverRunner implements IDriverRunner {
     await mkdir(runDirectory, { recursive: true });
     await writeFile(inputPath, `${JSON.stringify(request.input, null, 2)}\n`, 'utf8');
     const { command } = request;
+    const launchPrefix =
+      command.toolchain === ToolchainKind.builtBinary
+        ? []
+        : [...resolveRuntimeLaunchArguments(request, runDirectory), command.command];
     const outcome = await this.childProcessService.run({
       command: request.executable,
-      args: [command.command, ...command.args, inputPath, reportPath],
+      args: [...launchPrefix, ...command.args, inputPath, reportPath],
       cwd: request.directory,
-      environment: request.environment,
+      environment: { ...toToolEnvironment(command), ...request.environment },
       timeoutMs: request.timeoutMs,
       outputLimitChars: driverOutputLimitChars,
       isEnvironmentIsolated: true,

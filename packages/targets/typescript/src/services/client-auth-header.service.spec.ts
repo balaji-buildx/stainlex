@@ -121,6 +121,7 @@ function buildModel(
     fileHeader: null,
     idempotencyHeader: null,
     isStainlessHeadersOmitted: false,
+    isTreeShakable: false,
     browser: { state: BrowserState.allow, message: null, headers: [] },
     packageManager: PackageManager.pnpm,
     timeoutMs: 60000,
@@ -147,10 +148,16 @@ function buildModel(
       exampleTypes: [],
     },
     paginationSchemes: [],
-    querySettings: { arrayFormat: ArrayFormat.comma, nestedFormat: NestedFormat.brackets },
+    querySettings: {
+      arrayFormat: ArrayFormat.comma,
+      nestedFormat: NestedFormat.brackets,
+      targetDefaults: [],
+    },
     multipartSettings: { arrayFormat: ArrayFormat.brackets },
     streamingHandlers: [],
     testSettings: { isMockTestDisabled: false },
+    pythonTarget: null,
+    goTarget: null,
   };
 }
 
@@ -169,20 +176,42 @@ describe('ClientAuthHeaderService', () => {
     ),
   );
 
-  it('fills authMembers with validateHeaders, authHeaders and a protected async helper per scheme', () => {
+  it('hypeman-ts-22f83f9d Hypeman#bearerAuth: one security scheme returns its header inline from authHeaders, with no helper, as H, I and B do', () => {
+    const [fill] = service.listSlotFills(buildModel([bearerScheme], [tokenOption]));
+
+    expect(fill?.code).toContain(
+      `protected async authHeaders(opts: FinalRequestOptions): Promise<NullableHeaders | undefined> {\nreturn buildHeaders([{ Authorization: \`Bearer \${this.token}\` }]);\n}`,
+    );
+    expect(fill?.code).not.toContain('bearerAuth');
+  });
+
+  it('fills authMembers with validateHeaders, authHeaders and a protected async helper per scheme, with two or more schemes', () => {
+    const headerKeyScheme: ISecuritySchemeModel = {
+      ...queryKeyScheme,
+      name: 'HeaderKeyAuth',
+      specPointer: '#/components/securitySchemes/HeaderKeyAuth',
+      apiKeyName: 'X-Api-Key',
+      apiKeyLocation: ParameterLocation.header,
+    };
+    const headerKeyOption: IClientOptionModel = {
+      ...nullableKeyOption,
+      securitySchemeName: 'HeaderKeyAuth',
+    };
     const [fill, queryFill, fieldsFill, replayFill, ...others] = service.listSlotFills(
-      buildModel([bearerScheme], [tokenOption]),
+      buildModel([bearerScheme, headerKeyScheme], [tokenOption, headerKeyOption]),
     );
 
     expect(others).toEqual([]);
     expect(queryFill).toEqual({ slot: ClientBaseSlot.authQuery, code: '' });
     expect(fieldsFill?.slot).toBe(ClientBaseSlot.authFields);
-    expect(fieldsFill?.code).toContain('#redactedLogNames: readonly string[] = [];');
+    expect(fieldsFill?.code).toContain('#redactedLogNames: readonly string[] = ["X-Api-Key"];');
     expect(replayFill).toEqual({ slot: ClientBaseSlot.authReplay, code: '' });
     expect(fill?.slot).toBe(ClientBaseSlot.authMembers);
-    expect(fill?.code).toContain('protected validateHeaders(_headers: NullableHeaders): void {');
     expect(fill?.code).toContain(
-      'protected async authHeaders(opts: FinalRequestOptions): Promise<NullableHeaders | undefined> {\nreturn buildHeaders([await this.bearerAuth(opts)]);\n}',
+      'protected validateHeaders({ values, nulls }: NullableHeaders): void {',
+    );
+    expect(fill?.code).toContain(
+      'protected async authHeaders(opts: FinalRequestOptions): Promise<NullableHeaders | undefined> {\nreturn buildHeaders([await this.bearerAuth(opts), await this.headerKeyAuth(opts)]);\n}',
     );
     expect(fill?.code).toContain(
       `protected async bearerAuth(opts: FinalRequestOptions): Promise<NullableHeaders | undefined> {\nreturn buildHeaders([{ Authorization: \`Bearer \${this.token}\` }]);\n}`,

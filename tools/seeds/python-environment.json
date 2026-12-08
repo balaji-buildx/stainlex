@@ -1,0 +1,8 @@
+{
+  "repositoryPaths": {
+    "UV_PYTHON_INSTALL_DIR": ".cache/uv-python"
+  },
+  "values": {
+    "UV_PYTHON_PREFERENCE": "only-managed"
+  }
+}

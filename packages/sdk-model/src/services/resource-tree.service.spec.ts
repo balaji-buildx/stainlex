@@ -114,7 +114,12 @@ describe('ResourceTreeService', () => {
 
     expect(create.aliasOf).toBe('create_v2');
     expect(createV2.aliasOf).toBeNull();
-    expect({ ...create, name: createV2.name, aliasOf: null }).toEqual(createV2);
+    expect({
+      ...create,
+      name: createV2.name,
+      aliasOf: null,
+      configKeyPath: createV2.configKeyPath,
+    }).toEqual(createV2);
     expect(create.paramsTypeName).toBe('AccountCreateV2Params');
   });
 
@@ -417,6 +422,26 @@ describe('ResourceTreeService', () => {
       '      retrieve: get /accounts/{id}',
     ]);
     expect(findResource(defaulted.resources, 'accounts').isDocumented).toBe(true);
+  });
+
+  it('standalone_api: true sets isStandaloneApi on the resource and on the models it declares, false by default', async () => {
+    const { model } = await buildWithResources([
+      '  accounts:',
+      '    methods:',
+      '      retrieve: get /accounts/{id}',
+      '    subresources:',
+      '      cards:',
+      '        standalone_api: true',
+      '        models:',
+      '          account: "#/components/schemas/Account"',
+      '        methods:',
+      '          retrieve: get /accounts/cards/{card_id}',
+    ]);
+    const accounts = findResource(model.resources, 'accounts');
+
+    expect(accounts.isStandaloneApi).toBe(false);
+    expect(findResource(accounts.subresources, 'cards').isStandaloneApi).toBe(true);
+    expect(model.models.find(({ name }) => name === 'Account')?.isStandaloneApi).toBe(true);
   });
 });
 

@@ -23,7 +23,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
 import { createTypescriptModule } from '../typescript.module.js';
-import { compileStrictly } from './typescript-compile.spec-support.js';
+import { compileStrictly } from '../test-support/typescript-compile.spec-support.js';
 import { requireShape } from './unwritable-shape.spec-support.js';
 
 const fixtureDirectory = fileURLToPath(
@@ -220,7 +220,8 @@ describe('models and naming (F7)', () => {
       /retrieve\(accountID: string, options\?: RequestOptions\): APIPromise<Account>/,
     );
     expect(accountsFile).toMatch(/create\([^)]*\): APIPromise<Account>/);
-    expect(accountsFile).toContain('export type AccountListResponse = Array<Account>;');
+    expect(accountsFile).toContain('export type AccountsSinglePage = SinglePage<Account>;');
+    expect(accountsFile).not.toContain('AccountListResponse');
   });
 
   it('f7-acceptance-2: a declared model covers only $refs to its schema, so inline copies of Account get inferred names, and the SDK compiles', async () => {
@@ -233,12 +234,11 @@ describe('models and naming (F7)', () => {
     );
     expect(accountsFile).toMatch(/create\([^)]*\): APIPromise<AccountCreateResponse>/);
     expect(accountsFile).toContain('export interface AccountRetrieveResponse {');
+    expect(accountsFile).toMatch(/export interface AccountListResponse \{\s+id: string;/);
     expect(accountsFile).toContain(
-      'export type AccountListResponse = Array<AccountListResponse.AccountListResponseItem>;',
+      'export type AccountListResponsesSinglePage = SinglePage<AccountListResponse>;',
     );
-    expect(accountsFile).toMatch(
-      /export namespace AccountListResponse \{\s+export interface AccountListResponseItem \{\s+id: string;/,
-    );
+    expect(accountsFile).not.toContain('AccountListResponseItem');
     expect(compileStrictly(files, temporaryDirectory)).toEqual({ status: 0, output: '' });
   });
 
@@ -295,7 +295,8 @@ describe('models and naming (F7)', () => {
       /retrieve\(accountID: string, options\?: RequestOptions\): APIPromise<Account>/,
     );
     expect(accountsFile).toMatch(/create\([^)]*\): APIPromise<Account>/);
-    expect(accountsFile).toContain('export type AccountListResponse = Array<Account>;');
+    expect(accountsFile).toContain('export type AccountsSinglePage = SinglePage<Account>;');
+    expect(accountsFile).not.toContain('AccountListResponse');
     expect(compileStrictly(files, temporaryDirectory, 'acme')).toEqual({ status: 0, output: '' });
   });
 
@@ -323,7 +324,7 @@ describe('models and naming (F7)', () => {
 
     expect(model.models.map(({ name }) => name)).toContain('ACMEClient');
     expect(contentOf(files, 'src/resources/shared.ts')).toContain('export interface ACMEClient {');
-    expect(contentOf(files, 'src/client.ts')).toContain('export class ACME extends BaseACME {');
+    expect(contentOf(files, 'src/client.ts')).toContain('export class ACME {');
   });
 
   it("f7-acceptance-5: the synthetic fixture's exported type names equal the committed list, each name derived from an F7 rule", async () => {
@@ -437,6 +438,27 @@ describe('models and naming: the TypeScript writer rule (F7)', () => {
     expect(cardsFile).toContain('billing_address?: PostalAddress;');
     expect(cardsFile).toContain('export type CardAddress = PostalAddress;');
     expect(cardsFile).not.toMatch(/\bAddress\b/);
+    expect(compileStrictly(files, temporaryDirectory)).toEqual({ status: 0, output: '' });
+  });
+
+  it('a typescript type_name may take the response name of a paginated method that declares no list body (Task 493 review, M1)', async () => {
+    const specPath = join(temporaryDirectory, 'phantom-response-name.yaml');
+    const spec = readFileSync(join(fixtureDirectory, 'openapi/models.yaml'), 'utf8').replace(
+      '    Address:\n      type: object\n',
+      [
+        '    Address:',
+        '      type: object',
+        '      x-stainless-naming: { typescript: { type_name: AccountListResponse } }',
+        '',
+      ].join('\n'),
+    );
+    writeFileSync(specPath, spec);
+    const { files, shapes } = await buildFixture(specPath);
+
+    expect(shapes).toEqual([]);
+    expect(contentOf(files, 'src/resources/shared.ts')).toContain(
+      'export interface AccountListResponse {',
+    );
     expect(compileStrictly(files, temporaryDirectory)).toEqual({ status: 0, output: '' });
   });
 
@@ -583,6 +605,115 @@ describe('models and naming: the TypeScript writer rule (F7)', () => {
   it('the acme m1 fixture compiles under the SDK flags and plain strict', async () => {
     const { files } = await buildFixture();
 
+    expect(compileStrictly(files, temporaryDirectory)).toEqual({ status: 0, output: '' });
+  });
+});
+
+/** The paths of the family-scope SDK: one `post` each, taking and returning an object. */
+const familyScopePaths = [
+  'messages',
+  'batches',
+  'beta_messages',
+  'beta_batches',
+  'accounts',
+  'account',
+  'cards',
+  'card',
+  'x_cards',
+];
+
+/**
+ * The family-scope SDK's resources (M5c): `messages` and `beta.messages` (uncle and nephew) and
+ * their `batches` (first cousins once removed) keep one name each, as Anthropic's do; `accounts` and
+ * `account` (siblings), and `cards` and `cards.card` (parent and child), are numbered; `cards` and
+ * `cards.x.card` (grandparent and grandchild) are not.
+ */
+const familyScopeResources = [
+  'resources:',
+  '  messages:',
+  '    methods: { create: post /messages }',
+  '    subresources:',
+  '      batches: { methods: { create: post /batches } }',
+  '  beta:',
+  '    subresources:',
+  '      messages:',
+  '        methods: { create: post /beta_messages }',
+  '        subresources:',
+  '          batches: { methods: { create: post /beta_batches } }',
+  '  accounts: { methods: { create: post /accounts } }',
+  '  account: { methods: { create: post /account } }',
+  '  cards:',
+  '    methods: { create: post /cards }',
+  '    subresources:',
+  '      card: { methods: { create: post /card } }',
+  '      x:',
+  '        subresources:',
+  '          card: { methods: { create: post /x_cards } }',
+];
+
+/**
+ * Writes the family-scope SDK's spec and config into the scratch directory.
+ *
+ * @returns the spec's and the config's paths.
+ */
+function writeFamilyScopeSdk(): [string, string] {
+  const specPath = join(temporaryDirectory, 'family-scope.yml');
+  const configPath = join(temporaryDirectory, 'family-scope.stainless.yml');
+  const objectSchema = '{ type: object, properties: { name: { type: string } } }';
+  writeFileSync(
+    specPath,
+    [
+      'openapi: 3.0.3',
+      'info: { title: Family scope, version: 1.0.0 }',
+      'paths:',
+      ...familyScopePaths.flatMap((path) => [
+        `  /${path}:`,
+        '    post:',
+        `      requestBody: { content: { application/json: { schema: ${objectSchema} } } }`,
+        `      responses: { '200': { description: OK, content: { application/json: { schema: ${objectSchema} } } } }`,
+      ]),
+      '',
+    ].join('\n'),
+  );
+  writeFileSync(
+    configPath,
+    [
+      'organization: { name: acme }',
+      'environments: { production: https://api.acme.example }',
+      ...familyScopeResources,
+      'targets:',
+      '  typescript: { package_name: acme }',
+      '',
+    ].join('\n'),
+  );
+  return [specPath, configPath];
+}
+
+describe('models and naming: the resource family scope (F7, M5c)', () => {
+  it('uncle and nephew, cousins and grandparent and grandchild share a name, siblings and parent and child are numbered, and the SDK compiles under strict tsc', async () => {
+    const { files, diagnostics, shapes } = await buildFixture(...writeFamilyScopeSdk());
+
+    expect(shapes).toEqual([]);
+    expect(
+      diagnostics.filter(({ code }) => code === 'Name/Collision').map(({ message }) => message),
+    ).toEqual([
+      'The params type of account.create would be named AccountCreateParams, which another inferred type already is, so it is named AccountCreateParams2.',
+      'The response type of account.create would be named AccountCreateResponse, which another inferred type already is, so it is named AccountCreateResponse2.',
+      'The params type of cards.card.create would be named CardCreateParams, which another inferred type already is, so it is named CardCreateParams2.',
+      'The response type of cards.card.create would be named CardCreateResponse, which another inferred type already is, so it is named CardCreateResponse2.',
+    ]);
+    expect(contentOf(files, 'src/resources/messages/messages.ts')).toContain(
+      'export interface MessageCreateParams',
+    );
+    expect(contentOf(files, 'src/resources/beta/messages/messages.ts')).toContain(
+      'export interface MessageCreateParams',
+    );
+    expect(contentOf(files, 'src/resources/beta/messages/batches.ts')).toContain(
+      'export interface BatchCreateParams',
+    );
+    expect(contentOf(files, 'src/resources/cards/x/card.ts')).toContain(
+      'export interface CardCreateParams',
+    );
     expect(compileStrictly(files, temporaryDirectory)).toEqual({ status: 0, output: '' });
   });
 });

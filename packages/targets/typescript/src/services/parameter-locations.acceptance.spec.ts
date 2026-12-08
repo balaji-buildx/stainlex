@@ -12,7 +12,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { createTypescriptModule } from '../typescript.module.js';
 import { createStubServer, importGeneratedClient } from './stub-server.spec-support.js';
-import { compileStrictly } from './typescript-compile.spec-support.js';
+import { compileStrictly } from '../test-support/typescript-compile.spec-support.js';
 import { requireShape } from './unwritable-shape.spec-support.js';
 
 const context = { generatorVersion: '0.0.0-test' };

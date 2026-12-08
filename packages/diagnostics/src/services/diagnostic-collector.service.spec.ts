@@ -22,7 +22,7 @@ function diagnosticWith(
     code,
     severity,
     message: 'A finding.',
-    location: { spec, config: null },
+    location: { spec, config: null, surface: null },
     target: null,
     fix: null,
   };
@@ -99,7 +99,11 @@ describe('DiagnosticCollector', () => {
     const collector = createCollector();
     const configDiagnostic: IDiagnostic = {
       ...diagnosticWith(warningCode, DiagnosticSeverity.warning),
-      location: { spec: null, config: { file: 'a.yml', line: 1, column: 1, keyPath: 'x' } },
+      location: {
+        spec: null,
+        config: { file: 'a.yml', line: 1, column: 1, keyPath: 'x' },
+        surface: null,
+      },
     };
     collector.add(diagnosticWith(warningCode, DiagnosticSeverity.warning, specAt('b.yml', 1, 1)));
     collector.add(configDiagnostic);

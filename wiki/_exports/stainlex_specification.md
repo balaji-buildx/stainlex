@@ -514,7 +514,7 @@ conformance 117 passed, 0 failed, rows covered 12/12; parity 39 passed, 3 skippe
 - **F20 stays `in-progress`.** Checked: its page carries no M2c evidence for acceptance 3 and 4, so nothing changed.
 - The F6 note (task 115) and the F7 note (task 116) were checked and are present.
 
-**M3 close, status flips (2026-11-10, task 240, D86).** F3, F4, F6, F7, F10, F12, F13, F16, F18, F19, F34 and F35 are `built`: every acceptance criterion passes and what each still lists is owned by phase 2 or another feature (ruling M74). F42 stays `in-progress` with Acceptance 1 and `lint --watch --format jsonl` in its `open_in_later_phase`. F15, F20 and F21 wait on the CI runtime-matrix record and are unchanged. `python tools/check-phase-gate.py` lists them until they are settled.
+**M3 close, status flips (2026-11-10, task 240, D86).** F3, F4, F6, F7, F10, F12, F13, F16, F18, F19, F34 and F35 are `built`: every acceptance criterion passes and what each still lists is owned by phase 2 or another feature (ruling M74). F42 stays `in-progress` with Acceptance 1 and `lint --watch --format jsonl` in its `open_in_later_phase`. F15, F20 and F21 wait on the CI runtime-matrix record and are unchanged. `python tools/check-phase-gate.py` lists them until they are settled. *Note, 2026-11-10: the matrix was recorded in CI run 4 and these three were settled in round 4, below.*
 
 The proof run and the benchmark are recorded in the [parity gate plan](../07-implementation/phase-1/parity-gate-plan-v1.md)
 §15 and the [M1b benchmark page](../07-implementation/phase-1/m1b-benchmark-v1.md). The open items are collected in
@@ -541,7 +541,7 @@ documented key at exactly one owning feature.
 | **F6** | [Resources and methods](f06-resources-and-methods.md) | core | 1 | built |
 | **F7** | [Models, naming and normalisation](f07-models-and-naming.md) | core | 1 | built |
 | **F8** | [`x-stainless-*` OpenAPI extensions](f08-openapi-extensions.md) | core | 1 | built |
-| **F9** | [Config bootstrap (`stainlex init`)](f09-config-bootstrap.md) | core | 2 | specified |
+| **F9** | [Config bootstrap (`stainlex init`)](f09-config-bootstrap.md) | core | 2 | built |
 | **F10** | [Client options and environments](f10-client-and-environments.md) | runtime | 1 | built |
 | **F11** | [Authentication](f11-authentication.md) | runtime | 1 | built |
 | **F12** | [Retries, timeouts and idempotency](f12-retries-timeouts-idempotency.md) | runtime | 1 | built |
@@ -554,8 +554,8 @@ documented key at exactly one owning feature.
 | **F19** | [Serialisation and field presence (query, multipart, nullable vs omitted)](f19-serialisation-and-presence.md) | runtime | 1 | built |
 | **F20** | [Target contract and conformance suite](f20-target-contract.md) | target | 1 | in-progress |
 | **F21** | [TypeScript target](f21-typescript.md) | target | 1 | in-progress |
-| **F22** | [Python target](f22-python.md) | target | 2 | specified |
-| **F23** | [Go target](f23-go.md) | target | 2 | specified |
+| **F22** | [Python target](f22-python.md) | target | 2 | built |
+| **F23** | [Go target](f23-go.md) | target | 2 | built |
 | **F24** | [Java target](f24-java.md) | target | 4 | specified |
 | **F25** | [Kotlin target](f25-kotlin.md) | target | 4 | specified |
 | **F26** | [Ruby target](f26-ruby.md) | target | 4 | specified |
@@ -569,16 +569,16 @@ documented key at exactly one owning feature.
 | **F34** | [README, `api.md` and repo scaffolding](f34-readme-and-repo-scaffolding.md) | artefact | 1 | built |
 | **F35** | [Generated tests and mock server](f35-tests-and-mock-server.md) | artefact | 1 | built |
 | **F36** | [Code samples and docs integrations](f36-code-samples.md) | artefact | 4 | specified |
-| **F37** | [Repo model and custom-code preservation](f37-custom-code-preservation.md) | workflow | 2 | specified |
-| **F38** | [Versioning, changelog and release PRs](f38-versioning-and-release.md) | workflow | 2 | specified |
-| **F39** | [Publishing to registries](f39-publishing.md) | workflow | 2 | specified |
-| **F40** | [Preview builds, config branches and CI](f40-preview-builds-and-ci.md) | workflow | 2 | specified |
-| **F41** | [Breaking-change detection](f41-breaking-change-detection.md) | workflow | 2 | specified |
-| **F42** | [`stainlex` CLI](f42-stainlex-cli.md) | platform | 1 | in-progress |
+| **F37** | [Repo model and custom-code preservation](f37-custom-code-preservation.md) | workflow | 2 | in-progress |
+| **F38** | [Versioning, changelog and release PRs](f38-versioning-and-release.md) | workflow | 2 | in-progress |
+| **F39** | [Publishing to registries](f39-publishing.md) | workflow | 2 | in-progress |
+| **F40** | [Preview builds, config branches and CI](f40-preview-builds-and-ci.md) | workflow | 2 | in-progress |
+| **F41** | [Breaking-change detection](f41-breaking-change-detection.md) | workflow | 2 | in-progress |
+| **F42** | [`stainlex` CLI](f42-stainlex-cli.md) | platform | 1 | built |
 | **F43** | [Studio (self-hosted)](f43-studio.md) | platform | 3 | specified |
 | **F44** | [Language server](f44-language-server.md) | platform | 3 | specified |
 | **F45** | [Docs site and API reference](f45-docs-site.md) | platform | 5 | specified |
-| **F46** | [Stainless migration](f46-stainless-migration.md) | platform | 2 | specified |
+| **F46** | [Stainless migration](f46-stainless-migration.md) | platform | 2 | in-progress |
 
 ---
 
@@ -596,7 +596,7 @@ The sequencing rationale is in [build order](../05-roadmap/build-order.md).
 [F34](f34-readme-and-repo-scaffolding.md) [F35](f35-tests-and-mock-server.md) [F42](f42-stainlex-cli.md)
 
 Status-note companion pages (dated notes split from the feature page, no status of their own): 
-[F14](f14-streaming-and-websockets-status.md) [F21](f21-typescript-status.md) [F35](f35-tests-and-mock-server-status.md)
+[F14](f14-streaming-and-websockets-status.md) [F21](f21-typescript-status.md) [F23](f23-go-status.md) [F23 dated notes](f23-go-notes.md) [F37 dated notes](f37-custom-code-notes.md) [F23 v2 runtime](f23-go-v2-runtime.md) [F7 dated notes](f07-models-and-naming-notes.md) [F11 dated notes](f11-authentication-notes.md) [F22 webhooks](f22-python-webhooks.md) [F22 headers and logging](f22-python-status.md) [F22 scripts and CI](f22-python-scripts.md) [F22 client-core](f22-python-client-core.md) [F22 responses](f22-python-responses.md) [F22 conformance gate](f22-python-conformance.md) [F22 type-check gate](f22-python-typecheck.md) [F22 structural checklist](f22-python-surface.md) [F22 structural checklist, part 2](f22-python-surface-2.md) [F22 after M5a](f22-python-m5a.md) [F22 dated notes](f22-python-notes.md) [F20 dated notes](f20-target-contract-notes.md) [F35](f35-tests-and-mock-server-status.md)
 
 **Phase 2 — Python, Go and migration** (9 features)
 [F9](f09-config-bootstrap.md) [F22](f22-python.md) [F23](f23-go.md) [F37](f37-custom-code-preservation.md)
@@ -632,6 +632,14 @@ Status-note companion pages (dated notes split from the feature page, no status 
 **M3 close, status flips round 4 (2026-11-10, task 240, CI run 4, D72, D86).** The runtime matrix is recorded: Node 24, Node 22 and Bun 1.4.4 pass 120/120, Node 18 passes 112/120 (no global `File` or `WebSocket`) and Deno fails 0/120 at driver module resolution. F15 is `built` (acceptance 1 to 5 pass; the Bun stall did not recur; NDJSON and `excludedMediaType` are phase 2). F20 stays `in-progress` with acceptance 4 owned by F23 (phase 2). F21 stays `in-progress` with acceptance 1 (Node 18 and Deno), acceptance 4, `enable_treeshaking` and NDJSON bodies owned by phase 2. `python tools/check-phase-gate.py` reports no problems.
 
 **Phase 1 signed off (2026-11-10, D96).** The user signed off D87 to D96 and the M3 names, and set the generated TypeScript SDK floor at Node 20: F21 acceptance 1 now reads Node 20, Node 22, Deno and Bun, and the runtime matrix runs Node 20 in place of Node 18. No Node 20 run is recorded yet, so that part stays owned by phase 2.
+
+**M7 phase gate note (2026-12-06, task 650).** `python tools/check-phase-gate.py --closing 2` checks every page of phase 2 or earlier: one that is not `built` must list what it still owns, and every owner must be phase 3 or later. No status changed in this task. The pages that are `in-progress` or `specified` and have open work owned by phase 2 or by a task still in flight are exactly what that command prints, and each moves to `built`, or to an owner of phase 3, when its task merges. The phase 3 entries are on the F-pages and listed in [pending work: phase 2](../05-roadmap/pending-work-phase-2.md) §3.
+
+**M4 note (2026-11-10, task 329).** No status flips. The task 308 evidence verdicts are recorded as dated notes on F7, F8, F11, F13, F14, F15, F19, F21 and F37, and the M5 build rows, the M4 ticks and the items owned by "phase 3, re-check on new evidence" are on [pending work: phase 2](../05-roadmap/pending-work-phase-2.md). F22 and F23 stay as they are, as `python tools/check-phase-gate.py` requires.
+
+**M6b note (2026-11-28, task 598).** F37, F38, F39 and F40 move from `specified` to `in-progress`, as F41 did after M6a (task 549, 2026-11-12). Each page ends with a dated note naming the acceptance rows that pass (all on TypeScript; F37 acceptance 4 is phase 3, ON-59) and an `open_in_later_phase` list: config branches reachable from no command (569-W), the Python release version bump (597-P), `release status` and detected breaks (577-B), the `stainlex init` fallback (M7), and Python and Go end to end (task 520). None is `built`. F41 keeps `in-progress`, with two entries closed (see its note of 2026-11-28). F42 stays `built`; its command table and a dated note now match the built commands. The open work is in [pending work: phase 2](../05-roadmap/pending-work-phase-2.md).
+
+**M7 close, status flips (2026-12-08, the user's decisions D114–D123 in [decision log — phase 2, close](../06-decisions/decision-log-phase-2-close.md)).** F22 and F23 are `built` (D116): their writer gaps with no pinned evidence, an operation's `deprecated: true` and the scalar header refusal included, are owned by phase 3. Every other entry this triage touched now names phase 3: F20 acceptance 4's second half (D114), F21's Deno reconnect row (D115; Node 20's two WebSocket rows are the floor, and NDJSON request bodies are written for TypeScript, F15 task 497), the Python and Go matrix of F37, F38 and F40 (D117), F37 and F40's config-branch push gap (D123), and F46 acceptance 3 on the Go fixtures and tier B baselines (D108, D111, D112, D120). F46 acceptance 4 closes on hypeman-ts, lumaai and hypeman-go (D118), and its mapped-clone row was closed by D110. F20, F21, F37, F38, F40 and F46 stay `in-progress`.
 
 <!-- source: 02-spec/f01-openapi-ingestion.md -->
 
@@ -1073,6 +1081,8 @@ that lands with [F21](f21-typescript.md) (config plan ruling F2), so F3 stays `i
 
 **2026-11-10 (M3 task 240, D86): status `built`.** Acceptance 1 to 4 pass: `f3-acceptance-1` and `-3` (`edition.service.spec.ts`), `-2` (`normalizer.acceptance.spec.ts`), `-4` (`core.module.spec.ts`) and the output half `f3-acceptance-1-output` (task 234). Nothing the page owns is open.
 
+**2026-11-13 (M6b task 580): the `pythonUv` switch.** The registry table's `python.2025-11-20` row (Rye to uv) is now the edition switch `pythonUv`, owned by [F22](f22-python.md): `EditionService.isSwitchOn(pythonUv, ...)` is true on `python.2025-11-20` or later unless `targets.python.options.use_uv: false` opts out. The SDK model resolves `IPythonTargetModel.useUv` from the config value, else from the switch, and [F39](f39-publishing.md) reads that: PyPI trusted publishing (`auth_method: oidc`) on an SDK that does not use uv raises `Publish/OidcRequiresUv`. The switch is honoured, so it raises no `Config/NotYetHonoured`.
+
 <!-- source: 02-spec/f04-diagnostics.md -->
 
 ## F4 — Diagnostics
@@ -1177,14 +1187,14 @@ code, except at Fatal severity.
 | Code | Severity | Raised when | Specified on |
 |---|---|---|---|
 | `Config/NotYetHonoured` | Warning if it enables a target not yet shipped (target skipped); Error if it changes a generated target's output; Note otherwise | A documented key's owning feature has not shipped | [F2](f02-config-file.md), [key mapping](../04-migration/key-mapping.md) |
-| `Config/KeyNotApplicable` | Error; **Warning** for a client option's `send_as_body_param` that some methods cannot apply (dated note below) | A config key is written where it can never apply, so it is ignored: `to` on an `http` method, `endpoint` on an alias method, or a resource key `$client` or `$shared` cannot hold ([D49](../06-decisions/decision-log-phase-1.md), ruling M45) | [F6](f06-resources-and-methods.md) |
+| `Config/KeyNotApplicable` | Error; **Warning** for a client option's `send_as_body_param` that some methods cannot apply, and for a README `pagination` slot on an SDK with no paginated method (dated notes below) | A config key is written where it can never apply, so it is ignored: `to` on an `http` method, `endpoint` on an alias method, or a resource key `$client` or `$shared` cannot hold ([D49](../06-decisions/decision-log-phase-1.md), ruling M45) | [F6](f06-resources-and-methods.md) |
 | `Config/DiscoveryStep` | Note | `--verbose` is on and a discovery step found the config file; it names the step and the workspace-relative path | [F2](f02-config-file.md) |
 | `Config/UndocumentedKey` | Warning; **Error** for an unknown target name ([D18](../06-decisions/decision-log.md)) | A config key or `x-stainless-*` extension appears in no documented Stainless source | [F2](f02-config-file.md), [compatibility mode](../04-migration/compatibility-mode.md) |
 | `Config/WorkspaceFileShadowed` | Warning | `.stainlex/workspace.json` and `.stainless/workspace.json` sit in the same directory, so the `.stainlex` one wins | [F2](f02-config-file.md), [compatibility mode](../04-migration/compatibility-mode.md) |
 | `Migration/AmbiguousConfigFile` | Fatal | More than one candidate config file is found | [F2](f02-config-file.md), [compatibility mode](../04-migration/compatibility-mode.md) |
 | `Migration/AmbiguousPlacement` | Note | A key with an ambiguous documented placement is read at one of its candidate locations | [key mapping](../04-migration/key-mapping.md) |
 | `Migration/DeprecatedTarget` | Warning; Fatal if `targets.typescript` is also present | `targets.node` is present | [F21](f21-typescript.md), [compatibility mode](../04-migration/compatibility-mode.md) |
-| `Migration/HostedServiceKey` | Note | A key tied to a hosted Stainless service is given its local meaning | [key mapping](../04-migration/key-mapping.md) |
+| `Migration/HostedServiceKey` | Note | A key tied to a hosted Stainless service is given its local meaning; the F40 action inputs `stainless_api_key`, `org` and `project` raise it too, one Note each (M6 task 550, 2026-11-11) | [key mapping](../04-migration/key-mapping.md) |
 | `Adoption/NotStainlessLayout` | Fatal | No `generated` branch, or no integrated branch | [repo adoption](../04-migration/repo-adoption.md) |
 | `Adoption/ForeignGenerator` | Fatal | Another generator's markers are present | [repo adoption](../04-migration/repo-adoption.md) |
 | `Adoption/StainlessBotActive` | Error | `generated` moved after the freeze, or the Stainless App still has write access | [repo adoption](../04-migration/repo-adoption.md) |
@@ -1231,12 +1241,64 @@ code, except at Fatal severity.
 | `ReadmeExample/TypeCheckFailed` | Error | A generated README example fails to type-check | [F34](f34-readme-and-repo-scaffolding.md) |
 | `ReadmeExample/EndpointNotConfigured` | Error | A README example's `endpoint` is not `"<verb> <path>"` of a configured method, or calls one a generated target leaves out (naming that target), so the README has no example call (rulings M70, M71) | [F34](f34-readme-and-repo-scaffolding.md) |
 | `Unsupported/NotYetWritten` | Error | A generated target's writer cannot write a shape of the SDK model yet; it names the `target` and the feature and milestone that write it, and that target is not built (ruling M70) | [F20](f20-target-contract.md) |
-| `Unsupported/ConstantNotEmitted` | Note | A target does not emit a `constants.package` value; reserved, as no shipped target lacks them in M1a (ruling M70) | [F7](f07-models-and-naming.md) |
+| `Unsupported/ConstantNotEmitted` | Note | A target does not emit a `constants.package` value; its writer names the value in `ITargetInspection.unemittedConstants` and core raises one Note per value, at its config key (ruling M70; M5c task 498). No shipped target lacks them: TypeScript emits every one | [F7](f07-models-and-naming.md) |
+| `Unsupported/ReadmeBlockOmitted` | Note | A README writer leaves out the code examples of sections that call an SDK method, because no pinned README states which method the example calls and writing one would invent it (P1: never invent outranks completeness); it names the sections, once per build. Stainlex-only: the Go target raises it (task 467, UNCONFIRMED) | [F34](f34-readme-and-repo-scaffolding.md) |
+| `Unsupported/BehaviourNotWritten` | Warning | A writer does not write a behaviour yet, such as an artefact its language profile does not provide or a client behaviour a preview writer leaves out; in practice only preview writers raise it, though core raises it for any writer whose profile omits an artefact; it names the `target`, the behaviour and the feature and milestone that write it, and the target is still built (ruling ON-25; M4 task 325). A writer moves to shipped only with none on its acceptance fixtures | [F20](f20-target-contract.md) |
 | `Method/RequestBodyWithoutContent` | Error | An operation's `requestBody` has no `content`, or an empty one, so the method has no body (ruling M70) | [F6](f06-resources-and-methods.md) |
 | `Response/OnlyDefaultResponse` | Error | An operation declares only a `default` response, so it has no success response to type (UNCONFIRMED, D38; ruling M70) | [F6](f06-resources-and-methods.md) |
 | `Parameter/StyleNotHonoured` | Warning | A parameter's `style`, `explode` or `allowReserved` differs from what the SDK sends, so the SDK sends its own encoding; it is located at the key and says what is sent instead. Stainlex-only: whether Stainless reads `style` is UNCONFIRMED ([Q22](../06-decisions/open-questions.md), M1b task 38) | [F19](f19-serialisation-and-presence.md) |
 | `Build/TestsSkipped` | Note | `stainlex build --skip-tests` skipped a target's test step, so its SDK's tests were not run; one per target built, naming the target. The lint step (the type-check) still ran. Stainlex-only: Stainless has no such flag (2026-11-05) | [F42](f42-stainlex-cli.md) |
 | `Test/ValueOmitted` | Warning | A generated endpoint test has a value with no valid derivation, so the nearest optional property or parameter holding it is left out of the test with optional params, or, when every holder is required, the test is generated as skipped with the reason; one per left-out entry or skipped test, naming it. Stainlex-only: the rule is UNCONFIRMED against Stainless (ruling T11, 2026-11-05) | [F35](f35-tests-and-mock-server.md) |
+| `Test/NotWritten` | Note | A target writer leaves out a generated test or test file because no pin lets it derive what it calls, or a value it needs has none: Go's `client_test.go` and `usage_test.go` call the `readme.example_requests.default` and `headline` examples, so an unset slot, one naming a method the tests cannot call, or a path param with no text leaves the file out; the two streaming client tests of a streaming SDK; and an endpoint test whose path argument has no value. One per test or file, located at its config key or its method's spec node. Stainless requires both slots. Stainlex-only: the Go target raises it (task 466, name to confirm) | [F35](f35-tests-and-mock-server.md) |
+| `Toolchain/NotFound` | Error | A check or conformance step needs an external toolchain (Python, uv or Go) that is neither named by its `STAINLEX_TOOLCHAIN_*` variable nor on `PATH`; the message names the tool and an install hint (uv from astral.sh, Go from go.dev, Python through `uv python install`). Stainlex-only (M4 task 313, 2026-11-10) | [F20](f20-target-contract.md) |
+| `Toolchain/VersionMismatch` | Warning | An installed toolchain differs from the version stainlex pins for a step whose output depends on it, so the step does not run on it; the message names the installed and the pinned version. The Go AST merge pins `goGoldenToolchainVersion` for gofmt and `go vet`, and on a mismatch the conflicted Go files fall back to the conflict review. Stainlex-only ([phase 2 plan](../07-implementation/phase-2-plan-v1.md) decision 11; M6 task 563, 2026-11-15) | [F37](f37-custom-code-preservation.md) |
+| `Go/ModulePathConflict` | Error | `targets.go.module_path` and `targets.go.options.go_module_path_override` are both set to different values; the message names both keys. Stainlex-only: Stainless documents the override but no such check (UNCONFIRMED); the rule is F23 acceptance 5 (M5b task 443) | [F23](f23-go.md) |
+| `Conformance/ExceptionNowPasses` | Error | A conformance scenario with a `targetExceptions` entry for the target being run passes for that target, so the stale exception fails the run; it is reported in the scenario's failures, not in a build. Stainlex-only (M5 design §3.4, task 401, 2026-11-13) | [F20](f20-target-contract.md) |
+| `Go/ConflictingSurfaceOptions` | Error | `targets.go.options.enable_v2` and `targets.go.options.code_style` name different Go surfaces: `enable_v2: true` with `code_style: v1`, or `enable_v2: false` with `code_style: v2`; the message names both keys and values. Stainlex-only: the config reference states what `enable_v2` does but no effect of `code_style` (UNCONFIRMED), so the rule is a literal reading of the two names (M5b task 444) | [F23](f23-go.md) |
+| `Breaking/SurfaceChanged` | Error | A surface change is classified breaking; names the old and new symbol, the target and, if known, the config key. Stainlex-only (M6 task 530, 2026-11-10) | [F41](f41-breaking-change-detection.md) |
+| `Breaking/BaselineTestFailed` | Error | A baseline public-API test fails the type check against the new output; names the test and symbol. Stainlex-only (M6 task 530, 2026-11-10) | [F41](f41-breaking-change-detection.md) |
+| `Breaking/BaselineMissing` | Note | Detection is on but there is no baseline tag or release branch, so it is skipped (a new SDK). Stainlex-only (M6 task 530, 2026-11-10) | [F41](f41-breaking-change-detection.md) |
+| `Breaking/SurfaceUnreadable` | Error | A reader cannot parse a file, so that target's result is incomplete. Stainlex-only (M6 task 530, 2026-11-10) | [F41](f41-breaking-change-detection.md) |
+| `Breaking/DetectionNotRun` | Warning | The action's release mode could not detect breaking changes for the repository's target because it has no surface reader, or the repository has no tag for the manifest's version (fix round 4), so the release PR lists no breaks and its version is not bumped for any; never reported as an empty list. Names the target. Stainlex-only (M6b task 591 fix round 2, from the 578 review Q1, 2026-11-21) | [F41](f41-breaking-change-detection.md) |
+| `Migration/ExportIncomplete` | Error, Warning | `migrate --check-export` finds an item missing from a Stainless export: Error for a missing X1, X2, X6, X7 or X12 item, Warning for X3 and X5 (checklist: M7 design appendix §B). Stainlex-only (M7 task 601, ON-13 item 9, 2026-11-10) | [repo adoption](../04-migration/repo-adoption.md) |
+| `Adoption/HostedReferenceInCustomCode` | Error | A file outside the generated tree names a hosted Stainless identifier, which adoption may not rewrite; the message gives the file and line. Stainlex-only (M7 task 601, ON-13 item 9, 2026-11-10) | [repo adoption](../04-migration/repo-adoption.md) |
+| `Adoption/NoRegeneratedTree` | Error | `stainlex adopt`'s inputs were confirmed, but step 3 wrote no T1: the build wrote no target, or none the T1 rule picks for the repository (a preview target, a target not built). Nothing is adopted, so the run exits 1 instead of reporting success; the message gives the targets written. Stainlex-only, UNCONFIRMED (M7 task 641 fix round 1, ruling G1, 2026-12-05) | [repo adoption](../04-migration/repo-adoption.md) |
+| `Repo/KeepFileKept` | Note | Generation would have deleted or overwritten a `keep_files` or `examples/` path, so it was carried forward from `generated`'s previous tree; names the path. Stainlex-only (M6 task 550, 2026-11-11) | [F37](f37-custom-code-preservation.md) |
+| `Repo/SemanticMergeApplied` | Note | A conflicted file was resolved by the AST merge; names the file and its declarations. Stainlex-only (M6 task 550, 2026-11-11) | [F37](f37-custom-code-preservation.md) |
+| `Repo/ConflictPrOpened` | Warning | A conflict PR is open, naming its files: the cherry-pick and the AST merge both failed (the unmerged files), or the pick merged cleanly but failed post-merge vetting (the files the type check flagged; the PR is worded and marked for it, M6b task 570-V). Stainlex-only (M6 task 550, 2026-11-11) | [F37](f37-custom-code-preservation.md) |
+| `Repo/MergeVetFailed` | Warning | A generated commit merged onto the integrated branch (cleanly, or by the AST merge), but the merged tree fails the target's type check and vetting finds the failure is the merge's, for one of five reasons it names: the generated code alone passes (and the tree before passes or is empty); custom files the generated code lacks fail, while the generated code fails too; or, where the tree before fails too, the merged tree prints errors it does not, flags files it does not when no error line could be read, or prints no readable error at all. The commit goes to a conflict PR instead of landing; raised also when a merged vetting review's resolution still fails, which keeps it open. Names the commit, the check and the flagged files, and quotes its output. Stainlex-only (M6b task 570-V, 2026-11-21; reasons G2 round 2, 2026-12-06) | [F37](f37-custom-code-preservation.md) |
+| `Repo/MergeVetInconclusive` | Warning | Merged trees fail the target's type check only in generated files that also fail in the generated tree alone (and the tree before them passes), so the merges cannot be vetted; the commits land unvetted. One per target per run, naming every such commit and the check. Stainlex-only (M6b task 570-V, 2026-11-21) | [F37](f37-custom-code-preservation.md) |
+| `Repo/MergeVetAlreadyFailing` | Warning | The integrated branch already fails the target's type check before a pick, and the merged tree prints no error the tree before does not (unresolved-module errors aside, G2, 2026-12-05; and, for a Python check with unresolved modules, errors of an unknown or untyped kind that follow from an unresolved third-party import in the same file, G2 round 2 fix round 1, 2026-12-06), so the merge did not cause it; the commits land unvetted. One per target per run, naming every such commit and the check. Stainlex-only (M6b task 570-V fix round 1, 2026-11-21) | [F37](f37-custom-code-preservation.md) |
+| `Repo/MergeVetEnvironment` | Note | The target's type check cannot resolve modules on this machine (for example `ws` or `dockerode` for a TypeScript SDK) where the tree before a pick already fails; those unresolved-module errors are left out of comparing the merge with its parent, and are listed once per target per run with the check's command. For a Python check (pyright, mypy) it also lists the new errors that follow from an unresolved third-party import in the same file, of an unknown or untyped kind (pyright `reportUnknown*`/`reportUntyped*`, mypy `no-any-unimported`), which were left out as well, under the heading that they are of an unknown or untyped kind in files whose third-party import is unresolved. A module the merged tree or the tree before it holds is local, so an unresolved local module or package, including one the merge removed or renamed, is never left out (fix round 2, 2026-12-06) (G2 round 2, 2026-12-06). Stainlex-only (G2, 2026-12-05) | [F37](f37-custom-code-preservation.md) |
+| `Repo/IntegrationPaused` | Note | A conflict PR is open, so this build reached `generated` only and is queued. Stainlex-only (M6 task 550, 2026-11-11) | [F37](f37-custom-code-preservation.md) |
+| `Repo/IntegratedBranchStarted` | Note | The integrated branch did not exist, so the first `build --integrate` started it at the new `generated` commit and integrated nothing (no custom code yet); names the branch. Stainlex-only (M6 task 564, ON-42, 2026-11-13) | [F37](f37-custom-code-preservation.md) |
+| `Repo/ConflictPrCloseDeferred` | Note | A merged conflict PR is integrated, but the build ran without `--push`, so the review's branches and its local record are kept; a `--push` run closes it. Stainlex-only (M6 task 564, ON-45, 2026-11-13) | [F37](f37-custom-code-preservation.md) |
+| `Repo/IntegratedBranchHeldBack` | Note | A paused `--push` build left commits of the integrated branch unpushed: while a conflict PR is open, only the build that closes it pushes the integrated branch, after the custom-code check passes. Stainlex-only (M6 task 564, ON-51, ON-52, 2026-11-13) | [F37](f37-custom-code-preservation.md) |
+| `Repo/CustomCodeChanged` | Fatal | The custom-code interdiff is not empty; the local refs are reset and nothing is pushed. Distinct from `Adoption/CustomCodeChanged`, which adoption raises. Stainlex-only (M6 task 550, 2026-11-11) | [F37](f37-custom-code-preservation.md) |
+| `Repo/PushRejected` | Error | A fast-forward push was rejected three times; nothing was forced. Stainlex-only (M6 task 550, 2026-11-11) | [F37](f37-custom-code-preservation.md) |
+| `Repo/ConfigBranchRecordUnreadable` | Warning | A commit the parent reaches carries a `Stainlex-Config-Branch-Commit` record with no value, even with its continuation lines joined; it names no config branch, so it blocks no merge and is ignored. The message names the commit. Stainlex-only (M6 task 569, ON-64, 2026-11-14) | [F37](f37-custom-code-preservation.md) |
+| `Release/UnsupportedOption` | Error | `release-please-config.json` uses a field stainlex does not implement; names the field. Stainlex-only (M6 task 550, 2026-11-11) | [F38](f38-versioning-and-release.md) |
+| `Release/ExtraFileNotUpdated` | Warning | An `extra-files` entry was left unchanged because release-please would leave it unchanged: no `x-release-please-version` line or block in it, or no version number in the string at `$.version`; names the file. Stainlex-only (M6b task 572, 2026-11-13) | [F38](f38-versioning-and-release.md) |
+| `Release/TitleVersionInvalid` | Error | The edited release PR title is not `release: <semver>` above the current version; the computed version is kept. Stainlex-only (M6 task 550, 2026-11-11) | [F38](f38-versioning-and-release.md) |
+| `Release/TitleVersionBelowComputed` | Warning | A title override the release PR keeps (its hidden line present) is below the version the commits now ask for, for example after a later breaking commit; the override is released as the person's choice. Names the PR and both versions. Stainlex-only (M6b task 575, 2026-11-14) | [F38](f38-versioning-and-release.md) |
+| `Release/ExtraFileMissing` | Error | A file the config's `extra-files` lists was not found, so its version cannot be bumped; no release PR is planned or opened. Names the file. Stainlex-only (M6b task 575, 2026-11-14) | [F38](f38-versioning-and-release.md) |
+| `Release/ComputedVersionMarkerMissing` | Warning | The open release PR's body has no `stainlex:computed-version` line, so an edited title cannot be told apart: the computed version is released and any title override is dropped; putting the line back or editing the title again re-applies it. Names the PR. Stainlex-only (M6b task 575, 2026-11-14) | [F38](f38-versioning-and-release.md) |
+| `Release/ExtraFileNotListed` | Note | A file was supplied as an extra file but the config's `extra-files` does not list it, so its version is left unchanged. Names the file. Stainlex-only (M6b task 575, 2026-11-14) | [F38](f38-versioning-and-release.md) |
+| `Release/HeadBranchMoved` | Error | The release PR's head branch moved on the remote after the release run read it, so the push of the release files was refused, nothing was forced and the PR was left as it is; names the branch. Stainlex-only (M6b task 591, 2026-11-16) | [F38](f38-versioning-and-release.md) |
+| `Release/PlannedFromCommitMissing` | Warning | No merged release PR of the manifest's version records the `next` commit it was planned from (a release made before stainlex, or a body edited by hand), so the commits since the release are listed from its tag; after a squash merge `next` does not contain that tag and released commits are listed again. Names the version and the tag. Stainlex-only (M6b task 591 fix round 1, 2026-11-16) | [F38](f38-versioning-and-release.md) |
+| `Release/PlannedFromCommitUnreachable` | Warning | The merged release PR of the manifest's version records a `next` commit that the clone does not hold or `next` does not contain (`next` was rewritten), so the commits since the release are listed from its tag and released commits may be listed again. Names the version, the commit and the tag. Stainlex-only (M6b task 591 fix round 2, 2026-11-21) | [F38](f38-versioning-and-release.md) |
+| `Release/ReleaseBranchDiverged` | Error | The release branch holds commits that `next` does not and that no release made (a hotfix pushed straight to it). A release PR built from `next` would undo them on merge (P5), so none is built or updated and nothing is pushed; they are never merged automatically. Names each commit (short hash and subject) and says to bring them into `next` first. A release commit (its subject a release title, with or without GitHub's ` (#N)` squash suffix) and a merge that brought one in are the release's own. Stainlex-only (M6b task 591 fix round 3, 2026-11-21) | [F38](f38-versioning-and-release.md) |
+| `Publish/OidcRequiresUv` | Error | PyPI OIDC is asked for on an SDK that does not use uv. Stainlex-only (M6 task 550, 2026-11-11) | [F39](f39-publishing.md) |
+| `Action/ForkPreviewReadOnly` | Note | A fork PR's preview ran without write tokens, so it produced artefacts only and no branches. Stainlex-only (M6 task 550, 2026-11-11) | [F40](f40-preview-builds-and-ci.md) |
+| `Action/CommitMessageUnreadable` | Warning | `merge` cannot parse an edited commit-message block, or finds two blocks for one SDK, so the computed message is used for every SDK; names the block's line and the fault. Stainlex-only (M6 task 550, 2026-11-11; widened by M6b task 590, 2026-11-15) | [F40](f40-preview-builds-and-ci.md) |
+| `Action/GuessConfigWithoutAssist` | Note | `guess_config` is set and the assist plugin is off: in `build` mode `stainlex init` drafted the config when none existed (TypeScript target only), else the existing config is used and `init` did not run; other modes use the existing config. Stainlex-only (M6 task 550, 2026-11-11; wired 2026-12-06) | [F40](f40-preview-builds-and-ci.md) |
+| `Action/InputNotUsed` | Note | An action input is set but the mode that ran does not use it, so it had no effect; names the input. `github_token` is named too in `build` mode, which pushes with the checkout's own git credentials. Stainlex-only (M6 task 586, 2026-11-14) | [F40](f40-preview-builds-and-ci.md) |
+| `Action/ConfigBranchNotMerged` | Note | `merge` ran with `merge_branch` unset, so the merged build was integrated and no config branch's custom code was copied onto the integrated branch. Stainlex-only (M7 close, task C-branch-merge fix round 1, 2026-12-08) | [F40](f40-preview-builds-and-ci.md) |
+| `Action/SyncBranchStale` | Note | `sync` mode fetched a spec equal to the base branch's while the spec-sync branch still holds a different one, so it committed nothing and left the branch and its pull request as they are; names the branch. Stainlex-only (M6b task 592, 2026-11-15) | [F40](f40-preview-builds-and-ci.md) |
+| `Action/ArtefactPackFailed` | Error | `preview` could not package one target's artefact (the npm tarball, the Python wheel and sdist, or the Go module commit), so that target has no install from the CI artefacts. Stainlex-only (M6 task 587, 2026-11-14) | [F40](f40-preview-builds-and-ci.md) |
+| `Action/PushMergesRefused` | Note | `push` mode cannot integrate the push's merges one by one: a merged pull request with the action's own preview comment came with any other merged pull request, previewed or not, or its merge is not the pushed tip (names every one in commit order, marking those not previewed); or the push event lists 2048 or more commits, so it may be truncated. The run fails and neither `merge` nor `build` runs. Stainlex-only (M6b task 589, 2026-11-16; widened 2026-11-21) | [F40](f40-preview-builds-and-ci.md) |
+| `Action/PreviewCommentNotPosted` | Note | The fork-safe comment job posted nothing and did not fail: no comment document was found in `output_dir`, or no open pull request is still at the run's head commit (a newer push or a close overtook the run); names the reason. Stainlex-only (M6b task 589, 2026-11-16) | [F40](f40-preview-builds-and-ci.md) |
+| `Action/CommitMessageNotComputed` | Warning if the parent side of the diff does not build (located at the parent's first failure, with a fix naming F41's break detection); Note otherwise | `build` could not compute its commit message from the SDK model diff ([F38](f38-versioning-and-release.md)), so each generated commit carries the fixed `chore: update generated SDK` and the release type may be understated; names the reason. Raised on the repository's first commit (a full checkout with no parent to diff from, Note), when the parent side of the diff does not build, as on a push that fixes a broken config (Warning), and when the checkout side does not build, which fails the build anyway (Note). A shallow checkout without the parent fails with `buildBaseMissing` instead. Stainlex-only (M7 follow-up, 2026-12-06; Warning added in its fix round 1) | [F40](f40-preview-builds-and-ci.md) |
 
 **Out of scope**
 - The meaning of each individual code. Each code is specified by the feature that raises it.
@@ -1263,6 +1325,8 @@ key still applies to every other method, so the run is not failed, which an Erro
 D49's; the Warning severity is stainlex's own choice and awaits the user's confirmation
 ([F10](f10-client-and-environments.md) note of the same date).
 
+**Note, 2026-11-11 (M6 task 550, the M6b diagnostics).** The `Repo/*` (F37), `Release/*` (F38), `Publish/*` (F39) and `Action/*` (F40) rows above are the codes M6b raises; each is Stainlex-only, with the wording and severities fixed in the [M6 design](../07-implementation/phase-2/m6-design-v1.md). `Migration/HostedServiceKey` now also covers the F40 action inputs.
+
 **Note, 2026-11-10 (M3 task 231, D86: the machine-applicable patch).** The gap named in the M1a status
 below is built, minimally. Stainlex-only (Beyond Stainless): Stainless documents no patch format (it
 names only the language server's quick fixes, [raw 03 §1](../99-method/raw/03-platform-and-workflow.md)),
@@ -1280,7 +1344,8 @@ user's confirmation.
   other code prints `"patch": null`. Renames and moves (`Config/Deprecated`, `Migration/DeprecatedTarget`,
   a single-candidate `Did you mean X?`) and spec-file edits need an operation beyond `set` and `remove`,
   and are left for later.
-- **Applying.** Nothing in a run applies a patch, and there is no `--fix` flag; the language server
+- **Applying.** A plain run applies no patch. `stainlex lint --fix` ([F42](f42-stainlex-cli.md), M5c task 502)
+  applies every patch to the config and lints again; the language server
   ([F44](f44-language-server.md), phase 3) and the tests apply one through the config package, which
   edits through the `yaml` document model so comments and key order survive. The printer still
   normalises some formatting away from the edit (a multi-line flow mapping is joined onto one line,
@@ -1327,6 +1392,21 @@ edit; the machine-applicable patch is unbuilt (Must do, Beyond Stainless). `Read
 **Applies:** [P1, P3, P6](../01-principles/principles.md) · **Catalogue:** [all features](index.md)
 
 **2026-11-10 (M3 task 240, D86): status `built`.** Acceptance 1 to 6 pass (`f4-acceptance-1` to `-6`; `-6` is `fix-patch.acceptance.spec.ts`, task 231 and its fix round, ruling OM-4 and OM-5). The minimal machine-applicable patch is the whole of what D86 asked of F4. Renames, moves, any-JSON values, spec-file edits and a `--fix` flag are not phase 1 (OM-4: phase 2, F42 and F44).
+
+**Note, 2026-11-11 (M6 task 543, acknowledging a break; stainlex-own, UNCONFIRMED against Stainless).** A diagnostic's location gains a third part, `surface`, `{ target, symbol }` or `null` like its siblings. `Breaking/SurfaceChanged` and its siblings fill it. The JSON result schema moves to version 3, because the closed v2 diagnostic schema refuses the new key. A break is acknowledged with no new config key: a `diagnostics.ignored.Breaking/SurfaceChanged` entry whose `location` reads `<target>:<symbol>`, for example `typescript:Client.messages.create`, with a `reason` that the rule keeps (`ISuppressionRule.reason`) so the acknowledged break can be reported with it ([F41](f41-breaking-change-detection.md) acceptance 5). The form is told from a spec pointer (it starts with `/`) and a config key path (a quoted token puts a dot or quote before any colon). The symbol must be the owner path the surface reader reports and the surface diff names, compared exactly, with no ancestor matching. An entry keyed on an alias path of the same symbol therefore matches nothing and is reported as `Config/UnusedIgnore`, as is an entry left unmatched once the baseline moves.
+
+**Note, 2026-12-05 (M7 task 636, parity round 1).** A README `pagination` example slot set on an SDK with no paginated
+method is a `Config/KeyNotApplicable` **Warning**, not an Error, and the README shows no pagination section: OneBusAway's
+committed config sets the slot (`OneBusAway-sdk-config/stainless.yml:247-250`) while every method is
+`paginated: false`, and its README at `b90fe1f` has no pagination section, so Stainless builds that config. A `streaming`
+slot on an SDK with no streaming method stays an Error (no pin shows it; UNCONFIRMED).
+
+**Note, 2026-12-06 (M5b task 471, the Go codes).** The two stainlex-only Go codes the M5b plan named are catalogued above
+and raised: `Go/ModulePathConflict` (task 443, `module-path.service.ts`) and `Go/ConflictingSurfaceOptions` (task 444,
+`surface-selection.service.ts`). The Go target also raises `Go/NameNotAllowed` (a Stainless Note), `Test/ValueOmitted`,
+`Test/NotWritten` (task 466) and `Unsupported/ReadmeBlockOmitted` (task 467); the names `Test/NotWritten` and
+`Unsupported/ReadmeBlockOmitted` are still to be confirmed. The other eight Stainless `Go/*` codes are not raised
+([F23 status](f23-go-status.md), the 2026-12-06 corrections).
 
 <!-- source: 02-spec/f05-openapi-transforms.md -->
 
@@ -1706,6 +1786,29 @@ own form for a deprecated parameter is UNCONFIRMED (D38), so no per-target or po
 
 **2026-11-10 (M3 task 240, D86): status `built`.** Acceptance 1 to 5 pass (`f6-acceptance-1` to `-5`). The followed-`$ref` response-kind heuristic is ratified (task 234, above); the renamed positional path field is tested through `renderPath` (commit `8035f7c5`); `custom: true` belongs to [F37](f37-custom-code-preservation.md) (phase 2) and does not hold F6 (ruling M74).
 
+**2026-11-10 (M5c task 490, evidence triage).** Rule: [provenance appendix](../07-implementation/phase-2-plan-v1.md) (banner before any generator switch; a line in a generated file from a bot codegen commit; identical across independent SDKs). "Phase 3" means owner "phase 3, re-check on new evidence". Pins and citations: [M5 TypeScript pool](../07-implementation/phase-2/m5-typescript-pool-v1.md). 
+- Row 25 (a parameter's own `x-stainless-skip`, reported `Config/NotYetHonoured`): **phase 3.** The docs name the key, but no generated output paired with a spec shows a skipped parameter. The warning stays.
+
+<!-- source: 02-spec/f07-models-and-naming-notes.md -->
+
+## Models and naming: dated notes (M5c task 494)
+
+Dated notes moved out of [Models, naming and normalisation](f07-models-and-naming.md) to keep that page under the 400-line budget. Front matter and `stainless_keys` stay on the main page.
+
+**2026-11-12 (M5c task 494): resource class names in the type-name scope, and the union-merge Note.**
+- **Class clashes.** Each resource's class name is claimed in its parent's family and the SDK-wide set
+  before any method is mapped, so an inferred method type name or a V2 shared name that equals one is
+  numbered with `Name/Collision`. A declared model is named before the tree exists, so it is renamed: one
+  named like a class in its two families (`resolveTypeNameFamilies`; `$shared` against the top level) takes
+  the next free `<name><n>` from 2, with `Name/Collision` at its config key, and the class keeps its name.
+  Without it, a model `Cards` in `accounts` beside `accounts.cards` fails at `tsc`. Same-named
+  sub-resources under different parents never clash. Every configured resource counts, whatever target
+  excludes it. UNCONFIRMED (D38): no pinned SDK shows the clash, so the direction and scope are stainlex's.
+- **The union-merge Note.** Normalizer V1 merges a `$ref`'d union into the union that names it, so its own
+  `x-stainless-naming` has no type at that use. It is `Config/NotYetHonoured` only when no direct use
+  carries it: carriers are counted as the build walks and reported at its end, so the order of uses does
+  not matter. The variant's own overrides, beside its `$ref`, are still reported at the entry.
+
 <!-- source: 02-spec/f07-models-and-naming.md -->
 
 ## F7 — Models, naming and normalisation
@@ -2047,6 +2150,43 @@ for them. The rule is stainlex's own, UNCONFIRMED against Stainless.
 
 **2026-11-10 (M3 task 240, D86): status `built`.** Acceptance 1 to 5 pass (`f7-acceptance-1` to `-5`, with `surface.api-md-type-names` for 5). Re-owned to phase 2 and not holding the page (ruling M74, D86): `param_model` conversion helpers and `force_params_generation` (no TypeScript form is sourced, Q29, 36-R1), `namingOverride` and `paramVariantTypeNameClash` (task 116, OD-58.2).
 
+**2026-11-10 (M4 task 308, D103): carry-over evidence verdicts.** Sources: recon R4 and R5 (pinned SHAs, retrieved 2026-11-10) and the [M4 design](../07-implementation/phase-2/m4-design-v1.md) §3.4 and §5. A file counts only under the provenance rule (design §3.4, D103 item 2: Stainless banner on a release before the generator switch; a bannerless runtime file only when identical across two independent same-vintage SDKs). "Phase 3" below means owner "phase 3, re-check on new evidence" (D103 item 4); the diagnostic or refusal stays. No status change.
+
+- `paginated-response-naming` (39 rows): EVIDENCE FOUND in four SDKs (corrected 2026-11-11: the page-class rule holds in three, AN, LI and CF; OA's alias ends in `Page`, see the M5 task 493 note below) (R4 §3; AN `models.ts:55`, `beta/skills/skills.ts:132`; LI `disputes-v2.ts:29`; OA `audit-logs.ts:38`; CF `bgp-prefixes.ts:154`). The page alias is the item name pluralised plus the page class; an inferred item is `<Method>Response`. Owner: M5c build row; the exception cases rest on few instances and stay provisional.
+- Per-resource method-name scope (388 rows): EVIDENCE FOUND (R4 §7; AN `MessageCreateParams` in `messages/messages.ts:2662` and `beta/messages/messages.ts:3531`; CF `zones/settings.ts:1566,2331` for the one numbered case). Names are scoped per resource, and a numbered fallback appears only between siblings of one parent. This contradicts D38's SDK-wide name set. Owner: M5c build row with its own mini-design, which amends D38; gate on the Cloudflare benchmark.
+- `batch-params-type-reuse` (100 rows): PARTIAL (R4 §1). One instance (AN `messages/batches.ts:375`); the same SDK writes it inline in beta (`beta/messages/batches.ts:445`), so the rule is not recoverable. Owner: phase 3.
+- `X`/`XParam` (40 rows): PARTIAL, with a contradiction (R4 §2). One schema used on both sides gives a Param twin in CF (`policies.ts:893,910`) and none in AN. Nobody should build "both-sided means Param". Owner: phase 3.
+- `param_model` and `force_params_generation`: NO SOURCE (R4 §4). Owner: phase 3.
+- `nested-deprecated-model-alias` (2 rows): hand-written, not generator output (R4 §5; AN `messages.ts:2521-2528`, added by human commit b88834fc, #706). Moved to [F37](f37-custom-code-preservation.md); dropped from F7.
+
+**2026-11-10 (M5c task 490, evidence triage).** Rule: [provenance appendix](../07-implementation/phase-2-plan-v1.md) (banner before any generator switch; a line in a generated file from a bot codegen commit; identical across independent SDKs). "Phase 3" means owner "phase 3, re-check on new evidence". Pins and citations: [M5 TypeScript pool](../07-implementation/phase-2/m5-typescript-pool-v1.md). 
+- `namingOverride` and `paramVariantTypeNameClash`: **phase 3.** No generated output paired with a spec shows either (the M4 task 308 reads cover method-name scope and paginated naming, not these). The refusals stay.
+
+**2026-11-10 (M5 task 493): paginated response naming built (TypeScript).** The R4 evidence above is honoured. A paginated method declares no list body: an inline item takes the method's inferred response name (`SkillListResponse`) with its nested objects under it (`SkillListResponse.Source`), and a declared-model item keeps its model. The page alias is the plural of the item name, then the page class (`SkillListResponsesPageCursor`, `ModelInfosPage`, `DisputeV2sCursorPage`, `BGPPrefixesSinglePage`). Against Anthropic 0.85.0 the 39 `paginated-response-naming` rows close: 37 leave the list and 2 (`FileListResponse`) move to `response-model-name-uses`, the real config's `FileMetadata` giving that name. The exception cases stay provisional, and the Cloudflare benchmark has no name expectation to update. **Correction (fix round 1):** the page-class rule rests on three SDKs (AN, LI, CF), not the four R4 §3 lists. OpenAI is an observed exception: its pinned source (cf810ed5) ends the alias in `Page` whatever the class (`audit-logs.ts:38` `AuditLogListResponsesPage = ConversationCursorPage<...>`, `batches.ts:56` `BatchesPage = CursorPage<Batch>`); the cause (a config option or the generator vintage) is UNCONFIRMED, and stainlex follows the three SDKs that agree.
+
+**2026-11-11 (M5 task 492, D38 amended by ON-24): the per-resource method-name scope built.** An inferred
+method type name (params, response, stream event and split params) must be free only in its method's two
+resource families: its resource's parent's family and its resource's own. A method of `$client` is in the
+root family only. Otherwise the name gets the numbered fallback `<name><n>` from 2, as before. These stay
+SDK-wide: declared model names, normalizer V2 shared names and the nested-type ruling. Numbering within a
+family is UNCONFIRMED (D38). See the
+[M5c design](../07-implementation/phase-2/m5c-method-scope-design-v1.md). In the AN parity derivation,
+Beta's ten numbered names lose their number.
+
+- **Known limitation (Task 493 review M1; ruling ON-32, option C).**
+  - **What happens.** A paginated method whose item is a declared model declares no list body
+    (`findDeclaredResponseType`). The SDK model still claims its `<Method>Response` name in the method's
+    families, because names are claimed when methods are bound and pagination is decided after every
+    binding.
+  - **Effect.** A later inferred name of the same family could be numbered against a type that is never
+    written.
+  - **Measured.** On 2026-11-11 the effect was 0. The AN compile derivation has 2 such names and 0
+    method-level `Name/Collision` findings on them. The CF benchmark lint config has none.
+  - **Fixed in the writer.** The TypeScript writer's naming-override clash check skips these names.
+  - **Fixing the SDK model** would mean deciding pagination at binding. That is left for a measured case.
+
+Later dated notes: [Models and naming dated notes](f07-models-and-naming-notes.md).
+
 <!-- source: 02-spec/f08-openapi-extensions.md -->
 
 ## F8 — `x-stainless-*` OpenAPI extensions
@@ -2315,6 +2455,13 @@ which is left as first written. The code already names that owner (`honoured-ext
 - Acceptance 2: `f8-acceptance-2`. Acceptance 3: `f8-acceptance-3`. Acceptance 4: `f8-acceptance-4`, at the SDK-model level, the D31 standard; it is re-checked on Go output with F23 (phase 2), as F6 acceptance 4 is.
 - Owned by phase 2 or by another feature, and not holding the page: the output half of the carried-only extensions on Go, Terraform, snippets and examples ([F23](f23-go.md), [F29](f29-terraform.md), [F36](f36-code-samples.md), [F45](f45-docs-site.md)); `x-stainless-param: false` and a string `x-stainless-param` that names nothing, F8 (phase 2, task 235 note above); the TypeScript naming overrides other than a declared model's `type_name`, F7 (phase 2); the Go rename, the array suffix on a declared model and the model extensions on a schema that is no declared model; `x-stainless-pagination-property` keys other than `purpose` (F13, phase 2, D86); request-body Terraform attributes (F29).
 
+**2026-11-10 (M4 task 308, D103): carry-over evidence verdicts.** Sources: recon R4 and R5 (pinned SHAs, retrieved 2026-11-10) and the [M4 design](../07-implementation/phase-2/m4-design-v1.md) §3.4 and §5. A file counts only under the provenance rule (design §3.4, D103 item 2: Stainless banner on a release before the generator switch; a bannerless runtime file only when identical across two independent same-vintage SDKs). "Phase 3" below means owner "phase 3, re-check on new evidence" (D103 item 4); the diagnostic or refusal stays. No status change.
+
+- `x-stainless-param` string form: EVIDENCE FOUND (R5 §7; CF-SPEC `R2 Bucket.json` line 5620 with CF-TS `r2/buckets/buckets.ts:203-209`, `storage_class` sent as header `cf-r2-storage-class`). A string on a nested schema property does not rename a header argument. Owner: M5c build row.
+- `x-stainless-param: false`: NO SOURCE (R5 §7). Owner: phase 3.
+
+**2026-11-10 (M5c task 498): the string form is built.** The R2 header parameters carry the string on the parameter's own schema (`cf-r2-storage-class`: `allOf` of the storage-class component, with `x-stainless-param: storage_class`). The SDK model already read that placement (erratum 40-R1), and the TypeScript writer writes it: the params field is `storage_class` and the header goes out as `cf-r2-storage-class`, as CF-TS `r2/buckets/buckets.ts:203-209` shows. Task 498 pins it with `x-stainless-param-header.acceptance.spec.ts`. The same spec's other R2 header, `cf-r2-jurisdiction`, takes the string through a `$ref` to a component schema (`r2_jurisdiction`); that placement is still `OAS/ExtensionMisplaced` and the header keeps its wire name, because no source here shows the SDK name for it (UNCONFIRMED, D38). `x-stainless-param: false` stays `Config/NotYetHonoured`, owner phase 3.
+
 <!-- source: 02-spec/f09-config-bootstrap.md -->
 
 ## F9 — Config bootstrap (`stainlex init`)
@@ -2403,12 +2550,37 @@ F9 owns no config key. It *writes* keys that other features own.
    `items` and `next_cursor_field` purposes.
 4. Running `init` where `stainless.yml` exists leaves it untouched and writes `stainlex.init.yml`.
 
+**Note (2026-11-10, M7 task 601, ON-13 item 5).** A name collision during `init` raises `Name/Collision` at Stainless's Warning severity, not Error. The acceptance criteria above are unchanged.
+
+**Note (2026-11-11, M7 task 604).** Two `init` details are stainlex's own choices, not Stainless behaviour. The shared-prefix strip never removes a path's last literal segment, so a single path `/v1/accounts` loses only `/v1`. Resources are listed in the order the sorted operation walk first meets them, not alphabetically. The acceptance criteria are unchanged.
+
+**Note (2026-11-11, M7 task 605).** Four method-naming details are stainlex's own choices, not Stainless behaviour. A path is an item path when its last segment is a parameter, so `POST /a/{id}/close` is `create` in the `close` subresource. An operation with no `operationId` that F9's table does not name is called `<method>_<last literal segment>`. On a duplicate name the first operation in the sorted walk keeps it and each later one falls back to its `operationId`. A method still clashing gets `_2`, `_3` appended to its shape name. Each renamed method raises one `Name/Collision` warning. The acceptance criteria are unchanged.
+
+**Note (2026-11-11, M7 task 606).** Model selection has six details that are stainlex's own choices, not Stainless behaviour. A reference location is one `$ref` in `paths` (path-level parameters included) or in `components` (schemas, parameters, request bodies, responses); a schema's `$ref` to itself is not a location, and webhooks are not counted. A resource uses a component when one of its own operations references it directly, and a nested resource is a different resource from its parent, so a component shared by a parent and its child goes to `$shared`. A component referenced three or more times that no resource uses directly also goes to `$shared`, because no single resource owns it. The item schema is the first three-digit `2xx` response in code-point order whose chosen media type (`application/json`, else the first in code-point order) has a direct `$ref` schema; a local `components.responses` `$ref` response is followed one level, and `create` is read only when `retrieve` gave none. A model is named by the snake_cased component name, and when two components in one scope snake to the same name the first in component-name order keeps it. `init` raises no `Model/Recommended` itself: F7's pass raises it for what is left. The acceptance criteria are unchanged.
+
+**Note (2026-11-11, M7 task 608).** Auth, environments and editions details that are stainlex's own choices, not Stainless behaviour. A scheme that is not Basic or OAuth2 client credentials (bearer, API key, the other OAuth2 flows, OpenID Connect, a `$ref` entry) gets one `value` option. Options are named after their scheme (`<scheme>_username`, `<scheme>_password`, `<scheme>_client_id`, `<scheme>_client_secret`, or just `<scheme>`; task 609 adds `_value` where a shipped target's client already uses the name), schemes are listed in code-point order, and an option name an earlier scheme took gets `_2`, `_3`. `<ORG>` is the `--org` value or `info.title`, each run of non-alphanumerics made one `_`, upper-cased. An environment is named from its `description` as snake_case words, `environment_<n>` (1-based position) when it has none, with `_<n>` appended on a repeated name; URLs are kept as written, and each `{variable}` in them gets one `server_variable` client option (F10), named after the variable, with `default` and `description` taken from the server's `variables` entry (the first server to mention a variable wins, `enum` is not written because F10 has no key for it), so the fresh config has no `Environment/InvalidURL`. A target's edition is the newest *verified* row of the edition registry for it (`EditionService.newestVerifiedEdition`); a later unverified row, such as the later Go editions, is skipped so `init` never writes an edition that raises `Config/UnverifiedEdition`. The acceptance criteria are unchanged.
+
+**Note (2026-11-11, M7 task 607).** Pagination matching is stainlex's own table, not Stainless behaviour: Stainless published no matcher for `init`, so the wire names (`data`, `next_cursor`, `starting_after`, `offset`, `page` and the rest, in `init-pagination-matchers.constant.ts`) are common API conventions chosen here; the purposes and the `request`/`response` split are F13's. Only a `get` method named `list` is matched, inside a resource or at the top level. A response that is itself an array has no fields, so it stays unmatched. A type is proposed when every purpose F13 requires of it is found by name and JSON type, query parameters and `components.parameters` `$ref`s included, and the response body's direct properties (one `$ref` hop) are the fields. Types are tried in the order `cursor_id`, `cursor`, `offset`, `page_number`, `cursor_url`, and the first fit wins. Lists of one type, field names and field types share one scheme, named `<type>_page`, then `_2`, `_3`. `fake_page` and `max_per_page` are never proposed (both UNCONFIRMED in F13). A list that fits nothing gets no scheme, and `init` raises nothing for it itself: the emitter writes `paginated: true` on that method, so F13's pass raises `Method/PaginatedWithoutMatchingScheme` (Warning) for it, once per method, and nothing is dropped silently. F13's pass raises that code only for a method with `paginated` set. The acceptance criteria are unchanged.
+
+**Note (2026-11-11, M7 task 609).** Emitter, write path and command details that are stainlex's own choices, not Stainless behaviour. Every key `init` writes is one the config schema models. The config opens with a `# init: <rule id>` comment above `organization`, `edition`, `environments`, `client_settings` (and each option), `targets`, `pagination`, each resource, each `methods` and `models` map (a model's id names the rule that declared it) and each list left unmatched; rule ids are stainlex's own names. `organization.name` is `--org`, else `info.title`, as written, and `targets.typescript.package_name`, which the schema requires, is that name in kebab-case; no other target gets a `package_name`. Methods are the shorthand `"<verb> <path>"` with the path as the spec writes it (after no prefix strip); top-level methods go under `resources.$client`, shared models under `resources.$shared`; a list that fits no pagination scheme is the object form `{ endpoint, paginated: true }`, so F13 raises `Method/PaginatedWithoutMatchingScheme`. An operation whose only response is `default` is left out of the resources and written under `unspecified_endpoints` with a `# init: default-only-response` comment, because binding it raises `Response/OnlyDefaultResponse` (Error); F6's `Endpoint/IsIgnored` (Note) reports it, deleting its line undoes the choice, and the Petstore builds with zero Errors. A client option (a scheme's or a server variable's) whose name a shipped target's client already uses gets `_value` appended, then `_2`, `_3`: each writer's language profile says which names are taken (`isClientOptionNameFree`), so the TypeScript client's members, constructor names (`environment`, `opts`, `timeout`, `fetch`, `logger`, `console`) and `<scheme>Auth` helpers are covered (`petstore_auth` gives `petstore_auth_value`). Every name-keyed map is printed in the documented order (`$shared`, `$client`, then walk order; code-point order for options and environments), including an integer-like name such as `2`, which a plain JavaScript object would list first. `init` reads one spec (`--spec`, else `openapi.yml` or `openapi.json`) with no transforms and enables every shipped target. `--config` is refused on `init` (exit 2), since `init` writes a config and does not read one. The `sdks/<target>` output path is for the workspace file only; D36 is unaffected, because `build` still refuses a target with no `output_path`. Where no config exists it writes `stainlex.yml` and `.stainless/workspace.json` (the spec, the config and `sdks/<target>` output paths); a workspace file that already exists is left as it is. Where a config exists it writes `stainlex.init.yml` beside it and prints the changed lines (`-` only in the existing file, `+` only in the new one), writes no workspace file (one naming the new file would redirect discovery away from the user's config), and refuses with exit 2 when `stainlex.init.yml` exists too. Files are created with an exclusive write, never over another. The proposed config is loaded and validated from its bytes before anything is written; one that fails is a stainlex bug (exit 1) and nothing is written. The diagnostic pass is `lint` over the written config, merged with the guess's own findings (`Name/Collision`, located at the operation in the spec). A workspace write that fails removes the config this run wrote, so a rerun takes the same branch. The assist seam (`IAssistProvider`) receives a copy of the finished config (`IInitConfig`) and may return comment text per key; each line becomes a whole `#` line above that key, so the data written is byte-identical with or without a provider, and none is registered by default. `--format json` prints the same document as `lint`. The acceptance criteria are unchanged.
+
+**Note (2026-11-11, M7 task 610).** The four acceptance criteria are now named tests, `f09-acceptance-1` to `f09-acceptance-4` in `packages/core/src/services/init.acceptance.spec.ts` (core, not bootstrap, because the specs run the real `IStainlexCore.init` and core depends on bootstrap). Each runs `init` on a fixture spec in a temporary directory: the Petstore `openapi3.yaml` gives 0 Errors and identical SHA-256s for every written file over two runs, and the Swagger 2 `swagger.json` (raising `OAS/Swagger2Upgraded`) gives the same config; an accounts spec gives `list`, `retrieve`, `create` and the `account` model; a `data` plus `next_cursor` list gives a `cursor` scheme with the `items` and `next_cursor_field` purposes; an existing `stainless.yml` keeps its SHA-256, `stainlex.init.yml` is written, and a second run exits 2. Every Must-do and acceptance criterion the page owns now passes (tasks 604 to 610), so the page is `built`. The acceptance criteria are unchanged.
+
 ---
 
 **Depends on:** [F1](f01-openapi-ingestion.md), [F2](f02-config-file.md), [F3](f03-editions.md),
 [F4](f04-diagnostics.md), [F6](f06-resources-and-methods.md), [F7](f07-models-and-naming.md),
 [F10](f10-client-and-environments.md), [F11](f11-authentication.md), [F13](f13-pagination.md)
 **Applies:** [P3, P6, P8](../01-principles/principles.md) · **Catalogue:** [all features](index.md)
+
+**Note (2026-12-05, task 520-P, controller ruling).** `init` writes only the targets on the allow-list `initTargets` (TypeScript), not every shipped writer, so the claim "enables every shipped target" above reads "enables every target on that list". Python is shipped but is left off: on the Petstore it gives 13 `Unsupported/NotYetWritten` Errors, which would break acceptance 1. The follow-up `520-P-init` (owner F22 and F9) has the Python writer handle those shapes, then `init` adds Python with a snake_case `package_name` guessed from the title: stainlex's own heuristic, UNCONFIRMED against Stainless.
+
+**Note (2026-12-05, task 520-P-init).** The Python writer now writes two of the Petstore shapes, each a composition of pinned rules labelled UNCONFIRMED: a camelCase body field (cased, sent under its wire name through the params type's `PropertyInfo(alias=...)`, as O does a query parameter) and a map-of-scalars response (`Dict[str, int]`, H's map alias with a scalar value). The Petstore with Python enabled and a snake_case `package_name` measured 13 `Unsupported/NotYetWritten` Errors before and 12 after: casing the body fields exposed refusals the first-reason report had hidden. What remains has no pinned Python SDK behind it, so it stays refused, owner F22: an integer positional path parameter (6 methods: no cached pinned spec has one and every pinned SDK path argument is `str`, and the empty guard and the `test_path_params` value an `int` takes are unshown), a `$shared` params twin (Category, Tag, and the `pet.create`/`pet.update_pet` bodies: only openai-python 2.54.0 shows `types/shared_params/`, Castiron-bannered, and its 2.53.0 copy cannot be checked offline), a camelCase date-time body field (`shipDate`, an alias on a formatted value) and a path parameter named like a body field (`user.update`'s `username`; no cached pinned spec has one). So `initTargets` stays TypeScript only and acceptance 1 holds as before; Python joins `init` once F22 writes those shapes.
+
+**Status note (2026-12-06, M7 task 646).** The page stays `built` at e05a2e37: acceptance 1 to 4 are the named tests `f09-acceptance-1` to `f09-acceptance-4` (task 610; all four exist in `packages/core/src/services/init.acceptance.spec.ts`, checked 2026-12-06), and nothing since has changed them. Two things are not part of that claim. `init` writes TypeScript only (`initTargets`); adding Python waits on the F22 shapes in the task 520-P-init note above, owner F22, so "enables every shipped target" still reads as that note says.
+
+
+**Note (2026-12-06, task 520-G).** The Go writer is shipped and, like Python, is left off `initTargets`. The Petstore with a Go target added (`go_module_path_override: example.invalid/swagger-petstore-go`) measured 15 `Unsupported/NotYetWritten` Errors on v1, the default surface, and 21 with `enable_v2: true`: integer path parameters, a header parameter, a form body, a map-of-scalars response, and a shared model on v1, none of which a pinned Go SDK shows (owner F23). `init` would also have to guess a Go module path, which a spec does not give. So `init` stays TypeScript only and acceptance 1 holds.
 
 <!-- source: 02-spec/f10-client-and-environments.md -->
 
@@ -2668,6 +2840,29 @@ Every other runtime feature reads its settings from the client this feature buil
 **Applies:** [P4, P6, P7](../01-principles/principles.md) · **Catalogue:** [all features](index.md)
 
 **2026-11-10 (M3 task 240, D86): status `built`.** Acceptance 1 to 5 pass as the conformance scenarios `f10-acceptance-1-a` to `-5` (`packages/conformance/scenarios/client/`), in the M2b and M2c proof runs ([parity gate plan](../07-implementation/phase-1/parity-gate-plan-v1.md) §15). The option refusal kinds this page names stay refused and are phase 2 (OD-62, [pending work](../05-roadmap/pending-work.md) §2).
+
+**2026-11-10 (M5c task 490, evidence triage).** Rule: [provenance appendix](../07-implementation/phase-2-plan-v1.md) (banner before any generator switch; a line in a generated file from a bot codegen commit; identical across independent SDKs). "Phase 3" means owner "phase 3, re-check on new evidence". Pins and citations: [M5 TypeScript pool](../07-implementation/phase-2/m5-typescript-pool-v1.md). 
+- The option refusal kinds this page names (including `nonStringEnvironmentOption`): **phase 3.** No bannered SDK read shows a shape for any of them, and no spec was paired with an output.
+
+<!-- source: 02-spec/f11-authentication-notes.md -->
+
+## Authentication: dated notes (M5c tasks 509 and 458)
+
+Dated notes moved out of [Authentication](f11-authentication.md) to keep that page under the 400-line budget. Front matter and `stainless_keys` stay on the main page.
+
+**2026-11-13 (M5c task 509): an API key in a cookie is written.**
+- **Evidence.** One bannered, bot-authored SDK: `promptingcompany/sdk-typescript` `src/client.ts@37288de` (banner on line 1; the cookie scheme came in bot commit `67eb1ec`, 2026-05-15, as task 490 found with `git log -S"cookieAuth"`; not re-run here, since the pinned cache has no `.git` and the task reads no network). Single SDK, so the shape is read as exactly what that file shows:
+  - the credential is a client option (`sessionToken`, `:84-86`; env `TPC_SESSION_TOKEN`, `:220`);
+  - `cookieAuth` (`:375-380`) returns `buildHeaders([{ 'better-auth.session_token': this.sessionToken }])`: the cookie's name as a request header, with no prefix and no `Cookie` header;
+  - `authHeaders` (`:353-359`) calls it in scheme order beside the other helpers.
+- **Behaviour.** A `type: apiKey, in: cookie` scheme writes a helper named by the scheme (`toAuthHelperName`) that sends the header named by the scheme's `name`, from the option bound to it, in scheme declaration order. An unset optional option sends no header. The name is also in `#redactedLogNames`, since the runtime's fixed `cookie` entry does not cover it, and two schemes that write that header collide as `duplicateAuthHeader` like any header key. Whether a `Cookie` header is also sent, or the server needs one: UNCONFIRMED, so none is sent.
+- **Still refused (`unsupportedSecurityScheme`, owner F11 (phase 2)).** A cookie name that is not an HTTP header token, because the runtime's `buildHeaders` throws on one (`openai-node-7.0.0 src/internal/headers.ts:15,78-80`). The pattern is `@stainlex/config`'s `headerNamePattern`, the one declaration, which `@stainlex/sdk-model` re-exports for the target (fix round 1). A header-located API key with a non-token name is still not checked at generate time (pending work).
+- **Departures from the pinned file, kept for consistency with the header API key.** The helper writes `buildHeaders([{ '<name>': this.<option> }])` with no early `return undefined` for a `null` option; `buildHeaders` drops the header either way. `validateHeaders` still checks nothing, so the pinned file's per-header check and its "Could not resolve authentication method" message (`:341-349`) are not written.
+- **Tests.** `authentication.acceptance.spec.ts`: a scheme `cookieAuth` named `better-auth.session_token` with option `session_token` writes `sessionToken` and sends `better-auth.session_token: tok` when set and nothing when unset; the value is `***` in a debug log; the helpers follow scheme order; a name `bad name` is refused. The TypeScript conformance fixtures have no cookie scheme, so no scenario was added and the determinism manifest did not move.
+
+**Note 2026-11-22** (M5c Go task 458). The Go target sends a bearer token, an API key in a header or the query, basic credentials and OAuth2 client credentials, and sends every supplied credential on every request. Per-endpoint security, a digest scheme, an API key in a cookie, two schemes on one header or query parameter, and a misplaced `x-stainless-auth` key are refused. Only the bearer and header-key shapes have a Go pin (H, A, L); the query key has a v1 pin (O); basic and OAuth2 have none and follow this page (UNCONFIRMED). See [Go output observed, part 8](../03-stainless-reference/go-output-observed-v1-8.md).
+
+**Note 2026-11-22** (M5c Go task 458-P, contracts 5 and 6). The Go target honours per-endpoint security. Each method gives `requestconfig.WithSecurity` its alternatives as its last option. The client sends the first alternative whose options are all set, removes from every other set scheme's header or query parameter only the value its option sent, so a declared parameter or a caller's header of the same name is still sent (fix round 1), and, if none is set, fails before sending with a plain `error` that names the option functions. The OAuth2 token is sent only when the selected alternative names its scheme, with that alternative's scopes. A failed token request ends the call through `requestconfig.FinalError` and is not retried by the call, on any page. No pinned Go SDK shows any of this, so it follows this page and the TypeScript and Python writers (UNCONFIRMED), and every new name is in `internal/`. Two divergences remain. A declared query parameter named like a query-key scheme is replaced by the key while the key is set, as the pinned option body does under every edition. Two schemes on one header or query parameter stay refused under per-endpoint security. See [Go output observed, part 8](../03-stainless-reference/go-output-observed-v1-8.md).
 
 <!-- source: 02-spec/f11-authentication.md -->
 
@@ -3007,6 +3202,43 @@ source supports one (UNCONFIRMED).
 - the WebSocket upgrade 401 replay under OAuth2: F14 (phase 2, OM-6);
 - the derived Anthropic parity config holds the API key scheme only; the bearer scheme and `authToken` rows are config input, owned by the real Stainless config (phase 2, `stainlex adopt`, OM-13).
 
+**2026-11-10 (M4 task 308, D103): carry-over evidence verdicts.** Sources: recon R4 and R5 (pinned SHAs, retrieved 2026-11-10) and the [M4 design](../07-implementation/phase-2/m4-design-v1.md) §3.4 and §5. A file counts only under the provenance rule (design §3.4, D103 item 2: Stainless banner on a release before the generator switch; a bannerless runtime file only when identical across two independent same-vintage SDKs). "Phase 3" below means owner "phase 3, re-check on new evidence" (D103 item 4); the diagnostic or refusal stays. No status change.
+
+- `duplicateAuthHeader`: **provenance check failed, so the row is re-owned.** R5 §10 reads openai-node `src/client.ts` at b7fe31a0 (release 7.55.0, 2026-11-10). That file's banner reads "generated from our OpenAPI spec by Castiron", not Stainless, and its commit post-dates the Castiron switch (2026-08-12), so it never counts. Owner: phase 3. A lead for that re-check, not a verdict: `src/client.ts` at v7.0.0 (cf810ed5, release commit 2026-07-27) carries the Stainless banner, mentions `adminAPIKeyAuth` and defaults `options.__security ?? { bearerAuth: true }`; it was not read for the full rule.
+- An `http` scheme's `Authorization` as a client-managed header: PARTIAL (R5 §10; AN `client.ts:452-495`). The evidence shows omit-by-null and override-by-header, not the method-parameter question. Owner: phase 3.
+- `disable_base64` on a non-basic scheme: PARTIAL, schema only (R5 §10; the docs list it under basic only). No generated basic-auth SDK found. Owner: phase 3.
+
+**2026-11-10 (M5c task 490, evidence triage).** Rule: [provenance appendix](../07-implementation/phase-2-plan-v1.md) (banner before any generator switch; a line in a generated file from a bot codegen commit; identical across independent SDKs). "Phase 3" means owner "phase 3, re-check on new evidence". Pins and citations: [M5 TypeScript pool](../07-implementation/phase-2/m5-typescript-pool-v1.md). 
+- `duplicateAuthHeader` (ON-5): **ADMITTED, M5c task 508.** openai-node v7.0.0 (`cf810ed5`, 2026-07-27) `src/client.ts` has the Stainless banner and predates the Castiron switch. Its per-endpoint `__security` mechanism came in bot commit `f711b1c0` (`client.ts:565-616@cf810ed`, `request-options.ts:80`). Its `?? { bearerAuth: true }` default (`:696,793,1176`) came from `a2573817`, a human patch re-committed by the bot, so that line is **not admitted**. Four independent bannered SDKs (Finch, keycard, chunkify, grid) each write two schemes to `Authorization` and default a request without `__security` to every scheme, in declaration order, the later replacing the earlier on a shared header. This closes the "no source supports a rule for the request without `__security`" gap in the 2026-11-10 task 235 note. Still refused: an alternative needing two same-header schemes together (no source), and the case with per-endpoint security off.
+- Cookie API key: **ADMITTED, M5c task 509**, one bannered bot-authored instance (`promptingcompany/sdk-typescript client.ts:375-380@37288de`): the credential is a client option and is sent as a header named by the cookie's name. Single source, so only that shape.
+- `ApiKeySetter`: **phase 3.** The only bannered copies are openai-node (`client.ts:250,265@cf810ed`, from human PR #1587, `51c8c022`) and anthropic-sdk-typescript (human `f09faaee`); both fail the line rule.
+- `missingCredentialOption`: **phase 3.** A refusal about stainlex config; no Stainless output to settle it.
+
+**2026-11-13 (M5c task 508, ON-5): `duplicateAuthHeader` is lifted under per-endpoint security.**
+- **Provenance check of the all-schemes default (controller ruling, task 490).** `git log -S` was **not run**. The pinned caches (`test/reference/.cache/<fixture>-source`) are hash-checked file trees with no `.git`, no clone of the four repositories exists on this machine, and the task may not read the network. Authorship of the `options.__security ?? { <every scheme> }` line is therefore unverified by git (UNCONFIRMED). The fallback is the banner plus the file evidence:
+  - each `src/client.ts` carries the Stainless banner on line 1;
+  - the same construct sits at Finch `client.ts:802@12469f5` (`{ bearerAuth: true, basicAuth: true }`), keycard `client.ts:765@85b7fd2` (`{ bearerAuth: true, oAuth2Auth: true }`), chunkify `client.ts:773@79c40f3` (`{ projectAccessTokenAuth: true, teamAccessTokenAuth: true }`) and grid `client.ts:957@417cbde` (`{ basicAuth: true, agentAuth: true, webhookSignatureAuth: true }`);
+  - each default lists every scheme in the order its `authHeaders` calls the helpers (Finch `:328-329`, keycard `:275-276`, chunkify `:305-306`, grid `:474-476`).
+  These are four independent vendors, so the admission rests on Appendix A's clause (a), identical across independent SDKs. The openai-node finding (`a2573817`, a human patch narrowing the default to `{ bearerAuth: true }`) is carried from task 490 and was not re-verified here. grid's other pin, `f876a478`, has no `__security` default.
+- **Heads.** Finch (`12469f5`), keycard (`85b7fd2`) and chunkify (`79c40f3`) are bannered heads of non-OpenAI vendors, as task 490 pinned them on 2026-11-10; they were not re-checked, because the task reads no network. The generator switch is per vendor, and none of these three files carries another generator's banner. grid is left out of this sentence: it has two pins, so `417cbde` is not established as its head.
+- **Behaviour.** With per-endpoint security on, schemes that write the same header are written. The writer already does what the four SDKs do, through `#selectHelpers` (protocol task 43):
+  - a method's `__security` picks the scheme it sends, and `security: []` writes `__security: {}`;
+  - a request without `__security`, such as `client.get`, sends every scheme's helper in declaration order through `buildHeaders`, so the later scheme's value replaces the earlier one on the shared header (`openai-node-7.0.0 src/internal/headers.ts:72-96`);
+  - an unset optional credential leaves the earlier value standing, because `buildHeaders` skips an `undefined` value (`headers.ts:59`).
+  So the change is the refusal alone (`SecuritySchemeShapeService`).
+- **Still refused (`duplicateAuthHeader`, owner F11 (phase 2)).**
+  - Per-endpoint security off: every credential is sent on every request (contract 4), so one would be lost.
+  - An alternative of a written method, or of a websocket handshake, that requires two schemes on one header together. No source writes this.
+  - Two API keys in one query parameter. No source, and `authQuery` would repeat an object key.
+- **Departures from the pinned shape, kept from protocol task 43.**
+  - `authHeaders(opts)` reads `__security` through `#selectHelpers`; the pinned SDKs take a `schemes` argument, `authHeaders(opts, schemes)`.
+  - An unset credential's helper returns `buildHeaders([{ Authorization: undefined }])`, not `undefined`. The merge result is the same.
+  - `validateHeaders` checks nothing.
+  Following the pinned signature would move every per-endpoint SDK's `client.ts` (the `auth` and `auth-oauth` conformance fixtures), so it was not done here. The runtime files are unchanged.
+- **Tests.** `authentication.acceptance.spec.ts`, describe block "two schemes on one header under per-endpoint security". It covers two bearer schemes, plus the Finch pair (bearer and basic) and the keycard pair (bearer and OAuth2 client credentials). The keycard pair builds and compiles, and a request without `__security` fetches one token and sends it as the later scheme. A method naming either scheme sends only that one. The conformance scenario is `client/f11-shared-header` on the new fixture `auth-shared-header`: the method sends `Bearer first`, and `client.get` sends `Bearer second`.
+
+Later dated notes: [Authentication dated notes](f11-authentication-notes.md).
+
 <!-- source: 02-spec/f12-retries-timeouts-idempotency.md -->
 
 ## F12 — Retries, timeouts and idempotency
@@ -3036,6 +3268,9 @@ suggestion (P7).
    - `max_retries: 0` means exactly one attempt.
 2. **Precedence.** A per-request option beats the method's `default_request_options`, which beats a
    constructor option, which beats the config default.
+   **Known divergence (Python):** the observed Python method default applies only while the client keeps
+   the default timeout, so a constructor or `copy` timeout beats it. Reproduced under the Stainless-defined
+   editions ([F20](f20-target-contract.md) divergence table; [F22 client-core notes](f22-python-client-core.md)).
 3. **What is retried.**
    - Connection failures and timeouts are retried.
    - Responses with status 408, 409, 429 or ≥ 500 are retried.
@@ -3226,6 +3461,10 @@ read from D79 / M2-Q14).
   header changed. `f12-acceptance-6` now expects no header on that call.
 
 **2026-11-10 (M3 task 240, D86): status `built`.** Acceptance 1 to 6 pass as the conformance scenarios `f12-acceptance-1` to `-6` (`retries`, `idempotency` and `timeouts` rows), in the M2b and M2c proof runs. Nothing the page owns is open.
+
+**Note 2026-11-22** (M5c Go task 458, contracts 7 and 9). A Go client with `client_settings.idempotency.header` gives every request but a `GET` that has no such header `stainless-go-retry-<uuid4>`, set where the request is built, so it is made once per call, kept by every retry, and carried by the OAuth token request too; a header the caller sets is never replaced. The `go` is the runtime's language token (H internal/requestconfig/requestconfig.go:71@8dd4897). No pinned Go SDK shows a client-made key (UNCONFIRMED, as is the prefix); no public name is added. See [Go output observed, part 8](../03-stainless-reference/go-output-observed-v1-8.md).
+
+**Note 2026-12-04** (fix of the `f20-acceptance-2` load flake). This amends the D68 note's "measured from the scripted server's arrival stamps". A gap now runs from the server's answer to the earlier request (stamped in the same step as the answer's first write, or the connection's reset or end) to the later request's arrival stamp, and it passes only inside D68's exact band, `[0.75·base − 25, base + 250]` for `backoff`. The failures seen under load are consistent with the runner's event loop, which hosts every scripted server, being blocked while a request arrived: stalls of 100 to 523 ms were measured beside each driver spawn (`uv_spawn` runs on the loop), and `spawnSync('taskkill')` on the stop paths blocks it too. The server therefore also records the earliest the request's head can have arrived, its loop turn before the stamping one, but only as a detector, never to widen the band. When a gap is over the upper edge and that arrival window reaches back inside the band, the gap is inconclusive: the scenario is run again, up to 2 re-runs, and only an attempt measured inside the exact band passes. When every attempt is still stall-affected, the scenario fails with "inconclusive: an event-loop stall of N ms covered the retry's arrival". Re-runs are counted on the result (`rerunCount`) and printed on its verdict line. So a doubled delay, a missing jitter floor and a delay that never doubles can never pass: without a stall they fail on the first attempt, and under one they are re-run and at worst fail as inconclusive. This is stainlex's own measurement rule, not Stainless behaviour; the backoff formula itself is contract 5.
 
 <!-- source: 02-spec/f13-pagination.md -->
 
@@ -3454,6 +3693,58 @@ in the M2a status above. No behaviour changed.
 
 **2026-11-10 (M3 task 240, D86): status `built`.** Acceptance 1 to 5 pass in TypeScript, the only phase 1 target, as the scenarios `f13-acceptance-1` to `-5` (`pagination` row); Python and Go re-check acceptance 5 in F22 and F23 (phase 2), as for [F17](f17-webhooks.md). Phase 2 and not holding the page: the spec-schema pagination overlay (D86, above), a method a scheme would page but whose response is unwrapped (T43-a), and `continue_on_empty_items` on a scheme with no stop field (OD-76).
 
+**2026-11-10 (M4 task 308, D103): carry-over evidence verdicts.** Sources: recon R4 and R5 (pinned SHAs, retrieved 2026-11-10) and the [M4 design](../07-implementation/phase-2/m4-design-v1.md) §3.4 and §5. A file counts only under the provenance rule (design §3.4, D103 item 2: Stainless banner on a release before the generator switch; a bannerless runtime file only when identical across two independent same-vintage SDKs). "Phase 3" below means owner "phase 3, re-check on new evidence" (D103 item 4); the diagnostic or refusal stays. No status change.
+
+- `continue_on_empty_items` with no stop field: PARTIAL (R5 §8; CF-TS `core/pagination.ts:31-35,134-166`). The docs give no rule for offset or page-number schemes without a stop field, so the refusal is correct and stays. Attributing OA's `NextCursorPage.hasNextPage` override to the flag is UNCONFIRMED. Owner: phase 3.
+
+**2026-11-10 (M5c task 490, evidence triage).** Rule: [provenance appendix](../07-implementation/phase-2-plan-v1.md) (banner before any generator switch; a line in a generated file from a bot codegen commit; identical across independent SDKs). "Phase 3" means owner "phase 3, re-check on new evidence". Pins and citations: [M5 TypeScript pool](../07-implementation/phase-2/m5-typescript-pool-v1.md). 
+- The spec-schema `x-stainless-pagination-property` keys and T43-a (a method a scheme would page whose response is unwrapped): **phase 3.** No spec was paired with a generated SDK, so neither rule can be read from output. The refusals stay.
+
+**2026-11-10 (M5 task 493): page alias names.** The alias is `<Items><PageClass>`, with the item's last word plural and the page class the scheme's name in PascalCase (`CardsCursorIDPage` for `cursor_id_page`; `ModelInfosPage` for `page`), as three SDKs show (Anthropic, Lithic and Cloudflare; R4 listed four, but OpenAI is the exception: its pinned source (cf810ed5) ends the alias in `Page` whatever the class (`audit-logs.ts:38` `AuditLogListResponsesPage = ConversationCursorPage<...>`, `batches.ts:56` `BatchesPage = CursorPage<Batch>`); the cause (a config option or the generator vintage) is UNCONFIRMED, and stainlex follows the three SDKs that agree.) An inline item takes the method's response name and gets an alias too (supersedes the 2026-11-07 line that an inline item gets none). Two schemes for one item now name two aliases, so the per-file scheme claim and its `Name/Collision` for aliases are removed; `Model/GeneratedNameClash` still guards an alias name another declared or inferred type has.
+
+**2026-11-11 (M5c task 495).** A paginated method returns through `getAPIList` only, with `method: '<verb>'` after the params entries for a list that is not a `GET` (OA `cf810ed5` `vector-stores.ts:113-118`); generated code no longer calls `requestAPIList`. A page class takes its response interface as the body (`core/pagination.ts:148`).
+
+**Update 2026-11-13 (M5 task 412, Python).** The Python writer writes `pagination.py` for an SDK with a scheme: a `Sync<Name>` and
+`Async<Name>` page class per scheme, named by the scheme's configured name in PascalCase (`cursor_page` is
+`SyncCursorPage`). Only three kinds have an observed page, so only they are written: `cursor` (A `pagination.py:13-47,108-113@40155da`,
+with a previous cursor when the scheme has one), `cursor_id` (L `pagination.py:14-55@a345491`; a scheme with no previous
+parameter is that page's forward half alone, UNCONFIRMED) and `fake_page` (L `pagination.py:98-120@a345491`). Every other shape is
+refused with `Unsupported/NotYetWritten` at `pagination[<i>]`: `offset`, `page_number` and `cursor_url` schemes (no observed Python
+page), `continue_on_empty_items`, a `description`, a previous cursor sent in the body, a field read from a header or nested, a
+response that is itself the item array, and a field with any other purpose. A body-located forward cursor is written as
+`PageInfo(json=...)`, which the base client takes (UNCONFIRMED: no page shows it). Which of A's optional `has_more` and L's required
+one a field's `required` flag selects is UNCONFIRMED. Only A has a bannered `pagination.py` of the three SDKs the task named
+(O and I have none); L, the lithic pin, supplies `cursor_id` and `fake_page` and is the controller's to confirm.
+
+**Update 2026-11-14 (M5 task 434, Python).** Paginated methods are written, and `page_number` joins the written kinds.
+- **Methods.** A paginated method returns `Sync<Page>[Item]` through `self._get_api_list(path, page=..., [body=...,]
+  options=..., model=Item)`, adding `method="post"` for a POST. Its async twin is a plain `def` with no `await`, which returns
+  `AsyncPaginator[Item, Async<Page>[Item]]` (A `resources/models.py:89-152,220-283@40155da`; H
+  `resources/workspaces/peers/peers.py:154-173,524,537,570-576@9be4f05`, with `model=` and `method="post"` at `:171-172`).
+  openai-python 2.54.0 shows the same shape but is Castiron, a lead only (ON-66).
+  - A method whose scheme is refused is still written. The scheme's own `pagination[<i>]` refusal blocks the SDK, so there is
+    no second refusal at the method.
+  - Refused: a paginated stream, a body or response that is not JSON, a verb other than GET or POST, and an item that is not a
+    declared model.
+- **`page_number`** is written from honcho-python-core (H, `pagination.py:13-37@9be4f05`, banner on line 1, a four-line
+  pre-stlc `.stats.yml`), whose config scheme `page` is paired with it at `plastic-labs/honcho-stainless-config@d0fe5dad`
+  (`openapi.stainless.yml:136-165`). The next page is the current page field (or 1 when that field is missing) plus one.
+  Paging stops once the total page count field is reached. A scheme without either field has no observed page and is
+  refused, since H never reads the page from the request.
+  - The fixture's `numbered_page` has no current page field, so it stays refused.
+  - The page's fields now follow config order around the items field, as H puts `total` before `items`. This is observed in
+    H alone, since A's and L's configs are not pinned.
+- **Still refused, with no pinned Python page** (re-owned on F22 for gate 425's `notWritten` list):
+  - `cursor_url`;
+  - `offset`;
+  - a top-level-array response;
+  - `continue_on_empty_items`;
+  - a `page_number` scheme with no current page or total page count field.
+
+  The Stainless-bannered `pagination.py` files of A, L and H show none of these. openai-python 2.54.0's (a lead only, ON-66)
+  shows none either. F13 acceptance 5 holds for Python: `pagination-single`'s `list_cards` walks 25 items in 3
+  requests, and that check is pytest, not the conformance runner.
+
 <!-- source: 02-spec/f14-streaming-and-websockets-status.md -->
 
 ## Streaming (SSE / JSONL) and WebSockets status notes
@@ -3677,6 +3968,11 @@ Acceptance 1 to 5 each have a passing scenario; acceptance 2 was met after the M
 
 **Status note, 2026-11-10 (M3 task 240, round 3): `stream_event_model` settled, index status `built`.** The parity event type (`Stream<Message>` where the reference has `Stream<RawMessageStreamEvent>`) is a config input: the derived parity config sets no `stream_event_model`, so the documented default (the response schema) applies, and the reference's `RawMessageStreamEvent` is no component of the spec (task 223b; parity row `messages-create-overloads`). Owner: the real Stainless config (phase 2, `stainlex adopt`). No M3 task builds more here. Supersedes "Still open for M3" in the previous note. The three owed items are now all phase 2 (OM-1, OM-6); the page is `built` under ruling M74.
 
+**Status note, 2026-11-28 (M5 task 456): Go streaming.** Go writes SSE and JSON Lines streams on v2, with the
+`on_event` handlers written into its stream runtime to contracts 2 to 6. v1 is refused, owned by phase 3: task 440
+found no v1 stream. The 14 streaming scenarios carry a `notWritten` exception for Go with `buildVariant: v1`.
+`f14-acceptance-2` and `f14-acceptance-4` diverge for Go. Details are in the [Go status notes](f23-go-status.md).
+
 <!-- source: 02-spec/f14-streaming-and-websockets.md -->
 
 ## F14 — Streaming (SSE / JSONL) and WebSockets
@@ -3718,6 +4014,12 @@ rule) decides what each SSE event means.
    - multi-line `data` joined with `\n`;
    - comment lines ignored;
    - a blank line dispatches the event.
+
+   *Note, 2026-12-05 (M7 task 636).* Unlike WHATWG, the TypeScript decoder (`_iterSSEMessages`) also
+   dispatches an event with a non-empty `event:` line and no `data:` line, with empty data, as the
+   reference SDK's does ([observed, AN-M7 8](../03-stainless-reference/typescript-output-observed-2.md)).
+   `Stream` still gives such an event to no handler, so an `event: ping` keep-alive never reaches
+   `JSON.parse`. A field value holding U+2028 is read whole.
 2. **Handler evaluation.** `streaming.on_event` handlers are evaluated in declared order, and the
    **first match wins**.
    - `event_type` matches the event name. It may be a string or a list. `null` matches only events with
@@ -3837,6 +4139,17 @@ rule) decides what each SSE event means.
 - the WebSocket kinds `webSocketEventShape`, `webSocketTypeNameClash` and `webSocketPathParameter`: F14 (phase 2, OM-1);
 - the WebSocket upgrade 401 replay under OAuth2: F14 (phase 2, OM-6);
 - `stream_event_model` is built (the key resolves a model of the method's own resource). The parity row `messages-create-overloads`, `Stream<Message>` against `Stream<RawMessageStreamEvent>`, is a config input, not a stainlex gap: the derived parity config gives no `stream_event_model` and `RawMessageStreamEvent` has no spec component (task 223b; [parity report](../07-implementation/phase-1/m3-parity-report-v1.md)). Owner: the real Stainless config (phase 2, `stainlex adopt`).
+
+**2026-11-10 (M4 task 308, D103): carry-over evidence verdicts.** Sources: recon R4 and R5 (pinned SHAs, retrieved 2026-11-10) and the [M4 design](../07-implementation/phase-2/m4-design-v1.md) §3.4 and §5. A file counts only under the provenance rule (design §3.4, D103 item 2: Stainless banner on a release before the generator switch; a bannerless runtime file only when identical across two independent same-vintage SDKs). "Phase 3" below means owner "phase 3, re-check on new evidence" (D103 item 4); the diagnostic or refusal stays. No status change.
+
+- `webSocketPathParameter`: **re-owned on provenance.** The only generated example (R5 §3) is OA-TS `src/resources/live/**`, whose banner reads Castiron, not Stainless; the docs say only that the path supports path parameters. Owner: phase 3.
+- WebSocket upgrade 401 replay under OAuth2: NO SOURCE (R5 §4); F11 already calls its HTTP 401 replay a stainlex decision. No upgrade replay is shipped. Owner: phase 3.
+- The four `streamingMethodShape` refusals: NO SOURCE (R5 §5). Dual-mode by a boolean `stream` (AN `messages.ts:58-70,102`) and the stand-alone JSONL method (AN `batches.ts:148-168`) are evidenced and already covered. The refusals stay. Owner: phase 3.
+
+**2026-11-14 (M5 task 407, fix round 1): an empty `event_type` list is refused.** The config schema now requires
+an `event_type` list to name at least one type (`Config/SchemaViolation`). An empty list would match nothing, and
+both the TypeScript and the Python renderers would write a condition with no terms. The Stainless docs state no
+rule for it, so the refusal is stainlex's reading (UNCONFIRMED).
 
 <!-- source: 02-spec/f15-file-uploads.md -->
 
@@ -4010,6 +4323,14 @@ behaves the same way (`AN-M2b 8`).
   global `FormData` before it builds a form (`AN-M2b 1`). The stainlex runtime does not, so a custom
   `fetch` that cannot (node-fetch v2, for example) sends a form it cannot encode. This is out of scope
   for M2b; whether Stainless needs the check is UNCONFIRMED.
+- **Note, 2026-12-05 (M7 task 636).** Following the reference
+  ([observed, AN-M7 3 to 5](../03-stainless-reference/typescript-output-observed-2.md)):
+  `createForm(body, fetch)` and `multipartFormRequestOptions(opts, fetch)` take the client or a `fetch`
+  (still unread, so the bullet above stands); `toFile` checks `File` first, with the reference message,
+  reads a string as contents, and names an unreadable value's type, constructor and properties. An
+  iterator or async iterable body given straight to `buildRequest` is streamed with
+  `ReadableStreamFrom`; the request path still buffers an async iterable first, as contract 5's
+  amendment says.
 
 **Writer status** (2026-11-07, M2b task 69). The TypeScript writer now writes F15's bodies and responses.
 These are the task 69 pins (AN-M2b rows 1 and 9; MB-3):
@@ -4047,6 +4368,12 @@ UNCONFIRMED). The upload walk now also walks the keywords written beside a `$ref
 - **Streaming and binary responses (MB-2).** A `text/event-stream` response with no `streaming` block
   is still a binary response, written as `APIPromise<Response>`. One with a block is a streaming
   method; task 71 refuses it as `streamingMethod`, and `nonJsonResponse` refuses it too, until task 73.
+  *2026-12-06 (H5):* TypeScript no longer writes such a response as binary when its event is a declared model or a
+  plain `string`. It writes an always-streaming method, `APIPromise<Stream<E>>` with `stream: true` and an optional
+  query argument without `| null`, as hypeman-ts does for `instances.logs` and `builds.events`, which have no block
+  (`src/resources/instances/instances.ts:128-139,790`, `src/resources/builds.ts:50-61@22f83f9d`;
+  [observed H-M7 5](../03-stainless-reference/typescript-output-observed-2.md)). A plain `string` event is declared
+  under the inferred response name (`InstanceLogsResponse = string`). Python still writes MB-2's binary response.
 
 **2026-11-07 (M2b task 70): conformance status.** The `uploads` row has thirteen scenarios over two
 fixtures: `uploads`, with `multipart_settings` unset, and `uploads-repeat`, with `array_format: repeat`.
@@ -4119,6 +4446,30 @@ which cover acceptance 1 to 5. Still owed:
 [F12](f12-retries-timeouts-idempotency.md), [F19](f19-serialisation-and-presence.md)
 **Applies:** [P2, P4, P7](../01-principles/principles.md) · **Catalogue:** [all features](index.md)
 
+**2026-11-10 (M4 task 308, D103): carry-over evidence verdicts.** Sources: recon R4 and R5 (pinned SHAs, retrieved 2026-11-10) and the [M4 design](../07-implementation/phase-2/m4-design-v1.md) §3.4 and §5. A file counts only under the provenance rule (design §3.4, D103 item 2: Stainless banner on a release before the generator switch; a bannerless runtime file only when identical across two independent same-vintage SDKs). "Phase 3" below means owner "phase 3, re-check on new evidence" (D103 item 4); the diagnostic or refusal stays. No status change.
+
+- NDJSON request bodies: EVIDENCE FOUND for TS and Python, PARTIAL for Go (R5 §1; CF-TS `vectorize/indexes/indexes.ts:210-223`, CF-PY `indexes.py:416-470`, CF-GO `vectorize/index.go:209-226`). TS sends the raw body with `Content-Type: application/x-ndjson`; Python sends raw bytes and sets no content type (a stainlex choice there is UNCONFIRMED); Go sends multipart, which is UNCONFIRMED as intended. Owner: M5c (TS), M5a (Python), Go phase 3.
+- Multipart `encoding.<part>.contentType`: EVIDENCE FOUND (R5 §2c; CF-PY `scripts.py:268,629` with `multipart_syntax="json"`, CF-GO `internal/apiform/encoder.go:32-35,178-230`). Python and Go send an `application/json` part as one JSON part; TS has no JSON option at that SHA and keeps the bracketed form. Owner: M5a (Python), M5b (Go).
+- `paginatedMultipartBody`: PARTIAL (R5 §2a; OA-TS `client.ts:2034-2045`, AN-TS `client.ts:771-781`). The published runtime `getAPIList` takes a promise of options; no endpoint shows the case. Owner: M5c (runtime change; whether Stainless emits such a method stays UNCONFIRMED).
+- A file inside a declared model: NO SOURCE (R5 §2b). The refusal stays. Owner: phase 3.
+
+**2026-11-11 (M5c task 497): NDJSON request bodies written for TypeScript; the multipart-page runtime.**
+- `application/x-ndjson` request bodies are written by the TypeScript target. The SDK model gives such a method one required positional `body` file parameter (the `binary` shape), the writer sends it untouched with the operation's media type as `Content-Type` (caller headers merge after it), and the other fields stay in the path and the query. Source: CF-TS `vectorize/indexes/indexes.ts:210-223` at `0eb9ef0e` (pinned SHA 0eb9ef0ea40c1fe38e4b19be92f41bd7466bc1d6), read through R5 §1 (the source file itself is not in this checkout; stainlex's tests pin the shape, not the file). Only a required NDJSON body is written: the four Cloudflare ones are required, and no source shows an optional one, so an optional NDJSON body keeps the `nonJsonRequestBody` refusal, with the reason in its message (fix round 1, ruling I1). The runtime already sends a `Blob`, buffer or one-shot stream verbatim and re-sends it on retry, as for `binary`; a native `ReadableStream` body is not re-sendable on retry (known, shared with binary, `bufferBinaryBody` in `client-base.ts`).
+- The brief's "5 NDJSON methods" is 4 NDJSON (`application/x-ndjson`: vectorize insert and upsert, v1 and v2) plus 1 JSON Lines (`application/jsonl`: `pay-per-use.submitUsageReport`). Four build; the JSONL one stays refused.
+- `application/jsonl` and `application/x-jsonl` request bodies keep the `nonJsonRequestBody` refusal (owner F15, M3): no source shows how Stainless sends them. The SDK model separates them as `RequestEncoding.jsonl`.
+- Python (raw bytes, 413 on a content type) and Go (refused, §5) are not changed.
+- `paginatedMultipartBody`: the runtime `getAPIList` already takes `PromiseOrValue<RequestOptions>` (OA-TS `client.ts:2034-2045`, AN-TS `client.ts:771-781`); task 497 pins it with a runtime test (`tests/pagination.test.ts`). The writer still refuses `paginatedMultipartBody`, because whether Stainless emits such a method stays UNCONFIRMED.
+
+**2026-11-11 (M5c task 495).** A paginated list is requested through `getAPIList` with a `method` entry, not `requestAPIList` (OA `cf810ed5` `vector-stores.ts:113-118`), still with plain options: the `paginatedMultipartBody` refusal above holds, because `multipartFormRequestOptions` still cannot wrap them.
+
+**2026-11-14 (M5a task 413): the Python target writes uploads and request bodies.** Sources: `P` is openai-python 2.53.0 at `5e36cd3`, the newer vintage the Python runtime follows; `A` is the Anthropic SDK at `40155da`.
+- **Multipart:** the body is copied along the file paths (`deepcopy_with_paths`), `extract_files` takes the files out, and the copy goes through the params transform with `files=`; `Content-Type: multipart/form-data` is set ahead of the caller's headers (`P resources/files.py:127-136`, `A resources/beta/files.py:324-338`). A list of files is the path `[name, "<array>"]` (`A resources/beta/skills/skills.py:132`); a union of file and list gives both paths in annotation order (`P resources/images.py:563,565`). A file is `FileTypes`, a list `SequenceNotStr[FileTypes]`.
+- **Divergence from P:** P sets the header only `if files:` when every file field is optional (`P resources/skills/skills.py:105-112`). Stainlex sets it always, because the conformance scenario `uploads/f15-nested-object` (`divergences: []`) sends no file and expects a multipart request. Whether Stainless guards for another reason is UNCONFIRMED.
+- **Raw bodies:** binary and NDJSON are a positional `body: FileContent` sent as `content=read_file_content(body)`; binary sets the spec media type as `Content-Type`, NDJSON sets none (CF-PY, see the carry-over verdicts above). **Divergence from CF-PY** `vectorize/indexes/indexes.py` `insert` at `f9186cff`, which takes `body: FileTypes` and sends `body=maybe_transform(...)`: that form would JSON-dump a path or tuple file, so stainlex sends the raw bytes as `content=`. A text body is `body: str` sent as `content=body.encode()`; it and the binary `Content-Type` are UNCONFIRMED (no pinned SDK shows them).
+- **Responses:** binary is the concrete response class (`BinaryAPIResponse`, async `AsyncBinaryAPIResponse`) with `Accept` set to the spec media type, and the four wrappers use the custom forms (`A resources/beta/files.py:215,232,646-715`, `P resources/audio/speech.py:106`); text is `cast_to=str` with `Accept` (UNCONFIRMED, the runtime reads `str` at `_response.py:54`).
+- **`multipart_settings.array_format`:** no pinned Python SDK sets it (`P _base_client.py:633` fixes `brackets`). A value other than `brackets` is passed to `extract_files(array_format=)` (`P _utils/_utils.py:41-47`, sourced) and, for the text fields, written as a `_serialize_multipartform` override in the generated `_client.py` of such an SDK only (UNCONFIRMED); the runtime keeps its observed shape.
+- **Still refused:** form-urlencoded and JSON Lines bodies, an optional NDJSON body, a multipart body with no file or a file inside an object, a multipart field named `body`, and an upload beside a stream. A multipart part sent as JSON (`encoding.<part>.contentType`, `IMethodModel.jsonEncodedParts`) is refused for now; CF-PY `workers/scripts/scripts.py` `update` at `f9186cff` shows it (`multipart_syntax="json"`).
+
 <!-- source: 02-spec/f16-errors.md -->
 
 ## F16 — Error hierarchy
@@ -4185,6 +4536,10 @@ config key: Stainless had no knobs for the hierarchy.
        `wire.models.retrieve.request-id` stays `needsRealConfig`.
      - Only `requestID` is added. AN's fifth constructor argument, `type`, is Anthropic's own and is
        not written. Every class name and message is unchanged (P2).
+   - **Note, 2026-12-05 (M7 task 638, parity round 3, Python).** Python's status error has no request
+     ID, as O, lithic, I, L and H. A and P read different headers, so whether theirs is customer code is
+     UNCONFIRMED ([F22 surface notes](f22-python-surface-2.md)). The [F20](f20-target-contract.md) Python
+     divergence of `f16-acceptance-2` compares none.
 3. **Message.**
    - The message is the body's `message` field (stringified if it is not a string). If there is no such
      field, the whole body is serialised. If there is no body, the fallback message is used.
@@ -4294,6 +4649,12 @@ config key: Stainless had no knobs for the hierarchy.
 **Applies:** [P2, P7](../01-principles/principles.md) · **Catalogue:** [all features](index.md)
 
 **2026-11-10 (M3 task 240, D86): status `built`.** Acceptance 1 to 4 pass as the conformance scenarios `f16-acceptance-1` to `-4` (`errors` row), in the M2b and M2c proof runs. Nothing the page owns is open.
+
+**2026-11-15 (M5 task 426, fix round 1).** Acceptance 4's scenario now aborts after 1000 ms instead of 100 ms, against
+the same route that never answers (`hang`). The scenario means "the client aborts while the request is in flight";
+on a loaded machine the Python client's first request took up to 106 ms to reach the server, so the 100 ms abort
+sometimes fired before the request existed ("expected 1 requests, recorded 0"). The window is the scenario's, so
+every target reads the same change; the expectation (one request, the abort error, no retry) is unchanged.
 
 <!-- source: 02-spec/f17-webhooks.md -->
 
@@ -4693,6 +5054,11 @@ credentials redacted.
 - **Deviation.** Unlike the reference SDK, no `response parsed` line with the body is written. A body
   can carry a credential, such as an OAuth2 `access_token`. `APIResponseProps` still has
   `requestLogID`, `retryOfRequestLogID` and `startTime`.
+  *Superseded in part, 2026-12-05 (M7 task 636):* a `[<id>] response parsed` debug line is now written,
+  as the reference's is and as hypeman-ts `22f83f9d` `tests/index.test.ts` requires, but with only the
+  status and duration: still no body, and no URL. A bad log level is now warned about in the reference
+  wording, `<source> was set to "<value>", expected one of [...]`
+  ([observed, AN-M7 7](../03-stainless-reference/typescript-output-observed-2.md)).
 - **`client_settings.response_headers`** stays `Config/NotYetHonoured` (M2-Q42).
 - **Acceptance 4** is `f18-acceptance-4` on `basic`. `f18-log-query-api-key` (`auth`) and
   `f18-log-oauth-token-request` (`auth-oauth`) cover the query key and the token request. A basic pair
@@ -4737,6 +5103,8 @@ credentials redacted.
 - A space in a redacted name also matches `+` in message text, as the URL redaction already decodes it.
 
 **2026-11-10 (M3 task 240, D86): status `built`.** Acceptance 1 to 5 pass as the conformance scenarios `f18-acceptance-1` to `-5-b` (`escapeHatches` row); the deeper log redaction is task 236 (OM-3). `.asResponse()` and `_thenUnwrap` are phase 2 (OD-76) and do not hold the page.
+
+**Status note, 2026-11-12 (M5c task 496): `.asResponse()` and `_thenUnwrap` are built.** They are no longer phase 2. The TypeScript runtime's `APIPromise` (`runtime/src/core/api-promise.ts`) has had both since task 495 wrote the file fresh from the pinned evidence (`typescript-output-observed.md` row 7: `core/api-promise.ts:38-42` for `_thenUnwrap`, `:55-57` for `asResponse`, `:71-74` for `withResponse`). `asResponse()` resolves the request's own `Response` without reading its body, and settles to the request's failure without parsing. `_thenUnwrap(transform)` is a new `APIPromise` over the same response promise whose parse step maps the parsed body and attaches the request ID, so `asResponse()` stays unread and `withResponse()` gives the mapped body. Task 496 adds the runtime unit tests for these (same `Response` object, status and headers, no parse, failure passthrough, a throwing transform, one parse per unwrapped promise). The writer output is unchanged, so no parity row or determinism hash moves.
 
 <!-- source: 02-spec/f19-serialisation-and-presence.md -->
 
@@ -4961,7 +5329,7 @@ A declared model and a normalizer-V2 shared type are typed for both sides of the
 - **Honoured (supersedes ruling R22).** Every `array_format` (`comma`, `repeat`, `indices`, `brackets`) and `nested_format` (`brackets`, `dots`) is honoured; none raises `Config/NotYetHonoured`. The SDK model carries them as `querySettings` (`IQuerySettingsModel`, defaults `comma` and `brackets`, CR:114-115).
 - **The style check reads the format.** `comma` agrees with `style: form, explode: false`, `repeat` with `form, explode: true`, nested `brackets` with `deepObject, explode: true`. `indices`, array `brackets` and `dots` have no OpenAPI style, so any written `style` or `explode` on such a value raises `Parameter/StyleNotHonoured`, naming what is sent.
 - **Bracket-named parameters.** A query parameter named `ids[]` is the SDK field `ids` under every format. Under the `brackets` array format its wire name loses the `[]` too, because the runtime adds it back (`Parameter/NameHasBrackets`, Note), and an array query parameter without `[]` beside one with it is `Parameter/MissingBrackets` (Error). Under any other format the wire name stays `ids[]` (`Parameter/BracketsFormatNotSet`, Warning). When Stainless raises each code is UNCONFIRMED (S9 names the codes only, D38).
-- **The runtime encoder** (`internal/utils/query.ts`, M2-Q38: the runtime's own, no vendored `qs`; that departure from O7's `internal/qs/` is UNCONFIRMED surface) takes `{ arrayFormat, nestedFormat }`. Each pair is `encodeURIComponent(key)=encodeURIComponent(value)` joined by `&` in key order, as Anthropic's is, so a space is now `%20` where the M1 runtime's `URLSearchParams` wrote `+`, and `!'()~` are no longer escaped. `repeat` pairs are never collapsed (Review Focus 3). An object inside an array is encoded only under `indices` (`items[0][name]=x`); every other format throws the client's error. The format reaches the runtime through the query template's own slot set, `QueryFormatSlot` (`queryArrayFormat`, `queryNestedFormat`; ruling 21-a), filled from `querySettings`; a default config fills exactly the stand-ins, so its generated `client.ts` changes only in the `stringifyQuery` call and its import. Stainlex's own choices, UNCONFIRMED (D38):
+- **The runtime encoder** (`internal/utils/query.ts`, M2-Q38: the runtime's own, no vendored `qs`, superseded in part on 2026-12-05 below; that departure from O7's `internal/qs/` is UNCONFIRMED surface) takes `{ arrayFormat, nestedFormat }`. Each pair is `encodeURIComponent(key)=encodeURIComponent(value)` joined by `&` in key order, as Anthropic's is, so a space is now `%20` where the M1 runtime's `URLSearchParams` wrote `+`, and `!'()~` are no longer escaped. `repeat` pairs are never collapsed (Review Focus 3). An object inside an array is encoded only under `indices` (`items[0][name]=x`); every other format throws the client's error. The format reaches the runtime through the query template's own slot set, `QueryFormatSlot` (`queryArrayFormat`, `queryNestedFormat`; ruling 21-a), filled from `querySettings`; a default config fills exactly the stand-ins, so its generated `client.ts` changes only in the `stringifyQuery` call and its import. Stainlex's own choices, UNCONFIRMED (D38):
   - a `null` array item is empty under `comma` and `key=` under the other formats;
   - an `undefined` array item is an empty slot under `comma` and dropped under the other formats;
   - an empty array is `key=` under `comma` (the M1 behaviour) and sends nothing otherwise, which differs from `qs`, which sends nothing under every format;
@@ -4999,6 +5367,180 @@ all pass against the TypeScript target:
   parameter, M2). Which of these Stainless supports is UNCONFIRMED (D38).
 
 **2026-11-10 (M3 task 240, D86): status `built`.** Acceptance 1 to 5 pass as the conformance scenarios `f19-acceptance-1-a` to `-5` (`serialisation` row); the strict half of acceptance 5 applies to a language that validates, which TypeScript does not (M2-Q18). Phase 2 and not holding the page: cookie parameters, ruling R34's bodies (`jsonBodyWithoutFields`), `pathParameterType`, `contentSerialisedParameter`, `headerParameterType` (OD-62) and the `+json` request body media type (OD-76).
+
+**2026-11-10 (M4 task 308, D103): carry-over evidence verdicts.** Sources: recon R4 and R5 (pinned SHAs, retrieved 2026-11-10) and the [M4 design](../07-implementation/phase-2/m4-design-v1.md) §3.4 and §5. A file counts only under the provenance rule (design §3.4, D103 item 2: Stainless banner on a release before the generator switch; a bannerless runtime file only when identical across two independent same-vintage SDKs). "Phase 3" below means owner "phase 3, re-check on new evidence" (D103 item 4); the diagnostic or refusal stays. No status change.
+
+- Default query `style` and `explode`: PARTIAL (R5 §9). The docs say comma and brackets. Python's base default is repeat and brackets in all four SDKs read (CF-PY `_qs.py:26-27`), which contradicts the docs (UNCONFIRMED); Go v1's enum zero value is comma (LI-GO and OA-GO `internal/apiquery/query.go`); TS writes the configured setting. No SDK reads per-parameter `style`/`explode`. Owner: settled by W3 per language; M5a (Python) and M5b (Go) rows.
+
+**2026-11-10 (M5c task 490, evidence triage).** Rule: [provenance appendix](../07-implementation/phase-2-plan-v1.md) (banner before any generator switch; a line in a generated file from a bot codegen commit; identical across independent SDKs). "Phase 3" means owner "phase 3, re-check on new evidence". Pins and citations: [M5 TypeScript pool](../07-implementation/phase-2/m5-typescript-pool-v1.md). 
+- Path, header and cookie parameters still refused (`pathParameterType`, `contentSerialisedParameter`, `headerParameterType`, cookie parameters) and the `+json` request media type: **phase 3.** No spec was paired with a generated SDK (live spec URLs return 404), and no bannered SDK read has a cookie parameter or a `+json` body. The refusals stay.
+
+**2026-12-05 (M7 parity round 2, TypeScript; supersedes M2-Q38 in part): the vendored qs for non-primitive query parameters.**
+TypeScript now vendors qs as `internal/qs` for an SDK with a non-primitive query parameter (an object, a map, a declared object model, an array of those, or a union with such a variant), and encodes that SDK's query strings through it as hypeman-ts `22f83f9d` does (`internal/utils/query.ts`: `qs.stringify(query, { arrayFormat })`). Every other SDK keeps the runtime's own encoder and carries no qs, byte for byte as before. The trigger is UNCONFIRMED (D38), an inference from three pins: hypeman has `deepObject` query parameters and ships qs; anthropic-sdk-typescript 0.85.0 and believe-typescript `e335bef3` have only primitive query parameters and ship none (believe's `src/internal/utils/query.ts` calls itself a re-implementation of `qs.stringify` for primitive types).
+- **What ships.** `src/internal/qs/` (`formats.ts`, `index.ts`, `stringify.ts`, `types.ts`, `utils.ts`, and neoqs's
+  BSD-3 `LICENSE.md` and its `README.md`, byte for byte as hypeman ships them, with no generated-file header), the qs
+  encoder `runtime/src/internal/utils/query-qs.ts` written at `src/internal/utils/query.ts`, and its own test template
+  `runtime/tests/stringifyQuery-qs.test.ts` written at `tests/stringifyQuery.test.ts`. The rule is
+  `isQueryStringLibraryShipped`; a `content`-serialised (JSON string) query parameter does not count.
+- **The encoder keeps the template's shape.** It keeps `QueryFormat`, `queryFormat` and its two `QueryFormatSlot`
+  slots, and `stringifyQuery(query, format = queryFormat)`, so the client base and a form-encoded body call it
+  unchanged. The array format goes to qs as it is; `nested_format: dots` is qs's `allowDots` (UNCONFIRMED: no pinned
+  qs SDK sets it). The bytes differ from the runtime encoder's in qs's own ways: `!'()*` are percent-encoded, and an
+  object inside an array is not refused. Four conformance fixtures now encode through qs, because each has the inline
+  object query parameter `filter`: `serialisation`, `serialisation-plain`, `serialisation-plain-repeat-dots` and
+  `serialisation-repeat-dots`; the two `-repeat-dots` ones exercise the UNCONFIRMED `allowDots` mapping, and their
+  scenarios pass.
+- **The port, and why it may be one.** The qs files are neoqs (BSD-3), not Stainless runtime code, so G20's
+  never-copied rule does not apply to them, as for Go's vendored `encoding/json`
+  ([F23, 2026-11-14](f23-go.md), `m5-go-plan-v1.md` task 447). `formats.ts`, `index.ts`, `types.ts`, the licence and
+  the README are hypeman's; `formats.ts` gains one return type and `types.ts` writes `PropertyKey[]` for
+  `Array<PropertyKey>`. `stringify.ts` and `utils.ts` are a typed port that keeps every exported name and signature the
+  pin's `tests/qs/` import (`stringify`, `encode`, `StringifyOptions`, `combine`, `merge`, `is_buffer`,
+  `assign_single_source`), passes those 116 tests on the pin's own toolchain (TypeScript 5.8.3), and meets the
+  runtime's correctness lint (conventions §0) with no `@ts-ignore`. Stainless's edit, importing `isArray` from
+  `../utils/values`, is replaced by qs's own `isArray` in `utils.ts`, so `internal/qs` reads nothing from the shared
+  runtime and no file every SDK ships changes. `encode`'s optional parameters let it be passed as the
+  `DefaultEncoder` it is, where the pin used `@ts-expect-error`. Corners that differ only on invalid input:
+  `assign_single_source` returns a non-object target as it came, and a cycle check or `merge` key is read without
+  throwing for a symbol or a primitive. The pin's `tests/qs/*` are not written into the SDK (they need `iconv-lite`).
+
+<!-- source: 02-spec/f20-target-contract-notes.md -->
+
+## Target contract: dated update notes
+
+Dated notes moved out of [Target contract and conformance suite](f20-target-contract.md) to keep that page under the
+400-line budget. Front matter and `stainless_keys` stay on the main page. The sections below are verbatim.
+
+### Update, 2026-11-11: behaviours a writer does not write yet (M4 task 325, ON-25)
+
+A writer may also raise `Unsupported/BehaviourNotWritten` (**Warning**) for a behaviour it leaves out. Two cases exist:
+- an artefact its language profile does not provide, which core skips and reports;
+- a client behaviour a preview writer always omits, which the writer lists among its inspection warnings.
+
+Each one names the target, the behaviour and the feature and milestone that write it. The target is still written. A
+preview writer moves to shipped only with none of these on its acceptance fixtures.
+
+
+### Update, 2026-11-13: per-target exceptions, five outcomes and divergence selection (M5 task 401)
+
+Stainlex-only conformance growth from the [M5 design](../07-implementation/phase-2/m5-design-v1.md) §3.0.4 item 3
+and decision 6. The Python and Go drivers need it.
+- **`targetExceptions`.** A scenario may list `{target, kind, owner, reason}` entries beside `divergences`, with an
+  optional `buildVariant` and `runVariant`, each holding for every variant when absent. A `notWritten` entry may not
+  name a `runVariant`: the build is shared by every run variant, so a refused build fails them all. Go's v1-only
+  refusals use `buildVariant` ([Go plan](../07-implementation/phase-2/m5-go-plan-v1.md), correction 4). `kind` is `notApplicable` or `notWritten`.
+  - A `notApplicable` scenario is not run. Its fixture is not built for that target when every selected scenario on
+    it is `notApplicable`.
+  - A `notWritten` scenario's fixture is built. A build the writer refuses with `Unsupported/NotYetWritten` reports
+    `notWritten`.
+  - If the build succeeds and the scenario passes, the scenario fails with `Conformance/ExceptionNowPasses`
+    ([F4](f04-diagnostics.md)), so a stale exception cannot linger.
+- **Five outcomes.** Each result carries `outcome`: `pass`, `fail`, `divergence`, `notApplicable` or `notWritten`.
+  This replaces `isPassed`.
+  - The gate is zero `fail`.
+  - A contract row whose every scenario is excepted is listed in the report's `exceptedRows`, not in
+    `uncoveredRows`, and does not fail the run.
+- **Divergence selection.** A divergence applies when its `target` is the run's target and its `editions` list the
+  edition the fixture writes at `targets.<target>.edition`.
+  - The edition registry has no per-target default. So when the fixture writes no edition for the target (none of
+    the 20 does), the divergence applies only if `editions` lists every registered edition of that target.
+  - An applied divergence's `routes` and `timeoutMs` (optional) replace the scenario's routes and the 60 000 ms
+    limit, and its `expect` is compared.
+  - A pass under a divergence reports `divergence`. This replaces the M2a refusal of any divergence naming the run's
+    target.
+- **Isolation audit.** At load time, for a fixture with a `notWritten` entry for a target and build variant, every
+  scenario on that fixture must carry an entry (of either kind) that holds there. Otherwise loading fails with
+  `scenarioInvalid`, naming the fixture, the target and the first scenario without one.
+
+**Note, 2026-11-13 (M5 task 401 fix round, ruling ON-53).** The divergence-selection bullet above is corrected on
+two points.
+- **Which edition is used.** The update above says the edition registry has no per-target default. That is wrong.
+  [F3](f03-editions.md) resolves a target with no edition to that target's oldest registered edition. So a
+  divergence is selected when its `editions` list the edition the fixture builds under for the run's target:
+  - the fixture's `targets.<target>.edition`, when it writes one;
+  - otherwise the target's oldest registered edition.
+
+  The "every registered edition" rule is withdrawn. The top-level `edition:` still never cascades. A target with no
+  registered edition and none written selects no divergence.
+- **Entries that can never be selected are refused at load (P1).** The loader refuses three cases with
+  `scenarioInvalid`:
+  - two divergences for one target that share an edition;
+  - two target exceptions for one target that hold for one build variant (the same variant, or either one with
+    none);
+  - a divergence for a target that a variant-less `notApplicable` exception never runs.
+
+  A `notWritten` exception, or one for a single build variant, may sit beside a divergence, because the divergence
+  applies once the fixture builds.
+
+### Update, 2026-11-13: driver port v2, the fixture overlay and the variants (M5 task 402)
+
+Stainlex-only conformance growth from the [M5 design](../07-implementation/phase-2/m5-design-v1.md) §3.0.4 items 1
+and 2.
+- **The driver port** (`IConformanceDriver`, writer-kit) has four changes:
+  - `prepareCommands` replaces the one optional compile command. It is a list, run in order once per fixture build;
+    the first that fails ends the build.
+  - `runVariants`: each scenario is replayed once per run variant, each on a fresh scripted-server session.
+  - `buildVariants`: each `{name, targetOptions}`, and each fixture is built once per variant.
+  - `runCommand(directory, runVariant)`.
+
+  TypeScript, Go and Python each have one run variant and one build variant, both `default`. Go's `v1`/`v2` and
+  Python's `sync`/`async` come with the tasks that write them. A run command may name a program a prepare command
+  built (`ToolchainKind.builtBinary`, ON-11).
+- **Command environment.** A command (`IToolCommand`) may carry `env`, a list of `{name, value}`. The check runner,
+  the README check, the prepare commands and the driver run each set it over the environment they give the child,
+  and under their own per-run variables (a scenario's `client.env` wins).
+- **The fixture overlay.** Before a build, the fixture is copied to
+  `.fixtures/<target>-<buildVariant>/<fixture>/source/`. The copy's config gains:
+  - `targets.<target>.package_name: acme` when it names none;
+  - the build variant's options at `targets.<target>.options.<key>`.
+
+  Keys are edited in place. A config the overlay does not change keeps its bytes, so the TypeScript SDKs (down to
+  `.stats.yml`) are unchanged. The copy's workspace file names only the target, written to
+  `.fixtures/<target>-<buildVariant>/<fixture>/<sdk>/`, where `<sdk>` is the driver's `sdkDirectoryName` (`sdk`, or
+  Go's `sdk-go`). The fixtures under `fixtures/` are never written, so the determinism manifest is unchanged. An
+  `--isolated` run stages the same way inside its own `run-<suffix>/`.
+  - The `output_path`s in the committed `fixtures/*/.stainless/workspace.json` are not read by the conformance run.
+    Only a plain `stainlex build` in a fixture, and `tools/hash-build-output.mjs`, follow them. Leave them as they
+    are.
+- **Result ids.** When a driver has more than one build or run variant, each result id gains
+  `@<buildVariant>/<runVariant>`. A single-variant driver's ids are unchanged.
+- **Exceptions by build variant.** A `targetExceptions` entry holds for the build variant its fixture is built under.
+  The loader refuses a `buildVariant` the target's driver does not build, or a `runVariant` it does not run
+  (`scenarioInvalid`); reachability and the divergence-runnable rule run over build x run pairs.
+
+**Note, 2026-11-13 (M5 task 402).** This corrects two of the unselectable-entry refusals in the task 401 note above.
+Both now read the build variants each target's driver builds.
+- **Target exceptions.** An exception is refused when, under every build variant it holds for, an earlier exception
+  for the same target already answers. A variant-less exception holds for every variant the driver builds.
+  - So `[go v1, go variant-less]` loads, because the variant-less entry holds for `v2`.
+  - `[typescript default, typescript variant-less]` is refused, and so is `[go v1, go v2, go variant-less]` once Go
+    builds `v1` and `v2`.
+- **Divergences.** A divergence is refused only when a `notApplicable` exception answers for its target under every
+  build variant. A `notApplicable` exception for `v1` alone leaves the divergence applying under `v2`.
+
+### Update, 2026-11-28: one build variant per run (M5 task 463)
+
+- **`stainlex conformance --build-variant <name>`** builds and runs only the named build variant of the target's driver,
+  such as Go's `v2`. Without the flag, every build variant runs, in the driver's order, as before.
+- Result ids keep their `@<buildVariant>/<runVariant>` suffix whenever the driver has more than one build variant, so
+  a selected run's ids match a full run's.
+- A name the driver lacks exits `2` (`conformanceBuildVariantUnknown`), and nothing is built.
+- The Go gates run one surface each: 463 runs `v2` and 464 runs `v1`.
+
+### Update, 2026-12-06: the Go divergence rows (M5b task 462, closed by task 471)
+
+Two rows on the divergence table above are the Go ones task 462 pinned in the shipped scenarios (decision 4 of
+[M5 design](../07-implementation/phase-2/m5-design-v1.md) §6). Both are `divergence`, reproduced, under all four Go
+editions.
+- **`Retry-After` is uncapped.** `retries/f12-acceptance-3` has a `go` divergence whose second 429 carries
+  `retry-after: 61` and whose expected gaps are 1 500 ms and a directed 61 000 ms (band 60 975 to 61 250 ms), with
+  `timeoutMs` 90 000 so the runner's 60 s kill does not fire. K caps the value below one minute, H and O do not
+  ([F23](f23-go-status.md), the 2026-12-06 corrections).
+- **No logger.** `escapeHatches/f18-acceptance-4`, `f18-log-query-api-key` and `f18-log-oauth-token-request` carry a `go`
+  divergence with `absent` log expectations only. The driver drops `log_level` as an option with no Go equivalent.
+- **The Go divergences in all.** Acceptance 1 counts 14 on v2 and 11 on v1 (the v1 count is the v2 one less the three
+  whose scenarios are `notWritten` on v1), each pinned in its scenario file
+  ([F23 status](f23-go-status.md), tasks 463 and 464, which names all 14).
 
 <!-- source: 02-spec/f20-target-contract.md -->
 
@@ -5105,6 +5647,16 @@ keeps the behaviour its users already rely on ([P2](../01-principles/principles.
 | Ruby | 409 is not retried | divergence | not retried |
 | Ruby | First backoff is 0 s (quadratic formula `0.5·n²`) | divergence | reproduced |
 | Go | No default timeout; the caller's `context` deadline governs | divergence | reproduced |
+| Go | `Retry-After` has no upper bound in the reproduced vintage (H and O honour any value, floored at 0; K caps it below one minute, the contract's 60 s) | divergence | reproduced; the Go scenario waits the 61 s it is sent (evidence: [F23](f23-go.md) retry values, `H requestconfig.go:273-326, :363-366@8dd4897`, `O :369-370@f279718`, `K :363@4b86a0d`) |
+| Go | No logger and no log level: the observed Go output has no `logLevel`/`logger` option (observed absence; the debug-log middleware in `option/middleware.go` is not a logger option, and what it prints is UNCONFIRMED) | divergence | reproduced; the F18 logging scenarios expect no log line (evidence: [F18](f18-escape-hatches.md) options table, `<PREFIX>_LOG` UNCONFIRMED for Go; [Go output observed, part 2](../03-stainless-reference/go-output-observed-v1-2.md) `option/middleware.go`) |
+| Python | A method's `default_request_options.timeout` applies only while the client's own timeout is the default, so a constructor or `copy` timeout beats it (contract 2 has the method win) | divergence | reproduced (evidence: `A resources/completions.py:387-388@40155da`; [F22 client-core notes](f22-python-client-core.md)) |
+| Python | The idempotency retry key is `stainless-python-retry-<uuid4>`, not the Node prefix | divergence | reproduced; the idempotency scenario expects the Python prefix (evidence: `O _base_client.py:811@b90fe1f`, `I :807@12b6674`, `L :812@a345491`, `A :839`, `OA :866`) |
+| Python | No `log_level` client option: the level is the logger's, set by `<PREFIX>_LOG`, and a request is logged as `Sending HTTP Request: <method> <url>` | divergence | reproduced; the F18 logging scenarios expect that line and the same absences, the query-key scenario with its key redacted in the URL as `api_key=***` (task 415's ruling: `***` stands, UNCONFIRMED), and the conformance driver sets the logger level for `log_level` (evidence: `O _utils/_logs.py:17-25, _base_client.py:1003@b90fe1f`, `L _base_client.py:1004@a345491`) |
+| Python | A status error's message is `Error code: <status> - <body>` (the body as Python prints it), the body text, or `Error code: <status>`; and it has no request ID (M7 parity round 3) | divergence | reproduced; `f16-acceptance-2` and `f16-message-forms` expect the Python messages, and `f16-acceptance-2` compares no request ID (evidence: `O _base_client.py:413-422@b90fe1f`, I and L the same, `P _base_client.py:428-437`; no request ID in O, lithic, I, L and H, A and P reading different headers, UNCONFIRMED whether theirs is customer code; [F22 conformance gate](f22-python-conformance.md), [F22 surface notes](f22-python-surface-2.md)) |
+| Python | The read timeout is sent as `x-stainless-read-timeout` on every call (the call's own, else the client's 60), and no `x-stainless-timeout` | divergence | reproduced (evidence: `O _base_client.py:452-457@b90fe1f`, `O _constants.py:9`) |
+| Python | A `None` query value or form field is left out, not sent as `key=` or refused | divergence | reproduced (evidence: `O _qs.py:115-127@b90fe1f`, I, L and A the same; `O _base_client.py:531,585-591`) |
+| Python | A form's fields are sent before its files | divergence | reproduced (evidence: `O _base_client.py:518-531@b90fe1f`; httpx 0.28.1 `_multipart.py:244-256`) |
+| Python | `x-stainless-lang` is `python` | divergence | reproduced (evidence: `O _base_client.py:2061@b90fe1f`) |
 | PHP | Timeout is declared but enforced only by the PSR-18 transport | divergence | reproduced, documented |
 | PHP (older output) | Connection errors not retried; `retry-after` HTTP-date sign inverted | **bug** | fixed |
 | C# | Whether a timeout is retried varied by generator vintage | divergence, **UNCONFIRMED** which is canonical | contract (retried) — an exception to rule 2, **pending decision**, because no single Stainless behaviour exists to reproduce |
@@ -5277,6 +5829,23 @@ in [M2b close: pending work](../05-roadmap/pending-work-m2b-close.md).
 - **The Bun stall is closed.** `uploads/f15-acceptance-5` passes on Bun 1.4.4; the 60 s stall of the task 87 proof run did not recur (cause never found).
 - **The matrix gaps belong to the TypeScript target, [F21](f21-typescript-status.md) acceptance 1 (phase 2),** not to the contract: Node 18 (no global `File` or `WebSocket`, 8 scenarios) and Deno (driver module resolution, all 120). Every contract row passes on Node 24, Node 22 and Bun.
 - The "enabled writerless target whose inner typos go unreported" item (owner M3) was built by task 230.
+
+**Dated updates of 2026-11-11 and 2026-11-13** (behaviours a writer does not write yet, ON-25; per-target exceptions, five outcomes and divergence selection; driver port v2, the fixture overlay and the variants), in their own page: [F20 notes](f20-target-contract-notes.md).
+
+**Status note, 2026-12-05 (M5b task 470): acceptance 4 met for Go, with its second half re-owned to F3.**
+- **No Go edition writes a default timeout.** `packages/targets/go/src/services/go-edition.acceptance.spec.ts`
+  (`f20-acceptance-4 (go editions)`) builds `client-core` under `go.2025-10-08`, `go.2026-2-3`, `go.2026-03-10` and
+  `go.2026-04-15`, on both Go surfaces, and the only `option.WithRequestTimeout` written is `cards.export`'s own
+  configured 2000 ms, never in `client.go`, whose `DefaultClientOptions` holds no timeout at all. The client's 60 s contract default is not written.
+  The writer's output does not vary by edition today, so the four-edition loop guards against a future edition-dependent
+  default timeout rather than proving a present difference.
+- **The per-method timeout is unchanged for Go.** `timeouts/f12-acceptance-6` passes on v2 and v1 in the Go conformance
+  gate (`m5-go-conformance.e2e.spec.ts`): the 2000 ms method timeout fires, and `cards.retrieve` survives and sends no
+  `x-stainless-timeout`.
+- **Not claimed:** that only a stainlex-defined Go edition introduces the 60 s default. That needs the stainlex edition
+  that F3 owns (M5 design, decision 5).
+
+**Status note, 2026-12-08 (M7 close, [D114](../06-decisions/decision-log-phase-2-close.md)).** By the user's decision of 2026-12-06 (triage B-1), acceptance 4's second half, that only the stainlex-defined Go edition introduces the 60 s default, is owned by phase 3, as M5 design decision 5 proposed. The first half stays met. The page stays `in-progress`, with every open entry owned by phase 3.
 
 <!-- source: 02-spec/f21-typescript-status.md -->
 
@@ -5564,7 +6133,43 @@ This is a **type-only break for an SDK generated at M2 when it is regenerated**:
 - **Deno gap, 120 of 120, owner phase 2 (F21).** Deno fails every scenario before any SDK code runs: the compiled CommonJS driver exits 1 from `Module._resolveFilename` (`node:module`) at `build/conformance/src/driver.js:38:23`, a `require` of a module it cannot resolve. By import order that line is `require("./call-runner")`, but the log keeps only a capped tail of the driver output, so the module name and the reason are UNCONFIRMED. It is a driver or module-resolution gap, not an SDK result.
 - **Acceptance 2, 3, 5 and 6 are met:** `f21-acceptance-2`; the six checklist rows and `surface.check-2-diff` (task 223d); `m2-typescript-target`; `client/f21-acceptance-6`.
 - **Acceptance 4** is re-owned to phase 2 with `stainlex adopt` (F46), D86.
-- **Page status.** Acceptance 1 is not met on two of its four runtimes and acceptance 4 is phase 2, so the page stays `in-progress` and lists both under `open_in_later_phase`, with `options.enable_treeshaking` (accepted, no writer; proposed owner phase 2, awaiting the user) and NDJSON request bodies (D86). The deprecated-parameter form (OD-69) is built: the params type tags a deprecated parameter `@deprecated` (task 115); how Stainless marks it stays UNCONFIRMED.
+- **Page status.** Acceptance 1 is not met on two of its four runtimes and acceptance 4 is phase 2, so the page stays `in-progress` and lists both under `open_in_later_phase`, with `options.enable_treeshaking` (accepted, no writer; owned by phase 2, settled by D96) and NDJSON request bodies (D86). The deprecated-parameter form (OD-69) is built: the params type tags a deprecated parameter `@deprecated` (task 115); how Stainless marks it stays UNCONFIRMED.
+
+**Status note, 2026-11-10 (M5c task 499, local run on Windows; [D72](../06-decisions/decision-log-phase-1-m2.md), D96): the runtime matrix after the Deno fix; `in-progress`.** `m2-typescript-target` `f21-acceptance-1` ran 120 scenarios per runtime:
+
+| Runtime | Passed | Failed | Cause |
+|---|---|---|---|
+| Node 24.22.2 | 120 | 0 | none |
+| Node 22.23.4 | 120 | 0 | none |
+| Node 20.19.5 | 118 | 2 | `f14-websocket-browser-exchange` and `-reconnect`: Node 20 has no global `WebSocket` (added in Node 22), so no connection is recorded. The global `File` exists, so every upload scenario passes. Expected at the D96 floor |
+| Deno 2.9.8 | 119 | 1 | `f14-websocket-browser-reconnect`: one request recorded of two, `closeCode` 0 and `reconnects` 0. Deterministic over three solo reruns; cause not found, UNCONFIRMED |
+| Bun | not run | not run | gap: not installed locally; CI run 4 recorded Bun 1.4.4 at 120 of 120 |
+| Node 18 | not run | not run | documented gap: no global `File` or `WebSocket`, 8 scenarios (CI run 4: 112 of 120); outside the D96 floor |
+
+- **The Deno failure was never module resolution.** Run solo, a bare `deno driver.js` has no permissions, so the driver's first `require("./call-runner")` is refused with `NotCapable` (read access) from inside `Module._resolveFilename`, which CI's capped output tail showed as a resolution failure. The core driver runner now starts Deno as `deno run` with scoped permissions, computed from the run request (`resolveRuntimeLaunchArguments`): read on the fixture root, write on the run's own folder, net on the scripted server's host and port, and env. The 119 of 120 above was rerun on this scoped set and is unchanged. Node and Bun are unchanged. Specs: `runtime-launch-arguments.constant.spec.ts` and `child-process.driver-runner.spec.ts`.
+- **Page status.** Acceptance 1's open part is now the Node 20 `WebSocket` pair (a runtime fact below the Node 22 line), the Deno reconnect scenario, and a Bun confirmation on the Node 20 floor; the entry under `open_in_later_phase` says so.
+
+**Status note, 2026-11-11 (M5c task 495; M4 task 308 verdicts, R4 §6): the four runtime rows are built.** `runtime-typed-forms` (20), `page-runtime-departures` (6), `runtime-own-members` (5) and `per-endpoint-base-url` (3) close, and so does `request-options-own-keys` (1), whose condition no longer holds: the TypeScript parity list falls from 1666 to 1631 rows (0 fix, 1024 config input, 607 phase 2; 1666 is the list after task 493's 40 naming rows left it, from 1706 at task 495's start). Evidence: AN `43686025`, LI `a443d3c3` and OA v7.0.0 `cf810ed5`, all before Castiron; the files are written fresh.
+- **Typed forms.** `APIError`'s `TError`, `APIError.generate` and `makeStatusError` take `Object`; `then` and `catch` take `reason: any`; `getAPIList` takes `new (...args: any[]) => PageClass`. The runtime's ESLint block turns off `no-explicit-any` and `no-wrapper-object-types` for these published signatures and nothing else: every `no-unsafe-*` rule stays on, and no `eslint-disable` is written. `makeStatusError`'s call site asserts `Object` for a body that is not JSON (`undefined`), as the reference's `any` hides.
+- **Page runtime.** A page class takes its response interface as the body (`core/pagination.ts:148,230,295`), and the `PageConstructor` alias is gone: `requestAPIList` and `PagePromise` spell `new (...args: ConstructorParameters<typeof AbstractPage>) => PageClass`, through a `Pagination` namespace import. The client file imports `Pagination` from `./pagination` with page schemes and from `./core/pagination` without, so either has `AbstractPage`. A typed page class does not fit that constructor type, so a non-GET list now goes through `getAPIList(path, Page, { body, method: 'post', ...options })`, not `requestAPIList(Page, { method, path, ... })`: the call and the entry order are OA `cf810ed5` `resources/vector-stores/vector-stores.ts:113-118`; the place of `method` relative to a method's request defaults (`timeout`, `maxRetries`) is UNCONFIRMED. A top-level array page takes `Array<Item>`: no pinned SDK shows one, UNCONFIRMED.
+- **Own members.** `[Symbol.species]` is not written (absent from every SDK; `then`, `catch` and `finally` are overridden, so nothing needs it). `defaultQuery()` returns `Record<string, string | undefined> | undefined`, with a query option sent as `option?.toString()`, as a header option is. `RequestOptions#__security` and `SecurityRequirement` are written only into an SDK that sends the option: per-endpoint security, an OAuth2 client-credentials scheme, or a WebSocket (`isSecuritySelectionWritten`, `ClientBaseTemplateService.fillRequestOptions`), so the Anthropic output has the reference's `RequestOptions`.
+- **Per-endpoint base URL.** `RequestOptions#defaultBaseURL` and `buildURL(path, query, defaultBaseURL?)` are written. The call's URL replaces the client's unless the base URL is not the selected environment's: `this.baseURL !== environments[this._options.environment ?? '<first environment>']`, the form LI `a443d3c3` `client.ts:607-609` has for its one `production` environment (the `slot baseUrlOverridden`). A client with no environments is always overridden, and with server variables the environment's URL is unfilled so the base URL never equals it: both UNCONFIRMED, no pinned SDK has them with `defaultBaseURL`. No generated method passes `defaultBaseURL`, and the config trigger (`servers`) stays refused.
+
+**Status note, 2026-11-12 (M5c task 507, M4 task 490 verdict): `options.enable_treeshaking` is built.** The row leaves `open_in_later_phase`. Evidence: the believe-typescript pins `253f2634` (before) and `e335bef3` (after the bot commit "enable tree shaking"), read from the hash-checked reference cache (D97); `src/tree-shakable.ts` is the same 102 lines in cloudflare `ce6485a4`, together `77acf0e5`, beeper `981b2579` and hubspot `4a7b39c0` (admission clause (a), banner and bot authorship). Every citation is `path:line@e335bef`. Off, or `false`, the output is what it was before the option, except one added function: the determinism manifest of all 24 fixtures differs before and after the task in `src/internal/utils/values.ts` alone, which gains `hasOwn` (see Runtime). Before that change the manifest was identical.
+- **Resource classes.** `class Characters` becomes `BaseCharacters`, whose first member is `static override readonly _key: readonly ['characters'] = Object.freeze(['characters'] as const);` (`resources/characters.ts:13-15`), then `export class Characters extends BaseCharacters {}` (`:121-124`). Both carry the resource's doc comment. The sub-resource properties move to the subclass (`teams/teams.ts:23-24,143-148`: `Teams extends BaseTeams { logo = new LogoAPI.Logo(this._client) }`), so `BaseTeams` has none. `_key` is the client property path, camel-cased (`['teamMembers']`, `team-members.ts:15`; `['teams', 'logo']`, `teams/logo.ts:15`). The parent assigns the base class after the class (`Teams.BaseLogo = BaseLogo;`, `teams.ts:446`) and re-exports it from its namespace. Stainlex's namespace uses `export import` aliases (OD-56) where the reference uses `export { Logo as Logo, BaseLogo as BaseLogo }`, so the base class is added in stainlex's own form. Each `index.ts` export gains `BaseX` right after `X` (`resources/index.ts`, `teams/index.ts`).
+- **Client.** `Base<Client>` and `<Client> extends Base<Client>` already existed (D62, D71). Under the option the statics (`static Acme = this;` and the error classes) leave the base and sit first in the subclass (`client.ts:875-882`), and so do the resource properties already there; `DEFAULT_TIMEOUT` stays on the base. `src/index.ts` already exported `Base<Client>`. The brief and the first plan read this as "the statics move"; the diff shows the properties were already on the subclass, so only the statics move.
+- **Runtime.** `core/resource.ts` gains `static readonly _key: readonly string[] = []` only under the option (a block slot, so the file is unchanged otherwise), and a new runtime file `src/tree-shakable.ts` ships only under it (`RuntimeFilesService` decides, as for the WebSocket and OAuth files): `createClient({ resources })` and `Partial<Client>` (`tree-shakable.ts:1-102`). It is written fresh (G20) with the control flow of `tree-shakable.ts:36-48@e335bef` and carries no provenance comment, because the file ships into customer SDKs: the evidence is here. Admission clause (a): the same 102 lines, apart from the client name, are in cloudflare `ce6485a4`, together `77acf0e5`, beeper `981b2579`, hubspot `4a7b39c0` and believe `e335bef3`. The runtime's `internal/utils/values.ts` gains `hasOwn` (`values.ts:32-34@e335bef`; it is in the pre-option believe tree too, `253f2634`, so this adds one function to every SDK's `values.ts` and moves the determinism manifest by that file alone). Departures: `.at(-1)!` is `const [name = ''] = _key.slice(-1)` (the SDK `lib` is ES2020 and the lint forbids `!`), which differs from the source only for a resource class with no `_key`; the constraint `MaybeResource` (a recursive index signature) is `object`, which the repository's lint allows; the doc comment has no `@example`, because a runtime file cannot name the package. The signature uses a `const` type parameter, which needs TypeScript 5.0 (the SDK's devDependency is `^5.7.3`).
+- **Tests.** A resource's test file runs twice, against the full client and against `createClient({ resources: [BaseX] })`, the second titled `resource <name> (tree shakable, base)` (`tests/api-resources/characters.test.ts:1-19,146-157`). The imports use the package name with a subpath (`<pkg>/resources/characters`, `<pkg>/tree-shakable`), as stainlex's other generated tests import the client (G47-I3). A sub-resource's test types its client `Partial<Client><{ teams: { logo: BaseLogo } }>`, derived from `createClient`'s `FromDeepEntry` (`tree-shakable.ts:67-80`); no pinned test shows one, UNCONFIRMED. The client's own methods (`top-level.test.ts`) test no resource and are not doubled, UNCONFIRMED.
+- **README.** A `### Tree shaking` section comes first under Advanced usage (`README.md:199-275`), in stainlex's own words: `createClient` with the first top-level resource (full class) and the first sub-resource (base class), both read from the SDK model. A call is shown only when the `default` README example calls the first resource; the reference shows a call built from its own method example, which stainlex has no source for. The section is only written for a target whose language profile names base classes (`ILanguageProfile.toBaseClassName`).
+- **Corrections to the reference.** [TypeScript target](../03-stainless-reference/targets/typescript.md) said the entry point exports `createClient(...).withResources({...})`; the pinned source has no `withResources`: the call is `createClient({ ...clientOptions, resources: [Characters, BaseLogo] })` (`tree-shakable.ts:29-31`, `README.md:204-211`), and the output is typed from `_key`.
+- **Refused.** A resource, or a declared model, whose name is `Base` plus another resource's class name is `Unsupported/NotYetWritten` (kind `clientMemberCollision`, owner F21 (phase 2)), because the resource index and the client namespace would export it twice. The brief named `Name/Collision`, but that code is Stainless's, warning-only and owned by F7 (`stainless-diagnostics.constant.ts:80`), so it cannot refuse a build. What Stainless does is UNCONFIRMED; no source shows it.
+- **Not written, UNCONFIRMED.** `tsc-multi.json` gains `"pureClassAssignment": true` in both targets (`tsc-multi.json:6-13@e335bef`, absent at `253f2634`), which makes the build mark `Teams.BaseLogo = BaseLogo` style assignments pure. Stainlex's build is `tsc` plus a post-process script (a spec asserts no `tsc-multi`), so no file reads it, and writing one would be dead output. Without the marks a bundler keeps those assignments, so it drops fewer sub-resources than a Stainless SDK does; the base classes themselves still tree-shake. Owner: phase 3, with the build scripts. `package.json` is unchanged in the reference because its `exports` has `./*`; stainlex enumerates its `exports` from the written paths, so `./tree-shakable` appears with the option and not without.
+
+**Ruling, 2026-11-13 (M5c task 507, fix round 1): `hasOwn` stays in the runtime `values.ts` unconditionally.** Stainless ships it with the option off too (`values.ts:32-34@e335bef`, also in `253f2634`), and the runtime follows the published shape, so no template slot guards it. The TypeScript determinism manifest (`tools/hash-build-output.mjs`, 24 fixtures) was regenerated: against the manifest before the task, `src/internal/utils/values.ts` is the only file that changes, in all 24 fixtures, and a second run is byte-identical. The repository commits no manifest (CI uploads `determinism-<os>.json`), so there is no file to update.
+
+**Dated note, 2026-12-08.** The open criteria above are settled at the phase 2 close by
+[D115](../06-decisions/decision-log-phase-2-close.md) (task 499's run is the Node 20 and Deno matrix run; the Deno
+reconnect row is phase 3); see the [main page](f21-typescript.md).
 
 <!-- source: 02-spec/f21-typescript.md -->
 
@@ -5611,8 +6216,10 @@ implementation of the [target contract](f20-target-contract.md).
   a browser. `dangerous_allow` requires the caller to pass `dangerouslyAllowBrowser: true`. `allow`
   permits it. `options.browser.message` customises the error text and `options.browser.headers` adds
   headers to browser requests.
-- **Tree-shaking.** `options.enable_treeshaking: true` adds per-resource subpath imports and a
-  `src/tree-shakable.ts` entry point. It is off unless set.
+- **Tree-shaking.** `options.enable_treeshaking: true` writes a base class per resource (`BaseCharacters`,
+  with a `_key`), `BaseX` exports beside each class, `src/tree-shakable.ts` with `createClient({ resources })`,
+  a README section and generated tests that also run against the base classes (M5c task 507; [status
+  note](f21-typescript-status.md)). It is off unless set, and then the output is what it was before the option.
 - **Package manager.** `options.package_manager` selects pnpm or yarn for the repo scripts. The default
   is yarn under `typescript.2025-10-08` and pnpm from `typescript.2025-10-10`
   ([F3](f03-editions.md)).
@@ -5705,6 +6312,1533 @@ implementation of the [target contract](f20-target-contract.md).
 [F20](f20-target-contract.md)
 **Applies:** [P1, P2, P4, P7, P9](../01-principles/principles.md) · **Catalogue:** [all features](index.md)
 
+**2026-11-10 (M4 task 308, D103): carry-over evidence verdicts.** Sources: recon R4 and R5 (pinned SHAs, retrieved 2026-11-10) and the [M4 design](../07-implementation/phase-2/m4-design-v1.md) §3.4 and §5. A file counts only under the provenance rule (design §3.4, D103 item 2: Stainless banner on a release before the generator switch; a bannerless runtime file only when identical across two independent same-vintage SDKs). "Phase 3" below means owner "phase 3, re-check on new evidence" (D103 item 4); the diagnostic or refusal stays. No status change.
+
+- `runtime-typed-forms` (20), `page-runtime-departures` (6), `runtime-own-members` (5) and `per-endpoint-base-url` (3): EVIDENCE FOUND (R4 §6). The runtime files carry the Stainless banner in AN (43686025, 2026-04-07), LI (a443d3c3, 2026-06-23) and OA v7.0.0 (cf810ed5, 2026-07-27), all before Castiron (banners checked 2026-11-10). Citations: `core/error.ts:11,61-63`, `core/api-promise.ts:33,87,93`, `core/pagination.ts:148,230,295`, `client.ts:784-790`, `internal/request-options.ts:77`, `client.ts:522-524`, bot commit 9be46a80. Of the five own-member rows, `[Symbol.species]` is absent from every SDK and `__security` belongs to per-endpoint security (OA only). The per-endpoint trigger (config `servers`) is unobserved. Owner: M5c build rows.
+- `nullable-model-alias` (3): PARTIAL, one instance (R4 §6; AN `beta/messages/messages.ts:1163,1572,3027`). Owner: phase 3. **2026-12-06 (M7 parity round 5): EVIDENCE FOUND for property uses, fixed there.** Four pins agree: a component that is itself nullable is declared without `null` and each object property that `$ref`s it takes it (AN; hypeman-ts `resources.ts:88,299@22f83f9d`; anthropic-sdk-python `beta_iterations_usage.py:16`, `beta_usage.py:30@40155dac`; hypeman-go `resource.go:358@8dd4897f`). The shared model now writes it ([typescript output observed 2](../03-stainless-reference/typescript-output-observed-2.md) AN-M7 9); the rule and its 3 rows leave the M3 list. Only a component used solely as properties takes the rule. One with any other use (response, request body, union variant, array item) keeps the pre-round-5 form, its declaration nullable, because no pin shows a mixed use (fix round 2; UNCONFIRMED, owner phase 3).
+- `resource-namespace-omits-model` (2): PARTIAL, observed with no rule (R4 §6; AN `messages/messages.ts:2640`). Owner: phase 3.
+- `error-type-field` (21) and `InputSchema#required` (1): hand-written (R4 §6; AN `core/error.ts:22-37` from human commit 4bf637d9, `beta/messages/messages.ts:2350` from human commit 2768590e). Moved to [F37](f37-custom-code-preservation.md); dropped from F21.
+- NDJSON request bodies (the `open_in_later_phase` entry): owner M5c (TS); see [F15](f15-file-uploads.md). *Done 2026-11-11 (M5c task 497): the TypeScript target writes `application/x-ndjson` request bodies (F15 note of that date); the entry is removed (2026-12-08). JSON Lines bodies and an optional NDJSON body stay refused, F15's.*
+
+**2026-11-10 (M5c task 490, evidence triage).** Rule: [provenance appendix](../07-implementation/phase-2-plan-v1.md) (banner before any generator switch; a line in a generated file from a bot codegen commit; identical across independent SDKs). "Phase 3" means owner "phase 3, re-check on new evidence". Pins and citations: [M5 TypeScript pool](../07-implementation/phase-2/m5-typescript-pool-v1.md). 
+- `enable_treeshaking`: **ADMITTED, M5c task 507.** `src/tree-shakable.ts` is the same 102 lines in five independent bannered SDKs (cloudflare, together, beeper, hubspot, believe); the believe commit `e335bef3` (bot) is a clean before/after of the whole option (Base resource classes with `_key`, `BaseX` index exports, `tsc-multi.json` `pureClassAssignment`, README section, doubled generated tests).
+- The F21 refusal kinds listed in the 2026-11-08 task 116 note and the OD-71 gaps (a 3.1 sibling `description` beside a `$ref`; only the first `$ref` hop checked): **phase 3.** Each needs a spec paired with its generated output; none was paired (live spec URLs return 404), and no bannered SDK read shows the shape.
+
+**2026-12-05 (M7 task 636, parity round 1).** A request body the spec marks `required: true` keeps the params argument that carries it required (`body: XParams`, no `| null | undefined = {}`), even when no field of it is required; the generated "only required params" test passes `{}`. Pins: hypeman-ts `22f83f9d` `src/resources/instances/instances.ts:52,177` (and its `tests/api-resources/instances/instances.test.ts:245`), grid-js-sdk `f876a478` `src/resources/config.ts:46`; AN 0.85.0's spec has no such operation. A method with a positional body field keeps the optional form, since no pin shows one (UNCONFIRMED).
+
+**2026-12-05 (M7 task 639, parity round 4).** A positional path argument, and any local named for a parameter, is
+the wire name camelCased after splitting a camelCase wire name at its humps, so its initialisms are upper-cased as a
+snake_case name's are: `{snapshotId}` is `snapshotID` (hypeman-ts `22f83f9d` `src/resources/snapshots.ts:35`,
+`src/resources/instances/volumes.ts:22`). The split is the TypeScript writer's (`TypeScriptNamingService.toParameterName`),
+as the Go writer's is; the shared namer is unchanged. The runtime's client hooks name their parameters as AN 0.85.0
+does (observed H-M7 1).
+
+**2026-12-05 (M7 task 639, parity round 4b, controller rulings).** Evidence in [observed, H-M7 7 to 17](../03-stainless-reference/typescript-output-observed-2.md).
+- **TypeScript-only, pinned (H, I, G):** one environment writes no `environment` option and no `environments` map,
+  and `#baseURLOverridden` compares with its URL; one security scheme returns its header from `authHeaders` with no
+  per-scheme helper; an SDK with no pagination writes no `getAPIList`/`requestAPIList`, ships no
+  `core/pagination.ts` or `src/pagination.ts`, and leaves the page type out of `WithRequestID` (this narrows N1,
+  which read AN, an SDK that pages). `buildRequest` copies its options as the pins do, and hands the caller's own to
+  `buildHeaders`, so the idempotency key still survives retries.
+- **Shared model (F7):** a model named like its own resource's class keeps its name (H and hypeman-go both keep
+  `Resources`); TypeScript merges the class and the interface, re-exports the name once and assigns no class to
+  the client for it. The sub-resource clash (`SnapshotSchedule`) is still renamed: TypeScript would have to reach the
+  model through the parent's module namespace, which its type writers cannot name per file yet.
+- **Pin conflicts (ruling 3):** none follows the config `edition` (H-M7 15), so stainlex follows the newest pin that
+  carries the file. Without `enable_treeshaking` no `Base<Client>` is written: the client base template is the client
+  class (narrows D62's output; OA `cf810ed5`). `protected _options` and `requestID` stay (OA, AN; UNCONFIRMED, as OA's lines were not checked line by line), and so do the
+  `…Param` pairs (CF). AN's split is a measured version difference in the re-pinned M3 list; hypeman's older forms
+  are recorded with its verdict.
+
+**Status note, 2026-12-08 (M7 close, [D115](../06-decisions/decision-log-phase-2-close.md)).** By the user's decision of 2026-12-06 (triage B-2), task 499's local run is the matrix run for acceptance 1's Node 20 and Deno part ([F21 status](f21-typescript-status.md)). Node 20's 118 of 120 is the floor: its two failing rows are the browser WebSocket scenarios, and Node 20 has no global `WebSocket`. Deno's one failing row, `f14-websocket-browser-reconnect`, is owned by phase 3. Bun is not covered by the ruling: its only record is CI run 4 (120 of 120, Bun 1.4.4). The NDJSON entry is removed, done by M5c task 497. The page stays `in-progress`, with every open entry owned by phase 3.
+
+<!-- source: 02-spec/f22-python-client-core.md -->
+
+## Python target: client options, default headers and request defaults (M5 task 435)
+
+Dated notes of task 435 ([ON-65](../06-decisions/overnight-decisions-2026-11-13.md)), kept out of
+[Python](f22-python.md) to hold that page under the 400-line budget. Front matter and `stainless_keys` stay on the main
+page.
+
+**Update 2026-11-14 (task 435).** The client-core shapes the `client-core` and `client-quiet` fixtures refused. Evidence
+letters: A = anthropic-sdk-python `@40155da`, P = openai-python v2.53.0 `@5e36cd3` (pinned as
+`test/reference/openai-python-2.53.0` by this task, ON-66; its two cited files differ from 2.54.0 `@03b3ec4` only in
+line 1, the Castiron banner, so 2.54.0 is a lead only), I = isaacus-python `@12b6674`.
+
+**Written.**
+- **An option of no security scheme.** It is written like a credential (task 414): the attribute, the keyword argument,
+  the read from its `read_env` variable, the constructor docstring line and `copy` (`P _client.py:113-114,134-135,
+  164-165,235-241,661-662`). P's own `provider_runtime` condition is P's code and is not written. A required one
+  raises the credential's "must be set" error; no pinned SDK has a required option of no scheme (UNCONFIRMED).
+- **`send_in_header`.** An option of no scheme is sent in its header from `default_headers`, an optional one only while
+  set: `"H": self.x if self.x is not None else Omit()` (`P _client.py:537-544`). A required one writes `self.x`
+  (UNCONFIRMED).
+- **`client_settings.default_headers`.** Each entry is a fixed value in `default_headers` after `X-Stainless-Async`
+  (`A _client.py:176-182`, whose `anthropic-version` is the one pinned instance; that it comes from this key is
+  UNCONFIRMED). The entries come before the option headers; no pinned SDK has both, so the order is UNCONFIRMED. Under
+  `omit_stainless_headers` both stay and only `X-Stainless-Async` goes.
+- **A resource's `default_request_options.headers`.** Each method of the resource writes
+  `extra_headers = {"X-Cards": "1", **(extra_headers or {})}` before its call, after the path guards and after its own
+  `Accept` line, so the method's and the caller's headers win (`P resources/beta/assistants.py:158,213`; the chain
+  after an `Accept` line is `A resources/beta/files.py:215-226`). After an upload's `Content-Type` line the placement
+  is UNCONFIRMED: A's uploads in a resource with a default header write it before the body copy
+  (`A resources/beta/files.py:322` then `:325,329`), an order its mutating `extra_headers["Content-Type"] = ...` form
+  forces; the merge form written here sends the same headers for distinct names. A streaming method writes it in its
+  implementation. Several headers share one line (UNCONFIRMED). A webhooks resource's headers are accepted and never
+  sent, as its unwrap method sends no request.
+- **A method's `default_request_options.timeout`.** In seconds, taken only while neither the call nor the client sets
+  a timeout: `if not is_given(timeout) and self._client.timeout == DEFAULT_TIMEOUT: timeout = 2`
+  (`A resources/completions.py:387-388`, imports `:13,17`). **Divergence from [F12](f12-retries-timeouts-idempotency.md)
+  contract 2:** a client constructed (or copied) with its own timeout keeps it over the method's, where the contract has
+  the method win. The pinned shape is kept verbatim rather than adjusted. Scenario `f12-acceptance-6` builds its client
+  with the default timeout, so it is not affected. The divergence is on the [F20](f20-target-contract.md) table and
+  on F12 contract 2. Its placement after the path guards and any `Accept` or upload line is UNCONFIRMED (A's one
+  plain instance has neither), and a fractional second is written as a decimal (UNCONFIRMED).
+
+**Still refused, re-owned on F22 (no pinned Python SDK shows them).** Each stays `Unsupported/NotYetWritten`, owner
+F22 (M5):
+- **Server variables** (`the client: server variables`, and an option's `a server variable`): no pinned environment URL
+  has a `{var}` (python-output-observed part 3, topic 1). A's `lib/bedrock` region URL is hand-written, not evidence.
+- **An option's default value** (`a default value`): no pinned generated client falls back to a literal for an option.
+- **A credential also sent beside its scheme** (`sent beside its scheme`; *update 2026-11-22, task 478:* a
+  `send_as_query_param` that repeats its API key scheme's own query parameter is the scheme's placement and is written,
+  sent once, `O _client.py:378-386@b90fe1f`, [surface notes](f22-python-surface.md)), and an option sent as a query, body or path
+  parameter (`sent outside a header`): no pinned SDK sends an option anywhere but a header.
+- **A method's `max_retries` request default** (`a max_retries request default`): no pinned method sets one, and
+  `make_request_options` takes no `max_retries`.
+
+So `client-core` and `client-quiet` stay refused for Python on the server variable and the two default values; task 436
+writes the `cards.list` response ([F22 responses](f22-python-responses.md)). The `notWritten` rows for these reasons move explicitly to gate 425 (controller
+ruling on task 435's fix round): a dated note on 425 lets it split a shared fixture along shape lines, which decides
+the final rows ([plan, tasks 2](../07-implementation/phase-2/m5-python-plan-tasks-2-v1.md), task 425).
+
+Specs: `client-headers.service.spec.ts`, `resource-file.service.spec.ts`, the finder spec's `refusalsByFixture`, and
+`python-client-core.process.spec.ts` (on the wire, both Pydantic majors).
+
+<!-- source: 02-spec/f22-python-conformance.md -->
+
+## Python target: the conformance gate (M5a task 425)
+
+Dated notes of gate task 425 (`f22-acceptance-1`, leg 1), kept out of [Python](f22-python.md) to hold that page
+under the 400-line budget. Front matter and `stainless_keys` stay on the main page. Evidence letters: O = OneBusAway
+python-sdk `@b90fe1f`, I = isaacus-python `@12b6674`, L = lithic-python `@a345491`, A = anthropic-sdk-python
+`@40155da`, P = openai-python 2.53.0 `@5e36cd3`.
+
+**Update 2026-11-15 (task 425).** `stainlex conformance --target python` runs green on CPython 3.14.3 with
+Pydantic v2, offline, on both clients (`test/e2e/m5-python-conformance.e2e.spec.ts`).
+
+- **Fixture split (dated ruling of 2026-11-14).** One refused shape refuses a whole fixture, so eight fixtures gained
+  a sibling without the refused shapes: `client-core-static`, `client-quiet-static` (no server variable, no option
+  default, no `acme_version`), `pagination-cursor` (the three cursor schemes), `serialisation-plain` and
+  `serialisation-plain-repeat-dots` (no constant, sent default or header parameter), `streaming-jsonl` (the JSON
+  Lines method only), `uploads-files` and `uploads-files-repeat` (no form body). The scenarios that need none of
+  the refused shapes moved to the sibling, each keeping its id, routes and expectations.
+- **Direction.** The ruling moves the refused-shape scenarios out. The split goes the other way: the original
+  fixtures stay byte-identical, because `go.writer.spec.ts` and several Python specs read `client-core` and
+  `pagination` directly. The TypeScript conformance e2e and the Go loader specs are unchanged and pass.
+- **Re-owned, `notWritten` (ON-65).** 20 scenarios stay on a refused fixture, each with its F22 reason: 2 on
+  `client-core`, 1 on `auth-shared-header`, 6 on `pagination`, 3 on `serialisation`, 1 on `streaming-default`, 5 on
+  `streaming-handlers` and 2 on `uploads`. With the 11 webhook and 4 WebSocket scenarios, `notWritten` is 35.
+- **A new refusal: a sent default.** The writer ignored `x-stainless-useDefault` without a diagnostic (P1). No
+  read of O, I, L, A or P cites a sent default either way, so the Python shape is UNCONFIRMED, and a parameter
+  with one is now refused, "a default sent by x-stainless-useDefault, which no pinned Python SDK shows", as task
+  436 refused the constant. The refusal holds only for a usable default (`isDefaultSent` and a non-null
+  `defaultValue`), the predicate the TypeScript writer sends a default on; a flag with no usable default is written
+  as a plain parameter (fix round 1). By the controller's ruling `f19-acceptance-3-b` is re-owned under ON-65,
+  UNCONFIRMED.
+- **`f16-acceptance-4`, sync.** `notApplicable` for `sync` only (`runVariant`, task 401's field, already in
+  place), `O _base_client.py:1026-1039`.
+- **Driver.** The name map gives `environment` to a client with two or more environments (`L _client.py:140@a345491`)
+  and `idempotency_key` to a client with an idempotency header. A `max_retries` request option runs the call on
+  `client.with_options(...)` (`O README.md:167`, `O _client.py:437`). A file argument of a `FileContent` body is
+  passed as its content alone (`O _types.py:60-77`). Before the first call the driver computes the client's
+  platform headers once (`O _base_client.py:711,2058-2059`): `platform.system()` takes about 190 ms on Windows, which
+  otherwise fell inside the 100 ms `abortAfterMs` window of `f16-acceptance-4`.
+- **Divergences, both Python editions** (on the [F20](f20-target-contract.md) table):
+  - `f16-acceptance-2` and `f16-message-forms`: the status message is `Error code: <status> - <body>`, the body
+    text, or `Error code: <status>` (`O _base_client.py:413-422`, I and L the same, `P _base_client.py:428-437`). Since
+    M7 parity round 3 the runtime's `APIStatusError` has no `request_id`, as O, lithic, I, L and H, so
+    `f16-acceptance-2` compares no request ID ([F22 surface notes](f22-python-surface-2.md), 2026-12-05).
+  - `f18-acceptance-5-a`: `x-stainless-lang` is `python` (`O _base_client.py:2061`).
+  - `f12-acceptance-6`: the read timeout is sent as `x-stainless-read-timeout` on every call, the call's own, else
+    the client's `60` (`O _base_client.py:452-457`, `_constants.py:9`).
+  - `f19-query-null-omitted`: a `None` query value sends no pair (`O _qs.py:115-127`, I, L and A the same).
+  - `f15-null-in-form`: a `None` form field sends no part (`O _base_client.py:531,585-591`).
+  - `f15-acceptance-4`: the form fields come before the files (`O _base_client.py:518-531`; httpx 0.28.1
+    `_multipart.py:244-256`).
+- **Counts, per variant.** `sync`: 70 pass, 11 divergence, 5 notApplicable, 35 notWritten, 0 fail. `async`: 71
+  pass, 11 divergence, 4 notApplicable, 35 notWritten, 0 fail. `exceptedRows` is `webhooks`.
+- **The floor (controller ruling).** The gate's `pass + divergence ≥ 101` assumed 15 `notWritten`. ON-65 raises
+  that by the 20 listed rows, and the scenario set is fixed, so the controller reads the floor as every written
+  scenario covered: `121 − 35 − 5 = 81` on `sync` and `121 − 35 − 4 = 82` on `async`. The e2e asserts those counts
+  exactly, with 121 results per variant.
+
+**Update 2026-11-15 (task 426, `f22-acceptance-1 (matrix)`).** `pnpm check:matrix` runs the conformance gate
+(`test/e2e/m5-python-conformance.e2e.spec.ts`) on each Python leg, offline. The leg reaches the conformance driver's
+prepare commands in `STAINLEX_PYTHON_VERSION` and `STAINLEX_PYDANTIC_MAJOR` (proposed names), which core reads; the
+driver creates the venv on that Python and installs `./sdk` with `pydantic<2` or `pydantic>=2` from the wheelhouse,
+whose cp39 and cp314 wheels hold both majors. The SDK accepts both (`pydantic>=1.9.0, <3`, `O pyproject.toml:13`).
+Pydantic v1 on 3.14 is skipped, as before (task 327).
+
+| Leg | pass (sync / async) | divergence | notApplicable | notWritten | fail | minutes |
+|---|---|---|---|---|---|---|
+| CPython 3.14.3 × Pydantic 2.12.5 | 70 / 71 | 11 / 11 | 5 / 4 | 35 / 35 | 0 | 3.5 |
+| CPython 3.9.25 × Pydantic 2.12.5 | 70 / 71 | 11 / 11 | 5 / 4 | 35 / 35 | 0 | 2.7 |
+| CPython 3.9.25 × Pydantic 1.10.26 | 70 / 71 | 11 / 11 | 5 / 4 | 35 / 35 | 0 | 1.9 |
+| CPython 3.14 × Pydantic v1 | skipped: Pydantic v1 does not support 3.14 | | | | | |
+
+- **The same exception list on every leg.** The ids of every result that is not `pass` (its divergences,
+  `notApplicable` and `notWritten` rows) are the same on all three legs as on gate 425, and `exceptedRows` is
+  `webhooks`. Minutes are one `stainlex conformance --target python --isolated` run each, on a shared machine.
+- **A load-sensitive scenario.** In the full `pnpm check:matrix` run of 2026-11-15, the 3.14 × v2 leg failed
+  `f16-acceptance-4` on `async` once ("expected 1 requests, recorded 0"): the 100 ms abort fired before the first
+  request reached the server, whose first byte took 22 to 106 ms on the loaded machine. Five lone runs gave 4 pass
+  and 1 fail, and the leg's rerun passed. No exception was added. Fix round 1 widens the scenario's abort to 1000 ms ([F16](f16-errors.md), dated note).
+- **Each leg runs what it names.** A fixture venv built on each leg reports `3.9.25 1.10.26`, `3.9.25 2.12.5` and
+  `3.14.3 2.12.5` (`sys.version`, `pydantic.VERSION`).
+- **3.9: the timeout annotation test.** The runtime's `tests/test_timeout_annotations.py` evaluated each `timeout`
+  annotation with `get_type_hints`, and 3.9 cannot evaluate `float | httpx.Timeout | None | NotGiven`. O writes that
+  spelling under `from __future__ import annotations` (`O _client.py:123`, `resources/agencies_with_coverage.py:50`)
+  and declares `>= 3.9`, because nothing evaluates a signature's annotations at run time; its model files, which
+  Pydantic evaluates, use `Optional[...]` (`O types/agency_retrieve_response.py:23`). O's own signature test reads
+  `inspect.signature` without evaluating (`O tests/test_client.py:235-239`). The test now reads the annotation as
+  written and looks each member up on its own, so it passes on 3.9 and 3.14 with the same four members; the written
+  signatures do not change. `STAINLEX_PYTHON_VERSION=3.9` runs the target-python process specs on 3.9.
+
+<!-- source: 02-spec/f22-python-m5a.md -->
+
+## Python target: F22 after the M5a build (M5 task 432)
+
+Dated corrections of task 432, kept out of [Python](f22-python.md) to hold that page under the 400-line budget. Front
+matter and `stainless_keys` stay on the main page. Evidence letters as on the
+[observed output](../03-stainless-reference/python-output-observed-v1.md): A = anthropic-sdk-python v0.90.0 `@40155da`,
+I = isaacus-python v0.16.0 `@12b6674`, O = OneBusAway python-sdk v1.31.0 `@b90fe1f`, H = honcho-python-core `@9be4f05`, L = lithic-python
+v0.130.0 `@a345491`.
+
+### Update, 2026-11-28 (task 432)
+
+#### The checklist retargeted (acceptance 2)
+
+Acceptance 2 named lithic-python and anthropic-sdk-python. lithic-python is pinned for its surface only, so the
+checklist was retargeted to A, I and O ([M5 design](../07-implementation/phase-2/m5-design-v1.md) §4). The text of
+acceptance 2 on the main page is corrected to say so. Every item passes on all three SDKs since task 481, auto-paging
+on A alone, as I and O have no paginated method ([structural checklist](f22-python-surface.md),
+[part 2](f22-python-surface-2.md)).
+
+#### The defaults
+
+- **`requires-python`.** With `options.python_version_range` unset, stainlex writes `>= 3.9`, as A, I and O do
+  (`A pyproject.toml:22`, `I :20`, `O :20`; `defaultRequiresPython`). This corrects "Must do": no migrated SDK's own
+  bound is read. The classifiers and the pyright and ruff targets follow the range, 3.9 to 3.14 by default
+  (`PythonVersionRangeService`).
+- **The package files** take the [design appendix](../07-implementation/phase-2/m5-design-appendix-v1.md) §C.1 values:
+  hatchling 1.26.3, ruff line length 120, pyright 1.1.399 strict and mypy 1.17. No lock file is written (decision 10).
+- **The client constants** are O's: a 60 s timeout, 2 retries, and connection limits of 100 and 20, which
+  `client_settings.python.default_http_limits` replaces (task 411 notes above).
+
+#### The query default
+
+With no `query_settings`, arrays are comma-joined and nested objects use brackets
+([M5 design](../07-implementation/phase-2/m5-design-v1.md) §3.0.3). I writes only `array_format="comma"`
+(`I _client.py:140`); brackets is the runtime's own `nested_format` default (`O _qs.py:27`). The generated client
+always passes both formats to `Querystring`, so the runtime's `array_format` default of `repeat` (`O _qs.py:26`) never
+applies (task 411).
+
+#### The `Resource` suffix
+
+Every resource class is `<Name>Resource`, with `Async<Name>Resource` and its wrappers (`I resources/embeddings.py:27,120`;
+O the same). A's classes have no suffix (`A resources/models.py:24,155`). Which config chooses is UNCONFIRMED ([notes](f22-python-notes.md), item 5), so
+the suffix-less form is not written and stays "phase 3, re-check on new evidence". The checklist compares module names,
+not class names, so A's item still passes.
+
+#### Steady in `scripts/mock`
+
+`scripts/mock` and `scripts/test` start Steady through npm at the pinned `@stdy/cli@0.22.1` (`O scripts/mock:33`;
+D103 item 8; `steadyPackage`). Stainlex never runs Steady: its own e2e serves the spec from its Prism through
+`TEST_API_BASE_URL` (task 431). The three omissions from O's script are on the [scripts page](f22-python-scripts.md).
+
+#### mypy required
+
+Acceptance 5 names pyright and mypy, so both gate the generated package. The optional wording of
+[stack decisions v3](../07-implementation/stack-decisions-v3.md) S11 is superseded by its note of 2026-11-14.
+- **Status on this tip: not met yet.** Task 427 merged the pyright toolchain (seeded offline from npm). Its gate e2e,
+  `test/e2e/m5-python-typecheck.e2e.spec.ts`, is not on `p2-integration`: it waits for the pyright and nox seeds.
+- Task 427's run, before those seeds: mypy 1.17.1 on CPython 3.9.25 reports 2 errors on each of 16 fixtures, both in
+  `noxfile.py` (`import nox` is not installed), and none elsewhere. pyright strict has never run.
+
+#### The `Python/*` codes
+
+| Code | Raised? | Where, or what stainlex does instead |
+|---|---|---|
+| `Python/RequestParamShadowsDefault` | Yes, Error | The unwritable-shape finder, beside a refusal (task 417) |
+| `Python/NameNotAllowed` | Yes, Note | A model named like a Python keyword, beside its refusal (task 417) |
+| `Python/PublishingWithoutOIDC` | Yes, Warning | The SDK model's PyPI publishing findings (task 580, F39) |
+| `Python/PyPiPackageNameDeprecated` | Yes, by `stainlex migrate` | The rename of `publish.pypi.package_name` to `project_name` |
+| `Python/PackageNameNotAllowed` | Yes, Error (432-C, 2026-11-28) | A package name that is no snake_case identifier, beside its `Unsupported/NotYetWritten` refusal |
+| `Python/DuplicateDeclaration` | Yes, Warning (432-C, 2026-11-28), named in its refusal's reason, see below | A model whose module another model, a method response or a method's params takes, beside that refusal (tasks 436, 477-479, 481) |
+
+The catalogue documents a trigger for both ([diagnostics catalogue](../03-stainless-reference/diagnostics-catalogue.md)).
+Follow-up 432-C raises each beside its refusal (see [432-C](#432-c-the-two-codes-raised-2026-11-28) below).
+
+#### The model and params docstrings
+
+Written since this task, retiring the writer's last `Unsupported/BehaviourNotWritten` Warning (task 409). The layout
+is recorded in [observed output, part 4](../03-stainless-reference/python-output-observed-v1-4.md#the-model-and-params-docstring-layout-task-432-2026-11-28)
+and laid out by `renderFieldDocstring` and `renderClassDocstring` (`python-docstring.constant.ts`).
+- **Where.** A model's, inline object's and params field's description is its docstring. A model's or inline
+  object's description is its class docstring, a model's params twin included. A method's params class, a page and a
+  `TypeAlias` model have none.
+- **The SDK model** now carries an inline object's own description (`IObjectTypeReference.description`), from its
+  schema or the undeclared schema a `$ref` names. The TypeScript writer does not read it, and its output is
+  byte-identical.
+- **The check.** `python-docstrings.acceptance.spec.ts` builds I and O whole and compares every class and field
+  docstring of each written `types/` module with the pinned one. Every docstring of O's written modules matches, 472 of its 476 (the other 4 are in its
+  stale modules, which no config writes); all 178 of I's are compared. The spec asserts both counts. I matches too (its ledger,
+  `test/fixtures/target-python/surface/docstring-differences.json`, has been empty since follow-up 432-D, 2026-12-06; it held 21 pairs of a description the SDK model read from elsewhere). A is laid out by the same rules, but its derived, trimmed config files its classes in other
+  modules, so its layouts are pinned in the unit spec instead.
+- **A nullable field documented by its variant (follow-up 432-D, done 2026-12-06).** For `oneOf: [X, null]` beside a
+  description of its own, I writes X's description, in Python and TypeScript alike
+  (`I types/reranking_create_params.py:72-73`; `isaacus-typescript src/resources/rerankings.ts:140-143@3c85fd30`),
+  as Anthropic 0.85.0 does for a nullable `$ref` (`genericMetadataWins`). `NormalizerService.resolvePropertyDescription`
+  now applies that rule to an inline variant under normalizer V1, with the same `Schema/NormalizerV1Difference` Warning.
+  **Moves TypeScript output**: a V1 TypeScript build documents such a property with its variant's description. Only I's
+  spec has the form (a scan of the pinned anthropic, hypeman, grid, honcho, lumaai, onebusaway specs finds none), and I's TypeScript
+  parity row is refused by phase 3, so no parity count moves (hypeman-ts stays `[0, 80, 1]`). UNCONFIRMED: V2 keeping the property's
+  own (no V2 pin has the form), and a variant's description over a property with none of its own (no pin has it, so
+  the property stays undocumented).
+- **UNCONFIRMED:** the cases listed at the foot of the layout record, among them a fence's code, which A reformats and
+  stainlex keeps as written, and the escapes, made in one left-to-right pass: a backslash that starts a Python escape
+  is kept, any other backslash (and `\N` always) is doubled, a `"` that another `"` follows is escaped, and on the
+  one-line form so is a `"` that ends the text. So a module always parses (Python rejects `\x` without two hex digits
+  and an unknown `\N{…}`, and the generated pytest settings turn the warning for `\d` into an error), which
+  `python-docstring-escapes.process.spec.ts` checks with the seeded CPython (task 432, fix round 1).
+- **Loaded, not only compared (2026-11-28, throwaway, not committed).** A, I and O written whole and run through
+  `RuffFormatter`: formatting is idempotent and changes no docstring line, and the formatted I and O docstrings compare
+  as before (O and I exact). CPython 3.14.3 `-I -W error -m compileall` passes on all three, and every
+  `types` module of each imports with httpx and pydantic 2 under `PYTHONWARNINGS=error`. No conformance or
+  determinism fixture holds a model description, so those runs do not exercise the docstrings.
+
+#### Re-owned and refused, with owners
+
+Design §5's Python items, and what the M5a tasks left refused or unwritten, each with its owner.
+
+| Item | State | Owner |
+|---|---|---|
+| `use_eager_iterables` | `Config/NotYetHonoured`; the type ships unwired (task 430) | Phase 3, re-check on new evidence (§5) |
+| The idempotency-header configuration shape | The behaviour is written to the contract (task 415) | Phase 3 (§5) |
+| Page names beyond the configured scheme | `page_number` written from H (task 434); `offset`, `cursor_url`, a `page_number` with no current-page field, a top-level array page and `continue_on_empty_items` refused | Phase 3 (§5); the F35 coverage gap waits on them |
+| Webhooks | Written from L (ON-49, task 416); an unset `standardwebhooks_extra_name` refused | Phase 3 (ON-49) |
+| WebSockets | Refused whole (task 416) | Phase 3 (§5) |
+| Server variables and option default values | Refused (task 435), so `client-core` is written from its reduction | Phase 3, re-check on new evidence |
+| The five reasons of task 480 and the date shapes of task 477 | Refused; no checklist config meets them | Phase 3 ([surface](f22-python-surface.md)) |
+| Acronym type names | Written since 2026-12-06: an `id` word after another word is `ID`, its plural `IDs` ([F22 surface notes](f22-python-surface-2.md)) | Done (follow-up 481-T) |
+| The `$shared` group of `api.md` (`# Shared Types`) | Written since 2026-12-06 | Done (follow-up 481-S) |
+| TS `# ILGS` placement in `api.md` | Written in resource order since 2026-12-06 | Done (follow-up 481-U) |
+| The method docstrings and the wrappers' property docstrings | Written since 2026-11-28 ([432-M](#432-m-the-method-and-wrapper-property-docstrings-2026-11-28)) | Done (follow-up 432-M) |
+| `README.md` beside: organisation files, `MIGRATION.md`, `scripts/mock-spec.json` | Core raises `Unsupported/BehaviourNotWritten` for each, owner "phase 3, re-check on new evidence" (re-owned by task 433: A, I and O pin no content for them) | Phase 3 ([M5a proof](../07-implementation/phase-2/m5a-proof-v1.md)) |
+| A nullable field documented by its variant | Written with the variant's description under normalizer V1 (2026-12-06) | Done (follow-up 432-D) |
+
+#### 432-M: the method and wrapper-property docstrings (2026-11-28)
+
+Built. Read from the pinned caches only (A, I, O; P = openai-python v2.53.0 `@5e36cd3`), laid out by
+`renderMethodDocstring` and `renderWrapperPropertyDocstring` (`python-method-docstring.constant.ts`), with the field
+docstring's `readFieldBlocks` and its one-pass `escapeLine` reused.
+- **Text.** The operation's `description`, else its `summary` (`O resources/agency.py:54-55`, where both are set and
+  the description is written; `O resources/block.py:54-55`, summary only). The SDK model now carries both
+  (`IMethodModel.summary`, `.description`); the TypeScript writer does not read them.
+- **One line.** A method with no argument besides the request options and a text of one line is `"""config"""`
+  (`O resources/config.py:52`). The limit is the field docstring's 79 characters (UNCONFIRMED for a method).
+- **Opening.** The opening `"""` stands alone (`O resources/agencies_with_coverage.py:52-55`, `O resources/agency.py:54`),
+  unless a line of the first paragraph, wrapped at 80, holds a sentence end that more text follows on the same line:
+  the paragraph is cut there, the part before going on the opening line and the rest keeping its wrapped lines after a
+  blank one (`A resources/messages/batches.py:100-108,143-149`; P `@5e36cd3` `resources/files.py:73-77` and
+  `resources/images.py:66-68`). A sentence that ends at the end of a wrapped line is not cut
+  (`P resources/images.py:619-621`, repeated at `:745`, `:871`, `:1624`, `:1750`, `:1876`, where "Creates an image given
+  a prompt." ends line one and its link fills line two). Narrowed in fix round 1 (2026-11-28): this one rule fits every
+  pinned case, but A's spec cannot be tied to its SHA and P's is not pinned, and no I or O method has such a paragraph,
+  so it is UNCONFIRMED.
+- **`Args:`.** Written when the signature has any argument besides the request options, even with none documented
+  (`O resources/agency.py:57-64`), never otherwise (`O resources/agencies_with_coverage.py:52-55`). An entry per
+  documented argument, in the signature's order, so each stream overload in its own (`A resources/completions.py:111,209`),
+  a header argument after the keyword ones (`A resources/models.py:62-65`), an undocumented one left out
+  (`O resources/routes_for_location.py:60-75`). An entry's description wraps at 80 columns not counting `name: `, its
+  later lines and paragraphs 4 deeper (`I resources/embeddings.py:65-91`), with no summary split
+  (`O resources/arrivals_and_departures_for_location.py:80-81` against the field's
+  `O types/arrivals_and_departures_for_location_list_params.py:29-32`). The four request-option entries close it, fixed
+  (`O resources/agency.py:58-64`, `I resources/embeddings.py:93-99`).
+- **Overloads.** Each stream overload carries the docstring before its `...`; the `@required_args` implementation has
+  none (`A resources/completions.py:69-152,367-386`).
+- **Wrapper properties.** `with_raw_response` and `with_streaming_response` carry the fixed text and
+  `For more information, see https://www.github.com/<production_repo>#<anchor>`, the repository without its
+  `#branch` (`I resources/embeddings.py:30-35,40-44` and I's `isaacus-dev/isaacus-python`; `O resources/agency.py:26-31,36-40`
+  and O's `OneBusAway/python-sdk`). The client's properties and the sub-resource accessors have none
+  (`I _client.py:128-134`, `I resources/classifications/classifications.py:20-22,73-75`). `production_repo` is now on
+  the SDK model (`IPythonTargetModel.productionRepo`).
+- **UNCONFIRMED, not written.** A path argument's entry: A writes one (`A resources/models.py:63`, its spec giving the
+  description on the parameter and its schema), O writes none (`O resources/agency.py:57-64`, its spec on the parameter
+  only), and neither spec can be tied to its SHA. An `idempotency_key` entry: no pinned method takes one. A
+  deprecation line: A's deprecated `count_tokens` has none in its docstring. The docstring of a method with neither
+  description nor summary (none pinned), and the wrapper docstrings without `production_repo`. A's and P's
+  other opening-line forms (`A resources/beta/files.py:80`, `P resources/files.py:205`), which no rule here explains.
+- **The check.** `python-docstrings.acceptance.spec.ts` builds I and O whole and compares every method and
+  wrapper-property docstring of each written `resources/` module with the pinned one: I's 38 and O's 176, async twins
+  included, member by member (class lower-cased, as follow-up 481-T leaves acronym casing apart). The text is compared
+  as written, the spacing of the entries exactly, and the `Args:` entries as a set, each entry's whole text, since
+  stainlex's keyword order is not O's in nine methods (the ordering gap task 634 owns). All match; the ledger
+  (`test/fixtures/target-python/surface/method-docstring-differences.json`) held I's `dimensions` and `top_n` entries
+  (follow-up 432-D, the field documented by its variant) until 2026-12-06 and is empty.
+
+#### 432-C: the two codes raised (2026-11-28)
+
+- **`Python/PackageNameNotAllowed` (Error).** Raised by the finder beside the refusal of a package name that is set and
+  no snake_case identifier Python imports as it is (`listPackageNameErrors`); stainlex's reading of the catalogue's
+  "invalid" (UNCONFIRMED). It has no spec node, so core locates it at `targets.python`, not `targets.python.package_name`.
+  An unset package name raises nothing.
+- **`Python/DuplicateDeclaration` (Warning).** Raised at the model beside each refusal of a model whose module another
+  type of the same Python name takes (`PythonModelShapeFinder.findModuleClashes`): an earlier model (`a module name
+  another model has`; by a `python` `type_name` or by initialisms), a method response's alias or class (`a module name a
+  method response has`), or a method's params (`a module name a method's params has`), each two types of one name
+  (fix round 1 added the last two). A clash with `self`, a member or an import is not two types, and a `…Typed` class
+  clash is a writer refusal with no model to place it on, so neither raises it.
+- **Named in the refusal (fix round 1, 2026-11-28).** Core reports a Warning only for a target with no refused shape
+  (`TargetBuildService.reportUnwritableShapes`, `packages/core/src/services/target-build.service.ts:108-111`, ruled to
+  stay), so each of those refusals' reasons ends `(Python/DuplicateDeclaration)`, which a user does see.
+
+#### The floor
+
+Met, as the controller's ruling reads it (task 425; [conformance gate](f22-python-conformance.md)): every written
+scenario is covered, `121 − 35 − 5 = 81` on `sync` and `121 − 35 − 4 = 82` on `async`, with 0 `fail`. Rerun on this tip
+(2026-11-28, CPython 3.14.3 × Pydantic 2.12.5): `test/e2e/m5-python-conformance.e2e.spec.ts`, which asserts those counts
+exactly, passes, as do `m5-python-generated-tests` (68 and 108 tests, none skipped) and `m4-python-skeleton`. The
+design's literal floor of 101 is not met: ON-65's listed `notWritten` rows stand between, so the ruling is what
+the gate checks.
+
+#### F4
+
+Task 432 adds no diagnostic code, so F4 gains no row. Follow-up 432-C raises two catalogued codes and adds none.
+The Python writer no longer raises `Unsupported/BehaviourNotWritten` from its inspection. Core still raises it for the three artefacts above.
+
+<!-- source: 02-spec/f22-python-notes.md -->
+
+## Python target: dated update notes (2026-11-10)
+
+Dated notes moved out of [Python target](f22-python.md) to keep that page under the 400-line budget, as the other F22
+notes pages were. Front matter and `stainless_keys` stay on the main page. The sections below are verbatim.
+
+### Update, 2026-11-10: settled from the observed output
+
+Source: the observed Python SDKs (A anthropic-sdk-python `40155da`, I isaacus-python `12b6674`, O OneBusAway
+python-sdk `b90fe1f`), as recorded in [part 1](../03-stainless-reference/python-output-observed-v1.md) and [part 2](../03-stainless-reference/python-output-observed-v1-2.md), retrieved 2026-11-10. A bannered file
+counts directly. A bannerless runtime file counts only where I and O agree
+([design §3.4](../07-implementation/phase-2/m4-design-v1.md), controller note of 2026-11-10). The text above is
+left as written; this section supersedes it where they differ.
+
+**Settled**
+- **Streaming is `stream=True` overloads, not separate methods.** One method carries three `@overload` signatures
+  (`stream: Literal[False] | Omit` returning the model, `Literal[True]` returning `Stream[...]`, `bool` returning the
+  union) and one implementation, in the sync class and again in the async class, with `AsyncStream` on the async side
+  ([part 2](../03-stainless-reference/python-output-observed-v1-2.md), topic 7, `A resources/completions.py:48,154,260,366@40155da`; bannered). The params file splits into
+  a base type, `...NonStreaming`, `...Streaming` and their union (`A types/completion_create_params.py:26-136@40155da`).
+  The runtime tail of the [F14](f14-streaming-and-websockets.md) row above, "separate streaming methods where the
+  endpoint always streams", is withdrawn. A's `messages.stream()` helper is hand-written
+  (`A resources/messages/messages.py:1031@40155da`, over tier-3 `lib/`), so it is not generated shape.
+  [targets/python.md](../03-stainless-reference/targets/python.md) is corrected to match.
+- **`python_version_range` default.** `requires-python` is `>= 3.9` in all three SDKs, with classifiers 3.9 to 3.14
+  ([part 1](../03-stainless-reference/python-output-observed-v1.md), topic 2, `A pyproject.toml@40155da`, same in I and O). The documented schema default is `>= 3.9`
+  ([targets/python.md](../03-stainless-reference/targets/python.md) line 129, `[SCH]`), and the observed value agrees,
+  so the stainlex default for a new SDK is `>=3.9`. Not observed: a pinned config with the key unset.
+- **Retry values.** Defaults are 2 retries, a 0.5 s first delay and an 8 s cap
+  (`A _constants.py:10,13-14@40155da`, equal in I; bannered). The delay is `min(0.5 * 2**n, 8.0)` times
+  `1 - 0.25 * random()`, so jitter only shortens it. `retry-after-ms` is read first, then `retry-after` (seconds or
+  an HTTP date), and a value above 0 and up to 60 s is used as is. A request retries on a timeout, a transport error,
+  `x-should-retry`, 408, 409, 429 and 5xx. The loop is `max_retries + 1` attempts. I and O have the same logic
+  (`I _base_client.py:725,767,771,984@12b6674`, `O _base_client.py:729,771,775,988@b90fe1f`), so this passes the
+  I-and-O test ([part 1](../03-stainless-reference/python-output-observed-v1.md), topic 4). It agrees with [F12](f12-retries-timeouts-idempotency.md).
+- **Timeout values.** Stock default is 60 s with a 5 s connect timeout, and a pool of 100 connections with 20 kept
+  alive (`I _constants.py:6-11@12b6674`; bannered). A's 600 s, 1000 and 100 are customer-tuned
+  (`A _constants.py:8-11@40155da`). The README text reads the constant.
+- **Idempotency header: generated, never sent.** A key `stainless-python-retry-<uuid>` is generated once per non-GET
+  request, and it is sent only when `_idempotency_header` is set. That attribute is `None` in all three SDKs
+  (`A _base_client.py:396,456,839@40155da`, `I _base_client.py:391@12b6674`, `O _base_client.py:391@b90fe1f`). So no stock SDK sends an idempotency
+  header. How the header name is configured stays UNCONFIRMED.
+- **Query default.** The runtime `Querystring` defaults to `array_format="repeat"` and `nested_format="brackets"`
+  (`I _qs.py:30-31@12b6674`, `O _qs.py:26-27@b90fe1f`, and `A _qs.py:23-31@40155da`; the three agree, so the bannerless file passes the I-and-O test; [part 2](../03-stainless-reference/python-output-observed-v1-2.md), topic 11). This contradicts the docs' comma default. An API can override
+  it in the client: the client's `qs` property sets it: I and A emit `comma`
+  (`I _client.py:139-140@12b6674`, `A _client.py:152-153@40155da`; bannered) and O emits `repeat`
+  (`O _client.py:362-363@b90fe1f`; bannered). `indices` is implemented in A and O and raises `NotImplementedError` in I
+  (`I _qs.py:103-104@12b6674`), so it is a newer-vintage feature and stainlex implements it.
+
+**Checked and unchanged: the Rye or uv edition rule.** The rule above is Rye under `python.2025-10-08` and uv from
+`python.2025-11-20`. No fixture names an edition: `.stats.yml` carries no edition key in A and I and only the endpoint
+count in O ([part 1](../03-stainless-reference/python-output-observed-v1.md), drift row 8), and the configs are not in the evidence. The observations do not contradict
+the rule. I and O (Feb and Aug 2026) use Rye and A uses uv (switched at 0.52.2, `A CHANGELOG.md:829@40155da`). This is
+consistent with "no edition and no `use_uv` gives Rye", provided A's config sets an edition or `use_uv`, which is
+unknown. The rule is therefore not corrected and not confirmed by a fixture.
+
+**Still UNCONFIRMED**
+1. What a fixture's config sets for edition or `use_uv`. Needs the isaacus config (pinned, task 303) read against I's
+   Rye output.
+2. How the idempotency header name is configured.
+3. Webhooks, WebSockets and generated `environments`: no observed SDK has any ([part 2](../03-stainless-reference/python-output-observed-v1-2.md), topic 10).
+4. Offset and limit pagination classes, and what triggers the JSONL decoder (A only).
+5. What config decides the `Resource` class-name suffix (I and O have it, A does not).
+
+
+### Update, 2026-11-10: the skeleton's own wording (ruling ON-27)
+
+The Python walking skeleton (M4 task 325) emits a few strings that stainlex wrote itself, because the observed pages
+record no generated text for them. Under ruling ON-27 such wording is allowed only as a recorded divergence. These are
+the recorded divergences:
+
+| Where | Stainlex's wording | Why it is not the observed text |
+|---|---|---|
+| `_client.py`, the constructor's docstring | Builds the client. An option not given falls back to its environment variable, else its default. | The observed docstring names the environment variables (topic 3), but its text is not recorded |
+| `_client.py`, a missing required credential | The `<option>` client option must be set, by the argument or `<VARIABLE>`. | A missing key raises the package's error at construction (`I _client.py:76-80@12b6674`); its text is not recorded |
+| `resources/<name>.py`, an empty path parameter | `<param>` must be a non-empty string, not `<value>` | The guard raises `ValueError` with a fixed message (part 2, topic 6); its text is not recorded |
+| `_base_client.py`, `max_retries=None` | max_retries cannot be None; give 0 to turn retries off | `None` raises `TypeError` in the constructor (part 1, topic 4); its text is not recorded |
+| `resources/<name>.py`, the comment before the keyword tail | Extra request parameters, for anything the arguments above do not cover. | The observed comment is paraphrased, not recorded (part 2, topic 6) |
+
+`Request timed out.` and `Connection error.` are not on this list: they are observed (part 2, update of 2026-11-10).
+M5 replaces each row once the observed text is recorded on an evidence page.
+
+<!-- source: 02-spec/f22-python-responses.md -->
+
+## Python target: non-model responses, header parameters and constants (M5 task 436)
+
+Dated notes of task 436 ([ON-65](../06-decisions/overnight-decisions-2026-11-13.md)), kept out of
+[Python](f22-python.md) to hold that page under the 400-line budget. Front matter and `stainless_keys` stay on the main
+page.
+
+**Update 2026-11-14 (task 436).** The shapes the `auth`, `client-core` and `serialisation` fixtures refused as "a response
+that is not a declared model", "a header parameter" and "an x-stainless-const value". Evidence letter: H = honcho-python-core
+`@9be4f05` (Stainless-generated, pinned as `test/reference/honcho-python-core-9be4f056`, its cache filled by
+`pnpm reference:fetch`); P = openai-python v2.53.0 `@5e36cd3` (Stainless-generated, pinned by task 435, ON-66);
+lumaai = lumaai-python `@6360134` (tier A, ON-26). openai-python 2.54.0 `@03b3ec4` is Castiron output and only a lead.
+
+**Written.**
+- **A list response.** The method's inferred name (`responseTypeName`, such as `RecordListResponse`) is a `TypeAlias`
+  in its own module `types/<snake name>.py`: `__all__`, then `RecordListResponse: TypeAlias = List[Record]`, with no
+  `from __future__` line (`H types/workspace_search_response.py:1-10`). `types/__init__.py` re-exports it
+  (`H types/__init__.py:11`); the method returns it and passes it as `cast_to`
+  (`H resources/workspaces/workspaces.py:54,298,334`). The item is a declared model (H) or a plain string, `List[str]`
+  (lumaai-python `types/generations/concept_list_response.py:8@6360134`; lumaai is a tier-A reference fixture,
+  [reference SDKs v2](../03-stainless-reference/reference-sdks-v2.md) section 8 and ON-26, and the file carries the
+  generated-file banner, so it counts under the phase 2 plan's Appendix A). Ruling on task 436's report, 2026-11-14.
+  The module is flat, `types/<snake name>.py`, as the params modules are; H's cited map alias sits in a sub-resource
+  folder (`types/workspaces/…`), and sub-resources are refused.
+- **A map of anything** (an object with no properties, no composition and schema-less additional values, from
+  `additionalProperties: true`): the same alias form, `Dict[str, object]`
+  (`H types/workspaces/peer_working_representation_response.py:8`). Fix round 1 narrowed it to exactly this.
+  *Update 2026-11-22 (task 480):* a declared model aliasing inline objects now declares their classes before the alias,
+  but a method response alias still writes none: one whose type holds a named inline object is refused as
+  `a method response alias of inline objects`, as no pinned response alias declares a class
+  ([surface notes](f22-python-surface.md), task 480).
+- **A schema-less response** (`{}`): `-> object` and `cast_to=object`, with no module
+  (`H resources/workspaces/webhooks.py:108,135`).
+- **A plain string response** (a JSON string of no format): `-> str` and `cast_to=str`, with no module and no `Accept`
+  line (`P resources/files.py:339,363`, async `:693,717`). The runtime reads it as the body's text as it is
+  (`_response.py:54`), so a JSON string keeps its quotes, as P's does. Fix round 1.
+- **A response with no content** (a `204`): `-> None`, `cast_to=NoneType` from `_types`, and
+  `extra_headers = {"Accept": "*/*", **(extra_headers or {})}` before the call
+  (`lumaai resources/generations/generations.py:216,228,237`, `P resources/containers/files/files.py:232,248,259`).
+  Fix round 1.
+
+**Still refused, re-owned on F22.** Each stays `Unsupported/NotYetWritten`, owner
+F22 (M5):
+- **Any other response that is not a declared model** (`a response that is not a declared model`): a scalar other than
+  a plain string (an integer, a number, a boolean, a formatted string), a union, an inline object, a nullable or
+  enveloped one. The pinned SDKs write none of these; the only union response alias is in openai-python 2.54.0, a lead.
+  A list of any other item and a map of anything but schema-less values (`Dict[str, int]`, a map of models) are refused
+  under the same reason.
+  *Update 2026-11-21 (task 477):* an inline object of properties composing at most one model is now written as a class
+  module ([surface notes](f22-python-surface.md), task 477); the other inline objects stay refused.
+- **A header parameter** (`a header parameter`): the one pinned instance is A's `betas`, a list renamed by
+  `x-stainless-param` and joined with commas (anthropic spec `@0422543`, `A resources/models.py:77-80@40155da`). No
+  pinned SDK sends a scalar header parameter or renames a hyphenated header name to snake case, so the `serialisation`
+  fixture's `x-trace-id` stays refused.
+  *Update 2026-11-22 (task 478):* that one shape, an optional list renamed by `x-stainless-param` and joined with
+  commas, is now written; every other header parameter stays refused under this reason
+  ([surface notes](f22-python-surface.md), task 478).
+- **An `x-stainless-const` value** (`an x-stainless-const value`): no pinned spec of a Python SDK (anthropic, honcho,
+  isaacus, lumaai, OneBusAway) marks one, so how Python fills it in is unobserved.
+
+A declared model whose `types/` module a response alias takes is refused (`a module name a response alias has`); an
+alias method reserves no module, as it writes none. Two aliases whose names snake-case to one module are not checked
+against each other: the SDK model's name claim keeps the names distinct, and a method-level refusal for it is left out.
+
+So `auth` is written for Python, and `client-core` and `client-quiet` keep only task 435's refusals. `serialisation` and
+`serialisation-repeat-dots` stay refused on the header parameter and the constant. These rows move to gate 425 as
+`notWritten` exceptions with the reasons above ([plan, tasks 2](../07-implementation/phase-2/m5-python-plan-tasks-2-v1.md),
+task 425).
+
+Specs: `model-file.service.spec.ts`, `resource-file.service.spec.ts`, the finder spec's `refusalsByFixture`, and
+`python-responses.process.spec.ts` (on the wire, both Pydantic majors).
+
+**Update 2026-12-06 (task py-writer-gaps).** Two refusals that stopped lumaai's regenerations 2 to 10
+(`test/parity/m7-regeneration.spec.ts`) were checked against the pins
+([observed, part 5](../03-stainless-reference/python-output-observed-v1-5.md)).
+
+- **Query and body parameters together: written.**
+  - H shows the shape. The query arguments come before the body ones, each group sorted (`orderRequestFields`).
+  - The body fields are the call's `body=`. The query fields are the last argument of `make_request_options(...)`.
+    Both go through the one params type (`renderParamsTransforms`).
+  - The plain call that is not paginated is that form composed with the single-location forms (UNCONFIRMED: H's
+    calls are all paginated).
+  - Still refused: the pair beside a stream or an upload.
+  - H's own five such methods stay refused, as `a body sent whole`.
+  - Specs: `python-request-shapes.spec.ts` (fixture `test/fixtures/target-python/query-and-body`). Conformance:
+    `serialisation/f19-query-and-body`, on `serialisation-plain`'s new `items.tag`.
+- **A scalar header parameter: still refused** (`a header parameter`, UNCONFIRMED). No pin shows one. A's joined
+  `betas` list is the only header form, and it is already written. Lumaai's patch 07 header therefore stops
+  regenerations 7 to 10. *Update 2026-12-06 (task patch07, user decision on M7 close triage B-6 (a)):* lumaai now
+  takes a Python variant of patch 07, an optional boolean query parameter beside the body (`H resources/workspaces/workspaces.py:138-140`,
+  `resources/workspaces/sessions/messages.py:189-193@9be4f05`), so all 10 build; the header refusal stays, owned by
+  phase 3 ([F46](f46-stainless-migration.md)).
+
+<!-- source: 02-spec/f22-python-scripts.md -->
+
+## Python target: scripts and the CI file (M5 task 420)
+
+Dated notes of task 420, on their own page to hold [Python](f22-python.md) under its line budget. Evidence letters: O =
+OneBusAway python-sdk `@b90fe1f`, A = anthropic-sdk-python `@40155da`, L = lithic-python `@a345491`.
+
+**Update 2026-11-14 (task 420, fix round 1).**
+- **What is written.** `scripts/bootstrap`, `format`, `lint`, `mock`, `test`, `scripts/utils/ruffen-docs.py` and
+  `.github/workflows/ci.yml`. The Rye form is O's scripts and the uv form A's, chosen as `pyproject.toml` is. The CI file is L's
+  lint, build and test jobs without the hosted parts (P8). `settings.file_header` heads each script after its shebang.
+- **Pydantic v1 skip (A `scripts/test:67-69`).** The uv `scripts/test` runs the lowest and highest supported Python under
+  both Pydantic majors and skips v1 on the highest only when that is 3.14 or later, where v1 is unsupported. A range capped
+  below 3.14 runs v1 on every bound.
+- **`scripts/mock` omissions (UNCONFIRMED).** Three things in O's script are not written. The `--install` branch (O
+  `scripts/mock:7-10`) only pre-fetches Steady. The `STAINLESS_OPENAPI_SPEC_URL` fallback (`:15-16`) and the embedded,
+  gzipped copy of the spec (`:18-23`) are how O gets a spec with no argument. stainlex has no spec URL to embed, and its
+  `.stats.yml` carries no `openapi_spec_url` (`StatsFileService`), so the spec comes only from the first argument or an
+  `openapi_spec_url` line the customer adds (A `scripts/mock:7-18`).
+- **The generated CI `test` job fails out of the box.** `scripts/test` starts the mock through `scripts/mock`, which stops
+  with "No OpenAPI spec path/url provided" when it has neither, and the job sets no `TEST_API_BASE_URL`. A generated
+  SDK's CI test job is red until the customer adds `openapi_spec_url` to `.stats.yml` or points `TEST_API_BASE_URL` at a
+  server. Open item.
+- **The uv-form `ci.yml` is UNCONFIRMED.** No uv SDK's `ci.yml` is pinned. The uv installer step and `uv build` are
+  stainlex's own, and the generated file says so in a comment. The uv installer is not version-pinned, while Rye is (0.44.0).
+- **Executable bit (built, 2026-11-14).** writer-kit `IOutputFile` has an optional `isExecutable`. The output file
+  writer calls `IFileSystem.makeExecutable` (`chmod 0o755`, a no-op on Windows) after writing such a file, and the mode
+  survives the rename into the output path. `scripts/bootstrap`, `format`, `lint`, `mock` and `test` are executable and
+  `ruffen-docs.py` is not. **UNCONFIRMED:** that the references' scripts are `100755` and `ruffen-docs.py` `100644`; the
+  pinned `reference.json` records no file mode. The behaviour follows the observed calls: `ci.yml` and `scripts/test` call
+  `./scripts/x` directly (L `ci.yml:38,101,104@a345491`, A `ci.yml:35,92,95` and `scripts/test:33@40155da`, all read from
+  the pinned cache; L's `scripts/` and A's `ci.yml` are now in the pins). The mode is part of the output's identity in
+  the Python writer spec's hash, and not in the determinism manifest elsewhere. **Git:** the generated branch
+  is built by `git add --all` from the output directory (`GeneratedBranchService.commitRootTree`), which records the
+  executable bit from the file system. On Windows, where `core.fileMode` is false, git records `100644`; follow-up
+  (not built, owner F37, M6b): stage executables with `git update-index --chmod=+x` from the files' flags.
+- **`ruffen-docs.py`.** Written from behaviour. It honours `-l` (O's accepts it and always uses 100) and has no `-S`.
+  Tests in `python-scripts.process.spec.ts` cover `-l`, the `pycon` prompts and the exit codes.
+
+<!-- source: 02-spec/f22-python-status.md -->
+
+## Python target: headers, idempotency and logging (M5 task 415)
+
+Dated notes of task 415 (headers, idempotency, logging, JSON Lines `on_event`), kept out of [Python](f22-python.md) to hold that page under the
+400-line budget. Webhooks and WebSockets are on [their own page](f22-python-webhooks.md). The page is named for the companion convention, but holds only the task 415 notes: a later task with notes of its own takes its own page. Front matter and `stainless_keys` stay on the main page.
+
+**Update 2026-11-14 (task 415).** Idempotency, timeouts, logging and the platform headers. Evidence letters: I =
+isaacus-python `@12b6674`, A = anthropic-sdk-python `@40155da`, O = OneBusAway python-sdk `@b90fe1f`, L =
+lithic-python `@a345491`, P = openai-python v2.53.0 `@5e36cd3`.
+- **Already in the runtime, now tested.** A non-GET call makes one `stainless-python-retry-<uuid>` key before its first
+  attempt and every retry reuses it (`O _base_client.py:979-982`). Every attempt sends the six platform headers, the
+  retry count and the read timeout (the call's own, else the client's `60`) (`O _base_client.py:450-457,2058-2067`), the
+  `User-Agent` and a JSON `Content-Type` on a call with a body. The two omitted-behaviour warnings for them are gone.
+- **Idempotency header (UNCONFIRMED shape).** `client_settings.idempotency.header` is lifted from the refusals. The
+  client sets `self._idempotency_header = "<header>"` after the base constructor, and a method that is not a GET takes
+  `idempotency_key: str | None = None` after the keyword tail and passes it to `make_request_options`. The attribute is
+  `None` in I, O, L and A and no pinned SDK sets it or shows the keyword (`O _base_client.py:1950-1978` is the
+  runtime's end of it), so both follow F12 contract 7. A caller's key or explicit header is never replaced.
+- **`<PREFIX>_CUSTOM_HEADERS`.** Both constructors read it, one `Name: value` per line, the `default_headers` argument
+  winning (`O _client.py:158-166,520-528`, `L _client.py:211-218,647-654`).
+- **`<PREFIX>_LOG`.** The package root calls `_setup_logging()` (`O __init__.py:40,89`): `debug` and `info` turn the
+  package and httpx loggers on; any other value leaves them alone.
+- **Redaction (UNCONFIRMED, F18 contract 8).** `Authorization`, `Proxy-Authorization` and the cookie headers, and the
+  header and query names the client's schemes send a key in, are logged as `***`: in the request options line, in
+  both URLs the client and httpx log, and in the response headers. A filter in `_utils/_logs.py` does it; the generated
+  client registers its names. P's `SensitiveHeadersFilter` (`P _utils/_logs.py:11-41@5e36cd3`) redacts three header names as `<redacted>`. The `<redacted>` text is not followed, because the F18 TypeScript status note, the TypeScript target and the shared scenarios write `***`.
+- **`omit_stainless_headers` (UNCONFIRMED).** No Python SDK shows it. The client sets `_omit_stainless_headers = True`,
+  which the base client reads to send no `X-Stainless-*` header and gives `{}` for the platform headers, and the client
+  leaves out its own `X-Stainless-Async`. A header the caller names is still sent. The `User-Agent` stays.
+- **Known gap (UNCONFIRMED).** `with_raw_response` and `with_streaming_response` still send the internal
+  `X-Stainless-Raw-Response` header under `omit_stainless_headers` (`runtime/templates/_response.py`), because the base
+  client reads it back from the request. F18 contract 10 says every `X-Stainless-*` header, so this is open; no Python
+  source shows whether Stainless strips it. A later task owns it. No scenario tests it.
+- **JSON Lines `on_event` (F14 contract 6, ruling ON-62).** `_decoders/jsonl.py` is a template. Each line is a
+  `ServerSentEvent` with no event name, so only the `data_starts_with` and fallthrough handlers apply, with the same
+  actions as `_streaming.py`; `error` raises the status-less `APIError`. The connection is closed however the loop ends.
+  A JSON Lines method is still refused (task 407), so no SDK ships the decoder yet (lifted by task 437, below). The
+  Python conformance driver maps
+  a status-less `APIError` to `errorClass: api`.
+- **Not yet.** A method's `default_request_options` (`timeout`, `max_retries`) and a client's `default_headers` stay
+  refused, and no stainlex `log_level` client option exists (F18 acceptance 4 and `f18-log-query-api-key` name one, so
+  they need a Python divergence). `f12-acceptance-5` expects `stainless-node-retry-`, which Python never sends.
+  Specs: `python-client-options.process.spec.ts`, `client-headers.service.spec.ts`, `test_logs.py`, `test_streaming.py`.
+
+**Task 434 notes (2026-11-14): paginated methods.** The resource writer reads `method.pagination`. The method-level
+`pagination` refusal is gone, and `ResourcePagePartsService` reads the page (shapes and citations on
+[F13](f13-pagination.md), update 2026-11-14).
+- `basic` and `pagination-single` are no longer refused for Python.
+- `pagination` keeps five scheme refusals: `link_page` (`cursor_url`), `offset_page` (`offset`), `numbered_page` (a
+  `page_number` scheme without a current page field), `single_page` (a top-level-array body) and `continuing_page`
+  (`continue_on_empty_items`). No pinned Python SDK shows any of them, so each is re-owned on F22 (ON-65).
+- The whole `pagination` fixture stays `notWritten` for Python, which covers its 13 scenarios. Seven of those exercise
+  schemes that are written.
+- Specs: `resource-file.service.spec.ts`, `pagination-file.service.spec.ts`, `python-paginated-methods.process.spec.ts`,
+  `test_paginated_methods.py`, `test_paginated_single.py`.
+
+**Task 437 notes (2026-11-14): JSON Lines methods; switch-less streams stay refused.** Evidence letters as above;
+A = anthropic-sdk-python v0.90.0 `@40155da`.
+- **JSON Lines, written.** A method that streams JSON Lines is a plain method returning `JSONLDecoder[Event]`
+  (`AsyncJSONLDecoder[Event]` in the async twin), cast to the same type, with `stream=True`, importing both decoders from
+  `_decoders.jsonl` (`A resources/messages/batches.py:19,278-327,581-630@40155da`, a bannered file;
+  `A resources/beta/messages/batches.py:363,413@40155da`). Every real build with such a method now ships
+  `_decoders/jsonl.py` and `_response.py`'s JSON Lines branch. A response with no `streaming` block (MB-1) is written the
+  same way. Keyword arguments are written as for any method; A's beta twin takes `betas`
+  (`A resources/beta/messages/batches.py:356@40155da`), a header parameter, which stays refused with every header
+  parameter until task 436. The wrappers list the method as A's beta file does (`:826,850,874,898`); the non-beta file
+  leaves it out of them (`A resources/messages/batches.py:633-714@40155da`).
+- **Not written, A's own.** A's method first retrieves the batch for its `results_url` and sends
+  `Accept: application/binary`. Both belong to A's API, and whether either is generator output is UNCONFIRMED, so
+  neither is written.
+- **JSON Lines, refused.** A param switch, which no pinned Python SDK shows. And, stainlex's own reading of MB-1
+  (UNCONFIRMED): a response with no `streaming` block in an SDK whose `on_event` rules change how a line is read
+  (including rules that reach no line, which would drop every line). The decoder applies the SDK-wide rules to every
+  line, while such a response is read plain.
+- **Switch-less server-sent event stream, re-owned on F22 (ON-65).** No pinned Python SDK shows a generated method that
+  always streams: A's hard-coded `stream=True` calls are its `messages.stream()` helper and its JSON Lines methods, P
+  v2.53.0 `@5e36cd3` is pinned for two files only, and openai-python 2.54.0's are Castiron leads (ON-66). The
+  refusal now reads "a stream no param switches on, which no pinned Python SDK shows". `streaming-default`
+  (`events.tail`) and `streaming-handlers` (`events.stream`) stay `notWritten` for Python, which gate 425 lists.
+- `streaming` is no longer refused for Python, so its 7 scenarios leave `notWritten`. All 7 call with `consumeStream`,
+  which the Python conformance driver does not run yet (it runs `await` only). That is task 424's work (the driver,
+  which must also iterate the JSON Lines decoders); gate 425 only gates on it.
+  `streaming-default` and `streaming-handlers` stay `notWritten` (7 scenarios). Among them `f14-jsonl-unconfigured`
+  exercises a written method and is held back only by `events.tail`, so 425 may split it out (ba9659da).
+- Specs: `resource-stream-parts.service.spec.ts`, `python-json-lines.process.spec.ts`, `test_json_lines.py`,
+  `test_json_lines_unconfigured.py`, and `refusalsByFixture` in the finder spec.
+
+<!-- source: 02-spec/f22-python-surface-2.md -->
+
+## Python target: the structural checklist on all three SDKs (M5 task 481)
+
+Dated notes of task 481, kept out of the [structural checklist](f22-python-surface.md) page, which is at its 400-line
+budget. Evidence letters as there: A = anthropic-sdk-python v0.90.0 `@40155da`, I = isaacus-python v0.16.0 `@12b6674`,
+O = OneBusAway python-sdk v1.31.0 `@b90fe1f`. The spec is
+`packages/targets/python/src/services/python-surface.acceptance.spec.ts`.
+
+### Result (2026-11-28)
+
+Every checklist item passes on each SDK, and each comparison names what it sets aside.
+
+| Item | A (derived config, trimmed) | I (whole) | O (whole) |
+|---|---|---|---|
+| `src/<pkg>/` module names | pass: every module stainlex writes is one A has; one naming gap listed (below) | pass: equal to I's, plus `_utils/_path.py` (topic 1); no naming gap since this task | pass: equal to O's, less four stale modules (below) |
+| Exception class names (topic 9) | pass: A's 18 less its four customer classes `RequestTooLargeError`, `ServiceUnavailableError`, `OverloadedError`, `DeadlineExceededError` (`A _exceptions.py:115-135`; [observed part 2](../03-stainless-reference/python-output-observed-v1-2.md), topic 9) | pass: the same 14 classes | pass: the same 14 classes |
+| Auto-paging | pass on `models.list` (task 480) | not exercised (topic 8) | not exercised: every method `paginated: false` |
+| The other five items | pass (task 480) | pass | pass |
+
+A's config is trimmed to some of A's resources, so A's module check is one way: each written module must be one of
+A's (`isTrimmedConfig`). I's and O's configs are their SDKs' whole configs, so theirs is equality.
+
+**The refusal ledger** (`test/fixtures/target-python/surface/refusals.json`) has no row for A, I or O. The refusals
+that remain in the writer are each re-owned with its reason and no pinned instance (UNCONFIRMED): the five task 480
+lists in [its section](f22-python-surface.md#inline-object-aliases-union-list-params-and-map-objects-task-480-2026-11-22),
+the date shapes of task 477, and the per-task guards above them on that page. None is met by a checklist config.
+
+### Module names of a run of initialisms
+
+A type's module is its name in snake_case, with a run of capitals split into the casing's initialisms, longest first,
+where a capital starts what follows (`toSnakeCaseByInitialisms`, through `PythonNamingService.toModuleName`, which now
+takes the SDK model's casing):
+
+- `IDNumber` in `id_number.py` (`I types/ilgs/v1/id_number.py:11`), `QACreateParams` in `qa_create_params.py`
+  (`I types/extractions/qa/qa_create_params.py:13`; I's config adds `qa` and `ilgs` as initialisms);
+- `Base64PDFSource` in `base64_pdf_source.py`, `URLPDFSourceParam` in `url_pdf_source_param.py`,
+  `URLImageSourceParam` in `url_image_source_param.py`, `JSONOutputFormatParam` in `json_output_format_param.py`
+  (`A types/base64_pdf_source.py:10`, `url_pdf_source_param.py:10`, `url_image_source_param.py:10`,
+  `json_output_format_param.py:11`; the derived config adds `pdf` and `json`).
+
+A plural initialism stays one word: O writes `StopIDsForAgencyListResponse` in `stop_ids_for_agency_list_response.py`
+(`O types/stop_ids_for_agency_list_response.py:22`). A capital run that is no run of initialisms stays one word
+(`ABCThing` is `abcthing`): no pinned SDK shows one (UNCONFIRMED). Member names (`toPythonName`) are unchanged. Every
+module clash check reads the same `toModuleName`, so a renamed module meets the existing refusals.
+
+### A closed enum both sides use has no params twin
+
+A writes a closed enum that responses and requests both use once, as a `Literal` alias with no `_param` module, and a
+params module imports the alias itself (`A types/web_search_tool_result_error_code.py:7`,
+`types/web_search_tool_request_error_param.py:7,13`; A's six `…_error_code.py` modules have no twin). An open enum
+keeps its twin (`A types/model_param.py:10`). `PythonLayoutService.hasParamTwin` is the one place this is decided:
+the model writer, the annotation writer and the shape finder read it. A closed enum only requests use keeps its twin:
+no pinned SDK shows one (UNCONFIRMED).
+
+### I's ILGS group in `api.md`
+
+I lists a models-only sub-resource where its resource stands in the config, after `# Enrichments`, with a heading
+alone for its parent, which has no group of its own: `# ILGS`, then `## v1` with its types
+(`I api.md:65-88`). The models are listed by name: I lists `Document` third, where its config declares `document`
+last (`I api.md:73-86`); O's two `$shared` models agree (`O api.md:4`). The order of names alike but for case is
+UNCONFIRMED. The written `api.md` of I is now byte-identical to I's (`python-api-md-model-only.spec.ts`).
+
+The ordering is gated by a new port member, `ILanguageProfile.listsModelOnlyGroupsInResourceOrder`, true for Python
+and, since follow-up 481-U (2026-12-06), for TypeScript: TS I places `# ILGS` the same way
+(`isaacus-typescript api.md:55-57@3c85fd30`). Go lists no models-only group, so its `api.md` is unchanged. No other
+pinned TypeScript SDK has a models-only group beside its resources (anthropic, hypeman, believe, finch, grid, chunkify
+and keycard `api.md` each list `Shared` first or none), so no TypeScript parity count moves.
+Python lists a `$shared` group since follow-up 481-S (2026-12-06): O titles it `# Shared Types` with no `Types:` label
+and one fenced import from the package's `types` (`O api.md:1-5`; A, L and the OpenAI SDKs show the same, `A api.md:1`,
+`L api.md:1`, `openai-python api.md:1`). A new port member, `ILanguageProfile.apiMdSharedGroupHeading` (`Shared Types`
+for Python, `null` for TypeScript and Go), carries the heading and drops the label. The names are listed in the same
+order as every Python group (by name), which the pinned lists follow. Only O's group is compared (`python-api-md-model-only.spec.ts`):
+A's derived config declares no `$shared` model, and the order of a longer list is the one point no stainlex build checks.
+
+### The `anthropic_beta` ruling (controller, owed since task 478)
+
+The derived parity config may declare `anthropic_beta`, and similar models, as declared models, where A's generated
+SDK writes a standalone module for them, labelled derived and not taken from a public config. The surface fixture
+declares three, each line carrying its evidence as a YAML comment (`configInsertions`):
+
+| Model | Declared under | A's module and listing |
+|---|---|---|
+| `anthropic_beta: AnthropicBeta` | `beta` | `A types/anthropic_beta_param.py`, `api.md:253` |
+| `message_tokens_count: CountMessageTokensResponse` | `messages` | `A types/message_tokens_count.py`, `api.md:86` |
+| `file_metadata: FileMetadataSchema` | `beta.files` | `A types/beta/file_metadata.py`, `api.md:534` |
+
+With them, `betas` is `Annotated[List[AnthropicBetaParam], PropertyInfo(alias="anthropic-beta")]`, as
+`A types/model_list_params.py:33` writes it, and no written module lacks a counterpart in A.
+
+**Where the declaration lives, a departure from the ruling's wording.** The three lines are inserted by the Python
+surface fixture into the derived config as it builds it, not committed to
+`test/parity/anthropic-0.85.0/stainless.yml`. That file is the TypeScript parity suite's derived config
+(`derivation-log.md`, `surface-classification`), and committing them would move the TypeScript parity output. The
+controller can overrule this and move them into the file.
+
+### Gaps the comparisons list
+
+- **A's `ThinkingConfigParam`.** The derived config names the model `thinking_config_param`, so its twin is
+  `thinking_config_param_param.py`, where A writes `ThinkingConfigParam` in `thinking_config_param.py` and has no
+  `thinking_config.py`. It is a derivation artefact of the parity config, listed as a naming gap
+  (`moduleNameGaps`). The ruling covers declaring models, not renaming one, so it is left for the controller.
+- **O's stale modules.** O carries `types/search_for_route_retrieve_params.py`, `…_retrieve_response.py` and the
+  two `search_for_stop` twins, which nothing in O imports or lists: its `api.md` and resources show only `list`
+  (`O api.md:306,318`, `resources/search_for_route.py:44`). They are left from a config whose method was `retrieve`,
+  and are listed as `staleModules`.
+- **Acronym type names (follow-up 481-T).** O writes `StopIDsForAgencyListResponse`, `RouteIDs…` and `…NearbyStopID`, and the
+  `# StopIDsForAgency` heading; stainlex writes `StopIds…`, `RouteIds…`, `…NearbyStopId` (task 477 report). The module
+  names agree. The names come from the SDK model's shared `toPascalCase`, which has no plural initialism; changing it
+  there moves the TypeScript output, so it needs a ruling on where a plural initialism is cased.
+
+**Note, 2026-12-05 (M7 task 636, parity round 1, Python).** Read from the pinned caches; each shape is written only
+as far as a pin shows it.
+- **Request order.** A method's keyword arguments (so its `body=`/`query=` dict, its docstring's `Args:` and its
+  `@required_args`) and a params `TypedDict`'s fields, nested classes too, are written required first, then optional,
+  each group by Python name in code-point order (`orderRequestFields`). lumaai, whose spec's md5 matches its
+  `.stats.yml` `openapi_spec_hash`, writes its spec's `generation_type, prompt, aspect_ratio, …` as `model` then the rest
+  alphabetically (`L resources/generations/generations.py`, `L types/generation_create_params.py:22-53@6360134`); O
+  and A do the same. I keeps spec order, and its config alone sets `settings.sort_schema_properties: false`
+  (`isaacus-dev-openapi/stainless.yml:108`). That key is not in the catalogue (`Config/UndocumentedKey`) and its effect
+  is UNCONFIRMED, so it is not read: I's Python is now written alphabetically where I keeps spec order (I is phase 3,
+  D107; the key needs a ruling). A model's fields keep spec order within each group (UNCONFIRMED). This closes the
+  ordering gap of the fix round 2 note in [part 1](f22-python-surface.md), and lumaai's 85 wire reorders with it.
+- **A keyword path parameter.** A string path parameter that is not positional is a required keyword argument, guarded
+  and filled into `path_template` in path order, and never sent in the query or the body
+  (`A resources/beta/skills/versions.py:131-136,166-169,180@40155da`). A method whose only params fields are such
+  parameters and joined header lists has no params module (A has none for `retrieve`/`delete`). Beside a sent keyword argument it is a required
+  field of the params type and is sent in no body, as H writes `workspace_id`
+  (`H resources/workspaces/peers/peers.py:71-76,102-105,108-111`, `types/workspaces/peer_update_params.py:12@9be4f05`;
+  fix round 1, controller ruling: D107 re-owns fixtures, not shapes). `api.md` lists it after `\*` (`A api.md:581,583`).
+- **An inline page item** is written as its own class, named by the SDK model's item name, in its own `types/` module,
+  and paged as such (`A types/beta/skill_list_response.py`, `A resources/beta/skills/skills.py:211`, `A api.md:562@40155da`).
+- **A pagination request field of no purpose** (A's `limit`) is a plain parameter of each paginated method; no page reads
+  it (`A pagination.py:13-47`, `A resources/models.py:89-94@40155da`).
+- **An error's `body`** is `object | None` in `APIError` and in the `APIError` and `APIStatusError` constructors, as all
+  five pins write it (`O _exceptions.py:29,40,63@b90fe1f`).
+
+**Note, 2026-12-05 (M7 task 637, parity round 2, Python).** Read from the pinned caches.
+- **The package root lists `NoneType`, and not `APIResponse` or `AsyncAPIResponse`, in `__all__`.** It imports
+  `NoneType` from `_types`. `APIResponse` and `AsyncAPIResponse` stay re-exported by `X as X` alone
+  (`L __init__.py:6,11,33-74@6360134`). I, O, A, H and lithic write the same.
+- **Open for round 3: nested class names.** These are lumaai's 16 check 2 rows.
+  - Under a component root, a nested class name starts at the property. O does this in `types/shared/references.py`
+    (`Agency`, `SituationActiveWindow`), H in `SessionContext`'s `PeerRepresentation…`, and L in `Generation`'s
+    `Assets` and in `GenerationRequest`'s params `Concept`.
+  - Under an inline root, the root's name comes first: O's `TripDetailRetrieveResponseDataEntry…`.
+  - A union variant takes the property's path as well as the variant's name, for example L's
+    `RequestGenerationRequest` and `KeyframesFrame0GenerationReference`.
+  - Stainlex always puts the root's name first, and names a variant without the property.
+  - Fixing this changes the nested names of every Python SDK, O's and A's among them. It is a stainlex bug, owned by
+    round 3.
+- **Open for round 3: `RequestOptions.security`.** Stainlex writes it in every SDK. Only P has it. It belongs only
+  with per-endpoint security, so it needs slots in `_types.py` and `_base_client.py`.
+- **`request_id` on `APIStatusError` needs a ruling.** O, I, L, H and lithic have none, among them the two newest
+  pins (lithic 2026-08-03, O 2026-08-23). A reads its own API's `request-id` (`A _exceptions.py:66,73@40155da`) and P
+  reads `x-request-id` (`P _exceptions.py:98,104@5e36cd3`). The header differs by SDK, so whether the attribute is
+  customer code or a setting is UNCONFIRMED. Go's `f16-acceptance-2` divergence already treats A's `RequestID` that
+  way. Dropping it would clear lumaai's 9 rows, but it would add rows to anthropic's check 2. It is not dropped
+  this round.
+- **A runtime vintage, not a bug.** lumaai's older runtime has no `content` argument on the client's
+  `post`/`put`/`patch`/`delete` (8 rows), and no `options` on the `Stream` constructors (2 rows). O has both.
+
+**Note, 2026-12-05 (M7 task 638, parity round 3, Python; controller rulings).** Read from the pinned caches.
+- **Nested class names.** Fixed in every Python SDK, so A's and O's nested names move too.
+  - Under a component root the name starts at the property. A component root is a declared model, or a params or
+    response type whose schema is a `$ref`. Examples: O `types/shared/references.py` `Agency`, H `SessionContext`'s
+    `PeerRepresentation…` (a `$ref` response named after its method), L `Generation`'s `Assets`, and the params
+    `Concept` of L's `GenerationRequest` body. P's params agree (`WebSearchOptionsUserLocation`).
+  - Under an inline root the root's name comes first: O's `TripDetailRetrieveResponseDataEntry…`.
+  - A union variant carries the path of the property that holds the union: L's `RequestGenerationRequest` and
+    `KeyframesFrame0GenerationReference`.
+  - A union that a property holds, with an inline object variant, is a `TypeAlias` under the property's path name:
+    L's `Request` and `KeyframesFrame0`, and A's `Content` (`A types/tool_result_block_param.py:17,30`). Every pin
+    does this; none writes such a union inline.
+  - A union that is the named type itself names its variants from themselves under a component root: P's
+    `AudioPCM` (`P types/realtime/realtime_audio_formats.py@5e36cd3`). A's `ToolParam` now writes A's own
+    `InputSchemaTyped` and `InputSchema` (`A types/tool_param.py@40155da`), where stainlex wrote `ToolInputSchema`.
+  - Each declaration follows what it holds, in a params module as in a model (L
+    `types/generation_create_params.py:56-110`, P's `completion_create_params.py`), since an alias must follow the
+    classes it names.
+  - The SDK model carries the facts (`INestedTypeNameModel.pathNames` and `isComponentRoot`). TypeScript and Go
+    ignore them, so their output does not move.
+  - UNCONFIRMED: an inline request body's params type is named like an inline response, root first. No pin has one
+    with a nested object.
+  - Two nested types with one Python name are refused, not written over each other.
+  - Left: the order of nested declarations among a class's fields. L follows the written field order, and stainlex
+    follows spec order. Check 2 does not compare order.
+  - Parity: lumaai check 2 36 → 10 (the 16 nested-name rows, the nine `request_id` rows and `security`); O 52 → 36
+    (`types.References`, `request_id`, `security`), none added; A, tier B, 1100 → 1102 (seven fixed, nine
+    `request_id was removed` rows added because A has it).
+- **`request_id` is dropped from `APIStatusError`.** This follows O, lithic, I, L and H. A reads `request-id` and P
+  reads `x-request-id`, so whether theirs is customer code is UNCONFIRMED. `f16-acceptance-2`'s Python divergence
+  compares no request ID.
+- **`RequestOptions.security` is written only with per-endpoint security.** P alone has it. L, O, I, A, H and
+  lithic have none, and none of their configs reaches the `2026-01-30` edition that switches per-endpoint security
+  on. The option is a slot in `_types.py`, `_models.py` and `_base_client.py`; these three moved to
+  `runtime/templates/`.
+- **481-T, plural initialisms, is left, UNCONFIRMED.**
+  - Only O shows it: `RouteIDs…` and `StopIDs…` for `route_ids_for_agency` and `stop_ids_for_agency`. One word,
+    `ids`, appears in one SDK. No pin has a counterexample (`Ids`, `Urls` or `Apis` in a class name).
+  - Go took a one-word override from one constant (`pdfs`). Python has no seam to do the same: the names in
+    question are the SDK model's inferred names (`responseTypeName`, `paramsTypeName`, the resource prefix). A
+    Python-local fix would need a model-wide rename pass. The shared `toPascalCase` is not changed.
+
+**Note, 2026-12-06 (M7 follow-up 481-T, Python).** Read from the pinned caches; the observations are recorded in
+[Python output observed, part 5](../03-stainless-reference/python-output-observed-v1-5.md). Supersedes the 481-T item
+of the round 3 note above.
+- **Python writes an `id` word after another word of a type name as `ID`, and its plural as `IDs`.** The SDK model's
+  shared casing gives `Id` and `Ids` there; Python respells them.
+  - The plural, in O: `RouteIDsForAgencyResource` (`O resources/route_ids_for_agency.py:23@b90fe1f`),
+    `RouteIDsForAgencyListResponse` and its `RouteIDsForAgencyListResponseData`
+    (`O types/route_ids_for_agency_list_response.py:11,14,22@b90fe1f`), `StopIDsForAgencyResource`
+    (`O resources/stop_ids_for_agency.py:23@b90fe1f`), the `types/__init__` exports (`O types/__init__.py:36,38`),
+    the `# StopIDsForAgency` and `# RouteIDsForAgency` headings (`O api.md:115,151`), the client's imports
+    (`O _client.py:90,92`) and the test classes `TestRouteIDsForAgency` and `TestAsyncRouteIDsForAgency`
+    (`O tests/api_resources/test_route_ids_for_agency.py:17,59`).
+  - The singular inside a camelCase wire word: O names the item of `nearbyStopIds`
+    `ArrivalsAndDeparturesForLocationListResponseDataEntryNearbyStopID`
+    (`O types/arrivals_and_departures_for_location_list_response.py:277@b90fe1f`). The shared casing splits words
+    at underscores only, so it gave `NearbyStopId`.
+  - No Python pin has a class name with an `Id` or `Ids` word after another word: A (`@40155da`), I (`@12b6674`),
+    O, lithic (`@a345491`), lumaai (`@6360134`) and H (`@9be4f056`), their whole `src/` trees. openai-python
+    2.54.0 writes `…ID` too, but it is a lead, not evidence (ON-66), so it is not cited.
+  - The module names do not move. `route_ids_for_agency_list_response.py` keeps `ids` as one word
+    (`toSnakeCaseByInitialisms`), so a name that differs only by this respelling is a module clash, refused
+    (`Python/DuplicateDeclaration`), never merged.
+- **Where it is done.** The writer's `applyNamingOverrides` (`PythonNamingOverrideService`), which `inspect`, `write`
+  and `api.md` all read, first applies the `python` `type_name` renames, then respells every type name the SDK model
+  holds through writer-kit's `ModelRenameService.respellTypeNames`:
+  - declared models;
+  - each method's params, params base and response type names;
+  - each part of a nested name.
+
+  `PythonNamingService.toTypeName` respells the names Python cases itself: resource classes, page classes, test
+  classes and `type_name` overrides. TypeScript and Go never call `respellTypeNames`, and `renameModels` still leaves
+  every inferred name as it is. TypeScript writes `RouteIdsForAgencyListResponse` as before. The shared
+  `toPascalCase` is not changed.
+- **As wide as the pins, no wider.**
+  - A config that takes `id` out of its initialisms, or spells `id` or `ids` in PascalCase itself (`custom_casings`),
+    keeps its own spelling (P1).
+  - UNCONFIRMED and not written:
+    - a leading or bare `Ids` (no pin; it stays `Ids`, as Go's plural rule leaves it);
+    - any other plural initialism (`URLs`, `APIs`; no pin either way).
+  - A's `JSON`, `MCP` and `PDF` come from its config's `custom_casings`, not from a Python rule.
+- **Parity.** onebusaway-python `[4, 36, 0]` → `[0, 0, 0]`: checks 1 and 2 pass, and check 3 is not run (tier C).
+  - All 40 rows were this respelling: the 4 compile rows of `RouteIDs…`/`StopIDs…ListResponse`, 28 rows on the two
+    response types, and 8 client property and method rows.
+  - anthropic-py (`[48, 1102, 0]`) and lumaai-python (`[0, 10, 0]`) do not move. None of their rows is a type-name
+    casing difference: A's are the trimmed config's absent models, lumaai's the runtime vintage.
+  - The TypeScript and Go rows match their recorded counts. The 33 fixtures `tools/hash-build-output.mjs` builds,
+    `readme` among them, hash byte-identical before and after the change.
+
+<!-- source: 02-spec/f22-python-surface.md -->
+
+## Python target: the structural checklist (M5 task 428)
+
+Dated notes of task 428, kept out of [Python](f22-python.md) to hold that page under the 400-line budget. Front matter
+and `stainless_keys` stay on the main page.
+
+**Update 2026-11-15 (task 428).** F22 acceptance 2, retargeted from lithic-python (unpinned) to the pinned fixtures
+([M5 design](../07-implementation/phase-2/m5-design-v1.md) §4). Evidence letters as in the
+[observed output](../03-stainless-reference/python-output-observed-v1.md): A = anthropic-sdk-python v0.90.0 `@40155da`,
+I = isaacus-python v0.16.0 `@12b6674`, O = OneBusAway python-sdk v1.31.0 `@b90fe1f`. The spec is
+`packages/targets/python/src/services/python-surface.acceptance.spec.ts`. Every cited line is read from the pinned cache
+(`pnpm reference:fetch`) and checked to say what the citation says before the output is compared with it.
+
+### What is built
+
+| SDK | Config | Written? |
+|---|---|---|
+| A | the pinned spec `04225437…`, the derived config `test/parity/anthropic-0.85.0/stainless.yml`, and `targets.python: { package_name: anthropic }` (as task 427 builds it) | Yes, the whole config, since task 480 (9 refusals before it, since tasks 478 and 479 merged; 16 after task 478 alone, 18 before it; task 475 lifted the four sub-resource rows, and four rows they hid showed) |
+| I | `test/fixtures/config/real/isaacus-dev-openapi`, the pinned spec `7055efce` | Yes, the whole config, since task 475 |
+| O | `test/fixtures/config/real/OneBusAway-sdk-config`, the pinned spec `c42d3d0a` | Yes, the whole config, since task 478 (1 refusal before it, 29 before task 477, 32 before task 476) |
+
+One refused shape stops the whole write. An SDK with no method is not built either (`NoHTTPMethodFound`), so A and O
+have no reduction that writes anything. The refusals of each full config are an exact ledger in
+`test/fixtures/target-python/surface/refusals.json`. When a refusal is lifted, the spec fails until the ledger is
+updated.
+
+**The I reduction (task 428, retired by task 475).** Task 428 dropped the three resources with sub-resources,
+`classifications`, `extractions` and `ilgs`, and `enrichments`, whose response imports `Document` from the `ilgs.v1`
+types (`I types/enrichment_response.py:6`). Task 475 writes sub-resources, so the whole config is written and nothing is
+dropped; the fixture keeps the field, empty.
+
+### Result per item
+
+| Item | A (whole, task 480) | I (whole, task 475) | O (whole, task 478) |
+|---|---|---|---|
+| `src/<pkg>/` module names | pass since task 481: each written module is one of A's (the config is trimmed), one naming gap listed ([task 481](f22-python-surface-2.md)) | pass: I's `.py` modules, plus `_utils/_path.py`, which A and O carry and I's older vintage lacks (topic 1); no naming gap since task 481 | pass since task 481: O's modules, less four stale ones ([task 481](f22-python-surface-2.md)) |
+| `Client`, `AsyncClient` and the named client | pass (`A _client.py:53,293,657,659`) | pass (`I _client.py:44,242,588,590`) | pass (`O _client.py:114,476,1590,1592`) |
+| `<PREFIX>_API_KEY` | pass (`A _client.py:93,333`) | pass (`I _client.py:76,274`) | pass (`O _client.py:146,508`) |
+| Exception class names (topic 9) | pass since task 481: A's less its four customer classes (`A _exceptions.py:115-135`) | pass: the same 14 classes as `I _exceptions.py` | pass since task 481: the same 14 classes as `O _exceptions.py` |
+| Auto-paging iteration | pass: `models.list` returns `SyncPage[ModelInfo]` (`A resources/models.py:102`), over `SyncPage` (`A pagination.py:13`) and the page base (`A _base_client.py:235,259`) | not exercised: I has no paginated method and no `pagination.py`, and neither does stainlex (topic 8) | not exercised: every O method is `paginated: false`; the page base is written (`O _base_client.py:230,254`) |
+| `.with_raw_response` / `.with_streaming_response` | pass, on the client (`A _client.py:143,147,383,387`) | pass, on the client and on both resources (`I _client.py:130-332`, `resources/embeddings.py`, `resources/rerankings.py`) | pass, on the client (`O _client.py:353,357,715,719`) |
+| `with_options` | pass (`A _client.py:251,491`) | pass (`I _client.py:206,404`) | pass (`O _client.py:437,799`) |
+| `extra_headers`, `extra_query`, `extra_body` and `timeout` | pass (`A resources/models.py:98-101`) | pass, on every written method, as often as in I (`I resources/embeddings.py:57-60`) | pass (`O resources/agency.py:49-52`) |
+
+Since task 480, every cited line of A, as of I and O, is checked in the pinned SDK and then found in the written one
+(`python-surface.acceptance.spec.ts`). Task 481's comparisons and rulings: [F22 surface, part 2](f22-python-surface-2.md).
+
+### The refusals and their reasons
+
+Each refusal is a writer gap that pinned evidence covers; those still refused are re-owned in the task sections below.
+
+| Reason the writer gives | Met in | F22 reason and pinned evidence |
+|---|---|---|
+| `naming overrides` | A (7) | Lifted by task 479 (see [Model naming overrides](#model-naming-overrides-task-479-2026-11-22)). A's seven models carry only `go` `model_name` entries, which Python carries and ignores; a `python` `type_name` is honoured, any other `python` category is still refused |
+| `an alias of inline objects` | A (`ContentBlock`) | Lifted by task 480 (see [Inline-object aliases](#inline-object-aliases-union-list-params-and-map-objects-task-480-2026-11-22)) for a declared model; a method response alias holding an inline object is still refused, as `a method response alias of inline objects` |
+| `a list param of union items` | A (`ContentBlockSource`, `messages.create`, `count_tokens`, and `betas` on `models.retrieve`, `models.list`, `beta.files.upload` and `download`) | Lifted by task 480 for a union whose variants are all objects or all scalars and literals; a mixed union keeps the reason |
+| `an object with no properties, or with properties and a map` | A (`Tool`) | Lifted by task 480 in a params type; split into `an object with no properties and no map` and `an object with properties and a map, outside a params type`, both still refused |
+
+Since task 480 no full config meets a refusal, so the ledger is empty for A, I and O. **Not on the checklist: nested class names.** I names a nested model by its own name (`Embedding`, `Usage`;
+`I types/embedding_response.py:10,21`). stainlex concatenates the path (`EmbeddingResponseEmbedding`), following the newer
+O vintage that the observed output records (topic 5, file naming). This is a vintage difference, and output parity (M7a)
+owns it.
+
+The finder reports the first refusal of each method and does not look inside a refused resource. Lifting one refusal
+can therefore show the next one.
+
+**Update 2026-11-15 (task 476).** `a name that is no snake_case Python identifier` is lifted for O. A camelCase path or
+query parameter takes its snake_case Python name (`toPythonName`): a path parameter is renamed in the signature, its
+guard and the path template (`O resources/agency.py:45,66-67,69`); a query parameter is passed under its Python name,
+and its params field keeps the wire name as a `PropertyInfo` alias (`O resources/stops_for_location.py:48,94`,
+`types/stops_for_location_list_params.py:16`). The `trip-details` resource is `resources/trip_details.py`,
+`TripDetailsResource` and `client.trip_details` (`O resources/trip_details.py:24,195`, `_client.py:299,971`). The
+spec is `packages/targets/python/src/services/python-wire-names.spec.ts`, which compares the cited lines. Lifting it
+showed 23 more `a response that is not a declared model` rows (every O response is an inline object, task 477) and two
+`a string of the date format` rows. The reason still refuses what no pinned SDK shows renamed (UNCONFIRMED): a keyword
+argument, a camelCase body field, a client option or a method; two parameters of one Python name are refused too.
+
+**Fix round 2026-11-16 (tasks 475 and 476 combined, ruling ON-70).**
+- `IWrittenResource.names` stays the config names, as the port contract and the TypeScript writer have it: the finder's
+  config key path, the conformance `neutral` name, the `types/` package and the parent-name rule read them, and `api.md`
+  lists a resource's models by them, so a hyphenated resource that declares models keeps them in `api.md`. Only the
+  client properties (`propertyPath`), the module path and the file path are cased, one segment at a time, and every
+  segment of a `types/` package with them. A hyphenated sub-resource is cased by the same rule as O's top-level
+  `trip-details`; no pinned SDK shows a hyphenated sub-resource, so that extension is UNCONFIRMED. The wrapper classes,
+  the sub-resource properties, the package `__init__.py` and the test paths take the cased last segment. The spec is
+  `python-hyphenated-resources.process.spec.ts`.
+- A webhooks resource whose name is no snake_case identifier is refused (`a webhooks resource name that is no snake_case
+  Python identifier, which no pinned SDK shows renamed`), with the other webhook shapes (owner phase 3), instead of
+  being cased: the one pinned webhooks resource, L's `webhooks`, is already snake_case (`L resources/webhooks.py@a345491`).
+- Two resources of one Python name under one parent (`trip-details` beside `trip_details`, or a webhooks resource beside
+  an HTTP one) would share a module, a file and a client property, so the later one is refused, naming the other
+  (`the Python name trip_details of resource trip-details`). No pinned SDK shows how Stainless tells them apart.
+
+**Fix round 2 (2026-11-16).**
+- A parameter's Python name is given in one place, `PythonLayoutService.listWrittenParameters` (a path or query
+  parameter cased, a body field as it is); the method, its refusals, the generated tests and the conformance driver
+  read it. A spec compares the argument names of every written O method (28) with the pinned signatures; the two
+  date-format resources (task 477) are left out. The pinned keyword order differs from the spec's order (O lists
+  them alphabetically within each group), which the spec does not compare: an ordering gap with no owner yet.
+- A declared model's `isStandaloneApi` is read in one place, `ModelDeclarationService`, for a config entry and for
+  `x-stainless-model` alike.
+- Newly refused, no pinned SDK showing either: a top-level resource whose client property a client member already
+  names (`the name of the client member with_options`; the members of the runtime's `BaseClient`,
+  `SyncAPIClient` and `AsyncAPIClient` in `runtime/src/_base_client.py`, the client's `copy`, `with_options`,
+  `with_raw_response` and `with_streaming_response`, and the client's options), and a method named like one of its
+  resource's sub-resources (`a method named like one of its sub-resources, which no pinned Python SDK shows`).
+- A webhooks resource takes its own scope rules (`webhookResourceScopeRules`), so a keyword name gives one shape.
+
+**Fix round 3 (2026-11-21).** One Python identifier-clash check (`toNameClashRefusal`,
+`constants/unwritable-shape-rules.constant.ts`) runs on every name the writer emits at every resource level: each
+resource's property name (top-level, sub-resource, webhooks), each method's name and each parameter's name. Newly
+refused, no pinned SDK showing any of them renamed:
+- a name the class it lands on already has as a member (`the name of the resource class member with_raw_response`):
+  every resource class has `with_raw_response` and `with_streaming_response` (`O resources/agency.py:24-41@b90fe1f`),
+  which would silently replace a sub-resource's property or a method of that name;
+- a leading underscore on a resource or method name (`a leading underscore, which the client's private members take`,
+  or the resource class's): the resource base's `_client`, `_get`, `_post`, `_patch`, `_put`, `_delete`,
+  `_get_api_list` and `_sleep` (`runtime/templates/_resource.py:12-41`), a wrapper class's `_<resource>`, and the
+  client's private attributes (`runtime/src/_base_client.py:321-356` and its private methods, the written
+  `_environment`, `_select_security` and each scheme's `_<scheme>_auth`, which no fixed list holds) all take one;
+- a resource or parameter whose Python name is `self` (`the name self, which a generated method's first parameter
+  already has`): a resource's name is its wrapper classes' `__init__` parameter, so `self` would write
+  `def __init__(self, self: ...)`, which does not parse; a cased `Self` is refused the same way.
+- a model, params twin, method params module or response alias whose module is named like a `types/` package beside
+  it (`a module named like the types package beside it, which no pinned Python SDK shows`), such as `types/beta.py`
+  beside a sub-resource's `types/beta/`, which shadows the module so `types/__init__.py` fails at import. None of A,
+  I, O, L or P has a module beside a package of its name in its whole `types/` tree at its pin, so it is refused rather
+  than laid out another way. Only a package a module is written in counts.
+
+The client's resource properties and their wrapper properties name a resource by its last Python segment and import it
+from its per-segment package path, and `api.md`'s positional arguments read `listWrittenParameters`.
+
+**Update, 2026-11-22 (task 476-S).** The same check refuses a name that would shadow an identifier a generated body
+calls, so the body would call the parameter. No pinned SDK shows either renamed (UNCONFIRMED), so both are refused:
+- a method, resource or parameter named like a name the generated module binds (`the name maybe_transform, which the
+  generated code already binds for an imported helper or local`): the names are read from `pythonImports`
+  (`constants/body-bound-names.constant.ts`), every runtime name written as a snake_case identifier plus `cast` and
+  `overload`, and the multipart local `extracted_files`, so they follow the writer's imports (`maybe_transform`,
+  `make_request_options`, `path_template`, `to_raw_response_wrapper` and its siblings; `O resources/agency.py:11-21@b90fe1f`).
+  A parameter shadows the helper its body calls; a resource is a wrapper `__init__` parameter; a method is a class
+  attribute that the class body's eagerly evaluated names resolve to, even under `from __future__ import annotations`:
+  the defaults `not_given` and `omit` and the decorators `cached_property`, `required_args` and `overload`. A method
+  named like another helper would be harmless but is refused with them (over-inclusive, the safe side);
+- a parameter named like its method's own params module (`the name card_create_params, which the generated method
+  body already uses for its params module`), which the body reads as `card_create_params.CardCreateParams`.
+`httpx`, bound by `import httpx` but read only in a signature's lazy annotation, is not refused.
+
+**Open (task 432 and the controller), closed by task 481.** Only I is written, so the retargeted acceptance 2 is met on one SDK of three.
+Auto-paging is not exercised on any pinned SDK: the only pinned paginated Python method, A's `models.list`, stays
+refused until both `sent by the client` and the header-parameter refusal are lifted.
+*Update 2026-11-22 (task 478):* both are lifted and O is written whole; `models.list` is now refused only for its
+`betas` item, an inline union in the parity config (`a list param of union items`, task 480). Task 480 alone does not
+give A's line: the parity config declares no `anthropic_beta` model, so even then it would write
+`List[Union[str, Literal[...]]]`, not `List[AnthropicBetaParam]` (`A resources/models.py:48`). Whether the parity config
+declares it is a ruling owed at task 481.
+*Update 2026-11-22 (task 480):* lifted; `models.list` is written and auto-pages. Its `betas` field is
+`List[Union[str, Literal[...]]]`, as foreseen.
+
+### Inline-object aliases, union list params and map objects (task 480, 2026-11-22)
+
+Task 480 lifted the last three reasons A met. A is written whole: no refusal, every resource, and every checklist
+line is found in the written SDK. Throwaway check, not committed: the written SDK compiles (`compileall`, CPython
+3.12, not the seeded 3.14), imports with pydantic 2.12, validates a `text` and a `tool_use` content block into their
+classes, and transforms a `ToolParam` whose schema carries an extra key.
+
+- **A declared model aliasing a union of inline objects** (`ContentBlock`, whose twelve variants the derived config
+  leaves inline) declares the inline objects' classes in its own module, then the alias, which keeps the discriminated
+  form `Annotated[Union[...], PropertyInfo(discriminator="type")]` (`A types/content_block.py:22-38`). `__all__` lists
+  the alias, then the classes. A aliases declared models only; the shape with classes in the module is P's
+  (`P types/realtime/realtime_audio_formats.py:9-36@5e36cd3`, and `_param.py:8-35@5e36cd3` for the params twin, both recorded in [observed part 4](../03-stainless-reference/python-output-observed-v1-4.md) and
+  newly pinned in `test/reference/openai-python-2.53.0/reference.json`). The classes keep an object model's order
+  (children first in a model, parents first in a twin); for a class nested deeper than a variant that order is
+  UNCONFIRMED, and in a twin an openai-python 2.54.0 lead (never evidence) shows children first. Class names keep the concatenated path (`ContentBlockResponseTextBlock`), the vintage difference noted
+  above.
+- **A list param of union items.** The item's variants decide the container, by the rule a model's aliased union
+  already followed (`findListParamHead`): all objects or object models give `Iterable[Union[...]]`
+  (`A types/content_block_source_param.py:14`, whose item A declares as a model), all scalars or literals give
+  `List[Union[...]]` (`A types/model_list_params.py:33` with `types/anthropic_beta_param.py:10`). That the inline union
+  is written in place of A's declared one is UNCONFIRMED; no pinned SDK inlines one. A mixed union, or one holding a
+  list, keeps `a list param of union items`.
+- **An object with properties and a map, in a params type** (`Tool.input_schema`), is three statements before the
+  class that holds it: `class <Name>Typed(TypedDict, total=False)`, `set_pydantic_config(<Name>Typed, {"extra":
+  "allow"})`, and `<Name>: TypeAlias = Union[<Name>Typed, Dict[str, <value>]]`; the field names the alias and `__all__`
+  lists the alias, not the class (`A types/tool_param.py:9,12-34`; the `Typed` class, the alias and `__all__` also in
+  `A types/beta/beta_tool_param.py:11-30`). The `set_pydantic_config` line follows `A types/tool_param.py:28` alone:
+  A's beta twin of the same schema omits it, so when Stainless writes it is UNCONFIRMED. A map whose values hold an
+  inline object of their own is refused, since the alias would name a class declared after it (UNCONFIRMED). A
+  model's params twin now puts every inline object's statements before its class, as A's one twin holding one does; a
+  method's params module keeps its class first. The `…Typed` name takes the writer's one clash check
+  (`toNameClashRefusal`) against the module's other classes.
+
+Still refused, each re-owned here with no pinned instance (UNCONFIRMED):
+- `a method response alias of inline objects`: no pinned response alias declares a class.
+- `an object with properties and a map, outside a params type`: in a model, or as a method argument; no pinned SDK has
+  a `…Typed` model class.
+- `an object with no properties and no map`: A's spec has none, and no pinned SDK shows one.
+- `an object with properties and a map of inline objects, …`: no pinned SDK shows one (fix round 1).
+- `a list param of union items`, for a mixed union.
+- A date inside any of these shapes stays `a string of the date format` (task 477).
+
+### Client-sent headers and a key beside its scheme (task 478, 2026-11-22)
+
+Task 478 lifted `sent by the client` (6 A rows), `sent beside its scheme` (O's last row) and the `a header parameter`
+rows of A's `anthropic-beta` (controller note of 2026-11-15). O is written whole: no refusal, every resource.
+
+- **A header the client sends is left out of the method.** A header parameter named by a
+  `client_settings.default_headers` key, an option's `send_in_header` or a header an auth scheme bound to an option sends
+  (`IParameterModel.isClientManaged`) is not in the signature, the params type or the request: A's methods take no
+  `anthropic-version`, which its client sends from `default_headers` (`A resources/messages/batches.py:89-99`,
+  `A _client.py:180`). `PythonLayoutService.listWrittenParameters` drops it, so the generated tests and the conformance
+  driver drop it too. A client-sent header that the SDK fills as an `x-stainless-const` constant is kept, as the method
+  itself would send it, and stays refused (`a header parameter`).
+- **A key that repeats its scheme's query parameter is sent once.** O binds `api_key` to `ApiKeyAuth` (`in: query`,
+  `name: key`) and also names `send_as_query_param: key`. The scheme alone sends it, from `default_query`
+  (`O _client.py:378-386`), so the transport is read as the scheme's own (`toSchemeSentOption`), as the TypeScript writer
+  reads the same repeat. Still `sent beside its scheme`, no pinned Python SDK showing either: a transport to another
+  query name, and any repeat in a header.
+- **A header parameter written as A writes `betas`.** An optional list of string items (a string, a string enum, a
+  union of those, or a declared model aliasing one), renamed by `x-stainless-param` so its Python name differs from the
+  header name (`isJoinedHeaderList`), is:
+  - a keyword argument after the query or body ones, `betas: List[AnthropicBetaParam] | Omit = omit`
+    (`A resources/models.py:48`; `file` then `betas` on upload, `resources/beta/files.py:287-288`);
+  - a params field under its alias, `Annotated[List[...], PropertyInfo(alias="anthropic-beta")]`
+    (`A types/model_list_params.py:33`), kept out of the query dict and the upload body (`A resources/models.py:142-149`,
+    `resources/beta/files.py:325`);
+  - merged into `extra_headers` before the call, `**strip_not_given({"anthropic-beta": ",".join(str(e) for e in betas)
+    if is_given(betas) else not_given})`, the caller's headers winning (`A resources/models.py:12,77-80`), in this
+    order: a binary response's `Accept` line, a timeout default, the merge, a resource header, then an upload's body
+    copy (`A resources/beta/files.py:215-226,312-325`, `resources/completions.py:387-392`). A streaming method merges it
+    in its implementation, after the timeout default, as A's streaming `completions.create` does
+    (`A resources/completions.py:387-392`; fix round 1, C1).
+  - no params module of its own: a method whose every params field is a header list writes none, re-exports none and
+    links none in `api.md` (`PythonLayoutService.findParamsTypeName`; A has no `model_retrieve_params.py` or
+    `file_download_params.py`, `A api.md:244,541`; fix round 1, I1).
+
+  The spec is `python-client-sent-headers.spec.ts`, against A's model with `AnthropicBeta` declared, as A's generated
+  output shows it declared (`AnthropicBetaParam`, `A types/anthropic_beta_param.py:10`).
+
+Still refused or left, each labelled:
+- `a header parameter`, re-owned on F22 (task 436): a scalar header, a required one, one its name does not rename, a
+  list of other items, and a client-sent constant. `two header parameters, which no pinned SDK shows`: a method with
+  more than one written header parameter.
+- A's `beta.files` add a fixed `files-api-2025-04-14` beta to the joined list and the default header
+  (`A resources/beta/files.py:105-115,216-226`). Neither the parity config nor the pinned spec carries that value
+  (`test/parity/anthropic-0.85.0/derivation-log.md:141`; the spec's `x-stainless-extend-default: true` alone does not
+  name it), so it is not written; the plain `models.py` form is. This differs from A; neither input carries the
+  value.
+- The parity config leaves `AnthropicBeta` inline, so `betas` is a list of an inline union, `a list param of union items`
+  (task 480) on `models.retrieve`, `models.list` and both `beta.files` methods; `messages.create` and `count_tokens` show
+  the same reason for their own params. A header list of plain strings, typed `SequenceNotStr[str]`, follows from the
+  cited forms but has no pinned instance (UNCONFIRMED).
+
+### Responses that are not declared models, and date params (task 477, 2026-11-21)
+
+Task 477 lifted `a response that is not a declared model` (26 O rows) and `a string of the date format` (2 O rows),
+ruling ON-70. O now has one refusal, `sent beside its scheme` (task 478); every O resource is written.
+
+- **An inline-object response is a class module.** A plain JSON response, not streamed, paginated or enveloped, whose
+  type is a non-nullable object of properties with no map of other properties, no part an object cannot merge and at
+  most one composed model (`findResponseClassName`), is the class `<responseTypeName>` in
+  `types/<snake name>.py`, re-exported from `types/__init__.py`. It extends the model it composes, imported from its
+  module (`O types/current_time_retrieve_response.py:9,26`, `ResponseWrapper` from `.shared.response_wrapper`), or
+  `BaseModel` when it composes none (`H types/workspaces/peer_chat_response.py:8@9be4f05`, an inline object of the
+  pinned honcho spec `d0fe5dad`: the non-streaming branch of `peers.chat`, `cast_to=PeerChatResponse` at
+  `H resources/workspaces/peers/peers.py:282`, linked at `H api.md:44`; `A types/beta/skill_create_response.py:10@40155da`,
+  an inferred `<Resource><Method>Response` name, corroborates; task 477 review m1). Its inline objects are classes before it and `__all__` lists them after it, as
+  in a declared model's module, with no `from __future__` line. The method returns it and passes it as `cast_to`
+  (`O resources/current_time.py:17,51,58`); `api.md` links it to its module (`O api.md:65`). A declared model whose
+  module a response class takes is refused (`a module name a method response has`, the reason the response aliases of
+  task 436 now share). The spec is `python-object-responses.spec.ts`: all 28 O inline-object responses (the 26
+  refused rows and the two date-format methods') are compared with the pinned modules class by class, each class's
+  lines as a multiset (task 477 review m2).
+- **Date params.** A `date` string is `Annotated[Union[str, datetime.date], PropertyInfo(format="iso8601")]` in a
+  params module, which imports the `datetime` module whole (`O types/schedule_for_stop_retrieve_params.py:5,15`), and
+  `Union[str, date]` in the method's signature, `date` imported from `datetime` (`O resources/schedule_for_stop.py:6,51`).
+  Both pinned instances are a field named `date`, not nullable; that another field name, or a nullable date
+  (`Optional[...]` of the same form), takes the same form is UNCONFIRMED (task 477 review round 2, N1). The
+  spec is `python-date-params.spec.ts`. The generated tests send a date as a string (`"2024-01-01"`, the writer-kit
+  deriver's value), where O's tests call `parse_date` (`O tests/api_resources/test_schedule_for_stop.py:32`); both
+  reach the same wire value.
+
+Re-owned on F22 (no pinned Python SDK shows them), each a refusal:
+- an inline-object response composing two or more models (still `a response that is not a declared model`), or a
+  model that is no object model (`a response composing <Model>, which is no written object model`);
+- an inline-object response of no properties, or with a map of other properties, or nullable (still `a response that
+  is not a declared model`);
+- a date in a declared model, on both its sides, its params twin included, in a response class, and inside an inline
+  object, a map or a union of a param or an argument (still `a string of the date format`; the objects and maps added
+  by the task 477 review, I1, the union by its round 2, U1);
+- a module that would import both the `datetime` module and the name `datetime` from it, as a date param beside a
+  date-time param would (`the datetime module beside the name datetime imported from datetime, which no pinned SDK
+  shows`).
+
+**Gaps left.**
+- Field order: 12 of the 28 response modules order a class's fields (and so its nested classes) differently from O
+  (O sorts within each required/optional group, with `id` first); two more differ only by acronym spelling. This is
+  the standing decision of [python output observed v1-3](../03-stainless-reference/python-output-observed-v1-3.md),
+  task 409 update item 7: the field order conflicts across the SDKs, so the writer keeps spec order (UNCONFIRMED).
+  The spec compares each class's lines as a multiset (task 477 review m3).
+- Acronyms in type names: O writes `StopIDsForAgencyListResponse`, `RouteIDsForAgencyListResponse` and
+  `…NearbyStopID` where stainlex writes `StopIds…`, `RouteIds…` and `…NearbyStopId`; the module names agree. This is
+  the type-name side of the acronym gap task 481 owns for module names.
+- `api.md` still writes `None` as the return type of a task 436 response alias; only the response classes are linked.
+
+### Sub-resources and the models they declare (task 475, 2026-11-15)
+
+Task 475 lifted `sub-resources` and `a model declared by a sub-resource` (ruling ON-70). The writer now writes:
+
+- **Resources.** A resource with written sub-resources is a package, `resources/<name>/`: its classes in `<name>.py`,
+  one module per sub-resource beside it, and an `__init__.py` that exports the six classes of each sub-resource that is
+  not standalone, then the resource's own six (`A resources/messages/__init__.py:3-34`, `resources/beta/__init__.py`).
+  A standalone sub-resource's classes are not re-exported (`I resources/classifications/__init__.py:3-19`,
+  `classifications.py`, `universal.py`). This is keyed on `standalone_api`, the same **UNCONFIRMED** cause as the types
+  layout below (fix round 2026-11-16). Each of the six classes reaches
+  a sub-resource through a cached property: the resource classes build it from the client, before the wrapper
+  properties (`I resources/classifications/classifications.py:20-22,45-47`; `A resources/messages/messages.py:79-81`);
+  the wrapper classes wrap the resource's sub-resource, after the method assignments (`I classifications.py:73-75`;
+  `A messages.py:2975-2984`). `resources/__init__.py` and the client list only the top-level resources; the client's
+  type-checking import names the package's module (`I _client.py:38-39`).
+- **Types.** A sub-resource's params, response aliases and models are in a `types/` package: its whole path when it sets
+  `standalone_api: true` (`I types/classifications/universal/`, `types/ilgs/v1/`; every I sub-resource is standalone),
+  and its path without its own name otherwise (`A types/messages/message_batch.py`, `types/beta/file_metadata.py`; no A
+  sub-resource is standalone). Keying the I/A split on `standalone_api`, here and in the resource package's
+  `__init__.py` above, is **UNCONFIRMED**: no pinned SDK has both kinds. The SDK model carries the flag on the resource and on each model it
+  declares (`isStandaloneApi`). Each such package re-exports its own modules, a package above it that holds none has
+  only `from __future__ import annotations`, and `types/__init__.py` re-exports none of them
+  (`I types/classifications/universal/__init__.py:3-6`, `types/classifications/__init__.py:3`, `types/__init__.py:3-10`;
+  `A types/messages/__init__.py:3-15`). The tests follow, `tests/api_resources/<parent>/test_<name>.py`
+  (`I tests/api_resources/classifications/test_universal.py`).
+- **A resource whose tree only declares models is not written.** I's `ilgs`, whose `v1` declares fourteen models and no
+  method, has no resource module and no client property (`I _client.py:34`); its models are still written to
+  `types/ilgs/v1/`.
+
+Re-owned on F22 (no pinned Python SDK shows them), each a refusal with this reason: webhook-unwrap methods in a
+sub-resource, a WebSocket method in a sub-resource, and a sub-resource named like its parent, whose module would be the
+parent's own `resources/<name>/<name>.py`. Sub-resources of a webhooks resource are refused with the other webhook
+shapes, owned by phase 3 (`sub-resources in a webhooks resource`; L's webhooks resource has none).
+
+**Gaps left, outside sub-resources.**
+- I's `api.md` has an `ILGS` group of types with no method (`I api.md:65-72`). Python lists no models-only resource
+  path, so stainlex's `api.md` has no such group. This is an `api.md` (F34) gap, not a layout one.
+- Two I modules keep the name `toSnakeCase` gives an acronym: stainlex writes `types/ilgs/v1/idnumber.py` and
+  `types/extractions/qa/qacreate_params.py` where I writes `id_number.py` and `qa_create_params.py`. The checklist lists
+  both as naming gaps (`moduleNameGaps`), so the module-name item still passes on everything else.
+- Lifting the refusals showed four A rows the finder had not reached: `messages.batches.retrieve` and `.results` send
+  `anthropic-version` (`sent by the client`, task 478), and `beta.files.upload` and `.download` take `anthropic-beta`
+  (`a header parameter`, re-owned by task 436).
+
+### Model naming overrides (task 479, 2026-11-22)
+
+Task 479 lifted `naming overrides`. A declared model's `python` `type_name` (`x-stainless-naming`) now renames the model
+at every use: the class, its module, its params twin, its `types/__init__.py` export and every reference to it. The
+rename is the one the TypeScript writer applies (`ModelRenameService`, shared in the writer kit), given the Python name
+(`PythonNamingOverrideService`), applied before the shapes are listed and before anything is written.
+
+**Pinned (A, anthropic 0.90.0 @40155da).** One name is the class, the module and the export:
+`types/raw_content_block_start_event.py:42` (`class RawContentBlockStartEvent(BaseModel)`), `types/__init__.py:143`
+(`from .raw_content_block_start_event import RawContentBlockStartEvent as RawContentBlockStartEvent`). The unrenamed name
+is a module of its own that aliases the renamed class: `types/content_block_start_event.py:7-8`
+(`ContentBlockStartEvent = RawContentBlockStartEvent`), exported at `types/__init__.py:121`.
+
+**Honoured.** A `python` `type_name` is PascalCased with the SDK's casing (ruling M76, "config wins", UNCONFIRMED as for
+TypeScript). It then takes the model checks the writer already has: a Python keyword, a module another model or a
+response alias has (checked over every written model, so a rename onto another model's name, or two renames onto one
+name, is refused, not dropped), a module a method's params are written in (task 479-P: `a module name a method's params
+has`, for a rename onto `<Resource><Method>Params` and for a spec schema of that name, compared as module paths so only a
+model in the method's own `types/` package clashes), and a module named like a types package. It also takes the one
+identifier-clash check (`toNameClashRefusal`, scope `types package`), which refuses a name the generated modules import
+(`BaseModel`, `List`, `TypedDict`, from `pythonImports`; `the name BaseModel, which the generated modules import`), and a
+class-identifier check. Another language's entries are carried and change nothing (D31).
+
+**Still refused (UNCONFIRMED, no pinned instance).** A `python` override of any other category (`model_name`,
+`variant_constructor`, `method_argument`) on a model: `a python naming override of category <category>`.
+
+**UNCONFIRMED, and open for output parity (M7a).**
+
+- *What gives A its `Raw` names.* A's spec has no `python` `type_name` on any declared model: the seven models carry
+  `go` `model_name` entries only (`test/reference/.cache/anthropic-04225437-openapi.yml:10261,10344`), and the spec has no
+  schema named `RawContentBlockStartEvent`. The rename is therefore made by A's `stainless.yml`, which is not in the
+  cache. stainlex writes those seven models under their spec names, so for them its output differs from A's: no
+  `Raw` class and no alias module. The refusal that hid this is gone because it was about a key Python never reads.
+- *The alias module* `content_block_start_event.py:7-8`, its docstring and `__all__`: no config key is known to cause it.
+- *Overrides on non-model types* (a `python` `type_name` on an array or a union variant, A's `Content`,
+  `anthropic-04225437-openapi.yml:7259,12722`) are carried by their type, not honoured, as before this task.
+- *`api.md`.* Fixed by task 479-A, for Python and TypeScript. `ApiMdFileService.build` applies the target's own rename
+  first (`ILanguageProfile.applyNamingOverrides`, the writer's `applyTypeNameOverrides`), so `api.md` lists a renamed
+  model by its new name, as A's does (`A api.md:93@40155da` lists `RawContentBlockStartEvent`, the class its
+  `types/raw_content_block_start_event.py` writes). A's `api.md` is alphabetical and stainlex's follows model order, which
+  is unchanged and UNCONFIRMED.
+
+<!-- source: 02-spec/f22-python-typecheck.md -->
+
+## Python target: the type-check gate (M5a task 427)
+
+**Dated note, 2026-12-05 (nox seed, D106 amendment): the `noxfile.py` and pyright blocks below are closed.** Both seeds
+have run. The gate passes all 70 cases with 0 pyright and 0 mypy errors on both Pythons, `noxfile.py` included. The
+"BLOCKED-ON-SEED" entries below are the history that led to the seed.
+
+Dated notes of gate task 427 (`f22-acceptance-5`), kept out of [Python](f22-python.md) to hold that page under the
+400-line budget. Front matter and `stainless_keys` stay on the main page. Evidence letters: I = isaacus-python
+`@12b6674`, L = lithic-python `@a345491`, A = anthropic-sdk-python `@40155da`.
+
+**Update 2026-11-15 (task 427).** `test/e2e/m5-python-typecheck.e2e.spec.ts` checks every Python SDK the writer
+builds as its own `scripts/lint` does: `mypy .` and `pyright` in the SDK's root, under its `pyproject.toml`, on the
+interpreter its `.python-version` pins (3.9), with the Pydantic v2 dev wheels installed offline.
+
+- **What is checked.** 16 of the 29 conformance fixtures are written (each given `targets.python.package_name:
+  acme`, as conformance gives it). The other 13 are refused for the shapes gate 425 lists `notWritten`, and are
+  listed, not checked.
+- **The Anthropic-spec SDK is not written.** The pinned spec (SHA-256 `04225437…`) with the derived
+  `stainless.yml` and the `targets.python` block of `compile.stainless.yml` raises 18 refused shapes (sub-resources
+  of `messages` and `beta`, the `anthropic-version` parameter sent by the client, an alias of inline objects, a list
+  param of union items, naming overrides, an object with properties and a map, and models declared by a
+  sub-resource). The e2e asserts the list as `inspect` returns it. The SDK has no error count; F22-5 stays open for
+  it until those shapes are written.
+- **mypy 1.17.1: 0 errors on all 16 SDKs, apart from `noxfile.py`.** The runtime and writer fixes:
+  - `_utils/_compat.py` `is_union`: A's version-branched form (`A _utils/_compat.py:24-29`); the earlier early
+    return left the 3.9 branch unreachable.
+  - `_utils/_typing.py`: `get_origin(typ) or typ` inline, as A does (`A _utils/_typing.py:25-37,117`), instead of a
+    helper typed `-> Any` whose comparisons returned `Any`.
+  - `_files.py`: the mapping and sequence branches narrow with `isinstance`. Through the `TypeGuard` helpers mypy
+    1.17.1 narrows the union to `Never`, and A's and L's own `_files.py` fail the same way under it. The config's
+    `exclude` of `_files.py` (I `pyproject.toml:167-170`) skips discovery only, so the imported module is still
+    checked.
+  - `_models.py`: the discriminator reader takes the model type `is_basemodel_type` narrows to, as A reads
+    `variant.__fields__` (`A _models.py:689`); the iterable validator's container is `type[Any]`.
+  - `_utils/_logs.py`: the redaction filter narrows `record.args` with `isinstance(args, Mapping)`.
+  - `_response.py`: the parsed body is cast to `R`, where A writes `# type: ignore` (`A _response.py:274-298`).
+  - The writer: `_ROOT_SECURITY` is annotated `dict[str, list[str]]`; the OAuth replay repeats the base client's
+    three `request` overloads; the OAuth runtime's flight is generic over its event, and a token request refuses an
+    unset client ID or secret.
+- **`noxfile.py` needs nox (BLOCKED-ON-SEED).** L and I install `nox` as a dev dependency (`L pyproject.toml:58`,
+  `I pyproject.toml:57`), and `mypy .` and `pyright` both check `noxfile.py`. The wheelhouse has no nox, so each
+  SDK keeps 2 mypy errors there (the import, and the decorator it leaves untyped). The e2e fails naming
+  `pnpm seed:python` once every other error is gone. Pinning nox and its dependencies needs their versions and
+  hashes, which takes one approved online lookup.
+- **pyright 1.1.399 (BLOCKED-ON-SEED).** pyright was never seeded, and no offline copy exists (not in the pnpm
+  stores, the npm cache, `PATH` or the wheelhouse; the uv cache holds only the PyPI wrapper 1.1.414, which downloads
+  the npm package when it first runs). `pnpm seed:pyright` installs the npm package into `.cache/pyright` (stack
+  decisions v3, S10). The gate resolves it through core's `ToolchainService` (`ToolchainKind.pyright`,
+  `STAINLEX_TOOLCHAIN_PYRIGHT`, defaulting to the seeded `index.js`, run on Node). Until it is seeded, every pyright
+  case fails with `Toolchain/NotFound` and the seed command, and asserts `pyright --version` is 1.1.399 once it runs.
+- **mypy version (open).** L pins `mypy==1.17`, which matches 1.17.0 only; task 404 seeded 1.17.1. Whether 1.17.0
+  narrows `_files.py` differently is unverified offline.
+
+**Update 2026-12-05 (task 427, after the D106 pyright seed).** The gate now runs on the lowest and the highest seeded
+Python (3.9.25 and 3.14.3, `PYTHON_INTERPRETERS`), with the seeded npm pyright 1.1.399 and mypy 1.17.1, over the 16
+written fixtures and the Anthropic-spec SDK. O = OneBusAway python-sdk `@b90fe1f`.
+
+- **The Anthropic-spec SDK is written.** Parity rounds 1 and 2 removed its 18 refused shapes, so the e2e asserts it is
+  written with no refusal, and checks it like the fixtures. It is **0 pyright / 0 mypy errors on both Pythons**.
+- **The environment matches the SDK's own CI.** The SDK is installed in development mode, as `scripts/bootstrap`'s
+  `rye sync` or `uv sync` installs it: one `.pth` naming its `src`, which is what hatchling 1.26.3 builds for that
+  install (`hatchling/builders/wheel.py:541-552`; building it needs `editables`, which the wheelhouse lacks, so the
+  gate writes the file). Calibrated on the pins with the same venv: I's own `_files.py` fails mypy 1.17.1 with 8
+  errors when the SDK is not installed, and passes installed. The earlier note's `_files.py` reading (the `TypeGuard`
+  helpers narrow to `Never`) was this environment gap, not the code. pyright reports 0 errors on I, and 9 on O, all in
+  `noxfile.py`.
+- **Runtime and writer fixes, each after a pin.**
+  - `_base_client.py`: `retries_taken = 0` before each retry loop (`O _base_client.py:987,1571`); the `cast_to` cast
+    carries O's own `# pyright: ignore[reportUnnecessaryCast]` (`O _base_client.py:1142,1726`).
+  - `_files.py`: back to the pins' `is_mapping_t` / `is_sequence_t` dispatch (`O _files.py:55-60`), as before
+    `fc0d5b17`. pyright strict flagged the `isinstance` form as an unnecessary `isinstance`.
+  - `_response.py`: the `cast_to` checks are A's inline conditions (`A _response.py:244-262`), so pyright narrows
+    `origin` through them.
+  - `_utils/_logs.py`: the redacted query parts are annotated `list[str]`.
+  - `_oauth.py` (stainlex only): the token body is narrowed with `is_dict` before it is read.
+  - `_streaming.py` (stainlex only): the error helpers are `raise_on_error_property` and `event_error`, without the
+    leading underscore. pyright strict reports a private module function that its own file never calls, and the
+    JSON Lines decoder reaches them through the module, which pyright does not count.
+  - The writer: a union of one member is written as the bare member, as A writes it (`A types/tool_param.py:49`);
+    `_client.py` imports the client's error only when it raises it (a required option, or unresolved per-endpoint
+    security), and `get_async_library` only when it sends `X-Stainless-Async`.
+  - The SDK tests: `build_request` sets its defaults with `setdefault`, and the binary upload mirrors the request
+    through O's `mirror_request_content` (`O tests/test_client.py:56,575`).
+- **No suppression was invented.** The one ignore added is O's own, on the same line. No `exclude` and no rule was
+  changed in the generated `[tool.pyright]` or `[tool.mypy]`.
+- **CLOSED 2026-12-05 (nox seeded, gate 70/70): the bullet below is history.**
+- **`noxfile.py` is the only error left (BLOCKED-ON-SEED, owner: the user).** No pin excludes it from pyright or mypy
+  (`[tool.pyright].exclude` and `[tool.mypy].exclude` in A, I, O, L and openai-python), and I, O, L and openai-python
+  install `nox` as a dev dependency (`I pyproject.toml:57`, `O pyproject.toml:57`, `L pyproject.toml:58`). So it is
+  checked with nox installed, and nox is not in the wheelhouse: D106 approved the pyright seed but not nox. Each of
+  the 16 Rye-form fixtures keeps 9 pyright and 2 mypy errors there, on both Pythons. The uv form writes no
+  `noxfile.py`, as A does, so the Anthropic-spec SDK has none. The gate asserts 0 errors outside `noxfile.py` first,
+  then fails naming the nox seed. What closes it: approve a nox seed. lumaai's `requirements-dev.lock@6360134` pins
+  `nox==2025.11.12` with argcomplete 3.6.3, attrs 25.4.0, colorlog 6.10.1, dependency-groups 1.3.1, humanize 4.13.0,
+  packaging 25.0, tomli 2.3.0, virtualenv 20.35.4, distlib 0.4.0, filelock 3.19.1 and platformdirs 4.4.0. The hashes
+  need one online lookup. The wheelhouse holds attrs 26.1.0, so attrs needs a ruling.
+- **pyright's 3.14 leg.** The SDK's `[tool.pyright]` pins `pythonVersion = "3.9"`, and the gate does not override
+  it, so on 3.14 pyright differs only in the installed packages it resolves. mypy has no `python_version` and checks
+  each interpreter's own version.
+
+<!-- source: 02-spec/f22-python-webhooks.md -->
+
+## Python target: webhooks and WebSockets (M5 task 416)
+
+Dated notes moved out of [Python target](f22-python.md) to keep that page under the 400-line budget, as the F21 status
+notes were. Front matter and `stainless_keys` stay on the main page. Evidence letters: L = lithic-python v0.130.0
+(`a345491`), P = openai-python (`5e36cd3`); cites are `key path:line@sha7`, from
+[Python output observed, part 3](../03-stainless-reference/python-output-observed-v1-3.md).
+
+### Update 2026-11-14 (task 416): webhooks written, WebSockets refused
+
+**The ruling.** [ON-49](../06-decisions/overnight-decisions-2026-11-11.md) makes task 416 follow L, not P:
+`standardwebhooks` behind the extra, no `tolerance`, an untyped `unwrap`, and `parse`/`parse_unsafe`. This supersedes the
+2026-11-13 controller note on [F22](f22-python.md). ON-49's dated correction says an unset extra name is an
+`Unsupported/NotYetWritten` refusal, not `Config/NotYetHonoured`: a target writer's only refusal channel is the
+`Unsupported/NotYetWritten` shape (`ITargetInspection`), and the conformance `notWritten` exceptions need that code.
+
+**Written** (a resource with one verified, base64-keyed `webhook_unwrap` method and no HTTP methods):
+- **The resource**, `resources/<name>.py`, sync and async classes with plain `def` methods (`L resources/webhooks.py:22,88@a345491`):
+  - the config's method name, untyped: it verifies, then returns `json.loads` of the payload (`:23-32`);
+  - `verify_signature`: a lazy `from standardwebhooks import Webhook`; a missing package raises the package's base error
+    naming the extra (`:34-59`); no `tolerance` argument;
+  - `parse` verifies and builds the event union with `construct_type`; `parse_unsafe` builds it without verifying
+    (`:61-85`).
+- **The client:** a cached `webhooks` property that imports its class in its body, and a `TYPE_CHECKING` import
+  (`L _client.py:84,430-433@a345491`); the key as an optional `str | None` option read from its environment variable
+  when not given, and kept by `copy` as `x or self.x` (`L _client.py:138,181-183,467,503@a345491`). The option is named
+  by `webhook_key_opt`; the raw and streaming wrapper classes list no `webhooks`, as in L.
+- **The package files:** the extra under `standardwebhooks_extra_name`, `standardwebhooks >= 1.0.1, < 2`
+  (`L pyproject.toml:45@a345491`), and, in the Rye form, `standardwebhooks` last among the dev dependencies
+  (`L pyproject.toml:63@a345491`).
+- **The events:** `types/parsed_webhook_event.py` with `ParsedWebhookEvent: TypeAlias = Union[...]`
+  (`L types/parsed_webhook_event.py:435@a345491`), and one class module per object event, named after the variant. The
+  union is `Annotated[Union[...], PropertyInfo(discriminator=...)]` when the method sets `discriminator`, the general
+  union writer's form (`P`, [part 2](../03-stainless-reference/python-output-observed-v1-2.md) §15.2); L's is plain.
+- **The strings** follow L with the option name and the client's name substituted: both docstrings and the missing-secret
+  `ValueError` (`L resources/webhooks.py:30,41,51@a345491`). The base-error text names `<project>[<extra>]`.
+
+**Refused**, owner "phase 3, re-check on new evidence", as `Unsupported/NotYetWritten`:
+- an unset `targets.python.options.standardwebhooks_extra_name`, because the default extra name is UNCONFIRMED;
+- a second webhook-unwrap method on the resource, an unverified method (no key), and a `utf-8` key: L shows none;
+- a webhook method beside HTTP methods, and a second webhooks resource (the event module has one name);
+- an event that is neither an object nor a declared model;
+- **every WebSocket method.** The one instance, P's Realtime file, is vendor-specific in its URL, headers and event
+  helpers, and the generic form is UNCONFIRMED (part 3 §3). `websockets_extra_name` therefore writes nothing yet.
+
+**Conformance.** Python holds `notWritten` exceptions on the 11 `webhooks/*` scenarios and on `f14-acceptance-5`,
+`f14-websocket-exchange`, `f14-websocket-no-reconnect-1000` and `f14-websocket-header-key`. Their fixtures set no extra
+name, or have a WebSocket method, so they stay refused and the loader's isolation audit holds.
+
+**UNCONFIRMED choices** (recorded, not Stainless behaviour):
+- whether `verify_signature`, `parse` and `parse_unsafe` are fixed output or come from method config (part 3 §7.2);
+- the class names: L writes `Webhooks` and `AsyncWebhooks`, while the other observed SDKs add a `Resource` suffix, so the
+  writer's one resource naming is used;
+- the union module's name, and the event modules' names (L names them `<event>_webhook_event`, for example
+  `CardCreatedWebhookEvent`; stainlex uses the spec's variant name);
+- whether `resources/__init__.py` exports the webhooks classes and whether `types/__init__.py` re-exports
+  `ParsedWebhookEvent`: the pin holds neither file. The output exports the event union from `types/` and nothing from
+  `resources/`;
+- `APIWebhookValidationError` (`L _exceptions.py:57@a345491`, exported at `L __init__.py:38,62`) is declared but never
+  raised in the files read, so it is not written;
+- the uv form's dev dependency list, which has no webhook instance.
+
+**Tests.** The generated code is run under pytest (Pydantic v1 and v2) against a stand-in for `standardwebhooks`, which
+the offline wheelhouse does not hold. The real-signature tests (real `whsec_` keys, a real timestamp window, the library's
+own failure type) are skipped until the package is seeded. **Owner: task 404's seed list** (`pnpm seed:python`, run
+online by the user): it needs `standardwebhooks >= 1.0.1, < 2` and its transitive wheels, each with the hash the seed
+file requires, which cannot be computed offline. The tests need no change once the seed is present.
+
+**Not yet.** The Python language profile still lists no webhook method, so `api.md` and the README omit
+`client.webhooks.*` (`L api.md:642-649@a345491`): task 422's, with the profile.
+
 <!-- source: 02-spec/f22-python.md -->
 
 ## F22 — Python target
@@ -5745,8 +7879,7 @@ natively. This feature is the Python target writer: it turns the SDK model into 
   max_keepalive_connections, keepalive_expiry}` set the httpx connection-pool defaults.
 - **Licence classifier.** `settings.python.license_classifier` sets the PyPI trove classifier written to
   `pyproject.toml`.
-- **README.** `readme.example_requests.raw_streaming_response` is the Python-only README example for
-  `.with_streaming_response` ([F34](f34-readme-and-repo-scaffolding.md)).
+- **README.** `readme.example_requests.python.raw_streaming_response` is the Python-only example for `.with_streaming_response` ([F34](f34-readme-and-repo-scaffolding.md)), else the `raw_response` slot's call. UNCONFIRMED, by analogy with `raw/01-config-schema.md:115`: its leaf keys (`type`, `endpoint`, `params`, `assign_to`, `response_property`), key-by-key inheritance from `default` with `params` replaced whole (D38), and that only the streaming example reads it.
 - **Extras names.** `options.websockets_extra_name` and `options.standardwebhooks_extra_name` name the
   optional extras. The extra's name is public surface (`pip install pkg[name]`).
 
@@ -5803,8 +7936,9 @@ natively. This feature is the Python target writer: it turns the SDK model into 
 1. The generated SDK passes the [F20](f20-target-contract.md) conformance suite with both the sync and
    the async client, on the lowest and highest Python version in its declared range, and with Pydantic
    v1 and v2.
-2. **Public-surface parity, structural checklist** against lithic-python and anthropic-sdk-python: the
-   same `src/<pkg>/` module names; `Client` and `AsyncClient` reading `<PREFIX>_API_KEY`; the same
+2. **Public-surface parity, structural checklist** against the pinned anthropic-sdk-python v0.90.0,
+   isaacus-python and OneBusAway python-sdk (retargeted from lithic-python, pinned for its surface only; task 432):
+   the same `src/<pkg>/` module names; `Client` and `AsyncClient` reading `<PREFIX>_API_KEY`; the same
    exception class names; iteration auto-paging; `.with_raw_response` and `.with_streaming_response`;
    `with_options` and the `extra_*` keyword arguments.
 3. The output-parity check ([output parity](../04-migration/output-parity.md)) passes against the last
@@ -5812,6 +7946,66 @@ natively. This feature is the Python target writer: it turns the SDK model into 
 4. With no `edition` and no `use_uv`, the repo scripts use Rye; with `edition: python.2025-11-20` they
    use uv.
 5. `pyright` and `mypy` report no errors on the generated package.
+
+**Note, 2026-11-10 (task 311, open list update).** The [observed-output page, section 15](../03-stainless-reference/python-output-observed-v1-2.md)
+reads openai-python (surface only, provenance rule applied). It settles part of what was open here:
+
+- **Webhooks.** `webhooks.unwrap(payload, headers, secret=)` and `verify_signature(..., tolerance=300)` are plain methods on a
+  lazily built `webhooks` resource. The failure type derives from `ValueError`, and openai-python has no `standardwebhooks`
+  extra. The config keys that name the methods, and the extra's presence in a stock SDK, stay **UNCONFIRMED**.
+- **WebSockets.** A `connect(model=..., extra_query=, extra_headers=, websocket_connection_options=)` call returns a context
+  manager over a connection with `recv`, `recv_bytes`, `send`, `close` and `parse_event`, backed by the `websockets`
+  library in a feature-named extra. No evidence for reconnect behaviour or for a path-parameter WebSocket.
+- **Environments.** No evidence for named environments in any of four Python references. The `environment="sandbox"`
+  argument in the table above rests on the config docs alone.
+**Dated updates of 2026-11-10** (settled from the observed output; the skeleton's own wording, ruling ON-27), in their own page: [F22 notes](f22-python-notes.md).
+
+### Update, 2026-11-13: M5 evidence (task 400)
+
+Source: [Python output observed, part 3](../03-stainless-reference/python-output-observed-v1-3.md). lithic-python
+v0.130.0 (`a345491`, 2026-08-03, bannered, pre-stlc) is now pinned as a surface-only fixture. This updates
+UNCONFIRMED item 3 above. Environments now have one observed instance. Webhooks have two, which disagree on
+verification. WebSockets still have one.
+
+**Task 407 builds:**
+- `_models.py` and `_response.py` as planned.
+- The `_streaming.py` template, made of two parts:
+  - The stock loop. L and O are identical here (clause (a)), and neither has an event dispatch.
+  - The `on_event` slot, written to the F14 contract.
+  Whether A's dispatch is codegen is **UNCONFIRMED**, because the cache has no history. Nothing is recorded as codegen.
+- `_decoders/jsonl.py`. Its names are admitted by rule (c), and its body is written fresh to F14.
+
+**Task 411** writes environments from L's shape (part 3 §1):
+- a module-level `ENVIRONMENTS` map, exported from the package;
+- a `Literal`-typed `environment=` argument before `base_url`;
+- the order: `base_url`, then `environment`, then `<PREFIX>_BASE_URL`, then the first entry;
+- "Ambiguous URL" and "Unknown environment" `ValueError`s;
+- `copy(environment=...)`.
+
+**Task 416 builds:**
+- **The webhook surface that L and P share:**
+  - `Webhooks` and `AsyncWebhooks`, with plain `def` methods;
+  - `unwrap(payload, headers, *, secret=None)` and `verify_signature(...)`;
+  - the `webhook_secret` option, read from `<PREFIX>_WEBHOOK_SECRET`;
+  - the three `webhook-*` headers through `get_required_header`;
+  - a `ValueError` when no secret is set.
+
+  **Open for the controller:** the two instances verify differently.
+  - L delegates to `standardwebhooks` behind a `webhooks` extra, with no `tolerance` argument and an untyped `unwrap`.
+  - P checks the HMAC by hand with `tolerance=300`, has no extra and returns a typed `unwrap`.
+
+  The plan's line for 416 names P's shape. The documented `standardwebhooks_extra_name` key matches L's.
+- **The WebSocket `connect(...)` manager and connection**, from P's single bannered instance (part 2 §15.3). The extra
+  name comes from `websockets_extra_name`. Its default when the key is unset is **UNCONFIRMED**.
+
+**Stays "phase 3, re-check on new evidence":**
+- the config that chooses library delegation or a hand-written check;
+- the default name of the webhooks extra and of the WebSocket extra;
+- whether `unwrap`/`verify_signature` are fixed output or come from method config;
+- WebSocket reconnect, ping or backoff, and naming for spec-generated or multiple WebSocket methods;
+- `{var}` server variables and per-environment variables;
+- the shape of OAuth client credentials. Neither L nor P has it, and task 414 writes to the F11 contract;
+- who wrote A's `_streaming.py` dispatch and `_decoders/jsonl.py`.
 
 ---
 
@@ -5822,6 +8016,656 @@ natively. This feature is the Python target writer: it turns the SDK model into 
 [F20](f20-target-contract.md), [F34](f34-readme-and-repo-scaffolding.md),
 [F35](f35-tests-and-mock-server.md)
 **Applies:** [P1, P2, P4, P7, P9](../01-principles/principles.md) · **Catalogue:** [all features](index.md)
+
+**Update 2026-11-13 (controller).** The "open for the controller" point above is settled by [ON-49](../06-decisions/overnight-decisions-2026-11-11.md): task 416 follows lithic-python 0.130.0 (`standardwebhooks` behind the extra, no `tolerance`, untyped `unwrap`, `parse`/`parse_unsafe`), and an unset `standardwebhooks_extra_name` is an `Unsupported/NotYetWritten` refusal owned by phase 3, per ON-49's 2026-11-14 correction (it was first written as `Config/NotYetHonoured`; WebSockets are refused whole, see [the webhooks notes](f22-python-webhooks.md)).
+
+**Update 2026-11-13 (task 405).** The runtime core now ships `_types`, `_compat`, `_qs`, `_files` and the `_utils`
+package, written fresh to O (`b90fe1f`). `Querystring` defaults to `repeat` and `brackets`, and implements all four
+array formats. `deepcopy_with_paths` is written to O's shape and wired to no option. Each file's evidence and
+admission clause are in `pythonRuntimeProvenance` (`packages/targets/python/src/constants/python-runtime-provenance.constant.ts`),
+not in the shipped files (ON-53). The diff table is in
+[part 3](../03-stainless-reference/python-output-observed-v1-3.md). The runtime now imports `typing-extensions`, `anyio`
+and `sniffio`, so `pyproject.toml` declares O's ranges for them.
+
+**Update 2026-11-13 (task 405, ON-56).** Docstrings and comments in the shipped runtime files are a permitted class
+of divergence. stainlex writes them fresh (G20) and adds no provenance to them (ON-53), so none needs its own row in
+the table above. Caller-visible text stays as the reference has it, which is what ON-27 keeps verbatim: exception and
+error messages, warning text, and the sentinel docstrings already ruled on. Every `timeout` argument also changed. The
+runtime's `make_request_options`, the generated resource methods and the generated client constructor now take O's
+`float | httpx.Timeout | None | NotGiven` (`O _base_client.py:1957`, `O resources/agencies_with_coverage.py:50`,
+`O _client.py:123@b90fe1f`), so `timeout=5.0` type-checks.
+
+**Update 2026-11-13 (task 406).** The runtime core now ships the base client, written fresh to O (`b90fe1f`): the
+retries, the platform and retry headers, request building, the page bases and `AsyncPaginator`, the sync and async
+httpx clients, `DefaultAioHttpClient`, and the idempotency slot, `None` by default. `_models.py` gains the request
+options the base client needs. The stream, raw-response, cast-override and response-class paths need `_response.py`
+and `_streaming.py`, so they wait for task 407. Until then a response is parsed as JSON into the model, with no
+nested construction. `pyproject.toml` now declares `distro` and the `aiohttp` extra, `_constants.py` declares the
+connection limits, and the generated client passes `_strict_response_validation`, `False` by default. The details
+read alongside are in [part 3](../03-stainless-reference/python-output-observed-v1-3.md).
+
+**Update 2026-11-13 (task 412).** `pagination.py` is generated output (bannered like the other generated modules, no stainlex
+provenance, docstrings and comments written fresh under ON-56) and exists only in an SDK with a scheme. The rules, the refusals and
+the evidence are in [F13](f13-pagination.md). The `_resource.py` template gains `self._get_api_list = client.get_api_list`
+(`O _resource.py:24@b90fe1f`), which a list method calls. Until task 407 builds a page's items as their model, the
+`cursor_id` page cannot read an id from the dict items the 406 interim leaves; its process test stands in for that step.
+
+**2026-11-13 (M5 task 407): runtime 3.** `_models.py` is now O's whole module, written fresh: models are built
+from responses without validation, nested values included, and keep unknown fields under Pydantic v1 and v2;
+`EagerIterable` ships unwired, as in O. `_response.py` (the parsed, raw and streamed responses and their wrappers)
+and `_streaming.py` ship bannerless, as in I and O, and the base client's stream, raw-response, cast-override and
+response-class paths are restored, replacing the interim parser. `_streaming.py`'s event loops are written from
+`streaming.on_event` to the F14 contract: the default list writes the stock loop byte for byte. The task 400 check on
+A's dispatch stays UNCONFIRMED (no history read), so the slot is contract-written and its provenance UNCONFIRMED, not
+recorded as codegen. The error class and messages of the `error` action and of `error_property` are UNCONFIRMED: the
+stock loop has none, A raises a status error and openai-python an `APIError`; stainlex raises `APIError` with no
+status, taking the message from the error's `message` (a recorded ON-27 divergence). `_decoders/jsonl.py` ships only
+when a JSON Lines method is written (clause (c), names only), with `_response.py`'s JSON Lines branch; a blank line is
+skipped, per contract 6, where A's decoder would fail on it. On-event rules are not applied to a JSON Lines stream in
+Python. Details: [part 3](../03-stainless-reference/python-output-observed-v1-3.md).
+
+**2026-11-14 (M5 task 407, fix round 1).** With 407 on top of 412, a `cursor_id` page's items are built as its model
+by `construct_type`, so 412's stand-in fixture in `test_pagination.py` is removed. An empty `event_type` list is now
+refused by the config schema (see [F14](f14-streaming-and-websockets.md)), so no target writes a handler with no
+condition. With task 410 in, its interim seam is gone: resource modules declare the four response wrappers and the
+`with_raw_response`/`with_streaming_response` properties, and streaming methods are no longer refused by the scope
+check. A JSON Lines method is still refused by the resource writer (`resource-stream-parts.service.ts`), so
+`_decoders/jsonl.py` ships in no real build yet (lifted by task 437, [status notes](f22-python-status.md)).
+
+**Update 2026-11-14 (task 411).** The generated client writes both classes from one renderer: the sync class and
+`AsyncX`, each with `copy` and `with_options = copy`, the `X-Stainless-Async` header (`"false"` or `async:<library>`),
+`Client` and `AsyncClient` aliases, and the observed missing-credential message (`I _client.py:73-80@12b6674`).
+- **Base URL.** `<PREFIX>_BASE_URL` is read when `base_url` is not given, the prefix being the model's
+  `environmentVariablePrefix` (`I _client.py:84@12b6674`, `L _client.py:187@a345491`; O's `ONEBUSAWAY_SDK_BASE_URL` is the
+  part 1 UNCONFIRMED item 9). One environment writes the observed single-environment shape (the URL as a literal).
+  Two or more write lithic-python's: the `ENVIRONMENTS` map, the `environment` literal and the four-step resolution
+  (`L _client.py:129-209@a345491`). That one environment writes no map is inferred from I and O having neither, and is
+  UNCONFIRMED as a rule. Server variables stay refused.
+- **`qs`** writes both `array_format` and `nested_format` from `query_settings` (comma and brackets when unset).
+  `I _client.py:140@12b6674` writes only `array_format="comma"`, which is the same behaviour, since the runtime's
+  `nested_format` default is `brackets`.
+- **Constants.** The timeout is written as `timeout=60` (O), so the read-timeout header says `60`. The three
+  `client_settings.python.default_http_limits` keys are now honoured: each limit set replaces its stock value
+  (100 and 20), and `keepalive_expiry`, which I and O do not write, appears only when set (its Python spelling is UNCONFIRMED).
+- **Package root.** Re-exports `AsyncX`, `AsyncClient`, `Timeout`, `Transport`, `ProxiesTypes`, `RequestOptions`, the
+  three constants, the three default httpx clients, `types`, the lazy `resources`, and the `__module__` rewrite
+  (`O __init__.py@b90fe1f`, `I __init__.py:81-91@12b6674`); `ENVIRONMENTS` only with two or more environments.
+- **Wrappers (rebased on 407).** Each client class has `with_raw_response` and `with_streaming_response`, and the four
+  wrapper classes behind them (`<Client>WithRawResponse`, `<Client>WithStreamedResponse`, async twins), each giving a
+  resource's wrapper (`I _client.py:128-135,439-583@12b6674`). The package root also re-exports `Stream`, `AsyncStream`,
+  `APIResponse`, `AsyncAPIResponse` and `APIResponseValidationError` (`I __init__.py:8,11,27,62-63@12b6674`).
+- **Not yet.** `<PREFIX>_CUSTOM_HEADERS` and `<PREFIX>_LOG` (task 415). `_exceptions.py` stays a template: it has
+  nothing that varies but the client's name.
+
+**Update 2026-11-14 (task 414).** The generated client writes authentication to the F11 contract. Evidence letters: I =
+isaacus-python `@12b6674`, A = anthropic-sdk-python `@40155da`, O = OneBusAway python-sdk `@b90fe1f`.
+- **Credentials.** Any credential option of a bearer, basic, header API key, query API key or OAuth2 scheme is written,
+  required or `nullable`. A required one raises the package's error at construction (`I _client.py:73-80`); a nullable
+  one is `str | None`, read from its variable and left `None` (`A _client.py:55-56,92-98`). One bearer scheme with a
+  required token keeps I's two-line `auth_headers` (`I _client.py:143-146`). Otherwise each header scheme is a helper
+  property returning `{}` while a credential of it is unset, merged by `auth_headers` (`A _client.py:157-172`). The
+  helper is named after its scheme, `_bearer_auth` for `BearerAuth` (agrees with A's two helpers, but A's scheme names are
+  not cached: UNCONFIRMED). The scheme keyword replaces `Bearer` and `Basic`.
+- **Query key.** The `default_query` override puts the key before the caller's own query (`O _client.py:378-386`), and
+  leaves it out while a nullable key is unset. O's `_get_api_key_query_param` hook (`O _client.py:439`) is not written:
+  nothing in the runtime calls it.
+- **Basic.** `Basic base64(username:password)`, unencoded under `disable_base64`, nothing while either part is unset. No
+  Python SDK shows it (UNCONFIRMED); it follows the F11 contract in the helper shape.
+- **`_validate_headers`.** Written when every credential is nullable, with no per-endpoint security and at least one
+  header-writing scheme, an OAuth2 token's `Authorization` included (the token is added before the check, so a client
+  given only `client_id` and `client_secret` passes). A's three conditions fold into two, with its message verbatim,
+  including the quotation marks it carries (`A _client.py:185-198`). Its option and header lists generalise A's
+  two-credential wording, and a set query key also passes: both UNCONFIRMED.
+- **Per-endpoint security (edition 2026-01-30, F11 contract 5).** No admitted Python source shows it, so the shape is
+  private (UNCONFIRMED). Each resource method passes its alternatives as the call's `security` option
+  (`make_request_options(security=[{...}, ...])`; `{}` alone for an operation with no security), a private field of
+  `FinalRequestOptions` and `RequestOptions` that the runtime files carry as a recorded delta. `_prepare_options`, the
+  hook the base client runs once per attempt (`I _base_client.py:915,986@12b6674`), leaves out the credentials the first
+  satisfiable alternative does not name. `{}` sends none. With no alternative met, the client raises its error before
+  sending. A request with no `security` (a custom `client.get`, a next-page URL) sends every credential set, as contract
+  4 has it. openai-python 2.53.0 shows the option (`P _models.py:933,949`, `_types.py:128`, `_base_client.py:2095,2122-2123@5e36cd3`) with
+  a per-scheme boolean dict value, so the alternatives value stays private (UNCONFIRMED). An earlier version of this task matched the endpoint from the method and URL;
+  it was replaced because an id equal to a literal sibling, an absolute URL and an overlap of equal specificity chose the
+  wrong endpoint.
+- **OAuth2 client credentials (contract 6).** `runtime/oauth/_oauth.py`, shipped with the banner and only with a
+  `tokenUrl`, holds `OAuthTokens` and `AsyncOAuthTokens`: lazy fetch, one token per sorted scope set, single-flight,
+  replaced 30 s before `expires_in` (a non-numeric `expires_in` means no expiry; 30 or less is always stale), a failed
+  fetch forgotten. The token request is a form `POST` through the client's own pipeline (retries included) with `Basic`
+  over the form-encoded pair, and omits the client's other credentials. The token is attached in `_prepare_options`
+  unless the caller gave an `Authorization` header. A 401 to a call that sent a token discards it and sends the call
+  once more, with the call's remaining retries and the retry count of the rejected attempt, keeping its idempotency key
+  (as the TypeScript target does); a second 401 is `AuthenticationError`. The backoff of a replay's own retries
+  restarts its schedule (UNCONFIRMED). It is in the manifest under the `contract` clause; the `security` option is a
+  recorded delta on the three clause (a) files it touches. Specs: `python-auth.process.spec.ts`.
+- **Refused.** A digest scheme, an API key in a cookie, two schemes that write one header, and a credential no option
+  supplies. The two-schemes-one-header refusal is a Python gap, not TypeScript parity: TypeScript lifted
+  `duplicateAuthHeader` under per-endpoint security (F11 note of 2026-11-13, ON-5), and keeps it only without
+  per-endpoint security or for an alternative that needs both schemes. The skeleton's former rules (a required bearer
+  token only, one option for one scheme, security equal to every credential) are lifted.
+- **Not yet.** (The idempotency header is written since task 415: see the F22 task 415 notes.) The tests build the conformance fixtures with two changes: the
+  `auth-oauth` model has no idempotency header, and the `list` and `search` methods of `auth`, which answer arrays the
+  skeleton does not write, answer the `Record` model like `retrieve`. So the real `auth` and `auth-oauth` fixtures are
+  still refused for Python.
+
+**Update 2026-11-14 (task 416): webhooks written, WebSockets refused.** Task 416 writes one verified webhook-unwrap method
+from lithic-python 0.130.0 (ON-49) and refuses every WebSocket method and an unset `standardwebhooks_extra_name` as
+`Unsupported/NotYetWritten`, owner phase 3. The detail, citations and UNCONFIRMED choices are on
+[Python target, webhooks and WebSockets notes](f22-python-webhooks.md).
+
+**Task 415 notes** (headers, idempotency, logging and JSON Lines `on_event`, in their own page): [F22 status notes](f22-python-status.md).
+**Task 420 notes** (scripts, the CI file and their open items, in their own page): [F22 scripts notes](f22-python-scripts.md).
+**Task 435 notes** (client options, default headers and request defaults, in their own page): [F22 client-core notes](f22-python-client-core.md).
+**Task 428 notes** (the structural checklist, F22 acceptance 2, and the refusals the pinned configs meet, in their own page): [F22 surface notes](f22-python-surface.md), and task 481's in [part 2](f22-python-surface-2.md).
+**Task 432 notes** (F22 after the M5a build: the defaults, the query default, the `Resource` suffix, Steady, mypy, the `Python/*` codes, the model and params docstrings, the re-owned items and the floor, then follow-ups 432-M and 432-C, in their own page): [F22 after M5a](f22-python-m5a.md).
+**Task 520-P note** (2026-12-05): the Python writer is `releaseState` shipped, so `stainlex build`, `lint`, `watch` and the action write it. Go stays preview until task 472; see [Task 520](../07-implementation/phase-2/m5-typescript-plan-v1.md).
+**Task 427 notes** (the type-check gate, F22 acceptance 5; 2026-12-05: met on `p2-427-gate` after the nox seed, 70 of 70 gate cases with 0 pyright and 0 mypy errors on both Pythons): [F22 type-check notes](f22-python-typecheck.md).
+**Task 520-P-init note** (2026-12-05): a camelCase body field is cased and sent under its wire name through `PropertyInfo(alias=...)` (O's query rule composed with the body's `maybe_transform`, UNCONFIRMED; a multipart file field casing renames stays refused, since `extract_files` names the part by its Python key), and a map response of a plain scalar is a `Dict[str, <scalar>]` alias (H's map alias composed with the scalar annotation, UNCONFIRMED). Still refused for want of a pin, owner F22: an integer positional path parameter, a `$shared` params twin, an alias on a formatted value and a path parameter named like a body field; see the [F9](f09-config-bootstrap.md) note of the same date.
+**Task py-adopt note** (2026-12-06, F22 acceptance 3): closed on adopted lumaai-python `6360134a` by **[D109](../06-decisions/decision-log-phase-2.md)** (user, 2026-12-06), on a constructed layout ([F46 note](f46-stainless-migration.md)). Checks 1 and 3 pass. Check 2's 10 rows are accepted by D109 as a measured runtime-version difference, owner a phase 3 re-check; acceptance 3's zero-failure bar is not met without that decision. The rows: the pin (release `1.18.2`, 2025-12-19) has no `content` argument on the client's `post`/`put`/`patch`/`delete` (8 rows) and no `options` on the `Stream` constructors (2 rows), all additive optional keyword arguments; the runtime's cited edition, OneBusAway python-sdk `@b90fe1f` (2026-08), has both. The pinned changelogs date both members after the pin: anthropic-sdk-python 0.76.0 (2026-01-13) "add support for binary request streaming" and 0.84.0 (2026-02-25) "add request options to SSE classes"; isaacus-python (2026-02-04) has `content` only, and every later pin has both. A real adoption of the pinned tree itself still refuses on those 10 rows (`Adoption/PublicSurfaceDrift`). lumaai's `generated`/`next` branches are public ([reference SDKs v2 §4](../03-stainless-reference/reference-sdks-v2.md)); whether the pin lies on them is UNCONFIRMED.
+
+**Status note (2026-12-08, M7 close, [D116](../06-decisions/decision-log-phase-2-close.md)): `built`.** By the user's decision of 2026-12-06 (triage B-3), the writer gaps no pinned Python SDK shows are owned by phase 3, so F22 is `built`. The regenerations surfaced two: an operation's `deprecated: true` writes nothing, and a scalar header parameter is refused (the patch 07 variant, [D119](../06-decisions/decision-log-phase-2-close.md), takes its place). Both are entries under `open_in_later_phase`.
+
+<!-- source: 02-spec/f23-go-notes.md -->
+
+## Go target: dated update notes (2026-12-06)
+
+These notes continue the [F23 status page](f23-go-status.md), which is at its page budget.
+
+### 2026-12-06: Go keeps a declared model's name, and leaves out one no method reaches (task 639 Go 4d)
+
+- **Class-clash names.** The Go target writes a declared model under the name it had before the SDK model's class-clash
+  rename (`IModelDefinition.nameBeforeClassRename`, `GoNamingService.restoreClassClashNames`), as H's
+  `SnapshotSchedule` and K's `ChannelData` are written beside their `…Service`. TypeScript keeps its rename (controller
+  ruling; [Go output observed, part 23](../03-stainless-reference/go-output-observed-v1-23.md), section 1).
+- **Unreached declared models (D113, UNCONFIRMED).** Go leaves out a declared model no method reaches unless
+  `force_generation: true` keeps it (`IModelDefinition.isMethodReached`, `isWrittenModel`), as H leaves out
+  `BuildPolicy` and `PortMapping`. TypeScript and Python still write every model (part 23, section 2).
+- **Forced closure and conservative reach (fix round 2).** A model a `force_generation` model names is written with it,
+  and a model a bound operation names anywhere in the spec (an error response, an unwrapped envelope) counts as reached.
+- **anthropic-go's stream event models.** stainlex's derived anthropic config links no `stream_event_model`, so
+  `MessageStreamEvent`, its member events and the deltas only they reach are left out, though anthropic-sdk-go writes
+  them. Owner: phase 3, re-checked with D113 against the real config if it is ever published (D112).
+- **hypeman-go 0.21.0** measures checks 1 / 2 / 3 at passed 0 / passed 0 / failed 1. Check 3's one row is the empty
+  baseline recording, which D108 gives to phase 3.
+
+**Acceptance 3, dated note (2026-12-06).** Acceptance 3 is closed under D108 and D113: hypeman-go, the migrated Go SDK
+the parity check runs against, passes checks 1 and 2 with 0 differences, and its wire-equality part is phase 3's
+(D108). The check-2 result rests on D113, an UNCONFIRMED one-pin rule that phase 3 re-checks against more Go pins.
+
+### Update, 2026-12-06: the Go writer is shipped (task 520-G)
+
+`GoWriter.releaseState` is `shipped`, so `stainlex build`, `lint`, `watch` and the action write an enabled `targets.go`
+(before, only `stainlex conformance --target go` built it). `init` still writes TypeScript only; see the
+[F9](f09-config-bootstrap.md) note of this date. The page's status is the controller's to move.
+
+### Update, 2026-12-06: corrections after the M5b build (M5b task 471)
+
+This collects what the build changed against the main page and the plan. The text above and on the
+[main page](f23-go.md) is left as written; where a line there is out of date, this section says which.
+- **Surface selection is a rule, and both surfaces are written.** The main page's "exact interaction is not documented;
+  the mapping is inferred" is settled by task 444: `enable_v2: true` selects v2 and anything else selects v1, and
+  `code_style` selects nothing (main page, "Written (M5b task 444)"). The line "the v1 surface until its writer lands" is
+  out of date: v1 is written (tasks 453-455, 464-P above).
+- **The 1.22 default holds.** The v2 default `go` directive stays `1.22`. Task 468 showed that v2 builds on Go 1.22.12 and
+  that acceptance 1 gives the same counts there as on 1.27.3, so design decision 7's fallback was not needed.
+  This supersedes "a run on a real Go 1.22 toolchain waits for task 465's toolchain seed" in the task 453 update. That
+  Stainless has no documented default stays UNCONFIRMED.
+- **`Retry-After` is uncapped, and that is a declared divergence.** H and O honour any value floored at 0; K caps it
+  below one minute (main page, "Retry values"; `H requestconfig.go:273-326, :363-366@8dd4897`, `O :369-370@f279718`,
+  `K :363@4b86a0d`). Task 462 pins it in `retries/f12-acceptance-3`: a `go` divergence under all four Go editions whose
+  second 429 carries `retry-after: 61`, with a directed gap of 61 000 ms (band 60 975 to 61 250) and `timeoutMs`
+  90 000 (`scenario-go-divergences.spec.ts`). The row is on [F20](f20-target-contract.md).
+- **The 14 v2 divergences, by scenario** (each a `go` entry under all four editions, pinned in its scenario file under
+  `packages/conformance/scenarios/`; sources are the file's own comments):
+  1. `retries/f12-acceptance-3`: uncapped `Retry-After` (task 462; `H requestconfig.go:273-326, :363-366@8dd4897`).
+  2. `escapeHatches/f18-acceptance-4`: no logger (task 462; F20).
+  3. `escapeHatches/f18-log-query-api-key`: no logger (task 462; `O option/middleware.go:21@f279718`).
+  4. `escapeHatches/f18-log-oauth-token-request`: no logger (task 462; `O option/middleware.go:21@f279718`).
+  5. `escapeHatches/f18-acceptance-5-a`: `x-stainless-lang` is `go` (`H requestconfig.go:71@8dd4897`).
+  6. `client/f10-acceptance-2`: `NewClient` validates nothing (`H client.go:34-61@8dd4897`).
+  7. `client/f10-acceptance-4`: a base-URL variable becomes `WithBaseURL` (`H client.go:34-61@8dd4897`, `H option/requestoption.go:28-40`).
+  8. `errors/f16-acceptance-1`: one `apierror.Error` type (`H apierror.go:17-37@8dd4897`).
+  9. `errors/f16-acceptance-2`: the status error's message form (`H apierror.go:17-37@8dd4897`).
+  10. `errors/f16-last-attempt`: the last attempt's one error type (`H apierror.go:17-37@8dd4897`).
+  11. `errors/f16-message-forms`: the message with a JSON body (`H apierror.go:34-37@8dd4897`).
+  12. `idempotency/f12-acceptance-5`: the retry key prefix `stainless-go-retry-` (`H requestconfig.go:71@8dd4897`; the prefix is UNCONFIRMED, F12).
+  13. `streaming/f14-acceptance-2`: a stream error is a plain client error (`A packages/ssestream/ssestream.go:172-174@80df704`).
+  14. `streaming/f14-acceptance-4`: `New` sends the body without `stream` (`A message.go:55-91@80df704`).
+- **Go has no logger.** The observed output has no `logLevel` or `logger` option (observed absence), so the three F18
+  logging scenarios (`f18-acceptance-4`, `f18-log-query-api-key`, `f18-log-oauth-token-request`) are `go` divergences
+  under all four editions with `absent` log expectations only, and the conformance driver drops `log_level` (plan
+  correction 6). The row is on [F20](f20-target-contract.md).
+- **The `"window"` OS comparison stays as observed.** On Windows `X-Stainless-OS` is `Other:windows`, as in A, H and O
+  (main page, task 445 update). Nothing here changes it.
+- **The checklist targets are the pinned SDKs that build.** Acceptance 2 runs on hypeman-go (H) and anthropic-go (A) for
+  v2 and OneBusAway (O) and knock (K) for v1, not lithic-go and openai-go, which pin no spec and config (task 469 above).
+  Five of six items hold on H and O. `ListAutoPaging` is met through synthetic APIs in A's shape (`A model.go:89`) and
+  K's (`K user.go:81`), not on a built pinned SDK: neither H nor O has a paged method.
+  - **A** is refused at 39 shapes (at `ffb2ba51`) and is owned by phase 3 (D112, in the [phase 2 decision log](../06-decisions/decision-log-phase-2.md)).
+  - **K** is not built, because no spec revision reproduces its `openapi_spec_hash`. Owner: phase 3, re-check on new evidence.
+  - **The runtime packages' own `_test.go` files** (11 in H, 5 in O) are not written. Owner: phase 3.
+- **The scenario count is 122 (2026-12-06, task 520-G).** `f19-query-and-body` joined on its fixture's refusal, so each
+  surface now has 122 results: v2 44 pass, 14 divergence, 4 notApplicable, 60 notWritten; v1 31 pass, 11 divergence,
+  4 notApplicable, 76 notWritten (the constants of `test/e2e/m5-go-conformance.e2e.spec.ts`). The task 464 table above
+  (121 results, 30 pass) and the task 464-P line (75 notWritten) are as written at their dates.
+- **The v1 floor is the evidence ceiling, not 87.** Plan correction 3 held 87 only once the controller confirmed it, and
+  D105's task 464 amendment replaced it. On Go 1.27.3 acceptance 1 on v1 is 31 pass and 11 divergence (`pass +
+  divergence` = 42); Go 1.22.12 gives the same counts (task 468).
+- **Eight catalogued `Go/*` codes are not raised.** The Go writer raises `Go/NameNotAllowed` (a Note),
+  `Go/ModulePathConflict` and `Go/ConflictingSurfaceOptions` and no other (as of `41a53f72`). Each of the eight stays in
+  the catalogue, is catalogued with no trigger in phase 2, and has an owner of phase 3 or the feature that would raise it:
+  - `Go/AddedParamsSuffix`: owner F23 (phase 3), with `remove_params_suffix` (task 460 above).
+  - `Go/SchemaVariantTypeNotSupported`: owner F23 (phase 3); the catalogue names no variant type Go refuses (task 460 above).
+  - `Go/DuplicateVariantNameForUnion`, `Go/SchemaVariantRequiresDiscriminator`, `Go/MultipleFormatsInUnion`,
+    `Go/DuplicateVariantDeserializationConditions` and `Go/SchemaUnionDiscriminatorMissing`: owner F23 (phase 3), as the
+    catalogue has it. No trigger is recorded for them.
+  - `Go/SnippetNotValid`: owner F23 (phase 3), as the catalogue has it. No trigger is recorded.
+  Raising any now would invent its trigger.
+- **Design §5, where each Go item stands:**
+
+  | Item | Now | Owner |
+  |---|---|---|
+  | Webhooks and WebSockets | 11 + 4 `notWritten` scenarios (task 463 above) | Phase 3 |
+  | A client option's `default` or `server_variable`, `omit_stainless_headers` | Refused `Unsupported/NotYetWritten` (task 463 above) | Phase 3 |
+  | v1 SSE and JSON Lines | Refused on v1; 14 scenarios `notWritten` (task 456 above) | Phase 3 |
+  | `code_style: v2_migration` | Selects nothing, `Unsupported/NotYetWritten` (main page) | Phase 3 (design §5) |
+  | The six `NotYetHonoured` options | `code_style`, `option_package_name`, `back_compat_options_field_name`, `nullable_map_items` re-owned (460-K above); the two spec extensions refused per the 460 rule | Phase 3, re-check on new evidence; F23 (M5) where a refusal names an M5 cause |
+  | `escape_html_in_json` | Task 457's slot ([part 9](../03-stainless-reference/go-output-observed-v1-9.md)) | F23 (M5) |
+  | NDJSON bodies, path-parameter escaping | No page here records a change; `path_param_encoding` reports once set off `true` (460 above) | Phase 3 (design §5) |
+  | Digit-leading enum values | `Go/NameNotAllowed` Note and the shape refused (plan correction 5; 450-N, 460 above) | Phase 3 |
+  | The 41 pagination, serialisation and uploads scenarios on v2 | `notWritten` (D105, task 463 above) | Phase 3 (D107) |
+
+  v1 enum lists (task 457-E) and Go round 4d (D113, unreached declared models omitted, in the phase 2 decision log) are
+  merged (`1ac6430b` and `4f41c32c`; updated 2026-12-08, as written they were in progress on other branches).
+
+### Update, 2026-12-08: owners after the M7 close decisions
+
+F23 is `built` by the user's decision of 2026-12-06 ([D116](../06-decisions/decision-log-phase-2-close.md), triage B-3). The 520-G items that had no owner:
+- **`init` writes TypeScript only.** Go (and Python) stay off `initTargets` because the Petstore meets shapes no pinned
+  SDK shows (15 Errors on v1, 21 on v2; [F9](f09-config-bootstrap.md) note of 2026-12-06). Those are writer gaps with no
+  evidence, so under D116 the owner is **phase 3**, for F23 and F22 alike.
+- **The F41 baseline compile check on Go is skipped** (`m6-f41-readers.e2e.spec.ts`, skip owner "Go module cache, M5b
+  seed"). The Go seed (`tools/seed-go-modules.mjs`) does not hold the modules of `hypeman-go-0.21.0-source`, and CI does
+  not set `STAINLEX_E2E_TOOLCHAINS=1`, so the case skips there too. Seeding them would need an online seed like D106's,
+  which the user has not approved. Proposed owner: **phase 3**. This is the controller's to settle, not a user ruling.
+- **`test/e2e/m4-go-skeleton.e2e.spec.ts`: keep (recommended; the controller's to settle).** It runs only
+  `client/f10-acceptance-1` on both surfaces, which `m5-go-conformance.e2e.spec.ts` also runs (that spec fails on any
+  failing scenario, and the row is not among its re-owned or phase 3 ids), so retiring it loses no coverage. It is kept
+  because it is the cheap one-scenario smoke check that the
+  [code conventions amendments](../07-implementation/conventions/code-conventions-amendments-v1.md) name as Go's one
+  version in `pnpm check`, it mirrors `m4-python-skeleton`, and the ubuntu CI toolchain job lists it. Retiring it would
+  mean editing that page and `.github/workflows/ci.yml` too.
+
+<!-- source: 02-spec/f23-go-status.md -->
+
+## Go target status notes
+
+Dated status notes kept out of [Go target](f23-go.md) to hold that page under the 400-line budget. Front matter and
+`stainless_keys` stay on the main page.
+
+### Update, 2026-11-22: the unwritable-shape finder, the Go codes and option honouring (M5 task 460)
+
+`GoUnwritableShapeFinder` replaces the walking skeleton's scope check of M4 task 326. It is the one source of Go
+refusals and findings, and `GoWriter.inspect` is its `inspect`. Every Go refusal is now an `Unsupported/NotYetWritten`
+shape of kind `notYetWritten`, as Python's have been since task 417, and the skeleton kind `outsideSkeleton` is gone.
+The declared-model half sits in `GoModelShapeFinder`.
+
+- **`Go/NameNotAllowed` reaches the collector as a Note**, on both surfaces. This corrects the task 455 line on the main page,
+  which said it did not: writer-kit's `ITargetWarning` has carried a severity since the Python task 455 follow-up, and
+  core raises a Note beside the shapes. v2 now raises it too, for the TTL values 450-N refuses. The value's one
+  refusal, by the property, model or parameter its type is, is owned by phase 3 as plan correction 5 says.
+- **`Go/AddedParamsSuffix` and `Go/SchemaVariantTypeNotSupported` stay unraised.** In one build, a params type gains
+  `Param` only when `remove_params_suffix` is set and a model shared by params and responses keeps the suffix
+  ([Go target](../03-stainless-reference/targets/go.md)). That key is still refused, and the writer names every
+  params form `<Model>Param`, so the Warning comes with honouring `remove_params_suffix`. The catalogue names no
+  variant type that Stainless's Go refuses. Raising either code now would invent its trigger.
+- **The six `Config/NotYetHonoured` options of M5 design §3.2.** The four config keys are reported by the config's
+  unhonoured-key report:
+  - `union_property_getters` and `path_param_encoding` only once set off their documented default, `true`;
+  - `subtle_union_naming` and `remove_params_suffix` have no documented default, so they report whenever set.
+
+  The two spec extensions are carried in the SDK model (D31). The Go writer raises each use of one set to `true` as
+  an Error beside one refusal owned by phase 3. `x-stainless-nominal`, on a model, a property or a parameter, is
+  refused by the type it is. `x-stainless-go-rename-response-model`, on a model, gets a shape of its own, because
+  nothing else refuses it. A refusal is owned by phase 3 only when it names its subject alone
+  and that subject's type holds a nominal type or an unnamed value. Naming the subject alone means exactly
+  `property <name>`, the model's own type, or exactly `<location> parameter <name>`. A refusal that names an M5
+  cause stays F23 (M5): the params form, a query parameter beside a body, or a list of enums.
+- **Known fragility.** The owner is found by matching the refusal's description against those forms, because the
+  type services return descriptions, not structured problems. A changed description silently moves its refusal
+  back to F23 (M5). The exact-list specs catch that for the forms they cover.
+- **`client_name` is honoured.** It names the client struct, its `New<Name>` constructor and `client.go`'s receivers.
+  The conformance driver reaches the client through a `sdkClient` alias. A name that is not an exported Go identifier
+  is refused. The doc wording of a renamed client is UNCONFIRMED, as no pin shows one.
+- **Still reported.** Design §3.2 lists other options as honoured, but nothing writes them yet, so they stay
+  `Config/NotYetHonoured`:
+  - `code_style`: its meaning is UNCONFIRMED;
+  - `option_package_name`: the rename reaches every runtime import;
+  - `back_compat_options_field_name`: the private field's spelling is not stated;
+  - `nullable_map_items`: nullable items are refused on both surfaces;
+  - `escape_html_in_json`: task 457 owns it.
+
+### Update, 2026-12-06: follow-up 460-K re-owned
+
+Follow-up 460-K asked for the four keys above to be written. None can be written from the pinned sources, so each
+stays `Config/NotYetHonoured` with its own reason and owner (no key is silently ignored, P1; nothing is invented):
+
+| Key | Why it cannot be written now | Owner |
+|---|---|---|
+| `code_style` | The config reference calls it undocumented and its meaning UNCONFIRMED; no pinned SDK carries a `stainless.yml` that sets it ([go-output-observed-v1-3](../03-stainless-reference/go-output-observed-v1-3.md) item 6). | Phase 3, re-check on new evidence |
+| `option_package_name` | The reference gives only "name of the options package". Whether it renames the directory, the package clause or both is not shown: no pinned Go SDK uses a name other than `option`. | Phase 3, re-check on new evidence |
+| `back_compat_options_field_name` | The reference says `false` makes the `Options` field private, not what it is spelled. No pin shows the private form. | Phase 3, re-check on new evidence |
+| `nullable_map_items` | The reference says only "pointer element types for nullable map and array items (V2 only)". No pinned Go SDK shows a nullable item ([go-output-observed-v1-11](../03-stainless-reference/go-output-observed-v1-11.md): "Still refused (no pin)"), so its output is unobserved, and a nullable item is refused on both surfaces today. | Phase 3 (§5), with nullable values |
+
+### Update, 2026-11-28: streaming (M5 task 456)
+
+Go writes streaming on v2 and refuses it on v1.
+- **What is written.** Three method shapes are written, each from a bannered pin:
+  - **A stream a param switches on.** The method is written without the switch. A `<Method>Streaming` twin sets the
+    switch with `option.WithJSONSet(<switch>, true)` and returns `*ssestream.Stream[<Event>]`. The params type has no
+    switch field (A message.go:55-91, 9089@80df704).
+  - **A server-sent event stream that always streams.** Only `<Method>Streaming` is written. It prepends
+    `Accept: text/event-stream` (H build.go:83-97@8dd4897).
+  - **A JSON Lines stream.** Only `<Method>Streaming` is written. It prepends `Accept: application/x-jsonl` and returns
+    `*jsonl.Stream[<Event>]` (A messagebatch.go:158-171@80df704).
+- **The runtime.**
+  - **`packages/ssestream/ssestream.go` is now a template.** The `on_event` handlers are written into its event loop,
+    fresh to F14, and A's single-source switch is not mirrored (go-output-observed-v1-3). The default handler, one
+    fallthrough `yield`, writes H's loop body line for line. An event with no data is skipped (F14 contract 1); H's
+    decoder would hand it on.
+  - **`packages/jsonl/jsonl.go` ships only beside a JSON Lines method** (clause (c): A betamessagebatch.go:176@80df704).
+    Its bodies are written fresh: each line that is not blank is one value (F14 contract 6), its line loop takes the
+    `data_starts_with` and fallthrough handlers, and `Close` is safe on a stream made with an error.
+- **Handler actions.**
+  - `done` reads to the end.
+  - `break` closes the body unread.
+  - `error` returns A's plain error, `received error while streaming: <data>`. With `error_property`, the error carries
+    the property instead of the data.
+  - `yield` with a truthy `error_property` returns the same error.
+  - Both errors and the truthiness rule are UNCONFIRMED.
+- **The conformance driver** runs `consumeStream`: `Next` and `Current`, then `Close`, after `breakAfter` items when it
+  is given. For a dual-mode method, the call's switch argument picks `New` or `NewStreaming`.
+- **Refused on v2** (F23 (M5), UNCONFIRMED, as no pin shows them):
+  - a stream skipped for Go;
+  - a paged stream;
+  - events that are not a declared object model;
+  - a JSON Lines stream a param switches on;
+  - a switch that is not a boolean body field;
+  - a JSON Lines response with no `streaming` block, beside `on_event` rules that change how a line is read.
+- **Refused on v1, owned by phase 3.** Task 440 found no v1 SSE or JSON Lines in K, O or L. The 14 scenarios of the
+  `streaming`, `streaming-default`, `streaming-jsonl` and `streaming-handlers` fixtures carry a `notWritten` exception
+  with `buildVariant: v1`. The Go plan's "9 `streaming`/`streaming-default`" are the 7 + 1 of those two fixtures plus
+  `f14-jsonl-unconfigured` on `streaming-jsonl`. The Go v1 floor of 87 still needs the controller (Go plan, correction 3).
+- **Two Go divergences, under all four editions:**
+  - **`f14-acceptance-2`:** a client error with no class, whose message is A's text. Go's one exported error type is for
+    a status.
+  - **`f14-acceptance-4`:** `New` sends the body without `stream`.
+
+### Update, 2026-11-28: the gate 463 preparation
+
+- **Per-method request defaults are written.** A method's `default_request_options` timeout and retries go between the
+  service's options and the call's: `option.WithRequestTimeout(<ms> * time.Millisecond)` and
+  `option.WithMaxRetries(<n>)`. A call's own option beats them (ruling M2-Q45). H's requestconfig sends
+  `X-Stainless-Timeout` from the timeout (H internal/requestconfig/requestconfig.go:164, 188-194@8dd4897).
+  - No pinned Go SDK writes a configured method default, so where the line goes is UNCONFIRMED.
+  - The `request defaults` `Unsupported/BehaviourNotWritten` Warning is no longer raised.
+  - `timeouts/f12-acceptance-6` passes on both surfaces.
+- **One Go divergence, under all four editions.** In `f18-acceptance-5-a`, `x-stainless-lang` is `go`
+  (H internal/requestconfig/requestconfig.go:71@8dd4897).
+- **One more `notWritten`, on both surfaces.** `client/f11-shared-header` has two schemes on one header. Re-setting
+  the selected scheme, and ordering an alternative that names both, have no pinned source (task 458-P, concern 3).
+- **Per-endpoint security.** An empty header credential (`WithAPIKey("")` or `WithBearerToken("")`) is left off an
+  operation that does not select its scheme. A query key is read only once it is set.
+
+### Update, 2026-11-28: acceptance 1 on v2, the evidence ceiling (M5 task 463, D105)
+
+- **Acceptance 1, v2 surface, on Go 1.27.3: met at the evidence ceiling.** The gate is
+  `test/e2e/m5-go-conformance.e2e.spec.ts`, test `f23-acceptance-1 (v2, 1.27.3)`, run with `--build-variant v2`. Of
+  122 scenarios (121 when written; `f19-query-and-body` joined on its fixture's refusal on 2026-12-06, task 520-G
+  count fix):
+
+  | Outcome | Count |
+  |---|---|
+  | pass | 44 |
+  | divergence | 14 |
+  | notApplicable | 4 |
+  | notWritten | 60 |
+  | fail | 0 |
+
+  - The floor is the evidence ceiling, `pass + divergence` = 58, not the planned 101 ([D105](../06-decisions/decision-log-phase-2.md)).
+  - v1 and Go 1.22 are tasks 464 and 468.
+- **The `notWritten` scenarios:**
+  - the 11 webhook and 4 WebSocket scenarios (phase 3);
+  - `f11-shared-header`;
+  - the 41 pagination, serialisation and uploads scenarios on the nine fixtures refused on v2, re-owned to phase 3
+    (D105; 40 when written, before `f19-query-and-body` joined). The task 463 evidence survey judged each fixture: every one holds a shape that no pinned Stainless Go SDK
+    shows on v2.
+    - The pins are v1 only: cursor_id (L), and the query list, object and date-time (K, L, O).
+    - Offset, page_number, cursor_url, the form body and the multipart inline object have no pin at all.
+    - 14 of the 40 are fixture casualties: their own method uses no refused shape. Each reason names the sibling
+      method instead.
+  - `f10-acceptance-5`, `f10-server-variable` and `f18-acceptance-5-b`, on both surfaces.
+- **The writer now refuses three client behaviours, owned by phase 3.** Each is `Unsupported/NotYetWritten`, where
+  before it was an `Unsupported/BehaviourNotWritten` Warning:
+  - a client option's `default`;
+  - a client option's `server_variable`;
+  - `client_settings.omit_stainless_headers`.
+
+  An option sent in a header with no default, and a non-first environment with a `{variable}`, stay Warnings.
+- **A resource's `default_request_options.headers` are written.** Each is prepended as `option.WithHeader(<name>,
+  <value>)` before the client's and the call's options, in the method's own prepended-options line when it has one
+  (A betafile.go:54, 79, 95@80df704). A header a call sets wins. `f10-resource-headers` passes on both surfaces.
+  - That A's header comes from a resource config key is UNCONFIRMED.
+  - Prepended before `r.Options`, a header the client's options set would beat it, unlike D67's order. The client's
+    default headers are not written yet.
+- **Six more Go divergences**, pinned to H:
+  - `f10-acceptance-2` and `f10-acceptance-4`: `NewClient` validates nothing (H client.go:34-61).
+  - `f16-acceptance-1`, `f16-last-attempt`, `f16-acceptance-2` and `f16-message-forms`: one `apierror.Error` type and
+    its message format (H apierror.go:17-37).
+
+### Update, 2026-11-28: acceptance 1 on v1, the evidence ceiling (M5 task 464, D105 amendment)
+
+- **Acceptance 1, v1 surface, on Go 1.27.3: met at the v1 evidence ceiling.** Same file, test
+  `f23-acceptance-1 (v1, 1.27.3)`, run with `--build-variant v1`. Of 121 scenarios:
+
+  | Outcome | Count |
+  |---|---|
+  | pass | 30 |
+  | divergence | 11 |
+  | notApplicable | 4 |
+  | notWritten | 76 |
+  | fail | 0 |
+
+  - The floor is `pass + divergence` = 41, the v1 evidence ceiling in L, K and O ([D105](../06-decisions/decision-log-phase-2.md),
+    its task 464 amendment).
+- **The `notWritten` scenarios beyond v2's 59:**
+  - the 14 streaming scenarios: no pinned v1 Go SDK streams (task 440);
+  - `f18-acceptance-1`, `f18-acceptance-4` and `harness-smoke-1`: fixture casualties of `basic`'s `accounts.list`,
+    whose `cursor_page` (a next-cursor field with `has_more`) no v1 pin shows whole.
+- **The 40 pagination, serialisation and uploads scenarios** each carry a `buildVariant: v1` reason from the v1 survey.
+  - On v1 the casualties are the 4 `serialisation-plain` scenarios on `items.count` and `items.retrieve`, and
+    `f19-const-filled`. Each uploads scenario's own method is refused.
+  - `f13-acceptance-5` is pinned on v1 (L `CursorPage`) and is refused only because v1 writes no page types or
+    auto-pager yet. That is a writer gap, owned by follow-up 464-P (M5, F23). When 464-P lands, the v1 counts change.
+- **The divergences** are v2's, less the three whose scenarios are notWritten on v1. Each scenario file now cites O as
+  well as H.
+- **The v1 refusal for paged methods names the real blocker, per scheme.** The old text named the query params
+  struct, which v1 now writes.
+  - L's forward `cursor_id` form: "…, a forward cursor_id page, whose page types and auto-pager v1 does not write yet
+    (follow-up 464-P)", owned by F23 (M5).
+  - Every other scheme: "…, a <kind> page in a form no pinned v1 Go SDK shows whole", owned by phase 3.
+- **v1 name clashes are refused.** A v1 `client_name`, or its `New<Name>`, that clashes with a written root name is
+  refused. So are the `Client` and service member clashes 450 refuses on v2 (`NameCollisionService.listV1Collisions`).
+
+### Update, 2026-11-28: v1 pagination (M5 task 464-P, D105 amendment)
+
+- **v1 writes three page forms**, each pinned whole ([part 10](../03-stainless-reference/go-output-observed-v1-10.md)):
+  L's `cursor_id` page, K's top-level next-cursor page, and K's page with its cursor in `page_info`.
+  - Each comes with its auto-pager, the paged method and `<Method>AutoPaging`.
+  - The driver reads v1 raw JSON through `.JSON.RawJSON()`.
+  - A Go test walks all three forms.
+- **Acceptance 1 on v1 is now 31 pass, 11 divergence, 4 notApplicable, 75 notWritten, 0 fail.** `pass + divergence`
+  is 42. `f13-acceptance-5` passes.
+- **Every other v1 page form stays refused, owned by phase 3**, with a message naming the written forms. That
+  includes `basic`'s next cursor with `has_more`.
+- **UNCONFIRMED:** `api:"required"` taken from the pagination block's `required`, and the page and holder names.
+
+### Update, 2026-12-05: acceptance 4 and the 1.22 matrix (M5b task 468)
+
+- **Acceptance 4 is met on both surfaces** at `test/e2e/m5-go-checks.e2e.spec.ts`, test `f23-acceptance-4`. Each
+  conformance fixture is staged as the conformance overlay does (`package_name: acme`, the driver's module path default,
+  `enable_v2: true` for v2). Where `GoWriter.inspect` refuses nothing, the SDK is written and `go vet ./...` and
+  `go build ./...` must exit 0 with an empty stderr, and `gofmt -s -l` must list no file.
+  - 18 SDKs are written: `auth`, `auth-legacy`, `auth-oauth`, `browser`, `browser-dangerous-allow` and
+    `client-core-static` on both surfaces; `basic` and the four streaming fixtures on v2; `pagination-single` on v1.
+    Every other fixture is refused whole on that surface (the same refusals as the `notWritten` lists). The list is pinned,
+    so a change to what the writer refuses shows in the test.
+  - No generated Go needed a change: all 18 passed on the first run.
+- **Acceptance 1 holds on Go 1.22.12 as well.** `GOTOOLCHAIN=go1.22.12` (`STAINLEX_MATRIX_GO`), read from the seeded
+  toolchain module offline, runs `m5-go-conformance.e2e.spec.ts` for v2 then v1: 0 fail, and the same `notWritten`,
+  `divergence`, `notApplicable` and `exceptedRows` lists as the 1.27.3 run, and the same pass counts (44 and 31). The
+  test `f23-acceptance-1 (matrix)` runs it in its own Vitest process.
+- **Design decision 7's fallback was not needed.** The v2 default `go` directive stays `1.22`: v2 builds on 1.22.12.
+
+
+### Update, 2026-12-05: the README and `api.md` (M5b task 467)
+
+The Go profile writes the README and `api.md` (`artefactSupport` now lists both), from the template in
+[Go output observed, part 19](../03-stainless-reference/go-output-observed-v1-19.md).
+- **README.** `GoReadmeService` writes the sections through the new optional `ILanguageProfile.renderReadmeSection`,
+  so the artefacts package holds no Go text and the SDK's README examples are not rendered as calls (Go renders no
+  params literal through the port). The plan is static, in H's, K's and O's order; the v2-only `requestUnions` and
+  `responseUnions` return `null` on v1. Seven `ReadmeSectionKind` members were added.
+- **`api.md`.** `GoApiMdService` writes `Params Types:` and `Response Types:` itself (`apiMdTypesLabel` is `null` for
+  Go) and the method lines, from the writer's own naming and result services. `hasApiMdTitle` is `false`, as in all
+  four pins. `GoServiceRenderer.toMethodArguments` is public so the line declares the arguments the method does.
+- **Not written (UNCONFIRMED).** Code blocks that call an SDK method, the Usage program, the version pin, the
+  Contributing and Development sections, the `$shared` api.md group, and a stream-only method's entry.
+
+### Update, 2026-12-06: model names, unreached models and acceptance 3 (task 639 Go 4d)
+
+Moved to [F23 dated notes](f23-go-notes.md) for the page budget: Go keeps a declared model's name beside a resource
+class, leaves out a declared model no method reaches (D113), and the dated acceptance 3 note (closed under D108 and D113).
+
+### Update, 2026-12-06: the generated tests, scripts and CI file (M5b task 466)
+
+The Go writer now writes, after the runtime:
+- **Package files.** `go.mod` (moved to `GoPackageFilesService`, the same bytes), no `go.sum`, the scripts
+  `scripts/{bootstrap,format,lint,mock,test}` from O's, and `.github/workflows/ci.yml` from H's and O's
+  ([part 21](../03-stainless-reference/go-output-observed-v1-21.md)) with no hosted job and stainlex's own triggers.
+- **Tests.** One `<resource>_test.go` per written resource, `client_test.go` from the `readme.example_requests.default`
+  example and `usage_test.go` from the `headline` one ([F35](f35-tests-and-mock-server-status.md)).
+- **Divergence from H and A: scalar-only values.** A test fills only untagged scalar fields (and a v2 file). An enum, an
+  object, a list or a union, which H and A fill in full (`H:instance_test.go:31-128@8dd4897`) and K writes in its usage
+  test (union and map values, `K usage_test.go@4b86a0d`), is left out of the test with optional params, or skips the
+  test when required, with `Test/ValueOmitted`. An endpoint test whose path argument has no value is left out with
+  `Test/NotWritten`. Owner: F23 (M5), a Go type reader for request positions.
+- **Dropped: the streaming client tests.** H's and A's `TestContextDeadlineStreaming` and
+  `TestContextDeadlineStreamingWithRequestTimeout` (`H:client_test.go:246-351@8dd4897`) are not written, because no pin
+  states which streaming method they call; a streaming SDK gets the Note `Test/NotWritten` at its first streaming method.
+- **e2e.** `m5-go-generated-tests` runs `go test ./...` of `client-core-static` (the writer refuses `client-core` whole)
+  against Prism on both surfaces.
+
+### Update, 2026-12-06: acceptance 2, the structural checklists (M5b task 469)
+
+The gate is `packages/targets/go/src/services/go-surface.acceptance.spec.ts`, describe `F23 acceptance 2`. It is retargeted
+as M5 design §4 says: lithic-go and openai-go pin no spec and config to build from, so v2 is checked against hypeman-go
+(H) and anthropic-go (A), and v1 against OneBusAway (O) and knock (K). Each SDK is built offline from its committed
+config and pinned spec, whose SHA-256 is checked. Every checklist line is cited as `path:line@sha` and first checked
+against the pin.
+- **Five of six items hold on H (v2) and O (v1)**, each written whole with no refusal. `ListAutoPaging` is met through
+  the synthetic pinned-shape tests (below):
+  - **Package layout.** The written `.go` files are exactly the pin's, apart from `lib/` (custom code) and the runtime
+    packages' own unit tests, which are listed one by one (11 for H, 5 for O). Those tests are owned by phase 3
+    (controller ruling): they change neither the SDK's surface nor its behaviour ([F35](f35-tests-and-mock-server-status.md)). `go.mod` line 1 and the package
+    clause match, and the v2 build writes `packages/param` while the v1 build writes `internal/param`.
+  - **`NewClient`.** `DefaultClientOptions`, its `<PREFIX>_API_KEY` lookup and `NewClient` (H `client.go:34,39,57`,
+    O `client.go:54,59,77`).
+  - **`*Error`.** `type Error = apierror.Error`, and `DumpRequest` and `DumpResponse` in
+    `internal/apierror/apierror.go`.
+  - **`option.WithResponseInto`.** `option/requestoption.go:225`.
+  - **Per-call options.** Every root-package file takes `opts ...option.RequestOption` exactly as often as the pin
+    does (14 files for H, 30 for O).
+- **`ListAutoPaging` is met through synthetic pinned-shape tests (fix round 1).** H and O have no paged method, so on
+  them it is checked as absent: neither pin nor stainlex writes an auto-pager or `packages/pagination`. A (`model.go:89`)
+  and K (`user.go:81`) show it but do not build here, so each has a synthetic API in its shape:
+  - **v2, A's `models.list`.** A's `page` scheme, `after_id`, `before_id`, `limit` and an `anthropic-beta` header listing
+    an open enum. The written `ListAutoPaging` and its body match A `model.go:89-90`, and
+    `type PageAutoPager[T any] struct {` matches A `packages/pagination/pagination.go:95`.
+  - **v1, K's `users.list`.** K's scheme name `entries_cursor` (K's config stainless.yml:346), with the cursor in
+    `page_info`. The page type is named from the scheme, so the written `ListAutoPaging` and its body match K
+    `user.go:81-82`, and `type EntriesCursorAutoPager[T any] struct {` matches K `packages/pagination/pagination.go:90`.
+- **A is owned by phase 3 (D112, in the [phase 2 decision log](../06-decisions/decision-log-phase-2.md)).** The input is
+  the brief's: `test/parity/anthropic-0.85.0/stainless.yml` on spec `04225437`, with the `go` block task 629 cited from
+  A (in `compile.stainless.yml`, which sets `enable_v2: true`).
+  - At `ffb2ba51` it refuses 39 shapes. D112's 91 are the full compile config's.
+  - Even with `messages` and `beta` left out, `models.list` and `models.retrieve` are refused on their
+    `anthropic-beta` header, so no reduced build writes the item.
+  - A's cited lines are still checked against the pin.
+- **K is not built: it has no pinned spec.** Its config matches its `config_hash`, but no spec revision reproduces its
+  `openapi_spec_hash` (tier D, [reference SDKs v2](../03-stainless-reference/reference-sdks-v2.md) §4). This is an
+  evidence gap, not a later-phase key, so D107 does not apply. Owner: phase 3, re-check on new evidence. K's cited
+  lines are checked against the pin.
+
+### Update, 2026-12-06: corrections after the M5b build (M5b task 471)
+
+Moved to [F23 notes](f23-go-notes.md#update-2026-12-06-corrections-after-the-m5b-build-m5b-task-471) to keep this page under its budget.
+
+### Update, 2026-12-06: the Go writer is shipped (task 520-G)
+
+Moved to [F23 notes](f23-go-notes.md#update-2026-12-06-the-go-writer-is-shipped-task-520-g) to keep this page under its budget.
+
+<!-- source: 02-spec/f23-go-v2-runtime.md -->
+
+## Go target: the v2 runtime (M5 task 446)
+
+Dated notes moved out of [Go target](f23-go.md) to keep that page under the 400-line budget. Front matter and `stainless_keys` stay on the main page.
+
+### Update, 2026-11-15: the v2 runtime (M5 task 446)
+
+The v2 runtime (`runtime/v2/`) was the skeleton's copy of H. It is now written fresh to H (hypeman-go `8dd4897`):
+`field.go`, `packages/{param,respjson,ssestream}`, `internal/paramutil` and the v2 `apijson`, `apiquery` and
+`apiform`. `internal/encoding/json` (task 447) and `internal/apierror` are unchanged.
+
+**Evidence.** Each file's citation and admission clause is its entry in the provenance manifest:
+- Where A and H are identical, clause (a) applies: most files.
+- H's deltas are clause (b): the `typ` field rename in the encoders and the decoder, and `WithSkipCompaction`
+  (`H packages/param/encoder.go:69,99@8dd4897`).
+- Not shipped:
+  - A's custom-decoder hook (`A internal/apijson/decoder.go:174-190@80df704`), which is A's own;
+  - A's SSE event switch (`A packages/ssestream/ssestream.go:153-175@80df704`), which is single-source. Task 456
+    writes the switch to F14.
+
+  `ssestream.go` is H's: it decodes every event's data (`H packages/ssestream/ssestream.go:152-158@8dd4897`). It keeps
+  H's banner, so it ships with the stainlex header.
+
+**Kept exactly as H has them:**
+- every exported name and signature;
+- the error and panic strings, including the build-time panic on the `indices` query format
+  (`H internal/apiquery/encoder.go:305-306@8dd4897`);
+- the tag options (`omitzero`, `default`, `inline`, `extrafields`);
+- the `respjson.Field` statuses. An undeclared property is recorded with its raw JSON, but is not valid;
+- `guardUnknown`'s constant check (`H internal/apijson/decoder.go:685-687@8dd4897`). It never fires:
+  `reflect.Value.Equal` compares the named constant type with a plain `string`, and values of different types are
+  never equal;
+- the content-type lookup. `ssestream.NewDecoder` looks up the `content-type` header exactly as sent, while
+  `RegisterDecoder` lowercases its key (`H packages/ssestream/ssestream.go:21-42@8dd4897`). A registered decoder is
+  therefore found only when the header is already lowercase;
+- extra fields applied in map order (`H packages/param/encoder.go:51-64@8dd4897`), so two new keys can come out in
+  either order. This is runtime fidelity to H: [P3](../01-principles/principles.md) covers generated files, not
+  request order at run time.
+
+**Written fresh (G20).** The structure is new: one channel stand-in per cache, table-driven primitive decoders, a
+struct-decoder plan, union decoder types, and `reflect.TypeFor` in place of H's `typeFor` shim.
+
+There are two internal differences, neither visible to callers: embedded-field index paths are copied, and struct
+fields are ordered with a stable sort.
+
+**Tests.** Go tests in the runtime tree, which never ship, cover:
+- the `param.Opt` round trip and skip-compaction;
+- `respjson` metadata on a struct shaped like task 448's output;
+- `paramutil` and `ssestream`.
+
+H's own unit tests, run from a scratch directory and never committed, pass on Go 1.27.3 and on 1.22.12.
 
 <!-- source: 02-spec/f23-go.md -->
 
@@ -5844,7 +8688,10 @@ It is one of the three v1 SDK targets ([D3](../06-decisions/decision-log.md)), a
   the production repo URL. From major version 2 the `/vN` suffix is appended
   ([Go docs](https://www.stainless.com/docs/sdks/go/)). The Go docs' examples also show a
   `module_path` key that the config reference does not list (**UNCONFIRMED**). Stainlex accepts both;
-  if both are set they must agree, otherwise it is an Error.
+  if both are set they must agree, otherwise it is the Error `Go/ModulePathConflict` naming both keys
+  ([F4](f04-diagnostics.md)). Written (M5b task 443): `module_path`, else the override, else
+  `github.com/<org>/<repo>` from `production_repo` (all four observed SDKs, no `/vN`; the `/vN` suffix is not
+  added and stays UNCONFIRMED), per [Go output observed](../03-stainless-reference/go-output-observed-v1.md).
 - **Two surface generations.** Stainless shipped a v1 and a v2 Go surface
   ([Go changelog](https://www.stainless.com/changelog/products/go)). Both must be reproducible exactly,
   because existing SDKs export one or the other:
@@ -5855,6 +8702,14 @@ It is one of the three v1 SDK targets ([D3](../06-decisions/decision-log.md)), a
   - `options.enable_v2` (default false) and `options.code_style` (`v1`, `v2_migration`, `v2`) select
     the generation. Their exact interaction is not documented; the mapping is inferred from the two
     baseline repos (**UNCONFIRMED**).
+  - Written (M5b task 444, `SurfaceSelectionService`): `enable_v2: true` selects v2 and anything else, no option
+    included, selects v1. The [config reference](../03-stainless-reference/config-reference-targets.md) (retrieved
+    2026-11-10) states that `enable_v2` turns on the V2 generator with default `false`, and states no effect for
+    `code_style` ("Undocumented; its meaning is UNCONFIRMED"), so `code_style` selects nothing and still reports
+    `Config/NotYetHonoured`. The one rule on it is stainlex-only and a literal reading of the names: `enable_v2: true`
+    with `code_style: v1`, or an explicit `enable_v2: false` with `code_style: v2`, is the Error
+    `Go/ConflictingSurfaceOptions` ([F4](f04-diagnostics.md)). `code_style: v2_migration` and a string `enable_v2` select
+    nothing and are `Unsupported/NotYetWritten`, as is the v1 surface until its writer lands.
 - **Package layout**, matching lithic-go: a flat root package (`client.go`, `aliases.go`, `field.go`, one
   `<resource>.go` with `<resource>_test.go` per resource), plus `option/`, `internal/`, `shared/`,
   `packages/pagination/`, `lib/` (custom code) and `examples/`. The v2 surface adds
@@ -5872,6 +8727,10 @@ It is one of the three v1 SDK targets ([D3](../06-decisions/decision-log.md)), a
 - **Editions.** Accept every documented Go edition string verbatim, including `go.2026-2-3`, which the
   config reference spells that way and which looks malformed. Stainlex does not normalise it. What
   `go.2026-2-3` and `go.2026-03-10` changed is **UNCONFIRMED**.
+  Written (M5b task 444): all four are accepted verbatim; `go.2026-2-3` and `go.2026-03-10` raise
+  `Config/UnverifiedEdition` and switch nothing on, so they behave as `go.2025-10-08`; `go.2026-04-15` raises it too (its
+  other changes are UNCONFIRMED) and switches on `nullable_map_items` by default (`nullable_map_items: false` opts out),
+  carried on the Go target model. No Go edition sets a default timeout.
 - **Enum nominal types.** `x-stainless-nominal`, owned here and parsed by [F8](f08-openapi-extensions.md), makes an
   enum a distinct Go type.
 
@@ -5936,6 +8795,215 @@ It is one of the three v1 SDK targets ([D3](../06-decisions/decision-log.md)), a
 5. Setting `module_path` and `go_module_path_override` to different values fails with an Error naming
    both keys.
 
+### Update, 2026-11-10: settled from the observed output
+
+Source: the observed Go SDKs (A anthropic-sdk-go `80df704`, H hypeman-go `8dd4897`, K knock-go `4b86a0d`, O OneBusAway
+go-sdk `f279718`), as recorded in [Go output observed](../03-stainless-reference/go-output-observed-v1.md), retrieved 2026-11-10. Only bannered files
+(`internal/requestconfig`, `client.go`, `option/`), `go.mod` and `.stats.yml` are cited, plus the README where named.
+The v1 fixed runtime is **not** used: K and O are different generator vintages, and only `internal/param` is shown
+identical, so the rest of it is not admissible yet ([design §3.4](../07-implementation/phase-2/m4-design-v1.md)).
+The text above is left as written; this section supersedes it where they differ.
+
+**Settled**
+- **v1 and v2 are told apart by shape only.** No `.stats.yml` or README in any of the four carries an edition or
+  version key, and the `X-Stainless-*` headers are identical across editions (`go-output-observed-v1`, "What decides
+  v1 against v2"). The tell is the shape: v1 is `param.Field[T]` from `internal/param` with no `packages/param`, and
+  v2 is `param.Opt[T]` from `packages/param` and `packages/respjson`. The `/vN` suffix does not predict it (next
+  item). The mapping from `options.enable_v2` and `options.code_style` to a shape is still not observed.
+- **No default timeout.** The README says requests do not time out and points callers at a context
+  (`K README.md:226-228@4b86a0d`). `option.WithRequestTimeout` applies per attempt and only when earlier than the
+  context deadline. The `X-Stainless-Timeout` header is deleted when no timeout is set.
+- **Retry values.** `MaxRetries` defaults to 2 (`K internal/requestconfig/requestconfig.go:162@4b86a0d`). A request
+  is not retried when its body cannot be replayed. It is retried on a transport error, on `x-should-retry` true, and
+  on 408, 409, 429 and 5xx, and `x-should-retry` false stops it
+  (`A internal/requestconfig/requestconfig.go:247-270@80df704`). The delay is `Retry-After-Ms`, then `Retry-After`
+  (seconds or an HTTP date), else `0.5 s * 2^n` capped at 8 s, minus a random jitter of up to a quarter
+  (`A requestconfig.go:364-376@80df704`). `WithMaxRetries` panics below zero. The `Retry-After` cap is by vintage:
+  K honours a value only in 0 to below one minute with `time.Sleep` (`K requestconfig.go:363@4b86a0d`), and O honours
+  any value floored at 0 with a context-aware sleep and the body closed first
+  (`O requestconfig.go:369-370@f279718`). A parity fixture pins the vintage it came from.
+- **Module path.** None of the four has a `/vN` suffix, including A at v1.31.0, which is already the v2 surface
+  (`A go.mod:1@80df704`; its changelog puts "migrate to v2" at 0.2.0-beta.1, `A CHANGELOG.md:727@80df704`). All four
+  are `github.com/<org>/<repo>`. The docs' rule that `/vN` is appended from major version 2 is neither confirmed nor
+  contradicted: no observed SDK is at v2.x. The rule above stays as the documented behaviour, labelled UNCONFIRMED
+  by observation.
+- **`go` directive per fixture.** K 1.21, O 1.22, A 1.23.0 with a `toolchain` line, H 1.24.0 (`go.mod` in each; page
+  "Module and dependencies"). The values follow generator vintage or the SDK's own setting, so there is no single
+  observed default. The "`1.22` for a new SDK" above is kept only as the stainlex choice, and the Stainless default
+  stays UNCONFIRMED. A migrated SDK keeps the version it declares.
+- **Query format is set per params struct, not by one default.** Each params struct's `URLQuery()` passes its own
+  `apiquery.QuerySettings{ArrayFormat, NestedFormat}` to the encoder. Observed in each SDK's own root files (bannered):
+  K brackets and brackets (`K message.go:1407-1409@4b86a0d`), O repeat and brackets
+  (`O arrivalanddeparture.go:767-769@f279718`), H comma and brackets (`H build.go:305-307@8dd4897`). The observed
+  page counts A as comma and brackets (7 uses); that was not re-read here. So Stainlex has no fixed Go default and
+  takes the format per params struct. Which input drives it (the `stainless.yml` or the OpenAPI `style` and
+  `explode`) is UNCONFIRMED.
+
+**Still UNCONFIRMED**
+1. The `enable_v2` and `code_style` to shape mapping (no config is in the evidence).
+2. The Stainless default `go` directive for a new SDK, and what `go.2026-2-3` and `go.2026-03-10` change.
+3. Whether `/vN` is appended at major version 2 (no v2.x module observed).
+4. The newer template's 10-minute `ResponseHeaderTimeout` on a cloned default transport
+   (`H default_http_client.go:7-30@8dd4897`, also in O). It is a bannerless file in a v2 and a v1 SDK, so its
+   admissibility is not shown. It does not change "no default request timeout".
+5. The v1 fixed runtime shape (`field.go`, `apijson`, `apiquery`, `apiform`, `testutil`): not identical across K and
+   O, so no shape item is settled from a single SDK.
+6. The v1 streaming shape (K and O have none), `remove_params_suffix` in Go, path-parameter escaping, and the
+   pagination type naming rule.
+
+### Update, 2026-11-12: `default_http_client.go` carries the banner
+
+Item 4 above is corrected, and the text above is left as written. `default_http_client.go` opens with the generated-file
+banner in H (`H default_http_client.go:1@8dd4897`) and in O at v1.16.0. It is therefore admitted under the banner rule,
+not unshown. The 10-minute `ResponseHeaderTimeout` on a cloned default transport, and
+`WithHTTPClient(defaultHTTPClient())` as the first client default (`H client.go:35@8dd4897`), are both observed v2
+behaviour. A's older `client.go` lacks them, a vintage difference. The Go walking skeleton writes both (M4 task 326).
+It still sets no default request timeout. The skeleton's per-file runtime evidence is in
+[Go output observed, continued](../03-stainless-reference/go-output-observed-v1-2.md).
+
+### Update, 2026-11-13: the common runtime (M5 task 445)
+
+The Go target's common runtime (`packages/targets/go/runtime/common/`) is written fresh to H and O, which agree on
+these lines ([Go output observed, part 3](../03-stainless-reference/go-output-observed-v1-3.md), update of 2026-11-13).
+The text above is left as written.
+- **Retries.** `MaxRetries` 2 (`H internal/requestconfig/requestconfig.go:173@8dd4897`; `O :170@f279718`). The delay is
+  `Retry-After-Ms`, then `Retry-After` in seconds or as an HTTP date, used as it is and floored at 0, with **no upper
+  bound** (`H :273-326, :363-366@8dd4897`). Without one, it is `0.5 s * 2^n` capped at 8 s, less a random jitter of up
+  to a quarter (`H :369-377`). A request is retried on a transport error, on `x-should-retry: true`, and on 408, 409,
+  429 and 5xx; `x-should-retry: false` stops it; a body that cannot be read again is never sent again (`H :246-271`).
+- **Timeouts.** No default request timeout; `X-Stainless-Timeout` is deleted when none is set (`H :188-194`). The
+  default client sets a 10-minute `ResponseHeaderTimeout` on a copy of the standard transport
+  (`H default_http_client.go:7-30@8dd4897`, identical in O).
+- **The `"window"` OS comparison** is reproduced as observed in A, H and O (`H :41@8dd4897`, `O :42@f279718`): on
+  Windows, `X-Stainless-OS` is `Other:windows`. A Go unit test in the runtime tree pins it.
+- **Where the files differ by surface** (`requestconfig.go`, `apierror.go`, `requestoption.go`, `aliases.go`), they
+  are written to H's v2 shape, the only surface the writer emits yet. The v1 lines are task 453's.
+- **Provenance** of every runtime file the writer ships is in
+  `packages/targets/go/src/constants/go-runtime-provenance.constant.ts` (path, citation, admission clause), and
+  `runtime-provenance.spec.ts` fails on a shipped file without an entry (review focus 5). The shipped files carry the
+  Stainless banner where H has it and no provenance comment.
+
+### Update, 2026-11-13: the v1 runtime (M5 task 453)
+
+The v1 runtime (`packages/targets/go/runtime/v1/`) is written fresh to O's vintage: `field.go` (`F`, `Null`, `Raw`
+and the typed helpers), `internal/param`, and the v1 `apijson`, `apiquery` and `apiform` codecs, with
+`internal/apierror` in v1's own shape. The text above is left as written; the bullet on surface lines in the update
+before this one is superseded as follows.
+- **Layers by surface.** An SDK ships `runtime/common/` plus the layer of its surface, `v1/` or `v2/`. `apierror.go`
+  moved from `common/` to `v2/`, because it differs throughout (`respjson` in v2, `errorJSON` in v1,
+  `O internal/apierror/apierror.go:17-36@f279718`).
+- **Surface lines in the common files** are template slots each surface fills: v2's `URLQuery` returns an error
+  (`H internal/requestconfig/requestconfig.go:118-122@8dd4897`), v1's does not (`O :119@f279718`); v1 adds
+  `UseDefaultParam` (`O :196-202`). O's `interface{}` in some signatures (`O :91, :229, :571`) stays `any`: the two
+  are one type, and O itself spells `any` elsewhere (`O field.go:23@f279718`). On v1, `aliases.go` holds only `Error`
+  (`O aliases.go:10@f279718`).
+- **Behaviour admitted under ON-50**, kept as O has it: `EscapeSJSONKey` on extra-field keys and union discriminators,
+  and the `indices` query format as `key[i]` (`O internal/apiquery/encoder.go:234-240@f279718`). The strict-mode guard
+  before the lenient time layouts is O's (`O internal/apijson/decoder.go:617-619@f279718`), not L's.
+- **Go 1.22.** The v1 `go.mod` declares `go 1.22`, and the runtime builds and vets under it with the installed Go
+  1.27.3. A run on a real Go 1.22 toolchain waits for task 465's toolchain seed.
+
+### Update, 2026-11-13: v1 types and params (M5 task 454)
+
+On v1 each written top-level resource's file holds its declared models, then each method's params; its service is
+task 455's. The per-shape evidence is on [Go output observed, part 4](../03-stainless-reference/go-output-observed-v1-4.md). What v1 writes:
+- response structs with their `xxxJSON` metadata, params structs of `param.Field[T]` with `apijson.MarshalRoot`;
+- string enums, inline or declared, with `IsKnown()`; digit-leading values take the v1 form of ON-50;
+- response unions as interfaces registered with `apijson.RegisterUnion`, when at least one variant is a primitive
+  carried by `shared.Union*` and the rest are declared object models; `shared/union.go` holds those types;
+- the params form of a declared union of primitives, `…UnionParam`, and of a declared object model, `…Param`;
+- `format: uuid` as a `string` and `format: date-time` as a `time.Time`, each with its `format` tag;
+- fields required first, then optional, with `id` and `token` leading each group (UNCONFIRMED beyond the pins).
+
+What v1 refuses (`Unsupported/NotYetWritten`): a union of objects only (L writes a flattened struct whose rule is
+UNCONFIRMED), a discriminated union, an inline union in a method's params, a params field of a `shared`-package model,
+anything nullable in params, `allOf` compositions (so no embedded field is written), and formats other than `uuid`
+and `date-time`.
+
+### Update, 2026-11-13: v1 services and client (M5 task 455)
+
+The v1 surface is written whole, so `inspect` no longer refuses it as a shape. Each resource file now leads with its
+service, a pointer `*XService` built by `NewXService`, and its methods in O's vintage: `slices.Concat` for the
+options, an empty path argument refused, `return res, err`. `client.go` is shared by both surfaces; on v1 its
+`Client` holds pointer services and `NewClient` returns `*Client`. A method's response is written when it is an
+object model, a list of them or a string; any other is refused. The evidence is on
+[Go output observed, part 4](../03-stainless-reference/go-output-observed-v1-4.md#the-v1-services-and-client-task-455).
+
+- **The options idiom.** The plan named K's `append(r.Options[:], opts...)`. O and L, the vintage reproduced, use
+  `slices.Concat`, so that is what is written; K's form is a vintage difference.
+- **One renderer for both surfaces** (fix round 1, 2026-11-14). The service and its methods are the same text on v1
+  and v2 but for the pointer and each surface's result-type rule, so one renderer writes both.
+- **`retrieve` is `Get`** on both surfaces (O agency.go:37-38, H device.go:50, L card.go:64), as `create` is `New`.
+- **Excluded, read-only and write-only properties.** On both surfaces, a response struct drops write-only
+  properties, a params form drops read-only ones, and a property or body field Go skips is dropped everywhere.
+- **`Go/NameNotAllowed`.** On v1, `inspect` lists it for an enum value no pin names, next to the refused shape.
+  *Corrected 2026-11-22 (task 460):* it reaches the collector as a Note, on both surfaces ([status notes](f23-go-status.md)).
+- **Conformance.** `client/f10-acceptance-1-a` is replayed as a Go test against the v1 SDK. The conformance driver
+  builds v2 only until task 461 gives it a v1 build variant.
+
+### Update, 2026-11-14: the vendored `encoding/json` (M5 task 447)
+
+The v2 runtime's `internal/encoding/json` is now Go 1.24.0's own source (design decision 11). `tools/vendor-go-json.mjs`
+copies it from the seeded toolchain module, applies stainlex's edits and copies Go's `LICENSE` beside it. It records
+each file's upstream and shipped SHA-256 in `packages/targets/go/vendor-manifest.json`, which never ships. The
+evidence is in [Go output observed, part 3](../03-stainless-reference/go-output-observed-v1-3.md#the-go-licence).
+
+- **The edits sit at H's `SHIM()` and `EDIT` points, and are written fresh** (G20, ON-56). They keep the names and
+  signatures the v2 runtime calls: `Marshal(v, ...Option)`, `WithSkipCompaction`, `TimeLayout`, `TimeMarshaler` and
+  `sentinel.NewNullSentinel`.
+  - The overflow checks Go 1.22 lacks go through `shims`.
+  - A `format` tag picks a time field's layout.
+  - The sentinel null map or slice encodes as `null`.
+  - Skip-compaction copies a `Marshaler`'s output as it is.
+  - `RawMessage` is removed, as in H.
+  - `omitzero` needs no edit: it is Go 1.24.0's own.
+- **The package builds, vets and passes its shim tests on Go 1.22.12**, offline, from the seeded toolchain.
+- **Differences from H, all permitted.**
+  - The base is the 1.24.0 release, not H's pre-release, so the release's doc text and its `isEmptyValue` case are
+    kept.
+  - H's `TypeFor` and `AppendEncode` shims are not written, because Go 1.22 has both.
+  - `WithSkipCompaction(false)` turns skip-compaction off. H's sets it on whatever the argument. No observed caller
+    passes `false`.
+  - A `TimeMarshaler` whose output is not valid JSON fails with a `MarshalerError`. H drops the error.
+  - The skip-compaction branch lives in `opt.go`, so `indent.go` is Go's file unchanged. H edits `appendCompact`.
+
+### Update, 2026-11-14: v2 response structs, unions and enums (M5 task 448)
+
+The per-shape evidence and its censuses are on
+[Go output observed, part 5](../03-stainless-reference/go-output-observed-v1-5.md). On v2, each written top-level
+resource's file holds its service, then its declared models in model order, then each method's params. Every v2 SDK
+also ships `shared/constant/constants.go`. What v2 writes:
+- **Response structs.** Fields are required first, then optional, with `id` and `token` leading each group. v2 and
+  v1 share this order. Tags are `api:"required"`, else `api:"nullable"`. Each struct has its `JSON` metadata,
+  `RawJSON` and `UnmarshalJSON`.
+- **String constants** as `constant.<Name>` fields with a `default` tag. `shared/constant` holds each constant once.
+- **String enums**, inline (`<Model><Property>`) or declared, as typed string constants with no `IsKnown`. An enum
+  field's doc lists its values.
+- **Flattened response unions** ending `Union`, for discriminated unions of declared object models used only in
+  responses: `AsAny`, `As<Variant>`, `RawJSON` and `UnmarshalJSON`, with no registration.
+- **`ToParam` on a model used on both sides**, with its params form `<Model>Param`, when that form holds only
+  primitives and other params forms. A method's params field of such a model is written too.
+
+Params structs put their optional `param.Opt` fields before their optional model fields, as all 11 H structs that
+mix them do (fix round 1, 2026-11-14).
+
+What v2 refuses (`Unsupported/NotYetWritten`):
+- any name the SDK would declare twice in one scope (one check over every emitted identifier);
+- undiscriminated unions, unions with a primitive variant, and unions used in requests;
+- a params form with enums, unions or constants (*2026-11-16:* 449 writes all but unions, [part 6](../03-stainless-reference/go-output-observed-v1-6.md));
+- non-string or digit-leading constants;
+- arrays of enums or of inline unions (*2026-11-22:* 450-E writes open enums as an alias plus constants, a required field of one and a header list of one, [part 6](../03-stainless-reference/go-output-observed-v1-6.md));
+- an enum or union as a whole method response.
+
+The 447 review's minors are done:
+- Go tests now cover the `TimeMarshaler` hook and its `MarshalerError`, `WithSkipCompaction(false)`, and map-key
+  overflow.
+- The provenance entries for `indent.go` and `shims/shims.go` carry a note.
+
+Later dated notes: [Go target v2 runtime notes](f23-go-v2-runtime.md).
+
+**Note, 2026-12-04 (M7 task 635).** The Go writer has no `checkCommands` yet. The parity proof's preview build refuses any `go`/`gofmt` it starts (`test/parity/preview-build-pipeline.ts`), so when this page adds them, first route them through the seeded offline Go environment (`tools/seeds/go-environment.json`, `GOENV=off`).
+
 ---
 
 **Depends on:** [F3](f03-editions.md), [F10](f10-client-and-environments.md),
@@ -5945,6 +9013,8 @@ It is one of the three v1 SDK targets ([D3](../06-decisions/decision-log.md)), a
 [F20](f20-target-contract.md), [F34](f34-readme-and-repo-scaffolding.md),
 [F35](f35-tests-and-mock-server.md)
 **Applies:** [P1, P2, P4, P7, P9](../01-principles/principles.md) · **Catalogue:** [all features](index.md)
+
+**Status note (2026-12-08, M7 close, [D116](../06-decisions/decision-log-phase-2-close.md)): `built`.** By the user's decision of 2026-12-06 (triage B-3), the writer gaps no pinned Go SDK shows are owned by phase 3, and task 520-G has shipped the Go writer, so F23 is `built`. Two owners from the regenerations: an operation's `deprecated: true` writes no method deprecation (`Unsupported/BehaviourNotWritten`), and the scalar header parameter stays refused. Both are entries under `open_in_later_phase`. Owners for the 520-G items are in [F23 notes](f23-go-notes.md).
 
 <!-- source: 02-spec/f24-java.md -->
 
@@ -7104,7 +10174,7 @@ the [parity gate plan](../07-implementation/phase-1/parity-gate-plan-v1.md) §15
 - Declining `@scarf/scarf`'s build script is stainlex's own choice for the generated SDK (OD-73); no Stainless source.
 
 **Re-owned past M2.** OD-60 and OD-62 name no F34 kind. Task 104 deleted the `noPackageName` kind and its F34 owner entry
-(F21 note above). Not in M2c: `enable_treeshaking` (M2-Q28) (task-140-brief).
+(F21 note above). Not in M2c: `enable_treeshaking` (M2-Q28) (task-140-brief); built in M5c task 507 (2026-11-12): with the option on, the README gets a `### Tree shaking` section first under Advanced usage ([F21 status note](f21-typescript-status.md)).
 
 **Open, with owners**
 - `readme.example_types` and its dotted-path resolver (OD-61, the part called 133a2) still raise `Config/NotYetHonoured`
@@ -7143,6 +10213,14 @@ the [parity gate plan](../07-implementation/phase-1/parity-gate-plan-v1.md) §15
   `pagination` and `errors` slots' `assign_to`.
 
 **2026-11-10 (M3 task 240, D86): status `built`.** Acceptance 1 to 6 pass (`f34-acceptance-1` to `-6`, task 134). `docs.response_property` and `streaming.assign_to` are honoured (task 233); `readme.example_types` is re-owned to phase 2 (D86, above). Acceptance 5 meets its offline precondition in CI through the pnpm store seed (commit `4f9955e7`); its first green run on CI is recorded with the M3 proof (task 241).
+
+**2026-11-10 (M4 task 308, D103): carry-over evidence verdicts.** Sources: recon R4 and R5 (pinned SHAs, retrieved 2026-11-10) and the [M4 design](../07-implementation/phase-2/m4-design-v1.md) §3.4 and §5. A file counts only under the provenance rule (design §3.4, D103 item 2: Stainless banner on a release before the generator switch; a bannerless runtime file only when identical across two independent same-vintage SDKs). "Phase 3" below means owner "phase 3, re-check on new evidence" (D103 item 4); the diagnostic or refusal stays. No status change.
+
+- `readme.example_types`: NO SOURCE for the rendering (R5 §6). No README shows a section built from a configured model (OA-GO, CF-GO and LI-GO use canned placeholder names). The key stays `Config/NotYetHonoured`. Owner: phase 3.
+
+**Note, 2026-12-05 (M7 task 636, parity round 1).** A `pagination` slot on an SDK with no paginated method is a
+`Config/KeyNotApplicable` Warning now, not an Error, and the README leaves the section out, as OneBusAway's README does
+under such a config ([F4](f04-diagnostics.md), dated note).
 
 <!-- source: 02-spec/f35-tests-and-mock-server-status.md -->
 
@@ -7191,10 +10269,10 @@ Dated status notes, rulings and fix rounds moved out of [Generated tests and moc
     their format (an integer part makes the value an integer).
   - **Compositions of lists** (an `allOf` of arrays, written `A[] & B[]`): one list whose items are the
     compositions of the parts' scalar items, with the largest `minItems` and the smallest `maxItems` of the
-    parts. Items that share no value, or that are not all scalars, are refused as `unsatisfiableComposition`.
+    parts. Items that share no value, or that differ and are not all scalars, are refused as `unsatisfiableComposition`; items of one and the same type are one list (2026-11-10, task 500, below).
   - **Refused, never guessed**, as `Unsupported/NotYetWritten` findings of kind `testValue` (owner F35, M2),
     located at the schema's parameter or model, so `lint` and `build` report them alike: a `pattern` with a
-    lookaround, a back-reference or a Unicode property, or lengths the generator cannot reach; crossed
+    lookaround (a back-reference and a Unicode property are derived since 2026-11-10, task 500, below), or lengths the generator cannot reach; crossed
     bounds, lengths or item counts (`minItems` above `maxItems`); a format whose value is outside the
     lengths; and a list that needs items whose item has no finite value (a required recursive list). A
     composition of scalars with two formats or two patterns is refused as `unsatisfiableComposition` (also F35, phase 2).
@@ -7454,6 +10532,81 @@ composition that only a request body composes is written the same way as any oth
 **M2c status (2026-11-08).** Branch `m2c-typescript`; the notes above for tasks 121 to 124 are not repeated. Hashes are lane commits; `task-NNN-report` is under `.superpowers/sdd/m2c-typescript-plan-tasks-*-v1/`. **Built:** `TestValueListService` split (102; UNCONFIRMED name); client-core tests I, `index` and `buildHeaders` (125; TS-8, `42a2529d`, 54 of 54); II, `retries`, `stringifyQuery`, `idempotency`, `pagination` and `logging` (126; `ed49274f`, 109 tests over 5 suites, `responses.test.ts` renamed `pagination.test.ts`); strict-compile and e2e harness fixes (`85ab4334`, OD-68). **Acceptance** `f35-acceptance-1` to `-5` pass (127; `d4f23ada`, 60 tests with 58 passed and 2 pending; acceptance 3 is fail-closed on 54 unit tests; `test/fixtures/endpoints-30`); proof run and the 3 Prism-422 tests of the compile case (OD-51.5, unmeasured in task-122-report): [parity gate plan](../07-implementation/phase-1/parity-gate-plan-v1.md) §15 and [M1b benchmark page](../07-implementation/phase-1/m1b-benchmark-v1.md).
 **UNCONFIRMED:** the client-core test contents are paraphrased from the Anthropic reference tests (task-126-report); the earlier rulings above stand. **Re-owned:** `unsatisfiableComposition` and `testValue` to F35 (phase 2; task-124-report, OD-62); OD-60 names none. **Open:** whether a shared required-option predicate landed (task 126 left a one-line `length > 0` inline; nothing else is recorded); names `EndpointTestSkipService`, `testSettings`, `resolveScalarRefusal`.
 
+**2026-11-10 (M5c task 500): the remaining `testValue` refusals, derived or kept.** Every rule below is
+stainlex's own, UNCONFIRMED against Stainless, and a fixed function of the schema (P3). Measured on the
+pinned Cloudflare spec (`37e7a4ae`) with `stainlex lint` over the full derived config: 23
+`Unsupported/NotYetWritten` errors before, 21 after. Both F35-owned ones (kind `unsatisfiableComposition`;
+the benchmark had no `testValue`-kind refusal) are gone: `worker_script.worker_script_patch_settings` and
+`workers_for_platforms.namespace_worker_patch_script_settings`. No other benchmark refusal is F35's.
+- **Derived: lists that declare the same item type.** An `allOf` of arrays whose items are one and the same
+  type (`A[] & A[]`, Cloudflare's `bindings`) is one list of `A`, with the largest `minItems` and the
+  smallest `maxItems`. An item that satisfies one of two identical schemas satisfies both. Lists whose items
+  differ and are not all scalars stay refused as `unsatisfiableComposition`.
+- **Derived: a back-reference** (`\1`, `\k<name>`) writes the text its group wrote, groups numbered by their
+  opening parenthesis. A reference to no group stays refused. The value is still checked against the whole
+  pattern, so a wrong guess is never written.
+- **Derived: a Unicode property** (`\p{...}`, `\P{...}`, also inside a class) writes the first printable ASCII
+  character it matches, else the first code point above ASCII (not a surrogate). An unknown property stays
+  refused. The refusal's wording now names only a lookaround or a construct the generator writes no value for.
+- **Derived: a `uri` or an `email` with a `minLength` above its value.** A `uri` takes a path of `a` after its
+  first slash (`https://example.com/aaaa`), an `email` takes `x` at the end of its local part. A `maxLength`
+  below the value stays refused (a shorter value needs a format-specific minimal form no rule here picks), as
+  does an `email` that would need a local part above the 64 characters RFC 5321 allows.
+- **Kept, with the reason:** a lookahead or lookbehind (the value must be searched for, not walked); crossed
+  `minLength`/`maxLength`, `minimum`/`maximum`, or `minItems`/`maxItems` (no value exists); lists whose items
+  share no value, a list beside own properties (no JSON value is both); an `allOf` of two unions of scalars
+  (satisfiable by intersecting the variants, no spec in the fixtures or the benchmark needs it); a `byte`
+  whose `maxLength` is below four; a pattern whose lengths no raise reaches. A group repeated no times writes
+  no text for a back-reference to it (`^x(a)?\1$` is `x`). A required list of a model that
+  contains itself and an undeclared `required` name are not refusals since T11: they are omitted or skipped
+  with `Test/ValueOmitted`.
+
+**2026-11-15 (M5a task 431): the generated Python tests against Prism.** `test/e2e/m5-python-generated-tests.e2e.spec.ts`
+runs the generated pytest suite of `client-core` and `pagination` on the seeded CPython 3.14.3 under Pydantic v2 (one
+cell per language in `pnpm check`; v1 passed too when run, and the process specs cover it), against stainlex's Prism on each fixture's own spec through `TEST_API_BASE_URL`, offline. Steady is never run. Every
+collected test runs, the `aiohttp` client's among them (the `-k "not aiohttp"` deselect is gone from
+`runGeneratedPytest`). Each fixture must pass exactly its count, with none skipped, failed or errored: neither sets
+`skip_test_reason` or `disable_mock_tests`, so this page documents no skip for either (Python writes no D4a skip; a
+blocked method gets no test). A control run of the resource tests with `TEST_API_BASE_URL` naming an address nothing
+serves must fail, so the suite proves it reaches Prism through that variable and not a mock on the default port.
+- **Result:** `client-core` exactly 68 passed; `pagination` exactly 108 passed; 0 skipped, failed or errored.
+- **Open coverage gap: both fixtures run as reductions.** The Python writer refuses both conformance fixtures whole
+  ([F22](f22-python-status.md)), so 431 does not prove their full generated suites.
+  - `client-core` runs as the M4 Python reduction (`test/fixtures/target-python/client-core`): one GET,
+    `cards.retrieve`. The full fixture's server variables are refused, so its environments, header options,
+    idempotency and the `list`, `create` and `export` methods have no generated test here.
+  - `pagination` covers 3 of its 8 schemes: `cursor_id_page`, `cursor_page` and `search_page`, with the resources that
+    page by them (`cards`, `accounts`, `charges`). The 5 refused under F22 are untested: `link_page` (`cursor_url`),
+    `offset_page` (`offset`), `numbered_page` (a `page_number` scheme with no current page field), `single_page`
+    (a top-level-array body) and `continuing_page` (`continue_on_empty_items`). The reduction filters the model after
+    the real pipeline, so it bypasses the writer's refusal rather than proving it. Nothing is added to either model,
+    so Prism serves the spec the SDK was built from.
+  - Full-fixture coverage waits on the Python writer lifting those refusals. Owner: the F22 refused-shape carries
+    (ON-65), recorded by task 432 with the re-owned items ([F22 after M5a](f22-python-m5a.md): phase 3).
+- **Carried from the task 474 re-review.** Writer-kit exports `noFiniteValueReason` and `describeUndeclaredRequired`,
+  which Python's specs read instead of copied text. An omitted value carries `source`, the object keywords or the
+  property type it was derived from, by identity; Python's `rewordCause` rewords only the constraints and emptied
+  unions its type reader built, so a spec's own undeclared required name keeps the deriver's words. A TypeScript spec
+  proves the plain-call keyword block: a `minProperties` field with only an ambiguous `oneOf` value skips the test.
+
+**2026-12-06 (M5b task 466): the generated Go tests.** The Go writer writes `<resource>_test.go`, `client_test.go` and
+`usage_test.go` ([F23](f23-go-status.md)); `test/e2e/m5-go-generated-tests.e2e.spec.ts` runs them against Prism.
+- **Values** come from the writer-kit deriver for untagged scalar fields only, a divergence from H's and A's fully filled
+  literals. Any other value is left out or skips the test (`Test/ValueOmitted`), and a value no value satisfies is a
+  `testValue` shape, as for the other targets.
+- **`Test/NotWritten`** (Note, new, name to confirm) marks a test or test file left out. It covers `client_test.go` or
+  `usage_test.go` whose README example is unset (located at `readme.example_requests`), names a method the tests cannot
+  call (at the slot), or gives a path param no text (at the param). It also covers the two streaming client tests of a
+  streaming SDK, and an endpoint test whose path argument has no value (at the method's spec node).
+- **Mock skips in process specs.** The Go process specs' `runGoOffline` sets `SKIP_MOCK_TESTS=true` by default, so a
+  generated mock test skips there with no mock running. A spec that must see one pass sets it to `false`, as the e2e
+  does.
+
+**2026-12-06 (M5b task 469): the Go runtime's own unit tests are not written.** The pinned Go SDKs ship tests for
+their runtime packages (`internal/apijson/*_test.go`, `packages/param/*_test.go` and others; 11 in H `8dd4897`, 5 in
+O `f279718`, listed in the [F23](f23-go-status.md) checklist fixtures). stainlex writes none. Owner: **phase 3**
+(controller ruling), as they change neither the SDK's surface nor its behaviour.
+
 <!-- source: 02-spec/f35-tests-and-mock-server.md -->
 
 ## F35 — Generated tests and mock server
@@ -7627,6 +10780,23 @@ endpoint page without writing them.
 [F28](f28-csharp.md), [F34](f34-readme-and-repo-scaffolding.md)
 **Applies:** [P1, P3, P8](../01-principles/principles.md) · **Catalogue:** [all features](index.md)
 
+<!-- source: 02-spec/f37-custom-code-notes.md -->
+
+## Repo model and custom-code preservation: dated update notes (2026-12-08)
+
+These notes continue the [F37 page](f37-custom-code-preservation.md), which is at its page budget.
+
+**2026-12-06 (M7 closing task C-branch-merge, F37 open items 2 and 3 closed): config branches in the action, and the merge into the parent.** This supersedes the "The CLI and the F40 action do not call it yet" of the 2026-11-13 note, the "`ConfigBranchService` is not called by the CLI or the action yet" of the 2026-11-16 note, and the "Not vetted yet" and "Still open" bullets of the 2026-11-28 note, which are left as written. Stainlex-own, UNCONFIRMED against Stainless, except where a source is named. **The source:** the upstream action's `build/action.yml`, `merge/action.yml` and `src/merge.run.ts` at `60a7f887`, pinned in `test/reference/upload-openapi-spec-action-60a7f887` (pinned read of 2026-12-08 in [platform workflow](../03-stainless-reference/platform-workflow.md)): `branch` defaults to `main`, `merge_branch` defaults to `preview/<head ref>`, and the upstream merge always builds on Stainless `main`. **The action's `build` mode builds a config branch.** A `branch` input other than `main` runs `build --integrate --config-branch <branch>` (the 2026-11-28 note): the build lands on `codegen/<B>` → `integrated/<B>` → `<B>`, and `generated` and the integrated branch do not move. As the CLI flag, it pushes nothing (569-W refuses a pushing config-branch build), so a config-branch build stays in the runner's clone. `branch` unset or `main` builds and pushes as before. `branch` is a build-mode input now, so it no longer raises `Action/InputNotUsed`. Reading `branch` as the config branch, and `main` as the integrated branch's own project branch, are stainlex's UNCONFIRMED readings of the upstream inputs.
+
+- **The action's `merge` mode merges a config branch into its parent.** A `merge_branch` input names `<B>`. Core's `IBuildRequest.mergedConfigBranch` carries it: once each target's build has been integrated onto the integrated branch (and pushed under `--push`), `ConfigBranchService.mergeIntoParent` copies `<B>`'s own custom code onto that branch, as the 2026-11-13 and 2026-11-14 notes say, and pushes it fast-forward under `--push`. Under `--push` the integrated branch is therefore pushed twice per target, after the integration and after the copy, and both pushes are fast-forward only. Copying after the integration means the custom code meets the generated code it was written against. Unset, nothing is merged; stainlex does not take the upstream `preview/<head ref>` default, because its preview builds no config branch and every merge would then be refused (UNCONFIRMED). No CLI flag sets it.
+- **Post-merge vetting of the copy.** The copy passes the target's type check before the parent moves, through the cherry-pick's vetter, with the verdict order of the integrated branch's picks (570-V, the G2 error comparison and its narrowed Python rule): the tree it was made on is the parent's tip, and the generated tree is the generated commit the parent carries. A copy that fails does not land, raises `Repo/MergeVetFailed` worded for a copy, and stops with `configBranchConflict` (exit 1) naming the flagged files, with the copy's `git apply --3way` hand route worded "fix the flagged files, custom code included". **It opens no review (ON-61).** A copy that lands on a parent that already fails raises `Repo/MergeVetAlreadyFailing`, an inconclusive one `Repo/MergeVetInconclusive`, and an environment gap the usual `Repo/MergeVetEnvironment`. The run's integration has landed by then; the error names what did not. **Tested.** `config-branch.merge-vetting.spec.ts`: a copy that breaks the check leaves `next` and `origin/next` unchanged, raises `configBranchConflict` and `Repo/MergeVetFailed`, and opens no `*--merge-conflict` branch; a passing copy lands and is pushed; nothing is pushed without `isPushing`; an already failing parent lands with one Warning; a copy that adds an error to a failing parent is refused. `build-integrate.merge-config-branch.acceptance.spec.ts` (core with the production `tsc`): `mergedConfigBranch` copies `feature-x`'s file onto `next` with its `Stainlex-Config-Branch-Commit` record and pushes it, and a copy with a type error is refused with `configBranchConflict`. `build-mode.service.spec.ts` and `merge-mode.service.spec.ts` pin the `branch` and `merge_branch` mappings. **Still open:** a config-branch build in CI pushes nothing, so a `merge` on another runner finds `<B>` and `integrated/<B>` only where they were pushed by hand (open item, owner phase 3, user decision 2026-12-08). Acceptance 1 to 5 on Python and Go stay open. No status change.
+
+**2026-12-08 (G2, Go merge vet): go's missing-package messages are recognised.** The first Go regeneration on a real adopted SDK (hypeman-go) landed every pick as `Repo/MergeVetAlreadyFailing`: its custom `lib/` imports modules the generated `go.mod` does not require, and offline go reports them in wording the unresolved-module pattern missed. The pattern now matches go 1.27's `no required module provides package <path>`, `cannot find module providing package <path>: module lookup disabled by GOPROXY=off` (under `-mod=mod`) and `missing go.sum entry for module providing package <path>`, so they are set apart as `Repo/MergeVetEnvironment`. go prints no follow-on errors (it stops at the package, reproduced with a used and an undefined symbol), so the Python-only follow-on rule is unchanged. A package under the tree's own `go.mod` module path is local, so a missing one the merge removed or renamed stays an error and fails the vet. Stainlex's own reading, UNCONFIRMED against go's documentation. Tested: `integrated-tree-check.go.spec.ts` (real `go vet`) and `integrated-tree-check.service.spec.ts`. No status change.
+
+**2026-12-08 (M7 close, [D117 and D123](../06-decisions/decision-log-phase-2-close.md)): the open entries are owned by phase 3.** By the user's decision of 2026-12-06 (triage B-4), success criterion 7, the lumaai release and the Python preview pack are accepted as the Python and Go evidence, and acceptance 1 to 5 run per target on Python and Go is owned by phase 3. By the user's decision of 2026-12-08, a config-branch build keeps pushing nothing (the 569-W refusal), and the merge on a fresh runner is owned by phase 3. The page stays `in-progress`.
+
+**2026-12-08 (G2, Go merge vet, task go-vet-next): go's missing `go.mod` hash is recognised, and hypeman-go's `next` prints no error of its own.** After the note above, hypeman-go's picks still landed as `Repo/MergeVetAlreadyFailing`. **The cause:** `go vet ./...` on `next` also printed, six times in the custom `lib/` (`cp.go` once, `push.go` five times), `github.com/tidwall/gjson@v1.18.0: missing go.sum entry for go.mod file; to add it:`. The constructed `next` has no `go.sum` (the Go writer writes none, M5 plan decision 10, and N0 carries G0's `go.mod`, which does not require `lib/`'s go-containerregistry and gorilla/websocket), so go cannot load the module graph to resolve those imports, and reports it at each import. The pattern did not hold this wording, so the lines were compared as code errors. **The fix:** the unresolved-module pattern now matches `missing go.sum entry for go.mod file`. The message names a required module, not the package that needed it, so the import path is read from the source line go names; a package under the tree's own module path stays an error (go prints the same message for a missing local package, reproduced). Stainlex's own reading, UNCONFIRMED against go's documentation. Tested: `integrated-tree-check.go.spec.ts` (real `go vet`, third-party and local) and `integrated-tree-check.service.spec.ts`. **Re-measured:** hypeman-go 10 of 10, 0 custom lines lost, patch 09's conflict PR merged and landed; every vetted pick's `Repo/MergeVetEnvironment` now lists `lib/cp.go` and `lib/push.go` too, and `next` prints no error of its own. **Still `Repo/MergeVetAlreadyFailing`:** a parent that fails only on unresolved modules is "already failing" under the G2 rule (`merge-chain.vetting.spec.ts`, "landing an environment failure as already failing"), as on hypeman-ts. Clearing it needs a ruling (a layout change giving N0 a `go.sum` and `lib/`'s requires, or a G2 rule change), not a classifier fix. No status change.
+
 <!-- source: 02-spec/f37-custom-code-preservation.md -->
 
 ## F37 — Repo model and custom-code preservation
@@ -7674,7 +10844,9 @@ AST-aware merge, then a conflict pull request for a human. Custom code is never 
   more than 60 days, comes only from a bot note seen in one SDK repo (**UNCONFIRMED**); stainlex does not
   implement it unless confirmed.
 - **Replay on branch merge.** When a config branch merges into its parent, earlier conflict resolutions
-  are replayed with git's rerere so the same conflict is never resolved twice.
+  are replayed with git's rerere so the same conflict is never resolved twice. **Phase 3**
+  ([ON-59](../06-decisions/overnight-decisions-2026-11-11.md)): in phase 2 every conflict the AST merge
+  does not settle opens a conflict PR, and stainlex replays no recorded resolution.
 - **The invariant.** `git diff generated..next` always equals exactly the custom code. Stainlex checks it
   after every integration and refuses to continue if it does not hold.
 - **Never force-push** the integrated branch. Never write to `examples/` or to paths in
@@ -7683,7 +10855,7 @@ AST-aware merge, then a conflict pull request for a human. Custom code is never 
   user-owned GitHub App, a bot account, or a token. Stainless's `stainless-app[bot]` has no equivalent.
 
 **Stainless behaviour honoured**
-- The branch model, the merge order, the conflict-PR pause, the rerere replay, the guidance to keep
+- The branch model, the merge order, the conflict-PR pause, the rerere replay (phase 3, ON-59), the guidance to keep
   custom code in new files, and `keep_files`, all from the
   [custom code](https://www.stainless.com/docs/sdks/configure/custom-code/) and
   [publish](https://www.stainless.com/docs/sdks/publish/) docs.
@@ -7717,7 +10889,7 @@ AST-aware merge, then a conflict pull request for a human. Custom code is never 
    merges, two further builds land on `generated` only; after it merges, both reach `next` in order.
 3. A path in `keep_files` that the generator would delete is left untouched.
 4. Resolving a conflict on config branch `feature-x`, then merging that branch, does not reopen the same
-   conflict on `next`.
+   conflict on `next`. **Phase 3** ([ON-59](../06-decisions/overnight-decisions-2026-11-11.md)).
 5. No stainlex command ever force-pushes `next` or `main`.
 
 **M0 status** (2026-10-29, `specified`). Rulings G*n* are in
@@ -7731,6 +10903,279 @@ AST-aware merge, then a conflict pull request for a human. Custom code is never 
 **Depends on:** [F4](f04-diagnostics.md), [F34](f34-readme-and-repo-scaffolding.md),
 [F42](f42-stainlex-cli.md)
 **Applies:** [P3, P5, P8, P10](../01-principles/principles.md) · **Catalogue:** [all features](index.md)
+
+**2026-11-10 (M4 task 308, D103): carry-over evidence verdicts.** Sources: recon R4 and R5 (pinned SHAs, retrieved 2026-11-10) and the [M4 design](../07-implementation/phase-2/m4-design-v1.md) §3.4 and §5. A file counts only under the provenance rule (design §3.4, D103 item 2: Stainless banner on a release before the generator switch; a bannerless runtime file only when identical across two independent same-vintage SDKs). "Phase 3" below means owner "phase 3, re-check on new evidence" (D103 item 4); the diagnostic or refusal stays. No status change.
+
+- Three rows move here from F7 and F21, because the sources show custom code that `stainlex adopt` preserves, not generator output: `nested-deprecated-model-alias` (AN `messages/messages.ts:2521-2528`, human commit b88834fc, #706), `error-type-field` (AN `core/error.ts:22-37`, human commit 4bf637d9, #790) and `InputSchema#required` (AN `beta/messages/messages.ts:2350`, human commit 2768590e, 2025-09-15). Each passes the line-level test (R4's `git log -S` shows a human commit, not a `stainless-app[bot]` codegen commit), so none counts as generator evidence. Owner: F37, as adopt fixtures.
+
+**2026-11-11 (M6 task 555, ON-35): stainlex's own commits run without the user's git hooks.** The commit stainlex makes on its branch (the `generated` branch) is built in a scratch `git worktree`, with the repository's hooks suppressed through an empty `core.hooksPath` set in the git environment, never `--no-verify`. The generated commit must be byte-deterministic (P3), and a user hook (a pre-commit linter, a husky install) could rewrite or block it. The hooks still run on every commit the user makes. Git also runs with `LC_ALL=C`, so the push-rejection check and failure messages do not depend on the machine's locale. A team that wants its hooks on generated commits needs an opt-in, which no task has yet. No status change.
+
+**2026-11-11 (M6 task 556): the generated commit.** Trailers are `Stainlex-Generator`, `Stainlex-Spec-Hash` and `Stainlex-Config-Hash` (names are a stainlex choice). A build whose tip already records the same three values commits nothing, and so does one whose staged tree equals the tip's: that is a documented no-op, not an empty commit, because the tree's `.stats.yml` carries the hashes (D24). `Repo/KeepFileKept` is raised only when the generator would have deleted or overwritten a kept path; an unchanged `examples/` raises nothing. No status change.
+
+**2026-11-11 (M6 task 558): cherry-pick integration and the trailer queue.** A generated commit reaches the integrated branch (`next`, or `main` before a first release) by git's own 3-way cherry-pick (with `rerere.enabled=true` as first built; since task 565 rerere is off on every git command, ON-59), made in a scratch worktree with the user's hooks suppressed and the branch moved only from the tip it started at. The integrated commit keeps the generated commit's message and trailers and adds `Stainlex-Generated-Commit: <sha>` (the name is a stainlex choice). A pick that changes nothing still commits, empty, so its trailer records the integration (stainlex-own). A conflict moves nothing and reports the unmerged paths for the AST merge and the conflict PR; it is never resolved by guessing. The queue is every commit on `generated`'s first-parent chain after the one named by the newest `Stainlex-Generated-Commit` on the integrated branch's first-parent chain, so a resolution that changed the patch still dequeues. When no first-parent commit carries the trailer (a new SDK), the base is `git merge-base <integrated> generated` ([ON-37](../06-decisions/overnight-decisions-2026-11-10.md)); stainlex refuses (`integrationBaseNotFound`, exit 1) only when the two branches share no history, rather than replay the whole `generated` history: a stainlex choice, UNCONFIRMED against Stainless. No status change.
+
+**2026-11-11 (M6 task 557): `build --integrate`, and the D37 change.** With `--integrate` a target's `output_path` must be a clone of its `production_repo`, so the `.git` refusal of M0 (G41) does not apply there; a plain `build` keeps it. The build runs in a scratch directory and the result is committed onto the clone's local `generated` branch (task 556), through a scratch `git worktree`: the clone's checkout, index, `main` and every other branch are never written (P5). Choices below are stainlex's own and UNCONFIRMED against Stainless.
+- **What counts as a clone.** The path holds its own `.git` (a parent repository does not count); its `origin` URL ends in `production_repo`'s `org/repo` (`#branch` ignored, an optional `.git` and trailing `/` ignored, case-insensitive, any host, `host:` or directory before it, so a local bare repository named `org/repo.git` matches); and a local `generated` branch exists. A target with no `production_repo`, or a bare `repo` with no org (its org would come from `organization.github_org`, not honoured yet), is refused. Every refusal is `IntegrateRepoInvalid` (exit 2), raised before anything is built.
+- **No `generated` branch yet.** Creating the first one is not part of this task, so a clone without a local `generated` is refused. An existing `origin/generated` has to be checked out as a local branch first.
+- **Flags.** `--push` pushes to `origin`, fast-forward only (never forced); since task 564 it runs after the merge chain. `--push` and `--resume` without `--integrate` are usage errors (exit 2); `--integrate --resume` resumes from a merged conflict review and fails while the review is open (task 564). The cherry-pick onto the integrated branch is task 558.
+- **Keys honoured.** `targets.*.production_repo` and `targets.*.keep_files`; a plain `build` has nothing to keep and does not read them. The JSON result is unchanged (schema v3 stays): a written target is reported at its clone's path, and a build identical to `generated`'s tip counts as written and commits nothing.
+
+**2026-11-12 (M6 task 557, fix round, ON-39): the `generated` branch is bootstrapped.** This replaces the "No `generated` branch yet" bullet of the 2026-11-11 note. When the clone has no local `generated`, `build --integrate` creates it from `origin/generated` when that remote-tracking branch exists, and otherwise the first generated commit is the parentless root of a new `generated` branch (ADR ON-39; adoption still writes its own first commit for an existing Stainless repo). An existing local `generated` is never moved or reset, nothing is forced (a root commit is recorded with `update-ref <ref> <new> ""`, which fails when the ref exists), and the integrated branch is never written. A clone whose `generated` is checked out is refused with `IntegrateRepoInvalid` (exit 2), because committing onto a checked-out branch would desync it. Stainlex-own, UNCONFIRMED. Under `--integrate`, the pretty output now says `Committed <target> to the 'generated' branch of <clone> ... the working tree is untouched`, instead of the plain build's "Wrote ... to <path>"; the JSON result is unchanged.
+
+**2026-11-12 (M6 task 557, re-review minor): `origin/generated` is read without a fetch.** The bootstrap looks only at the remote-tracking branch the clone already has, and `build --integrate` never fetches. A clone whose `origin/generated` is stale, or was never fetched, therefore starts `generated` from that older commit, or from a root commit when there is none; fetch first (`git fetch origin`) when the remote's `generated` matters. A later `--push` is fast-forward only, so a root commit pushed over a different remote `generated` is rejected rather than overwriting it. Stainlex-own, UNCONFIRMED.
+
+**2026-11-12 (M6 task 559): the custom-code invariant.** After an integration, stainlex compares the custom-code patch before it, `diff(G_prev, I)`, with the one after it, `diff(G_new, I')`, as zero-context diffs without rename detection. Each hunk is reduced to its `git patch-id --stable`, which ignores line numbers and whitespace, so a hunk survives the generated code around it moving and a CRLF custom file compares equal to itself; a change with no hunk (binary, mode) is compared by a hash of the change. `CHANGELOG.md`, `.release-please-manifest.json` and the configured `extra-files` are left out. A path whose hunk set differs raises `Repo/CustomCodeChanged` (Fatal, naming the paths), and both local branches are set back to their previous commits with a compare-and-swap `update-ref`; nothing is pushed. Paths the AST merge or a human resolved are listed and exempt: the exemption is per path rather than per hunk, because a resolved hunk has a new patch by design. The always-excluded list, the path-level exemption and the zero-context comparison are stainlex's own choices, UNCONFIRMED against Stainless. The process port gained an optional `stdin` so `git patch-id` can be fed. No status change.
+
+**2026-11-12 (M6 task 559, fix round, ON-40): the invariant exempts hunks, and absorbs adopted edits.** This replaces the path-level exemption in the note above. A custom hunk missing after an integration is *absorbed* when `diff(G_prev, G_new)` holds a hunk with the same patch-id on that path (the generator now makes the same change): it is listed and raises no `Repo/CustomCodeChanged`, so a generator that adopts a custom edit never locks the repository in a permanent Fatal. On a path the AST merge or a human resolved, a missing custom hunk is exempt only when its older-side lines overlap or touch (one line of margin) a hunk of `diff(G_prev, G_new)` there; every other custom hunk on the path is still checked, as is any hunk that newly appears on an unresolved path. The outcome lists the exempt and the absorbed hunks. The reset of both local branches is one `update-ref --stdin` transaction with the user's hooks suppressed (ON-35), and the Fatal is raised before it, so it is raised even if the reset fails. Stainlex-own, UNCONFIRMED against Stainless: the always-excluded list, the overlap rule and its margin, the zero-context comparison, and three blind spots of `patch-id --stable`: whitespace-only differences (lost Python indentation inside a kept hunk would pass), binary and other hunkless changes (compared by post-image blob), and a hunk moved within its file. The process port's `stdin` is piped only when a request sets it; every other child still gets the null device. No status change.
+
+**2026-11-12 (M6 task 564): the conflict review, the pause and the resume.** `build --integrate` now runs the whole merge chain after the generated commit: it cherry-picks the queue onto the integrated branch (task 558), checks the custom-code invariant (task 559), and opens a conflict review when a pick conflicts. Choices below are stainlex's own and UNCONFIRMED against Stainless, whose exact pull-request shape is unpublished.
+- **The integrated branch.** It is `next` when the clone or `origin` has one (a local branch is created from `origin/next`), else the release branch: `production_repo`'s `#branch`, else `main`. It is found before anything is built. When neither exists, the release branch is started at the new `generated` commit (ON-42, see the 2026-11-13 note). It is refused with `IntegrateRepoInvalid` (exit 2) when it is checked out.
+- **The review.** On the first conflicting pick, the queue stops there and two branches are created, only where none exists. `integrated--merge-conflict` is a merge commit with the integrated tip's tree. Its first parent is the integrated tip, and its second is the generated commit that tip carries. It carries `Stainlex-Generated-Commit: <the conflicting commit>` and one `Stainlex-Conflicting-Path: <path>` per unmerged path (the trailer name is a stainlex choice). A post-merge vetting review (570-V, below) lists the files the type check flagged instead, and adds `Stainlex-Review-Reason: merge-vet`. `generated--merge-conflict` is the conflicting commit. The review goes from the second into the first, so its merge base is the previous generated commit. `Repo/ConflictPrOpened` (Warning) names the files, and its fix gives the local route. Since task 561 the AST merge runs first on each conflicting pick (below), and only a pick it does not settle whole goes to review.
+- **The pause.** A review is read from the local branch, else `origin`'s remote-tracking one. It is open until its base branch contains the conflicting commit. While it is open, a build commits to `generated` only and raises `Repo/IntegrationPaused` (Note). A squash or rebase merge of the review never contains the commit, so it keeps integration paused: merge it with a merge commit.
+- **The resume.** Every `build --integrate` resumes from a merged review. `--resume` also fails the run with `conflictReviewNotResumable` (exit 1) while the review is still open. The resume:
+  1. refuses while a review branch is checked out;
+  2. fast-forwards the integrated branch to the merged review, compare-and-swap, and refuses when the integrated branch has commits the review lacks;
+  3. picks the queue in order. The trailer on the opening merge means the resolved commit is never picked again;
+  4. checks the invariant over the whole run, exempting the paths the opening merge lists;
+  5. only when the invariant holds, deletes both review branches: locally in one transaction, and on `origin` with `push --delete`, where a branch the forge already deleted counts as gone. They are deleted and recreated, never forced.
+- **The invariant across a queue.** `G_new` is now the generated commit the integrated branch carries after the run (its newest `Stainlex-Generated-Commit`), which is behind `generated`'s tip when the queue stops partway. A failed check resets `generated` to its tip before this build, never further, so queued commits are kept. The configured `extra-files` join the excluded paths with task 572.
+- **Pushing changes (task 557's behaviour).** `--push` now runs after the chain, fast-forward only. It pushes `generated` and the integrated branch, then deletes the old review's branches, then pushes the new review's branches. A pause pushes `generated` alone. A Fatal, or a refusal such as `integrationBaseNotFound`, pushes nothing; a target whose invariant failed is reported as not written, so the run fails whatever `--fail-on` says. A `generated` branch just started as a root (ON-39) shares no history with the integrated branch, so its first integration refuses with `integrationBaseNotFound` (ON-37) after committing `generated` locally.
+
+No status change.
+
+**2026-11-13 (M6 task 564, fix round, ON-42): a new SDK's integrated branch, and what to know before integrating.** This replaces the last sentence of the 2026-11-12 task 564 note (a root `generated` refusing with `integrationBaseNotFound`). Stainlex-own, UNCONFIRMED against Stainless.
+- **A new SDK.** When neither `next` nor the release branch exists (locally or on `origin`), the first `build --integrate` starts the release branch (`production_repo`'s `#branch`, else `main`) at the new `generated` commit and runs no merge chain, because there is no custom code to carry. It raises `Repo/IntegratedBranchStarted` (Note), and under `--push` pushes both branches.
+- **Unrelated history.** When the integrated branch exists but shares no history with `generated`, the build still refuses with `integrationBaseNotFound`. The message names `stainlex adopt` ([F46](f46-stainless-migration.md)), which is how an existing repository joins.
+- **A checked-out integrated branch** is still refused (P5: a checkout's working tree is never written behind its back), and that includes an unborn one in an empty clone. Detach first: `git switch --detach`, or `git switch --orphan <another-branch>` in a clone with no commits yet. A CI checkout should be detached.
+- **Merge the conflict review with a merge commit.** A squash or rebase merge never contains the conflicting generated commit, so integration stays paused.
+- **Fetch before building.** `build --integrate` never fetches. The review's state, `origin/next` and `origin/generated` are read from the clone's remote-tracking refs, so run `git fetch origin` first when the remote has moved, for example after a review merged on the forge.
+- **`--push` pushes the local integrated branch as it is.** Any commits on it that were never pushed go too, fast-forward only.
+
+**2026-11-13 (M6 task 564, fix round 2): the resume always checks the resolution, and review branches are deleted only from the tip read.** This supersedes, in the 2026-11-12 task 564 note, step 5 of the resume (`push --delete`) and the pause's "a build commits to `generated` only". The task 557 flags bullet and the task 564 "integrated branch" bullet above were corrected to match ON-42 and the shipped `--resume`. Stainlex-own, UNCONFIRMED against Stainless.
+- **The resume's baseline is the opening merge.** Whenever a merged review is resumed or closed, the invariant compares against the opening merge's first parent (the integrated tip the review was opened on) and second parent (the generated commit that tip carried), exempting the paths it lists. It never uses the integrated tip as it is now, and it always runs. A run interrupted after fast-forwarding to the resolution and before closing the review therefore re-checks the resolution on the rerun: a resolution that dropped custom code still raises `Repo/CustomCodeChanged`, resets the integrated branch to the opening merge's first parent, and leaves the review open.
+- **Remote review branches are deleted with a lease.** Each is deleted only if `origin` still has it at the tip the clone read (`push --force-with-lease=refs/heads/<b>:<tip> --delete`: a compare-and-swap delete, never a blind force, never an overwrite). A branch the remote has moved since (a newer review, or commits pushed onto it) is left alone. One the remote no longer has counts as deleted, and its stale remote-tracking ref is dropped.
+- **A paused build under `--push`** also pushes the integrated branch and any review branch that exists only locally (one opened by a run without `--push`), all fast-forward only (F37 merge chain, step 4), so the forge has the review to merge.
+- **A branch named `integrated--merge-conflict` that holds no stainlex merge** is not a review: every `build --integrate` stops with `conflictReviewNotResumable` (exit 1) and asks to rename or delete it.
+
+**2026-11-13 (M6 task 564, fix round 3, [ON-44](../06-decisions/overnight-decisions-2026-11-11.md)): a review's identity and its recorded baseline.** This supersedes the first bullet of the fix round 2 note above (the opening merge's first parent as the baseline) and its "left alone" delete. Stainlex-own, UNCONFIRMED against Stainless.
+- **The baseline is recorded.** Before a resume fast-forwards the integrated branch to a merged review, it records the branch's tip in the local ref `refs/stainlex/review-baseline`, in the same ref transaction as the fast-forward. The custom-code invariant compares against that tip, so custom commits that reached the integrated branch while the review was open count as accepted. A rerun after an interruption (the branch already contains the review) uses the recorded tip; with no valid record the build refuses rather than guess. A resolution that does not contain the current tip is refused with "merge `next` into `integrated--merge-conflict` first". A Fatal resets the integrated branch to the recorded tip, never further back. The ref is deleted with the local review branches when the review closes cleanly.
+- **A review is identified by its opening merge.** The local and the remote-tracking `integrated--merge-conflict` are used together only when both lead back to the same opening merge (the newest commit on each first-parent chain carrying `Stainlex-Generated-Commit`); otherwise the build stops with `conflictReviewMismatch` (exit 1), naming both, and nothing moves, is pushed or is deleted. A paused `--push` run pushes a local review branch only when `origin` lacks it or its tip descends from `origin`'s, compared by commit.
+- **A moved remote review branch is never skipped.** Under `--push`, before the review is read, each review branch's remote-tracking ref is brought up to `origin` with `ls-remote` and a fast-forward-only fetch of that one ref (or dropped when `origin` no longer has it). A base branch moved within the same review is the newer resolution and is used; one leading to a different opening merge is refused as above. A review counts as merged only once its base contains the conflicting commit and every tip of `generated--merge-conflict`, so commits pushed onto the review's head after it merged keep integration paused. A branch that moves between that read and its leased delete fails the run, naming both tips.
+
+**2026-11-13 (M6 task 564, fix round 4, [ON-45](../06-decisions/overnight-decisions-2026-11-11.md)): a review is closed only once `origin` is closed, and a human commit is never reset away.** This supersedes, in the fix round 3 note above, "the ref is deleted with the local review branches when the review closes cleanly" and "with no valid record the build refuses rather than guess", and in the 2026-11-12 task 564 note the order of the push ("then deletes the old review's branches"). Stainlex-own, UNCONFIRMED against Stainless.
+- **Closing needs `--push`.** A review is closed only by a `--push` run, in this order: `generated` and the integrated branch are pushed; the review's branches are deleted on `origin`, each with a lease on the tip read; then the local review branches and `refs/stainlex/review-baseline` are deleted in one transaction. A run without `--push` still fast-forwards, picks the queue and checks the invariant, but keeps both review branches and the record and raises `Repo/ConflictPrCloseDeferred` (Note), whose fix names `stainlex build --integrate --push`. The clone therefore never forgets a review `origin` still holds.
+- **The record says whether the resolution was checked.** Before the check, `refs/stainlex/review-baseline` names the integrated tip from just before the fast-forward (ON-44). As soon as the invariant holds, it is pointed at the resolution itself. A later run that finds it there treats the review as checked: it runs as an ordinary build, so custom commits made on the integrated branch since are ordinary custom code, and it only finishes the close under `--push`.
+- **Recovery without a record.** A resolution also counts as checked when the remote-tracking `origin/<integrated>` contains it, because stainlex pushes the integrated branch only after the invariant held. That covers a fresh clone, and a run that pushed and then failed to delete the review: the next `--push` run deletes the review's branches on `origin` with a lease and continues. A stale remote-tracking ref only lags, and a build never pushes an unchecked resolution (see the fix round 5 note), so the signal means a build checked it or someone pushed it there by hand.
+- **A human commit is never reset away.** When the integrated branch contains a resolution that is not yet checked (an earlier run stopped between the fast-forward and the check), the build lists the first-parent commits after the resolution. If any carries no `Stainlex-Generated-Commit` trailer (every pick carries one), it stops with `customCommitAfterResolution` (exit 1), naming them, before it checks, resets or moves anything. The resolution and everything merged into it are never listed, so a good resolution is never refused.
+- **No refusal asks for a rewind.** When the integrated branch contains a resolution that nothing shows as checked and no valid baseline is recorded, `conflictReviewNotResumable` now says to run `git fetch origin` and build again, and, if the resolution is right as it stands, to delete both review branches (here and on `origin`) and run `git fetch --prune origin`, which drops the stale remote-tracking refs that would otherwise keep the review alive; `customCommitAfterResolution` gives the same last steps. Deleting the branches is the user's own decision to accept the resolution unchecked, and it is the documented way out ([ON-46](../06-decisions/overnight-decisions-2026-11-11.md)).
+- **A new conflict while the earlier review is kept.** A run without `--push` cannot open a second review while the first one's branches are kept. After the picks before the conflict have landed and passed the invariant, it stops with `conflictReviewNotResumable`, naming `stainlex build --integrate --push`; that run closes the first review and opens the second.
+- **A force-pushed review branch.** When the fast-forward-only fetch of a review branch under `--push` is rejected as a non-fast-forward, the build stops with `remoteBranchRewound` (exit 1), which says to run `git fetch origin` and check the branch. Nothing has moved.
+- **A stale record is harmless.** A record left by an abandoned review (its branches deleted by hand) is not read while no review exists, and the next resume overwrites it compare-and-swap.
+- **Known limit.** After an interrupted resume, a new resolution pushed onto the review that contains the integrated tip starts a fresh resume from that tip, so the first resolution's own changes are not compared against the tip recorded before it. [ON-46](../06-decisions/overnight-decisions-2026-11-11.md) accepts this double failure as a recorded limit.
+
+**2026-11-13 (M6 task 564, fix round 5, [ON-48](../06-decisions/overnight-decisions-2026-11-11.md)): only a checked resolution is pushed, the newest tip of a review wins, and picks are matched by commit.** This supersedes, in the fix round 4 note above, "a resolution also counts as checked when the remote-tracking `origin/<integrated>` contains it" (it now needs the record to be absent) and the trailer test of "a human commit is never reset away"; and in the fix round 2 note, the pause pushing the integrated branch unconditionally. Stainlex-own, UNCONFIRMED against Stainless.
+- **Only a checked resolution is pushed.** A build pushes the integrated branch only when every resolution in it has passed the invariant, in this run or according to the record. A paused `--push` run therefore leaves the integrated branch local while it contains the review's opening merge and `refs/stainlex/review-baseline` does not name a resolution of that review; it still pushes `generated` and the unpublished review branches.
+- **A recorded baseline wins over `origin`.** When the integrated branch contains a resolution and the record is a baseline of this review (between the tip the review was opened on and the resolution), the build checks the resolution against it, whatever `origin` holds. `origin/<integrated>` containing the resolution counts as checked only when there is no record for this review (a fresh clone, or a record left by another review).
+- **The newest tip of a review wins.** When the local and the remote-tracking `integrated--merge-conflict` lead back to the same opening merge, the review's tip is the one that contains the other, so a colleague's follow-up on `origin` is used instead of an older local base. When neither contains the other, the build stops with `conflictReviewMismatch` (exit 1), naming both tips, and says to merge `origin`'s branch into the local one and push. Nothing moves.
+- **Nothing is deleted that is not integrated.** Before a close deletes anything, every review branch tip, here and on `origin`, must be contained in the integrated branch; otherwise the build stops with `conflictReviewNotResumable` and deletes nothing. The remote delete keeps its lease on the tip read.
+- **A follow-up that adds code outside the conflict is a visible Fatal.** Under task 559's rule, a hunk that newly appears on a path the conflict did not list raises `Repo/CustomCodeChanged`. The integrated branch is reset to the recorded tip, and the follow-up stays on `origin`'s review branch. Keep a resolution to the conflicting paths, and commit other changes on the integrated branch.
+- **Picks are matched by commit.** While a resume picks the queue onto a resolution that is not checked yet, it records the integrated tip after each pick in the local ref `refs/stainlex/review-picks` (the name is a stainlex choice). On a rerun, every first-parent commit of the integrated branch that this ref does not contain is a custom commit, whatever trailer it carries, so a pick someone amended stops the build with `customCommitAfterResolution` instead of being reset away. The ref is dropped by the next fresh resume and deleted with the record when the review closes.
+- **Known limit.** A pick and its record are two ref updates. A run that stops between them leaves the pick unrecorded, and the rerun refuses it as a custom commit: a refusal with the [ON-46](../06-decisions/overnight-decisions-2026-11-11.md) way out, never a reset.
+
+**2026-11-13 (M6 task 564, adjudication, [ON-52](../06-decisions/overnight-decisions-2026-11-11.md) and [ON-51](../06-decisions/overnight-decisions-2026-11-11.md)): while a review is open, only its close pushes the integrated branch.** This supersedes, in the fix round 5 note above, the bullet "only a checked resolution is pushed" (its test, "the record names a resolution of that review", took an older checked resolution as proof for a newer one), and in the fix round 2 note, a paused `--push` run pushing the integrated branch. Stainlex-own, UNCONFIRMED against Stainless.
+- **A pause never pushes the integrated branch.** A paused `--push` run pushes `generated` and the review branches that exist only locally, and nothing else. When the integrated branch holds commits `origin` lacks, it raises `Repo/IntegratedBranchHeldBack` (Note), so the skip is not silent.
+- **Only the close pushes it.** While a review is open, the integrated branch reaches `origin` only from the run that goes on to close the review. That run pushes after the custom-code check passed in the same run, or, for a resolution an earlier run of this clone checked without `--push`, when `refs/stainlex/review-baseline` names exactly that resolution (compared by commit, never by ancestry). ON-45's recovery for a clone with no record is unchanged: `origin` already holds the resolution there.
+- **The cost.** During a review, `origin`'s integrated branch lags behind the clone's until the close.
+- **What the Fatal says during a resume.** `Repo/CustomCodeChanged` raised while a review is resumed now says that a conflict review resolves conflicts only and that any other change belongs on the integrated branch. Its fix names both ways on: take the change out of `integrated--merge-conflict` and commit it on the integrated branch; or use the [ON-46](../06-decisions/overnight-decisions-2026-11-11.md) way out (delete both review branches here and on `origin`, then `git fetch --prune origin`), which accepts the resolution without the check. The invariant is not widened to accept hunks a resolution adds.
+- **An unrecorded pick and another review's record.** Both limits of fix round 5 stand as ruled in ON-51: a pick whose record was not written is refused on the rerun, never reset; and a record left by another review does not block ON-45's recovery.
+- **The mismatch reasons.** `conflictReviewMismatch` carries a reason, `differentReviews` or `divergedTips`, which selects its message and remedy.
+
+**2026-11-13 (M6 task 565, [ON-59](../06-decisions/overnight-decisions-2026-11-11.md)): automatic resolution replay is phase 3; task 565 keeps the safety hardening.** This replaces the task 565 notes written during its fix rounds (ON-54, ON-55, ON-57), which described a rerere replay that no longer exists: three rounds of narrowing each opened a new way to lose custom code, and under ON-57's guards a replay could land only in a file nobody had reviewed. Stainlex-own, UNCONFIRMED against Stainless.
+- **No replay in phase 2.** Stainlex does not train rerere and replays no recorded resolution. Every conflicting cherry-pick opens a conflict review, exactly as before task 565, and its generated commit stays queued. `Repo/ResolutionReplayed` is removed from F4. Automatic replay and acceptance 4 move to phase 3, owned by F37; users resolve a repeated conflict again until then.
+- **Rerere and automatic gc are off on every git command.** Every git command stainlex runs, in any repository, carries `-c rerere.enabled=false -c gc.auto=0`. So the cherry-pick no longer runs with rerere on, and stainlex never creates, reads, prunes or writes the user's `.git/rr-cache`: git turns rerere on by itself once that directory exists, so creating it would change how the user's own merges behave. `gc.auto=0` keeps a stainlex fetch or commit from starting `git gc --auto`; maintenance tasks the user enabled still run, and cannot touch the cache while rerere is off.
+- **The invariant compares bytes (P5).** The custom-code invariant reads its diff byte for byte and never decodes it as UTF-8, so a change between two bytes that are not valid UTF-8 (for example `0xE9` to `0xE8` in a Latin-1 comment) is a changed custom hunk, not a match. This defect predated task 565.
+- **No scratch clone.** Nothing makes a throwaway clone any more, so no cleanup Warning exists either.
+
+**2026-11-13 (M6 task 569, [ON-59](../06-decisions/overnight-decisions-2026-11-13.md), [ON-61](../06-decisions/overnight-decisions-2026-11-13.md), [ON-63](../06-decisions/overnight-decisions-2026-11-13.md)): config branches.** `ConfigBranchService` builds and merges a config branch `<B>` on the branch table above. The CLI and the F40 action do not call it yet. Stainlex-own, UNCONFIRMED against Stainless.
+- **Fork points.** On first sight of `<B>`, `codegen/<B>` starts at the generated commit the parent (`next`, or the release branch) carries, and `integrated/<B>` at the parent's tip, so the first queue of `integrated/<B>` is exactly the config branch's own generated commits. A branch the clone lacks is taken from `origin` when `origin` has it. Each is created once and never reset. `<B>` is created at `integrated/<B>`'s tip and fast-forwarded only while it holds no commit of its own and is not checked out; otherwise it is never moved. A name stainlex owns (`generated`, the parent, `next`, `main`, a review branch, or one starting `codegen/` or `integrated/`) is refused with `configBranchRefused` (exit 1).
+- **A build.** The generated commits on `codegen/<B>` are cherry-picked onto `integrated/<B>` as on `next` (task 558; the pick loop is the merge chain's own, shared with `next`), and the custom-code invariant then runs on `integrated/<B>` exactly as on `next` (task 559, P5): a Fatal resets both branches and leaves `<B>` alone.
+- **The merge.** Merging `<B>` copies its own custom code, `diff(integrated/<B>, <B>)`, onto the parent: one commit, cherry-picked with git's 3-way merge, carrying `Stainlex-Config-Branch-Commit: <B> <B's tip>` (the name is a stainlex choice; branch names hold no space) and never `Stainlex-Generated-Commit`, so the parent's queue is not moved. With nothing to copy, no commit is made. A git merge of `<B>` is never used, because it would bring `codegen/<B>`'s generated output with it. In phase 2 a config branch merges once (ON-64, see the 2026-11-14 note).
+- **A history stainlex cannot follow is refused (ON-63).** Before anything moves, the merge is refused with `configBranchRefused` when `<B>` holds a commit merged in from another branch since it forked from `integrated/<B>` (from the parent, or from another config branch; merging `integrated/<B>` itself into `<B>` is allowed, since that is how `<B>` takes a rebuild), when an earlier copy of `<B>` recorded a commit `<B>` no longer contains (`<B>` was amended, rebased or rewritten), and when a copy record names `<B>` but no commit stainlex can find. Each refusal names a hand route that brings no generated output: rebuild `<B>` linearly from `integrated/<B>` by cherry-picking its own commits, or start a new config branch from the parent; never merge `<B>` itself. A config branch name git does not accept (`git check-ref-format --branch`) is refused with `configBranchRefused`.
+- **The copy check.** Every hunk that arrived must be one of `<B>`'s hunks, and every hunk of `<B>`'s must have arrived or already be on the parent, counted one for one with the invariant's own comparison, so two identical hunks in one file are two hunks. Otherwise `Repo/CustomCodeChanged` (Fatal) is raised and the parent is set back, compare-and-swap, to the copy's own parent. The merge is refused (`configBranchRefused`) while a conflict review is open, when `<B>` has not been built, and when `<B>` lacks `integrated/<B>`'s tip (merge that branch into `<B>` first).
+- **A conflict opens no review in phase 2 (ON-61).** Task 564's review is fixed to `generated` and the integrated branch, and resolving one for a config branch would bring `integrated/<B>`'s history into the parent. The commit that conflicts never lands, and `configBranchConflict` (exit 1) names the paths and exactly what moved:
+  - **A conflicting copy** moves nothing. The way on is to apply `git diff --binary <copy base> <B's tip>` to a branch of the parent with `git apply --3way`, resolve, commit with the trailer `Stainlex-Config-Branch-Commit: <B> <B's tip>`, and fast-forward the parent to it; that records the branch as merged. Never merge `<B>` itself.
+  - **A conflicting pick** stops the queue there. The picks before it in the same run have landed on `integrated/<B>` and passed the invariant, and `<B>` may have been fast-forwarded with them; the message names how many, up to which commit, and whether `<B>` moved. The way on is to cherry-pick the conflicting commit onto `integrated/<B>` by hand, resolve, commit with the trailer `Stainlex-Generated-Commit: <that commit>` so the queue moves past it, remove or detach that worktree (stainlex refuses a checked-out `integrated/<B>`), and build again. The invariant does not check that hand resolution.
+  - Replaying a resolution made on `<B>` is phase 3 with acceptance 4 (ON-59), and so is a conflict review for config branches (ON-61).
+- **Known limits (ON-61).** `integrated/<B>` inherits the parent's custom code only when it is created. `<B>` must contain the `integrated/<B>` tip before it can be merged. The copy check can refuse a correct copy, which is a false refusal and never lost code.
+
+No status change.
+
+**2026-11-14 (M6 task 569, [ON-64](../06-decisions/overnight-decisions-2026-11-13.md)): a config branch merges into its parent once in phase 2.** This replaces the incremental re-merge that task 569's fix rounds 1 and 2 built (a walk to `<B>`'s last copy, then a 3-way tree merge as the copy base), which its second re-review showed could still bring back code the parent had deleted. Stainlex-own, UNCONFIRMED against Stainless.
+- **Once per branch.** Before anything moves, a merge of `<B>` is refused with `configBranchRefused` (exit 1) when any commit the parent reaches, through every parent, carries a `Stainlex-Config-Branch-Commit` record whose first word is exactly `<B>` (so `feature` and `feature-x` never match each other); every record on every commit is read, not only the first. This check runs before the `integrated/<B>`-tip and ON-63 linearity checks, so an already-merged `<B>` is told the way on first. The refusal says to start a new config branch from the parent, under a name no copy record there names, and never to merge `<B>` itself. The first merge is unchanged: copy `diff(integrated/<B>, <B>)` and run the counted copy check.
+- **What counts as a record.** Detection fails closed, so a record git would not parse as a trailer still counts:
+  - the key, in any case, anywhere on a line: at its start, indented (as `git merge --squash` writes it), mid-message (as a forge squash body holds it), or behind a list or quote marker such as `* ` or `> `. The key must not follow a letter, a digit or `-`, and any Unicode whitespace may stand around it and the colon. A prose mention such as "the `Stainlex-Config-Branch-Commit: <B>` record" therefore counts as naming `<B>`: it refuses only `<B>`, whose way on (a new name) still works;
+  - lines split on CRLF, a bare CR or LF;
+  - every non-blank line directly after the record and indented deeper than it continues the value, as git's `unfold` joins it;
+  - the search is pinned to basic regular expressions, case-insensitive, and UTF-8 output, whatever the repository's `grep.patternType` or `i18n.logOutputEncoding`.
+- **A record with no value is ignored.** A record whose value is empty even after its continuation lines are joined names no branch, so it cannot be attributed: it blocks no merge, and `Repo/ConfigBranchRecordUnreadable` (Warning) names its commit. The cost: a hand record of `<B>` mangled to an empty value would let `<B>` merge again.
+- **Kept.** The ON-63 refusals (a merge from another branch into `<B>`, a rewritten `<B>`, a record naming no commit), the branch-name check and the hand routes all stay.
+- **No git floor.** Nothing uses `git merge-tree --merge-base` any more, so the git 2.40 requirement and its `gitVersionUnsupported` refusal are removed.
+- **Phase 3.** Incremental re-merge of a config branch moves to phase 3, owned by F37.
+
+No status change.
+**2026-11-14 (task 420 follow-up): executable files on the generated branch. Owner F37 (M6b).** `GeneratedBranchService.commitRootTree` stages the output directory with `git add --all`, which records the executable bit from the file system. That holds on Linux and macOS. On Windows (`core.fileMode` false) git records `100644`, so the Python `scripts/*` that writer-kit marks `isExecutable` lose the bit on the generated branch. Fix: the service stages the flagged files with `git update-index --chmod=+x`, which needs the flagged paths passed down from the writer (an `IOutputFile` list or the paths into `commitRootTree`). Not built. No status change.
+
+**2026-11-14 (M6 task 560): the AST-merge core.** `AstMergeService` settles one conflicted file from its three versions (base: the previous generated commit; ours: the integrated branch; theirs: the new generated commit) through an `IMergeGrammar` port (`parse`, `listDeclarations`, `isImport`), so the core is grammar-agnostic; the TypeScript, Python and Go grammars are tasks 561 to 563, and nothing calls the service yet: the merge chain still sends every conflict to review. Stainless's changelog publishes no method, so every rule below is stainlex's own and UNCONFIRMED against Stainless.
+- **Declarations.** The grammar lists top-level declarations and class or struct members; members are nested by span. A declaration is matched by its key (kind and name), compared byte for byte (whitespace included) as its *unit*: its text plus the whitespace before it. A version that does not parse cleanly, holds a NUL character, has two siblings sharing a key (overloads, several Go `init`s) or two spans that overlap without nesting leaves the file unresolved.
+- **The 3-way rule, per declaration.** A side that alone changed it wins; an identical change is taken once; one side deleting it while the other left it alone deletes it; a delete on one side and an edit on the other, or an addition on both sides with different text, is a conflict. A declaration both sides changed differently is settled one level down (its members), keeping its own text and the whitespace before it from the side that alone changed them; a declaration with no members changed differently on both sides is a conflict.
+- **Text outside declarations, and order.** A scope's own text (a class header and braces, the file's statements and comments) and the place of every declaration all three versions have are compared together. A side that alone changed them gives the skeleton the other side's settled declarations are spliced into; ours is preferred when neither changed them. Both changing them differently is a conflict.
+- **Imports are a set within a run of imports.** In that comparison a shared import counts by its place among the other text, not by which import it is, so moving an import across a statement is a change but reordering a run of imports is not. The skeleton keeps its import order, so the other side's order of the shared imports must be the base's or the skeleton's; otherwise it is a conflict, never a silent revert. Otherwise imports follow the per-declaration rule, which unions imports added on each side; how finely an import is keyed (per statement, per module, per name) is each grammar's choice.
+- **Placement.** A declaration only the non-skeleton side added is placed by its *anchor*: right after the nearest preceding sibling (in its own side's order) that the skeleton has, or, when none precedes it, right before the nearest following one. It is placed only when, on its own side, nothing lies between it and its anchor but whitespace and declarations the skeleton lacks, and the skeleton's text beside the anchor (up to the next declaration the base also has) is the base's text there, so the skeleton added nothing where it lands. Otherwise it is a conflict, because placing it could move it across a statement or comment (which can change import-time order). The result is spliced from the original text, never re-printed.
+- **Position, the guard of record.** These placement rules are a first filter; the decision is an invariant checked on the result. In each scope, every run of text outside declarations that holds more than whitespace is a *statement*, known by its text and its occurrence among equal texts. A container's leading gap (its header and any statements before its first member) and trailing gap (statements after its last member and its footer) are statements too, each by its whole text, because the port gives no boundary between a header and the body statements after it; so when one side changes a container's header or footer, a declaration the other side added beside that edge is refused (a review, never lost code). A declaration's or import's *segment* is the pair of statements around it. The result is accepted only when every declaration and import sits in the segment both sides agree on (the side that alone changed it against the base, or alone added it, decides; a segment both changed differently is refused), and the statements come in the order the side that alone changed it gave. **Order among declarations (2026-11-15, follow-up 560-C1):** the result is also accepted only when every pair of declarations in a scope comes in the order the side that alone changed that pair's order gave, or the side that alone added one of the two. A pair the two sides ordered differently is refused. A pair no side holds both of, one added on each side, is free. Two imports are exempt, because a run of imports is a set. Placement keeps an added declaration beside its anchor, so without this rule a skeleton that moved a shared declaration across it resolved with custom code above a definition it depends on: `class Mine(Base)` above `class Base`, `foo = wrap(foo)` above `def foo`, a class-body `alias = base` above `def base` (a `NameError` in Python, a TDZ error in TypeScript). A reorder by one side alone still resolves. The accepted cost is that a declaration the other side added is refused (a review, never moved code) when the skeleton's reorder crosses it. An added declaration therefore keeps its place relative to the statements and the shared declarations around it, and a skeleton that moves a statement or a neighbour across it leaves the file unresolved. A statement one side edited is a new statement there, so a declaration the other side added beside it is refused too (a review, never lost code).
+- **The safety rule**, checked on the result alone. It must re-parse with no `ERROR` node and keep each side's text for every declaration that side changed, drop every declaration either side deleted, and keep every declaration both sides agree on. Otherwise the file is returned unresolved, so a gap in the rules costs a review, never custom code (P5). Where a declaration sits relative to text outside declarations is the position invariant's to check (above). Each resolved file raises `Repo/SemanticMergeApplied` (Note), naming the file and the qualified names of the declarations it settled, or saying that only its text outside declarations was merged. The service returns a verdict, `resolved`, `inputRejected` (a version could not be outlined), `conflict` or `unsafeResult` (the safety rule or the position invariant failed), with the merged text only when resolved. No status change.
+
+**2026-11-15 (M6 task 561): the TypeScript and JavaScript grammar, wired into `build --integrate`.** `TypeScriptMergeGrammar` reads `tree-sitter-typescript`'s TypeScript WASM grammar from disk (P8) and covers `.ts`, `.mts`, `.cts`, `.js`, `.mjs` and `.cjs`; `.tsx` and `.jsx` need another grammar and go to review. web-tree-sitter 0.27.1 reports offsets in UTF-16 code units, the indices of the JavaScript string the port requires (a fixture with astral characters checks it). Stainlex's own rules, UNCONFIRMED against Stainless:
+- **Declarations.** Top-level functions, classes, interfaces, type aliases, enums, namespaces, modules, `const`/`let`/`var` statements whose declarators are all plain names, and `export default`, each with its `export` or `declare`. Only classes have members (methods and fields); interfaces, enums and namespaces are compared whole. Keys are the kind and the name, with `static`, `get` or `set` for a member. Consecutive overload signatures and the implementation after them are one declaration.
+- **Spans** take in the comments and decorators directly above a declaration (no blank line between), so a JSDoc travels with its declaration, and a member's trailing `;` or `,`.
+- **Imports** are keyed by module, type-only apart (`import './a'`, `import type './a'`, `export-from './c'`): two sides adding different names to one import is a conflict, never a duplicate import.
+- **Wiring.** On each pick the cherry-pick leaves unmerged, every unmerged path must have a grammar, all three versions must exist with one regular-file mode and be UTF-8 text; then each file goes through the AST merge, and the pick commits only when every file resolved (the result is staged unfiltered, with its mode). Otherwise the whole pick goes to review as before and no `Repo/SemanticMergeApplied` is raised. The notes are recorded only once the pick has landed on the integrated branch, so a pick whose staging or commit fails raises none. The paths the merge settled join the custom-code invariant's resolved paths (ON-40's exemption), so a custom hunk there that overlaps a generator hunk is listed, and every other custom hunk is still checked.
+
+**2026-11-15 (M6 task 561-Go): the Go merge, wired into `build --integrate`.** `ConflictResolutionService.resolvePick` now settles Go too. Stainlex's own rules, UNCONFIRMED against Stainless:
+- **One Go merge per pick, for a Go target (fix round 1, coordinator ruling).** All the pick's conflicted `.go` files go to task 563's `GoAstMergeService` in one call, in the pick's scratch checkout, so gofmt, `go list -overlay` and `go vet` (pinned environment, `linux`/`amd64`) see every package with the merged text of every package it imports; a pick whose conflicts span a package and one it imports can resolve. The files of other grammars are merged first, each on its own; the Go merge is loaded on the first Go conflict, so a run with none never loads its WASM. For a target other than Go, a `.go` file is not the SDK's own code: it is not covered, the pick goes to review unchanged, and no Go runs. A Go file git merged cleanly is not vetted here (assigned to task 570).
+- **All or none, across languages.** If any file of the pick, Go or not, stays unresolved, the whole pick goes to review unchanged, with no `Repo/SemanticMergeApplied`. The settled `.go` paths join the custom-code invariant's resolved paths, as the TypeScript and Python paths do, and their notes are recorded only once the pick has landed.
+- **`Toolchain/VersionMismatch`.** A Go other than the pinned one (or a `go` with no `gofmt` beside it) sends the pick to review, and its Warning is recorded at once on the run's collector: it holds whether or not the pick lands. For a Go target a missing Go still raises `ToolchainNotFoundException` (D103).
+No status change.
+
+**2026-11-16 (M6b task 570): acceptance end to end, and what the merge costs.** `test/e2e/m6-f37-custom-code.e2e.spec.ts` runs acceptance 1, 2, 3 and 5 on the TypeScript target. The built CLI generates the acme SDK from ten spec variants (`test/fixtures/repo/spec-variants`). For acceptance 1, 2 and 5 the builds are committed onto `generated` of a clone of a local bare repository through the services `build --integrate --push` runs. Acceptance 3 runs the built `stainlex build --integrate --push` itself, with `keep_files` set in `stainless.yml`, so the config-to-commit path is covered too. Acceptance 4 is `it.todo`: it is phase 3 (ON-59). No status change.
+- **Acceptance 2 composes the chain itself.** `build --integrate` still wires `LocalGitHost` (`packages/core/src/integration.wiring.ts`); only the F40 action's sync mode makes a `GithubGitHost`. So the e2e builds the same chain with `GithubGitHost` on the scripted GitHub API, and the conflict review opens there. Until the CLI or the action's build mode wires a forge host, no command opens a conflict pull request on a forge: the review branches and `Repo/ConflictPrOpened` are all a user gets. Owner: F40.
+- **Acceptance 5 is three checks.** First, no recorded `git push` carries a forcing argument: any long option starting `--force` (`--force`, `--force=…`, `--force-with-lease` with or without a value, `--force-if-includes`), a short cluster holding `f` (`-f`, `-fu`), or a `+` refspec. The one exemption is `--force-with-lease=refs/heads/<b>:<full sha>` on a push that also deletes: the leased delete of a review branch (ON-48), which the scenario drives through a conflict and its close. Second, every tip a regeneration moved on a remote is a fast-forward. Every remote refuses non-fast-forward pushes, but that is the fixture's own setting: it is a precondition, and the guard is that every push succeeded against it. A scan of the string literals in `packages/repo/src`'s production code finds exactly three that hold `--force` or `+refs/`, none of them a forced push: the leased delete (`git-branch.service.ts`), the `+refs/*:refs/*` fetch into a fresh mirror clone (`git-clone.service.ts`), and `git worktree remove --force` of a scratch worktree (`scratch-worktree.service.ts`). A new literal fails the scan.
+- **Measured costs** (`test/e2e/m6-f37-merge-costs.e2e.spec.ts`). These are pinned as they are, not as targets, and none is fixed:
+  - **A generator version-line change.** Every generated file's first line names the generator version. When it changes, a custom top-level declaration in a file git leaves in conflict makes the AST merge return `unsafeResult`, in TypeScript and in Python. In each language the same addition beside a generated change elsewhere (a field added to a class or interface) resolves: that is the control. The cause is the position invariant: the header line is the file's leading-gap statement, so every segment beside it changed on the generated side. So a generator upgrade sends every such file to review.
+  - **Go column widening.** gofmt re-aligns a struct's fields, so a generated field whose name widens the column next to a custom field always conflicts. This is pinned in `go-ast-merge.service.spec.ts` ("conflicts when gofmt would re-align a custom field beside a generated one"). At this tip `GoAstMergeService` is not wired into `ConflictResolutionService` (`mergeGrammarSources` holds TypeScript and Python), so every conflicted `.go` file goes to review anyway.
+  - **An `__all__` reorder.** A generated reorder of `__all__` beside a custom export is `unsafeResult` (560-C1), also pinned in `python.merge-grammar.spec.ts`. `__all__` is a set, so nothing is lost; the cost is a review.
+  - **Clean merges are never vetted** (built since, by 570-V below). A file git merges cleanly is never parsed, formatted or compiled. In the measurement the generator renames an export that a `src/lib` file imports; the pick lands with no diagnostic and the invariant holds, and `tsc` on `next` fails (TS2724). The proposal recorded here was not the design built: see the 2026-11-21 notes below.
+- **Config branches pick with no resolver.** `ConfigBranchService.integrate` (task 569) calls `pickQueue` with no resolution, so every conflict on `integrated/<B>` is `configBranchConflict`, even one the AST merge would settle on `next`. Wiring it is not one line, so it is not done. It needs three things:
+  - `ConflictResolutionService` in the constructor;
+  - the `resolution` option with a collector for the notes;
+  - the picked `resolvedPaths` in the invariant request in place of `[]`. Otherwise an AST-resolved hunk would raise `Repo/CustomCodeChanged`.
+  Proposal: wire it in phase 2 with a test that a resolvable conflict on `integrated/<B>` lands and raises `Repo/SemanticMergeApplied`.
+
+**2026-11-16 (M6-H): the release branch follows F38.** Before a first release, the integrated branch is the release branch as [F38](f38-versioning-and-release.md) orders it: `targets.<target>.publish.release.branch`, then `production_repo`'s `#branch` (an empty one counts as none), then `main`. `build --integrate` resolves it with `resolveReleaseBranch` (`@stainlex/config`), the one resolver every release-branch reader calls, so a new SDK whose config sets `branch: develop` starts `develop`, the branch its release PR merges into. This supersedes the "`production_repo`'s `#branch`, else `main`" of the integrated-branch and new-SDK bullets above, which are left as written. The config-branch guard's owned names still list `main` on its own account; `ConfigBranchService` is not called by the CLI or the action yet.
+
+**2026-11-21 (M6b task 570-V): post-merge vetting.** `build --integrate` now type-checks every pick before it lands. Before this, a clean merge was never vetted.
+- **Where it runs.** The check runs inside the cherry-pick. A pick is committed in its scratch worktree, and that commit's tree is written outside the user's checkout and type-checked. Only then does the integrated branch move. A pick that fails never lands, so no branch is rewound. It stops the queue like an unsettled conflict and opens the conflict review (task 564). Its `Stainlex-Conflicting-Path` trailers are every path the pick changed (superseded in fix round 1: the flagged files). Picks before it have landed; the commits after it wait in the queue. The resumed human resolution is not itself vetted (superseded in fix round 1: it is).
+- **What is vetted.** Every target in the SDK, through `IIntegratedTreeCheck` (a port in `@stainlex/repo`). Core implements it as `IntegratedTreeCheckService`, run through the build's `CheckCommandRunnerService`:
+  - TypeScript runs its writer's lint step, `tsc --noEmit -p tsconfig.json`, from the writer's check-only configs, built from the run's SDK model (ruling G42);
+  - Python runs pyright when it is seeded, else `python -m mypy .`;
+  - Go runs `go vet ./...` on the `go` `IToolchain` resolves, with the Go merge's pinned environment.
+- **Offline and deterministic.** Every command uses a toolchain already on the machine with no network: tsc and its type packages from stainlex's installation, the seeded pyright and mypy, and Go with `GOPROXY=off` on `linux`/`amd64`. To keep the verdict the merge's alone, the generated commit's own tree is checked whenever the merged tree fails:
+  - it passes: the merge broke the build. `Repo/MergeVetFailed` (Warning) quotes the check's output, and the pick goes to review (P5);
+  - it fails too: the check cannot tell the merge's errors from the machine's, for example a Python SDK whose dependencies are not installed. `Repo/MergeVetInconclusive` (Warning) is raised and the pick lands as before, never silently (P6). Narrowed in fix round 1, below.
+  A check that cannot run at all (its toolchain is missing, it cannot start, or it times out) throws before anything is pushed, because no review can fix it.
+- **The measurement inverted.** `m6-f37-merge-costs` now pins the renamed export's pick going to review:
+  - `Repo/MergeVetFailed` and `Repo/ConflictPrOpened` are raised (in no pinned order);
+  - `next` does not carry the pick, here or on `origin`;
+  - the review is open on the scripted GitHub API.
+  The F37 scenarios check with the TypeScript compiler in process (`test/e2e/m6-f37-tree-check.ts`), because they have no SDK model for the writer's check-only configs. Core's service is unit-tested on its own.
+- **Not vetted yet.** `ConfigBranchService` (569-R) and its copy-to-parent pick pass no vetting, so a config-branch integration is not vetted. Owner: 569-R.
+- **A resolution that edits custom code.** The custom-code invariant treats a custom-only hunk that the review's merge rewrites as lost, unless it overlaps a generated hunk. A fix the human makes inside custom code alone (for example in `src/lib/report.ts`) can still raise `Repo/CustomCodeChanged` on resume. A fix in the generated file the pick changed (for example a custom alias export in `src/api.ts`) cannot. Not changed here; proposal for the controller (ruled in fix round 1, below).
+No status change.
+
+**2026-11-21 (M6b task 570-V, fix round 1, controller rulings).** The review of `5527f14b` raised four blocking points. The controller ruled on each, and the rulings are built.
+- **Verdict (ruling on I2 and I3).** A merged tree that fails the type check costs two more checks: the tree it was merged onto (the pick's first parent, or a review's base) and the generated commit's own tree. `PickVetService` then decides in order:
+  1. **`failed`, a new error in custom code.** The merged check flags a file the generated tree lacks, and the tree before it did not flag. This goes to review whatever else fails. This order reconciles the two clauses of the ruling on a machine where every tree fails.
+  2. **`alreadyFailing`.** The tree before already fails, so the merge did not cause it. The pick lands with `Repo/MergeVetAlreadyFailing` (Warning, a new F4 row).
+  3. **`failed`.** The generated tree alone passes.
+  4. **`inconclusive`.** The errors are confined to generated files that fail without custom code too. The pick lands with `Repo/MergeVetInconclusive`.
+
+  The two landing Warnings are raised once per target per run, naming every such commit, never once per pick. An empty pick cannot open a review: its merged tree is its parent's.
+- **Flagged files.** The check reports the files its output names inside the tree (`IIntegratedTreeCheckOutcome.flaggedPaths`). They come from the runner's excerpt (its head and tail), so a file named only in a cut middle is missed (fixed in fix round 1b, below). A vetting review's `Stainlex-Conflicting-Path` trailers are those files, or every path the pick changed when the check named none. So a resume exempts only what the review listed (M1).
+- **The vetting review (ruling on I1, a deliberate relaxation of ON-40).**
+  - **How it is marked.** Its opening merge carries `Stainlex-Review-Reason: merge-vet`.
+  - **What it says.** Its title, its body and `Repo/ConflictPrOpened` say the merge is clean, name the flagged files, and say to fix them, custom code included, on `integrated--merge-conflict`.
+  - **Before the resume.** The merged resolution is vetted with the same verdict before `next` moves. If it still fails, `Repo/MergeVetFailed` is raised, the review stays open and nothing is reset. Under `--resume` this fails the run.
+  - **On the resume.** A violating hunk in a file `G_new` does not have (custom-only) is accepted as new custom code and listed with the exempt hunks. So a fix made only in `src/lib/report.ts` lands.
+- **A throw mid-queue (ruling on I4).** A check that cannot run throws. Local `next` is then set back to its tip before the run, guarded by the tip it has, and the error is rethrown. So no pick landed before the throw escapes the custom-code invariant.
+- **Acceptance 3 now pins the production check.** It runs the built `build --integrate`, so the production TypeScript check (`tsc --noEmit` from the writer's check-only configs) vets its pick. It asserts that none of the three vetting codes is raised.
+- **UNCONFIRMED: the SDK model of an older queued commit.** The check-only configs are built from the current run's SDK model, including for picks of older queued commits after a review closes. Their type packages and runtime paths can differ, which could make a merge inconclusive that would otherwise be vetted. This is not fixed: it would need each queued commit's model.
+- **The first pick of a new SDK.** Its parent can be a tree with no SDK in it, such as the empty first commit. Since fix round 2 (below), only such an empty tree is skipped as a parent; any tree holding files is checked. The F37 scenarios' compiler stand-in passes a tree with no `src`.
+- **Toolchains are now required for integrate.** A Python SDK's `build --integrate` fails when neither pyright nor Python is on the machine (`Toolchain/NotFound`, before any push), as a Go SDK's does without Go. It did not before 570-V.
+No status change.
+
+**2026-11-22 (M6b task 570-V, fix round 1b, controller ruling).** The controller accepted the verdict order and asked for two changes, both built.
+- **The first pick.** The tree a merge was made on has no baseline when it holds no SDK. Such a tree is not checked, so rule 2 (`alreadyFailing`) never applies to it: a failing first merge is `failed` (sent to review) when the generated tree passes or a custom file fails, and is otherwise `inconclusive`. Round 1b detected this by the absence of a `Stainlex-Generated-Commit` in the tree's history, which wrongly covered full SDK trees too; fix round 2, below, corrects the test.
+- **Flagged files from the full output.** `CheckCommandRunnerService.runCommand` captures up to 8,000,000 characters at each end of the check's output and reads the flagged files from all of it. Only the excerpt in the diagnostic is cut to the display limit, so a file named only in the middle of a long report is flagged.
+No status change.
+
+**2026-11-22 (M6b task 570-V, fix round 2, controller rulings on the re-review).**
+- **"No baseline" means an empty tree (R1).** The trailer test of round 1b also skipped full SDK trees that carry no `Stainlex-Generated-Commit` yet: a new SDK's `next` started at a generated tip (ON-42), and an adopted repository (ON-37). Skipping them blamed an existing failure on the first pick. On a machine without the SDK's dependencies, an environment error in a custom file would then open a review no commit could fix, on every run.
+  - The parent is now skipped only when its tree is empty (`git ls-tree` lists nothing), which is deterministic and costs one git call.
+  - A full SDK parent is checked, so the environment failure above lands with `Repo/MergeVetAlreadyFailing`.
+- **No second vetting of a checked resolution (R2).** A kept review whose merged resolution `next` already contains, and whose record names it as checked (ON-45), is not vetted again. So a machine that changed between runs never pauses a resolution that has already landed.
+- **Custom-only acceptance is limited to the listed files (R3).** On the resume of a vetting review, only custom-only files the review listed (its flagged files) are accepted. An edit to any other custom file is still a violation.
+- **Colour is stripped (R4).** Terminal colour escapes are removed from the check's output before flagged files are read.
+No status change.
+
+**2026-11-28 (M6 task 598): status after M6b.** The front matter moves from `specified` to `in-progress`, as F41's did after M6a (task 549); the open items are in `open_in_later_phase`. `test/e2e/m6-f37-custom-code.e2e.spec.ts` (task 570, merged `724c94d5`, `3291e03a`, `16351b14`) passes acceptance 1, 2, 3 and 5 on the TypeScript target; acceptance 4 is an `it.todo` owned by phase 3 (ON-59; task 565's hardening landed up to `0862883d`).
+- **Built, by task.** Git writes and the push retry (555), the generated commit and `keep_files` (556), `build --integrate` (557), the cherry-pick queue (558), the custom-code invariant (559), the AST-merge core (560) with the TypeScript, Python and Go grammars (561, 562, 563; 561-Go merged `5528a385`..`5563d9ea`), the conflict PR, pause and resume (564), rerere hardening without replay (565), the forge ports and the GitHub adapter (566 to 568), config branches (569, 569-R), post-merge vetting (570-V, merged `4e4f4bf9`).
+- **Corrects the 570 note on forge hosts.** That note says no command opens a conflict pull request on a forge. Since task 586-F (merged `f7e586a7`) the action's `build` mode opens its conflict review on the forge the job runs in: GitHub, or GitLab under GitLab CI. `stainlex build --integrate` on a laptop still wires `LocalGitHost` (`packages/core/src/integration.wiring.ts`), so the CLI opens no forge request.
+- **569-W (new).** Nothing outside `packages/repo` constructs `ConfigBranchService`, so a config branch is reachable from no command and no action mode. Wiring it into `build --integrate` and the action's `build` mode has no task yet; it also carries the vetting 570-V did not give config branches. Owner: 569-W.
+- **Python and Go.** The AST merge for both languages is built and unit-tested, and `m6-f37-merge-costs` holds Python controls, but acceptance 1 to 5 are not run on them: `stainlex build` runs shipped writers only and both are preview until task 520.
+
+**2026-11-28 (M6 follow-up 569-W): config branches reachable from `build --integrate`, with post-merge vetting.** The integration composition root (`packages/core/src/integration.wiring.ts`) now constructs `ConfigBranchService` over the same git services, merge chain, invariant and AST-merge resolver as the integrated branch's chain. Stainlex-own, UNCONFIRMED against Stainless.
+- **How a build names `<B>`.** F37 and F40 say what a config branch is but not how a build is told which one it builds. `stainlex build --integrate --config-branch <B>` names it; without the flag nothing changes. The flag needs `--integrate`. It is refused with `--push` (F37 does not say what a config branch build pushes, and `ConfigBranchService` pushes nothing) and with `--resume` (a config branch opens no review to resume, ON-61); both are usage errors (exit 2), and core refuses a request that sets `isPushing` or `isResuming` with a config branch with `configBranchRefused` (exit 1) before anything is built. The flag's name and both refusals are stainlex's own, UNCONFIRMED, and listed in names-to-confirm-v1 with `--branch` as the alternative. Each written target reports the branch it was committed onto (`committedBranch`, result schema v5, [F42](f42-stainlex-cli.md)).
+- **What the build does.** Each clone is checked and its integrated branch found as before. `ConfigBranchService.prepare` then makes sure `codegen/<B>` and `integrated/<B>` exist, with that integrated branch as `<B>`'s parent, before anything is built. A refused name stops the run before anything is built. Each target commits onto `codegen/<B>` instead of `generated`. Its queue is then carried onto `integrated/<B>`, and `<B>` is fast-forwarded as the 2026-11-13 note says. `generated` and the integrated branch never move. A target whose invariant failed is reported as not written, as on the integrated branch.
+- **Post-merge vetting on config branches.** This replaces the 570-V note's "Not vetted yet" for the build. Every pick onto `integrated/<B>` passes the target's type check before it lands. The check is bound to the run's SDK model, and the verdict order is the one in the 570-V fix-round-1 note: `failed` for a new custom-code error, then `alreadyFailing`, then `failed`, then `inconclusive`. The two landing Warnings are raised once per run. A check that cannot run throws, and `integrated/<B>` is first set back to its tip before the run, as the integrated branch is (ruling I4).
+- **A vetting failure opens no review (ON-61).** On the integrated branch a failed vetting opens the vetting review. On a config branch it does what a conflict does in phase 2:
+  - the pick does not land, and the queue stops there;
+  - `Repo/MergeVetFailed` is raised, worded for a config branch: the commit does not land and the queue stops there (ON-61: a config branch opens no review), and its fix points at `configBranchConflict`'s hand route, never at `integrated--merge-conflict`;
+  - `configBranchConflict` (exit 1) says the commit "merges cleanly but fails the type check in" the flagged files, and gives the hand route of the 2026-11-13 note, worded "fix the flagged files, custom code included".
+
+  A review for config branches stays phase 3 with ON-61.
+- **Not vetted yet.** The copy onto the parent (`mergeIntoParent`) is not vetted. No command calls it yet.
+- **Tested.** `config-branch.service.spec.ts` covers three cases: a vetting failure is refused and moves nothing; an already failing tree lands with one Warning; a throw mid-queue sets `integrated/<B>` back. `build-integrate.acceptance.spec.ts` covers the flag and its refusals. `test/e2e/m6-f37-config-branch.e2e.spec.ts` runs the built CLI with the production `tsc` check:
+  - a git conflict beside `Account` that the AST merge settles lands on `integrated/feature-x` with `Repo/SemanticMergeApplied`;
+  - a clean pick that breaks a custom file is refused with `Repo/MergeVetFailed` and `configBranchConflict`;
+  - `generated` and `next` never move.
+- **Still open.** The F40 action's `build` mode passes no config branch, so the action reaches no config branch yet (F40's open item stays with 569-W).
+
+No status change.
+
+**2026-12-05 (G2, controller ruling): the merge vet compares error sets, not exit codes.** Task 641 found that on a real adopted SDK (hypeman-ts) the vet's `tsc` cannot resolve `ws`, `dockerode` or `tar-stream`, so `next` already failed before every pick and every pick landed with only `Repo/MergeVetAlreadyFailing`: generated or merge-induced breakage was never vetted. The vet is stainlex's own, UNCONFIRMED against Stainless; its rules are:
+- **Error identity.** `IIntegratedTreeCheckOutcome` now carries `errors`, each positioned error line as `path: message` with the position left out (a shifted line is the same error), sorted, a repeated error as many times as it is printed; warnings and notes are not errors.
+- **Unresolved modules are set apart.** Errors that say a package cannot be found (tsc TS2307 and TS7016, pyright `reportMissingImports` and `reportMissingModuleSource`, mypy `import-not-found`, `import-untyped` and `import`, go's missing-package messages) go to `unresolvedModuleErrors` instead. They are an environment fact, so they are excluded from the comparison and never silent: `Repo/MergeVetEnvironment` (Note, a new F4 row) lists them once per run.
+- **A failing parent.** When the tree the merge was made on fails too, the verdict is by errors, compared as multisets per `path: message`: a merged error beyond the parent's count (a second identical error included) is merge-induced (`failed`, `Repo/MergeVetFailed`, the pick goes to review, custom or generated file). A merged tree whose output holds no error line at all (a crash, unreadable output) is never the parent's failure: it is `failed`, and the Warning says no error could be read. When its only errors are unresolved-module ones, the files the check flagged are compared with the parent's instead; a newly flagged file is `failed`. Otherwise every error was there before (`alreadyFailing`) and the pick lands with `Repo/MergeVetAlreadyFailing`. The generated tree is not checked on this path.
+- **Fix round 1 (2026-12-05).** The multiset rule, the no-error rule, the flagged-file fallback and TS7016 were added after review; the Go `could not import` pattern was narrowed. `test/parity/m7-regeneration.spec.ts` now asserts per regeneration that `Repo/MergeVetFailed` is absent and `Repo/MergeVetEnvironment` names `ws`, `dockerode` and `tar-stream`.
+- **A clean or empty parent is unchanged:** rules 1, 3 and 4 above (new custom failure, generated tree passes, inconclusive), now the only path that checks the generated tree.
+- **Superseded.** Round 1's rule 2 (`alreadyFailing` whenever the parent fails) and its custom-file test by flagged path: a failing parent is now judged only by the error sets.
+- **Tested.** `merge-chain.vetting.spec.ts`: a new error in a generated file fails the vet though the parent has unresolved-module errors; a merge that only carries parent errors lands with `AlreadyFailing` and one `MergeVetEnvironment` note; the clean-parent cases are unchanged. `integrated-tree-check.service.spec.ts` pins the error reading.
+No status change.
+
+**2026-12-06 (G2 round 2): follow-on errors of a missing Python environment, the vet's Python, and honest wording.** Adopting lumaai-python (task py-adopt) found that pyright, missing pytest, prints `Type of "mark" is unknown` (and its siblings) for each `@pytest.mark` use as well as the unresolved import. Those follow-on errors are not unresolved-module errors, so a regeneration that adds a test file failed the vet (`next` 334 errors, generated and merged trees 340), its review's resolution failed the same way, and integration stalled. The keys do not shift (the message holds no scratch path); the cause is that a cascade was never tied to its unresolved import. Stainlex's own rules, UNCONFIRMED against Stainless:
+- **The vet's Python is the declared toolchain.** pyright is given `--pythonpath` with the Python toolchain's interpreter (`STAINLEX_TOOLCHAIN_PYTHON`, else `PATH`), as the parity check already does and as mypy (`python -m mypy`) already did, so which packages resolve no longer depends on the `python` pyright finds itself, and the command in each diagnostic names that interpreter. With no Python toolchain pyright runs as before, without one. A venv holding the SDK's dependencies, named by that variable, gives a vet with no environment errors at all. Stainlex provisions no such venv in `build --integrate`; the seeded wheelhouse is a development seed.
+- **Follow-on errors (superseded by fix round 1, below).** `IIntegratedTreeCheckOutcome.isUnresolvedImportCascading` says whether the checker prints follow-on errors for an unresolved import: `true` for pyright and mypy, `false` for tsc (an unresolved import is `any`) and go vet (it stops at the package). When the parent fails, the merged tree prints errors beyond the parent's, the checker cascades and the merged tree has unresolved-module errors, the generated tree is checked alone. If it prints every such new error too (as multisets), they may follow from the unresolved modules: the pick lands as `alreadyFailing` and `Repo/MergeVetEnvironment` lists them after the unresolved-module errors. Any new error the generated tree does not print (custom code, or a merge-made error) is still `failed`. In every other case the round-1 rule is unchanged, so TypeScript and Go never check the generated tree on this path. This narrows the 2026-12-05 ruling for an incomplete Python environment only: there a generator regression the generated tree also prints lands with the note instead of a review.
+- **Honest wording.** `Repo/MergeVetFailed` says why the merge failed: the generated code alone passes; or custom files the generated code lacks fail while it fails too; or, where the code before it fails too, new errors, newly flagged files or an output with no readable error. It no longer says the code before it and the generated code alone pass when they were not both checked and passing.
+- **The note names its command.** `Repo/MergeVetEnvironment` took the command from the last pick that landed unvetted, so a run whose only pick failed printed `type check ()`. The command is now recorded wherever the note's errors are.
+- **Fix round 1 (2026-12-06): the follow-on rule, narrowed.** Review found the rule above too wide: under a missing pytest, any generator regression the generated tree alone prints too landed. The controller did not ratify it. The generated tree is no longer checked on this path. A new error is a follow-on, and goes to the note, only when all of these hold:
+  - the checker's unresolved imports cascade (pyright, mypy);
+  - its rule, as the checker names it at the end of the line, is an unknown or untyped kind: pyright `reportUnknown*` or `reportUntyped*`, mypy `[no-any-unimported]`;
+  - its own file prints an unresolved-import error whose top-level module is third-party, meaning it is not among the tree's modules (`IIntegratedTreeCheckOutcome.treeModuleNames`: each directory and `.py`/`.pyi` file at the root and under `src/`).
+
+  Every other new error fails as before. That includes a generator type error in `src/` and a merge that removes a local module. `IMergeVetJudgement` is now a union, so a `failed` judgement always carries its reason. Stainlex's own rule, UNCONFIRMED.
+  Tested:
+  - `merge-chain.python-vetting.spec.ts`: a generator type error in `src/` under a missing pytest fails, and so does a regeneration that removes a local module a test imports; lumaai's repro still lands, now with 2 trees checked.
+  - `integrated-tree-check.pyright.spec.ts` runs the seeded pyright on the seeded CPython 3.14: a missing pytest gives the cascade flag, `treeModuleNames` and the real follow-on lines.
+  - `merge-chain.vetting.spec.ts` pins the `newlyFlaggedFiles` and `unreadOutput` wording.
+- **Fix round 2 (2026-12-06).**
+  - **Removed or renamed packages.** A top-level module counts as local when the merged tree *or* the tree before the merge holds it. Taking the list only from the merged tree let a regeneration that removes or renames a top-level package (`sdk` to `acme`) pass its importers' follow-ons off as third-party.
+  - **The note's wording.** `Repo/MergeVetEnvironment` now introduces the follow-ons as errors of an unknown or untyped kind, in files whose third-party import is unresolved. It no longer says the generated code alone prints them, which is not checked since fix round 1.
+  - **Tested.** In `merge-chain.python-vetting.spec.ts`, a regeneration that renames `src/oldname` to `src/newname`, while a test still imports `oldname`, fails, and the lumaai repro's note text is pinned.
+- **Tested.** `merge-chain.python-vetting.spec.ts` (an offline scripted pyright on a repository whose Python lacks pytest): a regeneration whose only new errors follow from the missing pytest lands with `AlreadyFailing` and the note; one that breaks custom code still fails, worded for a failing parent, and the note names the command; a merged review's resolution with only follow-on errors lets integration resume. `merge-chain.vetting.spec.ts`: TypeScript still fails a new generated-file error with two trees checked, and each `MergeVetFailed` case is worded for what was checked. `integrated-tree-check.service.spec.ts`: pyright's `--pythonpath`, and the cascade flag per checker.
+No status change.
+
+**2026-12-05 (M7 task 641): the success metric on an adopted real fixture.** On hypeman-ts, adopted by the real `stainlex adopt --push`, 10 regenerations through the `build --integrate --push` chain (run by the action's `build` mode) lose 0 custom-code lines (real `src/lib/` plus a synthetic overlay), and the one conflict (synthetic patch 09 against the overlay's edited generated line) becomes a pull request on the scripted GitHub API that lands after a human merges it; nothing is force-pushed. Through the CLI alone the review is the branch pair on `LocalGitHost`, with no forge PR. Details and the fixtures not adopted are in the [F46](f46-stainless-migration.md) note of the same date. No status change.
+
+**2026-12-06 and 2026-12-08:** the config-branch notes (task C-branch-merge) and the Go merge-vet note (G2) are on [F37 dated notes](f37-custom-code-notes.md), for the page budget.
 
 <!-- source: 02-spec/f38-versioning-and-release.md -->
 
@@ -7824,6 +11269,161 @@ branch with the next version and changelog; merging it tags a release, which tri
 **Depends on:** [F4](f04-diagnostics.md), [F37](f37-custom-code-preservation.md),
 [F41](f41-breaking-change-detection.md), [F42](f42-stainlex-cli.md)
 **Applies:** [P2, P3, P8, P10](../01-principles/principles.md) · **Catalogue:** [all features](index.md)
+
+---
+
+### Update, 2026-11-11: observed release state
+
+The release-please config fields, the release PR branch and title, tags, changelog shape and release creator are recorded with file, line and commit in [release and publish workflows observed](../03-stainless-reference/release-workflow-observed-v1.md) (task 551), retrieved 2026-11-11. The text above is left as written. Two points differ from it: the observed release PR head branch is `release-please--branches--main--changes--next`, and at the pinned commits review assignment is by `.github/CODEOWNERS` (read at the pinned commit but not hash-checked), not a `reviewers` field in the config. The mapping from `codeflow.reviewers` to either is UNCONFIRMED.
+
+### Update, 2026-11-13: the version rules follow the pinned release-please source (ON-43)
+
+[Task 571](../07-implementation/phase-2/m6-repo-plan-tasks-2-v1.md) read the rules from release-please itself, pinned at `googleapis/release-please` commit `ea20bc261acd75149f0be90890bb9c90e681eea7` (`test/reference/release-please-ea20bc26`, fetched by `pnpm reference:fetch`; a read-only evidence fetch, not a dependency, ON-36). The text above is left as written. Where it differs, this note governs. Citations are `src/<file>:<line>@ea20bc26`.
+
+- **Which commits bump what.** The "Version rules" bullet lists `feat` as minor and `fix` and `docs` as patch. In the source, a breaking commit bumps major (minor before `1.0.0` under `bump-minor-pre-major`), a `feat` or `feature` bumps minor (patch before `1.0.0` under `bump-patch-for-minor-pre-major`), and **every other commit type bumps patch** (`versioning-strategies/default.ts:70-105`, `versioning-strategies/prerelease.ts:192-238`).
+- **When a release exists.** It does not depend on the type. The release is skipped only when the changelog would be empty (`strategies/base.ts:331`, `:525`), so any commit of a type the changelog shows releases a patch: with the observed `changelog-sections`, that is every type but `test` and `ci` (`chore:` alone releases). The changelog's types come from the `changelog-sections` config (`changelog-notes/default.ts:65-69`); the preset used when the config has none is not pinned, so its defaults are UNCONFIRMED.
+- **The pre-release counter.** Under `versioning: prerelease`, a pre-release version's counter advances for a patch bump, for a minor bump only when patch is `0`, and for a major bump only when minor and patch are `0`; otherwise the numbers bump and the pre-release part stays (`versioning-strategies/prerelease.ts:81-171`). So `1.2.0-beta.1` plus a breaking commit is `2.0.0-beta.1`, not `1.2.0-beta.2`. The counter is the last run of digits, zero-padded as written, and `.1` is appended when there is none (`:38`, `:58-76`). A stable version bumps to a stable one unless `prerelease-type` is set (`:99-105`).
+- **Config fields.** `prerelease` (when `false` the pre-release part is dropped, `:239-246`) and `prerelease-type` exist in the source. The observed configs set `prerelease: true` and no type, so the first version `0.1.0-alpha.1` is stainlex's rule from the observed tags, not a configured value.
+- **Commits a merge brings in.** The history since the last tag is the first-parent chain plus, for each merge, the commits reachable from its second parent and not from its first, each counted once ([overnight decisions, ON-43](../06-decisions/overnight-decisions-2026-11-11.md)). Cost if wrong: a version that differs from a Stainless release, which the release PR title can override.
+- **Not settled by the pinned files, so UNCONFIRMED.** The `stainless-api/release-please` fork the observed configs name was not fetched, so any change it makes to these rules is unknown. `Release-As` footers are honoured upstream (`versioning-strategies/default.ts:74-83`) and not yet read by stainlex. Whether a breaking commit of a hidden type reaches the changelog through its note is not settled. Three stainlex choices are also UNCONFIRMED: the commit type is lower-cased (release-please's commit parser is not pinned); the version parser is stricter than upstream's unanchored `version.ts:17-18` (no leading zeros, no trailing text); and "a release exists when a commit of a changelog-visible type is present" is an inference from `strategies/base.ts:331` and `:525`, because the preset that renders the changelog is not pinned.
+
+### Update, 2026-11-13: the release-please files (M6b task 572)
+
+Stainlex reads and writes `release-please-config.json`, `.release-please-manifest.json` and the `extra-files` it lists itself ([architecture](../07-implementation/architecture-v2.md)). The text above is left as written. Where it differs, this note governs.
+
+- **Newline.** The observed page says the manifest has no trailing newline in most repos. Rebuilt against the pinned SHA-256 values, `knock-go`, `anthropic-sdk-go` and `isaacus-typescript` have one and the others do not, and `isaacus-typescript`'s config has one too. Stainlex keeps whichever a file has.
+- **`extra-files`.** The updater sources are now pinned at `ea20bc26` (`src/updaters/generic.ts`, `generic-json.ts`, `generic-yaml.ts`, `composite.ts`, `src/util/json-stringify.ts`) and stainlex follows them. A path entry goes to `Generic`: the first version number on a line with `x-release-please-version`, or on each line from `x-release-please-start-version` to `x-release-please-end`, is replaced (`updaters/generic.ts:19-27`, `:155-190`); the content is split on CRLF or LF line ends and joined with LF; a file with no such marker comes back unchanged with no error, and stainlex raises `Release/ExtraFileNotUpdated` (Warning). An object entry `{type: json, path, jsonpath: $.version}` goes to `GenericJson`: the first version number inside the root `version` string is replaced and the body is re-indented by `JSON.stringify` (`updaters/generic-json.ts:37-58`, `util/json-stringify.ts:17-26`). A `.yml` path also goes to `GenericYaml` first (`strategies/base.ts:486-494`), which changes nothing when the file has no root `version` string (`updaters/generic-yaml.ts:63-79`): a `.yml` whose root mapping (block or flow style, quoted key or not) has a string `version` is refused. A string naming a `.json`, `.yaml`, `.toml` or `.xml` file, any other object type or `jsonpath`, and a config with more than one package are `Release/UnsupportedOption`, since none is observed. Still UNCONFIRMED: the indent `detect-indent` finds in a file that is not uniformly indented (its source is not pinned), and the marker scopes `major`, `minor`, `patch`, `date` and `version-date`, which are left unchanged.
+- **`bump-patch-for-minor-pre-major`.** Both `true` and `false` are accepted: F38 lists the field, the observed page records `true` in `anthropic-sdk-python`'s history, and `VersionRulesService` implements both. The observed page's line that keeps `true` as `Release/UnsupportedOption` is superseded (controller ruling, 2026-11-13).
+
+### Update, 2026-11-14: the changelog writer (M6b task 573)
+
+`ChangelogWriterService` writes one release's `CHANGELOG.md` section. The text above is left as written. Where it differs, this note governs.
+
+- **Oracle.** The cache pins no commit messages, only each fixture's `CHANGELOG.md` (hash-checked against `reference.json`). The spec reads each release section back into commits (type from the group, scope, subject, full hash from the link, pull-request number) and checks that the writer reproduces the section byte for byte, the date coming through `IClock`. It therefore proves the rendering (order, spacing, links, escaping, heading), not the grouping, which the replay takes from the file. All 21 newest releases of the seven histories match, and so does every release of the seven that can be replayed. Twelve cannot: four `anthropic-*` releases carry a `, closes #N` after an entry, and eight `anthropic-sdk-python` releases (0.3.4 to 0.3.11) predate Stainless and use release-please's own heading. release-please itself is dropped (it fails pnpm `trustPolicy`), so there is no second oracle.
+- **Sort within a group.** Entries sort by the lower-cased text `scope` followed by `subject` with nothing between, so `isaacus-typescript` 0.12.0's `mcpb:` entry falls between two `mcp:` ones and an unscoped `improve` falls between `client:` and `sdk:`. This is fitted to the fixtures: the writer's source is not pinned, so the rule is a stainlex reading (UNCONFIRMED beyond them).
+- **Spacing.** One blank line between the breaking list and the first group, two between groups; the breaking list comes first, its notes carry no commit link, and a note whose commit is of a hidden type appears with no group entry (`anthropic-sdk-python` 0.39.0).
+- **UNCONFIRMED.** The time zone of the heading's date (UTC here); the order of entries that compare equal and of breaking notes, which follows the input order (the cache holds no git order); a type in no section is left out; a first release has no compare line; a continuation line of a breaking footer is written as the parser gave it; a commit with several `BREAKING CHANGE` footers gets one note per footer, as the pinned `changelog-notes/default.ts:80-88` keeps every note, while how the unpinned commit parser splits footers into notes is not settled; a `#N` in a subject is linked to the repository's issue page, which matches the observed entries while the preset's source is not pinned.
+
+**Note, 2026-11-14 (M6b task 577): the maturity ladder in `release status`.** `MaturityLadderService` places an SDK on the ladder from the lint pass's findings after `diagnostics.ignored`: alpha with any Error or Fatal, `0.0.x` with any Warning, `0.x` with any Note, `1.0.0` when none remain. UNCONFIRMED (the publish docs were not re-fetched): that "unacknowledged" means "not suppressed by `diagnostics.ignored`", and that a Fatal counts as an Error. The release config's own findings (`Release/UnsupportedOption`) count too. `ConventionalCommitService.listCommitsSince` now returns each commit with its full hash, which the changelog links.
+
+### Update, 2026-11-14: the release PR and the title override (M6b task 575)
+
+`ReleasePullRequestService` keeps the release PR. The text above is left as written. Where it differs, this note governs.
+
+- **Two steps.** A forge opens a PR only from a branch that exists, so `planPullRequest` decides the version and renders the head branch's `CHANGELOG.md`, `.release-please-manifest.json` and `extra-files` at it, the caller commits and pushes them, and `publishPullRequest` opens or updates the PR. Committing and pushing the branch belongs to the action's `release` mode (M6 design §3.2.7).
+- **Head branch.** An existing `release-please--branches--<release branch>--*` branch is reused (the first in ordinal order), else `release-please--branches--<release branch>--changes--next`, observed for `main` only; another base is UNCONFIRMED. The `releaseBranchPrefix` constant moved from `@stainlex/migrate` to `@stainlex/release`, which migrate imports.
+- **Body.** `pull-request-header`, `---`, the changelog section (observed order, [release workflow observed](../03-stainless-reference/release-workflow-observed-v1.md) §3), then a `### Detected breaking changes` list of `symbol: reason`, then a hidden `<!-- stainlex:computed-version X -->` line. Spacing, the break list and the hidden line are stainlex's (UNCONFIRMED). Stainless's footer is not reproduced.
+- **Title override.** A title whose version differs from the hidden line's was edited by a person. A valid version above the manifest's wins and stays on later runs; a title that does not fit `pull-request-title-pattern`, is not a semantic version, or is not above the manifest's version (equal included) raises `Release/TitleVersionInvalid` (Error), and the computed version is kept. A kept override below the version the commits now ask for (say `1.4.0` after a later break computes `2.0.0`) is still released, as the person's choice, with `Release/TitleVersionBelowComputed` (Warning) naming the PR and both versions. How Stainless detected an edit is UNCONFIRMED.
+- **A missing hidden line is never read as an edit.** The computed version is released and `Release/ComputedVersionMarkerMissing` (Warning) names the PR and says any title override was dropped. The changelog heading cannot tell a person's edit from stainlex's own earlier render, so it is not consulted, and a later break always ships at its computed version. Putting the line back or editing the title again re-applies an override.
+- **Extra files.** A file `extra-files` lists that the caller does not supply raises `Release/ExtraFileMissing` (Error), and nothing is planned, so no PR opens with it unbumped. A supplied file the config does not list raises `Release/ExtraFileNotListed` (Note) and is left out.
+- **Reviewers.** On every publish, the `codeflow.reviewers` the PR does not already ask are requested, so a request that failed after the PR opened is retried. GitHub drops a reviewer from `requested_reviewers` once they review, so that person is asked again on the next run (UNCONFIRMED whether Stainless did); the local host lists no reviewers, so it prints its "not asked" line on every run (UNCONFIRMED, no Stainless counterpart). The mapping to `.github/CODEOWNERS` noted on 2026-11-11 stays UNCONFIRMED.
+
+### Update, 2026-11-15: the tag and the forge release on merge (M6b task 576)
+
+`ReleasePublicationService` tags and releases when the release PR has merged. The text above is left as written. Where it differs, this note governs.
+
+- **Version.** Read from the merged PR's title by `pull-request-title-pattern` (`ReleaseTitleService.readReleasedVersion`), so a person's title override is what ships. The manifest is not read: a title edit made after the last run leaves it stale. A PR that is not merged, a title with no semantic version, or a changelog with no `## <version> (` section raises `ReleasePublicationInvalidException` (exit 2) and writes nothing.
+- **Tag.** `v<version>` under `include-v-in-tag: true`, else `<version>`, pushed straight to the release commit as `<commit>:refs/tags/<tag>` (`GitTagService`): no local tag, no force (P5). A tag the remote holds at another commit raises `ReleaseTagMovedException` (exit 1); stainlex never moves one.
+- **Release.** Created after the tag, so a release that failed to create is retried without a second tag push. Notes are the changelog section, heading included; the release is named by its tag. Both choices are UNCONFIRMED against Stainless.
+- **Honoured keys.** `targets.*.publish.release.prerelease` sets the release's pre-release flag; `targets.*.publish.github.release_assets` entries, read from disk by the caller, are attached. The service takes both resolved (`prerelease`, `assets`); the caller (the action's release mode) resolves them from the config.
+- **Idempotency.** Each step looks first: a run that finds the tag, the release and its assets writes nothing. `IRelease` gained `assetNames`, so an upload that failed part-way is completed by the rerun (upload by file name; a changed file of the same name is not re-uploaded). A host with no forge returns no release and the tag alone stands.
+
+### Update, 2026-11-16: the action's release mode (M6b task 591)
+
+The action's `release` mode runs in the SDK repository and joins 575 and 576. The text above is left as written. Where it differs, this note governs.
+
+- **Events.** A push to `next` (or a run with no event file) keeps the release PR current. A `pull_request` `edited` event on a `release-please--branches--*` head whose `changes.title` is present does the same, so a person's title override re-renders the branch at that version (acceptance 2). A `closed` event with `merged: true` into the release branch tags `merge_commit_sha` and creates the release. Anything else writes nothing. The payload fields are named in the pinned webhook schemas (`github/rest-api-description` at `e4d3628f`: `webhook-push`, `webhook-pull-request-edited`, `webhook-pull-request-closed`); the event names and activity types in the workflow are UNCONFIRMED.
+- **Where the settings come from.** An SDK repository holds no `stainless.yml`, so the workflow names it with `config_path`. The target is the one whose `production_repo` names the repository the run is in (`GITHUB_REPOSITORY`, ignoring case and `#branch`); none or more than one is refused. From it: `publish.release.branch`, else the `#branch` of `production_repo`, else `main`; `publish.release.prerelease` (default `false`); `publish.github.release_assets`, read from the checkout (a bare path is shown by its file name, both UNCONFIRMED; a path outside the repository or a missing file is refused); and `codeflow.reviewers`. The build still raises `Config/NotYetHonoured` for these keys, because the build does not read them.
+- **Where the release files come from.** `release-please-config.json`, the manifest and `CHANGELOG.md` from the release branch, where the last release landed; each `extra-files` entry from `next`, whose tree the head branch carries. A stainlex choice, UNCONFIRMED: release-please's manifest reader is not pinned.
+- **The head branch.** The planned files are committed on top of the head branch (with `next` as a second parent when `next` moved past it), never force-pushed (P5). Release-please rebuilds the branch and force-pushes it; the stacked history is stainlex's, UNCONFIRMED. A branch that moved meanwhile raises `Release/HeadBranchMoved` (Error) and the PR is left as it is. A tree the branch already holds is not committed again.
+- **A `null` plan.** Nothing is pushed or published; an Error in the collector (such as `Release/ExtraFileMissing`) is reported and fails the job under `fail_on`.
+- **No loop.** `publishPullRequest` no longer updates an open PR whose title and body already match, because each update is an `edited` event that starts the workflow again. A rerun on unchanged state writes nothing to the forge.
+- **Breaks.** The release PR lists no detected breaks: F41's findings live in the API repository's build, not in the SDK repository.
+- **The workflow.** `apps/action/templates/release-workflow.yml`, copied into the SDK repository, owns `push` to `next` and the `edited` and `closed` pull request actions; the generated `release-doctor.yml` and `detect-breaking-changes.yml` list no `types:` and the publish workflows run on `release: published`. It passes a `STAINLEX_RELEASE_TOKEN` secret, not `GITHUB_TOKEN` ("CI identity").
+
+- **Which commits, after a release (fix round 1, coordinator ruling, 2026-11-16).** The release PR body's hidden line records the `next` commit the PR was planned from: `<!-- stainlex:computed-version X planned-from <sha> -->`. The run after a release finds the merged release PR whose title carries the manifest's version and lists `next`'s commits after that commit, not after the tag, so a squash merge (whose tag `next` never contains) and a merge commit list the same commits. With no such PR or no recorded commit (a release made before stainlex), the tag range is used and `Release/PlannedFromCommitMissing` (Warning) is raised. The head branch is built from that same commit. A stainlex mechanism, UNCONFIRMED against Stainless.
+- **A malformed `stainless.yml`.** Its located Fatal is reported in the run's findings, and the run stops.
+
+- **The head branch contains the release branch (fix round 2, 2026-11-21).** Each commit on the head branch also has the release branch's tip (read once per run, the same tip the manifest and `CHANGELOG.md` are read at) as a parent when neither the head branch nor `next` contains it. The PR's merge base is then the release branch's tip, so after a squash merge, or a merge whose head branch was deleted, the next release PR no longer conflicts on the manifest and `CHANGELOG.md`. The tree is still `next`'s with the files replaced, so a commit made only on the release branch is undone by the merge: the release branch receives only release PRs. Still never force-pushed (P5).
+- **A recorded commit `next` does not contain.** When the merged release PR records a commit the clone does not hold or `next` does not contain (a rewritten `next`), the commits are listed from the tag and `Release/PlannedFromCommitUnreachable` (Warning) is raised.
+- **Release assets.** Each `publish.github.release_assets` path is read from the merge commit's tree through git, never from the checkout, and must be a regular file there: a symlink, wherever it points, a directory, a missing file and a path outside the repository are refused (exit 2).
+- **Release branch.** Picked by `resolveReleaseBranch` (`@stainlex/config`), F38's order shared by every reader: `publish.release.branch`, then the `#branch` of `production_repo`, then `main`.
+- **Detected breaks (seam).** Release mode passes `source.breaks` from an `IReleaseBreakFinder`, asked for the surface at the manifest version's release tag (a squash merge leaves the tag's tree as released) against `next`, for the repository's target with the config's `diagnostics.ignored` rules. The detection is task 578's `ReleaseBreakDetectionService`. A target with no surface reader gets no silent empty list: `Breaking/DetectionNotRun` (Warning, F41) names it; until 578 is merged and bound, every run raises it.
+- **Concurrency.** The workflow's `concurrency` is on the job, so a run its condition skips joins no group, and only a merged release PR joins the `publish` group, with `cancel-in-progress: false` and `queue: max` (UNCONFIRMED, as 589's push workflow).
+
+- **Commits only on the release branch (fix round 3, coordinator ruling, 2026-11-21).** Before the release PR is planned, the commits the release branch holds that `next` does not are listed. A release commit (its subject a release title, with or without GitHub's ` (#N)` squash suffix) and a merge that brought one in are the release's own; any other commit (a hotfix pushed straight to the release branch) raises `Release/ReleaseBranchDiverged` (Error) naming each one, and nothing is planned, pushed or published, because merging a PR built from `next` would undo it (P5). They are never merged automatically: the user brings them into `next` first. Telling release commits apart by title is a stainlex rule, UNCONFIRMED.
+- **A fork's branch never passes the gate.** A release PR's head branch must also be in the repository the run is in (`pull_request.head.repo.full_name`, the pinned `repository` schema, compared ignoring case), in the mode and in the workflow's job condition.
+- **The released PR, deterministically.** When several merged release PRs carry the manifest's version, the one with the greatest `number` is used, never the first the API lists.
+- **No config read for a no-op event.** Another PR, a fork's PR, a release PR closed unmerged, a body-only edit and a push to another branch end before `stainless.yml` is read, so a broken config cannot fail them.
+- **File modes.** A file the head branch replaces keeps the executable mode `next` gives it.
+- **Detected breaks, wired (fix round 3, after task 578 merged).** The break finder is `ReleaseBreakFinderService` over 578's `ReleaseBreakDetectionService`, with the TypeScript, Python and Go surface readers and compatibility rules `stainlex diff --breaking` uses; the config's target name picks the reader (`node` reads as `typescript`). `Breaking/DetectionNotRun` is raised only for a target with no reader.
+
+### Update, 2026-11-21: a detected break makes the bump breaking (M6b task 578)
+
+`ReleasePullRequestService.planPullRequest` now reads the release source's `breaks`, the breaks F41 detected, when it computes the version, as the "Version rules" bullet and acceptance 5 ask. The text above is left as written. Where it differs, this note governs.
+
+- **The bump.** When `breaks` is not empty, every commit in the range counts as breaking for the bump alone: major from `1.0.0`, minor before it under `bump-minor-pre-major`, whatever the commit messages say. A range with no commit of a changelog-visible type still releases nothing.
+- **The changelog.** It is written from the commits as written, so a detected break adds no `BREAKING CHANGES` note. The break is listed under `### Detected breaking changes` in the PR body; an acknowledged break's reason reaches the changelog through the `BREAKING CHANGE` footer `CommitMessageService` writes (task 574).
+- **UNCONFIRMED.** Stainless's advanced release management annotated the release PR with detected breaks (Enterprise, no config key); how its version followed a break the commit message did not mark is not pinned. The rule here is F38's own text.
+
+### Update, 2026-11-16: the release keys stop raising `Config/NotYetHonoured` (M6-H)
+
+The action's `release` mode (task 591) is the caller the 2026-11-15 note names: `ReleaseTargetService` reads the release keys of the target whose `production_repo` names the repository. So `codeflow.reviewers` (requested on the release PR, task 575) and `targets.*.publish.release.prerelease` (the forge release's pre-release flag, task 576) are honoured, and lint no longer reports them. `build` does not read them; release mode is the only place they mean anything. The text above is left as written.
+
+`targets.*.publish.release.branch` stays `Config/NotYetHonoured`. Release mode reads it in this page's order (the key, then `production_repo`'s `#branch`, then `main`) and `stainlex preview` reads it for its base (TypeScript, then Python), but `build --integrate` starts the release branch of a new SDK from `#branch` else `main` ([F37](f37-custom-code-preservation.md)), and `diff --sdk-repo` falls back to `main` ([F41](f41-breaking-change-detection.md)). One config could then name two release branches. It is honoured once both read the key in this order.
+
+### Update, 2026-11-16: `publish.release.branch` is honoured (M6-H, round 2)
+
+This supersedes the second paragraph of the note above. `resolveReleaseBranch` (`@stainlex/config`) is the one release-branch resolver, in this page's order: `targets.<target>.publish.release.branch`, then `production_repo`'s `#branch` (an empty one counts as none), then `main`. The order is this page's Must-do; that Stainless applies it is UNCONFIRMED. `build --integrate` ([F37](f37-custom-code-preservation.md)) and the `diff --sdk-repo` baseline ([F41](f41-breaking-change-detection.md)) call it, and the release mode (task 591) adopts it when it merges; its own resolution already follows the same order. `stainlex preview` reads the key alone, for `typescript`, `python` and then `go`, falling back to `origin/HEAD`: it runs in the config's repository, where `#branch` and `main` name the SDK repository's branches. So `targets.*.publish.release.branch` no longer raises `Config/NotYetHonoured`.
+
+### Update, 2026-11-28: status after M6b (M6 task 598)
+
+The front matter moves from `specified` to `in-progress`; what stays open is in `open_in_later_phase`. The text above is left as written.
+
+- **Acceptance 1 to 5 pass on TypeScript.** `test/e2e/m6-f38-release.e2e.spec.ts` (task 578, merged `32d687bf`) runs `f38-acceptance-1` to `-5` on real fixture histories and the scripted GitHub API, with `f41-acceptance-3` and `-5`. The changelog row (4) also matches the pinned oracle of task 573.
+- **Built, by task.** Conventional Commits and the version rules (571, `3d308bda`), the release-please files and `extra-files` (572, `270b28a8`), the changelog writer (573, `c8a78643`), commit messages from the SDK-model diff (574, `05654683` `f38e84d4`), the release PR and the title override (575, `66ab54db` to `57e0e4a0`), the tag and forge release on merge (576, `35942019`), `release status` (577, `82759b37` `364cf714`), the detected-break bump (578), and the action's `release` mode (591, `ba9755e0`). The release-branch order is `resolveReleaseBranch` (M6-H, `08a78320`).
+- **No release-please dependency.** The files and rules are stainlex's own, read from the sources pinned at `ea20bc26` ([stack decisions v4](../07-implementation/stack-decisions-v4.md) S5, ON-36, ON-43). The changelog oracle is the pinned release histories only; the cost is that there is no second, live oracle.
+- **597-P (new).** Task 597's dry run found that the release PR does not bump the version in a Python SDK's `pyproject.toml`: it is a TOML extra file, and the updaters cover JSON and the generic marker form. This blocks a real Python release as soon as the Python writer ships. Owner: 597-P.
+- **577-B.** `release status` ignores detected breaks (task 578's carry), so on a break it can print a smaller next version than the release PR opens.
+- **Python and Go.** `ReleasePullRequestService` and `ReleasePublicationService` are language-neutral, and the action's release workflow installs the toolchains an enabled Python or Go target needs (591), but no Python or Go history is run end to end until task 520 promotes both writers.
+
+### Update, 2026-11-28: 597-P and 577-B closed
+
+- **597-P: `pyproject.toml` in the release PR.** `extra-files` accepts a second object form, `{type: toml, path, jsonpath: $.project.version}`. release-please accepts the `toml` type with a `jsonpath` (`strategies/base.ts:448-454@ea20bc26`, and a bare `.toml` path goes to `GenericToml('$.version')` first, `:495-503`), but its `GenericToml` updater is not among the pinned sources and no observed SDK lists a TOML file, so the behaviour below is stainlex's own and UNCONFIRMED against it. It is minimal: the first version number in the first `version = "..."` line of the `[project]` table is replaced and every other byte, line ends included, is kept (so it does not split on CRLF as `Generic` does). A file with no `[project]` table, no such line (a `dynamic` version) or no version number in the value comes back unchanged with `Release/ExtraFileNotUpdated` (Warning). Any other `jsonpath` for `toml`, and a bare `.toml` string, are still `Release/UnsupportedOption`. The `toml` entry is opt-in: stainlex bumps `pyproject.toml` only when the config lists it. Stainless's own Python configs list `_version.py` only (release workflow observed, §2), yet every cached Python SDK's `pyproject.toml` carries the released version (`anthropic-sdk-python-0.90.0` line 3 and six others), so the bump is observed and its mechanism is not: release-please most likely bumps it implicitly for `release-type: python` (UNCONFIRMED, `strategies/python.ts` is not pinned), and the root `package.json` for `release-type: node` the same way. Neither implicit bump is implemented, so an adopted SDK with an unchanged config still opens a release PR with a stale `pyproject.toml`; that is the open criterion 597-Q above. The success criterion 7 Python case lists the entry, and its version check reads the released `pyproject.toml`; the case still skips while the writer's `releaseState` is `preview`.
+- **577-B: `release status` counts detected breaks.** It finds them with the finder release mode uses (`IReleaseBreakFinder`, now in `@stainlex/core`, over task 578's `ReleaseBreakDetectionService`): the surface at the manifest version's tag against `HEAD`, with the config's ignore rules, for the target whose `production_repo` names the `origin` repository (`findTargetsNamingRepository`, shared with release mode). A break marks the bump breaking through `VersionRulesService.applyDetectedBreaks`, the one rule the release PR also uses, so the two print the same next version. When no target, or more than one, names the repository, or the target has no surface reader, `Breaking/DetectionNotRun` (Warning) is raised; it is listed with the findings and counts for `--fail-on`, but not for the maturity position. This is a behaviour change: `release status --fail-on warning` now fails for any config with no `production_repo` on exactly one target, whose fix text says to set it. Detection runs only when there are commits since the tag, and it needs the target's toolchain (`python` or `go`) on the machine, since it runs the surface reader; a missing toolchain or an unreadable tag tree surfaces as `ToolchainNotFoundException` or `SurfaceExtractionException`, as in release mode. UNCONFIRMED stainlex choices: `HEAD` as the head revision (as for the commits), and keeping the finding off the ladder. The JSON report and its schema are unchanged: the detected symbols are not listed, only their effect on `nextVersion`.
+
+### Update, 2026-12-05: 597-Q closed, the implicit version files
+
+release-please's `python` and `node` strategies bump files with no `extra-files` entry. The pin now holds `strategies/python.ts`, `strategies/node.ts` and their updaters, so the list is confirmed and cited in [release-please implicit version files](../03-stainless-reference/release-please-implicit-version-files-v1.md): `package.json`, `package-lock.json`, `npm-shrinkwrap.json` and `samples/package.json` for `node`; `pyproject.toml`, `setup.cfg`, `setup.py`, the package `__init__.py` and every `version.py` for `python`.
+
+- **Built.** `ImplicitVersionFilesService` bumps them in `ReleasePullRequestService` from `source.implicitFiles`, so an adopted SDK with an unchanged config opens a release PR with them current. A file that is also an `extra-files` entry is bumped by the implicit update first and the entry second, as release-please merges one path's updates in order (`updaters/composite.ts:44@ea20bc26`), and is written once. The action's release mode reads the candidate paths from `next`'s tip.
+- **UNCONFIRMED, not written.** The TOML edit's layout (`util/toml-edit` is not pinned, so the 597-P rewrite is used, for `[tool.poetry]` too, and a `pyproject.toml` with no `version` line is left as it is where release-please throws), `changelog.json`, the Python `component` fallback for the package name, and the `go` strategy.
+- **597-R (new).** The action does not read a Python SDK's `version.py` files: the `repo` package has no recursive tree listing to find them (`strategies/python.ts:123-138`). The planner bumps any it is given. Owner: F38. Closed the same day, see below.
+
+### Update, 2026-12-05: 597-R and 597-S closed
+
+- **597-R, `version.py` in the release PR.** release-please's `python` strategy bumps every `version.py` in the repository (`strategies/python.ts:123-138@ea20bc26`), so the action's release mode now hands the planner each one in `next`'s tip. The `repo` package gains a recursive file listing, `GitPathHistoryService.listFilesAt` (`git ls-tree -r -z --name-only`, read from the clone at `next`'s tip like every other release file; never a partial list: an over-long listing raises `GitFileTooLongException`). A forge-side listing (GitHub's trees API, GitLab's repository tree) was built and then removed, because release mode always has the clone and nothing else would call it.
+- **597-S, adoption and release share one implementation.** `AdoptionReleasePathService` no longer carries its own `package.json` and `pyproject.toml` rewrite: it bumps the files of a tree (T1, and both drift comparison trees) through `ImplicitVersionFilesService`, then the `extra-files` entries, a file in both bumped implicit first and entry second as the release PR does. Adoption therefore now also bumps, for `node`, the lock files and `samples/package.json`, and for `python`, `setup.cfg`, `setup.py`, the package `__init__.py` and every `version.py`, with `pyproject.toml` falling back to `[tool.poetry]`, as a release does. Only tracked files are searched for `version.py`, as a release lists tracked files: those of G0's tree, so an untracked directory such as `node_modules` or `.venv` is never bumped, and a `version.py` the regeneration adds that G0 does not track is left as generated.
+
+### Update, 2026-12-06: release continuation on an adopted repository (M7 task 642)
+
+Acceptance 3 is checked on hypeman-ts after a real `stainlex adopt --push` (constructed layout, see [F46](f46-stainless-migration.md) note of 2026-12-06): from the manifest's `0.2.2` the release PR is `release: 0.2.3`, never `0.1.0-alpha.1`; `release: 0.3.0` on a `feat`, and still `0.3.0` on a `feat!` before 1.0.0; from `1.0.0` a `fix` is `1.0.1`, a `feat` `1.1.0` and a `feat!` `2.0.0` (acceptance 1). `test/parity/m7-release-continuation.spec.ts`.
+
+**Note (2026-12-06, M7 task 644 review): the `build` mode commits an endpoint addition as `chore`.** Recorded only, not fixed here. On hypeman-ts and lumaai, success criterion 7's spec change (one new endpoint) through the action's `build` mode lands on `generated` and `next` as `chore: update generated SDK`, the fixed text of `i-build-request.ts`. The release PR then plans a patch (0.2.3, 1.18.3), not the `feat` minor the change calls for. This goes against [F38](f38-versioning-and-release.md)'s rule that commit messages are derived from the SDK-model diff (F38 lines 57 and 69, task 574's `CommitMessageService`) and its bump rules (lines 116 and 117). The cause is that only the `merge` mode wires a `commitMessageSource`: `build --integrate`, which the `push` flow runs when no pull request was previewed, does not. **Open (owner: M7 follow-up: F40 build-mode CommitMessageService wiring).**
+
+### Update, 2026-12-06: the action's `build` mode computes its commit message (M7 follow-up: F40 build-mode CommitMessageService wiring)
+
+Task 644's review (finding 3) found that the action's `build` mode committed every generated change with the fixed `chore: update generated SDK`. A `chore` bumps patch (note of 2026-11-13: every type other than `feat` and a break bumps patch, `versioning-strategies/default.ts:70-105@ea20bc26`), so a spec change that adds an endpoint released a patch where the "Commit messages for generated changes" bullet above, which derives the message from the SDK model diff, gives a `feat` and a minor. Only `merge` supplied that message. The text above is left as written; this note records how `build` now honours it.
+
+- **The message.** Each generated commit carries the message task 574's `CommitMessageService` writes from the SDK-model diff between the checkout's first parent and the checkout. `build` and `merge` share one `ComputedCommitMessageService`, which `merge` uses for a target with no edited block. An added method gives `feat(api): api update`, a minor; removed or changed methods or defaults give `fix(api): api update`, a patch; an acknowledged break adds the `!` and its `BREAKING CHANGE` footer. The body lists the methods. `multiple_commit_messages` decides, as for `merge`, whether each SDK gets its own message.
+- **Which default string (fix round 1).** The sources disagree on Stainless's default. [Platform and workflow](../03-stainless-reference/platform-workflow.md) line 232 [AI] and [raw 06](../99-method/raw/06-spec-targets-workflow-research.md) lines 439-440 [AIC] give `feat(api): api update`, the fallback when AI commit messages are off; raw 06 lines 432-433 [AUTO] give push builds' default as `feat(api): update api`. Stainlex writes `feat(api): api update` because the pinned changelogs' entries read `**api:** api update`, which matches it. Both strings are `feat`, so the version bump is the same. The choice is UNCONFIRMED.
+- **An empty diff is a `feat`.** A spec change with no effect on the SDK model, such as a description, gives `feat(api): api update` (574's rule), so it plans a minor. The pinned changelogs (`test/reference/.cache/*/CHANGELOG.md`) mostly agree that a release whose only feature is `**api:** api update` is a minor: lumaai-python 1.2.0, 1.3.0, 1.6.0 to 1.12.0 and 1.16.0, and knock-go 1.2.0 to 1.5.0. lumaai-python 1.8.1 and 1.8.2 are patches holding only that entry. The changelogs cannot show whether those commits had an empty model diff, so the empty-diff case stays UNCONFIRMED.
+- **The base.** The checkout's first parent. On a merge commit that is the base branch before the merge, so the whole pull request is described; on a direct push of several commits only the tip's change is (a known limitation, a stainlex choice, UNCONFIRMED). A shallow checkout without the parent fails before anything is committed with `buildBaseMissing` (exit 2), naming `fetch-depth: 2`: the generated push workflow already fetches two commits and the GitLab template the whole history. A full checkout of the repository's first commit, which has no parent, keeps the fixed text and raises the `Action/CommitMessageNotComputed` Note ([F4](f04-diagnostics.md)). A diff whose parent side does not build (a target either side refuses fails the whole diff, as on a push that fixes a broken config) keeps the fixed text too, so the generated commit still lands, and raises the same code as a located Warning naming F41's break detection as the guard ([F40](f40-preview-builds-and-ci.md), note of 2026-12-06, fix round 1). Both are stainlex choices, UNCONFIRMED. A run that builds no target computes nothing.
+- **Not changed.** The CLI's `build --integrate` still writes the fixed text: it has no base revision. Messages edited in the preview comment still reach `generated` and `next` through `merge` ([F40](f40-preview-builds-and-ci.md) acceptance 5).
+- **Effect on release numbers.** In task 644's flow (one spec change that adds an endpoint, through `build`), the release after the spec change is `release: 0.3.0` from hypeman-ts's `0.2.2` and `release: 1.19.0` from lumaai-python's `1.18.2`, tagged `v0.3.0` and `v1.19.0`, where the fixed `chore` gave `0.2.3` and `1.18.3`. `test/e2e/m7-releases-flow.e2e.spec.ts` asserts them since the merge of the integration tip `218362f5`. Task 642's release continuation is unaffected: its commits are written to `next` directly, not through `build`.
+- **Tests.** `apps/action/src/services/build-mode.service.spec.ts` (the message per diff, the base, the shared message, the shallow refusal, the first-commit and failed-diff Notes, and no diff when nothing was built) and `build-mode.acceptance.spec.ts` (a real push that adds `accounts.delete` commits `feat(api): api update` onto `generated`, which the release rules plan as `0.3.0` from `0.2.2`).
+
+**Note (2026-12-08, M7 close, [D117](../06-decisions/decision-log-phase-2-close.md)).** By the user's decision of 2026-12-06 (triage B-4), success criterion 7, the lumaai release from 1.18.2 and the Python preview pack are accepted as the Python and Go evidence. The per-acceptance Python and Go histories are owned by phase 3. The page stays `in-progress`.
 
 <!-- source: 02-spec/f39-publishing.md -->
 
@@ -7921,6 +11521,99 @@ Moving trusted publishers and secrets from a Stainless setup is covered in
 [F34](f34-readme-and-repo-scaffolding.md), [F38](f38-versioning-and-release.md)
 **Applies:** [P1, P8](../01-principles/principles.md) · **Catalogue:** [all features](index.md)
 
+---
+
+### Update, 2026-11-11: the release doctor, as observed
+
+Source: [release and publish workflows observed](../03-stainless-reference/release-workflow-observed-v1.md) (task 551), read at pinned commits of anthropic-sdk-python `40155da`, isaacus-python `12b6674`, isaacus-typescript `3c85fd3` and hypeman-ts `22f83f9`, retrieved 2026-11-11. The text above is left as written; this section supersedes it where they differ.
+
+**Supported by the pins.** In each repo read, `bin/check-release-environment` collects one error per unset variable and exits 1 when any is missing. The variables it checks are the token the publish step uses (`PYPI_TOKEN` or `NPM_TOKEN`), plus `STAINLESS_API_KEY` in anthropic-sdk-python, which calls the hosted release action (anthropic-sdk-typescript shows the same, but that copy is not hash-checked). So the one-check-per-token-registry rule is observed for PyPI and npm in four repos, and stops being an inference from anthropic-sdk-python v0.50.0 alone.
+
+**OIDC.** In hypeman-ts the doctor script exists with an empty error list, and the publish workflow has `id-token: write` and no token (bot commit `31bca82`). So acceptance 1's "no npm check" is an empty list, not a missing file. The npm dist-tag rule of acceptance 3 is in `bin/publish-npm` (same release page, section 5.4).
+
+**Still UNCONFIRMED.** The rule for any registry other than PyPI and npm (no pinned SDK publishes to them); PyPI by OIDC; idempotent re-publishing (no script checks for an existing version); which of the two doctor trigger shapes (push, or pull request into `main`) is current; and the effect of `codeflow.release_environment` and `codeflow.publish_packages` on any generated file.
+
+### Update, 2026-11-13: npm publishing is written (M6 task 579)
+
+Source: [release and publish workflows observed](../03-stainless-reference/release-workflow-observed-v1.md) §5.2, §5.4 and §6 (task 551). The text above is left as written.
+
+**Honoured.** `targets.typescript.publish.npm` (`true`, `false` or the object form), its `auth_method` and `release_environment`, and `targets.node.publish.npm` as its twin. The TypeScript output carries `.github/workflows/publish-npm.yml` and `bin/publish-npm`. The workflow runs when a release is published and by hand. Under `auth_method: oidc` the job requests `id-token: write` and passes no `NPM_TOKEN`; otherwise, the default `access-token`, it passes `NPM_TOKEN` from the secret of that name and `TypeScript/PublishingWithoutOIDC` (Warning) is raised at the key. `release_environment` becomes the job's `environment`. The actions are pinned by the SHAs of §6. The script's dist-tag is the pre-release word when the last published version is stable, else `latest`, decided at publish time from `npm view` as the observed script does.
+
+**Stainlex's own (UNCONFIRMED).** Skipping a version already on the registry (`npm view <name>@<version>`): §5.4 observes no such check. Publishing from the package root rather than `dist/`, because stainlex's build writes no `dist/package.json`. One publish command (npm 11.6.2, installed beside the SDK) for every package manager. The token is never printed or written to disk: the script turns tracing off around the token block and writes the literal reference `${NPM_TOKEN}` into the npm config, which npm expands when it reads it, where `hy-ts bin/publish-npm:3-6` traces the block and writes the token itself; the script also sets `pipefail`. `release_environment` is written as a quoted YAML string. `contents: read` in token mode, the secret name without an organisation prefix, and pnpm installed by the step `ci.yml` uses rather than `pnpm/action-setup`. `codeflow.release_environment` and `codeflow.publish_packages` are honoured from task 582 (see the update below).
+
+### Update, 2026-11-13: PyPI publishing is written (M6 task 580)
+
+Source: [release and publish workflows observed](../03-stainless-reference/release-workflow-observed-v1.md) §5.2, §5.3 and §6 (task 551): `an-py publish-pypi.yml@40155da`, `is-py publish-pypi.yml@12b6674` and `an-py bin/publish-pypi@40155da`, all bot-only. The text above is left as written.
+
+**Honoured.** `targets.python.publish.pypi` (`true`, `false` or the object form), its `auth_method` and `release_environment`. `publish.pypi.package_name`, the deprecated spelling of `project_name`, stays `Config/NotYetHonoured`: the publish reads the package name from `pyproject.toml`, so the key changes no output here (the migration handles it). The Python output carries `.github/workflows/publish-pypi.yml` and `bin/publish-pypi`. The workflow runs when a release is published and by hand (the `is-py` shape, which F39 describes). One `publish` job on `ubuntu-latest` checks out, installs uv `0.9.13` with `astral-sh/setup-uv` and runs `bash ./bin/publish-pypi`, which builds a clean `dist` and runs `uv publish` (the `an-py` script, §5.3). With `auth_method: api-token`, the default, the step passes `PYPI_TOKEN` from the secret of that name, the release doctor checks it, and `Python/PublishingWithoutOIDC` (Warning, already in F4) is raised at `targets.python.publish.pypi`. `release_environment` becomes the job's `environment`. The actions are pinned by the SHAs of §6.
+
+**uv.** The SDK model resolves `targets.python.options.use_uv`: the config's value, else `true` on `python.2025-11-20` or later, which is now the `pythonUv` edition switch (owned by F22, listed in [F3](f03-editions.md); `use_uv: false` opts out). `auth_method: oidc` on an SDK that does not use uv raises `Publish/OidcRequiresUv` (Error, already in F4) at `targets.python.publish.pypi.auth_method`.
+
+**Stainlex's own (UNCONFIRMED).** PyPI by OIDC is not observed in any pinned SDK (§8). Under `oidc` the job holds `contents: read, id-token: write`, the permission the npm OIDC workflow shows, and passes no token; the script leaves trusted publishing to `uv publish`, which selects it on GitHub Actions when no token is given. The token reaches uv as `UV_PUBLISH_TOKEN` where `an-py bin/publish-pypi:7` passes `--token=$PYPI_TOKEN`: the script turns tracing off around the token block, so it is never printed, never on a command line and never written to disk (the same departure as `bin/publish-npm`); it also sets `pipefail`. `uv publish --check-url` on PyPI's simple index skips files already uploaded, so a re-run succeeds (§8 observes no such check). uv builds and publishes under every edition, where `is-py` runs Rye. `contents: read` in token mode, the secret name without an organisation prefix (`<ORG>_PYPI_TOKEN ||`, unsourced), and `release_environment` written as a quoted YAML string. `codeflow.release_environment` and `codeflow.publish_packages` are honoured from task 582 (see the update below). The Python target has no shipped writer yet, so a build reports `Config/NotYetHonoured` for `targets.python` and writes none of these files until it ships; the publishing findings above are raised regardless, except for a Python target with `skip: true`, which is published nowhere and raises none (the same holds for a skipped TypeScript target and its npm findings).
+
+### Update, 2026-11-13: the release doctor is written (M6 task 582)
+
+Source: [release and publish workflows observed](../03-stainless-reference/release-workflow-observed-v1.md) §5.5 and §6 (task 551): `an-py release-doctor.yml@40155da`, `is-py release-doctor.yml@12b6674` and the `bin/check-release-environment` of `an-py`, `is-py`, `is-ts` and `hy-ts`, all bot-only. The text above is left as written, except that the "stay `Config/NotYetHonoured` (task 582)" sentences of the npm and PyPI updates now point here.
+
+**Honoured.** `codeflow.publish_packages` and `codeflow.release_environment`. `publish_packages: false` publishes to no registry: no publish workflow or script is written, no release doctor is written, and no publishing finding (`TypeScript/PublishingWithoutOIDC`, `Python/PublishingWithoutOIDC`) is raised, as for a skipped target. `release_environment` is the `environment` of a publish job whose registry names none; a registry's own `release_environment` wins. A key of a registry stainlex does not write yet (for example `jsr`) stays `Config/NotYetHonoured`. The SDK model carries both effects, so a registry publisher still reads the model alone.
+
+**Written.** Each target whose package is published gets `.github/workflows/release-doctor.yml` and `bin/check-release-environment`. The workflow is named `Release Doctor` and has one `release_doctor` job on `ubuntu-latest` that checks out, then runs `bash ./bin/check-release-environment` with each checked secret passed from the secret of that name (§5.5). The job runs in the environment of the publish job that reads those secrets: the registry's own `release_environment`, else `codeflow.release_environment` (`an-py release-doctor.yml:12` runs its doctor in `production-release`). It runs on a pull request into `main` and by hand, the `is-py`, `is-ts` and `hy-ts` shape, and only for a manual run or a head branch starting `release-please`. The script collects one error per unset variable, prints a heading and the list, and exits 1; with none it prints a ready message (`an-py bin/check-release-environment:3-25`). The checks are exactly what each publisher's `listDoctorChecks` lists: a token registry adds its token (`NPM_TOKEN`, `PYPI_TOKEN`), an OIDC registry adds none, so under OIDC the script exists with an empty list, as in `hy-ts` (acceptance 1). A target with no publish workflow (publishing off, `skip: true`, or `publish_packages: false`) gets no doctor. Go has none, as in the three Go SDKs read.
+
+**Token safety.** The script tests whether each variable is set and names it in the message; it never prints, traces or writes a value. A sentinel spec runs the real script under bash and asserts the token reaches neither output nor disk.
+
+**Stainlex's own (UNCONFIRMED).** The effect of `codeflow.release_environment` and `codeflow.publish_packages` on any file (§8: no public `stainless.yml`); the choice of the pull-request trigger shape over the push shape (both occur, which is current is UNCONFIRMED); no repository-name condition (the model holds no repository name) and no `next` head branch (Stainless's hosted release branch); the doctor's `environment` follows the publish job's, because a secret held only in a GitHub environment is invisible to a job outside it (no link from a key to the `an-py` line is observed, §8), and an environment with required reviewers makes the doctor's pull-request runs wait for an approval; token registries that name different environments are refused (`ReleaseDoctorEnvironmentConflictException`, exit 2) rather than written as a doctor per environment, a choice with no pinned evidence, since no pinned SDK publishes to two registries; `contents: read`; the message wording, which §5.5 does not record apart from the variable's name; and one doctor per target repository, listing only that target's secrets.
+
+### Update, 2026-11-16: Go publishes by tag (M6 task 581)
+
+Source: [Go modules reference](https://go.dev/ref/mod) ("Mapping versions to commits", `#vcs-version`; "GOPROXY protocol", `#goproxy-protocol`) and [proxy.golang.org](https://proxy.golang.org/), read 2026-11-16. The text above is left as written.
+
+**Written.** Nothing. `GoRegistryPublisher` writes no workflow, no script and no release doctor check: the release tag that F38 creates (task 576) is the publication, as the F39 table says. A Go target therefore has no publish files, and `ReleaseDoctorService` writes a doctor only where a publisher wrote files, so Go gets none, as in the three Go SDKs read.
+
+**Documented Go behaviour.** A version tag of a module at the repository root is named exactly like the version (`v1.2.0`). A module proxy answers `GET $base/$module/@v/list`, `.info`, `.mod` and `.zip`, and a site serving from a fixed file system, including a `file://` URL, can be one. proxy.golang.org may not show a new version at once: with a semantically versioned tag pushed, `go get module@version` makes it available "within one minute", and a version requested before its tag existed can take up to 30 minutes.
+
+**Proved.** A spec tags a scratch SDK repository, builds a `file://` `GOPROXY` from the tag with task 583's helper (`git archive` zip, `.info`, `.mod`, `list`) and has a consumer module `go get` and run it, with `GOSUMDB=off`, `GONOSUMDB=*`, `GOFLAGS=-mod=mod` and `GOTOOLCHAIN=local` pinned.
+
+**UNCONFIRMED.** That proxy.golang.org picks up a tag stainlex pushes as it does one a person pushes: no run against the public proxy is made (no network). A module in a repository subdirectory needs a directory-prefixed tag; the SDK module is the repository root, so that is not handled.
+
+### Update, 2026-11-16: `release_assets` stops raising `Config/NotYetHonoured` (M6-H)
+
+`targets.*.publish.github.release_assets`, with each entry's `name` and `path`, is honoured: the action's `release` mode (task 591) reads each file from the checkout and attaches it to the forge release under its `name`, a bare path under its file name (task 576, [F38](f38-versioning-and-release.md)). The registry keys of targets with no writer (`jsr`, `maven`, `rubygems`, `packagist`, `nuget`, `hashicorp_registry`, `homebrew`, `macos`, `pgxn`, the MCP `docker` image) and `publish.pypi.package_name` still raise it.
+
+### Update, 2026-11-28: status after M6b (M6 task 598)
+
+The front matter moves from `specified` to `in-progress`; what stays open is in `open_in_later_phase`. The text above is left as written.
+
+- **Acceptance 1 to 5 pass.** `test/e2e/m6-f39-publishing.e2e.spec.ts` (task 584, merged `9919be29`) runs `f39-acceptance-1` to `-5`: the OIDC workflow shape (1), the doctor naming `PYPI_TOKEN` on the PyPI reference configuration (2), `bin/publish-npm` against the fake registry for the `beta` and `latest` dist-tags (3), `publish_packages: false` giving a forge release and no publish job (4), and `check-no-hosted-stainless --sdk-output` on every fixture SDK (5).
+- **Built, by task.** The npm and PyPI publishers (579, `a55c869c` `bad9b4be`; 580, `128d5981`), Go by tag (581, `ccafae83`) and the release doctor (582). The registry fakes are task 583 (`test/support/fake-npm-registry.mts`, `fake-pypi-index.mts`, `go-proxy-from-tag.mts`): in-process, no new dependency ([stack decisions v4](../07-implementation/stack-decisions-v4.md) S14).
+- **Success criterion 7.** `test/e2e/m6-success-criterion-7.e2e.spec.ts` (task 597, merged `449298b4`) takes a spec change through `preview`, `merge`, the release PR, its merge and `bin/publish-npm` from the released tree to a version on the fake npm registry. The Python and Go cases are `it.skipIf` on the writer's `releaseState` and lift by themselves when task 520 promotes the writers.
+- **Python and Go.** The PyPI publisher and the Go tag are written and unit-tested, but a Python or Go SDK that `stainlex build` produces is not published end to end until task 520 (the 584 review's carry: F39 acceptance 2 and 5 are re-run against a real Python build then).
+
+### Update, 2026-12-05: Python is shipped (task 520-P)
+
+`PythonWriter.releaseState` is `shipped`, so `stainlex build` writes Python and acceptance 2 and 5 run against a real Python build: `f39-acceptance-2` reads `bin/check-release-environment` from the acme fixture built with `python: { package_name: acme, publish: { pypi: true } }` and finds the doctor naming `PYPI_TOKEN` when it is unset; `f39-acceptance-5` includes that SDK among the trees `check-no-hosted-stainless --sdk-output` checks. The earlier reference-configuration check (`use_uv: true`, TypeScript by OIDC) is replaced by this build, so its `listDoctorChecks` assertion is gone. Success criterion 7's Python case runs end to end against the fake PyPI index. Go stays `preview` until task 472, so its tag publishing and the success criterion 7 Go case are still unrun.
+
+### Update, 2026-12-06: success criterion 7 on adopted fixtures (M7 task 644)
+
+`test/e2e/m7-releases-flow.e2e.spec.ts` runs success criterion 7 against the fakes on one adopted fixture per registry. The text above is left as written.
+
+- **npm: hypeman-ts-22f83f9d** (the adopted TypeScript fixture, task 641's constructed layout; not M6's 597 dry-run fixture) and **PyPI: lumaai-python-6360134a** (adopted under D109; isaacus-python is phase 3, D107). Each leg runs `stainlex adopt --push`, then merges the adoption PR. The spec change is synthetic patch 01, one new endpoint. It goes through the action's `build` mode (`generated`, then `next`). Then the `release` mode opens the release PR on the push to `next`, the PR is merged, and the `release` mode runs on the merged PR, which tags it and creates the release. Everything runs on the scripted GitHub API. Last, the released tree's own `bin/publish-npm` and `bin/publish-pypi` run against the fake npm registry and the fake PyPI index. The fakes serve `@onkernel/hypeman` 0.2.3 and lumaai 1.18.3 (wheel and sdist). Each is a patch: the `build` mode commits the spec change as `chore: update generated SDK`, and the lone adoption commit is a patch (repo adoption §5).
+- **The PyPI leg's adaptations (labelled).** The script's bytes run unchanged, but a `uv` shim on `PATH` swaps the hard-coded check index `https://pypi.org/simple/` and adds `--publish-url`, both pointing at the fake. uv runs offline from the seeded wheelhouse. `UV_PYTHON=3.9` is set because the tree's `.python-version` pins 3.9.18, which the seeded cache does not hold.
+- **Go: hypeman-go-0.21.0, on the closest honest path (labelled).** The Go writer is still `preview` (task 472), so `adopt` writes no T1 and the `build` mode writes no Go tree, and so no release PR follows. The leg builds hypeman-go at the same spec change through the preview route of the Go parity proof. It tags the build `v0.21.1`, a constructed tag: the next patch after the pinned manifest's 0.21.0. M6's Go harness (`addGoModuleFromTag`, the proxy directory served over loopback HTTP by `startFakeGoProxy`) then serves the tag, and the real `go mod download` resolves `github.com/kernel/hypeman-go@v0.21.1` through it. **Open (owner: task 472, promote the Go writer):** the full Go path. It is the only blocker: hypeman-go's release files (manifest 0.21.0, config, CHANGELOG) are already pinned (M6 task 551). Once 472 lands, the leg moves to the adopted-fixture flow the npm and PyPI legs run.
+- **No request beyond localhost, as far as the sentinel sees.** An egress sentinel (`test/support/egress-sentinel.mts`) watches two things:
+  - the test process's own sockets (and so `http`, `https`, `tls` and `fetch`), through the `net.client.socket` diagnostics channel;
+  - every child that inherits the environment (npm, uv, go), whose `HTTP(S)_PROXY` points at a recording proxy that forwards nothing.
+
+  Two positive controls run first, and neither sends anything off the machine. A child fetch of `example.invalid` proves the proxy records a child's request. A socket naming `egress-control.invalid`, whose lookup is answered locally with `0.0.0.0`, proves the process watch records a non-loopback host and address. The test asserts that nothing else was recorded. **Not watched:** the children the process runner starts with an isolated environment, which get neither the proxy variables nor a watch. These are the repository's git commands (local paths and a local bare mirror) and the merge vet's checkers (tsc, pyright).
+- **Found (not fixed here).** The released lumaai tree's `src/lumaai/_version.py` keeps `0.1.0-alpha.1` while `pyproject.toml` is 1.18.3, because the release PR does not bump that `extra-files` entry. UNCONFIRMED cause, since this run did not capture the release diagnostics: the generated file carries no `x-release-please-version` marker (the `Release/ExtraFileNotUpdated` gap task 641 observed). The likely fix is the marker, added on the lumaai release-continuation branch (`3da98bb0`).
+
+### Update, 2026-12-06: Go is shipped (task 520-G)
+
+`GoWriter.releaseState` is `shipped`, so success criterion 7's Go case (`m6-success-criterion-7.e2e.spec.ts`) runs end to end: the spec change goes through `preview`, `merge`, the release PR (`release: 1.2.4`), its merge and the tag `v1.2.4`, and the released tree's module is served by M6's Go proxy fake. The case's release config now lists `internal/version.go` as an extra file, as hypeman-go's pinned `release-please-config.json` does (H@8dd4897), and the check reads the released tree's `PackageVersion` (1.2.4, bumped through its `x-release-please-version` marker) against the proxy's newest version less its `v`. Without that extra file the release PR leaves `PackageVersion` at `0.1.0-alpha.1` (observed). The task 644 Go leg on hypeman-go stays the labelled stand-in; why, and what a probe reached, is the [F46](f46-stainless-migration.md) note of this date.
+
+### Update, 2026-12-06: success criterion 7's Go leg is the full path (task go-regens)
+
+hypeman-go-0.21.0 is now an adoption fixture ([F46](f46-stainless-migration.md) note of this date), so task 644's Go leg in `m7-releases-flow.e2e.spec.ts` runs the same flow as the npm and PyPI legs: `adopt --push`, the adoption PR's merge, the spec change (synthetic patch 01) through the `build` mode, the release PR `release: 0.22.0`, its merge, and the `release` mode's tag `v0.22.0`. Go publishes by tag, so `publishToGoProxyFake` now takes the clone at that tag. It puts the tag into M6's Go proxy directory (`addGoModuleFromTag`, served over loopback by `startFakeGoProxy`), and the real `go mod download` resolves `github.com/kernel/hypeman-go@v0.22.0`. The released tree's `internal/version.go` carries `PackageVersion = "0.22.0"`, and its `health.go` names the new path. The preview build route, the constructed tag `v0.21.1` and the stand-in labels are removed. Result: 4/4, with no egress beyond localhost.
+
 <!-- source: 02-spec/f40-preview-builds-and-ci.md -->
 
 ## F40 — Preview builds, config branches and CI
@@ -8017,12 +11710,95 @@ packages with a CI action that runs the local pipeline ([P8](../01-principles/pr
 4. A PR from a fork gets a preview comment without the build job holding any write token.
 5. After merge, `generated` and `next` receive the commit message as edited in the comment.
 
+**Note (2026-11-15, M6 task 587, coordinator ruling).** A target whose preview artefact cannot be packed (the npm tarball, the Python wheel and sdist, or the Go module commit) raises `Action/ArtefactPackFailed` at Error severity. A preview that cannot offer its install command is a failed preview, so under the default `fail_on: error` the job fails. A workflow that accepts previews without artefacts relaxes it through `fail_on`. This is stainlex's own choice. The acceptance criteria are unchanged.
+
+**Note (2026-11-15, M6b task 594, fix round 1, coordinator ruling).** Under GitLab CI each action input is the upper-case variable `STAINLEX_<NAME>` (`oas_path` is `STAINLEX_OAS_PATH`), not the bare `<NAME>`. GitLab injects project, group and instance variables into every job, so a bare `BRANCH`, `ORG` or `LOG_LEVEL` could silently become an input. The prefix is stainlex's own choice, UNCONFIRMED against any GitLab convention. A bare name is never read. The F40 text's "upper-case variables" is read with this prefix.
+
+**Note (2026-11-16, M6 task 591).** The action has a fifth mode, `release`, run in the SDK repository from `apps/action/templates/release-workflow.yml`: it keeps the release PR current and tags and releases on its merge ([F38](f38-versioning-and-release.md), note of 2026-11-16). It reads `config_path` and `github_token`; any other input that is set raises `Action/InputNotUsed`.
+
+**Note (2026-11-15, M6 task 589).** "Safety" is two generated workflows (`apps/action/dist/workflows/`). The `pull_request` one has `contents: read`, names no secret, runs `preview` and uploads `preview-comment.json` as its own artefact even when the preview failed; on a fork's pull request `preview` raises `Action/ForkPreviewReadOnly`. The `workflow_run` one has `actions: read` and `pull-requests: write`, has no checkout and no `run:` step, downloads that artefact and runs a new `comment` sub-action. `comment` refuses, before any request, a document above 1 MiB (16 times the forge's 65,536-character comment limit), one that is not JSON, one outside the closed schema, or one whose `headRef` is not the run's head branch. It takes the pull request from the trusted `workflow_run` event, never from the document: the one open pull request from `<head owner>:<head branch>` whose head is still the run's commit, so a late, older run is refused rather than overwriting a newer comment. The sub-action name and the cap are stainlex's own choices. GitHub's permission, fork-token and `workflow_run` semantics are UNCONFIRMED (no pinned read); the event fields are typed from the pinned REST description at `e4d3628f`. The acceptance criteria are unchanged.
+
+**Note (2026-11-16, M6 task 589 fix rounds 1 to 3, coordinator rulings).** This Note supersedes the 2026-11-15 Note on five points.
+- A late run whose pull request has moved on (a newer push, or a close) is no longer refused. `comment` posts nothing, raises the `Action/PreviewCommentNotPosted` Note and exits 0. Two open pull requests from the same branch at the run's commit are still refused.
+- `make_comment` is honoured by `preview` and defaults to `true` (a stainlex choice, UNCONFIRMED: the upstream action documents no default). With `false`, `preview` writes no comment document and the workflow uploads none. The comment workflow first asks whether the run uploaded the comment artefact (`actions/list-workflow-run-artifacts`, filtered by name, pinned at `e4d3628f`); with none it skips the download and the comment and stays green, while a download that fails stays red.
+- A third generated workflow, `stainlex-push.yml`, owns every push to the base branch (`branch`'s default, `main`) and runs a new `push` sub-action.
+  - For each commit the push carried (`commits[]`, pinned `webhook-push`), `push` looks up the merged pull requests whose `merge_commit_sha` is that commit (`repos/list-pull-requests-associated-with-commit`, pinned at `e4d3628f`), merged into the pushed branch and holding the action's own preview comment.
+  - Exactly one, whose merge is the pushed tip, runs `merge`. None, including a direct push and a push that carries no commit (a reset back to an old merge), runs `build`.
+  - Several, or one below the tip, cannot be integrated one by one, because `merge` rebuilds at the checked-out tip. `push` raises the `Action/PushMergesRefused` Note naming them in commit order (UNCONFIRMED) and fails, running neither mode.
+  - The checkout has `fetch-depth: 2`, so the first parent that `merge` and `build` diff against for a computed commit message is present. The `concurrency` group is one per SDK repository and branch, with `cancel-in-progress: false` and `queue: max`, so that pushes are meant to wait their turn; without `queue: max` a newer push cancels a pending one (an unpinned GitHub changelog, 2026-05-07; UNCONFIRMED, as are the queue's ceiling and order).
+  - How soon GitHub associates a merge commit with its pull request after the push is UNCONFIRMED; a run that looks before then builds.
+  - Each event has exactly one owning workflow: preview runs on `opened`, `synchronize` and `reopened`, comment on `workflow_run`, and push on `push`. No workflow runs on a closed pull request, so a fork's merged pull request never depends on a read-only token.
+- A marked comment counts only when the action's own identity wrote it (`github-actions[bot]`, the generated workflows' `GITHUB_TOKEN`; UNCONFIRMED). `comment` never updates a person's comment that carries the marker, and `push` never takes one for a preview.
+- `output_dir` in the `comment` sub-action's metadata is described as the directory the document was downloaded into.
+
+GitHub's activity types, `push.branches`, `concurrency`, step outputs and `actions/github-script` semantics are UNCONFIRMED. The acceptance criteria are unchanged.
+
+**Note (2026-11-21, M6 task 589 fix round 4, coordinator rulings).** This Note supersedes the 2026-11-16 Note on the push decision and the comment author.
+- `push` counts every merged pull request into the pushed branch whose merge the push carried, previewed or not. It runs `merge` only when the tip's own previewed pull request is the only one. No previewed one runs `build`. Any other mix raises `Action/PushMergesRefused`, naming every pull request in commit order and marking those not previewed, and runs neither mode.
+- `push` always looks up `after` along with `commits[]`, so the tip is found even when the list leaves it out. A push that lists no commit still looks nothing up and builds, so a reset back to an old merge never runs it again. A push that lists 2048 or more commits (the pinned `webhook-push` cap) may be truncated, so it raises `Action/PushMergesRefused` naming the truncation, before any request.
+- Known limitation: a direct commit, from no pull request, pushed below a previewed tip merge cannot be found by pull-request lookup, so it is folded into that merge.
+- A new optional input, `preview_comment_author`, names the login whose marked comment counts; unset, it is `github-actions[bot]`. Like `spec_url` it is stainlex-only: the upload action has no such input. Only `comment` and `push` read it; every other mode raises `Action/InputNotUsed` when it is set. It is never inferred from the token. The generated comment and push workflows both pass it from one value, and the two must agree: a mismatch makes `push` build instead of merging. UNCONFIRMED (no pinned read): that `GITHUB_TOKEN` comments as `github-actions[bot]`, that no user can register a `[bot]` login, and that an installation token cannot read its own login from `GET /user`.
+- For task 590: the commit messages `merge` reads from the preview comment are, for a fork's pull request, text the fork supplied, and the comment job's validation is the only gate on them.
+
+**Note (2026-11-22, M6 task 590 fix round 2).** This Note amends the 2026-11-21 Note on who reads `preview_comment_author`.
+- `push` hands the tip's previewed pull request to `merge` as it found it; `merge` does not look it up again. The standalone `merge` sub-action still reads the pull request from a `pull_request` event with the `closed` action, though no generated workflow runs it.
+- `merge` also reads `preview_comment_author`, because `push` hands it on with `github_token`: `merge` reads the edited messages only from a marked comment that login wrote, and computes them otherwise.
+- The login is compared case-insensitively, because GitHub logins are case-insensitive (UNCONFIRMED, no pinned read).
+- The edited messages are data only: each reaches git as one argument of a process spawned without a shell. For a fork's pull request they still drive F38 versioning, by design.
+
+**Note (2026-11-22, M6 task 596).** The action on a runner and its published form.
+- A runner checks the action out with no `node_modules`, so the TypeScript lint and test steps' packages (`typescript`, `jest`, `ts-jest`, the `@types` packages, `ws`, `standardwebhooks`) and Prism are found through `STAINLEX_TOOLCHAIN_NODE_MODULES`, a `node_modules` directory searched before stainlex's own installation (`IToolchain.resolveModulesDirectory`). The variable's name is stainlex's own, to be confirmed.
+- The generated preview and push workflows, and both GitLab jobs, install those packages with npm at the lockfile's exact versions into the runner's temporary directory and name it, before the action runs. That a runner image has npm and reaches the npm registry is UNCONFIRMED.
+- A workflow that only swaps `uses:` gets no install step, so its lint step fails with the package named. It also posts no comment, because posting is the separate comment workflow's job (`github_token` raises `Action/InputNotUsed` in `preview`).
+- The published action is `apps/action/dist` committed as the root of a release ref, so `uses: <owner>/<repository>/<mode>@<ref>` finds `<mode>/action.yml`. `test/e2e/m6-f40-action.e2e.spec.ts` runs acceptance 1 to 5 from a depth-1 clone of such a ref. How stainlex itself cuts that ref is not yet decided.
+
+**Note (2026-11-22, M6 task 596 fix round 1, coordinator rulings).** This Note supersedes the earlier 596 Note on the `uses:`-only workflow and on how the action is released.
+- The action installs its own check toolchain. When `STAINLEX_TOOLCHAIN_NODE_MODULES` is unset, `build`, `push`, `preview` and `merge` install the packages that the bundle lists at the lockfile's exact versions (`dist/check-toolchain.json`), with the npm bundled with the running Node, into `<RUNNER_TEMP>/stainlex-toolchain`, then name that directory. A directory that already holds every package at its version is reused without npm. A failed install is the typed `CheckToolchainInstallFailedException` (exit 1). The generated workflows' install step stays as the fast path. That a runner reaches the npm registry, and `RUNNER_TEMP`, are UNCONFIRMED.
+- A workflow that only swaps `uses:` therefore gets a working preview. Acceptance 2 asks for a working preview and a Note per ignored input, not a comment from the preview job. So `preview` still posts nothing, and `github_token`, which it does not use, still raises `Action/InputNotUsed`. The comment comes from the comment workflow, for a fork and for a same-repository pull request alike.
+- The AST merge runs from the published action. `web-tree-sitter.wasm` is shipped beside `dist/main.mjs`, and the grammar files under `dist/tree/merge-grammars/`, which `@stainlex/repo` finds from its own place in the bundle.
+- The action is released by `.github/workflows/release-action.yml`, run by hand with a tag. It builds `dist/` and pushes it as the root tree of a commit on the `action-dist` branch, whose parent is the previous release, and tags that commit. Nothing of `dist/` is committed on a source branch. Running it is the maintainer's step. Its `contents: write` push, `workflow_dispatch` inputs and bot identity are UNCONFIRMED.
+
+**Note (2026-11-22, M6 task 596 fix round 2, coordinator rulings).** This Note supersedes the fix round 1 Note on how the action installs its toolchain and how it is released.
+- The bundle ships the toolchain as an npm project, `dist/check-toolchain/`: a `package.json` and a `package-lock.json` derived offline from `pnpm-lock.yaml`. It covers every package, the transitive ones too, at the version and integrity stainlex is tested with. The action installs it with `npm ci --ignore-scripts`, so no install script runs. The closure's only install script is `@scarf/scarf`'s `postinstall`, a usage report, and no package needs one.
+- The install is atomic. npm writes into a sibling `<dir>.partial-<pid>`, which is removed on any failure and renamed into place only after npm exits 0. A directory is reused only when it holds `node_modules` and a `package-lock.json` byte-equal to the bundle's.
+- The generated workflows' install step, the fast path, also passes `--ignore-scripts`, but pins only the top-level packages; the action's own install pins all of them. That `npm ci` accepts lockfile entries with no `resolved` field is UNCONFIRMED.
+- `release-action.yml` runs only from `main`, with a `v`-prefixed tag that `git check-ref-format` accepts.
+  - A `contents: read` build job, with no stored credentials, uploads `dist/` as an artefact.
+  - A `contents: write` job that installs and builds nothing then commits that artefact and pushes the branch and the tag with `git push --atomic`.
+  - A fetch failure fails the run; only an absent branch or tag is tolerated, checked with `git ls-remote --exit-code`.
+
+**Note (2026-11-28, M6 task 598): status after M6b.** The front matter moves from `specified` to `in-progress`; what stays open is in `open_in_later_phase`. The notes above are left as written.
+- **Acceptance 1 to 5 pass on TypeScript.** `test/e2e/m6-f40-action.e2e.spec.ts` (task 596, merged `688cb72d`) runs `f40-acceptance-1` to `-5` from a depth-1 clone of a released `apps/action/dist` against the scripted GitHub API, 7 of 7 tests. "Per v1 target" in acceptance 1 is checked for TypeScript only. The Python wheel and sdist packing has its own e2e (`m6-action-preview-python-pack`, task 587).
+- **The action's modes, as built.** Seven, not the five the plan names: `build`, `push`, `preview`, `comment`, `merge`, `sync` and `release` (`ActionMode`). `push` and `comment` are the two the fork-safety design added (589). The published `dist/` holds one sub-action directory per mode, `action.yml`, the generated workflows (`dist/workflows/`), the GitLab template (`dist/gitlab/`), the wasm grammars and `check-toolchain/`. Merged by task: 585 (`a30a6b98`), 587 (`483050fd`), 589 (`8cda6035`), 590 (`d9e6207e`), 591 (`ba9755e0`), 592 (`a524b899`), 594 (`c8514d3a` to `a1f7fe64`), 595 (`d7425959`), 596 (`688cb72d`).
+- **`Action/InputNotUsed`.** One Note per input that is set but unused by the mode that ran. Task 592 reused the code task 586 added and dropped its own `Action/InputNotUsedByMode`. [F4](f04-diagnostics.md) has the row; the M6 task list's table of new codes now points there.
+- **Conflict reviews on a forge.** `build` mode opens the conflict review on GitHub, or on GitLab under GitLab CI (586-F, `f7e586a7`). `merge` mode reads edited commit messages only from the preview comment the action's own login wrote.
+- **Open.** The `stainlex init` fallback (task 585, owner M7); config branches (569-W); Python and Go end to end (task 520). Task 596 left three items for the next action-template task: two toolchain install paths (the action's own `npm ci` and the generated workflows' fast path), the wording of a comment at `release-action.yml:21`, and a temporary-directory race shared by the install paths.
+
+**Note (2026-12-06, M7 task 644 review): the `build` mode commits an endpoint addition as `chore`.** Recorded only, not fixed here. On hypeman-ts and lumaai, success criterion 7's spec change (one new endpoint) through the action's `build` mode lands on `generated` and `next` as `chore: update generated SDK`, the fixed text of `i-build-request.ts`. The release PR then plans a patch (0.2.3, 1.18.3), not the `feat` minor the change calls for. This goes against [F38](f38-versioning-and-release.md)'s rule that commit messages are derived from the SDK-model diff (F38 lines 57 and 69, task 574's `CommitMessageService`) and its bump rules (lines 116 and 117). The cause is that only the `merge` mode wires a `commitMessageSource`: `build --integrate`, which the `push` flow runs when no pull request was previewed, does not. **Open (owner: M7 follow-up: F40 build-mode CommitMessageService wiring).**
+
+**Note (2026-12-06, M7 follow-up: F40 build-mode CommitMessageService wiring).** Task 644's review (finding 3) recorded that `build` committed every generated change as the fixed `chore: update generated SDK`, so a push with no previewed pull request (the `push` flow's `build` path) released a patch for an added endpoint ([F38](f38-versioning-and-release.md), note of 2026-12-06). `build` now computes each generated commit's message from the SDK-model diff between the checkout's first parent and the checkout, with the same `ComputedCommitMessageService` `merge` uses for a target with no edited block.
+- `build` reads `multiple_commit_messages`, as `merge` does; it no longer raises `Action/InputNotUsed` for it.
+- The checkout must hold the first parent. The generated push workflow's `fetch-depth: 2` and the GitLab template's `GIT_DEPTH: "0"` already do; a hand-written `build` workflow on a depth-1 checkout fails with `buildBaseMissing` (exit 2) naming `fetch-depth: 2`. A full checkout of the repository's first commit commits with the fixed text and the `Action/CommitMessageNotComputed` Note.
+- **Fix round 1 (coordinator rulings): a diff that does not build.** When the parent side does not build, as on a push that fixes a broken config, `build` keeps the fixed text and raises `Action/CommitMessageNotComputed` as a Warning, located at the parent build's first failure (a position in `HEAD^1`) and for its target, whose fix says the message could not be derived, that the release type may be understated, and that `codeflow.detect_breaking_changes` ([F41](f41-breaking-change-detection.md)) is the guard. When the checkout side does not build, the build fails anyway, and the Note stays. The Warning sits in the mode's diagnostics, so under `fail_on: warning` the generated commit has already landed when the job exits 1.
+- **Build and merge differ on purpose (owner: coordinator ruling, M7 follow-up fix round 1).** `merge` still fails on a diff that does not build. `build` is unattended: failing it would block every push until the spec changes, and an understated release is caught by F41's break detection and the release PR's title (F38 acceptance 2). `merge` runs after a person reviewed the preview and its proposed message, so a message it cannot compute is better surfaced to that person as a failure. Stainlex choices, UNCONFIRMED.
+- Acceptance 5 is unchanged: the messages people edit in the preview comment reach `generated` and `next` through `merge`. `build` has no comment to read.
+
+**Note (2026-12-06, M7 closing task C-branch-merge, F40 open items 2 and 3 closed): config branches in the action.** This supersedes "config branches (569-W)" in the "Open" bullet of the as-built note, which is left as written. Details in the [F37](f37-custom-code-preservation.md) note of the same date.
+- `build` reads `branch` (upstream `build/action.yml`, default `main`; pinned read of 2026-12-08 in [platform workflow](../03-stainless-reference/platform-workflow.md)). A value other than `main` builds that config branch onto `codegen/<B>` → `integrated/<B>` → `<B>` with `build --integrate --config-branch`, and pushes nothing. Stainlex's reading, UNCONFIRMED.
+- `merge` reads `merge_branch` (upstream `merge/action.yml`, the merged Stainless branch, matching the preview's `branch`; same pinned read). Once the merged build is integrated, the config branch's own custom code is copied onto each integrated branch with `ConfigBranchService.mergeIntoParent`, vetted with the target's type check before the branch moves, and pushed with it. A copy that conflicts or fails the check stops with `configBranchConflict` and opens no review (ON-61). Unset, nothing is merged and `Action/ConfigBranchNotMerged` (Note) says so (P1); the upstream default `preview/<head ref>` is not taken, because stainlex's preview builds no config branch (UNCONFIRMED). Under `--push` the integrated branch is pushed twice, after the integration and after the copy, both fast-forward only. Under GitLab CI the template still declares no `merge_branch`, since `merge` is GitHub-only.
+- Tested: `build-mode.service.spec.ts` (`branch` other than `main` → `configBranch`, no push, no `Action/InputNotUsed`; `main` → unchanged), `merge-mode.service.spec.ts` (`merge_branch` → `mergedConfigBranch`; unset → none), and the F37 specs named in its note.
+- Still open: a config-branch build in CI pushes nothing, so `merge` on another runner needs `<B>` and `integrated/<B>` pushed by hand (open item, owner phase 3, user decision 2026-12-08); acceptance 1 to 5 on Python and Go.
+
 ---
 
 **Depends on:** [F4](f04-diagnostics.md), [F37](f37-custom-code-preservation.md),
 [F38](f38-versioning-and-release.md), [F41](f41-breaking-change-detection.md),
 [F42](f42-stainlex-cli.md)
 **Applies:** [P6, P8, P10](../01-principles/principles.md) · **Catalogue:** [all features](index.md)
+
+**Note (2026-12-06, M7 close, `p2-c-init-fallback`): the `guess_config` fallback to `init` is wired in `build` mode.** The first entry of `open_in_later_phase` is removed: it waited for `init` to leave its later-phase stubs, and [F9](f09-config-bootstrap.md) is `built`. With `guess_config` set, `build` mode now runs `stainlex init` in the checkout when no config exists (neither `config_path` nor discovery finds one), then builds the drafted `stainlex.yml`. It raises `Action/GuessConfigWithoutAssist` naming the drafted file and saying `init` drafts the TypeScript target only (`initTargets`), and the file exists in that run's checkout only, so the Note asks for it to be committed. Where a config exists, `init` does not run, because it never replaces a config (F9 acceptance 4) and would write `stainlex.init.yml` beside it; the Note says the existing config is used. A run whose `init` wrote nothing (an invalid spec) returns `init`'s diagnostics and builds nothing. The other modes keep the existing-config Note. This matches the [F04](f04-diagnostics.md) row. Stainlex's choices, UNCONFIRMED against Stainless: running the fallback in `build` mode only, and treating `config_path` as an existing config. Upstream's `guess_config` is described as updating an existing config and as excluded with `config_path`; see [platform workflow](../03-stainless-reference/platform-workflow.md). The test is in `apps/action/src/services/build-mode.service.spec.ts` (`BuildModeService guess_config`).
+
+**Note (2026-12-08, M7 close, [D117 and D123](../06-decisions/decision-log-phase-2-close.md)).** By the user's decision of 2026-12-06 (triage B-4), success criterion 7, the lumaai release and the Python preview pack are accepted as the Python and Go evidence, and the per-acceptance Python and Go matrix is owned by phase 3. By the user's decision of 2026-12-08, a config-branch build keeps pushing nothing, and the merge on a fresh runner is owned by phase 3. The page stays `in-progress`.
 
 <!-- source: 02-spec/f41-breaking-change-detection.md -->
 
@@ -8102,6 +11878,124 @@ change ([P2](../01-principles/principles.md)).
 4. Detection runs offline with `stainlex diff --breaking` and gives the same result as in CI.
 5. An acknowledged break no longer fails the check and appears in the release notes with its reason.
 
+### Dated notes
+
+**2026-11-11, the surface diff leans toward breaking (controller ruling ON-29).** The neutral surface
+model records no input or output direction: it cannot tell a request type from a response type. The
+TypeScript compatibility rules (task 536) therefore err toward `breaking`, because a missed break costs
+users and a false positive costs one acknowledgement. The three leans are:
+
+- **A new required property is `breaking`.** A request type breaks callers when it gains one; a response
+  type may gain one harmlessly.
+- **A widened type is `breaking`.** A request type may gain a union member harmlessly; a response type
+  may not.
+- **A required property made optional is `breaking`.** A reader may now see `undefined`.
+
+Each lean is stainlex-own and UNCONFIRMED against Stainless, whose own check compiles the old
+public-API tests and sees only what those tests use. A new optional property, a new method and a new
+optional parameter stay additive; a renamed parameter stays neutral.
+
+**Note, 2026-11-11 (M6 task 537, ruling ON-31).** The Python surface reader writes type text with `ast.unparse`, whose
+output can differ between Python minors. Its golden hashes (`test/fixtures/surface/python/*.surface.sha256`) are
+therefore generated and checked with one interpreter: the uv-managed CPython 3.13.5, resolved by
+`uv python find 3.13.5 --offline` and installable in CI by setup-uv on every OS. The golden test fails, naming that
+command, when it is absent. One run reads a base and a head with a single interpreter, so a diff never mixes versions.
+The 3.9 and 3.14 pair is the M5a runtime matrix for generated SDKs, not the reader's interpreter.
+
+**Note, 2026-11-11 (M6 task 539).** The Go surface reader writes type text with `go/printer`, whose output can differ
+between Go releases. Its golden hashes (`test/fixtures/surface/go/*.surface.sha256`) are therefore generated and
+checked with Go 1.27.3 (`goGoldenToolchainVersion`, next to the reader). The golden test fails, naming the installed
+and the pinned version, when `go` on the path differs. The reader is a standard-library-only program run with
+`go run` and `GOPROXY=off`, so it downloads no module; one run reads a base and a head with a single toolchain. It
+reads syntax only (`go/ast`), so an interface is sealed when it has an unexported method of its own or of an embedded
+interface of its package, which is what the "sealed interface" additive rule needs.
+
+**Note, 2026-11-11 (M6 task 539, fix round 1).** Field optionality follows the two Stainless Go generations
+(f23-go): a `param.Opt[T]` field is optional; a v1 `param.Field[T]` field is optional unless its `json` tag says
+`required`; any other field is optional when its `json`, `query`, `header` or `path` tag says `omitempty` or
+`omitzero`. The files read are those `go build` selects for linux/amd64 with cgo off, on every host: other GOOS/GOARCH
+file-name suffixes and unsatisfied `//go:build` lines (`ignore` included) are left out, a custom tag counts as unset,
+so an API declared only on another platform is not in the surface. Two declarations of one name that remain raise
+`Breaking/SurfaceUnreadable` naming the second file.
+
+**Note, 2026-11-11 (M6 task 540, ruling ON-34).** The Go compatibility rules apply ON-29 only where a struct's shape
+shows it is input: a new required field is `breaking` on a params struct (one whose fields in the head include a
+`param.Field[`, a `param.Opt[` or a field the reader marked optional through `omitzero`/`omitempty`) and `additive` on
+any other struct, since a response struct carries plain `json` tags and would otherwise flag every release. This
+supersedes the task brief's "a new struct field is additive" for required fields on params structs. Residual cost: a
+params struct with no wrapper or optional field at all is judged as a response struct. Stainlex-own and UNCONFIRMED
+against Stainless. A new optional field stays additive on every struct.
+**Note, 2026-11-11 (M6 task 545).** `codeflow.detect_breaking_changes: true` writes `.github/workflows/detect-breaking-changes.yml`
+and `scripts/detect-breaking-changes` into each TypeScript, Python and Go SDK, from the shape observed in three Stainless
+SDKs ([breaking-change-observed-v1](../03-stainless-reference/breaking-change-observed-v1.md) sections 2, 3 and 8): one
+job on pull requests into `main` or `next`, fetch depth of the commit count plus one, the base SHA as the argument, the
+base's own copy of the script, and a script that restores the base's public-API tests and compiles them without running
+them. The actions carry the tags observed (`checkout@v6`, `setup-node@v3` with Node 20, `setup-uv@v5` with uv 0.10.2,
+`setup-go@v5` with `go-version-file`); those files carry no SHA, so none is pinned. Stainlex-own, UNCONFIRMED: the fork
+guard, the argument guard, the pyright-only Python check, `go vet` in the Go check, the package manager's own setup for
+TypeScript, and no Python public-symbol script (`stainlex diff`, task 544, takes that job). A target with no compile check
+yet (Java, Kotlin, Ruby, PHP, C#) writes neither file.
+
+**Note, 2026-11-11 (M6 task 545, fix round 1).** This corrects and extends the task 545 note above.
+- A target with no compile check yet (Java, Kotlin, Ruby, PHP, C#), with the key on, writes neither file and raises
+  `Config/NotYetHonoured` (Warning, naming the key and the target) once per such target. The silent skip the note above
+  describes was wrong: P1 forbids ignoring a key.
+- Recorded divergence: Stainless's Python workflow also runs a `griffe` public-symbol script before the test check
+  ([breaking-change-observed-v1](../03-stainless-reference/breaking-change-observed-v1.md) section 4). Stainlex omits
+  it and compares surfaces through `stainlex diff`; task 544 wires `stainlex diff --breaking` into the generated
+  workflow.
+- UNCONFIRMED, stainlex-own: the TypeScript script restores the whole `tests` directory, where Stainless's lists
+  eleven test files by hand. The `actions/checkout@v6` tag is UNCONFIRMED for TypeScript, as the evidence marks it;
+  every action is pinned by a mutable tag, and SHA pinning is a later stainlex choice.
+
+**Note, 2026-11-12 (M6 task 547, controller ruling I3).** The Python and Go F41 end-to-end cases run the baseline compile check
+on real SDKs, which needs pyright (Python) and the dependency module cache of the Go SDK. `STAINLEX_E2E_TOOLCHAINS=1` makes a
+missing one fail the suite, naming the fix (a pyright install for the golden CPython, or `go mod download` / the M5b Go seed).
+Without it the two cases skip, and the skip title names the blocker and its owner (pyright pending the user's toolchain install,
+M5a; the Go module cache, the M5b seed). Stainlex-own test policy, not a Stainless behaviour.
+
+**Note, 2026-11-12 (M6a close, task 548): status and open items.** M6a built the surface diff, the baseline compile check,
+acknowledgement and `stainlex diff --breaking` ([F42](f42-stainlex-cli.md)) for TypeScript, Python and Go, with the
+generated workflow and the acceptance specs of tasks 546 and 547. Acceptance 1, 2, 4 and 5 hold on those three
+targets (acceptance 5 up to the release-note input: an acknowledged break is listed with its reason in `diff --breaking`
+and feeds the `BREAKING CHANGE` footer). The page is `in-progress`, not `built`, because acceptance 3 (the release PR bump,
+M6b through [F38](f38-versioning-and-release.md)), the preview PR comment and Studio view of "where results go" (F40, F43)
+and the compile check for the five targets with no writer are open; they are the `open_in_later_phase` entries above.
+Per ON-38, `stainlex diff --breaking` runs in the config repo's CI through the F40 action, while the generated SDK-repo
+workflow keeps only the baseline compile check.
+
+**Note, 2026-11-12 (M6a close, task 548): the surface is read from emitted code.** This supersedes the "SDK model public
+surface" wording in the *Beyond Stainless* bullet above. The `@stainlex/surface` package reads each target's public
+surface from the code stainlex emits, not from the SDK model: TypeScript through the compiler API, Python through a
+stdlib `ast` script on the pinned CPython 3.13.5 (ON-31), Go through a `go/ast` program on Go 1.27.3. What users compile
+against is the emitted code, so the diff sees renames and signature changes the model cannot. The SDK model is still
+diffed separately (task 542) to name the config-level cause. Alias handling and the per-language compatibility rules are
+in the ON-29 and ON-34 notes above.
+
+
+**Note, 2026-11-21 (M6b task 578): acceptance 3 and 5 in the SDK repository.** F41's findings stay in the
+config repository's build, so the release PR recomputes them offline: `ReleaseBreakDetectionService`
+(`@stainlex/release`) writes the SDK repository's tree at the last released tag and at `next` out of git,
+reads both surfaces with the target's reader, keeps the `breaking` changes, and gives each the reason of
+the `diagnostics.ignored` entry at `<target>:<symbol>` that acknowledges it (or none). The release PR lists
+them and, from `1.0.0`, bumps major for them ([F38](f38-versioning-and-release.md) note of 2026-11-21).
+`test/e2e/m6-f38-release.e2e.spec.ts` proves acceptance 3 (a break at `1.3.0` gives `release: 2.0.0`
+listing it, on the scripted GitHub API) and 5 (an acknowledged break passes `diff --breaking`, and its
+reason reaches the `BREAKING CHANGE` footer, the PR body and `CHANGELOG.md`) on TypeScript. Stainlex-own,
+UNCONFIRMED: only the surface diff runs in release mode, not the baseline compile check, which needs the
+target's toolchain. Acceptance 3 stays open in the front matter, dated 2026-11-21: the e2e drives the services directly, and
+the release-mode wiring lands in task 591, which must also raise a Warning naming a target with no surface
+reader and saying detection did not run, never passing no breaks as if it had.
+
+**Note, 2026-11-22 (M6 task 591 fix round 4).** The action's release mode detects the release PR's breaks with task 578's `ReleaseBreakDetectionService`, through the target's surface reader (TypeScript, Python or Go; `node` reads as `typescript`), from the manifest version's tag against `next` ([F38](f38-versioning-and-release.md), note of 2026-11-16). When detection cannot run, it raises `Breaking/DetectionNotRun` (Warning) naming the target, never a silent empty list: the target has no surface reader, or the repository has no tag for the manifest's version.
+
+**Note, 2026-11-16 (M6-H): the baseline's release branch.** With no `breaking-change-baseline` tag, `diff --sdk-repo` baselines a
+target against its release branch as [F38](f38-versioning-and-release.md) orders it: `targets.<target>.publish.release.branch`
+from the head side's config, then `production_repo`'s `#branch`, then `main` (`resolveReleaseBranch`). It was `main` for every
+target before.
+
+**Note, 2026-11-28 (M6 task 598): two open entries close.** Task 591 (merged `ba9755e0`, fix round 3 wiring the real `ReleaseBreakFinderService`) makes the action's `release` mode detect the release PR's breaks, so acceptance 3 holds in the product path as well as in the e2e. Task 587 (merged `483050fd`) puts F41's result in the preview comment, byte-equal to `stainlex diff --breaking` (`f41-acceptance-4`), so the PR-comment half of "where results go" is built too. The front matter drops the 591 entry and narrows the other to the Studio view. The compile check for Java, Kotlin, Ruby, PHP and C# stays open. Python and Go breaks are read by their surface readers (539, 547) in release mode, but only a TypeScript SDK reaches a release until task 520.
+
 ---
 
 **Depends on:** [F20](f20-target-contract.md), [F35](f35-tests-and-mock-server.md)
@@ -8127,16 +12021,17 @@ stainlex generates for an API ([F30](f30-cli-target.md)).
 | Command | What it does | Feature |
 |---|---|---|
 | `stainlex init` | Bootstrap a config from a spec and write a workspace file | [F9](f09-config-bootstrap.md) |
-| `stainlex lint [--watch]` | Ingest, transform and normalise; print diagnostics only | [F4](f04-diagnostics.md) |
+| `stainlex lint [--watch] [--fix]` | Ingest, transform and normalise; print diagnostics only | [F4](f04-diagnostics.md) |
 | `stainlex build [--target <t>...]` | Full pipeline: emit, format, lint, test; write each target to its output path | [F20](f20-target-contract.md)–[F35](f35-tests-and-mock-server.md) |
-| `stainlex build --integrate` | Also commit to `generated` and run the merge chain onto the integrated branch | [F37](f37-custom-code-preservation.md) |
+| `stainlex build --integrate [--target <t>...] [--push] [--resume]` | Also commit to `generated` and run the merge chain onto the integrated branch; `--target` integrates only the named targets (D110); `--push` pushes `generated` fast-forward only; `--resume` continues after the conflict review merges | [F37](f37-custom-code-preservation.md) |
+| `stainlex build --integrate --config-branch <B>` | Commit to `codegen/<B>` and run the merge chain onto `integrated/<B>` instead, leaving `generated` and the integrated branch alone; takes neither `--push` nor `--resume` (569-W; stainlex-own, UNCONFIRMED) | [F37](f37-custom-code-preservation.md), [F40](f40-preview-builds-and-ci.md) |
 | `stainlex preview [--base <rev>] [--watch]` | Build the base revision and the working tree, then show the diagnostics delta, SDK diff and breaking changes; rebuild on change with `--watch` | [F40](f40-preview-builds-and-ci.md) |
-| `stainlex diff <base> [<head>] [--breaking]` | SDK and public-surface diff between two revisions | [F41](f41-breaking-change-detection.md) |
+| `stainlex diff <base> [<head>] [--breaking] [--sdk-repo <dir>]` | SDK and public-surface diff between two revisions; `--sdk-repo` names the repository whose baseline tests the compile check uses | [F41](f41-breaking-change-detection.md) |
 | `stainlex conformance --target <t>` | Run the conformance suite | [F20](f20-target-contract.md) |
 | `stainlex schema` | Print the bundled config JSON schema | [F2](f02-config-file.md) |
 | `stainlex spec --transformed` | Print the spec after `openapi.transforms` | [F5](f05-openapi-transforms.md) |
 | `stainlex release status` | Next version, changelog preview and maturity-ladder position | [F38](f38-versioning-and-release.md) |
-| `stainlex migrate [--check-export] [--write]` | Read a `stainless.yml` and spec; write the migration report; check exported copies are complete | [F46](f46-stainless-migration.md) |
+| `stainlex migrate [--check-export [--repo <path>]…] [--write]` | Read a `stainless.yml` and spec; write the migration report; check exported copies are complete | [F46](f46-stainless-migration.md) |
 | `stainlex adopt <repo>` | Take over a Stainless-generated repo | [F46](f46-stainless-migration.md) |
 | `stainlex workspace init` / `status` | Create or show the workspace file | [F2](f02-config-file.md) |
 | `stainlex studio [--port <n>]` | Start the self-hosted Studio | [F43](f43-studio.md) |
@@ -8198,20 +12093,23 @@ References: [platform workflow](../03-stainless-reference/platform-workflow.md).
 **Acceptance**
 1. In a directory containing only `openapi.yml` and an unchanged `stainless.yml`, `stainlex build` with
    networking disabled produces every target that has shipped. In phase 1 that is TypeScript only.
+   *Amended 2026-11-10 (task 503): there is no default output path (D36), so the directory also names an
+   `output_path` for each target, in a workspace file; a target without one is refused with
+   `missingOutputPath` and exit `2`. See the note at the end of this page.*
 2. A workspace file with `project: acme` and per-target `output_path`s builds into those paths and
    prints one Note about `project`.
 3. `stainlex lint --fail-on warning` exits `1` when a Warning is present and `0` with `--fail-on error`.
 4. `stainlex build` run twice produces byte-identical output trees.
 5. `stainlex lint --format json` output validates against the published result schema.
 
-**Status** (M0 2026-10-29, M1a 2026-11-01, `in-progress`). Rulings G*n* are in
+**Status** (M0 2026-10-29, M1a 2026-11-01, then `in-progress`; `built` since M5c task 502, 2026-11-11, see the last note on this page; the bullets below read as of M1a to M3). Rulings G*n* are in
 `.superpowers/sdd/m0-generation-plan-v1/progress.md`, R*n* in
 `.superpowers/sdd/m0-foundations-plan-v1/progress.md`.
-- **Built:** `build` and `lint`; in M1a also `schema [--result]`, `spec --transformed`,
+- **Built:** `build` and `lint`; in M5c also `lint --fix` and `--watch --format jsonl`; in M1a also `schema [--result]`, `spec --transformed`,
   `workspace init|status` and `lint --watch` (below). Every other command in the table prints "lands in phase N" and exits `2`. Flags: `--spec`
   (repeatable), `--allow-remote-refs`, `--config`, `--format pretty|json`, `--fail-on`, `--verbose`,
   `--debug`, `--version`. `--verbose` turns each discovery step and the resolved editions into Notes.
-  `jsonl` and `yaml` are refused as invalid usage.
+  `yaml` is refused as invalid usage, and `jsonl` outside `lint --watch`.
 - **`workspace init [--spec <p>] [--config <p>] [--output-path <target>=<dir>]…`** writes
   `.stainless/workspace.json` in the current directory, every path relative to that file and
   POSIX-separated (G31), keys in S14's order, two-space JSON with a final LF. The spec and config
@@ -8245,8 +12143,13 @@ References: [platform workflow](../03-stainless-reference/platform-workflow.md).
   the files watched before. Each run is a whole `lint`, with no stage cache and remote refs fetched
   again. Every run is printed; a failing run, a thrown fault or a watch that fails is printed and
   watching goes on, except that a first watch that cannot be opened at all ends the command (exit
-  `3`). SIGINT ends it with exit `130`. `--watch --format json` is invalid usage until `jsonl`
-  lands.
+  `3`). SIGINT ends it with exit `130`. `--watch --format jsonl` (M5c task 501, 2026-11-10) prints each
+  run as one compact result object (result schema v2, the `--format json` document) on one line of
+  stdout, one write per line; a fault still goes to stderr, so stdout stays parseable line by line.
+  `--watch --format json` stays invalid usage and its message names `jsonl`; `jsonl` on any command
+  but `lint --watch` is invalid usage too. Stainless's own `lint --watch` output format is
+  UNCONFIRMED in `wiki/03-stainless-reference/` (it records only that `--watch` exists), so this
+  stream is stainlex's own design.
 - **`build --skip-tests`** (2026-11-05, M1b; a status note, since the command table above is the
   spec's original text, which does not list the flag). Skips each target's test step after
   generation: Jest and the mock server are not started. The lint step, the `tsc` type-check, still
@@ -8259,7 +12162,7 @@ References: [platform workflow](../03-stainless-reference/platform-workflow.md).
 - **Acceptance 1** cannot pass in phase 1: it needs a default output path, and none is invented.
   Without a workspace file naming `output_path`, `build` stops with `missingOutputPath` (exit `2`)
   and an actionable message (G35, [D36](../06-decisions/decision-log-phase-1.md)). So F42 stays
-  `in-progress`, with the commands still to land in later phases.
+  `in-progress` then, with the commands still to land in later phases; `built` since task 502.
 - **Acceptances 2–5 pass** as tests named `f42-acceptance-N`. 2 and 4 are in the M1a end-to-end test
   (`test/e2e/m1a-pipeline.e2e.spec.ts`): a workspace file with `project: acme` gives one
   `Migration/HostedServiceKey` Note and writes to its `output_path`, and two builds of the same
@@ -8278,7 +12181,7 @@ References: [platform workflow](../03-stainless-reference/platform-workflow.md).
 | `schemaVersion` | `1`, the result schema's version |
 | `isFailing` | `true` exactly when the run's own exit code is `1`: a diagnostic at or above `--fail-on`, a Fatal, or a failed step. A deliberate failure that exits `2` (for example `missingOutputPath`) is `false`, with the failure in `error`. A signal that interrupts the run after the result is printed exits `130` or `143` and does not change the printed value |
 | `diagnostics` | [F4](f04-diagnostics.md)'s diagnostic objects: `code`, `severity`, `message`, `location`, `target`, `fix`. `location` is `{ spec, config }`, each `null` or `{ file, line, column }` plus `jsonPointer` (spec) or `keyPath` (config) |
-| `writtenTargets` | one `{ target, outputPath, fileCount }` per target written |
+| `writtenTargets` | one `{ target, outputPath, fileCount, committedBranch }` per target written; `committedBranch` is the branch `build --integrate` committed it onto (`generated`, or `codegen/<B>` under `--config-branch`), else `null` (schema v5) |
 | `failedTargets` | the names of targets not written: each has a shape it cannot write yet (`Unsupported/NotYetWritten`, [F4](f04-diagnostics.md)) or a failed lint or test step |
 | `error` | `{ code, message, exitCode }` for the deliberate failure that ended the run, or `null` |
 
@@ -8359,6 +12262,13 @@ conformance) prints `schemaVersion: 2`. And `patch` is printed only when the dia
 diagnostic without a patch prints the same six keys as before. No consumer of v1 existed before the
 first release.
 
+**Note, 2026-11-11 (M6 task 543): result schema v3.** Each diagnostic's `location` gains a required
+`surface` key (`{ target, symbol }`, or `null` when the diagnostic is not about the public surface),
+so a break can be acknowledged by its surface symbol ([F41](f41-breaking-change-detection.md)
+acceptance 5). Following the rule of the v2 note (a closed schema cannot accept a new key, and keys
+are `null`, never optional), `cliResultSchemaVersion` is now `3` and every result prints
+`schemaVersion: 3`.
+
 ---
 
 **Depends on:** [F1](f01-openapi-ingestion.md), [F2](f02-config-file.md), [F3](f03-editions.md),
@@ -8366,6 +12276,99 @@ first release.
 **Applies:** [P1, P3, P6, P8](../01-principles/principles.md) · **Catalogue:** [all features](index.md)
 
 **2026-11-10 (M3 task 240, D86): status stays `in-progress`.** Acceptance 2 to 5 pass (`f42-acceptance-2` to `-5`, `cli-program.acceptance.spec.ts` and the M1a end-to-end test; result schema v2 per OM-5). Acceptance 1 is re-owned to phase 2 (D86) and listed in the front-matter `open_in_later_phase` with `lint --watch --format jsonl` (OD-76); the commands that land in later phases do not hold F42 (ruling M74).
+
+**Note, 2026-11-10 (M5 task 503, ON-15, M5 design decision 9): F42 acceptance 1 keeps D36.** No default
+output path is invented: a target without `output_path` is refused with `missingOutputPath` and exit `2`
+([D36](../06-decisions/decision-log-phase-1.md), [open questions](../06-decisions/open-questions.md)).
+Acceptance 1 is amended as above and is no longer open, so it leaves `open_in_later_phase`. `lint --fix` (Task 502, M5c) remains open, so F42
+stays `in-progress` until it lands. It landed in Task 502, below.
+
+**Note, 2026-11-11 (M5c task 502): `lint --fix`, and F42 is `built`.** `stainlex lint --fix` lints, applies
+every machine-applicable patch ([F4](f04-diagnostics.md) acceptance 6) to the config file each
+diagnostic was raised on, and lints again; it prints and exits by the re-lint, so a fixed finding is
+not reported and what remains is. It reuses F4's patches and the config package's patch service; it is
+stainlex-only, since Stainless's `stl lint` has no fix flag (UNCONFIRMED in `wiki/03-stainless-reference/`).
+- **Config only, enforced.** It never edits a spec file (F4, OM-4). A patch exists only on a diagnostic
+  with a config location, and `--fix` also refuses to write any file that is not the run's discovered
+  config: `LintFixTargetNotConfigException` (an internal fault, exit `3`), with nothing written. A file
+  is written only when its text changed, so `--fix` on a clean config writes nothing, and running it
+  twice changes nothing more than once (every operation is idempotent). A diagnostic with no patch is
+  untouched, in the file and in the report.
+- **Atomic write, line endings, formatting.** The write goes to a temporary file in the config's
+  directory, with the config's mode, and is renamed over it, so a kill never leaves a truncated
+  config; on failure the temporary file is removed. A config that read or write cannot reach is
+  `LintFixConfigIoException` (code `lintFixConfigIo`, exit `1`). LF and CRLF are both kept: a file with
+  any CRLF is written back all CRLF. Limitations: the YAML printer still normalises some formatting
+  where it edits (a multi-line flow mapping is joined onto one line, a flow sequence gains inner
+  spaces, some blank lines between sections go; see F4 "Applying"), and a byte order mark is not
+  specially handled (UNCONFIRMED: untested).
+- **With `--watch`.** Every run is a fixing run: lint, fix, re-lint, and the re-lint is the run's
+  one outcome. The write is a change to a watched file, so the watch runs once more; that run has
+  nothing to fix, writes nothing, and the watch settles. The watch is bounded: if the config changes on
+  `lintFixMaxConsecutiveFixes` (3) runs in a row, the next run writes nothing and reports
+  `LintFixNotConvergingException` as a fault (an internal fault: every shipped patch is idempotent),
+  and the next change fixes again.
+- **With `--format jsonl`.** Unchanged: each run is one result line (result schema v2) holding the
+  re-lint. No field says what was fixed; the config file is the record.
+- **With `--format json` and `--fail-on`.** As for `lint`: `--format json` prints the re-lint's
+  document, and the exit code follows `--fail-on` over the re-lint. `--watch --format json` stays
+  invalid usage.
+- Tests: `lint-fix.service.spec.ts` (a fixable diagnostic is fixed and not re-reported, an unfixable
+  one and the spec file are untouched, several patches keep comments, a second run changes nothing),
+  `lint-watch.service.spec.ts` (`--watch --fix`) and `cli-program.workspace.spec.ts` (the flags).
+
+Every acceptance criterion passes (acceptance 1 as amended by Task 503) and no `open_in_later_phase`
+entry is left, so F42 is `built`; the commands that land in later phases do not hold it (ruling M74).
+
+**Note, 2026-11-11 (M6 task 557): `build --integrate [--push] [--resume]`.** The flags are on the existing `build` command ([F37](f37-custom-code-preservation.md) has the behaviour). Result schema v3 is unchanged: `--integrate` adds no key. `--push` and `--resume` without `--integrate`, and `--resume` at all until the conflict pull request lands, are usage errors (exit `2`), as is an output path that is not a clone of its `production_repo` (`integrateRepoInvalid`). These rules are stainlex's own, UNCONFIRMED.
+
+**Note, 2026-11-12 (M6 task 557, fix round): `--integrate` needs `production_repo` on every enabled target.** Every enabled target that has a writer must set `targets.<target>.production_repo` (`org/repo[#branch]`) and have an `output_path` that is a clone of it; one that does not stops the whole run before anything is built, with `integrateRepoInvalid` (exit `2`). Stainlex's own rule, UNCONFIRMED. A written target is printed as committed to the clone's `generated` branch, with the working tree untouched.
+
+**Note, 2026-11-12 (M6 task 544, close task 548): the `diff` row is built.** `stainlex diff <base> [<head>]` builds the base and head revisions into scratch directories (never an output path; `head` defaults to the working tree), reads both surfaces from emitted code, and prints the classified surface changes and the SDK-model diff in result schema v3. `--breaking` adds `Breaking/*` diagnostics and the baseline compile check, using the base build's own tests or, with `--sdk-repo <dir>`, that repository's baseline; an acknowledged break is listed with its reason and does not fail the run ([F41](f41-breaking-change-detection.md)). `diff` is no longer a later-phase stub. Running it in CI is the F40 action (M6b), per ON-38.
+
+**Note, 2026-11-13 (M5 task 401): result schema v4, and the conformance outcomes.** Each conformance result's
+boolean `isPassed` is replaced by `outcome`, which is one of `pass`, `fail`, `divergence`, `notApplicable` and
+`notWritten` ([F20](f20-target-contract.md)). The document also gains `exceptedRows` after `uncoveredRows`.
+- **Version 4.** A renamed and retyped key is a break under the rule of the v2 and v3 notes, so
+  `cliResultSchemaVersion` is now `4` and every result prints `schemaVersion: 4`.
+- **Pretty output.** Each scenario line starts with `PASS`, `FAIL`, `DIVERGENCE`, `NOT-APPLICABLE` or `NOT-WRITTEN`.
+  `DIVERGENCE`, `NOT-APPLICABLE` and `NOT-WRITTEN` are UNCONFIRMED, as is the `EXCEPTED` row word below.
+  - One `EXCEPTED <row>` line follows the `UNCOVERED` lines for each excepted row.
+  - The summary counts a divergence as passed. It adds `, E excepted` after `M failed` only when some result is
+    excepted, so a TypeScript run prints exactly what it printed before.
+- **Exit code.** It is `1` on any `fail` or uncovered row. An excepted row does not fail the run.
+
+**Note, 2026-11-13 (M7 task 617): `adopt <repo>`.** `adopt` is built as far as step 0: it takes one `<repo>` (a clone or a `git clone --mirror`, resolved against where stainlex was run), prints the layout variant and exits `0`, or exits `1` on an `Adoption/ForeignGenerator` or `Adoption/NotStainlessLayout` Fatal or a path that is not a git repository. `--format json` exits `2` until the adoption report exists. Details in [F46](f46-stainless-migration.md).
+
+**Note, 2026-11-13 (M7 task 615): `migrate --check-export`.** `migrate` gains `--check-export` and the flags that say what it checks: `--repo <path>` (repeatable), `--config-repo <path>`, `--transformed-spec <path>` and `--build-record <path>`. Each of the four is a usage error (exit `2`) without `--check-export`, so none is silently ignored (P1). The export check's findings are ordinary diagnostics in the report's `findings`, and its manual items are lines in `nextSteps`, so the migrate JSON document keeps its shape and the result schema stays at version `4`. The exit code is `1` on an unsuppressed Error or Fatal, as for every `migrate` run, which includes the `Adoption/GeneratedNotIntegrated` Fatal. Details and the UNCONFIRMED choices are in [F46](f46-stainless-migration.md).
+
+**Note, 2026-11-13 (M7 task 618): `adopt --frozen-at`.** `adopt` requires `--frozen-at <ISO 8601 time>`; a missing or unparseable value is a usage error (exit `2`, `stainlex.adoptFrozenAt`). A dirty working tree, or an integrated branch that lost commits its remote-tracking copy has, is `AdoptionRepositoryUnsafeException` (`adoptionRepositoryUnsafe`, exit `2`) naming the branch. `Adoption/StainlessBotActive` (Error) and `Adoption/GeneratedNotIntegrated` (Fatal) exit `1`. The App write-access check prints as a manual line. Details in [F46](f46-stainless-migration.md).
+
+**Note, 2026-11-14 (M7 task 619): `adopt --spec --config`, `--config-repo`, `--transformed-spec`.** `adopt` reads its candidate inputs from the global `--spec` and `--config`, given together (one without the other is a usage error, exit `2`, `stainlex.adoptCandidate`), and adds `--config-repo <path>` and `--transformed-spec <path>` for rungs 4 and 5 of the input-pinning ladder; either naming a path that does not exist is a usage error naming it (exit `2`, `stainlex.adoptInputPath`). It prints one `Inputs, rung N:` line per rung. Unpinned inputs raise `Adoption/InputsUnpinned` (Error) and a hash or count disagreement `Adoption/InputHashMismatch` (Error), so a run with no `--spec` and `--config` now exits `1`, unless a reasoned `diagnostics.ignored` entry in the candidate config suppresses `Adoption/InputsUnpinned`. Details in [F46](f46-stainless-migration.md).
+
+**Note, 2026-11-14 (M7 task 620): `adopt`'s scratch clone.** `adopt` makes its scratch clone at `.stainlex/adopt/<repo-name>/` under where stainlex was run and writes T1 there, printing a `Regeneration:` line; the repository itself is never written. An existing scratch clone, or running from inside the repository being adopted or the `--config-repo` repository, is `AdoptionWorkspaceUnavailableException` (`adoptionWorkspaceUnavailable`, exit `2`). Delete the scratch clone to roll a run back before `--push`. Details in [F46](f46-stainless-migration.md).
+
+**Note, 2026-12-04 (M7 task 628-W): `adopt`'s report, `--bot-identity`, `--push`, `--resume`, `--rollback`.** This supersedes the task 617 note's `--format json` exit `2`. `adopt` prints the adoption report: Markdown under `--format pretty`, and under `--format json` the report with `schemaVersion` (`stainlex schema --result` publishes its schema). `--bot-identity '<name> <email>'` commits the adoption and verifies it (an invalid value is a usage error, exit `2`, `stainlex.adoptUsage`); `--push` (which needs `--bot-identity`, else exit `2`) pushes it and opens the adoption PR; `--resume` and `--rollback` (not together, exit `2`) act on the adoption recorded in the scratch clone and need no `--frozen-at`. A failure of the push is printed after the report and exits with its own code. Details in [F46](f46-stainless-migration.md).
+
+**Note, 2026-12-05 (M7 task 628-W, fix round 1): result schema v6.** The `adopt` document gains `push` (`remoteUrl`, `pushedBranches`, `pullRequest: { id, url }` or `null`) and `rollback` (`generatedRevert`, `integratedRevert`, `closedPullRequest`, `revertPullRequest`), each `null` when that step did not run. The closed v5 adopt schema refuses the new keys, so under the rule of the v2 to v5 notes `cliResultSchemaVersion` is now `6` and every result prints `schemaVersion: 6`. `--resume` and `--rollback` now refuse every flag only a fresh adoption reads (`--frozen-at`, `--bot-identity`, `--config-repo`, `--transformed-spec`, `--spec`, `--config`), and `--rollback` refuses `--push`, each a usage error (exit `2`, `stainlex.adoptUsage`) naming the flag (P1). `Push: stopped` now prints the failure's message after its code.
+
+**Note, 2026-11-14 (M6b task 577): `release status`.** `stainlex release status` replaces the `release` stub. Offline, from the local repository, it prints the root package's manifest version, the next version, the changelog section the next release would add, and the maturity-ladder rung with the counts behind it; the findings behind the rung go to stderr. It lints the config and spec to get them, so a missing config or spec fails as `lint` does. The commits run from the tag of the manifest's version (`v` per `include-v-in-tag`) to `HEAD` (UNCONFIRMED choice), and the compare link's address is the `origin` remote's (a repository with none is `releaseRepositoryUrl`, exit `2`; a tag the clone lacks surfaces as the repo package's revision-not-found error). With no manifest the next version is `0.1.0-alpha.1` and the preview is its heading alone. It honours the global `--fail-on` as `lint` does: a finding at or above the threshold exits `1` after the output is printed (default `error`). `--format json` prints a document of its own, registered in `schema --result` without a `schemaVersion` bump. Details in [F38](f38-versioning-and-release.md).
+
+**Note, 2026-11-15 (M6b task 595): `preview`.** `stainlex preview [--base <rev>] [--watch]` replaces the `preview` stub. Offline, it runs `diff --breaking` of the base against the working tree (the same pipeline, so F41's result is that command's) and the diagnostics delta of the two builds (the findings the change introduced and fixed, matched as the action's `preview` mode does). With no `--base` the base is the merge base of `HEAD` and the release branch: `targets.<target>.publish.release.branch` from the config if set (the first of `typescript`, `python` that sets it), else `origin/HEAD` (stainlex's own order, UNCONFIRMED). A branch that is missing or shares no history with `HEAD` is a typed refusal (`previewBaseNotFound`, exit `2`) that names `--base`, and no other base is tried. It honours the global `--fail-on`: it exits `1` when the diff fails or a finding the change introduced is at or above the threshold (F40 acceptance 3). `--format json` prints a document of its own (`schemaVersion`, `isFailing`, `base`, `diagnostics: {introduced, fixed}`, `breaking`: F41's document), registered in `schema --result` without a `schemaVersion` bump. `--watch` previews again after every settled change to the config and spec files (the candidates `lint --watch` starts from, not `$ref`ed files or custom code; `--fail-on` does not change its exit code, which is `130` or `143` as for `lint --watch`), through the same watch loop as `lint --watch`; it prints `--format jsonl`, one line per run, and `--format json` is a usage error as for `lint --watch`.
+
+**Note, 2026-11-28 (M6 task 598): the M6 command rows, and acceptance 1 under D36.** The commands M6 built are in the table above as the built CLI prints them (`--help`), and each has its note on this page:
+- **`diff`** (task 544, `diff <base> [<head>] [--breaking] [--sdk-repo <dir>]`; the note of 2026-11-12) classifies the surface change between two revisions; `--breaking` adds the `Breaking/*` diagnostics and the baseline compile check ([F41](f41-breaking-change-detection.md)).
+- **`preview`** (task 595, `preview [--base <rev>] [--watch]`, merged `d7425959`; the note of 2026-11-15) runs `diff --breaking` against the base and the diagnostics delta. The base defaults to the merge base of `HEAD` and the release branch, else `origin/HEAD`.
+- **`release status`** (task 577, merged `82759b37`; the note of 2026-11-14) prints the next version, the changelog preview and the maturity-ladder rung. It takes no flag and is the only `release` subcommand; publishing runs in CI ([F39](f39-publishing.md)).
+- **`build --integrate`** gained `--push` and `--resume` during M6b. On a laptop it uses the local review host; only the action opens a conflict pull request on a forge ([F37](f37-custom-code-preservation.md), note of 2026-11-28).
+
+Acceptance 1 is **already amended** to keep D36: the note of 2026-11-10 (task 503, ON-15) says no default output path is invented, and a target without an `output_path` is refused with `missingOutputPath` and exit `2`. M6 design decision 11 (the section 4 row "F42-1 against D36", settled "keep D36") is met by that amendment, and M6 adds no second one. F42 stays `built`.
+
+**Note, 2026-11-28 (M6 follow-up 569-W): result schema v5.** Each written target gains `committedBranch`: the branch `build --integrate` committed it onto, `generated` or `codegen/<B>` under `--config-branch`, and `null` for a target written to its output path. The closed v4 written-target schema refuses the new key, so under the rule of the v2 to v4 notes `cliResultSchemaVersion` is now `5` and every result prints `schemaVersion: 5`. The pretty report names the same branch. The `--config-branch` row above is stainlex-own and UNCONFIRMED (names-to-confirm-v1).
+
+**Note, 2026-12-06 (M7, [D110](../06-decisions/decision-log-phase-2.md)): `build --target`.** `build` gains `--target <target>`, repeatable as `--spec` is (`--target python --target typescript`; a comma is part of the name). It is honoured with or without `--integrate`: a plain build writes only the named targets (plain `build` honouring `--target` is the implementer's call, D110), and `build --integrate` builds, commits and integrates only them, so only their output paths need to be clones of their `production_repo`. With no `--target`, the rule of the 2026-11-12 note stands: every enabled target needs a mapped clone. A name the config's `targets` does not list or lists with `skip: true` (the user's decision), or that stainlex has no writer for (the implementer's call, D110), is refused with `targetSelectionInvalid` (exit `2`), naming the target and listing the ones `--target` can name, before anything is built. `--target node` is refused with the reason that `targets.node` is built as the typescript target and the hint to pass `--target typescript`; there is no alias. The SDK model is still built from every enabled target, so a selected target's files are what a build of every target writes for it. `lint` takes no `--target`. The result document echoes no options, so the schema and `cliResultSchemaVersion` are unchanged. Stainlex's own rule, UNCONFIRMED.
+
+**Note, 2026-12-08 (M7 close, after task 520-G): an enabled `go` target needs an output path.** With the Go writer shipped, `build` selects an enabled `targets.go` like any shipped target, so a workspace file with no `targets.go.output_path` stops the whole build with `missingOutputPath` (exit `2`) before anything is written (`TargetBuildService.selectTargets`, `packages/core/src/services/target-build.service.ts`). This is D36's rule, unchanged; what is new is that it now reaches a config that enables Go. F42 stays `built`.
 
 <!-- source: 02-spec/f43-studio.md -->
 
@@ -8704,11 +12707,132 @@ App, staging repos, preview packages, docs hosting, MCP hosting, spec sync, Stud
 
 ---
 
+**Note (2026-11-12, M7 task 614).** `stainlex migrate --write` applies one rewrite to the discovered config, and only when its config validated: `targets.node` is renamed `targets.typescript` in place, without its `edition`, as the loader reads it. It is left alone when `targets.typescript` is set too. The rename goes through `YamlEditService.renameKey`, not a fix patch (a patch writes only `{}`); a config that does not need it is not written, and the write is atomic with its line endings kept. `--write` prints one `migrate --write applied: nodeTarget` line on stderr, naming the dropped edition. The `$schema` comment rewrite of [compatibility mode §2](../04-migration/compatibility-mode.md) is deferred until stainlex's schema location is decided; the comment is never touched, as F2 states.
+
+**Note (2026-11-13, M7 task 614).** The `--format json` report does not list the rewrites `--write` applied (they appear on stderr only), and it is built before the write, so `inputs.configHash` is the hash of the config as read, before the rename. A rerun after `--write` reports the new hash.
+
+**Note (2026-11-13, M7 task 615).** `stainlex migrate --check-export` checks a Stainless export against [the migration overview's list](../04-migration/overview.md), through [the M7 appendix §B](../07-implementation/phase-2/m7-design-appendix-v1.md). Its findings join the report's, so one report orders them and its verdict counts them. A missing X1, X2, X6, X7 or X12 item is `Migration/ExportIncomplete` at Error, and a missing X3 or X5 item at Warning. X7 (`git cherry <integrated> generated` lists a `+`) also raises `Adoption/GeneratedNotIntegrated` at Fatal; the command exits `1` on either. X4 and X8 to X11 are printed under next steps as `Manual, not verified`, never as findings. Every repository is read from git's object store, so a bare `git clone --mirror` works. The flags are `--repo <path>` (repeatable), `--config-repo`, `--transformed-spec` and `--build-record`; each needs `--check-export` and is a usage error without it.
+
+**Note (2026-11-13, M7 task 617).** `stainlex adopt <repo>` exists, with step 0 only: it reads the repository's branches and files from git's ref and object stores (a clone or a mirror, nothing fetched or written) and prints its layout variant: plain, hashes present, partly migrated, never linked or stlc. `.castiron.stats.yml` or a `castiron/*` or `codegen/castiron/*` branch raises `Adoption/ForeignGenerator` (Fatal), checked first. No `generated` branch, or no `next` or `main` branch, raises `Adoption/NotStainlessLayout` (Fatal). Either refusal exits `1`. `--format json` is a usage error (exit `2`) until the adoption report is built. **UNCONFIRMED, stainlex's own choices:** the order in which signals pick the variant (never linked, then partly migrated, then stlc, then hashes present, then plain); that a `.github/workflows/stlc-*` file marks a partly migrated repo (one observation, lithic-node); that `stainless/workspace.json` marks stlc (one observation, scale-agentex); and that a one-line `.stats.yml` cannot tell plain from stlc. The customer-owned release bot and the Stainless bot's authorship of `generated` are not detected here. The stlc custom-code snapshots stay a C0 cross-check line.
+
+**UNCONFIRMED (task 615, stainlex's own choices).** Where a customer keeps the exported transformed spec (X3), the build record (X5) and the config repository's copy of the config (taken to sit at the config's own relative path, X1); that an enabled target's spec is the shared spec, so X2 is one finding naming the targets; that a mirror needs a `generated` branch, a `next` or `main` branch and at least one tag, and is not checked for being bare (X6); that the release tag is `v<version>`, observed on the reference SDKs (X12); and that the tests are a root `tests` directory (TypeScript and Python, observed) or a root `*_test.go` file (Go, observed) beside a root `api.md` (X12). A `--repo` path that does not exist or is not a git repository is an X6 finding for that repository, and the run carries on. A run whose config did not load reads no export: its own findings already fail it.
+
 **Depends on:** [F2](f02-config-file.md), [F3](f03-editions.md), [F4](f04-diagnostics.md),
 [F8](f08-openapi-extensions.md), [F20](f20-target-contract.md), [F37](f37-custom-code-preservation.md),
 [F38](f38-versioning-and-release.md), [F39](f39-publishing.md), [F41](f41-breaking-change-detection.md),
 [F42](f42-stainlex-cli.md)
 **Applies:** [P1, P2, P5, P8, P9](../01-principles/principles.md) · **Catalogue:** [all features](index.md)
+
+**Note (2026-11-13, M7 task 618).** `stainlex adopt <repo> --frozen-at <time>` now checks preconditions 1, 2 and 4 of [repo adoption §2](../04-migration/repo-adoption.md), read-only. `--frozen-at` (ISO 8601) is required. (1) A commit whose author is the hosted generator's bot and whose author time is strictly after `--frozen-at`, on any local or remote-tracking branch, raises `Adoption/StainlessBotActive` (Error); the author time is read because a cherry-pick keeps it. Whether the GitHub App still has write access cannot be read with a user token, so adopt prints it as a manual step, quoting [runbook](../04-migration/runbook.md) section D, step 13, and never claims it done (the runbook's clause naming the bot is left out of the printed line so the bot's name stays in the one hosted-identifiers constants file). (2) A `+` in `git cherry <integrated> generated` raises `Adoption/GeneratedNotIntegrated` (Fatal). (3), the input-pinning ladder, is task 619. (4) A working tree with a staged, unstaged or untracked change, or a local integrated branch that does not contain the tip of a remote-tracking copy of itself, exits `2` naming the branch (`adoptionRepositoryUnsafe`). **UNCONFIRMED, stainlex's own choices:** that the exported mirror's tip is the remote-tracking ref of the integrated branch in a clone (a bare mirror has only the one copy, so the tip check passes); that line-ending differences do not make a tree dirty (stainlex pins `core.autocrlf=false`, so a Windows clone would otherwise always be dirty); and that precondition 4 runs after 1 and 2, so a refusal drops their findings.
+
+**Note (2026-11-13, M7 task 618, coordinator ruling on I1): what the exported mirror's tip is.** In a clone, the mirror's tip is the remote-tracking copy of the integrated branch (`refs/remotes/<remote>/<branch>`); precondition 4 compares the local branch with each copy. A local branch that is only behind a copy is refused as `behind '<remote>/<branch>': fetch and fast-forward first`; one that has diverged from it is refused as force-pushed or rewritten; one ahead of it passes. A bare `git clone --mirror` is the mirror itself, with one copy of each branch, so this check has nothing to compare there and passes, and only the clean-tree check applies to it (a bare repository has no working tree). Precondition 4's refusal no longer drops the findings of preconditions 1 and 2: they are printed first, then the refusal exits `2`.
+
+**Note (2026-11-14, M7 task 619): the input-pinning ladder.** `adopt` now runs precondition 3, the ladder of [M7 design §3.3](../07-implementation/phase-2/m7-design-v1.md) step 2, after preconditions 1, 2 and 4, and prints one trace line per rung (rungs 1 to 5, each `candidate`, `pinned`, `passed`, `date-paired`, `failed` or `skipped`, with its evidence). Rung 1's candidate is the global `--spec` and `--config` together (one without the other is a usage error); stainlex loads them through the build's stages up to the SDK model, writing nothing. Rung 2 compares the raw-byte MD5s of the config and the spec with G0's `config_hash` and `openapi_spec_hash`: both equal pins; a difference raises `Adoption/InputHashMismatch` (Error). The SHA-256 in `openapi_spec_url`'s file name is compared with the raw spec's SHA-256 for information only, never as a finding, and nothing is fetched: it matches for isaacus-python and differs for hypeman-go, which still pins on its MD5s. Rung 3 compares `configured_endpoints` with the SDK model's count (isaacus 5, hypeman `ebac6953` 53, both equal). Rung 4, for a repo whose `.stats.yml` has neither hash, given `--config-repo`, reads the config repository's workspace file (`stainless/workspace.json`, else `.stainless/workspace.json`) and looks for the commits that change its `stainless_config` or `openapi_spec` after G0's first parent and up to G0, by committer time: exactly one is date-paired, provided rung 3 passed and that commit's config (and single-file spec) blobs are the candidate's; zero or several fail the rung. Rung 5, given `--transformed-spec`, compares stainlex's transformed spec with it as parsed data; a difference raises `Adoption/InputHashMismatch`. Anything short of a rung 2 pin with no failed rung raises `Adoption/InputsUnpinned` (Error), unless a mismatch was raised: no candidate, a date-paired candidate, or a hash-less repo where only rungs 1 and 3 pass. The only suppression `adopt` applies is a `diagnostics.ignored` entry for `Adoption/InputsUnpinned` in the candidate config that gives a `reason` (for example `[{ reason: ... }]`); `true` or an entry without a reason does not suppress it, and suppression never marks the inputs pinned. **UNCONFIRMED, stainlex's own choices:** the two workspace-file locations (scale-agentex and grid-api observations); reading the workspace file at the config repository's `HEAD`; G0's first parent as the generated commit before G0, with no lower bound for a root G0; the window on committer time, inclusive at G0; requiring the date-paired commit to hold the candidate's blobs, because rung 3 can count only the candidate; comparing the URL hash with the raw spec, since stainlex cannot reproduce the bytes of Stainless's transformed spec. A `--transformed-spec` or `--config-repo` path that does not exist is a usage error naming it (exit `2`), never read as the flag left out (P1, coordinator ruling). Measuring the config-repo commit as its own candidate is task 620's (coordinator ruling). The candidate's own lint findings are not adopt's to report.
+
+**Note (2026-11-14, M7 task 620): the scratch clone and T1.** `adopt` now works in a scratch clone, as [M7 design §3.3](../07-implementation/phase-2/m7-design-v1.md) decision 2 requires. It is `.stainlex/adopt/<repo-name>/` under where stainlex was run, `<repo-name>` being the repository's directory name without a mirror's `.git`. It is made by `git init` and one fetch of every ref under its own name (`+refs/*:refs/*`), so local branches, remote-tracking branches and tags keep their names, and no remote is configured, so nothing in it can push back. `--config-repo`'s `HEAD` is fetched into it as `refs/stainlex/config-repository`. The layout, preconditions 1, 2 and 4's ref checks, and the whole ladder are read in the clone; the user's repositories are read only by those fetches and by precondition 4's clean-tree check, which reads the working tree in place without taking a lock (a fresh clone is always clean). The clone is refused, exit `2` (`adoptionWorkspaceUnavailable`), when it already exists or when stainlex runs from inside the repository it adopts or the `--config-repo` repository, where the clone would show in that repository's status (P5, coordinator ruling). Rung 4 without `--spec` and `--config` now measures the one config-repo commit in G0's window as its own candidate: that commit's tree is written inside the clone's `.git` and loaded with the workspace file's `stainless_config` and `openapi_spec` as explicit paths, and rung 1 names the commit. Its result is still date-paired, so `Adoption/InputsUnpinned` stays raised until a reasoned suppression. When precondition 4 did not refuse and the inputs are pinned, or `Adoption/InputsUnpinned` is suppressed by a reasoned rule (coordinator ruling: T1 is never built from unverified inputs, so a date-paired or count-only run without that confirmation, or one with a mismatch, stops before the build), step 3 builds every target at the candidate's sources (`--fail-on never`, no test step) and writes T1 into the clone's working tree, with `HEAD` detached and the index at G0, so the clone's status is the drift D = diff(G0, T1). The manifest version, the root package's in `.release-please-manifest.json` at the integrated tip, is written into the release-managed paths of [repo adoption §4](../04-migration/repo-adoption.md): the manifest itself verbatim; each `extra-files` entry T1 holds, through F38's updater; `package.json`'s `version` for `release-type: node` and `pyproject.toml`'s `[project]` `version` for `python`. `CHANGELOG.md` is G0's, never rewritten. `adopt` prints a `Regeneration:` line. The clone is kept only when T1 was written; a run that stops earlier, or fails, deletes it, and deleting it is the rollback before `--push`. **UNCONFIRMED, stainlex's own choices:** the clone's location and name; reading the version at the integrated tip, not G0; treating `package.json` and `pyproject.toml` as "the version field of the package manifest"; and which written target is T1: the one target whose `production_repo` names the repository, which must have been written, else the only target written (a config with both `python` and `typescript` whose repository is named after neither writes no T1). A commit whose workspace file names no `openapi_spec` is not measured, because discovering a spec from inside the clone could read the user's directories.
+
+**Note (2026-12-05, task 520-P).** With the Python writer shipped, `adopt` writes both `typescript` and `python` for a config that enables both, so the "only target written" fallback above no longer picks TypeScript: a TypeScript-only repository adopted with such a config gets no T1 unless its target's `production_repo` names the repository. Stainlex's own choice, UNCONFIRMED, as above.
+
+**Note (2026-11-14, M7 task 620, fix round 1).** The scratch clone's guard compares the start directory with each repository's working-tree top level (`git rev-parse --show-toplevel`, else the parent of `--git-common-dir`; a bare repository's own directory), so `adopt .git` from inside the SDK and `--config-repo .git` from inside the config repository are refused (exit `2`) exactly like the plain paths, before anything is created. A file read whole at a revision (`CHANGELOG.md`, the release files) is no longer held to the 20,000-character list limit: up to 8,000,000 characters are read, and a longer file raises `gitFileTooLong`. An `extra-files` entry that leaves the repository (`..`, an absolute path or a drive) is refused as `releaseFileInvalid` (exit `2`) when the config is read, and again against the scratch clone before any write. A rollback also removes `.stainlex/adopt/` and `.stainlex/` when that leaves them empty, retries a held file, and never hides the failure that caused it.
+
+**Note (2026-11-14, M7 task 621): drift classification.** `AdoptionDriftService` classifies D = diff(G0, T1) in the scratch clone, in the order of [M7 design §3.3](../07-implementation/phase-2/m7-design-v1.md) step 4, failing toward public. G0's tree is written under the clone's `.git/stainlex/baseline/`. (1) The target's surface reader reads G0 and T1, and every change the surface diff reports raises `Adoption/PublicSurfaceDrift` (Error) at its symbol, whatever the target's compatibility rules would call it, because [output parity](../04-migration/output-parity.md) §6 makes any rename public; a surface that cannot be compared (no reader for the target, or a side that cannot be read) raises it too. (2) Each changed path (what staging the whole working tree would change against G0, deletions included) under `.github/workflows/` or `scripts/`, or `.stats.yml`, is scaffolding. (3) A TypeScript, JavaScript, Python or Go file is cosmetic when both sides are equal after the target's pinned formatter (when one is given), with comments removed outside string literals, directives kept (Go `//go:` and `+build`, TypeScript `///` and `@ts-`, Python `# type:`, encoding cookies, shebangs), trailing whitespace and blank lines dropped outside string literals, and each contiguous run of one-line imports sorted (side-effect imports and Python `from __future__` never move). A template literal with `${`, an unterminated literal or comment, a formatter refusal, an added or deleted file, or any other kind of file is never cosmetic. (4) Everything else is internal, accepted only when parity checks 1–3 find no difference through the `IParityCheck` port (implemented by task 631); any difference, a wire difference included, makes every internal path public and raises `Adoption/PublicSurfaceDrift` once per difference. The service is not yet called by `adopt`: it is wired when task 631 supplies the parity check. **UNCONFIRMED, stainlex's own choices:** classifying whole files rather than hunks (a reordered import splits into hunks that are each not cosmetic; the class can only be stricter); the scaffolding paths, and that the mock-server wiring lives only under `scripts/`; the comment, directive and import rules. The config key that produced a public item (M7 design) is not named: emitted code does not record it.
+
+**Note (2026-11-14, M7 task 621, coordinator rulings).** Release state is never generator drift. The drift is read from two copies inside the scratch clone's `.git/stainlex/`: G0's tree and T1's working tree. G0's own manifest version (the root package's in G0's `.release-please-manifest.json`) is written into the release-managed paths of both copies, by the same rules task 620 writes N0's version into T1. A path the two copies then hold byte for byte alike is left out of the drift, so a G0 at 1.0.0 adopted while N0 releases 1.2.0 raises nothing from the version alone. A version literal outside the release-managed paths still counts. When G0 has no manifest, nothing is rewritten and a version difference stays drift. A parity difference's message names at most five internal paths and counts the rest.
+
+**Deviation (2026-11-14, M7 task 621).** [M7 design §3.3](../07-implementation/phase-2/m7-design-v1.md) step 4 asks `Adoption/PublicSurfaceDrift` to name "the item and the key that produced it". It names the symbol and the change only: the surface is read from emitted code, which does not record the config key a symbol came from, so the producing key is not recoverable (coordinator ruling).
+
+**Note (2026-11-14, M7 task 621, fix round 1).** TypeScript and JavaScript files are now read with the TypeScript scanner for the cosmetic comparison, not the delimiter table, because a regular expression literal can hold any quote or comment opener. A `/` is tried both as a regular expression and as a division. Whenever the two readings could disagree on where a string or comment starts (a quote, a backtick, `//` or `/*` in the regular expression, or after the division on the same line), the file is not cosmetic. Any scanner error has the same effect. A template literal with substitutions is now read whole, so it no longer blocks the cosmetic class by itself. Python and Go keep the delimiter table, since neither has regular expression literals. These comments are kept as code, so adding or removing one is never cosmetic:
+
+- deprecation markers: TypeScript `@deprecated`, a Go `Deprecated:` paragraph, a Python comment containing `deprecated`;
+- bundler magic comments: webpack's `webpack…:` family, `@vite-ignore` and `#__NO_SIDE_EFFECTS__`, alongside the pure annotations.
+
+A file whose bytes are not valid UTF-8 is never cosmetic, and a byte order mark counts as text. The T1 side is now written as staging T1 would commit it, so ignored files are left out and both sides hold the same kind of files. Every path under `scripts/` stays scaffolding, as the design says. That this includes TypeScript's `scripts/build` and `scripts/utils/postprocess-files.cjs`, which shape the published package, is UNCONFIRMED.
+
+**Note (2026-11-14, M7 task 621, fix round 2).** TypeScript and JavaScript are no longer tokenised by hand. Each side is parsed with the TypeScript parser, choosing the dialect from the extension: `.ts`, `.mts` and `.cts` as TypeScript, `.tsx` as TSX, `.js`, `.mjs` and `.cjs` as JavaScript (JSX allowed), and `.jsx` as JSX. A file with any parse diagnostic is never cosmetic. Otherwise each statement is printed without comments, and two files are cosmetic when they print alike, after each run of name-binding imports is sorted. Their comments that are code must also be identical, and so must a byte order mark and a hashbang. The parser alone tells a regular expression from a division and reads template substitutions, so neither can hide code. The comments kept as code now also include every `@ts-` directive form TypeScript honours (`/** @ts-ignore */` among them), legal comments (`/*!`, `@license`, `@preserve`) and source map links. TypeScript `@deprecated` and Go `deprecated:` now match in any case. The Python and Go tokenizer:
+
+- ends a line comment at `\r` as well as `\n`, which in Go is stricter than the language;
+- keeps a literal's line breaks inside its line instead of standing a placeholder in for them;
+- gives up on a Python f-string whose braces are left open when its quote is found, as when a 3.12 f-string reuses its own quote.
+
+**Note (2026-11-14, M7 task 625): workflows and hosted references.** `AdoptionWorkflowScanService` is step 8 of [M7 design §3.3](../07-implementation/phase-2/m7-design-v1.md), and `adopt` runs it in the scratch clone right after the preconditions. Generated workflows change only through G1, so a line that `generated` wrote is left alone. Every line that N0 adds over G0 under `.github/` is custom code (C0), and each such line naming a hosted Stainless identifier raises `Adoption/HostedReferenceInCustomCode` (Error) once, at `<path>:<line>`; the fix is a customer commit before adoption. The names are matched case-insensitively and come from `hostedStainlessIdentifiers` in the one allowed constants file (`packages/repo/src/constants/hosted-stainless-identifiers.constant.ts`, the four the hosted-name check scans for). The message never spells them. Only `.github/` is scanned, the tree acceptance 5's check covers, so `CHANGELOG.md` history is never read. Binary files are skipped. Acceptance 5's check, `node tools/check-no-hosted-stainless.mjs --sdk-output --root <N1>/.github`, runs in the service's spec over the integrated tree. N1 itself is written by task 622, and task 628 runs the check end to end. **UNCONFIRMED, stainlex's own choices:** reading C0's added lines rather than only the files outside G0's tree, which also catches a customer's edit to a generated workflow; and scanning only `.github/`, not other custom code such as `scripts/`.
+
+**Note (2026-11-21, M7 task 622): G1 and integration.** `AdoptionIntegrationService` is step 5 of [M7 design §3.3](../07-implementation/phase-2/m7-design-v1.md), in the scratch clone. G1 is one commit on `generated` whose only parent is G0 and whose tree is T1 exactly as the drift classification read it (the working tree staged over G0, ignored files left out), authored by the identity `--bot-identity` gives. Its message is `chore(internal): adopt stainlex generator`, then a body with the stainlex version, one line per rung of the input-pinning trace and the drift summary (changed paths by class, surface changes, parity differences), then M6's three trailers: `Stainlex-Generator: <version>`, `Stainlex-Spec-Hash: <MD5 of S>` and `Stainlex-Config-Hash: <MD5 of C>`, the raw-byte MD5s rung 2 compares (M7 migration plan, resolution 1). No body line opens with a commit type or says `BREAKING CHANGE`. D reaches the integrated branch by cherry-picking G1 alone through M6's merge chain with the AST merge as the resolver, so N1 keeps G1's message and author and adds `Stainlex-Generated-Commit: <G1>`. M6's queue is not used, because a Stainless integrated branch carries no such trailer and its fallback merge base lies below G0. A conflict the AST merge does not settle leaves the integrated branch at N0 and creates M6's two conflict branches (base: the integrated tip with G0 merged in by `-s ours`; head: G1), and opens exactly one review request, found again rather than reopened on a second call; merging it and running `stainlex build --integrate --resume` resumes as for any build. Opening the request is a separate step, so `--push` (task 626) can push the branches first. Nothing is pushed, and every branch move is compare-and-swapped. The service is not yet called by `adopt`; it is wired with the drift classification (task 631), and `--bot-identity` is parsed then. **UNCONFIRMED, stainlex's own choices:** the committer is stainlex's fixed git identity, not the bot; a T1 equal to G0 still commits G1, empty, so N1 always carries the trailer; the adoption review reuses M6's branch names and request wording.
+
+**Note (2026-11-21, M7 task 622, fix round 1, coordinator rulings).** Before anything is written, step 5 refuses two states, and on either G1 is not committed and no branch moves. (1) Drift that touches the public surface: [repo adoption §4](../04-migration/repo-adoption.md) step 3 says it blocks adoption before step 4 commits G1. `AdoptionPublicDriftException` (`adoptionPublicDrift`, exit `1`) names `Adoption/PublicSurfaceDrift`, which the drift classification has already raised. (2) A `generated--merge-conflict` or `integrated--merge-conflict` branch, local or remote-tracking, that the layout lists among the Stainless working branches: `AdoptionConflictBranchesException` (`adoptionConflictBranches`, exit `2`) names the branches. The fix is repo adoption §6 step 2, archiving them under `archive/stainless/…` and deleting them. This brings §6 step 2 forward for these two branches only, because §6 places it after adoption. The reason is that adoption's own conflict review reuses M6's two names. A leftover Stainless branch would make creating the review fail. It would also be read as a review that stainlex never opened, which breaks `build --integrate --resume`, and a push to it cannot fast-forward. Separately, a local `generated` that is not at the G0 the layout read is never overwritten: its compare-and-swap fails. `requestConflictReview` raises `Repo/ConflictPrOpened` on every call, so `adopt` calls it once per run.
+
+**Note (2026-11-22, M7 task 623): the invariant and rollback.** `AdoptionInvariantService` is step 6 of [M7 design §3.3](../07-implementation/phase-2/m7-design-v1.md), in the scratch clone after step 5. It checks [repo adoption §4](../04-migration/repo-adoption.md) step 6 both ways. (1) The hunks of `diff(N0, N1)` must be those of D = `diff(G0, G1)`, compared by `git patch-id --stable` per path as M6 compares hunks; D is read from the commits, never from the classified drift, because T1 carries N0's manifest version. A D hunk that `diff(N0, N1)` lacks is accepted when N0 already made the same change (M6 calls such a custom hunk absorbed: a released version T1 took from N0, for example), and a hunk either side has alone on a path a human or the AST merge resolved is exempt: these are the "hunks resolved in the adoption conflict PR". (2) M6's `CustomCodeInvariantService` compares C0 = `diff(G0, N0)` with C1 = `diff(G1, N1)`. Both leave out `CHANGELOG.md`, `.release-please-manifest.json` and the `extra-files`; the package manifest is compared, its version hunk being absorbed. Either failure raises one `Adoption/CustomCodeChanged` (Fatal) naming the paths of each check; M6's own `Repo/CustomCodeChanged` is kept to a private collector, so the run holds the adoption code only. On a failure both local branches are set back to G0 and N0, compare-and-swapped, and nothing is pushed. `AdoptionRollbackService` gives the three paths of [M7 design appendix §C](../07-implementation/phase-2/m7-design-appendix-v1.md): before `--push` the scratch clone is deleted; after it, a commit with G0's tree whose only parent is G1, `chore(internal): revert stainlex adoption`, is pushed onto `generated` as a fast-forward, and the open `stainlex/adopt` PR is closed through the forge (a new `closeReviewRequest` on `IReviewRequestHost`: GitHub `pulls/update` with `state: closed`, GitLab `state_event: close`, https://docs.gitlab.com/api/merge_requests/ retrieved 2026-11-22); after the merge, the same commit on `generated` plus a revert PR from `stainlex/revert-adopt` into the integrated branch, carrying N1's change undone on top of the integrated tip, so later commits stay. The merge is told by N1 being reachable from the integrated tip or by the adoption PR's merged state. Every push is `refs/heads/<b>:refs/heads/<b>`, fast-forward only, with no `--force`, `--force-with-lease` or `+` refspec. A rollback refuses, before committing or pushing anything, a `generated` past G1 on the remote or locally (`adoptionGeneratedMoved`, exit `2`) and a revert of N1 that conflicts (`adoptionRevertConflict`, exit `1`). Neither service is yet called by `adopt`; they are wired in task 631. **UNCONFIRMED, stainlex's own choices:** when D went through the conflict review there is no N1 yet, so step 6 is deferred to that review's resume, which runs M6's invariant; the revert branch's name and the revert PR's wording; reverting N1 alone, so commits a reviewer added to `stainlex/adopt` before the merge are not reverted; and leaving the conflict review's own PRs to the user when an adoption that went through it is rolled back.
+
+**Note (2026-11-22, M7 task 623, fix round 1).** (1) **The drift check's exemption is narrowed.** On a resolved path, a D hunk missing from `diff(N0, N1)` is exempt, together with one extra hunk of `diff(N0, N1)` per such missing hunk on that path (the resolution's own text). Any further extra hunk there, such as code an AST merge added away from D, raises `Adoption/CustomCodeChanged`. The pairing is by count per path, not by line range, because the extra hunk's lines are N0's and the D hunk's are G0's. Counting the AST merge's paths as resolved widens repo adoption §4's "hunks resolved in the adoption conflict PR" to the AST merge, as M6 does (UNCONFIRMED). (2) **The rollback is resumable.** Each rollback commit carries the trailer `Stainlex-Adoption-Revert: <reverted commit>` (G1 on `generated`, N1 on `stainlex/revert-adopt`). A re-run that finds its own revert on the remote or local `generated`, or its own revert branch (one parent, still reachable from the integrated tip), reuses it, pushes only what the remote lacks, closes the adoption PR only while it is open, and opens the revert PR only when none is open. `stainlex/revert-adopt` holding anything else is refused before any commit (`adoptionRevertBranchTaken`, exit `2`). The `adoptionGeneratedMoved` message now says to undo by a new commit pushed as a fast-forward, never by moving a branch back. (3) The two branches go up in one push with `--atomic`, so the remote takes both or neither. (4) Before the merge, the adoption PR is closed first and `generated` reverted second, in appendix §C's order. (5) Only PRs whose head is N1 count, so an earlier adoption's merged `stainlex/adopt` PR is ignored. A host that knows neither head commits nor merged state (`LocalGitHost`) reads a squash merge as not merged: `generated` is still reverted, but no revert PR is proposed (UNCONFIRMED). **For task 631:** when D went through the adoption conflict review, the resume after that review merges must call `AdoptionInvariantService.verify` with the reviewed N1 and the review's conflicting paths as `resolvedPaths`, not M6's invariant alone, or the drift check never runs for the case its exemption exists for.
+
+**Note (2026-11-22, M7 task 623, fix round 2).** (1) **A finished rollback is a no-op.** When N1's revert has already landed on the integrated branch, a re-run makes no new revert there, proposes nothing and returns `isFinished`. Landed means either a merged `stainlex/revert-adopt` request into the integrated branch, or a commit reachable from the integrated tip that carries `Stainlex-Adoption-Revert: <N1>` (so it survives a merge, squash or rebase that keeps the trailer). `generated` is still only checked, and pushed if an earlier run did not push it. (2) The revert branch a run creates is deleted again on any failure of the revert, not only a conflict, so a later run never reads it as foreign. (3) The remote revert branch is read live with `ls-remote`, because `fetch` does not prune. A tracking ref left behind after the remote deleted the branch therefore no longer blocks re-runs, and the branch is pushed again. The shared `fetch` is unchanged. (4) A reused revert on `generated` must also have exactly G0's tree, so reuse is checked, not only trusted. The read side now lives in `AdoptionRollbackStateService`, built by `AdoptionRollbackService` from the same parts.
+
+**Note (2026-11-22, M7 task 623, fix round 3).** (1) A merged `stainlex/revert-adopt` request counts as the rollback having finished only when its head is this adoption's revert of N1, or unknown (a host that cannot say). A request left by an earlier adopt-and-rollback cycle no longer reports success while N1's change is still on the integrated branch. (2) `revertCommit` now reports `nothingToRevert` apart from a conflict. When N1's change is already gone from the integrated branch but no finished signal fired, the rollback raises `AdoptionAlreadyRevertedException` (`adoptionAlreadyReverted`, exit `1`). Its message says that the usual cause is a squash merge of the revert PR that dropped the `Stainlex-Adoption-Revert` trailer. This replaces the raw `git commit` failure. (3) If deleting the revert branch after a failed revert also fails, the revert's own error is kept and the cleanup failure becomes its `cause`.
+
+**Note (2026-11-22, M7 task 626): `--push`.** `AdoptionPushService` is step 9 of [M7 design §3.3](../07-implementation/phase-2/m7-design-v1.md) and appendix §C's `--push`. It first judges the run's diagnostics after reasoned suppressions: any Error or Fatal refuses the push (`adoptionPushRefused`, exit `1`) before any git command or forge call. The scratch clone has no remote and gains none: it pushes to the configured `url` of the adopted repository's `origin`, the remote name `build --integrate --push` pushes to (a `pushurl` is not read, and a relative path would resolve against the scratch clone); a repository with no `origin` is refused (`adoptionPushRemoteMissing`, exit `2`). It places the clone's `generated` at G1 (compare-and-swapped from G0) and creates `stainlex/adopt` at N1 (compare-and-swapped from absent), refusing any other tip before pushing, and pushes G1 to `generated` and N1 to `stainlex/adopt` in one `--atomic` fast-forward push, each refspec `refs/heads/<b>:refs/heads/<b>`, with no `--force`, `--force-with-lease` or `+` refspec; a remote `generated` past G0 refuses the fast-forward and neither branch lands. The integrated branch is never pushed. Then exactly one PR from `stainlex/adopt` into the integrated branch is found or opened, titled with G1's subject; its head is N1, which is how the rollback recognises it. On a conflict there is no N1: `generated` and M6's two conflict branches are pushed in the same atomic push, no PR is opened, and the caller opens the one review with `requestConflictReview`. The service is not yet called by `adopt`; task 631 wires it with the `--push` flag. Because the clone has no remote, `revertPushed` (which fetches a named remote and reads its tracking refs) must not be given the URL: task 631 runs it in a fresh clone of the remote with `origin` configured. **UNCONFIRMED, stainlex's own choices:** pushing to the adopted repository's `origin` `url`; the PR's body; pushing `generated` and the conflict branches before the conflict review is opened.
+
+**Note (2026-11-22, M7 task 626, fix round 1).** This supersedes the task 626 note above where they differ. (1) **The push target** is now where `git push origin` in the adopted repository would push: `git remote get-url --push origin` (new `GitBranchService.readPushTarget`), so a `pushurl`, a `no_push` guard and `pushInsteadOf` are honoured, and a local relative path is resolved against the repository's top level (its git directory when bare), as git resolves it. **For 631:** the push target must be the repository the forge host opens the PR on (its `owner/repo`); a `pushurl` naming a fork puts `stainlex/adopt` where the PR cannot see it, so 631 refuses a mismatch or passes `owner:branch` as the head. (2) **Branches that moved.** Before anything is pushed, the clone's `generated` must be at G1, and `stainlex/adopt` in the clone and on the remote (read live with `ls-remote`) absent or at N1; any other tip raises `AdoptionPushBranchMovedException` (`adoptionPushBranchMoved`, exit `2`), naming the branch, its tip and the expected tip, and saying to delete a leftover branch after checking nothing on it is needed, never to force-push over it. The `generated` compare-and-swap from G0 is dropped: step 5 always leaves it at G1. (3) **Re-adoption after a rollback (coordinator ruling).** The rollback before the merge, after closing the PR and pushing the `generated` revert, deletes the remote `stainlex/adopt` while it is still at N1, with a plain `push --atomic <remote> --delete refs/heads/stainlex/adopt` after reading the tip live (no `--force`, no lease); a branch a reviewer moved is left. A finished rollback, and one after the merge, delete nothing. A push to `stainlex/adopt` that lands between the live `ls-remote` read and the delete is deleted with the branch; this is accepted because the project forbids `--force-with-lease`, and the branch is stainlex's own adoption branch. A `stainlex/adopt` still on the remote makes `--push` refuse with (2), not a generic push rejection. (4) A rejected push is still retried `pushAttemptLimit` times by M6's `pushFastForward`; against a URL the fetch between attempts writes no tracking ref, so the retries only repeat the refusal. The result is correct, and the extra round trips are accepted (review M-2), because `git-repository.service.ts` is at its line cap. (5) **For 631 (review I-4):** resuming after a forge failure works only with the same scratch clone and `IAdoptionIntegration` (a new run commits a new G1, whose push the remote's `generated`, already at the old G1, refuses). 631 keeps the clone and the recorded integration for a resume, or catches the failure and reports in a typed adoption message that `generated` and `stainlex/adopt` were pushed and how to open the PR by hand. (6) **For 631 (review M-5):** its wiring spec runs `push`, then `requestConflictReview`, with a scripted 500 and a re-call.
+
+**Note (2026-11-28, M7 task 628): adopt acceptance on scripted repos.** `packages/migrate/src/services/adopt.acceptance.spec.ts` composes `adopt`'s step services in the command's order (steps 0 to 3 as `stainlex adopt` runs them today, then the drift with the real `ParityRunnerService`, G1 and N1, the invariant, the release state, the report, `--push` and the rollback) on scripted Go repositories from task 615's builder, which now also writes a Go SDK (`sdk: 'go'`), extra `generated` and customer files, and the eleven observed `changelog-sections` with the SDK's own `release-type` (release workflow observed §2). Go is used because the parity check really runs for it: TypeScript has no product suite yet, so its checks 1 and 3 never run and every internal TypeScript drift would be public (task 631, concern e). T1 is a scripted build output (G0's tree with the scenario's changes) written through the real `writeRegeneratedTree`, because migrate cannot call core's build. Acceptance 2 is checked as [repo adoption §4](../04-migration/repo-adoption.md) states it: `git diff generated next` after adoption equals `git diff G0 N0`, byte for byte, outside the release-managed paths. A scripted repository's G0 holds no `.release-please-manifest.json`, so T1 takes N0's and the manifest leaves the custom diff, as §4 intends. Acceptance 4 plans the next release PR at `1.4.1` from the manifest's `1.4.0` after a `fix` commit; with the observed sections `chore` is visible, so the adoption commit itself appears under Chores. Open release PRs are read from the forge through `IReviewRequest.createdAt` (new: GitHub's and GitLab's `created_at`, `null` on the local host). **Still open:** `stainlex adopt` itself stops after step 3. Steps 4 to 9, `--bot-identity`, `--push`, the report and `--format json` are not wired into the command, so the runbook's step 15 append keeps its UNCONFIRMED text.
+
+**Note (2026-12-04, M7 task 628, fix round 1, controller rulings).** This supersedes the task 628 note above where they differ. (1) **One item, one finding.** A parity check 2 difference at a symbol the drift's own surface step already raised is kept in `parityDifferences` but not raised again, so an added method raises `Adoption/PublicSurfaceDrift` once. Before this fix it raised twice. (2) **Release state is never generator drift.** The drift no longer classes `CHANGELOG.md` or `.release-please-manifest.json` (`releaseManagedPaths`, `@stainlex/repo`), including when G0 has no manifest and T1 carries N0's, so that case starts no parity run ([repo adoption §4](../04-migration/repo-adoption.md)). (3) **A lone adoption commit plans a patch release** under the observed `changelog-sections`, where `chore` is visible ([repo adoption §5 note of 2026-12-04](../04-migration/repo-adoption.md)). The acceptance spec tells a chore-only release apart from a `fix`. (4) **Still open, owned by 628-W** (controller ruling, 2026-12-04): wiring steps 4 to 9 into the `adopt` command, together with `--bot-identity`, `--push`, the adoption report and `--format json`. 628-W also takes the items the task 623 and 626 notes above left "for 631", which 631 did not take:
+- after a conflict review merges, the resume calls `AdoptionInvariantService.verify` with the reviewed N1 and the review's paths;
+- the push target must be the repository the forge host opens the PR on;
+- a resume after a forge failure keeps the scratch clone and the recorded integration, or gives a typed message;
+- a wiring spec runs `push`, then `requestConflictReview`, with a scripted 500 and a re-call;
+- `revertPushed` runs in a fresh clone of the remote with `origin` configured.
+
+Until 628-W lands, the runbook's step 15 append keeps its UNCONFIRMED text.
+
+**Note (2026-12-04, M7 task 628-W): steps 4 to 9 wired into `stainlex adopt`.** This supersedes the task 617, 620 and 628 notes where they say `--format json` is a usage error or that `adopt` stops after step 3. (1) **The command runs every step.** Step 3 now builds T1 with the SDK model (`BuildService.buildWithModel`); step 4 classifies the drift with the parity check, given the writer check of T1's target built from that model (`createWriterCheck`, shared with `diff`'s baseline check), so a TypeScript drift's check 1 compiles G0's tests against T1 (task 633, concern 3). Steps 5 and 6 run only with `--bot-identity '<name> <email>'`, a drift that is not public, and no unsuppressed Error or Fatal so far (P6), which would refuse `--push` anyway; without the flag the run classifies and commits nothing. Step 7 reads the release state before the push, so its Errors refuse it too; step 8's workflow names are read at N1. The adoption report is printed as Markdown, or under `--format json` as the report with `schemaVersion` (`adoptResultSchema`, `cliResultSchemaVersion`), as `migrate` prints its own. (2) **`--push`** (needs `--bot-identity`, else exit `2`) opens the adoption PR on GitHub at T1's target's `production_repo`, with the token in `GITHUB_TOKEN` and the API at `GITHUB_API_URL` when set, the names the action reads; a target with no `production_repo` gets the local host. Open release PRs are read from the forge only under `--push`, so a run without it is offline and ages no release PR. (3) **The five items above:** (a) the push target must name the forge's repository: a push URL of the form `https://<host>/<owner>/<repo>[.git]`, `ssh://…` or `user@host:owner/repo` naming another `owner/repo` is refused before anything is pushed (`adoptionPushTargetMismatch`, exit `2`); a local path names no forge repository and is not compared. (b) Once step 6 held, or D waits for the conflict review, the adoption is recorded in the scratch clone (`.git/stainlex/adoption.json`: target, integrated branch, forge repository, G0, G1, N0, N1 or the conflict). A forge failure during `--push` or the conflict review is printed after the report (`Push: stopped (<code>)`) and then raised with its own exit code; `stainlex adopt <repo> --resume --push` from the same directory reuses the clone and the record, so the push carries the same G1 and N1 and opens the PR (or the conflict review). With no clone or no record, `--resume` and `--rollback` exit `2` (`adoptionRecordMissing`). (c) After the adoption conflict review merges into `integrated--merge-conflict` on the remote, `--resume` fetches that tip, requires it to contain G1, moves the clone's integrated branch to it compare-and-swapped from N0, and calls `AdoptionInvariantService.verify` with it as N1 and the review's conflicting paths as `resolvedPaths`; `--push` then pushes it as `stainlex/adopt` and opens the adoption PR. (d) The CLI spec `cli-program.adopt-push.spec.ts` runs `push`, then `requestConflictReview` against a scripted 500, which raises `forgeRequestFailed` (exit `1`), and the re-call through `--resume --push` opens the one review. (e) `--rollback` runs `revertPushed` in a fresh clone of the push target with `origin` configured (`.stainlex/adopt/<repo-name>-rollback/`, deleted afterwards), then deletes the scratch clone; when the remote's `generated` is still G0 it only deletes the scratch clone. (4) **Found while wiring (not fixed here):** a TypeScript internal drift is always public, because TypeScript has no parity suite: check 1's compile step passes with the writer check, but checks 1 and 3 report "not run", and the drift service counts a check that did not run as a difference (task 631, concern e). The end-to-end spec asserts this on an internal TypeScript drift. **UNCONFIRMED, stainlex's own choices:** the flags `--bot-identity`, `--resume` and `--rollback` and their forms; stopping after step 4 without `--bot-identity`; GitHub as the only forge `adopt` opens a PR on; reading release PRs only under `--push`; the record's file and the rollback clone's name; comparing a push target with the forge repository by its last two URL path segments; passing no `extra-files` to step 6, as `build --integrate` does.
+
+**Note (2026-12-05, M7 task 628-W, fix round 1).** (1) `--resume` and `--rollback` refuse every flag only a fresh adoption reads (`--frozen-at`, `--bot-identity`, `--config-repo`, `--transformed-spec`, `--spec`, `--config`), and `--rollback` refuses `--push`: a usage error (exit `2`) naming the flag, so no flag is silently ignored (P1). (2) `adopt` keeps the scratch clone and its record when a step throws after the adoption was recorded, because G1 and N1 may already be on the remote; a throw before that still deletes the clone. (3) The record is checked field by field when it is read; a truncated or edited one is `adoptionRecordMissing` (exit `2`), never read. (4) `--rollback` counts a remote with no `generated` branch as nothing pushed. A re-run after a rollback whose clone could not be deleted runs `revertPushed` again, which finds its own revert and adds no second one. (5) The JSON report carries `push` and `rollback` (result schema v6, [F42](f42-stainlex-cli.md)). (6) `Push: stopped` prints the failure's message after its code.
+
+**Note (2026-12-05, M7 task 641): adopt plus 10 regenerations per adoption fixture.** `test/parity/m7-regeneration.spec.ts` runs the real `stainlex adopt --push` (in process through the CLI, the scripted GitHub API on localhost as the forge), then 10 regenerations through M6's `build --integrate --push` chain, run by the action's `build` mode (586-F) so that a conflict review is a pull request on the fake, on every adoption fixture whose target builds. Results on 5571e391:
+- **hypeman-ts (adopted).** G0 is constructed (labelled): stainlex's own build of the pinned spec and config, its `package.json` at the manifest's `0.2.2`; N0 is G0 plus the real C0 (`src/lib/`, laid from the pin) and the synthetic TypeScript overlay (`test/fixtures/adoption/custom-code-overlay/typescript`: one `lib/` file, one generated-line edit, one README line), then the pin's release files, tagged `v0.2.2`. Adopt holds the invariant and opens one PR (`stainlex/adopt` into `next`); an unchanged rebuild after the merge commits nothing; the 10 synthetic patches (`test/fixtures/adoption/spec-patches`, applied cumulatively to fixture-independent anchors) lose 0 custom lines and add none, and outside release-managed paths and the reviewed file `generated..next` equals C0 line for line after each. Patch 09 conflicts with the overlay's edited line by design: the one conflict opens one pull request on the fake (`generated--merge-conflict` into `integrated--merge-conflict`), a human merges it keeping the custom side (`-X ours`), and the next build lands it. Every mirror move is a fast-forward against a mirror that refuses anything else.
+- **A real adoption of the pinned tree refuses**: 142 `Adoption/PublicSurfaceDrift` (pinned in the spec), so the regenerations run on the constructed G0. This is the writer gap check 2 measures, not an adopt defect.
+- **Not adopted.** lumaai-python, onebusaway-python, onebusaway-go: `adopt` and `build --integrate` build only shipped targets and the Python and Go writers are preview, so step 3 writes no T1 (observed on lumaai, which exits 0 with "Regeneration: no T1"); owner task 520. hypeman-go: its build still refuses (4 `Unsupported/NotYetWritten`) and its real revisions' specs are not cached. isaacus (both), grid: phase 3 (D107). Each is listed with its reason in `test/parity/adoption-regeneration-fixtures.ts`, and a spec checks the list covers every matrix row marked `adopt`.
+- **Two product facts the run surfaced** (UNCONFIRMED choices, for a ruling): (1) the CLI's `build --integrate` opens a conflict review on `LocalGitHost` (586-F): the branch pair and a printed route, with no forge pull request; a GitHub PR comes only from the action's `build` mode, which is why the regenerations run through it (`adopt` itself runs through the CLI). (2) Every regeneration lands with `Repo/MergeVetAlreadyFailing`, because the real `src/lib/` imports `ws`, `dockerode` and `tar-stream`, which the vet's `tsc` cannot resolve, so `next` already fails before each pick.
+
+**Note (2026-12-05, M7 task 641, fix round 1, controller rulings).** This supersedes the task 641 note above where they differ. (1) **G1: `adopt` no longer exits 0 when it writes no T1.** When the inputs are confirmed but step 3 writes no T1 (the build wrote no target, or none the T1 rule picks, such as a preview Python or Go target), `adopt` raises `Adoption/NoRegeneratedTree` (Error, stainlex's own code, UNCONFIRMED; [F4](f04-diagnostics.md) stainlex-only table) and exits `1`. No existing `Adoption/*` code fitted: `InputsUnpinned` and `InputHashMismatch` are about the inputs, which were confirmed here. `cli-program.adopt.spec.ts` asserts the code and the exit. (2) **G3 ruled acceptable:** the regenerations run M6's `build --integrate --push` chain through the action's `build` mode, whose GitHub review host opens each conflict review as a pull request; the CLI's own `build --integrate` keeps `LocalGitHost`. (3) **The regeneration spec, tightened.** The conflicted regeneration is measured, and the invariant checked, after its review merged and the next build of the same inputs landed it; a resolved file stays in the line-for-line comparison, compared with the custom side the human kept (the resolution's diff from the review's generated side). The overlay gains a second generated-line edit, on the first line of the anchor operation's file, so patch 04 (a response field) and patch 10 (a deprecation) are shown to merge cleanly beside custom edits in the same file; patch 08 (an operation description) changes no SDK source file, because the TypeScript writer writes no operation description (observed, not changed here). `--frozen-at` is a fixed instant, the adopt report is checked against `adoptResultSchema`, and the spec's setup records the ordered run once so each test checks its own part. G2 (the merge vet on real adopted SDKs) is a separate task.
+
+**Note (2026-12-06, M7 task py-adopt): lumaai-python adopted.** lumaai-python `6360134a` is now an adoption fixture (matrix `adopt: true`; pairing evidence in [reference SDKs v2 §9](../03-stainless-reference/reference-sdks-v2.md)). This supersedes the task 641 note's "Not adopted" entry for lumaai only. In `test/parity/m7-regeneration.spec.ts`:
+- **Adopt passes** on the constructed layout: G0 is stainlex's build of the pinned spec and of the pinned config with `targets.node.skip: true`, because `build --integrate` refuses an enabled target with no `output_path` ([F42](f42-stainlex-cli.md)) and the workspace holds only the Python clone; N0 is G0 plus the real `src/lumaai/lib/` and `src/luma_ai/lib/` (`.keep` files only), the synthetic Python overlay (`test/fixtures/adoption/custom-code-overlay/python`) and the pin's release files (`1.18.2`, re-pinned at the same commit). Adopt exits 0, pins the derived inputs (rung 2 against G0's own `.stats.yml`, built from the same derived bytes, so this is not the pairing evidence; that is the pinned-tree run below), holds the invariant and opens one PR; an unchanged rebuild commits nothing. The derived config is never cited toward acceptance 1.
+- **A real adoption of the pinned tree** (the pinned config's own bytes) pins the inputs (rung 2: both MD5s and the spec SHA-256 match) and refuses with 10 `Adoption/PublicSurfaceDrift`: exactly check 2's 10 runtime vintage rows, accepted for F22 acceptance 3 by [D109](../06-decisions/decision-log-phase-2.md) but still refusing this migration.
+- **Regenerations: 1 of 10 builds.** Regeneration 1 lands with 0 custom lines lost and passes the merge vet. From patch 02 the Python writer refuses the anchor operation (`generations.create`, `generations.video.create`): 2 `Unsupported/NotYetWritten` per build, "query and body parameters together" for 02 to 06 and "a header parameter" from 07, both owned by F22 (M5). The patches are cumulative, so 2 to 10 build nothing, neither branch moves, the custom code still equals C0, and patch 09's conflict is never reached: "every conflict a PR" is not exercised on lumaai. The spec records the refusal per fixture (`regenerationRefusal`), and fails when the writer closes the gap.
+  *Update 2026-12-06 (task py-writer-gaps):* query and body parameters together are now written, so **6 of 10 build**: regenerations 1 to 6 land with 0 custom lines lost. From patch 07 the scalar header `X-Adoption-Trace` is still refused ("a header parameter", 2 `Unsupported/NotYetWritten` per build, UNCONFIRMED: no pinned SDK shows a scalar header, [observed, part 5](../03-stainless-reference/python-output-observed-v1-5.md)), so 7 to 10 build nothing and patch 09's conflict is still not reached (0 conflicts, 0 PRs). The 04/08/10 test stays skipped (08 and 10 are not built).
+  *Update 2026-12-06 (task patch07, user decision of 2026-12-06 on M7 close triage B-6, option (a)):* **10 of 10 build.** lumaai takes its own patch 07, `test/fixtures/adoption/spec-patches/python/07-add-optional-query-flag.yml`, in place of the shared `07-add-optional-header.yml` (the fixture's `specPatchVariants`, which records this reason). The shared patch adds a scalar header parameter, which no pinned Stainless Python SDK shows, so the Python writer refuses it ("a header parameter", F22, UNCONFIRMED). That refusal stays, owned by phase 3, and hypeman-ts's ten patches are unchanged. The variant makes a change of the same kind, a request-side addition on the anchor operation, in a shape a pin shows: an optional boolean query parameter beside the body. honcho-python shows query arguments beside a body (`H resources/workspaces/workspaces.py:138-140@9be4f05`) and an optional boolean query argument, `reverse`, beside a body (`H resources/workspaces/sessions/messages.py:189-193@9be4f05`). Results: regenerations 1 to 10 land with 0 custom lines lost and none added. Patch 09 conflicts and opens one pull request on the scripted GitHub API, which is merged keeping the custom side and landed by the next build, so "every conflict a PR" now holds on lumaai too (D15 verdict `thin`, as on hypeman-ts). Patches 04, 08 and 10 merge cleanly. Two facts surfaced once 07 to 10 first built: (1) the Python overlay edited the wrong line, because lumaai's spec gives the anchor description "The ID of the generation" to seven properties and the anchor `Generation.id` is not first in path order. The overlay's `generatedLine.after` now starts the search at `class Generation(BaseModel):`, so the edit sits on the line patch 09 changes, as the overlay intends. (2) The Python writer writes nothing for an operation's `deprecated: true`, so patch 10 changes no SDK source file (`isOperationDeprecationWritten: false`). That is F22's existing UNCONFIRMED "deprecation line, not written": no pinned Python SDK shows a deprecated operation's marker, and A's `count_tokens` has none. Patch 08 changes the anchor methods' docstrings (`isOperationDescriptionWritten: true`).
+- **Merge vet environment (found, not fixed).** Without the SDK's dependencies, pyright cannot resolve `pytest`, `respx`, `nox` or `httpx_aiohttp`. The errors that follow from those imports in a regeneration's new tests are not unresolved-module errors, so the G2 multiset rule counts them as merge-induced; the review's resolution fails the same way and integration stalls (observed: next 334 errors, generated and merged 340). `Repo/MergeVetFailed` then states that the code before it and the generated code pass, which is false on that path. The spec puts an offline venv of the seeded wheelhouse first on `PATH` (pyright reads the `python` there), as `Repo/MergeVetEnvironment`'s fix asks; with it all three trees report 0 errors. Owner: G2 round 2 (lane-g, `2838dfb4`), which fixes the vet; the venv workaround is dropped once it merges.
+- **Built (2026-12-06, [D110](../06-decisions/decision-log-phase-2.md)): `build --integrate --target` selection.** Was open (owner M7): with no target selection, a customer whose one `stainless.yml` drives a node and a python repository (lumaai's own case) could integrate neither repository on its own, because the build refuses the target with no `output_path` ([F42](f42-stainlex-cli.md)). The user chose a target selection: `build --integrate --target python` integrates the named targets only, with no `--target` every enabled target still needs a mapped clone, and an unknown or disabled name is a usage error. Two extensions are the implementer's calls (D110): plain `build` honours `--target` too, and a target stainlex has no writer for is refused. The regeneration spec now reads lumaai's pinned config as its own bytes, for G0, adopt and every regeneration, and builds G0 and integrates with `--target python` (the fixture's `selectedTargets`) in place of the `targets.node.skip: true` workaround.
+
+**Note (2026-12-06, M7 task 642): release continuation on adopted fixtures.** `test/parity/m7-release-continuation.spec.ts` adopts hypeman-ts (the constructed layout of task 641, the real `stainlex adopt --push`), adds the `main` release branch at N0 (tagged `v0.2.2`; the pinned trees carry no branches, so it is part of the constructed layout), and runs the action's `release` mode on the scripted GitHub API with a fixed changelog date. Acceptance 4 holds: the lone adoption commit and then a `fix` plan `release: 0.2.3` from the manifest's `0.2.2`, with the manifest and `package.json` (the implicit version file, 597-Q) at `0.2.3` on the head branch and `main` unchanged until the merge; a `feat` plans `0.3.0` and a `feat!` before 1.0.0 stays `0.3.0`; after the merge (tag `v0.3.0` and one release) a `fix` plans `0.3.1`; after a person retitles the PR `release: 1.0.0` and merges, a `fix` plans `1.0.1`, a `feat` `1.1.0` and a `feat!` `2.0.0`. The only major planned without a `!` commit is that person's own title. **Python:** with the Python writer shipped (520-P) lumaai-python and onebusaway-python were re-checked and were then not adopted, their pinned trees holding no release-please files. **Superseded for lumaai (2026-12-06):** its release files are re-pinned and it is adopted (D109), but the spec walks a 0.x manifest only, and lumaai is at 1.18.2 with release-please `versioning: prerelease`. **Done (2026-12-06, M7 close): lumaai from `1.18.2`.** `test/parity/m7-release-continuation-prerelease.spec.ts` adopts lumaai-python (the constructed layout of task py-adopt) and runs the action's `release` mode on the scripted GitHub API, over the driver `test/parity/release-continuation-scenario.ts` that `m7-release-continuation.spec.ts` now shares. Its pinned release config sets `versioning: prerelease`, `prerelease: true` and no `prerelease-type`; stainlex honours it (`VersionRulesService`, no `Config/NotYetHonoured` and no silent ignore), and the expectations are release-please's own at `ea20bc26` (`versioning-strategies/prerelease.ts`, F38's note of 2026-11-13): `1.18.2` is stable, so the bumps are the plain numeric ones, with no pre-release part and no clamp of a major, because `1.18.2` is not pre-major. Results: adoption exits 0 on the constructed layout (manifest `1.18.2`, tagged `v1.18.2`); the lone adoption commit and a `fix` plan `release: 1.18.3` (never `0.1.0-alpha.1`, F38 acceptance 3), a `feat` `1.19.0`, a `feat!` `2.0.0` (the major is not clamped, `bump-minor-pre-major` only applies below 1.0.0); no plan carries a pre-release part. The manifest, `pyproject.toml` (the implicit version file) and the `extra-files` entry `src/lumaai/_version.py` are at the planned version on the head branch while `main` stays at `1.18.2`. The merge tags `v2.0.0` and creates one release, not marked a pre-release (the forge flag is `targets.*.publish.release.prerelease`, unset in lumaai's config, F38); afterwards a `fix` plans `2.0.1` and a `feat` `2.1.0`. **A bug the run found and fixed:** the Python writer wrote `_version.py` without the `# x-release-please-version` marker, which the observed shape carries ([python output observed](../03-stainless-reference/python-output-observed-v1.md), topic 1, `I _version.py:3-4@12b6674`), so a stainlex-built Python SDK's `extra-files` bump found no marked line and left `_version.py` at `0.1.0-alpha.1` (`Release/ExtraFileNotUpdated`, a Warning). `PackageFileService` now writes the marker, and the writer's pinned output hash is re-pinned (only `_version.py` changed). Not covered by the lumaai run: a pre-release manifest version under `versioning: prerelease` (unit-tested in `version-rules.service.spec.ts`). onebusaway-python still holds no release files (owner: a re-pin). **Go** stays blocked on task 472.
+
+**Status note (2026-12-06, M7 task 646): where the page stands at e05a2e37.** The page is `in-progress`, not `built`: the entries under `open_in_later_phase` are the open work, each with an owner. Per acceptance criterion:
+1. **Acceptance 1.** `migrate` and the discovery rules are built ([compatibility mode §1](../04-migration/compatibility-mode.md) lists the steps as built). The `build --integrate` mapped-clone item is open and bears on it.
+2. **Acceptance 2.** Held by the adopt acceptance spec on scripted Go repositories (task 628), on hypeman-ts's constructed layout with 0 custom lines lost over 10 regenerations (task 641), and on lumaai's constructed layout with 0 custom lines lost over 10 regenerations (task patch07, 2026-12-06; until then only the regenerations that built), and on hypeman-go's over all 10 (task go-regens round 2, 2026-12-08). A real adoption of hypeman-ts's pinned tree still refuses (`Adoption/PublicSurfaceDrift`), so those layouts are constructed and labelled.
+3. **Acceptance 3.** Closed for F22 on lumaai-python (D109, checks 1 and 3 pass, check 2's 10 rows a measured runtime-version difference). hypeman's wire equality is phase 3 (D108). Not closed for Go, and not closed on the tier B baselines; [output parity, 2](../04-migration/output-parity-2.md) has the numbers.
+4. **Acceptance 4.** Held on hypeman-ts (task 642) and on lumaai from 1.18.2 (release continuation, 2026-12-06).
+5. **Acceptance 5.** The hosted-reference check runs over N1 in the adopt acceptance spec (tasks 625 and 628).
+
+**Note (2026-12-06, M7 task 644, fix round 1): success criterion 7's Go leg.** `test/e2e/m7-releases-flow.e2e.spec.ts` takes a spec change on hypeman-ts (npm) and lumaai-python (PyPI) through `adopt --push`, the `build` mode and the release PR to the registry fakes ([F39](f39-publishing.md) update of 2026-12-06). The Go leg on hypeman-go-0.21.0 runs a labelled stand-in: the preview build route, a constructed tag `v0.21.1` and M6's Go proxy fake. **Open (owner: task 472, promote the Go writer):** the full Go path. The Go writer is still `preview`, so `adopt` writes no T1 (`Adoption/NoRegeneratedTree`) and the `build` mode writes no Go tree. That is the only blocker: hypeman-go's release files (manifest 0.21.0, config, CHANGELOG) are already pinned (M6 task 551). Once 472 lands, the leg moves to the adopted-fixture flow.
+
+**Note (2026-12-06, task 520-G): the Go writer is shipped.** `adopt` and `build --integrate` now build Go, so the "Go writer is still `preview`" reason of the task 644 note above no longer holds. A probe on hypeman-go-0.21.0 took the constructed layout through `adopt` (exit 0), the `build` mode, the release PR (`release: 0.21.1`), its merge and the tag `v0.21.1`, once the probe bridged three things the task 641 suite does not yet do for Go: a source root other than `src/`, a Go path string (`path := "health"`, no leading `/`) for the overlay's anchor, and G0's released version in `internal/version.go`'s `PackageVersion`. Until a follow-up task makes those part of the suite and measures the 10 regenerations, success criterion 7's Go leg stays the labelled stand-in (owner: that follow-up task, F46). hypeman-ts's fixture now takes `--target typescript`, as lumaai's takes `--target python`, because its config's `go` target has no output path in this workspace.
+
+**Note (2026-12-06, task go-regens): hypeman-go adopted and regenerated; success criterion 7's Go leg is the full path.** The task 641 suite no longer assumes TypeScript's layout. Each fixture names its source paths (`sourcePathPattern`: `src/` for TypeScript and Python, every `.go` file for a Go module). The overlay's path anchor takes `{relativePath}`, the path less its leading `/`, as Go writes `path := "health"`. G0's released version is written wherever the pinned `release-please-config.json` puts it, by the release package's own `ImplicitVersionFilesService` and `ExtraFilesUpdaterService`. For hypeman-go that is `internal/version.go`'s marked `PackageVersion`; no pin has a `version-file`. Results on hypeman-go-0.21.0 (constructed layout, `--target go`):
+- `adopt --push` exits 0 with the invariant held, and an unchanged rebuild commits nothing.
+- Regenerations 1 to 6 build with 0 custom lines lost and 0 added, every move a fast-forward.
+- From patch 07 the Go writer refuses `health.check`'s header parameter `X-Adoption-Trace` (1 `Unsupported/NotYetWritten`, F23), so regenerations 7 to 10 build nothing. The Go overlay's patch 09 edit, on the `Image` description line in `image.go`, is laid but never reached, so no conflict is observed (D15: `noConflicts`). Patch 04 changes `image.go` beside that edit and merges cleanly.
+  *Update 2026-12-08 (task go-regens round 2, the user decision of 2026-12-06 on M7 close triage B-6, extended to Go):* **10 of 10 build.** hypeman-go takes lumaai's patch 07 variant, `test/fixtures/adoption/spec-patches/python/07-add-optional-query-flag.yml`, in place of the shared `07-add-optional-header.yml` (the fixture's `specPatchVariants`, which records this reason). No pinned Stainless Go SDK shows a scalar header parameter, so the Go writer's refusal stays, owned by phase 3 ([F23](f23-go.md)). The variant, an optional boolean query parameter on the anchor operation, is a shape a Go pin shows and the Go writer writes (hypeman-go's `BuildEventsParams.Follow`, `build.go:311-314@8dd4897f`). Results: regenerations 1 to 10 land with 0 custom lines lost and none added. Patch 09 conflicts on the overlay's `Image` description line in `image.go` and opens one pull request on the scripted GitHub API, which is merged keeping the custom side and landed by the next build (D15 verdict `thin`, as on hypeman-ts and lumaai). Patches 04, 08 and 10 merge cleanly. Patch 08 changes no `.go` file: the Go writer writes no method doc from an operation's description, as the TypeScript writer does not (`isOperationDescriptionWritten: false`). Patch 10 changes no `.go` file: the Go writer writes no method deprecation and raises `Unsupported/BehaviourNotWritten` (a Warning, F23's M5 work), so `isOperationDeprecationWritten` is `false`. No pick raises `Repo/MergeVetFailed`. *Re-measured 2026-12-08 after the Go merge-vet fix (`530de485`):* every vetted pick now raises `Repo/MergeVetEnvironment` (go's offline "missing go.sum entry for module providing package" for `github.com/tidwall/gjson` and `github.com/tidwall/sjson`, the fixture's `unresolvedPackages`), but still lands unvetted as `Repo/MergeVetAlreadyFailing`, as hypeman-ts's picks do. After the go-vet-next fix (2026-12-08) `next` prints no error of its own; it fails only on offline-environment errors, which the G2 rule counts as already failing (D125, phase 3; [F37 notes](f37-custom-code-notes.md)).
+- **Found:** every vetted Go pick lands `Repo/MergeVetAlreadyFailing`, so it lands unvetted. The real `lib/` imports gorilla/websocket and go-containerregistry, which G0's `go.mod` does not require. Offline, go prints "cannot find module providing package …: module lookup disabled by GOPROXY=off", which the integrated-tree check's unresolved-module pattern (`packages/core/src/services/integrated-tree-check.service.ts`) does not match, so the message is not raised as `Repo/MergeVetEnvironment`. Owner: F37.
+- The pinned tree as G0 refuses with 47 `Adoption/PublicSurfaceDrift`. 45 of them are `lib`'s items: the pin carries the custom `lib/`, which T1 lacks. The other 2 are check 1's missing `go.sum` entries.
+- Release continuation from the manifest's 0.21.0 (acceptance 4): a lone adoption commit and a `fix` give 0.21.1, a `feat` and a `feat!` give 0.22.0, the merge tags v0.22.0, the next fix gives 0.22.1, and a person's 1.0.0 gives 1.0.1, 1.1.0 and 2.0.0. `PackageVersion` moves with the PR at every stage.
+- Success criterion 7's Go leg (task 644) now runs the adopted-fixture flow: the spec change, the `build` mode, `release: 0.22.0` (a minor, since build mode commits the spec change as `feat`), the merge and the tag, then the released clone's tag in M6's Go proxy fake, resolved by the real `go mod download` as `github.com/kernel/hypeman-go@v0.22.0`. The stand-in, its constructed tag `v0.21.1` and its labels are gone.
+
+**Status note (2026-12-08, M7 close, [D118 to D122](../06-decisions/decision-log-phase-2-close.md)).** The user's decisions of 2026-12-06 (triage B-5 to B-9):
+- **Acceptance 4 closes** on hypeman-ts, lumaai-python and hypeman-go (D118). onebusaway-python is not applicable: its pin holds no release-please files. Its entry is removed, and so is the mapped-clone entry, which [D110](../06-decisions/decision-log-phase-2.md) closed.
+- **The regenerations** (D119): hypeman-ts, lumaai and hypeman-go each build 10 of 10 with 0 custom lines lost, and patch 09's conflict opens one PR on all three.
+- **Acceptance 3** on the Go fixtures and the tier B baselines is owned by phase 3: hypeman-go is `[0, 0, 1]`, its check 3 row under D108; onebusaway-go's 7 rows are a measured runtime-generation difference (D120); anthropic-ts under D111 and anthropic-go under D112.
+- **The 1021 config-input rows** (D122): the pass condition is judged only on the rules a real config can trigger. The 7 Anthropic-only rules are owned by phase 3, and the other 6 are at 0 on hypeman-ts since H5 ([output parity, 2](../04-migration/output-parity-2.md)).
+- Success metric M4 is not met at phase 2 (D121). The page stays `in-progress`, with every open entry owned by phase 3.
 
 
 
@@ -8969,6 +13093,88 @@ Final choices are made in [stack decisions v2](../07-implementation/stack-decisi
   workflow and adoption tooling. Its wind-down announcement says nothing either way.
 
 Re-check this page at the start of every [build phase](../05-roadmap/build-order.md).
+
+---
+
+### Phase 2 re-check (2026-11-10)
+
+Recorded in [D102](decision-log-phase-2.md): **D8 stands, build standalone.** The page above is the 2026-10-28
+text and is kept as written. Three of its rows were out of date, and the corrections are below. They are written
+against the same needs, N1 to N6. A claim not checked against the vendor's own material is marked UNCONFIRMED.
+
+#### Corrected and new rows
+
+These rows replace the matching rows in the table above, for anyone reading the page today.
+
+| Tool | Licence / model | N1 `stainless.yml` | N2 targets | N3 repo adoption | N5 self-hosted | Notes |
+|---|---|---|---|---|---|---|
+| **stainful** (corrected) | MIT, open source | **Yes** | Python and TypeScript (TypeScript added in v0.5, 2026-05-21; v0.6.0 on 2026-05-22 is the latest). Docs and MCP output too. No Go, Java or the rest | Not described; the README shows generating into a fresh `./sdk` folder, with no adoption flow | Yes (local) | The v1 row said "Python only (v0.4.0)", which is wrong. Dormant: the last commit is the day of v0.6.0, about 170 days before this check. About 90 stars. Its migration guide lists no gaps for config keys, which says nothing about repos |
+| **Speakeasy** (corrected) | Generator open-sourced 2026-09-17 under AGPL-3.0. Output is AGPL-3.0-only, or commercial through a licence token. The CLI repo's licence is not stated by GitHub (UNCONFIRMED) | No (it reads its own `.speakeasy/gen.yaml`) | Many, including Terraform, the CLI and MCP | UNCONFIRMED (the README is silent) | Building from source is possible; normal use is the hosted CLI; free tier of 1 SDK and 50 methods, plus a trial and an enterprise tier (pricing as R3 records it, vendor-sourced) | The v1 row said the generator is proprietary, which is no longer true. **Reference-only watch item**: AGPL obligations rule out borrowing its code, so we read and never copy. Relevant to N5, but it fails N1 |
+| **Cloudflare Forge** (corrected) | Apache-2.0, open source | **No** (no mention in the repo or the blog; a code search found nothing) | Output today: the Cloudflare CLI, docs and an MCP server target (commit 2026-11-05). The TypeScript, Rust, Python, Go, PHP and Terraform SDKs are still described as upcoming. One secondary source says a TypeScript SDK has shipped (UNCONFIRMED) | Not described | Yes | No semver releases, only rolling tags to 2026-11-10; the repo dates from 2026-09-21 |
+| **Ferrule** (new) | Apache-2.0, open source | **Yes** | Python only | UNCONFIRMED (README not read in full) | Yes | A Python SDK built on Forge from OpenAPI plus `stainless.yml`, with a public-API diff against the last Stainless release. Created 2026-10-22, v0.1.0 on 2026-10-26, one star, one maintainer. It predates the v1 page but was missed. A third-party bridge, not part of Forge |
+
+#### Acquisitions
+
+- **Fern**: Postman acquired it (announced 2026-01-08). The repo is Apache-2.0 and still active. Open generators cover
+  TypeScript, Python, Go, Java, Ruby, C# and PHP. Scalar says everything except TypeScript and Python is
+  enterprise-only (competitor source); Swift and Rust are reported as coming (press). It does not read `stainless.yml` (assumed, UNCONFIRMED). SDK pricing is unpublished.
+- **liblab**: Postman acquired it (announced 2025-11). Commercial and hosted. No generator releases found on GitHub;
+  its org repos are MIT samples. Languages, licence detail and N3 are UNCONFIRMED.
+
+The v1 rows' "tied to Postman (competitor source)" is now confirmed for Fern by Fern's own announcement and the
+Business Wire release; for liblab it rests on a press announcement, so check Postman's own page before relying on it.
+
+#### Notes on Scalar and APIMatic
+
+- **Scalar**: imports `stainless.yml` as it stands, and most keys map. GA targets are TypeScript, Python, Go, Java,
+  Kotlin, Ruby and a CLI; C#, PHP, Rust, Swift, Dart and C++ are experimental; there is no Terraform. The generator
+  is closed, and only the docs and API client repo are MIT, so it fails N5. N3 is UNCONFIRMED. Hosted, with a free
+  tier of 1 SDK and 25 endpoints, Pro at 150 a month (100 endpoints), Business at 600 a month (250) and a custom
+  Enterprise tier (figures from Scalar, checked by them on 2026-09-26; competitor-sourced). Most
+  of this comes from Scalar's own pages, which sell a competing product.
+- **APIMatic**: commercial and hosted, with no open generator repo. Translation from `stainless.yml` is manual,
+  through an assessment, so N1 fails. Its migration page claims custom code survives regeneration and offers a
+  mapping of Stainless custom code, but documents no mechanism (UNCONFIRMED). Competitor-authored source.
+  Pricing, as the page states it (competitor-sourced): Lite at 10 a month, Basic at 300 a month per language, and
+  50% off the first year for Stainless customers.
+
+#### Triggers: status on 2026-11-10
+
+| Trigger | Status |
+|---|---|
+| stainful expands beyond Python, with repo adoption | **Partial, not met.** It gained TypeScript, but it is dormant, has two languages and no repo adoption. The "contribute rather than compete" clause needs N3, which is absent. Worth a reference-only look at its TypeScript emitter output |
+| Forge adds `stainless.yml` input and ships its SDKs | **No.** No Stainless support anywhere; SDK targets still upcoming |
+| Anthropic open-sources the Stainless generator | **No evidence.** The `stainless-api` GitHub org holds only release-please, prism, tsc-multi and Stainless's own API SDKs; no generator. The body of the "joining Anthropic" post could not be retrieved, so what it says about open source is UNCONFIRMED |
+| **New, fourth:** a vendor ships a `stainless.yml` importer with repo adoption | **No.** Ferrule and stainful read the config but neither adopts repos; Scalar and APIMatic are hosted and closed. Nothing found since 2026-10-28 reads the config and targets orphaned customers. If it fires, reassess N1 to N3 against that vendor before building further |
+
+Nothing open source meets N1, N2 and N3 together, so the standalone build stands. Re-check at the start of phase 3.
+
+#### Sources
+
+All retrieved 2026-11-10. Each archive link is `https://web.archive.org/web/2026*/<url>`; these are links only, and
+their existence was not verified.
+
+- https://github.com/cloudflare/forge ([archive](https://web.archive.org/web/2026*/https://github.com/cloudflare/forge))
+- https://blog.cloudflare.com/forge-open-source-generation-pipeline/ ([archive](https://web.archive.org/web/2026*/https://blog.cloudflare.com/forge-open-source-generation-pipeline/))
+- https://github.com/stainlu/stainful: README, changelog, migration guide, releases ([archive](https://web.archive.org/web/2026*/https://github.com/stainlu/stainful))
+- https://github.com/shrijayan/ferrule ([archive](https://web.archive.org/web/2026*/https://github.com/shrijayan/ferrule))
+- https://github.com/speakeasy-api/openapi-generation ([archive](https://web.archive.org/web/2026*/https://github.com/speakeasy-api/openapi-generation))
+- https://github.com/speakeasy-api/speakeasy ([archive](https://web.archive.org/web/2026*/https://github.com/speakeasy-api/speakeasy))
+- https://github.com/fern-api/fern ([archive](https://web.archive.org/web/2026*/https://github.com/fern-api/fern))
+- https://buildwithfern.com/post/postman-acquires-fern ([archive](https://web.archive.org/web/2026*/https://buildwithfern.com/post/postman-acquires-fern))
+- https://www.businesswire.com/news/home/20260107174767/en/Postman-Acquires-Fern-to-Help-Businesses-Deliver-World-Class-Developer-Experiences ([archive](https://web.archive.org/web/2026*/https://www.businesswire.com/news/home/20260107174767/en/Postman-Acquires-Fern-to-Help-Businesses-Deliver-World-Class-Developer-Experiences))
+- https://github.com/scalar/scalar ([archive](https://web.archive.org/web/2026*/https://github.com/scalar/scalar))
+- https://github.com/scalar/sdk-generator ([archive](https://web.archive.org/web/2026*/https://github.com/scalar/sdk-generator))
+- https://scalar.com/resources/stainless-wind-down ([archive](https://web.archive.org/web/2026*/https://scalar.com/resources/stainless-wind-down))
+- https://scalar.com/resources/compare/stainless, competitor-authored ([archive](https://web.archive.org/web/2026*/https://scalar.com/resources/compare/stainless))
+- https://migrate-from-stainless.apimatic.io/, competitor-authored ([archive](https://web.archive.org/web/2026*/https://migrate-from-stainless.apimatic.io/))
+- https://github.com/workos/oagen ([archive](https://web.archive.org/web/2026*/https://github.com/workos/oagen))
+- https://workos.com/blog/stainless-alternatives, published 2026-05-27 ([archive](https://web.archive.org/web/2026*/https://workos.com/blog/stainless-alternatives))
+- https://github.com/OpenAPITools/openapi-generator ([archive](https://web.archive.org/web/2026*/https://github.com/OpenAPITools/openapi-generator))
+- https://github.com/stainless-api ([archive](https://web.archive.org/web/2026*/https://github.com/stainless-api))
+- https://www.stainless.com/blog/announcing-the-stainless-sdk-generator ([archive](https://web.archive.org/web/2026*/https://www.stainless.com/blog/announcing-the-stainless-sdk-generator))
+- https://thenewstack.io/anthropic-stainless-sdk-acquisition/ ([archive](https://web.archive.org/web/2026*/https://thenewstack.io/anthropic-stainless-sdk-acquisition/))
+- https://thenewstack.io/cloudflare-forge-anthropic-stainless/ ([archive](https://web.archive.org/web/2026*/https://thenewstack.io/cloudflare-forge-anthropic-stainless/))
 
 <!-- source: 06-decisions/decision-log.md -->
 

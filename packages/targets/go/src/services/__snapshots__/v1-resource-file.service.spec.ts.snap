@@ -1,0 +1,614 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`the v1 types and params (M5b task 454) > writes client-core under {enable_v2: false} as snapshotted, gofmt-canonical, vetted and built > card.go 1`] = `
+"// File generated from our OpenAPI spec by stainlex 0.0.0-test.
+
+package acme
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/http"
+	"slices"
+	"time"
+
+	"conformance.invalid/acme-go/internal/apijson"
+	"conformance.invalid/acme-go/internal/param"
+	"conformance.invalid/acme-go/internal/requestconfig"
+	"conformance.invalid/acme-go/option"
+)
+
+// CardService contains methods and other services that help with interacting with
+// the acme API.
+//
+// Note, unlike clients, this service does not read variables from the environment
+// automatically. You should not instantiate this service directly, and instead use
+// the [NewCardService] method instead.
+type CardService struct {
+	Options []option.RequestOption
+}
+
+// NewCardService generates a new service that applies the given options to each
+// request. These options are applied after the parent client's options (if there
+// is one), and before any request-specific options.
+func NewCardService(opts ...option.RequestOption) (r *CardService) {
+	r = &CardService{}
+	r.Options = opts
+	return
+}
+
+func (r *CardService) New(ctx context.Context, body CardNewParams, opts ...option.RequestOption) (res *Card, err error) {
+	opts = slices.Concat(r.Options, opts)
+	opts = append([]option.RequestOption{option.WithHeader("X-Cards", "1")}, opts...)
+	path := "cards"
+	err = requestconfig.ExecuteNewRequest(ctx, http.MethodPost, path, body, &res, opts...)
+	return res, err
+}
+
+func (r *CardService) Get(ctx context.Context, cardID string, opts ...option.RequestOption) (res *Card, err error) {
+	opts = slices.Concat(r.Options, opts)
+	opts = append([]option.RequestOption{option.WithHeader("X-Cards", "1")}, opts...)
+	if cardID == "" {
+		err = errors.New("missing required card_id parameter")
+		return nil, err
+	}
+	path := fmt.Sprintf("cards/%s", cardID)
+	err = requestconfig.ExecuteNewRequest(ctx, http.MethodGet, path, nil, &res, opts...)
+	return res, err
+}
+
+func (r *CardService) List(ctx context.Context, opts ...option.RequestOption) (res *[]Card, err error) {
+	opts = slices.Concat(r.Options, opts)
+	opts = append([]option.RequestOption{option.WithHeader("X-Cards", "1")}, opts...)
+	path := "cards"
+	err = requestconfig.ExecuteNewRequest(ctx, http.MethodGet, path, nil, &res, opts...)
+	return res, err
+}
+
+func (r *CardService) Export(ctx context.Context, opts ...option.RequestOption) (res *Card, err error) {
+	opts = slices.Concat(r.Options, []option.RequestOption{option.WithRequestTimeout(2000 * time.Millisecond)}, opts)
+	opts = append([]option.RequestOption{option.WithHeader("X-Cards", "1")}, opts...)
+	path := "cards/export"
+	err = requestconfig.ExecuteNewRequest(ctx, http.MethodGet, path, nil, &res, opts...)
+	return res, err
+}
+
+type Card struct {
+	ID   string   \`json:"id" api:"required"\`
+	JSON cardJSON \`json:"-"\`
+}
+
+// cardJSON contains the JSON metadata for the struct [Card]
+type cardJSON struct {
+	ID          apijson.Field
+	raw         string
+	ExtraFields map[string]apijson.Field
+}
+
+func (r *Card) UnmarshalJSON(data []byte) (err error) {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+func (r cardJSON) RawJSON() string {
+	return r.raw
+}
+
+type CardNewParams struct {
+	Name param.Field[string] \`json:"name" api:"required"\`
+}
+
+func (r CardNewParams) MarshalJSON() (data []byte, err error) {
+	return apijson.MarshalRoot(r)
+}
+"
+`;
+
+exports[`the v1 types and params (M5b task 454) > writes enums, unions and union params as snapshotted, and they decode and encode > card.go 1`] = `
+"// File generated from our OpenAPI spec by stainlex 0.0.0-test.
+
+package shapeco
+
+import (
+	"context"
+	"net/http"
+	"reflect"
+	"slices"
+	"time"
+
+	"example.invalid/shapeco-go/internal/apijson"
+	"example.invalid/shapeco-go/internal/param"
+	"example.invalid/shapeco-go/internal/requestconfig"
+	"example.invalid/shapeco-go/option"
+	"example.invalid/shapeco-go/shared"
+	"github.com/tidwall/gjson"
+)
+
+// CardService contains methods and other services that help with interacting with
+// the shapeco API.
+//
+// Note, unlike clients, this service does not read variables from the environment
+// automatically. You should not instantiate this service directly, and instead use
+// the [NewCardService] method instead.
+type CardService struct {
+	Options []option.RequestOption
+}
+
+// NewCardService generates a new service that applies the given options to each
+// request. These options are applied after the parent client's options (if there
+// is one), and before any request-specific options.
+func NewCardService(opts ...option.RequestOption) (r *CardService) {
+	r = &CardService{}
+	r.Options = opts
+	return
+}
+
+func (r *CardService) New(ctx context.Context, body CardNewParams, opts ...option.RequestOption) (res *Card, err error) {
+	opts = slices.Concat(r.Options, opts)
+	path := "cards"
+	err = requestconfig.ExecuteNewRequest(ctx, http.MethodPost, path, body, &res, opts...)
+	return res, err
+}
+
+// A payment card.
+type Card struct {
+	ID        string    \`json:"id" api:"required"\`
+	CreatedAt time.Time \`json:"created_at" api:"required" format:"date-time"\`
+	// The card's state.
+	State CardState \`json:"state" api:"required"\`
+	Token string    \`json:"token" format:"uuid"\`
+	// An amount, as a number or as a string.
+	Amount AmountUnion \`json:"amount"\`
+	Memo   string      \`json:"memo" api:"nullable"\`
+	// The provisioning payload.
+	Payload CardPayloadUnion \`json:"payload"\`
+	// How the card is shipped.
+	Shipping   ShippingMethod  \`json:"shipping"\`
+	SpendLimit int64           \`json:"spend_limit"\`
+	Toggle     CardToggleUnion \`json:"toggle"\`
+	JSON       cardJSON        \`json:"-"\`
+}
+
+// cardJSON contains the JSON metadata for the struct [Card]
+type cardJSON struct {
+	ID          apijson.Field
+	CreatedAt   apijson.Field
+	State       apijson.Field
+	Token       apijson.Field
+	Amount      apijson.Field
+	Memo        apijson.Field
+	Payload     apijson.Field
+	Shipping    apijson.Field
+	SpendLimit  apijson.Field
+	Toggle      apijson.Field
+	raw         string
+	ExtraFields map[string]apijson.Field
+}
+
+func (r *Card) UnmarshalJSON(data []byte) (err error) {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+func (r cardJSON) RawJSON() string {
+	return r.raw
+}
+
+// The card's state.
+type CardState string
+
+const (
+	CardStateOpen   CardState = "OPEN"
+	CardStatePaused CardState = "PAUSED"
+	CardStateClosed CardState = "CLOSED"
+)
+
+func (r CardState) IsKnown() bool {
+	switch r {
+	case CardStateOpen, CardStatePaused, CardStateClosed:
+		return true
+	}
+	return false
+}
+
+// The provisioning payload.
+//
+// Union satisfied by [shared.UnionString] or [Provision].
+type CardPayloadUnion interface {
+	ImplementsCardPayloadUnion()
+}
+
+func init() {
+	apijson.RegisterUnion(
+		reflect.TypeOf((*CardPayloadUnion)(nil)).Elem(),
+		"",
+		apijson.UnionVariant{
+			TypeFilter: gjson.String,
+			Type:       reflect.TypeOf(shared.UnionString("")),
+		},
+		apijson.UnionVariant{
+			TypeFilter: gjson.JSON,
+			Type:       reflect.TypeOf(Provision{}),
+		},
+	)
+}
+
+// Union satisfied by [shared.UnionBool] or [Provision].
+type CardToggleUnion interface {
+	ImplementsCardToggleUnion()
+}
+
+func init() {
+	apijson.RegisterUnion(
+		reflect.TypeOf((*CardToggleUnion)(nil)).Elem(),
+		"",
+		apijson.UnionVariant{
+			TypeFilter: gjson.True,
+			Type:       reflect.TypeOf(shared.UnionBool(false)),
+		},
+		apijson.UnionVariant{
+			TypeFilter: gjson.False,
+			Type:       reflect.TypeOf(shared.UnionBool(false)),
+		},
+		apijson.UnionVariant{
+			TypeFilter: gjson.JSON,
+			Type:       reflect.TypeOf(Provision{}),
+		},
+	)
+}
+
+type Provision struct {
+	ActivationData string        \`json:"activation_data"\`
+	JSON           provisionJSON \`json:"-"\`
+}
+
+// provisionJSON contains the JSON metadata for the struct [Provision]
+type provisionJSON struct {
+	ActivationData apijson.Field
+	raw            string
+	ExtraFields    map[string]apijson.Field
+}
+
+func (r *Provision) UnmarshalJSON(data []byte) (err error) {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+func (r provisionJSON) RawJSON() string {
+	return r.raw
+}
+
+func (r Provision) ImplementsCardPayloadUnion() {}
+
+func (r Provision) ImplementsCardToggleUnion() {}
+
+type ProvisionParam struct {
+	ActivationData param.Field[string] \`json:"activation_data"\`
+}
+
+func (r ProvisionParam) MarshalJSON() (data []byte, err error) {
+	return apijson.MarshalRoot(r)
+}
+
+// A postal address.
+type AddressParam struct {
+	Line1 param.Field[string]      \`json:"line1" api:"required"\`
+	Kind  param.Field[AddressKind] \`json:"kind"\`
+}
+
+func (r AddressParam) MarshalJSON() (data []byte, err error) {
+	return apijson.MarshalRoot(r)
+}
+
+type AddressKind string
+
+const (
+	AddressKindHome AddressKind = "home"
+	AddressKindWork AddressKind = "work"
+)
+
+func (r AddressKind) IsKnown() bool {
+	switch r {
+	case AddressKindHome, AddressKindWork:
+		return true
+	}
+	return false
+}
+
+// How the card is shipped.
+type ShippingMethod string
+
+const (
+	ShippingMethod2Day      ShippingMethod = "2_DAY"
+	ShippingMethodStandard  ShippingMethod = "STANDARD"
+	ShippingMethodExpedited ShippingMethod = "EXPEDITED"
+)
+
+func (r ShippingMethod) IsKnown() bool {
+	switch r {
+	case ShippingMethod2Day, ShippingMethodStandard, ShippingMethodExpedited:
+		return true
+	}
+	return false
+}
+
+// An amount, as a number or as a string.
+//
+// Union satisfied by [shared.UnionString], [shared.UnionInt] or
+// [shared.UnionFloat].
+type AmountUnion interface {
+	ImplementsAmountUnion()
+}
+
+func init() {
+	apijson.RegisterUnion(
+		reflect.TypeOf((*AmountUnion)(nil)).Elem(),
+		"",
+		apijson.UnionVariant{
+			TypeFilter: gjson.String,
+			Type:       reflect.TypeOf(shared.UnionString("")),
+		},
+		apijson.UnionVariant{
+			TypeFilter: gjson.Number,
+			Type:       reflect.TypeOf(shared.UnionInt(0)),
+		},
+		apijson.UnionVariant{
+			TypeFilter: gjson.Number,
+			Type:       reflect.TypeOf(shared.UnionFloat(0)),
+		},
+	)
+}
+
+// An amount, as a number or as a string.
+//
+// Satisfied by [shared.UnionString], [shared.UnionInt], [shared.UnionFloat].
+type AmountUnionParam interface {
+	ImplementsAmountUnionParam()
+}
+
+type CardNewParams struct {
+	// The card's name.
+	Name      param.Field[string]           \`json:"name" api:"required"\`
+	Address   param.Field[AddressParam]     \`json:"address"\`
+	Amount    param.Field[AmountUnionParam] \`json:"amount"\`
+	CardToken param.Field[string]           \`json:"card_token" format:"uuid"\`
+	ExpiresAt param.Field[time.Time]        \`json:"expires_at" format:"date-time"\`
+	// The kind of card.
+	Kind      param.Field[CardNewParamsKind] \`json:"kind"\`
+	Provision param.Field[ProvisionParam]    \`json:"provision"\`
+	Shipping  param.Field[ShippingMethod]    \`json:"shipping"\`
+	Tags      param.Field[[]string]          \`json:"tags"\`
+}
+
+func (r CardNewParams) MarshalJSON() (data []byte, err error) {
+	return apijson.MarshalRoot(r)
+}
+
+// The kind of card.
+type CardNewParamsKind string
+
+const (
+	CardNewParamsKindVirtual  CardNewParamsKind = "virtual"
+	CardNewParamsKindPhysical CardNewParamsKind = "physical"
+)
+
+func (r CardNewParamsKind) IsKnown() bool {
+	switch r {
+	case CardNewParamsKindVirtual, CardNewParamsKindPhysical:
+		return true
+	}
+	return false
+}
+"
+`;
+
+exports[`the v1 types and params (M5b task 454) > writes enums, unions and union params as snapshotted, and they decode and encode > ping.go 1`] = `
+"// File generated from our OpenAPI spec by stainlex 0.0.0-test.
+
+package shapeco
+
+import (
+	"context"
+	"net/http"
+	"slices"
+
+	"example.invalid/shapeco-go/internal/requestconfig"
+	"example.invalid/shapeco-go/option"
+)
+
+// PingService contains methods and other services that help with interacting with
+// the shapeco API.
+//
+// Note, unlike clients, this service does not read variables from the environment
+// automatically. You should not instantiate this service directly, and instead use
+// the [NewPingService] method instead.
+type PingService struct {
+	Options []option.RequestOption
+}
+
+// NewPingService generates a new service that applies the given options to each
+// request. These options are applied after the parent client's options (if there
+// is one), and before any request-specific options.
+func NewPingService(opts ...option.RequestOption) (r *PingService) {
+	r = &PingService{}
+	r.Options = opts
+	return
+}
+
+func (r *PingService) Get(ctx context.Context, opts ...option.RequestOption) (res *string, err error) {
+	opts = slices.Concat(r.Options, opts)
+	path := "status"
+	err = requestconfig.ExecuteNewRequest(ctx, http.MethodGet, path, nil, &res, opts...)
+	return res, err
+}
+
+type Status string
+
+const (
+	StatusUp   Status = "up"
+	StatusDown Status = "down"
+)
+
+func (r Status) IsKnown() bool {
+	switch r {
+	case StatusUp, StatusDown:
+		return true
+	}
+	return false
+}
+"
+`;
+
+exports[`the v1 types and params (M5b task 454) > writes enums, unions and union params as snapshotted, and they decode and encode > shared/union.go 1`] = `
+"// File generated from our OpenAPI spec by stainlex 0.0.0-test.
+
+package shared
+
+type UnionString string
+
+func (UnionString) ImplementsCardPayloadUnion() {}
+func (UnionString) ImplementsAmountUnionParam() {}
+func (UnionString) ImplementsAmountUnion()      {}
+
+type UnionBool bool
+
+func (UnionBool) ImplementsCardToggleUnion() {}
+
+type UnionInt int64
+
+func (UnionInt) ImplementsAmountUnionParam() {}
+func (UnionInt) ImplementsAmountUnion()      {}
+
+type UnionFloat float64
+
+func (UnionFloat) ImplementsAmountUnionParam() {}
+func (UnionFloat) ImplementsAmountUnion()      {}
+"
+`;
+
+exports[`the v1 types and params (M5b task 454) > writes lists of enums in a JSON body and a params form as L and K do, and they encode (457-E) > subscription.go 1`] = `
+"// File generated from our OpenAPI spec by stainlex 0.0.0-test.
+
+package hookco
+
+import (
+	"context"
+	"net/http"
+	"slices"
+
+	"example.invalid/hookco-go/internal/apijson"
+	"example.invalid/hookco-go/internal/param"
+	"example.invalid/hookco-go/internal/requestconfig"
+	"example.invalid/hookco-go/option"
+)
+
+// SubscriptionService contains methods and other services that help with
+// interacting with the hookco API.
+//
+// Note, unlike clients, this service does not read variables from the environment
+// automatically. You should not instantiate this service directly, and instead use
+// the [NewSubscriptionService] method instead.
+type SubscriptionService struct {
+	Options []option.RequestOption
+}
+
+// NewSubscriptionService generates a new service that applies the given options to
+// each request. These options are applied after the parent client's options (if
+// there is one), and before any request-specific options.
+func NewSubscriptionService(opts ...option.RequestOption) (r *SubscriptionService) {
+	r = &SubscriptionService{}
+	r.Options = opts
+	return
+}
+
+func (r *SubscriptionService) New(ctx context.Context, body SubscriptionNewParams, opts ...option.RequestOption) (res *Subscription, err error) {
+	opts = slices.Concat(r.Options, opts)
+	path := "subscriptions"
+	err = requestconfig.ExecuteNewRequest(ctx, http.MethodPost, path, body, &res, opts...)
+	return res, err
+}
+
+type Subscription struct {
+	ID   string           \`json:"id" api:"required"\`
+	JSON subscriptionJSON \`json:"-"\`
+}
+
+// subscriptionJSON contains the JSON metadata for the struct [Subscription]
+type subscriptionJSON struct {
+	ID          apijson.Field
+	raw         string
+	ExtraFields map[string]apijson.Field
+}
+
+func (r *Subscription) UnmarshalJSON(data []byte) (err error) {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+func (r subscriptionJSON) RawJSON() string {
+	return r.raw
+}
+
+type ScheduleParam struct {
+	Days param.Field[[]ScheduleDay] \`json:"days"\`
+}
+
+func (r ScheduleParam) MarshalJSON() (data []byte, err error) {
+	return apijson.MarshalRoot(r)
+}
+
+type ScheduleDay string
+
+const (
+	ScheduleDayMonday  ScheduleDay = "monday"
+	ScheduleDayTuesday ScheduleDay = "tuesday"
+)
+
+func (r ScheduleDay) IsKnown() bool {
+	switch r {
+	case ScheduleDayMonday, ScheduleDayTuesday:
+		return true
+	}
+	return false
+}
+
+type SubscriptionNewParams struct {
+	URL param.Field[string] \`json:"url" api:"required"\`
+	// Event types to send.
+	EventTypes param.Field[[]SubscriptionNewParamsEventType] \`json:"event_types"\`
+	Schedule   param.Field[ScheduleParam]                    \`json:"schedule"\`
+	Status     param.Field[[]SubscriptionNewParamsStatus]    \`json:"status"\`
+}
+
+func (r SubscriptionNewParams) MarshalJSON() (data []byte, err error) {
+	return apijson.MarshalRoot(r)
+}
+
+type SubscriptionNewParamsEventType string
+
+const (
+	SubscriptionNewParamsEventTypeCardCreated SubscriptionNewParamsEventType = "card.created"
+	SubscriptionNewParamsEventTypeCardUpdated SubscriptionNewParamsEventType = "card.updated"
+)
+
+func (r SubscriptionNewParamsEventType) IsKnown() bool {
+	switch r {
+	case SubscriptionNewParamsEventTypeCardCreated, SubscriptionNewParamsEventTypeCardUpdated:
+		return true
+	}
+	return false
+}
+
+type SubscriptionNewParamsStatus string
+
+const (
+	SubscriptionNewParamsStatusActive SubscriptionNewParamsStatus = "active"
+	SubscriptionNewParamsStatusPaused SubscriptionNewParamsStatus = "paused"
+)
+
+func (r SubscriptionNewParamsStatus) IsKnown() bool {
+	switch r {
+	case SubscriptionNewParamsStatusActive, SubscriptionNewParamsStatusPaused:
+		return true
+	}
+	return false
+}
+"
+`;

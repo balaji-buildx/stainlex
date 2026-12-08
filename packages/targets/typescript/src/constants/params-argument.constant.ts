@@ -3,6 +3,7 @@ import {
   type IModelTypeReference,
   type IParameterModel,
   isParamsField,
+  isPositionalArgument,
   type IUnionTypeReference,
   jsonMediaType,
   ParameterLocation,
@@ -12,8 +13,9 @@ import {
 
 import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 
+import type { IParamsArgumentSource } from '../interfaces/i-params-argument-source.js';
 import { mixedParamsArgument, paramsArgumentByLocation } from './params-argument-names.constant.js';
-import { resolveSplitParamsBase } from './streaming-method.constant.js';
+import { isUnconfiguredEventStream, resolveSplitParamsBase } from './streaming-method.constant.js';
 import { typescriptTarget } from './typescript-target.constant.js';
 
 /**
@@ -34,6 +36,25 @@ export const listParamsLocations = (
     ...(composedModels.length > 0 ? [ParameterLocation.body] : []),
   ]),
 ];
+
+/**
+ * Whether the spec requires the body a method's params argument carries (`required: true`), which makes
+ * the argument required even when none of its fields is: hypeman-ts `22f83f9d`
+ * `src/resources/instances/instances.ts:52,177` and grid-js-sdk `f876a478` `src/resources/config.ts:46`.
+ * A method with a positional body field keeps its params argument optional as before: the pinned
+ * evidence has no such method, so how Stainless writes one is UNCONFIRMED.
+ *
+ * @param method - the method.
+ * @returns `true` when the body is required and travels in the params argument.
+ */
+export const isParamsBodyRequired = (method: IMethodModel): boolean =>
+  method.isRequestBodyRequired &&
+  !method.parameters.some(
+    (parameter) => parameter.location === ParameterLocation.body && isPositionalArgument(parameter),
+  ) &&
+  listParamsLocations(method.parameters, method.paramsComposedModels).includes(
+    ParameterLocation.body,
+  );
 
 /**
  * Whether a parameter is a query parameter written with `content: application/json`, which OpenAPI
@@ -227,24 +248,18 @@ export const resolveParamsArgument = (subject: string, method: IMethodModel): st
 };
 
 /**
- * Writes a method's params argument. It defaults to `{}` when the caller need not pass it.
+ * Writes a method's params argument. It defaults to `{}` when the caller need not pass it, and then
+ * also takes `null`, except on an unconfigured event stream (`IParamsArgumentSource.method`, H-M7 5).
  *
  * @param subject - the method, for the error message.
- * @param paramsTypeName - the params type's name: the method's, or a dual-mode method's split base,
- *   the union of its streaming and non-streaming params (F14).
- * @param paramsArgument - the argument's name.
- * @param isParamsRequired - whether the caller must pass it: one of its fields is required or
- *   soft-required, or the method is dual-mode, whose streaming params require the discriminator.
+ * @param source - the params type's name, the argument's name, whether the caller must pass it and
+ *   the method.
  * @returns the argument as TypeScript.
  * @throws UnwritableSdkModelException as a narrowing guard only: a method with params always has a
  *   params type name (`MethodTypeNamingService.claimParamsTypeName`), so no finding lists it.
  */
-export const renderParamsArgument = (
-  subject: string,
-  paramsTypeName: string | null,
-  paramsArgument: string,
-  isParamsRequired: boolean,
-): string => {
+export const renderParamsArgument = (subject: string, source: IParamsArgumentSource): string => {
+  const { paramsTypeName, paramsArgument, isParamsRequired, method } = source;
   if (paramsTypeName === null) {
     throw new UnwritableSdkModelException(
       typescriptTarget,
@@ -252,9 +267,11 @@ export const renderParamsArgument = (
       'non-positional parameters without a params type name',
     );
   }
-  return isParamsRequired
-    ? `${paramsArgument}: ${paramsTypeName}`
-    : `${paramsArgument}: ${paramsTypeName} | null | undefined = {}`;
+  if (isParamsRequired) {
+    return `${paramsArgument}: ${paramsTypeName}`;
+  }
+  const nullType = isUnconfiguredEventStream(method) ? '' : ' | null';
+  return `${paramsArgument}: ${paramsTypeName}${nullType} | undefined = {}`;
 };
 
 /**
@@ -290,8 +307,9 @@ export const renderPlaceEntry = (
 
 /**
  * Joins a generated test call's positional arguments and its params object's entries. With no
- * entry, the params object is left out, unless the method is a dual-mode stream, whose params
- * argument is required (F14), so it passes `{}`.
+ * entry, the params object is left out, unless its argument is required: a dual-mode stream's (F14),
+ * or one carrying a required body (`isParamsBodyRequired`, as hypeman-ts `22f83f9d`
+ * `tests/api-resources/instances/instances.test.ts:245` passes `{}`), so it passes `{}`.
  *
  * @param method - the method under test.
  * @param positional - the positional arguments.
@@ -306,5 +324,6 @@ export const toCallArguments = (
   if (entries.length > 0) {
     return [...positional, `{ ${entries.join(', ')} }`];
   }
-  return resolveSplitParamsBase(method) === null ? [...positional] : [...positional, '{}'];
+  const isParamsRequired = resolveSplitParamsBase(method) !== null || isParamsBodyRequired(method);
+  return isParamsRequired ? [...positional, '{}'] : [...positional];
 };

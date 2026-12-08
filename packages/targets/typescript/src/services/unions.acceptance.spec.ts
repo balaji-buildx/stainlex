@@ -12,7 +12,7 @@ import type { IOutputFile } from '@stainlex/writer-kit';
 import { afterAll, describe, expect, it } from 'vitest';
 
 import { createTypescriptModule } from '../typescript.module.js';
-import { compileStrictly } from './typescript-compile.spec-support.js';
+import { compileStrictly } from '../test-support/typescript-compile.spec-support.js';
 
 const fixtureRoot = fileURLToPath(
   new URL('../../../../../test/fixtures/sdk-model/', import.meta.url),
@@ -179,7 +179,10 @@ describe('unions, written (F21, F7)', () => {
     const cards = readWritten(files, 'src/resources/cards.ts');
 
     expect(unwritableKinds).toEqual([]);
+    // Task ants5 fix round 2: PrimaryCard is a response, not only a property, so it keeps the form
+    // before round 5: the declaration carries the null and the response does not double it.
     expect(cards).toContain('export type PrimaryCard = Card | null;');
+    expect(cards).toContain('APIPromise<PrimaryCard>');
     // OnlyCard is used in requests only, so its schema names Card's Param form (OD-58).
     expect(cards).toContain('export type OnlyCard = CardParam;');
     expect(compileStrictly(files, temporaryDirectory, 'aliases')).toEqual({

@@ -204,6 +204,7 @@ describe('request placement in the SDK model (F6, F8, F19)', () => {
       expect(method.parameters[0]).toMatchObject({ isPositional: true });
       expect(method.parameters[0]?.type).toMatchObject({
         kind: TypeReferenceKind.object,
+        description: null,
         isEmptyObject: true,
         nestedName: { parentNames: [], name: typeName },
       });

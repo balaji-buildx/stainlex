@@ -26,4 +26,36 @@ expect:
   logs:
     present: ['POST https://auth.conformance.invalid/oauth/token: 200']
     absent: [csecret, Y2lkOmNzZWNyZXQ=, tok_logged_1]
-divergences: []
+divergences:
+  - target: go
+    editions: [go.2025-10-08, go.2026-2-3, go.2026-03-10, go.2026-04-15]
+    # Go has no logger (F20), so it logs no line and nothing can leak: the log checks only the absences.
+    # v1 too: O's only logger is the opt-in WithDebugLog (O option/middleware.go:21@f279718); no client option,
+    # log_level included, turns it on.
+    expect:
+      requests:
+        - method: POST
+          path: /oauth/token
+          headers: { authorization: { equals: Basic Y2lkOmNzZWNyZXQ= } }
+        - method: GET
+          path: /records/r1
+          headers: { authorization: { equals: Bearer tok_logged_1 } }
+      outcomes: [{ result: { id: r1 } }]
+      logs: { absent: [csecret, Y2lkOmNzZWNyZXQ=, tok_logged_1] }
+  - target: python
+    editions: [python.2025-10-08, python.2025-11-20]
+    # Python sets the level through its logger, as <PREFIX>_LOG does (O _utils/_logs.py:17-25@b90fe1f), and words
+    # its request line as `Sending HTTP Request: <method> <url>` (O _base_client.py:1003@b90fe1f, L :1004@a345491).
+    # The log checks that line for the token request, and the absences.
+    expect:
+      requests:
+        - method: POST
+          path: /oauth/token
+          headers: { authorization: { equals: Basic Y2lkOmNzZWNyZXQ= } }
+        - method: GET
+          path: /records/r1
+          headers: { authorization: { equals: Bearer tok_logged_1 } }
+      outcomes: [{ result: { id: r1 } }]
+      logs:
+        present: ['Sending HTTP Request: POST https://auth.conformance.invalid/oauth/token']
+        absent: [csecret, Y2lkOmNzZWNyZXQ=, tok_logged_1]

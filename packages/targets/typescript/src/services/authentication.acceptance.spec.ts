@@ -17,7 +17,7 @@ import {
   importGeneratedClient,
   type StubHandler,
 } from './stub-server.spec-support.js';
-import { compileStrictly } from './typescript-compile.spec-support.js';
+import { compileStrictly } from '../test-support/typescript-compile.spec-support.js';
 import { requireShape } from './unwritable-shape.spec-support.js';
 
 const context = { generatorVersion: '0.0.0-test' };
@@ -39,6 +39,8 @@ interface IAuthenticationVariant {
   options: readonly string[];
   /** Lines before `organization`, such as an `edition`. */
   configHead?: readonly string[];
+  /** Lines inside the operation `get /pings`, such as its `security`, each indented six spaces. */
+  operation?: readonly string[];
 }
 
 /** One build of a variant: its SDK model and what the writer wrote. */
@@ -80,6 +82,7 @@ async function buildModel(variant: IAuthenticationVariant): Promise<ISdkModel> {
       'paths:',
       '  /pings:',
       '    get:',
+      ...(variant.operation ?? []),
       '      responses: { "204": { description: Pong. } }',
       '',
     ].join('\n'),
@@ -183,10 +186,18 @@ const nonCredentialHeaderNames: ReadonlySet<string> = new Set([
   'x-stainless-timeout',
 ]);
 
+/** The part of a generated client's `pings` resource these tests call. */
+interface IGeneratedPings {
+  /** Sends the operation `get /pings` with the `__security` the method writes. */
+  list(): PromiseLike<unknown>;
+}
+
 /** The part of a generated client these tests call. */
 interface IGeneratedClient {
   /** Sends a `GET` to a path on the client's base URL. */
   get(path: string): PromiseLike<unknown>;
+  /** The resource `pings`. */
+  pings: IGeneratedPings;
 }
 
 /** The part of a generated `src/client.ts` these tests import. */
@@ -202,15 +213,17 @@ interface IGeneratedClientModule {
  *
  * @param files - the writer's output.
  * @param options - the client's constructor options, besides its base URL.
+ * @param send - sends the one request, `client.get('/probe')` unless given.
  * @returns every header the request carried except the non-credential ones, by lowercase name.
  */
 async function sendHeaders(
   files: readonly IOutputFile[],
   options: Record<string, string>,
+  send: (client: IGeneratedClient) => PromiseLike<unknown> = (client) => client.get('/probe'),
 ): Promise<Record<string, string>> {
   const generated = await importGeneratedClient<IGeneratedClientModule>(files, temporaryDirectory);
   stubServer.reset(() => ({ body: {} }));
-  await new generated.Acme({ ...options, baseURL: stubServer.baseUrl }).get('/probe');
+  await send(new generated.Acme({ ...options, baseURL: stubServer.baseUrl }));
   const [received = {}] = stubServer.receivedHeaders;
   return Object.fromEntries(
     Object.entries(received).flatMap(([name, value]) =>
@@ -294,6 +307,18 @@ const apiKeyScheme = [
 ];
 const apiKeyOption = '    api_key: { type: string, auth: { security_scheme: KeyAuth } }';
 const basicScheme = ['    BasicAuth:', '      type: http', '      scheme: basic'];
+/**
+ * An API key in a cookie, named as `promptingcompany/sdk-typescript` `client.ts:375-380@37288de`
+ * names it (M5c task 509).
+ *
+ * @param name - the cookie name.
+ * @returns the scheme's `components.securitySchemes` lines.
+ */
+function cookieScheme(name: string): string[] {
+  return ['    cookieAuth:', '      type: apiKey', '      in: cookie', `      name: ${name}`];
+}
+const sessionTokenOption =
+  '    session_token: { type: string, nullable: true, auth: { security_scheme: cookieAuth } }';
 const basicOptions = [
   '    username: { type: string, auth: { security_scheme: BasicAuth, role: username } }',
   '    password: { type: string, auth: { security_scheme: BasicAuth, role: password } }',
@@ -365,7 +390,7 @@ describe('authentication in TypeScript (F11, F10)', () => {
     expectCompiles(files);
   });
 
-  it('a scheme and an option both named api_key write apiKeyAuth beside the apiKey field, and the SDK compiles', async () => {
+  it('a scheme and an option both named api_key send the header inline beside the apiKey field (one scheme, H-M7 9), and the SDK compiles', async () => {
     const { files } = await buildSdk({
       schemes: ['    api_key:', '      type: apiKey', '      in: header', '      name: X-Api-Key'],
       options: ['    api_key: { type: string, auth: { security_scheme: api_key } }'],
@@ -373,7 +398,7 @@ describe('authentication in TypeScript (F11, F10)', () => {
 
     const client = contentOf(files, 'src/client.ts');
     expect(client).toContain('apiKey: string;');
-    expect(client).toContain('return buildHeaders([await this.apiKeyAuth(opts)]);');
+    expect(client).toContain("return buildHeaders([{ 'X-Api-Key': this.apiKey }]);");
     expect(await sendHeaders(files, { apiKey: 'k' })).toEqual({ 'x-api-key': 'k' });
     expectCompiles(files);
   });
@@ -455,14 +480,17 @@ describe('authentication in TypeScript (F11, F10)', () => {
       ],
       [apiKeyOption, '    other_key: { type: string, auth: { security_scheme: OtherKey } }'],
     ],
-  ])('lists %s for F11 (phase 2), whatever the edition', async (_label, schemes, options) => {
-    const model = await buildModel({ schemes, options });
+  ])(
+    'lists %s for F11 (phase 2) with per-endpoint security off',
+    async (_label, schemes, options) => {
+      const model = await buildModel({ schemes, options });
 
-    const shapes = typeScriptWriter.findUnwritableShapes(model);
-    const shape = requireShape(shapes, UnwritableShapeKind.duplicateAuthHeader);
-    expect(shape.owner).toBe('F11 (phase 2)');
-    expect(shape.description).toContain('same header');
-  });
+      const shapes = typeScriptWriter.findUnwritableShapes(model);
+      const shape = requireShape(shapes, UnwritableShapeKind.duplicateAuthHeader);
+      expect(shape.owner).toBe('F11 (phase 2)');
+      expect(shape.description).toContain('same header');
+    },
+  );
 
   it('skips a digest scheme: no refusal, no header, and the SDK compiles', async () => {
     const { model, files } = await buildSdk({
@@ -574,7 +602,7 @@ describe('authentication in TypeScript (F11, F10)', () => {
     ]);
   });
 
-  it('unsupportedSecurityScheme is raised only for a cookie key', async () => {
+  it('an OAuth2 client-credentials scheme raises no unsupportedSecurityScheme', async () => {
     const oAuthModel = await buildModel({
       schemes: [
         '    OAuth:',
@@ -586,16 +614,86 @@ describe('authentication in TypeScript (F11, F10)', () => {
         '    secret: { type: string, auth: { security_scheme: OAuth, role: client_secret } }',
       ],
     });
-    const cookieModel = await buildModel({
-      schemes: ['    KeyAuth:', '      type: apiKey', '      in: cookie', '      name: session'],
-      options: [apiKeyOption],
-    });
 
     expect(typeScriptWriter.findUnwritableShapes(oAuthModel)).toEqual([]);
-    expect(
-      typeScriptWriter.findUnwritableShapes(cookieModel).map(({ kind, owner }) => [kind, owner]),
-    ).toEqual([[UnwritableShapeKind.unsupportedSecurityScheme, 'F11 (phase 2)']]);
   });
+
+  it('an API key in a cookie sends the cookie name as a header from its option when set, and nothing when unset', async () => {
+    const { model, files } = await buildSdk({
+      schemes: cookieScheme('better-auth.session_token'),
+      options: [sessionTokenOption],
+    });
+
+    const client = contentOf(files, 'src/client.ts');
+    expect(client).toContain('sessionToken: string | null;');
+    expect(client).toContain(
+      "return buildHeaders([{ 'better-auth.session_token': this.sessionToken }]);",
+    );
+    expect(typeScriptWriter.findUnwritableShapes(model)).toEqual([]);
+    expect(await sendHeaders(files, { sessionToken: 'tok' })).toEqual({
+      'better-auth.session_token': 'tok',
+    });
+    expect(await sendHeaders(files, {})).toEqual({});
+    expectCompiles(files);
+  });
+
+  it('an API key in a cookie is *** in a debug log', async () => {
+    const { files } = await buildSdk({
+      schemes: cookieScheme('better-auth.session_token'),
+      options: [sessionTokenOption],
+    });
+
+    const lines = await sendLogged(files, { sessionToken: 's3ssion', logLevel: 'debug' });
+
+    expect(contentOf(files, 'src/client.ts')).toContain(
+      "#redactedLogNames: readonly string[] = ['better-auth.session_token'];",
+    );
+    expect(stubServer.receivedHeaders[0]?.['better-auth.session_token']).toBe('s3ssion');
+    expect(lines.join(' ')).toContain("'better-auth.session_token': '***'");
+    expect(lines.join(' ')).not.toContain('s3ssion');
+  });
+
+  it('an API key in a cookie is sent by its helper in scheme declaration order', async () => {
+    const { files } = await buildSdk({
+      schemes: [...cookieScheme('better-auth.session_token'), ...bearerScheme, ...apiKeyScheme],
+      options: [sessionTokenOption, tokenOption, apiKeyOption],
+    });
+
+    expect(contentOf(files, 'src/client.ts')).toContain(
+      'return buildHeaders([await this.cookieAuth(opts), await this.bearerAuth(opts), await this.keyAuth(opts)]);',
+    );
+    expect(await sendHeaders(files, { sessionToken: 'tok', token: 'abc', apiKey: 'k' })).toEqual({
+      'better-auth.session_token': 'tok',
+      authorization: 'Bearer abc',
+      'x-api-key': 'k',
+    });
+  });
+
+  it('a cookie name that is not an HTTP header token stays refused as unsupportedSecurityScheme', async () => {
+    const model = await buildModel({
+      schemes: cookieScheme('bad name'),
+      options: [sessionTokenOption],
+    });
+
+    expect(
+      typeScriptWriter
+        .findUnwritableShapes(model)
+        .map(({ kind, owner, specPointer, description }) => [
+          kind,
+          owner,
+          specPointer,
+          description,
+        ]),
+    ).toEqual([
+      [
+        UnwritableShapeKind.unsupportedSecurityScheme,
+        'F11 (phase 2)',
+        '/components/securitySchemes/cookieAuth',
+        'security scheme cookieAuth: its cookie name "bad name" is sent as a header name, and it is not an HTTP token',
+      ],
+    ]);
+  });
+
   it('ACME_LOG=debug logs, and logLevel off logs nothing (F18 contract 8)', async () => {
     const { files } = await buildSdk({ schemes: bearerScheme, options: [tokenOption] });
     vi.stubEnv('ACME_LOG', 'debug');
@@ -671,5 +769,204 @@ describe('authentication in TypeScript (F11, F10)', () => {
     expect(lines.join(' ')).not.toContain('c5ecret');
     expect(lines.join(' ')).not.toContain(btoa('cid:c5ecret'));
     expect(lines.join(' ')).not.toContain('t0ken_abc');
+  });
+});
+
+describe('two schemes on one header under per-endpoint security (F11, ON-5, task 508)', () => {
+  const sharedHeaderSchemes = [
+    '    FirstAuth:',
+    '      type: http',
+    '      scheme: bearer',
+    '    SecondAuth:',
+    '      type: http',
+    '      scheme: bearer',
+  ];
+  const sharedHeaderOptions = [
+    '    first: { type: string, nullable: true, auth: { security_scheme: FirstAuth } }',
+    '    second: { type: string, nullable: true, auth: { security_scheme: SecondAuth } }',
+  ];
+  const perEndpoint = ['edition: 2026-01-30'];
+
+  it('are written, and the SDK compiles', async () => {
+    const { model, files } = await buildSdk({
+      configHead: perEndpoint,
+      schemes: sharedHeaderSchemes,
+      options: sharedHeaderOptions,
+    });
+
+    expect(model.client.isPerEndpointSecurity).toBe(true);
+    expect(typeScriptWriter.findUnwritableShapes(model)).toEqual([]);
+    expect(contentOf(files, 'src/client.ts')).toMatch(
+      /return buildHeaders\(\[\s*helpers\.has\('firstAuth'\) \? await this\.firstAuth\(opts\) : undefined,\s*helpers\.has\('secondAuth'\) \? await this\.secondAuth\(opts\) : undefined,?\s*\]\);/,
+    );
+    expectCompiles(files);
+  });
+
+  it('a method naming only one scheme sends only its header, though the other is set', async () => {
+    const buildNaming = (scheme: string): Promise<IBuiltSdk> =>
+      buildSdk({
+        configHead: perEndpoint,
+        schemes: sharedHeaderSchemes,
+        options: sharedHeaderOptions,
+        operation: [`      security: [{ ${scheme}: [] }]`],
+      });
+    const [second, first] = await Promise.all([
+      buildNaming('SecondAuth'),
+      buildNaming('FirstAuth'),
+    ]);
+    const listPings = (client: IGeneratedClient): PromiseLike<unknown> => client.pings.list();
+    const credentials = { first: 'first', second: 'second' };
+
+    expect(contentOf(second.files, 'src/resources/pings.ts')).toContain(
+      '__security: { secondAuth: true }',
+    );
+    expect(await sendHeaders(second.files, credentials, listPings)).toEqual({
+      authorization: 'Bearer second',
+    });
+    expect(await sendHeaders(first.files, credentials, listPings)).toEqual({
+      authorization: 'Bearer first',
+    });
+  });
+
+  it.each([
+    [
+      'bearer and basic (the Finch pair)',
+      [...bearerScheme, ...basicScheme],
+      [tokenOption, ...basicOptions],
+    ],
+    [
+      'bearer and OAuth2 client credentials (the keycard pair)',
+      [
+        ...bearerScheme,
+        '    OAuth:',
+        '      type: oauth2',
+        '      flows: { clientCredentials: { tokenUrl: /oauth/token, scopes: {} } }',
+      ],
+      [
+        tokenOption,
+        '    client_id: { type: string, auth: { security_scheme: OAuth, role: client_id } }',
+        '    client_secret: { type: string, auth: { security_scheme: OAuth, role: client_secret } }',
+      ],
+    ],
+  ])('%s are written, and the SDK compiles', async (_label, schemes, options) => {
+    const { model, files } = await buildSdk({ configHead: perEndpoint, schemes, options });
+
+    expect(typeScriptWriter.findUnwritableShapes(model)).toEqual([]);
+    expectCompiles(files);
+  });
+
+  it('bearer beside OAuth2 client credentials: a request without __security fetches one token and sends it, the later scheme', async () => {
+    const { files } = await buildSdk({
+      configHead: perEndpoint,
+      schemes: [
+        ...bearerScheme,
+        '    OAuth:',
+        '      type: oauth2',
+        '      flows: { clientCredentials: { tokenUrl: /oauth/token, scopes: {} } }',
+      ],
+      options: [
+        tokenOption,
+        '    client_id: { type: string, auth: { security_scheme: OAuth, role: client_id } }',
+        '    client_secret: { type: string, auth: { security_scheme: OAuth, role: client_secret } }',
+      ],
+    });
+
+    await sendLogged(files, { token: 'abc', clientID: 'cid', clientSecret: 'cs' }, (request) =>
+      request.url === '/oauth/token'
+        ? { body: { access_token: 't0ken', token_type: 'bearer', expires_in: 3600 } }
+        : { body: {} },
+    );
+
+    expect(stubServer.received.map(({ url }) => url)).toEqual(['/oauth/token', '/probe']);
+    expect(stubServer.receivedHeaders[1]?.authorization).toBe('Bearer t0ken');
+  });
+
+  it('a method with security: [] passes __security: {} and sends no credential', async () => {
+    const { files } = await buildSdk({
+      configHead: perEndpoint,
+      schemes: sharedHeaderSchemes,
+      options: sharedHeaderOptions,
+      operation: ['      security: []'],
+    });
+
+    expect(contentOf(files, 'src/resources/pings.ts')).toContain('__security: {}');
+    expect(
+      await sendHeaders(files, { first: 'first', second: 'second' }, (client) =>
+        client.pings.list(),
+      ),
+    ).toEqual({});
+  });
+
+  it('a request without __security sends the later scheme, or the earlier when the later is unset', async () => {
+    const { files } = await buildSdk({
+      configHead: perEndpoint,
+      schemes: sharedHeaderSchemes,
+      options: sharedHeaderOptions,
+    });
+
+    expect(await sendHeaders(files, { first: 'first', second: 'second' })).toEqual({
+      authorization: 'Bearer second',
+    });
+    expect(await sendHeaders(files, { first: 'first' })).toEqual({
+      authorization: 'Bearer first',
+    });
+  });
+
+  it('an alternative requiring both schemes together is still refused', async () => {
+    const model = await buildModel({
+      configHead: perEndpoint,
+      schemes: sharedHeaderSchemes,
+      options: sharedHeaderOptions,
+      operation: ['      security: [{ FirstAuth: [], SecondAuth: [] }]'],
+    });
+
+    const shape = requireShape(
+      typeScriptWriter.findUnwritableShapes(model),
+      UnwritableShapeKind.duplicateAuthHeader,
+    );
+    expect(shape.owner).toBe('F11 (phase 2)');
+    expect(shape.description).toContain('same header');
+    expect(shape.description).toContain('FirstAuth + SecondAuth');
+  });
+
+  it('two API keys in one query parameter are still refused', async () => {
+    const model = await buildModel({
+      configHead: perEndpoint,
+      schemes: [
+        '    FirstKey:',
+        '      type: apiKey',
+        '      in: query',
+        '      name: key',
+        '    SecondKey:',
+        '      type: apiKey',
+        '      in: query',
+        '      name: key',
+      ],
+      options: [
+        '    first: { type: string, auth: { security_scheme: FirstKey } }',
+        '    second: { type: string, auth: { security_scheme: SecondKey } }',
+      ],
+    });
+
+    expect(
+      requireShape(
+        typeScriptWriter.findUnwritableShapes(model),
+        UnwritableShapeKind.duplicateAuthHeader,
+      ).description,
+    ).toContain('same query parameter');
+  });
+
+  it('with per-endpoint security off they are still refused', async () => {
+    const model = await buildModel({
+      schemes: sharedHeaderSchemes,
+      options: sharedHeaderOptions,
+    });
+
+    expect(
+      requireShape(
+        typeScriptWriter.findUnwritableShapes(model),
+        UnwritableShapeKind.duplicateAuthHeader,
+      ).description,
+    ).toContain('same header');
   });
 });

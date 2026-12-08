@@ -1,0 +1,40 @@
+# Spec polling for a repository that holds an OpenAPI spec (F40 "Spec polling"; M6 task 592).
+# Copy this file to `.github/workflows/stainlex-spec-sync.yml`. Every hour it fetches the spec URL;
+# when the text differs from the spec in the repository it commits the change to `stainlex/spec-sync`
+# and opens one pull request into `main`, or stacks a commit on the open one. An unchanged spec
+# touches nothing, and a closed pull request is never reopened.
+#
+# UNCONFIRMED: whether a pull request or branch pushed with the default `GITHUB_TOKEN` starts other
+# workflows (a preview build), and whether the repository lets Actions create pull requests. If not,
+# pass a personal access token or app token as `github_token` and in the checkout step.
+#
+# UNCONFIRMED, none of this is a pinned read of GitHub's docs: the `schedule` and `cron` keys, the
+# `permissions` names, the `actions/checkout` version, and the `<owner>/<repository>/sync@<ref>`
+# form of `uses:`. Replace `<owner>/<repository>` and `<ref>` with where you publish the action.
+name: stainlex spec sync
+
+on:
+  schedule:
+    - cron: '0 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: stainlex-spec-sync
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: <owner>/<repository>/sync@<ref>
+        with:
+          spec_url: https://example.com/openapi.yml
+          oas_path: openapi.yml
+          branch: main
+          github_token: ${{ secrets.GITHUB_TOKEN }}

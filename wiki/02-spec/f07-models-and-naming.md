@@ -6,6 +6,16 @@ area: core
 phase: 1
 depends_on: [F1, F3, F5]
 stainless_keys: ["resources.*.models", "resources.*.models.*.type", "resources.*.models.*.openapi_uri", "resources.*.models.*.deduplicate", "resources.*.models.*.force_generation", "resources.*.models.*.force_params_generation", "resources.*.models.*.param_model", "resources.*.models.*.skip", "resources.*.models.*.only", "resources.*.models.*.deprecated", "resources.*.models.*.to", "resources.*.use_namespace_in_type_names", custom_casings, constants, constants.package, settings.normalizer, prefer_title_over_refnames, settings.prefer_title_over_refnames, settings.suggest_all_potential_models, "custom_casings.*", "custom_casings.*.initialism", "custom_casings.*.snake", "custom_casings.*.pascal", "custom_casings.*.capital", "custom_casings.*.camel", "custom_casings.*.singular", "custom_casings.*.plural", "resources.$shared", "resources.*.models.*", x-stainless-model, x-stainless-model.path, x-stainless-skip, x-stainless-model-skip, x-stainless-model-only, x-stainless-param, x-stainless-any, x-stainless-naming, "x-stainless-naming.*.type_name", x-stainless-variantName, x-stainless-renameMap, x-stainless-const, x-stainless-enum-deprecations, x-enum-descriptions]
+open_in_later_phase:
+  - criterion: `batch-params-type-reuse` (100 rows): one instance, and the same SDK writes it inline in beta
+    owner: phase 3
+    reason: re-check on new evidence (the M4 task 308 note, 2026-11-10)
+  - criterion: `X`/`XParam` (40 rows): Anthropic and Cloudflare contradict each other, so no both-sided rule is built
+    owner: phase 3
+    reason: re-check on new evidence (the M4 task 308 note, 2026-11-10)
+  - criterion: `param_model` and `force_params_generation`: no source
+    owner: phase 3
+    reason: re-check on new evidence (the M4 task 308 note, 2026-11-10)
 ---
 
 # F7 — Models, naming and normalisation
@@ -346,3 +356,40 @@ for them. The rule is stainlex's own, UNCONFIRMED against Stainless.
 - `paramVariantTypeNameClash` (F7, phase 2, OD-58.2) is unchanged.
 
 **2026-11-10 (M3 task 240, D86): status `built`.** Acceptance 1 to 5 pass (`f7-acceptance-1` to `-5`, with `surface.api-md-type-names` for 5). Re-owned to phase 2 and not holding the page (ruling M74, D86): `param_model` conversion helpers and `force_params_generation` (no TypeScript form is sourced, Q29, 36-R1), `namingOverride` and `paramVariantTypeNameClash` (task 116, OD-58.2).
+
+**2026-11-10 (M4 task 308, D103): carry-over evidence verdicts.** Sources: recon R4 and R5 (pinned SHAs, retrieved 2026-11-10) and the [M4 design](../07-implementation/phase-2/m4-design-v1.md) §3.4 and §5. A file counts only under the provenance rule (design §3.4, D103 item 2: Stainless banner on a release before the generator switch; a bannerless runtime file only when identical across two independent same-vintage SDKs). "Phase 3" below means owner "phase 3, re-check on new evidence" (D103 item 4); the diagnostic or refusal stays. No status change.
+
+- `paginated-response-naming` (39 rows): EVIDENCE FOUND in four SDKs (corrected 2026-11-11: the page-class rule holds in three, AN, LI and CF; OA's alias ends in `Page`, see the M5 task 493 note below) (R4 §3; AN `models.ts:55`, `beta/skills/skills.ts:132`; LI `disputes-v2.ts:29`; OA `audit-logs.ts:38`; CF `bgp-prefixes.ts:154`). The page alias is the item name pluralised plus the page class; an inferred item is `<Method>Response`. Owner: M5c build row; the exception cases rest on few instances and stay provisional.
+- Per-resource method-name scope (388 rows): EVIDENCE FOUND (R4 §7; AN `MessageCreateParams` in `messages/messages.ts:2662` and `beta/messages/messages.ts:3531`; CF `zones/settings.ts:1566,2331` for the one numbered case). Names are scoped per resource, and a numbered fallback appears only between siblings of one parent. This contradicts D38's SDK-wide name set. Owner: M5c build row with its own mini-design, which amends D38; gate on the Cloudflare benchmark.
+- `batch-params-type-reuse` (100 rows): PARTIAL (R4 §1). One instance (AN `messages/batches.ts:375`); the same SDK writes it inline in beta (`beta/messages/batches.ts:445`), so the rule is not recoverable. Owner: phase 3.
+- `X`/`XParam` (40 rows): PARTIAL, with a contradiction (R4 §2). One schema used on both sides gives a Param twin in CF (`policies.ts:893,910`) and none in AN. Nobody should build "both-sided means Param". Owner: phase 3.
+- `param_model` and `force_params_generation`: NO SOURCE (R4 §4). Owner: phase 3.
+- `nested-deprecated-model-alias` (2 rows): hand-written, not generator output (R4 §5; AN `messages.ts:2521-2528`, added by human commit b88834fc, #706). Moved to [F37](f37-custom-code-preservation.md); dropped from F7.
+
+**2026-11-10 (M5c task 490, evidence triage).** Rule: [provenance appendix](../07-implementation/phase-2-plan-v1.md) (banner before any generator switch; a line in a generated file from a bot codegen commit; identical across independent SDKs). "Phase 3" means owner "phase 3, re-check on new evidence". Pins and citations: [M5 TypeScript pool](../07-implementation/phase-2/m5-typescript-pool-v1.md). 
+- `namingOverride` and `paramVariantTypeNameClash`: **phase 3.** No generated output paired with a spec shows either (the M4 task 308 reads cover method-name scope and paginated naming, not these). The refusals stay.
+
+**2026-11-10 (M5 task 493): paginated response naming built (TypeScript).** The R4 evidence above is honoured. A paginated method declares no list body: an inline item takes the method's inferred response name (`SkillListResponse`) with its nested objects under it (`SkillListResponse.Source`), and a declared-model item keeps its model. The page alias is the plural of the item name, then the page class (`SkillListResponsesPageCursor`, `ModelInfosPage`, `DisputeV2sCursorPage`, `BGPPrefixesSinglePage`). Against Anthropic 0.85.0 the 39 `paginated-response-naming` rows close: 37 leave the list and 2 (`FileListResponse`) move to `response-model-name-uses`, the real config's `FileMetadata` giving that name. The exception cases stay provisional, and the Cloudflare benchmark has no name expectation to update. **Correction (fix round 1):** the page-class rule rests on three SDKs (AN, LI, CF), not the four R4 §3 lists. OpenAI is an observed exception: its pinned source (cf810ed5) ends the alias in `Page` whatever the class (`audit-logs.ts:38` `AuditLogListResponsesPage = ConversationCursorPage<...>`, `batches.ts:56` `BatchesPage = CursorPage<Batch>`); the cause (a config option or the generator vintage) is UNCONFIRMED, and stainlex follows the three SDKs that agree.
+
+**2026-11-11 (M5 task 492, D38 amended by ON-24): the per-resource method-name scope built.** An inferred
+method type name (params, response, stream event and split params) must be free only in its method's two
+resource families: its resource's parent's family and its resource's own. A method of `$client` is in the
+root family only. Otherwise the name gets the numbered fallback `<name><n>` from 2, as before. These stay
+SDK-wide: declared model names, normalizer V2 shared names and the nested-type ruling. Numbering within a
+family is UNCONFIRMED (D38). See the
+[M5c design](../07-implementation/phase-2/m5c-method-scope-design-v1.md). In the AN parity derivation,
+Beta's ten numbered names lose their number.
+
+- **Known limitation (Task 493 review M1; ruling ON-32, option C).**
+  - **What happens.** A paginated method whose item is a declared model declares no list body
+    (`findDeclaredResponseType`). The SDK model still claims its `<Method>Response` name in the method's
+    families, because names are claimed when methods are bound and pagination is decided after every
+    binding.
+  - **Effect.** A later inferred name of the same family could be numbered against a type that is never
+    written.
+  - **Measured.** On 2026-11-11 the effect was 0. The AN compile derivation has 2 such names and 0
+    method-level `Name/Collision` findings on them. The CF benchmark lint config has none.
+  - **Fixed in the writer.** The TypeScript writer's naming-override clash check skips these names.
+  - **Fixing the SDK model** would mean deciding pagination at binding. That is left for a measured case.
+
+Later dated notes: [Models and naming dated notes](f07-models-and-naming-notes.md).

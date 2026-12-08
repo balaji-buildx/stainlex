@@ -1,4 +1,8 @@
 import { DomainException } from '@stainlex/diagnostics';
+import type { IChildProcessOutcome } from '@stainlex/writer-kit';
+
+/** What follows a quoted compile output that was cut. */
+const cutOutputMarker = '\n…';
 
 /**
  * Raised when a conformance fixture's SDK cannot be built, or its driver cannot be compiled, so none
@@ -22,5 +26,38 @@ export class ConformanceFixtureBuildException extends DomainException {
     reason: string,
   ) {
     super(`The conformance fixture '${fixture}' did not build: ${reason}`);
+  }
+
+  /**
+   * The failure of a fixture whose driver did not compile: how the compile ended, with the start of
+   * what it printed (marked `…` when cut), or why it did not start.
+   *
+   * @param fixture - the fixture's name, its folder under `fixtures/`.
+   * @param outcome - how the driver's compile ended.
+   * @returns the exception to throw.
+   */
+  static fromCompileOutcome(
+    fixture: string,
+    outcome: IChildProcessOutcome,
+  ): ConformanceFixtureBuildException {
+    if (outcome.spawnError !== null) {
+      return new ConformanceFixtureBuildException(
+        fixture,
+        `the driver compile did not start: ${outcome.spawnError}`,
+      );
+    }
+    let ending: string;
+    if (outcome.timedOut) {
+      ending = 'timed out';
+    } else if (outcome.exitCode === null) {
+      ending = `was killed by ${outcome.signal ?? 'a signal'}`;
+    } else {
+      ending = `exited with code ${outcome.exitCode}`;
+    }
+    const marker = outcome.isOutputCut ? cutOutputMarker : '';
+    return new ConformanceFixtureBuildException(
+      fixture,
+      `the driver compile ${ending}: ${outcome.outputHead.trim()}${marker}`,
+    );
   }
 }

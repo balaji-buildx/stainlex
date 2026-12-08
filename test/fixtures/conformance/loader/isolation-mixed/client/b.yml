@@ -1,0 +1,9 @@
+fixture: basic
+description: Excepted for python only, so the go refusal would take it with it.
+client: {}
+routes: []
+calls: [{ target: accounts.retrieve, mode: await }]
+expect: { requests: [], outcomes: [{ result: null }] }
+divergences: []
+targetExceptions:
+  - { target: python, kind: notWritten, owner: F22, reason: webhooks }

@@ -4,20 +4,18 @@ import { join } from 'node:path';
 import {
   type IReadmeBlockUnit,
   type ReadmeBlockUnitService,
-  readmeCheckTsconfigFileName,
   readmeFilePath,
-  readmeUnitDirectory,
 } from '@stainlex/artefacts';
 import {
   type DiagnosticCollector,
   DiagnosticSeverity,
   type IDiagnostic,
 } from '@stainlex/diagnostics';
-import { typescriptCompilerCommand } from '@stainlex/target-typescript';
+import { type IChildProcessOutcome, readmeUnitDirectory } from '@stainlex/writer-kit';
 
 import { readmeTypeCheckFailedCode } from '../constants/target-check-codes.constant.js';
+import { toToolEnvironment } from '../constants/tool-environment.constant.js';
 import { ReadmeBlockCheckOutputException } from '../exceptions/readme-block-check-output.exception.js';
-import type { IChildProcessOutcome } from '../interfaces/i-child-process-outcome.js';
 import type { IReadmeBlockCheckRequest } from '../interfaces/i-readme-block-check-request.js';
 import type { IReadmeBlockError } from '../interfaces/i-readme-block-error.js';
 import type { CheckCommandRunnerService } from './check-command-runner.service.js';
@@ -88,8 +86,12 @@ export class ReadmeBlockCheckService {
    * @throws ReadmeBlockCheckOutputException when tsc fails without naming a README unit.
    */
   async check(request: IReadmeBlockCheckRequest, collector: DiagnosticCollector): Promise<void> {
-    const { target, workingDirectory } = request;
-    const units = this.readmeBlockUnitService.buildUnits(request.model, request.readmeContent);
+    const { target, workingDirectory, command } = request;
+    const units = this.readmeBlockUnitService.buildUnits(
+      request.model,
+      request.readmeContent,
+      target,
+    );
     if (units.length === 0) {
       return;
     }
@@ -100,15 +102,11 @@ export class ReadmeBlockCheckService {
     const outcome = await this.childProcessService.run({
       command: process.execPath,
       args: [
-        this.checkCommandRunnerService.resolveInstalledPath(target, typescriptCompilerCommand),
-        '--noEmit',
-        '--pretty',
-        'false',
-        '-p',
-        readmeCheckTsconfigFileName,
+        this.checkCommandRunnerService.resolveInstalledPath(target, command.command),
+        ...command.args,
       ],
       cwd: workingDirectory,
-      environment: {},
+      environment: toToolEnvironment(command),
       timeoutMs: this.timeoutMs,
       outputLimitChars: compilerOutputLimitChars,
       isEnvironmentIsolated: false,
@@ -195,7 +193,7 @@ export class ReadmeBlockCheckService {
       code: readmeTypeCheckFailedCode,
       severity: DiagnosticSeverity.error,
       message: `README block ${block.index}${heading} does not type-check: ${shown.join('; ')}${more}`,
-      location: { spec: null, config: null },
+      location: { spec: null, config: null, surface: null },
       target,
       fix: typeCheckFailedFix,
     };

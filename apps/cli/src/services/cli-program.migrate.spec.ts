@@ -1,0 +1,277 @@
+import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { createStainlexCore } from '@stainlex/core';
+import { Ajv } from 'ajv';
+import { afterAll, describe, expect, it } from 'vitest';
+
+import { buildStainlessRepository } from '../../../../test/support/stainless-repo-builder.mjs';
+import { ExitCode } from '../enums/exit-code.enum.js';
+import type { IMigrateJsonReport } from '../interfaces/i-migrate-json-report.js';
+import { migrateResultSchema } from '../schemas/migrate-result.schema.js';
+import { resultSchema } from '../schemas/result.schema.js';
+import { CliProgramService } from './cli-program.service.js';
+import { CapturingReporter, FakeHostProcess } from './cli-program.spec-support.js';
+import { ExitCodeService } from './exit-code.service.js';
+
+const fixtureDirectory = fileURLToPath(
+  new URL('../../../../test/fixtures/acme/m0/', import.meta.url),
+);
+
+/** A documented key whose feature has not shipped and which would change the output: an Error. */
+const unshippedKey = "openapi: { code_samples: 'mintlify' }\n";
+
+/** Accepts that Error, with a reason, as the config's `diagnostics.ignored` does. */
+const ignoreUnshippedKey = `diagnostics:
+  ignored:
+    Config/NotYetHonoured:
+      - { reason: accepted for now }
+`;
+
+/** One CLI run: its exit code and what it printed. */
+interface IMigrateRun {
+  exitCode: ExitCode;
+  stdout: string;
+  stderr: string;
+}
+
+/**
+ * `stainlex migrate` through the real pipeline: the CLI program over `createStainlexCore`, run on
+ * copies of the acme fixture. It only reads, so no SDK is built.
+ */
+describe('stainlex migrate', () => {
+  const temporaryRoot = mkdtempSync(join(tmpdir(), 'stainlex-cli-migrate-'));
+  let counter = 0;
+
+  afterAll(() => {
+    rmSync(temporaryRoot, { recursive: true, force: true });
+  });
+
+  /** Copies the acme fixture, with text appended to its config. */
+  function prepareDirectory(configAddition: string): string {
+    counter += 1;
+    const directory = join(temporaryRoot, `project-${String(counter)}`);
+    cpSync(fixtureDirectory, directory, { recursive: true });
+    const configPath = join(directory, 'stainless.yml');
+    writeFileSync(configPath, `${readFileSync(configPath, 'utf8')}${configAddition}`);
+    return directory;
+  }
+
+  /** Runs one command line through the real pipeline in a directory. */
+  async function runCli(directory: string, args: readonly string[]): Promise<IMigrateRun> {
+    const reporter = new CapturingReporter();
+    const exitCode = await new CliProgramService(
+      () =>
+        createStainlexCore({ clock: { now: () => new Date(0) }, random: { nextFloat: () => 0.5 } }),
+      reporter,
+      new ExitCodeService(),
+      new FakeHostProcess(),
+    ).run(['node', 'stainlex', ...args], directory);
+    return { exitCode, stdout: reporter.stdout, stderr: reporter.stderr };
+  }
+
+  it('is a working command, not a later-phase stub', async () => {
+    const run = await runCli(prepareDirectory(''), ['migrate']);
+
+    expect(run.stderr).not.toContain('lands in phase');
+    expect(run.exitCode).toBe(ExitCode.success);
+    expect(run.stdout).toContain('# stainlex migrate report');
+    expect(run.stdout.match(/^## /gmu)).toHaveLength(6);
+    expect(run.stdout).toContain('| `targets.typescript.package_name` | honoured | F21 |');
+    expect(run.stdout).toContain('Result: PASSED');
+  });
+
+  it('validates the JSON against the schema and against schema --result', async () => {
+    const directory = prepareDirectory(unshippedKey);
+    const report = JSON.parse(
+      (await runCli(directory, ['migrate', '--format', 'json'])).stdout,
+    ) as IMigrateJsonReport;
+    const published = JSON.parse(
+      (await runCli(directory, ['schema', '--result'])).stdout,
+    ) as object;
+
+    const validate = new Ajv({ allErrors: true }).compile(migrateResultSchema);
+    const validatePublished = new Ajv({ allErrors: true }).compile(published);
+
+    expect(validate(report)).toBe(true);
+    expect(validate.errors ?? []).toEqual([]);
+    expect(validatePublished(report)).toBe(true);
+    expect(resultSchema).toEqual(published);
+    expect(report).toMatchObject({ schemaVersion: 6, result: { errorCount: 1, isFailing: true } });
+    expect(report.inputs).toMatchObject({
+      configPath: 'stainless.yml',
+      specPaths: ['openapi.yml'],
+      discoveryRule: "the workspace file's stainless_config",
+    });
+    expect(report.keys.find(({ key }) => key === 'openapi.code_samples')).toEqual({
+      key: 'openapi.code_samples',
+      status: 'notYetHonoured',
+      owner: 'F36',
+      diagnosticCode: 'Config/NotYetHonoured',
+      replacement: null,
+    });
+    expect(report.findings).toEqual([
+      expect.objectContaining({ code: 'Config/NotYetHonoured', key: 'openapi.code_samples' }),
+    ]);
+  });
+
+  it('writes both reports under --out, byte-identical on two runs', async () => {
+    const directory = prepareDirectory('');
+
+    const first = await runCli(directory, ['migrate', '--out', 'report']);
+    const markdown = readFileSync(join(directory, 'report', 'migration-report.md'), 'utf8');
+    const json = readFileSync(join(directory, 'report', 'migration-report.json'), 'utf8');
+    const second = await runCli(directory, ['migrate', '--out', 'report']);
+
+    expect(markdown).toBe(first.stdout);
+    expect(JSON.parse(json)).toMatchObject({ schemaVersion: 6 });
+    expect(second.stdout).toBe(first.stdout);
+    expect(readFileSync(join(directory, 'report', 'migration-report.md'), 'utf8')).toBe(markdown);
+    expect(readFileSync(join(directory, 'report', 'migration-report.json'), 'utf8')).toBe(json);
+    expect(`${markdown}${json}`).not.toContain('\r');
+  });
+
+  it('exits 1 on an unsuppressed error and 0 once it is ignored', async () => {
+    const failing = await runCli(prepareDirectory(unshippedKey), ['migrate']);
+    const ignored = await runCli(prepareDirectory(`${unshippedKey}${ignoreUnshippedKey}`), [
+      'migrate',
+    ]);
+
+    expect(failing.exitCode).toBe(ExitCode.failed);
+    expect(failing.stdout).toContain('Result: FAILED (1 error, 0 warnings)');
+    expect(ignored.exitCode).toBe(ExitCode.success);
+    expect(ignored.stdout).toContain('Result: PASSED (0 errors, 0 warnings)');
+  });
+
+  it('reports a config that does not validate, and writes no file without --out', async () => {
+    const directory = prepareDirectory('targets: [not, a, mapping]\n');
+
+    const run = await runCli(directory, ['migrate']);
+
+    expect(run.exitCode).toBe(ExitCode.failed);
+    expect(run.stdout).toContain('Not available');
+    expect(run.stdout).toContain('Result: FAILED');
+    expect(existsSync(join(directory, 'report'))).toBe(false);
+  });
+
+  it('keeps what was found when a later part failed: only that part is null', async () => {
+    const validate = new Ajv({ allErrors: true }).compile(migrateResultSchema);
+    const invalidConfig = JSON.parse(
+      (
+        await runCli(prepareDirectory('targets: [not, a, mapping]\n'), [
+          'migrate',
+          '--format',
+          'json',
+        ])
+      ).stdout,
+    ) as IMigrateJsonReport;
+    const brokenSpecDirectory = prepareDirectory('');
+    writeFileSync(join(brokenSpecDirectory, 'openapi.yml'), 'not: an openapi document\n');
+    const brokenSpec = JSON.parse(
+      (await runCli(brokenSpecDirectory, ['migrate', '--format', 'json'])).stdout,
+    ) as IMigrateJsonReport;
+
+    expect(validate(invalidConfig)).toBe(true);
+    expect(validate.errors ?? []).toEqual([]);
+    expect(invalidConfig.inputs).toMatchObject({
+      configPath: 'stainless.yml',
+      transformCount: null,
+    });
+    expect(invalidConfig.editions).toBeNull();
+    expect(invalidConfig.keys).toEqual([]);
+    expect(invalidConfig.result.isFailing).toBe(true);
+    expect(validate(brokenSpec)).toBe(true);
+    expect(brokenSpec.inputs).toMatchObject({ configPath: 'stainless.yml', specHash: null });
+    expect(brokenSpec.editions).not.toBeNull();
+    expect(brokenSpec.keys.length).toBeGreaterThan(0);
+    expect(brokenSpec.result.isFailing).toBe(true);
+  });
+
+  it('reports a run that stopped before the config was read: inputs and editions are null', async () => {
+    const directory = prepareDirectory('');
+    rmSync(join(directory, '.stainless'), { recursive: true, force: true });
+    cpSync(join(directory, 'stainless.yml'), join(directory, 'stainlex.yml'));
+
+    const run = await runCli(directory, ['migrate', '--format', 'json']);
+    const report = JSON.parse(run.stdout) as IMigrateJsonReport;
+    const validate = new Ajv({ allErrors: true }).compile(migrateResultSchema);
+
+    expect(run.exitCode).toBe(ExitCode.failed);
+    expect(validate(report)).toBe(true);
+    expect(validate.errors ?? []).toEqual([]);
+    expect(report.inputs).toBeNull();
+    expect(report.editions).toBeNull();
+    expect(report.findings).toEqual([
+      expect.objectContaining({ code: 'Migration/AmbiguousConfigFile', severity: 'fatal' }),
+    ]);
+  });
+
+  it('records the workspace project and the transform count', async () => {
+    const directory = prepareDirectory('');
+    writeFileSync(
+      join(directory, '.stainless', 'workspace.json'),
+      JSON.stringify({
+        project: 'acme',
+        openapi_spec: '../openapi.yml',
+        stainless_config: '../stainless.yml',
+      }),
+    );
+
+    const report = JSON.parse(
+      (await runCli(directory, ['migrate', '--format', 'json'])).stdout,
+    ) as IMigrateJsonReport;
+
+    expect(report.inputs).toMatchObject({ projectName: 'acme', transformCount: 0 });
+  });
+
+  it('refuses the export flags without --check-export, as a usage error', async () => {
+    const run = await runCli(prepareDirectory(''), ['migrate', '--repo', 'mirror.git']);
+
+    expect(run.exitCode).toBe(ExitCode.usage);
+    expect(run.stderr).toContain('need --check-export');
+  });
+
+  it('exits 1 on an unintegrated generated commit under --check-export, and validates the JSON', async () => {
+    const directory = prepareDirectory('');
+    const { mirrorPath } = buildStainlessRepository(directory, 'sdk', {
+      unintegratedCommitCount: 1,
+    });
+
+    const run = await runCli(directory, [
+      'migrate',
+      '--check-export',
+      '--repo',
+      mirrorPath,
+      '--format',
+      'json',
+    ]);
+    const report = JSON.parse(run.stdout) as IMigrateJsonReport;
+
+    expect(run.exitCode).toBe(ExitCode.failed);
+    expect(new Ajv({ allErrors: true }).compile(migrateResultSchema)(report)).toBe(true);
+    expect(report.findings.map(({ code }) => code)).toContain('Adoption/GeneratedNotIntegrated');
+  });
+
+  it('names the edition --write dropped on stderr, and rewrites targets.node', async () => {
+    const directory = prepareDirectory('');
+    const configPath = join(directory, 'stainless.yml');
+    const lines = ['organization: { name: acme }', 'targets:'];
+    writeFileSync(
+      configPath,
+      [...lines, '  node:', '    package_name: acme', '    edition: node.2025-10-08', ''].join(
+        '\n',
+      ),
+    );
+
+    const run = await runCli(directory, ['migrate', '--write']);
+
+    expect(run.stderr).toContain(
+      'migrate --write applied: nodeTarget (dropped edition node.2025-10-08)',
+    );
+    expect(readFileSync(configPath, 'utf8')).toBe(
+      [...lines, '  typescript:', '    package_name: acme', ''].join('\n'),
+    );
+  });
+});

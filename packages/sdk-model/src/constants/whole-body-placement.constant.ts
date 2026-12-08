@@ -196,3 +196,22 @@ export const listSpreadBodyFields = (method: IMethodModel): IPropertyModel[] => 
 export const isSpreadBody = (method: IMethodModel, parameter: IParameterModel): boolean =>
   method.isBodySpread &&
   parameter === findWholeBodyField(method.parameters, method.bodyParameterName);
+
+/**
+ * Finds the positional parameter holding a body sent whole that is an empty object
+ * (`x-stainless-empty-object`, or closed by `additionalProperties: false`); moved out of
+ * `MethodBindingService` in task 639, unchanged.
+ *
+ * @param parameters - a method's parameters.
+ * @returns the parameter, or `undefined` when there is none.
+ */
+export const findEmptyWholeBody = (
+  parameters: readonly IParameterModel[],
+): IParameterModel | undefined =>
+  parameters.find(
+    ({ isPositional, location, type }) =>
+      isPositional &&
+      location === ParameterLocation.body &&
+      type.kind === TypeReferenceKind.object &&
+      type.isEmptyObject,
+  );

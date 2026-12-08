@@ -9,12 +9,14 @@ import {
   objectStyleSentByFormat,
   scalarStyleSent,
 } from '../constants/query-style.constant.js';
+import { targetQueryDefaults } from '../constants/target-query-defaults.constant.js';
 import { ArrayFormat } from '../enums/array-format.enum.js';
 import { NestedFormat } from '../enums/nested-format.enum.js';
 import { ParameterLocation } from '../enums/parameter-location.enum.js';
 import { QueryValueShape } from '../enums/query-value-shape.enum.js';
 import type { IParameterModel } from '../interfaces/i-parameter-model.js';
 import type { IQuerySettingsModel } from '../interfaces/i-query-settings-model.js';
+import type { ITargetQueryDefaultModel } from '../interfaces/i-target-query-default-model.js';
 import type { IQueryStyleSent } from '../interfaces/i-query-style-sent.js';
 import type { IResolvedSpecNode } from '../interfaces/i-resolved-spec-node.js';
 import type { ISchemaFinding } from '../interfaces/i-schema-finding.js';
@@ -70,13 +72,26 @@ export class ParameterSerialisationService {
    * (CR:114-115). Every value is honoured (F19 contracts 1 and 2).
    *
    * @param config - the validated config.
-   * @returns the query formats the SDK sends.
+   * @param defaults - the per-target defaults, `targetQueryDefaults` unless a spec supplies its own.
+   * @returns the query formats the SDK sends, with the per-target defaults the config does not
+   *   override: a format the config sets applies to every target, so it drops that target default.
    */
-  resolveQuerySettings(config: IStainlessConfig): IQuerySettingsModel {
+  resolveQuerySettings(
+    config: IStainlessConfig,
+    defaults: readonly ITargetQueryDefaultModel[] = targetQueryDefaults,
+  ): IQuerySettingsModel {
     const { array_format: arrayFormat, nested_format: nestedFormat } = config.query_settings ?? {};
     return {
       arrayFormat: arrayFormat === undefined ? ArrayFormat.comma : ArrayFormat[arrayFormat],
       nestedFormat: nestedFormat === undefined ? NestedFormat.brackets : NestedFormat[nestedFormat],
+      targetDefaults: defaults.flatMap(({ target, ...formats }) => {
+        const unset: ITargetQueryDefaultModel = {
+          target,
+          ...(arrayFormat === undefined ? { arrayFormat: formats.arrayFormat } : {}),
+          ...(nestedFormat === undefined ? { nestedFormat: formats.nestedFormat } : {}),
+        };
+        return unset.arrayFormat === undefined && unset.nestedFormat === undefined ? [] : [unset];
+      }),
     };
   }
 

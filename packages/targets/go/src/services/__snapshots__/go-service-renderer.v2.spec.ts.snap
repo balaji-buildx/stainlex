@@ -1,0 +1,222 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`the v2 services (M5b task 450) > writes header params as snapshotted; the SDK builds and sends each header item once > note.go 1`] = `
+"// File generated from our OpenAPI spec by stainlex 0.0.0-test.
+
+package noteco
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"mime/multipart"
+	"net/http"
+	"net/url"
+	"slices"
+
+	"example.invalid/noteco-go/internal/apiform"
+	"example.invalid/noteco-go/internal/apijson"
+	"example.invalid/noteco-go/internal/apiquery"
+	"example.invalid/noteco-go/internal/requestconfig"
+	"example.invalid/noteco-go/option"
+	"example.invalid/noteco-go/packages/param"
+	"example.invalid/noteco-go/packages/respjson"
+)
+
+// NoteService contains methods and other services that help with interacting with
+// the noteco API.
+//
+// Note, unlike clients, this service does not read variables from the environment
+// automatically. You should not instantiate this service directly, and instead use
+// the [NewNoteService] method instead.
+type NoteService struct {
+	Options []option.RequestOption
+}
+
+// NewNoteService generates a new service that applies the given options to each
+// request. These options are applied after the parent client's options (if there
+// is one), and before any request-specific options.
+func NewNoteService(opts ...option.RequestOption) (r NoteService) {
+	r = NoteService{}
+	r.Options = opts
+	return
+}
+
+func (r *NoteService) New(ctx context.Context, params NoteNewParams, opts ...option.RequestOption) (res *Note, err error) {
+	for _, v := range params.XFeature {
+		opts = append(opts, option.WithHeaderAdd("x-feature", fmt.Sprintf("%v", v)))
+	}
+	opts = slices.Concat(r.Options, opts)
+	path := "notes"
+	err = requestconfig.ExecuteNewRequest(ctx, http.MethodPost, path, params, &res, opts...)
+	return res, err
+}
+
+func (r *NoteService) Get(ctx context.Context, noteID string, query NoteGetParams, opts ...option.RequestOption) (res *Note, err error) {
+	for _, v := range query.XFeature {
+		opts = append(opts, option.WithHeaderAdd("x-feature", fmt.Sprintf("%v", v)))
+	}
+	opts = slices.Concat(r.Options, opts)
+	if noteID == "" {
+		err = errors.New("missing required note_id parameter")
+		return nil, err
+	}
+	path := fmt.Sprintf("notes/%s", noteID)
+	err = requestconfig.ExecuteNewRequest(ctx, http.MethodGet, path, nil, &res, opts...)
+	return res, err
+}
+
+func (r *NoteService) Delete(ctx context.Context, noteID string, body NoteDeleteParams, opts ...option.RequestOption) (res *Note, err error) {
+	for _, v := range body.XFeature {
+		opts = append(opts, option.WithHeaderAdd("x-feature", fmt.Sprintf("%v", v)))
+	}
+	opts = slices.Concat(r.Options, opts)
+	if noteID == "" {
+		err = errors.New("missing required note_id parameter")
+		return nil, err
+	}
+	path := fmt.Sprintf("notes/%s", noteID)
+	err = requestconfig.ExecuteNewRequest(ctx, http.MethodDelete, path, nil, &res, opts...)
+	return res, err
+}
+
+func (r *NoteService) Archive(ctx context.Context, noteID string, body NoteArchiveParams, opts ...option.RequestOption) (res *Note, err error) {
+	for _, v := range body.XFeature {
+		opts = append(opts, option.WithHeaderAdd("x-feature", fmt.Sprintf("%v", v)))
+	}
+	opts = slices.Concat(r.Options, opts)
+	if noteID == "" {
+		err = errors.New("missing required note_id parameter")
+		return nil, err
+	}
+	path := fmt.Sprintf("notes/%s/archive", noteID)
+	err = requestconfig.ExecuteNewRequest(ctx, http.MethodPost, path, nil, &res, opts...)
+	return res, err
+}
+
+func (r *NoteService) Search(ctx context.Context, params NoteSearchParams, opts ...option.RequestOption) (res *Note, err error) {
+	for _, v := range params.XFeature {
+		opts = append(opts, option.WithHeaderAdd("x-feature", fmt.Sprintf("%v", v)))
+	}
+	opts = slices.Concat(r.Options, opts)
+	path := "notes"
+	err = requestconfig.ExecuteNewRequest(ctx, http.MethodGet, path, params, &res, opts...)
+	return res, err
+}
+
+func (r *NoteService) Upload(ctx context.Context, params NoteUploadParams, opts ...option.RequestOption) (res *Note, err error) {
+	for _, v := range params.XFeature {
+		opts = append(opts, option.WithHeaderAdd("x-feature", fmt.Sprintf("%v", v)))
+	}
+	opts = slices.Concat(r.Options, opts)
+	path := "notes/upload"
+	err = requestconfig.ExecuteNewRequest(ctx, http.MethodPost, path, params, &res, opts...)
+	return res, err
+}
+
+type Note struct {
+	ID string \`json:"id" api:"required"\`
+	// A feature.
+	Feature Feature \`json:"feature" api:"required"\`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		ID          respjson.Field
+		Feature     respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} \`json:"-"\`
+}
+
+// Returns the unmodified JSON received from the API
+func (r Note) RawJSON() string { return r.JSON.raw }
+func (r *Note) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// A feature.
+type Feature = string
+
+const (
+	FeatureAlpha Feature = "alpha"
+	FeatureBeta  Feature = "beta"
+)
+
+type NoteNewParams struct {
+	Feature Feature \`json:"feature,omitzero" api:"required"\`
+	Title   string  \`json:"title" api:"required"\`
+	// Any of "red", "blue".
+	Labels []string \`json:"labels,omitzero"\`
+	// The features to turn on.
+	XFeature []Feature \`header:"x-feature,omitzero" json:"-"\`
+	paramObj
+}
+
+func (r NoteNewParams) MarshalJSON() (data []byte, err error) {
+	type shadow NoteNewParams
+	return param.MarshalObject(r, (*shadow)(&r))
+}
+func (r *NoteNewParams) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+type NoteGetParams struct {
+	// The features to turn on.
+	XFeature []Feature \`header:"x-feature,omitzero" json:"-"\`
+	paramObj
+}
+
+type NoteDeleteParams struct {
+	// The features to turn on.
+	XFeature []Feature \`header:"x-feature,omitzero" json:"-"\`
+	paramObj
+}
+
+type NoteArchiveParams struct {
+	// The features to turn on.
+	XFeature []Feature \`header:"x-feature,omitzero" json:"-"\`
+	paramObj
+}
+
+type NoteSearchParams struct {
+	Limit param.Opt[int64] \`query:"limit,omitzero" json:"-"\`
+	// The features to turn on.
+	XFeature []Feature \`header:"x-feature,omitzero" json:"-"\`
+	paramObj
+}
+
+// URLQuery serializes [NoteSearchParams]'s query parameters as \`url.Values\`.
+func (r NoteSearchParams) URLQuery() (v url.Values, err error) {
+	return apiquery.MarshalWithSettings(r, apiquery.QuerySettings{
+		ArrayFormat:  apiquery.ArrayQueryFormatComma,
+		NestedFormat: apiquery.NestedQueryFormatBrackets,
+	})
+}
+
+type NoteUploadParams struct {
+	File io.Reader \`json:"file,omitzero" api:"required" format:"binary"\`
+	// The features to turn on.
+	XFeature []Feature \`header:"x-feature,omitzero" json:"-"\`
+	paramObj
+}
+
+func (r NoteUploadParams) MarshalMultipart() (data []byte, contentType string, err error) {
+	buf := bytes.NewBuffer(nil)
+	writer := multipart.NewWriter(buf)
+	err = apiform.MarshalRoot(r, writer)
+	if err == nil {
+		err = apiform.WriteExtras(writer, r.ExtraFields())
+	}
+	if err != nil {
+		writer.Close()
+		return nil, "", err
+	}
+	err = writer.Close()
+	if err != nil {
+		return nil, "", err
+	}
+	return buf.Bytes(), writer.FormDataContentType(), nil
+}
+"
+`;

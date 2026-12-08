@@ -8,10 +8,10 @@ import {
   isPositionalArgument,
   RequestEncoding,
   ResponseKind,
-  TypeReferenceKind,
 } from '@stainlex/sdk-model';
 
 import {
+  isParamsBodyRequired,
   renderParamsArgument,
   resolveParamsArgument,
 } from '../constants/params-argument.constant.js';
@@ -190,12 +190,12 @@ export class ResourceMethodService {
       ...(paramsArgument === null
         ? []
         : [
-            renderParamsArgument(
-              subject,
-              splitParamsBase ?? method.paramsTypeName,
+            renderParamsArgument(subject, {
+              paramsTypeName: splitParamsBase ?? method.paramsTypeName,
               paramsArgument,
               isParamsRequired,
-            ),
+              method,
+            }),
           ]),
       'options?: RequestOptions',
     ];
@@ -313,6 +313,13 @@ export class ResourceMethodService {
     ];
     return [
       ...entries.options,
+      // A paginated list that is not a `GET` says so after the params entries and before `...options`,
+      // as OA `cf810ed5` `resources/vector-stores/vector-stores.ts:113-118` writes
+      // `{ body, method: 'post', ...options }`; `getAPIList` sends a `GET` otherwise. Its place
+      // relative to the request defaults is UNCONFIRMED: no pinned SDK has a method with both.
+      ...(method.pagination !== null && method.httpMethod !== HttpMethod.get
+        ? [`method: '${method.httpMethod}'`]
+        : []),
       ...this.renderRequestDefaults(method),
       '...options',
       ...(headers.length === 0
@@ -359,7 +366,7 @@ export class ResourceMethodService {
   ): string[] {
     const positional = method.parameters.filter(isPositionalArgument);
     return positional.map((parameter, index) => {
-      const name = this.parts.typeScriptNamingService.toCamelCase(parameter.name, casing);
+      const name = this.parts.typeScriptNamingService.toParameterName(parameter.name, casing);
       const type = this.parts.typeDeclarationService.renderType(parameter.type, requestScope);
       const isRequiredLater =
         isParamsRequired ||
@@ -390,8 +397,10 @@ export class ResourceMethodService {
   /**
    * Writes a paginated method's return type and call (F13): it returns
    * `PagePromise<CardsPage, Card>` (the alias of `CursorPage<Card>`, or the class itself when the item has no alias) and asks the client for the page class, as the reference
-   * SDK does: `getAPIList(path, CursorPage<Card>, options)` for a `GET`, else
-   * `requestAPIList(CursorPage<Card>, { method, path, ...options })`.
+   * SDK does: `getAPIList(path, CursorPage<Card>, options)`, with a `method` entry for any other
+   * method than `GET` (`listOptionEntries`; OA `cf810ed5` `vector-stores.ts:113-118`).
+   * `requestAPIList` is not called with a page class, because the class takes its typed body and
+   * `requestAPIList`'s constructor type takes `unknown`.
    *
    * @param method - a paginated method.
    * @param path - the written path.
@@ -418,13 +427,14 @@ export class ResourceMethodService {
     const [pageClass] = this.listPageClassNames([method], model);
     const page = `${pageClass ?? ''}<${itemType}>`;
     const itemsPage =
-      pagination?.hasPageAlias === true && pagination.itemType.kind === TypeReferenceKind.model
-        ? this.parts.typeScriptNamingService.toPageAliasName(pagination.itemType.name, model.casing)
+      pagination?.hasPageAlias === true && pagination.itemName !== null
+        ? this.parts.typeScriptNamingService.toPageAliasName(
+            pagination.itemName,
+            pagination.schemeName,
+            model.casing,
+          )
         : page;
-    const call =
-      method.httpMethod === HttpMethod.get
-        ? `getAPIList(${path}, ${page}, ${this.renderRequestOptions(optionEntries)})`
-        : `requestAPIList(${page}, { ${[`method: '${method.httpMethod}'`, `path: ${path}`, ...optionEntries].join(', ')} })`;
+    const call = `getAPIList(${path}, ${page}, ${this.renderRequestOptions(optionEntries)})`;
     return [`PagePromise<${itemsPage}, ${itemType}>`, call];
   }
 
@@ -485,11 +495,14 @@ export class ResourceMethodService {
   }
 
   /**
-   * Whether the caller must pass the params argument: one of its fields is required or
-   * soft-required, whether the method's own or one of the declared models its body composes.
+   * Whether the caller must pass the params argument: the spec requires the body the argument
+   * carries, even with no required field (hypeman-ts `22f83f9d` `instances.ts:52,177`, grid-js-sdk
+   * `f876a478` `config.ts:46`), or one of its fields is required or soft-required, whether the
+   * method's own or one of the declared models its body composes.
    */
   private hasRequiredParams(method: IMethodModel, requestScope: ITypeScope): boolean {
     return (
+      isParamsBodyRequired(method) ||
       this.parts.typeDeclarationService.hasRequiredComposedProperty(
         method.paramsComposedModels,
         requestScope,

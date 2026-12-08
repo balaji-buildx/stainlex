@@ -98,25 +98,45 @@ export class CredentialReferenceService {
   /**
    * Lists the header and query names whose values the client's log writes as `***`, besides the
    * runtime's fixed `authorization`, `cookie` and `set-cookie` (F18 contract 8, N5): each API-key
-   * scheme's header or query name, in scheme order.
+   * scheme's header, cookie or query name, in scheme order.
    *
    * @remarks
    * Bearer, basic and OAuth2 credentials travel in `Authorization`, which the fixed list covers. An
    * auth-bound option with a differing `send_*` transport is refused as `authBoundTransport`, and one
    * that repeats the scheme's own name is sent once, so the scheme names are the whole list (OD-32). A
-   * cookie key is refused as `unsupportedSecurityScheme`, so no cookie name is listed.
+   * cookie key is sent as a header named as its cookie (`toApiKeyHeaderName`, M5c task 509), which
+   * the fixed `cookie` entry does not cover, so its name is listed too.
    *
    * @param client - the client model, whose schemes are read.
    * @returns the names, as the schemes write them.
    */
   listRedactedNames(client: IClientModel): string[] {
-    return client.securitySchemes.flatMap(({ kind, apiKeyName, apiKeyLocation }) =>
-      kind === SecuritySchemeKind.apiKey &&
-      apiKeyName !== null &&
-      (apiKeyLocation === ParameterLocation.header || apiKeyLocation === ParameterLocation.query)
-        ? [apiKeyName]
-        : [],
-    );
+    return client.securitySchemes.flatMap((scheme) => {
+      const isQueryKey =
+        scheme.kind === SecuritySchemeKind.apiKey &&
+        scheme.apiKeyLocation === ParameterLocation.query;
+      const name = isQueryKey ? scheme.apiKeyName : this.toApiKeyHeaderName(scheme);
+      return name === null ? [] : [name];
+    });
+  }
+
+  /**
+   * Names the header an API-key scheme writes its credential to: the `name` of a key `in: header`,
+   * or of a key `in: cookie`, whose cookie name the SDK sends as a request header with no prefix
+   * (F11, M5c task 509). The one bannered, bot-authored source writes `cookieAuth` as
+   * `buildHeaders([{ 'better-auth.session_token': this.sessionToken }])`
+   * (`promptingcompany/sdk-typescript` `client.ts:375-380@37288de`, introduced by bot commit
+   * `67eb1ec`); whether a `Cookie` header is also sent is UNCONFIRMED, so none is.
+   *
+   * @param scheme - the scheme.
+   * @returns the header name as the scheme writes it, or `null` for a scheme that writes none: any
+   *   other kind, and an API key in the query.
+   */
+  toApiKeyHeaderName(scheme: ISecuritySchemeModel): string | null {
+    const { kind, apiKeyName, apiKeyLocation } = scheme;
+    const isHeaderLocation =
+      apiKeyLocation === ParameterLocation.header || apiKeyLocation === ParameterLocation.cookie;
+    return kind === SecuritySchemeKind.apiKey && isHeaderLocation ? apiKeyName : null;
   }
 
   /** The roles of the options one scheme's credentials are read from. */

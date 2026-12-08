@@ -1,4 +1,4 @@
-fixture: client-core
+fixture: client-core-static
 description: 'F16 contract 3: a 404 message is the body message stringified when not a string, else the whole body, else "status code (no body)", and a body that is not JSON is the message as written.'
 client: { env: { ACME_API_KEY: k_env } }
 routes:
@@ -25,4 +25,77 @@ expect:
     - { error: { kind: status, status: 404, message: { equals: '404 {"detail":"x"}' } } }
     - { error: { kind: status, status: 404, message: { equals: 404 status code (no body) } } }
     - { error: { kind: status, status: 404, message: { equals: 404 oops } } }
-divergences: []
+divergences:
+  - target: go
+    editions: [go.2025-10-08, go.2026-2-3, go.2026-03-10, go.2026-04-15]
+    # Go's status error is `<METHOD> "<url>": <status> <status text> <raw JSON body>`, empty when the body
+    # is absent or not JSON (H internal/apierror/apierror.go:34-37@8dd4897; v1 the same, O :37-40@f279718).
+    expect:
+      requests:
+        - { method: GET, path: /cards/c1 }
+        - { method: GET, path: /cards/c1 }
+        - { method: GET, path: /cards/c1 }
+        - { method: GET, path: /cards/c1 }
+      outcomes:
+        - error:
+            {
+              kind: status,
+              status: 404,
+              message:
+                {
+                  equals: 'GET "https://production.conformance.invalid/cards/c1": 404 Not Found {"message":{"code":1}}',
+                },
+            }
+        - error:
+            {
+              kind: status,
+              status: 404,
+              message:
+                {
+                  equals: 'GET "https://production.conformance.invalid/cards/c1": 404 Not Found {"detail":"x"}',
+                },
+            }
+        - {
+            error:
+              {
+                kind: status,
+                status: 404,
+                message:
+                  {
+                    equals: 'GET "https://production.conformance.invalid/cards/c1": 404 Not Found ',
+                  },
+              },
+          }
+        - {
+            error:
+              {
+                kind: status,
+                status: 404,
+                message:
+                  {
+                    equals: 'GET "https://production.conformance.invalid/cards/c1": 404 Not Found ',
+                  },
+              },
+          }
+  - target: python
+    editions: [python.2025-10-08, python.2025-11-20]
+    # Python's status message is `Error code: <status> - <body>` for a JSON body, the body as Python
+    # prints it; the body text for one that is not JSON; `Error code: <status>` for none
+    # (O _base_client.py:413-422@b90fe1f, I and L the same).
+    expect:
+      requests:
+        - { method: GET, path: /cards/c1 }
+        - { method: GET, path: /cards/c1 }
+        - { method: GET, path: /cards/c1 }
+        - { method: GET, path: /cards/c1 }
+      outcomes:
+        - error:
+            {
+              kind: status,
+              status: 404,
+              message: { equals: "Error code: 404 - {'message': {'code': 1}}" },
+            }
+        - error:
+            { kind: status, status: 404, message: { equals: "Error code: 404 - {'detail': 'x'}" } }
+        - { error: { kind: status, status: 404, message: { equals: 'Error code: 404' } } }
+        - { error: { kind: status, status: 404, message: { equals: oops } } }

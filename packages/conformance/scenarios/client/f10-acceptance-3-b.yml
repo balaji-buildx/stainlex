@@ -1,4 +1,4 @@
-fixture: client-core
+fixture: client-core-static
 description: 'F10 acceptance 3, chosen half: environment sandbox calls the sandbox URL.'
 client: { options: { environment: sandbox }, env: { ACME_API_KEY: k_env } }
 routes:

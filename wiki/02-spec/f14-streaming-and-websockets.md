@@ -6,6 +6,16 @@ area: runtime
 phase: 1
 depends_on: [F6, F7, F10, F12, F16]
 stainless_keys: [streaming, streaming.on_event, "streaming.on_event[].kind", "streaming.on_event[].handle", "streaming.on_event[].event_type", "streaming.on_event[].data_starts_with", "streaming.on_event[].error_property", "resources.*.methods.*.streaming", "resources.*.methods.*.streaming.type", "resources.*.methods.*.streaming.param_discriminator", "resources.*.methods.*.streaming.params_type_name", "resources.*.methods.*.streaming.method_name", "resources.*.methods.*.streaming.stream_event_model", "resources.*.methods.*.streaming.synthesize_event_and_data_properties", "resources.*.methods.*.streaming.skip", "resources.*.methods.*.path", "resources.*.methods.*.client_event_schema_uri", "resources.*.methods.*.server_event_schema_uri", "resources.*.methods.*.query_params_schema_uri", "resources.*.methods.*.event_name_separator", settings.require_websocket_dependencies]
+open_in_later_phase:
+  - criterion: `webSocketPathParameter`: the only generated example is a Castiron file
+    owner: phase 3
+    reason: re-check on new evidence (the M4 task 308 note, 2026-11-10)
+  - criterion: The WebSocket upgrade 401 replay under OAuth2: no source, no replay shipped
+    owner: phase 3
+    reason: re-check on new evidence (the M4 task 308 note, 2026-11-10)
+  - criterion: The four `streamingMethodShape` refusals: no source
+    owner: phase 3
+    reason: re-check on new evidence (the M4 task 308 note, 2026-11-10)
 ---
 
 # F14 — Streaming (SSE / JSONL) and WebSockets
@@ -47,6 +57,12 @@ rule) decides what each SSE event means.
    - multi-line `data` joined with `\n`;
    - comment lines ignored;
    - a blank line dispatches the event.
+
+   *Note, 2026-12-05 (M7 task 636).* Unlike WHATWG, the TypeScript decoder (`_iterSSEMessages`) also
+   dispatches an event with a non-empty `event:` line and no `data:` line, with empty data, as the
+   reference SDK's does ([observed, AN-M7 8](../03-stainless-reference/typescript-output-observed-2.md)).
+   `Stream` still gives such an event to no handler, so an `event: ping` keep-alive never reaches
+   `JSON.parse`. A field value holding U+2028 is read whole.
 2. **Handler evaluation.** `streaming.on_event` handlers are evaluated in declared order, and the
    **first match wins**.
    - `event_type` matches the event name. It may be a string or a list. `null` matches only events with
@@ -166,3 +182,14 @@ rule) decides what each SSE event means.
 - the WebSocket kinds `webSocketEventShape`, `webSocketTypeNameClash` and `webSocketPathParameter`: F14 (phase 2, OM-1);
 - the WebSocket upgrade 401 replay under OAuth2: F14 (phase 2, OM-6);
 - `stream_event_model` is built (the key resolves a model of the method's own resource). The parity row `messages-create-overloads`, `Stream<Message>` against `Stream<RawMessageStreamEvent>`, is a config input, not a stainlex gap: the derived parity config gives no `stream_event_model` and `RawMessageStreamEvent` has no spec component (task 223b; [parity report](../07-implementation/phase-1/m3-parity-report-v1.md)). Owner: the real Stainless config (phase 2, `stainlex adopt`).
+
+**2026-11-10 (M4 task 308, D103): carry-over evidence verdicts.** Sources: recon R4 and R5 (pinned SHAs, retrieved 2026-11-10) and the [M4 design](../07-implementation/phase-2/m4-design-v1.md) §3.4 and §5. A file counts only under the provenance rule (design §3.4, D103 item 2: Stainless banner on a release before the generator switch; a bannerless runtime file only when identical across two independent same-vintage SDKs). "Phase 3" below means owner "phase 3, re-check on new evidence" (D103 item 4); the diagnostic or refusal stays. No status change.
+
+- `webSocketPathParameter`: **re-owned on provenance.** The only generated example (R5 §3) is OA-TS `src/resources/live/**`, whose banner reads Castiron, not Stainless; the docs say only that the path supports path parameters. Owner: phase 3.
+- WebSocket upgrade 401 replay under OAuth2: NO SOURCE (R5 §4); F11 already calls its HTTP 401 replay a stainlex decision. No upgrade replay is shipped. Owner: phase 3.
+- The four `streamingMethodShape` refusals: NO SOURCE (R5 §5). Dual-mode by a boolean `stream` (AN `messages.ts:58-70,102`) and the stand-alone JSONL method (AN `batches.ts:148-168`) are evidenced and already covered. The refusals stay. Owner: phase 3.
+
+**2026-11-14 (M5 task 407, fix round 1): an empty `event_type` list is refused.** The config schema now requires
+an `event_type` list to name at least one type (`Config/SchemaViolation`). An empty list would match nothing, and
+both the TypeScript and the Python renderers would write a condition with no terms. The Stainless docs state no
+rule for it, so the refusal is stainlex's reading (UNCONFIRMED).

@@ -152,7 +152,9 @@ async function buildClient(
       modelNamesByReference: new Map(),
       modelNamesByLink: new Map(),
       modelNamesByDuplicatePointer: new Map(),
+      propertyOnlyNullableReferences: new Set<string>(),
       isVariantTitleFirst: false,
+      namingOverrideCarriers: new Map(),
       sharedTypes: null,
       ownModelPointer: null,
       direction: null,
@@ -162,10 +164,15 @@ async function buildClient(
       generatedTargets: ['typescript'],
       declaredModelNames: new Set<string>(),
       claimedTypeNames: new Set<string>(),
+      claimedTypeNamesByFamily: new Map(),
       leftOutEndpointKeys: new Set<string>(),
       endpointsByKey: new Map(),
       specMethodDeclarations: [],
-      querySettings: { arrayFormat: ArrayFormat.comma, nestedFormat: NestedFormat.brackets },
+      querySettings: {
+        arrayFormat: ArrayFormat.comma,
+        nestedFormat: NestedFormat.brackets,
+        targetDefaults: [],
+      },
       clientAuthHeaderNamesByEndpoint: new Map(),
     },
     [],
@@ -250,6 +257,7 @@ describe('ClientModelService', () => {
       retryPolicy: { maxRetries: 2, initialDelayMs: 500, maxDelayMs: 8000 },
       idempotencyHeader: null,
       isStainlessHeadersOmitted: false,
+      isTreeShakable: false,
       browser: { state: BrowserState.disallow, message: null, headers: [] },
       packageManager: PackageManager.yarn,
       timeoutMs: 60000,
@@ -331,6 +339,34 @@ describe('ClientModelService', () => {
         .isStainlessHeadersOmitted,
     ).toBe(false);
     expect((await buildClient(writeOmitConfig([]))).isStainlessHeadersOmitted).toBe(false);
+  });
+
+  it('options.enable_treeshaking true is isTreeShakable under either target spelling, and false or unset is not (F21, M5c task 507)', async () => {
+    const writeTargetConfig = (targetName: string, options: string): string => {
+      const configPath = join(temporaryDirectory, `tree-shaking-${targetName}.yml`);
+      writeFileSync(
+        configPath,
+        [
+          'organization: { name: acme }',
+          'targets:',
+          `  ${targetName}: { package_name: acme${options} }`,
+          '',
+        ].join('\n'),
+      );
+      return configPath;
+    };
+    const enabled = ', options: { enable_treeshaking: true }';
+
+    expect((await buildClient(writeTargetConfig('typescript', enabled))).isTreeShakable).toBe(true);
+    expect((await buildClient(writeTargetConfig('node', enabled))).isTreeShakable).toBe(true);
+    expect(
+      (
+        await buildClient(
+          writeTargetConfig('typescript', ', options: { enable_treeshaking: false }'),
+        )
+      ).isTreeShakable,
+    ).toBe(false);
+    expect((await buildClient(writeTargetConfig('typescript', ''))).isTreeShakable).toBe(false);
   });
 
   it('targets.node.options.browser builds the browser exactly as the targets.typescript spelling does, header order included (F21, M2c task 117 with task 103)', async () => {
@@ -493,6 +529,7 @@ describe('ClientModelService security schemes', () => {
             column: 62,
             keyPath: 'client_settings.opts.api_key.auth.security_scheme',
           },
+          surface: null,
         },
         target: null,
         fix: 'Name one of the schemes the spec or the config defines: BearerAuth.',

@@ -45,7 +45,8 @@ const isLogLevel = (value: string): value is LogLevel => levelsByVerbosity.some(
  * @param sourceName - how the warning names the source, such as `ClientOptions.logLevel`.
  * @param client - the client, whose logger the warning goes to.
  * @returns the level; or `undefined` when the source gives none, or gives a text that is not a level,
- *   which is warned about and ignored.
+ *   which is warned about, in the reference SDK's words (its `tests/index.test.ts` pins them), and
+ *   ignored.
  */
 export const readLogLevel = (
   value: string | undefined,
@@ -61,7 +62,7 @@ export const readLogLevel = (
   writeLog(
     client,
     'warn',
-    `Ignoring ${sourceName} ${JSON.stringify(value)}: a log level is one of off, error, warn, info or debug.`,
+    `${sourceName} was set to ${JSON.stringify(value)}, expected one of ${JSON.stringify(levelsByVerbosity)}`,
   );
   return undefined;
 };

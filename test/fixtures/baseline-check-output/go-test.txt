@@ -1,0 +1,6 @@
+# example.com/sdk [example.com/sdk.test]
+.\client_test.go:7:22: client.Messages.Create undefined (type *Messages has no field or method Create)
+.\client_test.go:8:20: unknown field Body in struct literal of type MessageParams
+.\client_test.go:9:6: undefined: Missing
+FAIL	example.com/sdk [build failed]
+FAIL

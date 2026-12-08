@@ -6,10 +6,13 @@ import {
   type TypeReference,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
-import { type IUnwritableShape, UnwritableShapeKind } from '@stainlex/writer-kit';
+import {
+  type IComposedTypeSource,
+  type IUnwritableShape,
+  UnwritableShapeKind,
+} from '@stainlex/writer-kit';
 
 import type { MethodShapeFactory } from '../interfaces/i-method-shape-factory.js';
-import type { IComposedTypeSource } from '../interfaces/i-composed-type-source.js';
 import type { ITypeScope } from '../interfaces/i-type-scope.js';
 import type { ComposedTypeService } from './composed-type.service.js';
 

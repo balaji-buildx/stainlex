@@ -1,8 +1,11 @@
-import { access, mkdir, readdir, rename, rm, writeFile } from 'node:fs/promises';
+import { access, chmod, mkdir, readdir, rename, rm, writeFile } from 'node:fs/promises';
 import { join, relative, sep } from 'node:path';
 
 import type { IFileSystemEntry } from '../interfaces/i-file-system-entry.js';
 import type { IFileSystem } from '../ports/file-system.port.js';
+
+/** The mode of an executable file: read and write for the owner, read and execute for all. */
+const executableMode = 0o755;
 
 /**
  * The production `IFileSystem`: a thin pass-through to `node:fs/promises`.
@@ -22,6 +25,10 @@ export class NodeFileSystem implements IFileSystem {
 
   async writeFile(path: string, content: string): Promise<void> {
     await writeFile(path, content, 'utf8');
+  }
+
+  async makeExecutable(path: string): Promise<void> {
+    await chmod(path, executableMode);
   }
 
   async rename(from: string, to: string): Promise<void> {

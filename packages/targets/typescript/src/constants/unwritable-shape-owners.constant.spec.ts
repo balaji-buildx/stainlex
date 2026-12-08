@@ -11,9 +11,9 @@ const ownerByKind = Object.values(UnwritableShapeKind).map((kind) => ({
 
 /**
  * One or more feature pages and the later milestone or phase that writes the shape, for example
- * `F21 (phase 2)`, `F14, F15 (M3)` or `F37 (phase 2)`.
+ * `F21 (phase 2)`, `F14, F15 (M3)`, `F22 (M5)` or `F37 (phase 2)`: M3 onward, phase 2's milestones included.
  */
-const laterOwner = /^F\d+(, F\d+)* \((M3|phase \d)\)$/;
+const laterOwner = /^F\d+(, F\d+)* \((M[3-9]|phase \d)\)$/;
 
 describe('toUnwritableShape owners (ruling R29)', () => {
   it('names feature pages and a milestone after M1b for every kind', () => {

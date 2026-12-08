@@ -40,16 +40,19 @@ class ArrayPage<Item> extends AbstractPage<Item> {
 }
 
 describe('APIPromise', () => {
-  it('settles its own base promise to null, so a caller that bypasses the overrides is not left waiting', async () => {
+  it('Promise.all, Promise.race and finally read the parsed body, and parse once', async () => {
     const parse = vi.fn(defaultParseResponse<{ id: string }>);
     const promise = new APIPromise(client, Promise.resolve(buildProps('{"id":"a"}')), parse);
+    const onFinally = vi.fn();
 
-    const settled: unknown = await new Promise((resolve) => {
-      void Promise.prototype.then.call(promise, resolve);
-    });
+    const [all] = await Promise.all([promise]);
+    const raced = await Promise.race([promise]);
+    await promise.finally(onFinally);
 
-    expect(settled).toBeNull();
-    expect(parse).not.toHaveBeenCalled();
+    expect(all).toEqual({ id: 'a' });
+    expect(raced).toBe(all);
+    expect(onFinally).toHaveBeenCalledTimes(1);
+    expect(parse).toHaveBeenCalledTimes(1);
   });
 
   it('awaiting twice parses once', async () => {
@@ -71,6 +74,26 @@ describe('APIPromise', () => {
     const response = await promise.asResponse();
 
     expect(response.bodyUsed).toBe(false);
+    expect(parse).not.toHaveBeenCalled();
+  });
+
+  it('asResponse hands over the very Response of the request, with its status and headers', async () => {
+    const props = buildProps('{"id":"a"}', { 'x-request-id': 'req_3' }, 201);
+    const promise = new APIPromise<{ id: string }>(client, Promise.resolve(props));
+
+    const response = await promise.asResponse();
+
+    expect(response).toBe(props.response);
+    expect(response.status).toBe(201);
+    expect(response.headers.get('x-request-id')).toBe('req_3');
+    expect(await response.json()).toEqual({ id: 'a' });
+  });
+
+  it('asResponse settles to the request failure, and never parses', async () => {
+    const parse = vi.fn(defaultParseResponse<{ id: string }>);
+    const promise = new APIPromise(client, Promise.reject(new Error('connection failed')), parse);
+
+    await expect(promise.asResponse()).rejects.toThrow('connection failed');
     expect(parse).not.toHaveBeenCalled();
   });
 
@@ -105,6 +128,41 @@ describe('APIPromise', () => {
       enumerable: false,
       configurable: false,
     });
+  });
+
+  it('_thenUnwrap keeps asResponse unread and withResponse over the mapped body', async () => {
+    const props = buildProps('{"data":{"id":"a"}}', { 'x-request-id': 'req_4' });
+    const promise = new APIPromise<{ data: { id: string } }>(client, Promise.resolve(props));
+    const unwrapped = promise._thenUnwrap((envelope) => envelope.data);
+
+    const response = await unwrapped.asResponse();
+    expect(response).toBe(props.response);
+    expect(response.bodyUsed).toBe(false);
+
+    const { data, request_id } = await unwrapped.withResponse();
+    expect(data).toEqual({ id: 'a' });
+    expect(request_id).toBe('req_4');
+  });
+
+  it('_thenUnwrap parses the envelope once, whatever is awaited', async () => {
+    const parse = vi.fn(defaultParseResponse<{ data: { id: string } }>);
+    const promise = new APIPromise(client, Promise.resolve(buildProps('{"data":{"id":"a"}}')), parse);
+    const unwrapped = promise._thenUnwrap((envelope) => envelope.data);
+
+    await unwrapped;
+    await unwrapped.withResponse();
+
+    expect(parse).toHaveBeenCalledTimes(1);
+  });
+
+  it('_thenUnwrap rejects when the transform throws', async () => {
+    const promise = new APIPromise<{ data: string }>(client, Promise.resolve(buildProps('{"data":"a"}')));
+
+    await expect(
+      promise._thenUnwrap(() => {
+        throw new Error('bad envelope');
+      }),
+    ).rejects.toThrow('bad envelope');
   });
 
   it('a PagePromise awaits to a page and iterates', async () => {

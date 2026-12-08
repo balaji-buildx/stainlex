@@ -65,7 +65,9 @@ export class EditionService {
   ): IResolvedEditions {
     const topLevel = this.resolveScope(topLevelEditionScope, config, collector, positions);
     const byTarget = this.listTargetScopes()
-      .filter((scope) => this.readValue(config, [targetsSection, scope]) !== undefined)
+      .filter(
+        (scope) => this.keyPathService.readValue(config, [targetsSection, scope]) !== undefined,
+      )
       .map((scope) => ({
         target: scope,
         edition: this.resolveScope(scope, config, collector, positions),
@@ -166,17 +168,21 @@ export class EditionService {
     collector: DiagnosticCollector,
   ): void {
     for (const { keyPath, alternativeKeyPath } of this.ambiguousKeyPlacements) {
-      if (this.readValue(config, this.keyPathService.parse(alternativeKeyPath)) === undefined) {
+      if (
+        this.keyPathService.readValue(config, this.keyPathService.parse(alternativeKeyPath)) ===
+        undefined
+      ) {
         continue;
       }
-      const isOverridden = this.readValue(config, this.keyPathService.parse(keyPath)) !== undefined;
+      const isOverridden =
+        this.keyPathService.readValue(config, this.keyPathService.parse(keyPath)) !== undefined;
       collector.add({
         code: 'Migration/AmbiguousPlacement',
         severity: DiagnosticSeverity.note,
         message: isOverridden
           ? `${alternativeKeyPath} is the ambiguous placement of ${keyPath}; ${keyPath} is also set and wins.`
           : `${alternativeKeyPath} is read as ${keyPath}, its documented placement.`,
-        location: { spec: null, config: positions.positionOf(alternativeKeyPath) },
+        location: { spec: null, config: positions.positionOf(alternativeKeyPath), surface: null },
         target: null,
         fix: `Move it to ${keyPath}.`,
       });
@@ -209,7 +215,7 @@ export class EditionService {
       code: 'Config/GeneratorVersionMismatch',
       severity: DiagnosticSeverity.error,
       message: `The workspace pins generator_version ${generatorVersion}, but this is stainlex ${runningVersion}; the build stops before writing anything.`,
-      location: { spec: null, config: generatorVersionLocation },
+      location: { spec: null, config: generatorVersionLocation, surface: null },
       target: null,
       fix: `Run stainlex ${generatorVersion}, or change generator_version to ${runningVersion}.`,
     });
@@ -249,6 +255,7 @@ export class EditionService {
       location: {
         spec: null,
         config: position === null ? null : { ...position, keyPath: editionKey },
+        surface: null,
       },
       target: null,
       fix: null,
@@ -276,7 +283,7 @@ export class EditionService {
     const { optOutKeyPath } = definition;
     if (
       optOutKeyPath !== null &&
-      this.readValue(config, this.keyPathService.parse(optOutKeyPath)) !== undefined
+      this.keyPathService.readValue(config, this.keyPathService.parse(optOutKeyPath)) !== undefined
     ) {
       return optOutKeyPath;
     }
@@ -291,7 +298,7 @@ export class EditionService {
   ): string {
     const knownEditions = this.listEditions(scope);
     const keyTokens = this.toEditionKeyTokens(scope);
-    const written = this.readValue(config, keyTokens);
+    const written = this.keyPathService.readValue(config, keyTokens);
     const oldest = knownEditions[0] ?? '';
     if (typeof written !== 'string') {
       return oldest;
@@ -318,7 +325,7 @@ export class EditionService {
       code: 'Config/UnverifiedEdition',
       severity: DiagnosticSeverity.warning,
       message: `${keyPath}: ${written} is a known edition, but what it changes is unconfirmed, so stainlex cannot honour it.`,
-      location: { spec: null, config: location },
+      location: { spec: null, config: location, surface: null },
       target: scope === topLevelEditionScope ? null : scope,
       fix: null,
     };
@@ -336,7 +343,7 @@ export class EditionService {
       code: 'Config/UnknownEdition',
       severity: DiagnosticSeverity.error,
       message: `${keyPath}: ${written} is not a known edition. Valid editions: ${this.listEditions(scope).join(', ')}.`,
-      location: { spec: null, config: location },
+      location: { spec: null, config: location, surface: null },
       target: scope === topLevelEditionScope ? null : scope,
       fix: null,
     };
@@ -370,11 +377,26 @@ export class EditionService {
       (placement) => placement.keyPath === optOutKeyPath,
     )?.alternativeKeyPath;
     const value =
-      this.readValue(config, this.keyPathService.parse(optOutKeyPath)) ??
+      this.keyPathService.readValue(config, this.keyPathService.parse(optOutKeyPath)) ??
       (alternativeKeyPath === undefined
         ? undefined
-        : this.readValue(config, this.keyPathService.parse(alternativeKeyPath)));
+        : this.keyPathService.readValue(config, this.keyPathService.parse(alternativeKeyPath)));
     return definition.optOutValues.some((optOutValue) => optOutValue === value);
+  }
+
+  /**
+   * Names the newest verified edition of a scope, for a project that starts current (F9).
+   *
+   * @param scope - `topLevelEditionScope`, or a target name such as `typescript`.
+   * @returns the last registry row of the scope whose changes are confirmed, which is the newest
+   *   because rows are listed oldest first. A later unverified row is skipped, because writing it
+   *   would raise `Config/UnverifiedEdition`. `null` when the scope has no verified edition.
+   */
+  newestVerifiedEdition(scope: string): string | null {
+    return (
+      this.editionRegistry.filter((row) => row.scope === scope && row.isVerified).at(-1)?.edition ??
+      null
+    );
   }
 
   /** Lists the editions of one scope in registry order, oldest first. */
@@ -392,23 +414,5 @@ export class EditionService {
 
   private toEditionKeyTokens(scope: string): readonly string[] {
     return scope === topLevelEditionScope ? [editionKey] : [targetsSection, scope, editionKey];
-  }
-
-  /**
-   * Reads the value at a key path of the config.
-   *
-   * @remarks
-   * Walks the data rather than the interface because the registry names keys as data, and a key
-   * the config interface does not model (`targets.python.options.use_uv`) is still readable.
-   */
-  private readValue(config: IStainlessConfig, tokens: readonly string[]): unknown {
-    let current: unknown = config;
-    for (const token of tokens) {
-      if (typeof current !== 'object' || current === null) {
-        return undefined;
-      }
-      current = Reflect.get(current, token);
-    }
-    return current;
   }
 }

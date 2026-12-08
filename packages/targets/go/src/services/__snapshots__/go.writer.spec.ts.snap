@@ -1,0 +1,283 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`GoWriter on client-core (M4 task 326) > writes the generated files it owns as snapshotted > aliases.go 1`] = `
+"// File generated from our OpenAPI spec by stainlex 0.0.0-test.
+
+package acme
+
+import (
+	"conformance.invalid/acme-go/internal/apierror"
+	"conformance.invalid/acme-go/packages/param"
+)
+
+// aliased to make [param.APIUnion] private when embedding
+type paramUnion = param.APIUnion
+
+// aliased to make [param.APIObject] private when embedding
+type paramObj = param.APIObject
+
+type Error = apierror.Error
+"
+`;
+
+exports[`GoWriter on client-core (M4 task 326) > writes the generated files it owns as snapshotted > card.go 1`] = `
+"// File generated from our OpenAPI spec by stainlex 0.0.0-test.
+
+package acme
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/http"
+	"slices"
+	"time"
+
+	"conformance.invalid/acme-go/internal/apijson"
+	"conformance.invalid/acme-go/internal/requestconfig"
+	"conformance.invalid/acme-go/option"
+	"conformance.invalid/acme-go/packages/param"
+	"conformance.invalid/acme-go/packages/respjson"
+)
+
+// CardService contains methods and other services that help with interacting with
+// the acme API.
+//
+// Note, unlike clients, this service does not read variables from the environment
+// automatically. You should not instantiate this service directly, and instead use
+// the [NewCardService] method instead.
+type CardService struct {
+	Options []option.RequestOption
+}
+
+// NewCardService generates a new service that applies the given options to each
+// request. These options are applied after the parent client's options (if there
+// is one), and before any request-specific options.
+func NewCardService(opts ...option.RequestOption) (r CardService) {
+	r = CardService{}
+	r.Options = opts
+	return
+}
+
+func (r *CardService) New(ctx context.Context, body CardNewParams, opts ...option.RequestOption) (res *Card, err error) {
+	opts = slices.Concat(r.Options, opts)
+	opts = append([]option.RequestOption{option.WithHeader("X-Cards", "1")}, opts...)
+	path := "cards"
+	err = requestconfig.ExecuteNewRequest(ctx, http.MethodPost, path, body, &res, opts...)
+	return res, err
+}
+
+func (r *CardService) Get(ctx context.Context, cardID string, opts ...option.RequestOption) (res *Card, err error) {
+	opts = slices.Concat(r.Options, opts)
+	opts = append([]option.RequestOption{option.WithHeader("X-Cards", "1")}, opts...)
+	if cardID == "" {
+		err = errors.New("missing required card_id parameter")
+		return nil, err
+	}
+	path := fmt.Sprintf("cards/%s", cardID)
+	err = requestconfig.ExecuteNewRequest(ctx, http.MethodGet, path, nil, &res, opts...)
+	return res, err
+}
+
+func (r *CardService) List(ctx context.Context, opts ...option.RequestOption) (res *[]Card, err error) {
+	opts = slices.Concat(r.Options, opts)
+	opts = append([]option.RequestOption{option.WithHeader("X-Cards", "1")}, opts...)
+	path := "cards"
+	err = requestconfig.ExecuteNewRequest(ctx, http.MethodGet, path, nil, &res, opts...)
+	return res, err
+}
+
+func (r *CardService) Export(ctx context.Context, opts ...option.RequestOption) (res *Card, err error) {
+	opts = slices.Concat(r.Options, []option.RequestOption{option.WithRequestTimeout(2000 * time.Millisecond)}, opts)
+	opts = append([]option.RequestOption{option.WithHeader("X-Cards", "1")}, opts...)
+	path := "cards/export"
+	err = requestconfig.ExecuteNewRequest(ctx, http.MethodGet, path, nil, &res, opts...)
+	return res, err
+}
+
+type Card struct {
+	ID string \`json:"id" api:"required"\`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		ID          respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} \`json:"-"\`
+}
+
+// Returns the unmodified JSON received from the API
+func (r Card) RawJSON() string { return r.JSON.raw }
+func (r *Card) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+type CardNewParams struct {
+	Name string \`json:"name" api:"required"\`
+	paramObj
+}
+
+func (r CardNewParams) MarshalJSON() (data []byte, err error) {
+	type shadow CardNewParams
+	return param.MarshalObject(r, (*shadow)(&r))
+}
+func (r *CardNewParams) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+"
+`;
+
+exports[`GoWriter on client-core (M4 task 326) > writes the generated files it owns as snapshotted > client.go 1`] = `
+"// File generated from our OpenAPI spec by stainlex 0.0.0-test.
+
+package acme
+
+import (
+	"context"
+	"net/http"
+	"os"
+	"slices"
+	"strings"
+
+	"conformance.invalid/acme-go/internal/requestconfig"
+	"conformance.invalid/acme-go/option"
+)
+
+// Client creates a struct with services and top level methods that help with
+// interacting with the acme API. You should not instantiate this client directly,
+// and instead use the [NewClient] method instead.
+type Client struct {
+	Options []option.RequestOption
+	Cards   CardService
+}
+
+// DefaultClientOptions read from the environment (ACME_API_KEY, ACME_BASE_URL).
+// This should be used to initialize new clients.
+func DefaultClientOptions() []option.RequestOption {
+	defaults := []option.RequestOption{option.WithHTTPClient(defaultHTTPClient()), option.WithEnvironmentProduction()}
+	if o, ok := os.LookupEnv("ACME_BASE_URL"); ok {
+		defaults = append(defaults, option.WithBaseURL(o))
+	}
+	if o, ok := os.LookupEnv("ACME_API_KEY"); ok {
+		defaults = append(defaults, option.WithAPIKey(o))
+	}
+	if o, ok := os.LookupEnv("ACME_CUSTOM_HEADERS"); ok {
+		for _, line := range strings.Split(o, "\\n") {
+			colon := strings.Index(line, ":")
+			if colon >= 0 {
+				defaults = append(defaults, option.WithHeader(strings.TrimSpace(line[:colon]), strings.TrimSpace(line[colon+1:])))
+			}
+		}
+	}
+	return defaults
+}
+
+// NewClient generates a new client with the default option read from the
+// environment (ACME_API_KEY, ACME_BASE_URL). The option passed in as arguments are
+// applied after these default arguments, and all option will be passed down to the
+// services and requests that this client makes.
+func NewClient(opts ...option.RequestOption) (r Client) {
+	opts = append(DefaultClientOptions(), opts...)
+
+	r = Client{Options: opts}
+
+	r.Cards = NewCardService(opts...)
+
+	return
+}
+
+// Execute makes a request with the given context, method, URL, request params,
+// response, and request options. This is useful for hitting undocumented endpoints
+// while retaining the base URL, auth, retries, and other options from the client.
+//
+// If a byte slice or an [io.Reader] is supplied to params, it will be used as-is
+// for the request body.
+//
+// The params is by default serialized into the body using [encoding/json]. If your
+// type implements a MarshalJSON function, it will be used instead to serialize the
+// request. If a URLQuery method is implemented, the returned [url.Values] will be
+// used as query strings to the url.
+//
+// If your params struct uses [param.Field], you must provide either [MarshalJSON],
+// [URLQuery], and/or [MarshalForm] functions. It is undefined behavior to use a
+// struct uses [param.Field] without specifying how it is serialized.
+//
+// Any "…Params" object defined in this library can be used as the request
+// argument. Note that 'path' arguments will not be forwarded into the url.
+//
+// The response body will be deserialized into the res variable, depending on its
+// type:
+//
+//   - A pointer to a [*http.Response] is populated by the raw response.
+//   - A pointer to a byte array will be populated with the contents of the request
+//     body.
+//   - A pointer to any other type uses this library's default JSON decoding, which
+//     respects UnmarshalJSON if it is defined on the type.
+//   - A nil value will not read the response body.
+//
+// For even greater flexibility, see [option.WithResponseInto] and
+// [option.WithResponseBodyInto].
+func (r *Client) Execute(ctx context.Context, method string, path string, params any, res any, opts ...option.RequestOption) error {
+	opts = slices.Concat(r.Options, opts)
+	return requestconfig.ExecuteNewRequest(ctx, method, path, params, res, opts...)
+}
+
+// Get makes a GET request with the given URL, params, and optionally deserializes
+// to a response. See [Execute] documentation on the params and response.
+func (r *Client) Get(ctx context.Context, path string, params any, res any, opts ...option.RequestOption) error {
+	return r.Execute(ctx, http.MethodGet, path, params, res, opts...)
+}
+
+// Post makes a POST request with the given URL, params, and optionally
+// deserializes to a response. See [Execute] documentation on the params and
+// response.
+func (r *Client) Post(ctx context.Context, path string, params any, res any, opts ...option.RequestOption) error {
+	return r.Execute(ctx, http.MethodPost, path, params, res, opts...)
+}
+
+// Put makes a PUT request with the given URL, params, and optionally deserializes
+// to a response. See [Execute] documentation on the params and response.
+func (r *Client) Put(ctx context.Context, path string, params any, res any, opts ...option.RequestOption) error {
+	return r.Execute(ctx, http.MethodPut, path, params, res, opts...)
+}
+
+// Patch makes a PATCH request with the given URL, params, and optionally
+// deserializes to a response. See [Execute] documentation on the params and
+// response.
+func (r *Client) Patch(ctx context.Context, path string, params any, res any, opts ...option.RequestOption) error {
+	return r.Execute(ctx, http.MethodPatch, path, params, res, opts...)
+}
+
+// Delete makes a DELETE request with the given URL, params, and optionally
+// deserializes to a response. See [Execute] documentation on the params and
+// response.
+func (r *Client) Delete(ctx context.Context, path string, params any, res any, opts ...option.RequestOption) error {
+	return r.Execute(ctx, http.MethodDelete, path, params, res, opts...)
+}
+"
+`;
+
+exports[`GoWriter on client-core (M4 task 326) > writes the generated files it owns as snapshotted > go.mod 1`] = `
+"module conformance.invalid/acme-go
+
+go 1.22
+
+require (
+	github.com/tidwall/gjson v1.18.0
+	github.com/tidwall/sjson v1.2.5
+)
+
+require (
+	github.com/tidwall/match v1.1.1 // indirect
+	github.com/tidwall/pretty v1.2.1 // indirect
+)
+"
+`;
+
+exports[`GoWriter on client-core (M4 task 326) > writes the generated files it owns as snapshotted > internal/version.go 1`] = `
+"// File generated from our OpenAPI spec by stainlex 0.0.0-test.
+
+package internal
+
+const PackageVersion = "0.1.0-alpha.1" // x-release-please-version
+"
+`;

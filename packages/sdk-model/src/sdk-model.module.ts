@@ -38,6 +38,7 @@ import { ResourceMappingService } from './services/resource-mapping.service.js';
 import { ResourceTreeReportService } from './services/resource-tree-report.service.js';
 import { ResourceTreeService } from './services/resource-tree.service.js';
 import { SecurityRequirementService } from './services/security-requirement.service.js';
+import { TargetOptionModelService } from './services/target-option-model.service.js';
 import { TestSettingsService } from './services/test-settings.service.js';
 import { SecurityRoleCheckService } from './services/security-role-check.service.js';
 import { SecuritySchemeAuthService } from './services/security-scheme-auth.service.js';
@@ -68,15 +69,14 @@ export function createSdkModelModule(
   configModule: IConfigModule,
 ): ISdkModelModule {
   const shared = createSchemaModelServices(openapiModule, configModule);
-  const { keyPathService, modelNamingService, specPointerService, schemaDiagnosticService } =
-    shared;
+  const { keyPathService, modelNamingService, specPointerService } = shared;
   const specReachabilityService = new SpecReachabilityService(specPointerService);
   const clientOptionModelService = new ClientOptionModelService(keyPathService);
   const extensionValueService = new ExtensionValueService(openapiModule.referenceResolverService);
   const endpointShapeService = new EndpointShapeService(
     specPointerService,
     openapiModule.referenceResolverService,
-    schemaDiagnosticService,
+    shared.schemaDiagnosticService,
     shared.mediaTypeChoiceService,
   );
   const endpointAccountingService = new EndpointAccountingService(
@@ -85,21 +85,16 @@ export function createSdkModelModule(
     endpointShapeService,
   );
   const mapping = createMethodMappingServices(openapiModule, shared, endpointShapeService);
+  const extensionScanService = createExtensionScanService(
+    configModule,
+    shared,
+    specReachabilityService,
+    extensionValueService,
+  );
   const sdkModelBuilderService = new SdkModelBuilderService({
     configKeyOrderService: new ConfigKeyOrderService(keyPathService),
     endpointAccountingService,
-    extensionScanService: new ExtensionScanService(
-      {
-        specPointerService,
-        keyOwnershipRegistryService: configModule.keyOwnershipRegistryService,
-        unhonouredKeyReportService: configModule.unhonouredKeyReportService,
-        specReachabilityService,
-        extensionValueService,
-        extensionScopeService: new ExtensionScopeService(specPointerService, extensionValueService),
-        componentUseService: new ComponentUseService(specPointerService),
-      },
-      honouredExtensions,
-    ),
+    extensionScanService,
     ...createModelParts(shared, specReachabilityService, mapping.modelReferenceService),
     modelNamingService,
     resourceTreeService: createResourceTreeService(
@@ -120,8 +115,40 @@ export function createSdkModelModule(
     webhookUnwrapMethodService: mapping.webhookUnwrapMethodService,
     streamingHandlerService: shared.streamingHandlerService,
     testSettingsService: new TestSettingsService(keyPathService),
+    targetOptionModelService: new TargetOptionModelService(),
   });
-  return { sdkModelBuilderService, modelNamingService };
+  return { sdkModelBuilderService, modelNamingService, extensionScanService };
+}
+
+/**
+ * Wires the extension scan: it reads the key-ownership registry to suggest a misspelt name and the
+ * unhonoured-key report to decide F2's severity tier, and shares the spec-pointer service.
+ *
+ * @param configModule - the config services the scan reads.
+ * @param shared - the shared services, whose spec-pointer service the scan uses.
+ * @param specReachabilityService - finds the nodes a generated target writes.
+ * @param extensionValueService - reads and checks an extension's value.
+ * @returns the scan, which the SDK-model builder runs and `stainlex migrate` lists names with.
+ */
+function createExtensionScanService(
+  configModule: IConfigModule,
+  shared: ISdkModelSharedServices,
+  specReachabilityService: SpecReachabilityService,
+  extensionValueService: ExtensionValueService,
+): ExtensionScanService {
+  const { specPointerService } = shared;
+  return new ExtensionScanService(
+    {
+      specPointerService,
+      keyOwnershipRegistryService: configModule.keyOwnershipRegistryService,
+      unhonouredKeyReportService: configModule.unhonouredKeyReportService,
+      specReachabilityService,
+      extensionValueService,
+      extensionScopeService: new ExtensionScopeService(specPointerService, extensionValueService),
+      componentUseService: new ComponentUseService(specPointerService),
+    },
+    honouredExtensions,
+  );
 }
 
 /**
@@ -260,6 +287,7 @@ function createModelParts(
       specPointerService,
     ),
     modelWireUseService: new ModelWireUseService(),
+    namingOverrideExtensionService: shared.namingOverrideExtensionService,
   };
 }
 

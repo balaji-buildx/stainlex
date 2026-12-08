@@ -1,4 +1,4 @@
-fixture: client-core
+fixture: client-core-static
 description: 'F12 acceptance 4: a 500 with x-should-retry false is not retried, and a 400 with x-should-retry true is.'
 client: { env: { ACME_API_KEY: k_env } }
 routes:

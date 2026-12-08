@@ -16,14 +16,15 @@ const byteOrderMark = '﻿';
  * Splits a body that arrives in chunks into lines, as httpx's line decoder does.
  *
  * A line ends at `\n`, `\r` or `\r\n`, including a `\r\n` whose two bytes arrive in different
- * chunks. Lines are decoded from UTF-8 only once they are complete, so a character split between
- * chunks is read whole. A byte order mark is dropped from the first line only.
+ * chunks. A line ended by `\r` is given only once a later `\r` or `\n` arrives, since until then
+ * it cannot be told from the first half of a `\r\n` (the reference decoder's order; hypeman-ts
+ * `22f83f9d` `tests/internal/decoders/line.test.ts`, "double \r"). Lines are decoded from UTF-8 only
+ * once they are complete, so a character split between chunks is read whole. A byte order mark is
+ * dropped from the first line only.
  */
 export class LineDecoder {
-  /** The bytes of the line not yet ended. */
+  /** The bytes of the line not yet given, with the `\r` that may end it. */
   #buffer: Uint8Array = new Uint8Array();
-  /** Whether the last bytes seen were `\r`, so a `\n` that opens the next chunk ends no second line. */
-  #endedInCarriageReturn = false;
   /** Whether no line has been given yet, so the next one may start with a byte order mark. */
   #isAtStart = true;
   readonly #textDecoder = new TextDecoder('utf-8', { ignoreBOM: true });
@@ -35,47 +36,43 @@ export class LineDecoder {
     if (chunk === null || chunk === undefined) {
       return [];
     }
-    let bytes = toUint8Array(chunk);
+    const bytes = toUint8Array(chunk);
     if (bytes.length === 0) {
       return [];
     }
-    if (this.#endedInCarriageReturn && bytes[0] === lineFeed) {
-      bytes = bytes.subarray(1);
-    }
-    this.#endedInCarriageReturn = false;
     const buffer = concatBytes([this.#buffer, bytes]);
 
     const lines: string[] = [];
     let lineStart = 0;
     for (let index = 0; index < buffer.length; index++) {
       const byte = buffer[index];
-      if (byte !== lineFeed && byte !== carriageReturn) {
-        continue;
-      }
-      lines.push(this.#readLine(buffer.subarray(lineStart, index)));
       if (byte === carriageReturn) {
-        if (index + 1 === buffer.length) {
-          this.#endedInCarriageReturn = true;
-        } else if (buffer[index + 1] === lineFeed) {
+        if (findLineEnd(buffer, index + 1) === -1) {
+          break;
+        }
+        lines.push(this.#readLine(buffer.subarray(lineStart, index)));
+        if (buffer[index + 1] === lineFeed) {
           index++;
         }
+        lineStart = index + 1;
+      } else if (byte === lineFeed) {
+        lines.push(this.#readLine(buffer.subarray(lineStart, index)));
+        lineStart = index + 1;
       }
-      lineStart = index + 1;
     }
     this.#buffer = buffer.slice(lineStart);
     return lines;
   }
 
   /**
-   * Ends the body: returns the last line when it had no line end, and empties the decoder.
+   * Ends the body: returns the lines still held, the last one even when it had no line end, and
+   * empties the decoder.
    */
   flush(): string[] {
     if (this.#buffer.length === 0) {
       return [];
     }
-    const line = this.#readLine(this.#buffer);
-    this.#buffer = new Uint8Array();
-    return [line];
+    return this.decode('\n');
   }
 
   /** Decodes one complete line, dropping a byte order mark when it is the body's first. */
@@ -87,6 +84,41 @@ export class LineDecoder {
     this.#isAtStart = false;
     return line.startsWith(byteOrderMark) ? line.slice(byteOrderMark.length) : line;
   }
+}
+
+/** The index of the first `\r` or `\n` at or after `from`, or -1 when there is none. */
+function findLineEnd(buffer: Uint8Array, from: number): number {
+  for (let index = from; index < buffer.length; index++) {
+    if (buffer[index] === lineFeed || buffer[index] === carriageReturn) {
+      return index;
+    }
+  }
+  return -1;
+}
+
+/**
+ * Finds the end of the first blank line in a buffer: the index just after the first `\n\n`,
+ * `\r\r` or `\r\n\r\n`, or -1 when it holds none.
+ *
+ * @param buffer - the bytes read so far.
+ * @returns the index after the blank line, or -1.
+ */
+export function findDoubleNewlineIndex(buffer: Uint8Array): number {
+  for (let index = 0; index + 1 < buffer.length; index++) {
+    const pair = [buffer[index], buffer[index + 1]];
+    if ((pair[0] === lineFeed || pair[0] === carriageReturn) && pair[1] === pair[0]) {
+      return index + 2;
+    }
+    const isCRLFTwice =
+      pair[0] === carriageReturn &&
+      pair[1] === lineFeed &&
+      buffer[index + 2] === carriageReturn &&
+      buffer[index + 3] === lineFeed;
+    if (isCRLFTwice) {
+      return index + 4;
+    }
+  }
+  return -1;
 }
 
 /**

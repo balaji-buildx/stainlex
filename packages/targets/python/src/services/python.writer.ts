@@ -1,0 +1,233 @@
+import type { ISdkModel } from '@stainlex/sdk-model';
+import {
+  buildSourceFileHeader,
+  type IFormatter,
+  type ILanguageProfile,
+  type IOutputFile,
+  type ITargetCheckCommand,
+  type ITargetInspection,
+  type ITargetWriter,
+  type ITargetWriterContext,
+  type IToolCommand,
+  TargetReleaseState,
+  UnwritableSdkModelException,
+} from '@stainlex/writer-kit';
+
+import { reservedTypeNames } from '../constants/python-keywords.constant.js';
+import { hasJsonLinesMethod } from '../constants/runtime-templates.constant.js';
+import { pythonCommentMarker, pythonTarget } from '../constants/python-target.constant.js';
+import type { ISdkTestFiles } from '../interfaces/i-sdk-test-files.js';
+import type { IPythonWriterParts } from '../interfaces/i-python-writer-parts.js';
+
+/** The suffix of a Python source file: what is formatted and given the generated-file header. */
+const pythonSourceSuffix = '.py';
+
+/**
+ * Writes the Python walking skeleton (M4 task 325): a synchronous client for the subset of the SDK
+ * model `PythonUnwritableShapeFinder` admits, shaped like a Stainless Python SDK (F22).
+ *
+ * @remarks
+ * - The output is `pyproject.toml`, the tooling files beside it (`.python-version`, `Brewfile` and, in
+ *   the Rye form, `noxfile.py`), `scripts/` with `.github/workflows/ci.yml` (task 420) and `src/<package_name>/`: the generated modules, the bannered
+ *   templates and the bannerless runtime core (see the services' remarks for each file's evidence).
+ *   The runtime core includes `_response.py` and `_streaming.py`, whose slots are filled from the
+ *   SDK model, and `_decoders/jsonl.py` when a JSON Lines method is written.
+ * - Every generated Python file starts with `settings.file_header`, then
+ *   `# File generated from our OpenAPI spec by stainlex <version>.`: the observed first line
+ *   (`I _client.py:1@12b6674`) with stainlex as the generator, as the TypeScript writer writes it.
+ *   The runtime core carries no header, as in the observed SDKs (tier 2).
+ * - Every Python file is formatted by ruff (`RuffFormatter`, task 321), so the output is the same
+ *   bytes on every platform and run (P3).
+ * - It is `shipped` (ruling ON-22, task 520-P, 2026-12-05): `build`, `lint` and `watch` write an enabled
+ *   `targets.python`, as well as `stainlex conformance --target python`. It was `preview` until the M5a
+ *   gate (the Python lane proof) and F22 acceptance 5 (task 427) were met.
+ * - It declares no check command yet: linting and testing the Python output (pyright, pytest) come
+ *   with the writer's build-out and task 327.
+ */
+export class PythonWriter implements ITargetWriter {
+  readonly releaseState = TargetReleaseState.shipped;
+
+  readonly target = pythonTarget;
+
+  /** The PascalCase keywords (`None`, `True`, `False`). */
+  readonly reservedTypeNames = reservedTypeNames;
+
+  readonly checkCommands: readonly ITargetCheckCommand[] = [];
+
+  /** No README check yet: the README block check is TypeScript-shaped (M5 task 423). */
+  readonly readmeCheckCommand: IToolCommand | null = null;
+
+  /**
+   * @param parts - the layout, the scope check, the file builders, the runtime and the formatter.
+   * @param languageProfile - the Python language profile, built from the same layout.
+   * @param formatter - formats every Python file.
+   */
+  constructor(
+    private readonly parts: IPythonWriterParts,
+    readonly languageProfile: ILanguageProfile,
+    private readonly formatter: IFormatter,
+  ) {}
+
+  /**
+   * No check-only configs: the skeleton declares no check command.
+   *
+   * @returns none.
+   */
+  buildCheckConfigFiles(): readonly IOutputFile[] {
+    return [];
+  }
+
+  /** {@inheritDoc ITargetWriter.inspect} */
+  inspect(model: ISdkModel): ITargetInspection {
+    return this.inspectWritten(this.parts.pythonNamingOverrideService.applyNamingOverrides(model));
+  }
+
+  /**
+   * Inspects the model the writer writes: the one a `python` `type_name` has renamed, its type
+   * names respelled as Python writes them.
+   */
+  private inspectWritten(model: ISdkModel): ITargetInspection {
+    const inspection = this.parts.pythonUnwritableShapeFinder.inspect(model);
+    if (inspection.shapes.length > 0) {
+      return inspection;
+    }
+    const testWarnings = this.parts.pythonTestFileService.listOmissionWarnings(model);
+    return { ...inspection, warnings: [...inspection.warnings, ...testWarnings] };
+  }
+
+  /**
+   * Writes the SDK's files.
+   *
+   * @param sdkModel - the SDK model, with no shape `inspect` lists; the writer writes it with the
+   *   declared models a `python` `type_name` renames renamed and its type names respelled as Python
+   *   writes them.
+   * @param context - the generator version, stamped into every generated file's header.
+   * @returns the files, formatted.
+   * @throws UnwritableSdkModelException, as an internal guard, for a model with a shape `inspect`
+   *   lists, which core never writes.
+   */
+  async write(sdkModel: ISdkModel, context: ITargetWriterContext): Promise<readonly IOutputFile[]> {
+    const model = this.parts.pythonNamingOverrideService.applyNamingOverrides(sdkModel);
+    const [unwritableShape] = this.inspectWritten(model).shapes;
+    if (unwritableShape !== undefined) {
+      throw new UnwritableSdkModelException(
+        pythonTarget,
+        unwritableShape.description,
+        `listed by inspect (${unwritableShape.owner}); core does not write such a model`,
+      );
+    }
+    const { pythonLayoutService, runtimeFilesService, runtimeTemplateService } = this.parts;
+    const packageName = pythonLayoutService.requirePackageName(model);
+    const isJsonLinesWritten = hasJsonLinesMethod(pythonLayoutService.listWrittenResources(model));
+    const [coreFiles, templateFiles, jsonLinesFiles, oauthFiles, testFiles] = await Promise.all([
+      runtimeFilesService.readRuntimeFiles(packageName, model.client.environmentVariablePrefix),
+      runtimeFilesService.readTemplateFiles(packageName, model.client.className),
+      isJsonLinesWritten ? runtimeFilesService.readJsonLinesFiles(packageName) : [],
+      this.parts.clientSecurityService.hasTokenManager(model.client)
+        ? runtimeFilesService.readOAuthFiles(packageName, model.client.className)
+        : [],
+      this.buildTestFiles(model, packageName),
+    ]);
+    const runtimeFiles = [
+      ...coreFiles,
+      ...runtimeTemplateService.fillTemplates(
+        [...templateFiles.slotted, ...jsonLinesFiles],
+        model.streamingHandlers,
+        isJsonLinesWritten,
+        this.parts.clientSecurityService.hasPerEndpointSecurity(model.client),
+      ),
+      ...testFiles.bannerless,
+    ];
+    const header = buildSourceFileHeader(
+      model.client.fileHeader,
+      context.generatorVersion,
+      pythonCommentMarker,
+    );
+    const generatedFiles = [
+      ...templateFiles.bannered,
+      ...oauthFiles,
+      ...this.buildGeneratedFiles(model),
+      ...testFiles.bannered,
+    ].map((file) => ({
+      path: file.path,
+      content: `${header}${file.content}`,
+    }));
+    return Promise.all(
+      [...generatedFiles, ...runtimeFiles].map((file) =>
+        file.path.endsWith(pythonSourceSuffix)
+          ? this.formatter.format(file)
+          : Promise.resolve(file),
+      ),
+    ).then((files) => [
+      ...files,
+      this.parts.pyprojectFileService.buildPyproject(model),
+      ...this.parts.repositoryToolingFileService.buildToolingFiles(model),
+      ...this.parts.pythonScriptsService.buildScriptFiles(model),
+    ]);
+  }
+
+  /**
+   * The SDK's test suite (task 421): its templates read, then filled and joined by the resource tests.
+   */
+  private async buildTestFiles(model: ISdkModel, packageName: string): Promise<ISdkTestFiles> {
+    const { client } = model;
+    const templates = await this.parts.runtimeFilesService.readTestFiles(
+      packageName,
+      client.className,
+      client.environmentVariablePrefix,
+    );
+    return this.parts.pythonTestFileService.buildTestFiles(model, templates);
+  }
+
+  /**
+   * The generated Python modules: the client, the package files, the resources, and the `types/`
+   * package (the models, their params twins, the methods' params types and the index files).
+   */
+  private buildGeneratedFiles(model: ISdkModel): IOutputFile[] {
+    const {
+      pythonLayoutService,
+      clientFileService,
+      packageFileService,
+      resourceFileService,
+      modelFileService,
+      paramsFileService,
+      paginationFileService,
+      typesIndexService,
+      webhookFileService,
+    } = this.parts;
+    const webhookResources = pythonLayoutService.listWebhookResources(model);
+    const resources = pythonLayoutService.listWrittenResources(model);
+    const topLevelResources = resources.filter(({ names }) => names.length === 1);
+    const modelsByName = modelFileService.mapModelsByName(model);
+    const typeModules = [
+      ...modelFileService.buildModelModules(model),
+      ...paramsFileService.buildParamsModules(resources, modelsByName, model.casing),
+      ...modelFileService.buildResponseModules(resources, modelsByName, model.casing),
+      ...webhookResources.flatMap((location) =>
+        webhookFileService.buildEventModules(location, modelsByName, model.casing),
+      ),
+    ];
+    const paginationFile = paginationFileService.buildPaginationFile(model);
+    return [
+      clientFileService.buildClientFile(model, topLevelResources),
+      ...packageFileService.buildPackageFiles(model),
+      ...resources.map((location) =>
+        resourceFileService.buildResourceFile(model, location, modelsByName),
+      ),
+      ...resources
+        .filter(({ subresources }) => subresources.length > 0)
+        .map((location) => resourceFileService.buildResourcePackageIndex(model, location)),
+      ...webhookResources.map((location) => webhookFileService.buildWebhooksFile(model, location)),
+      {
+        path: pythonLayoutService.toModuleFilePath(model, ['resources', '__init__']),
+        content: resourceFileService.buildResourcesIndex(model, topLevelResources),
+      },
+      ...typeModules.map(({ modulePath, content }) => ({
+        path: pythonLayoutService.toModuleFilePath(model, modulePath),
+        content,
+      })),
+      ...typesIndexService.buildIndexFiles(model, typeModules),
+      ...(paginationFile === null ? [] : [paginationFile]),
+    ];
+  }
+}

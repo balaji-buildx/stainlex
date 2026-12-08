@@ -153,6 +153,10 @@ export default tseslint.config(
       // The large-spec benchmark's scratch projects (generated SDKs) and its fetched spec.
       'test/benchmark/.tmp/**',
       'test/benchmark/.cache/**',
+      // The offline seed caches (`pnpm seed:go`, `pnpm seed:python`): third-party toolchains and modules, not ours.
+      '.cache/**',
+      // The pinned reference SDKs fetched by `pnpm reference:fetch` (D97): third-party sources, not ours.
+      'test/reference/.cache/**',
       // The conformance fixtures' SDKs, built by the pipeline on every conformance run (D78).
       'packages/conformance/.fixtures/**',
       // Prose and the wiki's Python scripts are not ESLint's.
@@ -271,19 +275,21 @@ export default tseslint.config(
     },
   },
 
-  // The CLI's reporter is the one place that renders diagnostics, so it is where output belongs.
+  // The CLI's reporter and the action's are the places that render diagnostics, so output belongs there.
   {
-    files: ['apps/cli/src/services/*reporter*.ts'],
+    files: ['apps/cli/src/services/*reporter*.ts', 'apps/action/src/services/*reporter*.ts'],
     rules: {
       'no-console': 'off',
       'no-restricted-properties': ['error', processEnvRestriction],
     },
   },
 
-  // `pnpm parity:fetch` runs under plain Node, outside any reporter, and says where it stored the spec.
+  // `pnpm parity:fetch` and `pnpm reference:fetch` run under plain Node, outside any reporter, and print
+  // which files they stored.
   {
     files: [
       'test/parity/fetch-spec.ts',
+      'test/reference/fetch-reference.ts',
       'test/benchmark/fetch-benchmark-spec.ts',
       'test/benchmark/run-benchmark.ts',
     ],
@@ -294,6 +300,21 @@ export default tseslint.config(
   // and the EnvService that hands it out typed.
   {
     files: ['packages/core/src/schemas/env.schema.ts', 'packages/core/src/services/env.service.ts'],
+    rules: { 'no-restricted-properties': ['error', ...processStreamRestrictions] },
+  },
+
+  // The surface specs' process runner stands in for core's ChildProcessService (surface cannot import
+  // core), which adds a request's variables on top of the process environment, so it reads it too.
+  {
+    files: ['packages/surface/src/services/recording-process-runner.spec-support.ts'],
+    rules: { 'no-restricted-properties': ['error', ...processStreamRestrictions] },
+  },
+
+  // The wire recording specs' process runner stands in for core's ChildProcessService in the same way
+  // (migrate cannot import core), and their venv set-up hands uv the process environment as the
+  // Python process specs do.
+  {
+    files: ['packages/migrate/src/services/wire-recording.spec-support.ts'],
     rules: { 'no-restricted-properties': ['error', ...processStreamRestrictions] },
   },
 
@@ -312,6 +333,30 @@ export default tseslint.config(
       // type alias cannot be swapped for an interface without changing how users can extend or merge
       // it, so the public declaration form is kept as published.
       '@typescript-eslint/consistent-type-definitions': 'off',
+    },
+  },
+
+  // The TypeScript runtime types a few signatures with `Object` and `any`: `APIError`'s body,
+  // `makeStatusError`, the rejection reason of `then` and `catch`, and `getAPIList`'s page
+  // constructor (`new (...args: any[])`), which a typed page body needs. Each is a signature the
+  // SDK's users see and subclass, so it is written as published. Scoped to this one runtime tree, so
+  // no other target inherits it. `any` is never a value here: every `no-unsafe-*` rule stays on.
+  {
+    files: ['packages/targets/typescript/runtime/**/*.ts'],
+    rules: {
+      '@typescript-eslint/no-explicit-any': 'off',
+      '@typescript-eslint/no-wrapper-object-types': 'off',
+    },
+  },
+
+  // The client's override hooks (`prepareOptions`, `prepareRequest`, `validateHeaders`) do nothing
+  // until a subclass overrides them, and their parameter names are part of the published declarations
+  // (AN 0.85.0 `client.ts:453,558,566`), so an unused parameter keeps its name. ESLint scopes a rule by
+  // file, not by method, so this sits on the one file that declares them, the client base template.
+  {
+    files: ['packages/targets/typescript/runtime/src/client-base.ts'],
+    rules: {
+      '@typescript-eslint/no-unused-vars': ['error', { args: 'none', varsIgnorePattern: '^_' }],
     },
   },
 
@@ -337,7 +382,14 @@ export default tseslint.config(
   // Tooling that runs on Node before any bundler: config files and the repository scripts.
   // These print to a terminal, so `no-console` is their interface rather than a slip.
   {
-    files: ['**/*.config.js', '**/*.cjs', 'tools/**/*.{js,mjs}', 'eslint.config.mjs'],
+    files: [
+      '**/*.config.js',
+      '**/*.cjs',
+      'tools/**/*.{js,mjs}',
+      // The action's bundle and metadata scripts, run by its `pnpm build`.
+      'apps/action/tools/*.mjs',
+      'eslint.config.mjs',
+    ],
     languageOptions: { globals: { ...globals.node } },
     rules: { 'no-console': 'off', 'max-lines': 'off' },
   },

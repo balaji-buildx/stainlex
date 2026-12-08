@@ -1,15 +1,17 @@
 import { SpecPointerService } from '@stainlex/openapi';
 import { ModelNamingService } from '@stainlex/sdk-model';
-import { createTypescriptModule } from '@stainlex/target-typescript';
 import { describe, expect, it } from 'vitest';
 
+import { createTypeScriptWriter } from '../../../targets/typescript/src/test-support/sdk-pipeline.spec-support.js';
 import { createArtefactsModule } from '../artefacts.module.js';
 import { loadAcmeFixture } from './acme-fixture.spec-support.js';
+import { ReadmeBlockUnitService } from './readme-block-unit.service.js';
 
 const { model } = await loadAcmeFixture();
-const { typeScriptNamingService } = createTypescriptModule(new ModelNamingService());
-const { readmeBlockUnitService, readmeFileService } = createArtefactsModule(
-  typeScriptNamingService,
+const typeScriptWriter = createTypeScriptWriter(new ModelNamingService());
+const readmeBlockUnitService = new ReadmeBlockUnitService();
+const { readmeFileService } = createArtefactsModule(
+  typeScriptWriter.languageProfile,
   new SpecPointerService(),
 );
 
@@ -54,7 +56,7 @@ describe('ReadmeBlockUnitService (F34, Gate TS-6, OD-61)', () => {
   });
 
   it('writes one readme/<n>.ts unit per block: a self-contained block gets only export {}', () => {
-    const [usage] = readmeBlockUnitService.buildUnits(model, readme);
+    const [usage] = readmeBlockUnitService.buildUnits(model, readme, 'typescript');
 
     expect(usage?.file).toEqual({
       path: 'readme/1.ts',
@@ -64,7 +66,7 @@ describe('ReadmeBlockUnitService (F34, Gate TS-6, OD-61)', () => {
   });
 
   it('prepends the package import and declare const client to a snippet that assumes them (OD-61 preamble)', () => {
-    const [, retries] = readmeBlockUnitService.buildUnits(model, readme);
+    const [, retries] = readmeBlockUnitService.buildUnits(model, readme, 'typescript');
 
     expect(retries?.file).toEqual({
       path: 'readme/2.ts',
@@ -85,7 +87,9 @@ describe('ReadmeBlockUnitService (F34, Gate TS-6, OD-61)', () => {
       '\n',
     );
 
-    expect(readmeBlockUnitService.buildUnits(model, helperOnly)[0]?.file.content).toBe(
+    expect(
+      readmeBlockUnitService.buildUnits(model, helperOnly, 'typescript')[0]?.file.content,
+    ).toBe(
       [
         "import Acme from 'acme';",
         'declare const client: Acme;',
@@ -106,13 +110,17 @@ describe('ReadmeBlockUnitService (F34, Gate TS-6, OD-61)', () => {
       '',
     ].join('\n');
 
-    expect(readmeBlockUnitService.buildUnits(model, withHelper)[0]?.preambleLineCount).toBe(0);
+    expect(
+      readmeBlockUnitService.buildUnits(model, withHelper, 'typescript')[0]?.preambleLineCount,
+    ).toBe(0);
   });
 
   it("covers every TypeScript block of the acme SDK's own README", () => {
     const { content } = readmeFileService.build(model);
     const fenceCount = content.split('\n').filter((line) => line === '```ts').length;
 
-    expect(readmeBlockUnitService.buildUnits(model, content)).toHaveLength(fenceCount);
+    expect(readmeBlockUnitService.buildUnits(model, content, 'typescript')).toHaveLength(
+      fenceCount,
+    );
   });
 });

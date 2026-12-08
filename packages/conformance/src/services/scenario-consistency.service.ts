@@ -39,6 +39,8 @@ const gapEnds = ['from', 'to'] as const;
  * - every `binary.hangAfterBytes` is below its `size`
  *   ({@link ScenarioConsistencyService.assertBinaryResponses}).
  *
+ * The divergence and target exception checks are `TargetEntryConsistencyService`'s (M5 task 402).
+ *
  * A matcher inside a run of a concurrent call is not listed, as before.
  */
 export class ScenarioConsistencyService {
@@ -130,17 +132,27 @@ export class ScenarioConsistencyService {
    * scenario means; a whole body is scripted without `hangAfterBytes`.
    *
    * @param source - the parsed scenario file, to locate a refusal.
-   * @param routes - the scenario's routes, already valid against the schema.
+   * @param routes - the scenario's routes, or a divergence's, already valid against the schema.
+   * @param routesSegments - the node of `routes`: `['routes']`, or a divergence's.
    * @throws ScenarioInvalidException at the first `hangAfterBytes` not below its `size`.
    */
-  assertBinaryResponses(source: IScenarioSource, routes: readonly IScriptedRoute[]): void {
+  assertBinaryResponses(
+    source: IScenarioSource,
+    routes: readonly IScriptedRoute[],
+    routesSegments: readonly string[],
+  ): void {
     routes.forEach((route, routeIndex) => {
       route.responses.forEach((response, responseIndex) => {
         const { binary } = response;
         if (binary?.hangAfterBytes === undefined || binary.hangAfterBytes < binary.size) {
           return;
         }
-        const segments = ['routes', String(routeIndex), 'responses', String(responseIndex)];
+        const segments = [
+          ...routesSegments,
+          String(routeIndex),
+          'responses',
+          String(responseIndex),
+        ];
         const hangSegments = [...segments, 'binary', 'hangAfterBytes'];
         const reason = `${toNodePointer(hangSegments)} ${binary.hangAfterBytes} is not below size ${binary.size}`;
         this.refuse(source, hangSegments, reason);
@@ -154,10 +166,15 @@ export class ScenarioConsistencyService {
    * session that never opened.
    *
    * @param source - the parsed scenario file, to locate a refusal.
-   * @param routes - the scenario's routes.
+   * @param routes - the scenario's routes, or a divergence's.
+   * @param routesSegments - the node of `routes`: `['routes']`, or a divergence's.
    * @throws ScenarioInvalidException at the first such route's `method`.
    */
-  assertWebSocketRoutes(source: IScenarioSource, routes: readonly IScriptedRoute[]): void {
+  assertWebSocketRoutes(
+    source: IScenarioSource,
+    routes: readonly IScriptedRoute[],
+    routesSegments: readonly string[],
+  ): void {
     routes.forEach((route, routeIndex) => {
       const responseIndex = route.responses.findIndex(
         (response) => response.action === ScriptedAction.webSocket,
@@ -165,9 +182,9 @@ export class ScenarioConsistencyService {
       if (responseIndex === -1 || route.method.toUpperCase() === 'GET') {
         return;
       }
-      const methodSegments = ['routes', String(routeIndex), 'method'];
+      const methodSegments = [...routesSegments, String(routeIndex), 'method'];
       const responsePointer = toNodePointer([
-        'routes',
+        ...routesSegments,
         String(routeIndex),
         'responses',
         String(responseIndex),

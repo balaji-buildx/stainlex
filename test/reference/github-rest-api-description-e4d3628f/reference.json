@@ -1,0 +1,14 @@
+{
+  "tests": {
+    "repository": "github/rest-api-description",
+    "commit": "e4d3628fe92ed2f26be5dd782f82701ae914c2bd",
+    "cacheDirectory": "github-rest-api-description-e4d3628f-source",
+    "include": ["^descriptions/api[.]github[.]com/api[.]github[.]com[.]json$"],
+    "files": [
+      {
+        "path": "descriptions/api.github.com/api.github.com.json",
+        "sha256": "2a93393cfccb292caeaa0ad9ab250900e361bda28f76743cc812dd0951cae8f0"
+      }
+    ]
+  }
+}

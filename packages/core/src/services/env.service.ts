@@ -11,6 +11,19 @@ import { isolatedEnvironmentKeys } from '../constants/isolated-environment-keys.
  */
 export class EnvService {
   /**
+   * Reads stainlex's own environment, for a front end whose inputs arrive there, such as the CI
+   * action's `INPUT_*` variables (F40).
+   *
+   * @returns a copy of the process environment.
+   * @remarks
+   * A copy, like {@link resolveChildEnvironment}: what the caller does with it never changes the
+   * process environment.
+   */
+  resolveProcessEnvironment(): NodeJS.ProcessEnv {
+    return { ...process.env };
+  }
+
+  /**
    * Builds the environment for a child process.
    *
    * @param variables - variables to set for the child, overriding inherited ones of the same name.
@@ -42,5 +55,20 @@ export class EnvService {
       return isolatedEnvironmentKeys.includes(upperCaseKey) && !requestKeys.includes(upperCaseKey);
     });
     return { ...Object.fromEntries(keptEntries), ...variables };
+  }
+
+  /**
+   * Sets one variable of stainlex's own environment, so every later read sees it.
+   *
+   * @param name - the variable.
+   * @param value - its value.
+   * @remarks
+   * The one write to the process environment, and only for a value stainlex resolved for itself
+   * before anything reads it: the CI action names the check toolchain it installed
+   * (`STAINLEX_TOOLCHAIN_NODE_MODULES`, M6 task 596) before any check runs. Children built by the
+   * methods above inherit it like any other variable.
+   */
+  assignProcessVariable(name: string, value: string): void {
+    process.env[name] = value;
   }
 }

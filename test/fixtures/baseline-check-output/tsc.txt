@@ -1,0 +1,4 @@
+tests/api-resources/messages.test.ts(1,38): error TS2305: Module '"../../src/index.js"' has no exported member 'Missing'.
+tests/api-resources/messages.test.ts(3,37): error TS2339: Property 'create' does not exist on type 'Messages'.
+tests/api-resources/messages.test.ts(4,33): error TS2353: Object literal may only specify known properties, and 'body' does not exist in type 'MessageParams'.
+tests/api-resources/messages.test.ts(5,7): error TS2322: Type 'string' is not assignable to type 'number'.

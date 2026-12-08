@@ -15,4 +15,11 @@ export interface IResponseEnvelopeOutcome {
   responseEnvelopeProperty: string | null;
   /** Whether the envelope lists the unwrapped property under `required`; `false` when none is. */
   isResponseEnvelopePropertyRequired: boolean;
+  /**
+   * Whether the schema `responseType` is built from, the response's or its unwrapped property's, is a
+   * `$ref` to a component schema, which makes it a component root for nested names
+   * (`INestedTypeNameModel.isComponentRoot`; H's `SessionContext`,
+   * `H types/workspaces/session_get_context_response.py@9be4f056`).
+   */
+  isResponseSchemaComponent: boolean;
 }

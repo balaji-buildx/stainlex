@@ -1,108 +1,114 @@
 import { existsSync } from 'node:fs';
-import { cp, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { basename, dirname, extname, join, resolve } from 'node:path';
 
 import {
-  type ContractRow,
   type ILoadedScenario,
   type IScenarioResult,
-  runsDirectoryName,
+  ScenarioOutcomeKind,
 } from '@stainlex/conformance';
-import { DiagnosticSeverity, FailOnThreshold } from '@stainlex/diagnostics';
-import type { ISdkModel } from '@stainlex/sdk-model';
-import { typescriptTarget } from '@stainlex/target-typescript';
-import type { IConformanceDriver } from '@stainlex/writer-kit';
+import {
+  type IConformanceBuildVariant,
+  type IConformanceDriver,
+  ToolchainKind,
+} from '@stainlex/writer-kit';
 
-import { childProcessStoppingRefusal } from '../constants/child-process-stopping-refusal.constant.js';
-import { auditedContractRows } from '../constants/audited-contract-rows.constant.js';
 import { resolveConformanceConcurrency } from '../constants/conformance-concurrency.constant.js';
+import { compileOutputLimitChars } from '../constants/conformance-output-limit.constant.js';
+import { ConformanceBuildVariantUnknownException } from '../exceptions/conformance-build-variant-unknown.exception.js';
 import { ConformanceDriverMissingException } from '../exceptions/conformance-driver-missing.exception.js';
-import { ConformanceFixtureBuildException } from '../exceptions/conformance-fixture-build.exception.js';
 import { ConformanceRuntimeInvalidException } from '../exceptions/conformance-runtime-invalid.exception.js';
-import { ConformanceStoppedException } from '../exceptions/conformance-stopped.exception.js';
-import { ScenarioPatternUnmatchedException } from '../exceptions/scenario-pattern-unmatched.exception.js';
-import type { IBuildOutcome } from '../interfaces/i-build-outcome.js';
-import type { IChildProcessOutcome } from '../interfaces/i-child-process-outcome.js';
+import { UncompiledBinaryDriverException } from '../exceptions/uncompiled-binary-driver.exception.js';
 import type { IConformanceReport } from '../interfaces/i-conformance-report.js';
 import type { IConformanceRequest } from '../interfaces/i-conformance-request.js';
+import type { IBuildVariantRun } from '../interfaces/i-build-variant-run.js';
 import type { IConformanceRunnerParts } from '../interfaces/i-conformance-runner-parts.js';
+import type { IExceptionScope } from '../interfaces/i-exception-scope.js';
 import type { IFixtureDirectories } from '../interfaces/i-fixture-directories.js';
-
-/**
- * The folders under a built fixture root that a run recreates. `sdk/` is not among them: the build's
- * output writer owns it, and its ownership check holds only while the SDK sits there alone.
- */
-const recreatedDirectoryNames: readonly string[] = ['conformance', 'build', runsDirectoryName];
-
-/**
- * How much of a failed compile's output the exception quotes, from the start: tsc lists its errors
- * in order, so the first ones explain the failure.
- */
-const compileOutputLimitChars = 2000;
-
-/** What follows a quoted compile output that was cut. */
-const cutOutputMarker = '\n…';
+import type { IPreparedFixtures } from '../interfaces/i-prepared-fixtures.js';
+import type { IScenarioVariantRun } from '../interfaces/i-scenario-variant-run.js';
+import { ConformanceFixtureService } from './conformance-fixture.service.js';
+import { ScenarioSelectionService } from './scenario-selection.service.js';
+import { TargetExceptionService } from './target-exception.service.js';
 
 /** The start of an isolated run's own directory name under the built fixtures directory (OD-68(b)). */
 const isolatedRunDirectoryPrefix = 'run-';
 
-/**
- * Where an isolated run puts its fixture copies and builds them, inside its own directory. The two
- * names mirror the package's `fixtures/` and `.fixtures/`, so each fixture's unchanged
- * `.stainless/workspace.json` (`../../../.fixtures/<name>/sdk`) writes its SDK into the run's own
- * built directory, still inside the workspace where the fixtures' dependencies resolve (D78).
- */
-const isolatedFixturesDirectoryName = 'fixtures';
-const isolatedBuiltFixturesDirectoryName = '.fixtures';
-
-/** The type package the TypeScript driver's `node:` imports, `process` and `__dirname` need. */
-const nodeTypesPackage = '@types/node';
-
 /** The Windows script extensions that cannot be spawned without a shell, so are refused as a runtime. */
 const shimExtensions: ReadonlySet<string> = new Set(['.cmd', '.bat']);
-
-/** Every character a regular expression gives a meaning to, which a scenario pattern escapes. */
-const regExpSyntaxCharacters = /[.*+?^${}()|[\]\\]/g;
 
 /**
  * Runs the conformance scenarios against one target's driver (F20, D70, D78).
  *
  * @remarks
- * 1. The target's driver is found, or `ConformanceDriverMissingException` is thrown. A `--runtime`
- *    is checked here too: its file must exist and answer `--version`, or
- *    `ConformanceRuntimeInvalidException` is thrown; the report's `runtime` is its name and version.
+ * 1. The target's driver is found, or `ConformanceDriverMissingException` is thrown. The executable
+ *    its run command's toolchain runs on is resolved through `IToolchain`, before anything is built,
+ *    so a missing Python or Go is a `ToolchainNotFoundException` (`Toolchain/NotFound`), never a
+ *    spawn's `ENOENT`; so is every prepare command's. A `builtBinary` run command (ON-11) needs no
+ *    executable, and each scenario runs the program its fixture's prepare commands built.
+ *    A `--runtime` replaces the executable for a `nodePackage` driver only, and is refused for any
+ *    other; its file must exist and answer `--version`, or `ConformanceRuntimeInvalidException`
+ *    is thrown; the report's `runtime` is its name and version.
  * 2. The scenarios are loaded and filtered by `scenarioPatterns` (MB-14): each pattern is matched
  *    against `<row>/<id>` and `<id>`, `*` matching any run of characters except `/`. A pattern that
  *    matches nothing throws `ScenarioPatternUnmatchedException` before anything is built; this
  *    supersedes the M2a `unknownScenarioIds` list (OD-15).
- * 3. Each fixture the selected scenarios name is prepared once, serially, in their path order: built
- *    through the pipeline (`--fail-on error`, test step skipped); its `conformance/`, `build/` and
- *    `runs/` removed; the driver's files written; the driver compiled with stainlex's own toolchain.
- *    A failing build, a missing model or a failed compile throws `ConformanceFixtureBuildException`;
- *    a compile refused because stainlex is stopping throws `ConformanceStoppedException`.
- *    An isolated run (`--isolated`, OD-68(b)) does this on copies of those fixtures in a fresh
- *    `run-<suffix>/` under the built fixtures directory, which is removed when the run ends, passing or
- *    not; any other run builds in the shared built fixtures directory and leaves the SDKs there (D78).
- * 4. The scenarios run on the `--runtime` executable, or on `process.execPath`, at most `resolveConformanceConcurrency(cpuCount)` at once.
- * 5. The results come back in the scenarios' path order, which the loader sorts by.
+ * 3. For each of the driver's build variants in turn (M5 task 402), or only the one
+ *    `--build-variant` names (task 463, `ConformanceBuildVariantUnknownException` for one it lacks), each fixture the selected
+ *    scenarios name is prepared once, serially, in their path order, into
+ *    `<built fixtures>/<target>-<buildVariant>/<fixture>/`, unless every selected scenario on it is
+ *    `notApplicable` for the target under that variant (M5 task 401): staged with the overlay and
+ *    built through the pipeline (`--fail-on error`, test step skipped); its `conformance/`, `build/`
+ *    and `runs/` removed; the driver's files written; its prepare commands run in order
+ *    ({@link ConformanceFixtureService}).
+ *    A failing build, a missing model or a failed prepare command throws
+ *    `ConformanceFixtureBuildException`,
+ *    except a build the writer refuses (`Unsupported/NotYetWritten`) on a fixture whose scenarios
+ *    expect it (`notWritten`), whose scenarios are then reported `notWritten`;
+ *    a prepare command refused because stainlex is stopping throws `ConformanceStoppedException`.
+ *    An isolated run (`--isolated`, OD-68(b)) builds in a fresh `run-<suffix>/` under the built
+ *    fixtures directory, which is removed when the run ends, passing or not; any other run builds in
+ *    the shared built fixtures directory and leaves the SDKs there (D78).
+ * 4. Each scenario runs once per run variant of the driver, each on a fresh scripted-server session,
+ *    on the executable of step 1, at most `resolveConformanceConcurrency(cpuCount)` at once; a
+ *    `notApplicable` scenario, or one on a refused fixture, is not run. When the driver has more than
+ *    one build or run variant, each result's id gains the suffix `@<buildVariant>/<runVariant>`. A `notWritten`
+ *    scenario that runs and does not fail is failed with `Conformance/ExceptionNowPasses`
+ *    ({@link TargetExceptionService}).
+ * 5. The results come back by build variant, then in the scenarios' path order, which the loader
+ *    sorts by, each scenario's run variants in the driver's order.
  * 6. An unfiltered run (`scenarioPatterns: null`) audits the rows: every row of
- *    `auditedContractRows` with no passing scenario is in `uncoveredRows`, and fails the run.
+ *    `auditedContractRows` with no `pass` or `divergence` scenario is in `uncoveredRows`, and fails
+ *    the run, unless every scenario of it is excepted, when it is in `exceptedRows` instead.
  */
 export class ConformanceRunnerService {
   /**
    * @param parts - the build, the scenario loader and runner, the child-process runner, the
    *   drivers, the directories and the limits.
+   * @param scenarioSelectionService - filters the scenarios by pattern and audits the rows.
+   * @param conformanceFixtureService - builds each fixture and writes and prepares its driver.
+   * @param targetExceptionService - applies the scenarios' `targetExceptions` to the run.
    */
-  constructor(private readonly parts: IConformanceRunnerParts) {}
+  constructor(
+    private readonly parts: IConformanceRunnerParts,
+    private readonly scenarioSelectionService: ScenarioSelectionService = new ScenarioSelectionService(),
+    private readonly conformanceFixtureService: ConformanceFixtureService = new ConformanceFixtureService(
+      parts,
+    ),
+    private readonly targetExceptionService: TargetExceptionService = new TargetExceptionService(),
+  ) {}
 
   /**
    * Runs the requested scenarios against the requested target.
    *
    * @param request - the target, the scenario patterns or `null` for all, and the runtime or `null`.
-   * @returns one result per scenario, the uncovered rows of an unfiltered run, and whether any
-   *   result failed or any row is uncovered.
+   * @returns one result per scenario, the uncovered and the excepted rows of an unfiltered run, and
+   *   whether any result failed or any row is uncovered.
    * @throws ConformanceDriverMissingException when the target has no driver (exit `2`).
-   * @throws ConformanceRuntimeInvalidException when `--runtime` is missing or has no version (exit `2`).
+   * @throws ConformanceBuildVariantUnknownException when the driver has no such build variant (exit `2`).
+   * @throws ToolchainNotFoundException when the driver's toolchain is not installed (exit `1`).
+   * @throws ConformanceRuntimeInvalidException when `--runtime` is missing, has no version, or is
+   *   given for a driver that does not run on Node (exit `2`).
    * @throws ScenarioPatternUnmatchedException when a pattern matches no scenario (exit `2`).
    * @throws ConformanceFixtureBuildException when a fixture or its driver does not build (exit `1`).
    * @throws ConformanceStoppedException when stainlex is stopped while a fixture is prepared.
@@ -111,54 +117,162 @@ export class ConformanceRunnerService {
   async run(request: IConformanceRequest): Promise<IConformanceReport> {
     const { target, scenarioPatterns } = request;
     const driver = this.requireDriver(target);
+    const buildVariants = this.selectBuildVariants(driver, request.buildVariant);
     // Resolved once: a relative command is looked up against the child's cwd, not stainlex's.
-    const executable = request.runtime === null ? null : resolve(request.runtime);
-    const runtime = executable === null ? null : await this.describeRuntime(executable);
+    const runtimePath = request.runtime === null ? null : resolve(request.runtime);
+    const executable = this.resolveRunExecutable(driver, runtimePath);
+    const variantRuns = buildVariants.map((buildVariant) => ({ driver, buildVariant, executable }));
+    const runtime = runtimePath === null ? null : await this.describeRuntime(runtimePath);
     const scenarios = await this.parts.loadScenarios();
     const selectedScenarios =
-      scenarioPatterns === null ? scenarios : this.selectScenarios(scenarios, scenarioPatterns);
-    const driverRuntime = executable ?? process.execPath;
+      scenarioPatterns === null
+        ? scenarios
+        : this.scenarioSelectionService.selectScenarios(scenarios, scenarioPatterns);
     const results = request.isIsolated
-      ? await this.runIsolated(driver, selectedScenarios, driverRuntime)
-      : await this.prepareAndRun(driver, selectedScenarios, driverRuntime, this.parts);
-    const uncoveredRows = scenarioPatterns === null ? this.listUncoveredRows(results) : [];
-    const isFailing = results.some((result) => !result.isPassed) || uncoveredRows.length > 0;
-    return { target, runtime, results, uncoveredRows, isFailing };
+      ? await this.runIsolated(variantRuns, selectedScenarios)
+      : await this.runBuildVariants(variantRuns, selectedScenarios, this.parts);
+    const isAudited = scenarioPatterns === null;
+    const uncoveredRows = isAudited ? this.scenarioSelectionService.listUncoveredRows(results) : [];
+    const exceptedRows = isAudited ? this.scenarioSelectionService.listExceptedRows(results) : [];
+    const isFailing =
+      results.some(({ outcome }) => outcome === ScenarioOutcomeKind.fail) ||
+      uncoveredRows.length > 0;
+    return { target, runtime, results, uncoveredRows, exceptedRows, isFailing };
   }
 
   /**
-   * Prepares each fixture the scenarios name, once and serially, then runs the scenarios against them.
+   * The executable the driver's scenarios run on: its run command's toolchain resolved through
+   * `IToolchain`, or, for a `nodePackage` driver, the `--runtime` when one is given. Every prepare
+   * command's toolchain is resolved too, so a missing Go or uv fails before any fixture is built.
    *
    * @param driver - the target's driver.
+   * @param runtimeExecutable - the absolute `--runtime` path, or `null` when none was given.
+   * @returns the absolute path of the executable, or `null` for a `builtBinary` driver.
+   * @throws ToolchainNotFoundException when a toolchain is not installed.
+   * @throws UncompiledBinaryDriverException when a built-binary driver has no prepare command.
+   * @throws ConformanceRuntimeInvalidException when `--runtime` is given for a driver that does not
+   *   run on Node: the matrix of JS runtimes means nothing to it, and is never silently ignored (P1).
+   * @remarks
+   * The toolchain is read from the first run variant's command for the built fixtures directory: a
+   * driver's run command names one toolchain whichever fixture and run variant it runs.
+   */
+  private resolveRunExecutable(
+    driver: IConformanceDriver,
+    runtimeExecutable: string | null,
+  ): string | null {
+    // The port promises at least one run variant.
+    const [firstRunVariant = ''] = driver.runVariants;
+    const { toolchain } = driver.runCommand(this.parts.builtFixturesDirectory, firstRunVariant);
+    if (runtimeExecutable !== null && toolchain !== ToolchainKind.nodePackage) {
+      throw new ConformanceRuntimeInvalidException(
+        runtimeExecutable,
+        `--runtime applies only to a driver that runs on Node, and the ${driver.target} driver runs on ${toolchain}`,
+      );
+    }
+    const prepareCommands = driver.prepareCommands((specifier) =>
+      this.parts.resolveInstalledPath(driver.target, specifier),
+    );
+    for (const prepareCommand of prepareCommands) {
+      this.parts.toolchain.resolve(prepareCommand.toolchain);
+    }
+    if (toolchain === ToolchainKind.builtBinary) {
+      if (prepareCommands.length === 0) {
+        throw new UncompiledBinaryDriverException(driver.target);
+      }
+      return null;
+    }
+    return runtimeExecutable ?? this.parts.toolchain.resolve(toolchain);
+  }
+
+  /**
+   * Prepares and runs the scenarios once per selected build variant, in the driver's order.
+   *
+   * @param variantRuns - the driver, the executable and each selected build variant
+   *   (`selectBuildVariants`).
    * @param selectedScenarios - the scenarios to run, in path order.
-   * @param executable - the runtime that runs the drivers.
-   * @param directories - where the fixtures are built from and into.
+   * @param directories - where the fixtures are read from and built into.
+   * @returns the results, by build variant, each in the scenarios' order.
+   */
+  private async runBuildVariants(
+    variantRuns: readonly IBuildVariantRun[],
+    selectedScenarios: readonly ILoadedScenario[],
+    directories: IFixtureDirectories,
+  ): Promise<IScenarioResult[]> {
+    const results: IScenarioResult[] = [];
+    for (const variantRun of variantRuns) {
+      results.push(...(await this.prepareAndRun(variantRun, selectedScenarios, directories)));
+    }
+    return results;
+  }
+
+  /**
+   * Prepares each fixture the scenarios name under one build variant, once and serially, into the
+   * variant's own directory, then runs the scenarios against them. A fixture whose every scenario is
+   * `notApplicable` under the variant is not prepared.
+   *
+   * @param variantRun - the driver, the build variant and the executable.
+   * @param selectedScenarios - the scenarios to run, in path order.
+   * @param directories - where the fixtures are read from and built into.
    * @returns the results in the scenarios' order.
    */
   private async prepareAndRun(
-    driver: IConformanceDriver,
+    variantRun: IBuildVariantRun,
     selectedScenarios: readonly ILoadedScenario[],
-    executable: string,
     directories: IFixtureDirectories,
   ): Promise<IScenarioResult[]> {
+    const { driver, buildVariant } = variantRun;
+    const { target } = driver;
+    const { targetExceptionService } = this;
+    const variantDirectories: IFixtureDirectories = {
+      fixturesDirectory: directories.fixturesDirectory,
+      builtFixturesDirectory: join(
+        directories.builtFixturesDirectory,
+        `${target}-${buildVariant.name}`,
+      ),
+    };
+    const refusedFixtures = new Set<string>();
     for (const fixture of this.listFixtures(selectedScenarios)) {
-      await this.prepareFixture(driver, fixture, directories);
+      const scenariosOnFixture = selectedScenarios.filter(
+        (loaded) => loaded.scenario.fixture === fixture,
+      );
+      if (
+        targetExceptionService.isFixtureSkipped(
+          scenariosOnFixture,
+          target,
+          buildVariant.name,
+          driver.runVariants,
+        )
+      ) {
+        continue;
+      }
+      const isRefused = await this.conformanceFixtureService.prepareFixture({
+        driver,
+        buildVariant,
+        fixture,
+        directories: variantDirectories,
+        isRefusalExpected: targetExceptionService.isRefusalExpected(
+          scenariosOnFixture,
+          target,
+          buildVariant.name,
+        ),
+      });
+      if (isRefused) {
+        refusedFixtures.add(fixture);
+      }
     }
-    return this.runScenarios(
-      driver,
-      selectedScenarios,
-      executable,
-      directories.builtFixturesDirectory,
-    );
+    const { builtFixturesDirectory } = variantDirectories;
+    return this.runScenarios(variantRun, selectedScenarios, {
+      builtFixturesDirectory,
+      refusedFixtures,
+    });
   }
 
   /**
-   * Runs the scenarios on copies of their fixtures in a fresh run directory under the built fixtures
-   * directory, and removes that directory when the run ends, however it ends (OD-68(b)).
+   * Builds and runs the scenarios in a fresh run directory under the built fixtures directory, and
+   * removes that directory when the run ends, however it ends (OD-68(b)).
    *
-   * @param driver - the target's driver.
+   * @param variantRuns - the driver, the executable and each selected build variant.
    * @param selectedScenarios - the scenarios to run, in path order.
-   * @param executable - the runtime that runs the drivers.
    * @returns the results in the scenarios' order.
    * @remarks
    * The directory is under the built fixtures directory, never the system temp directory, so the
@@ -166,26 +280,18 @@ export class ConformanceRunnerService {
    * name is random, which no output sees: it is never written into an SDK or a driver.
    */
   private async runIsolated(
-    driver: IConformanceDriver,
+    variantRuns: readonly IBuildVariantRun[],
     selectedScenarios: readonly ILoadedScenario[],
-    executable: string,
   ): Promise<IScenarioResult[]> {
     const { fixturesDirectory, builtFixturesDirectory } = this.parts;
     await mkdir(builtFixturesDirectory, { recursive: true });
     const runDirectory = await mkdtemp(join(builtFixturesDirectory, isolatedRunDirectoryPrefix));
     const directories: IFixtureDirectories = {
-      fixturesDirectory: join(runDirectory, isolatedFixturesDirectoryName),
-      builtFixturesDirectory: join(runDirectory, isolatedBuiltFixturesDirectoryName),
+      fixturesDirectory,
+      builtFixturesDirectory: runDirectory,
     };
     try {
-      await Promise.all(
-        this.listFixtures(selectedScenarios).map((fixture) =>
-          cp(join(fixturesDirectory, fixture), join(directories.fixturesDirectory, fixture), {
-            recursive: true,
-          }),
-        ),
-      );
-      return await this.prepareAndRun(driver, selectedScenarios, executable, directories);
+      return await this.runBuildVariants(variantRuns, selectedScenarios, directories);
     } finally {
       // Retried: on Windows an indexer or antivirus can briefly hold a file (EBUSY/EPERM), and a throw
       // here would replace the run's own result.
@@ -239,56 +345,31 @@ export class ConformanceRunnerService {
   }
 
   /**
-   * The scenarios any pattern matches, in their path order (MB-14).
+   * The build variants to run (M5 task 463): the one `--build-variant` names, or all of the driver's,
+   * in its order, when none is named. Result ids still name the variant whenever the driver has more
+   * than one (`listScenarioRuns`), so a selected run's ids match a full run's.
    *
-   * @param scenarios - every loaded scenario.
-   * @param scenarioPatterns - the `--scenario` patterns.
-   * @returns the matched scenarios, each once.
-   * @throws ScenarioPatternUnmatchedException naming every pattern that matched nothing, each once,
-   *   in the order given.
+   * @param driver - the target's driver.
+   * @param buildVariant - the build variant named, or `null` for all.
+   * @returns the build variants.
+   * @throws ConformanceBuildVariantUnknownException when the driver has no such build variant.
    */
-  private selectScenarios(
-    scenarios: readonly ILoadedScenario[],
-    scenarioPatterns: readonly string[],
-  ): ILoadedScenario[] {
-    // Keyed by pattern in the order given, so a repeated pattern is matched and reported once.
-    const expressionsByPattern = new Map(
-      scenarioPatterns.map((pattern): [string, RegExp] => [
-        pattern,
-        this.toPatternExpression(pattern),
-      ]),
-    );
-    const isMatched = (expression: RegExp, loaded: ILoadedScenario): boolean =>
-      expression.test(`${loaded.row}/${loaded.id}`) || expression.test(loaded.id);
-    const unmatchedPatterns = [...expressionsByPattern]
-      .filter(([, expression]) => !scenarios.some((loaded) => isMatched(expression, loaded)))
-      .map(([pattern]) => pattern);
-    if (unmatchedPatterns.length > 0) {
-      throw new ScenarioPatternUnmatchedException(unmatchedPatterns);
+  private selectBuildVariants(
+    driver: IConformanceDriver,
+    buildVariant: string | null,
+  ): readonly IConformanceBuildVariant[] {
+    if (buildVariant === null) {
+      return driver.buildVariants;
     }
-    const expressions = [...expressionsByPattern.values()];
-    return scenarios.filter((loaded) =>
-      expressions.some((expression) => isMatched(expression, loaded)),
-    );
-  }
-
-  /**
-   * The whole-string expression of one pattern: every character literal except `*`, which matches
-   * any run of characters except `/`.
-   */
-  private toPatternExpression(pattern: string): RegExp {
-    const literalParts = pattern
-      .split('*')
-      .map((part) => part.replace(regExpSyntaxCharacters, '\\$&'));
-    return new RegExp(`^${literalParts.join('[^/]*')}$`);
-  }
-
-  /**
-   * The audited rows with no passing result, in `ContractRow` order (MB-14).
-   */
-  private listUncoveredRows(results: readonly IScenarioResult[]): ContractRow[] {
-    const coveredRows = new Set(results.filter(({ isPassed }) => isPassed).map(({ row }) => row));
-    return auditedContractRows.filter((row) => !coveredRows.has(row));
+    const selected = driver.buildVariants.filter(({ name }) => name === buildVariant);
+    if (selected.length === 0) {
+      throw new ConformanceBuildVariantUnknownException(
+        driver.target,
+        buildVariant,
+        driver.buildVariants.map(({ name }) => name),
+      );
+    }
+    return selected;
   }
 
   /**
@@ -309,180 +390,99 @@ export class ConformanceRunnerService {
   }
 
   /**
-   * Builds one fixture's SDK, recreates its driver's folders, writes the driver and compiles it.
+   * Runs each scenario once per run variant, at most `resolveConformanceConcurrency(cpuCount)` at
+   * once, each against its fixture built under the build variant; an excepted scenario that is not
+   * run gets its result without a worker's run.
    *
-   * @param driver - the target's driver.
-   * @param fixture - the fixture's name.
-   * @param directories - where the fixture is built from and into.
-   * @throws ConformanceFixtureBuildException when the build fails, gives no model, or the compile
-   *   fails.
-   */
-  private async prepareFixture(
-    driver: IConformanceDriver,
-    fixture: string,
-    directories: IFixtureDirectories,
-  ): Promise<void> {
-    const { outcome, model } = await this.parts.buildWithModel({
-      startDirectory: join(directories.fixturesDirectory, fixture),
-      configOverride: null,
-      specOverrides: [],
-      isVerbose: false,
-      allowRemoteRefs: false,
-      failOn: FailOnThreshold.error,
-      isTestStepSkipped: true,
-    });
-    if (outcome.isFailing || model === null) {
-      throw new ConformanceFixtureBuildException(fixture, this.describeBuildFailure(outcome));
-    }
-    const fixtureRoot = join(directories.builtFixturesDirectory, fixture);
-    await this.writeDriver(driver, model, fixtureRoot);
-    await this.compileDriver(driver, fixture, fixtureRoot);
-  }
-
-  /**
-   * Removes `conformance/`, `build/` and `runs/` under the fixture root, then writes the driver's
-   * files.
-   */
-  private async writeDriver(
-    driver: IConformanceDriver,
-    model: ISdkModel,
-    fixtureRoot: string,
-  ): Promise<void> {
-    await Promise.all(
-      recreatedDirectoryNames.map((name) =>
-        rm(join(fixtureRoot, name), { recursive: true, force: true }),
-      ),
-    );
-    for (const file of driver.files(model)) {
-      const path = join(fixtureRoot, file.path);
-      await mkdir(dirname(path), { recursive: true });
-      await writeFile(path, file.content, 'utf8');
-    }
-  }
-
-  /**
-   * Runs the driver's compile command in the fixture root, resolved from stainlex's own
-   * installation and run with `process.execPath`, under the check timeout.
-   *
-   * @throws ConformanceStoppedException when the compile is refused because stainlex is stopping.
-   * @throws ConformanceFixtureBuildException with the compile's output excerpt when it fails.
-   * @remarks
-   * The compile inherits stainlex's environment on purpose, as a check command does: tsc is
-   * stainlex's own toolchain, and only the driver run is isolated (D70 layer 4).
-   */
-  private async compileDriver(
-    driver: IConformanceDriver,
-    fixture: string,
-    fixtureRoot: string,
-  ): Promise<void> {
-    const { compileCommand, target } = driver;
-    if (compileCommand === null) {
-      return;
-    }
-    const outcome = await this.parts.runChildProcess({
-      command: process.execPath,
-      args: [
-        this.parts.resolveInstalledPath(target, compileCommand.command),
-        ...compileCommand.args,
-        ...this.listTypeRootArgs(target),
-      ],
-      cwd: fixtureRoot,
-      environment: {},
-      timeoutMs: this.parts.compileTimeoutMs,
-      outputLimitChars: compileOutputLimitChars,
-      isEnvironmentIsolated: false,
-    });
-    if (outcome.spawnError === childProcessStoppingRefusal) {
-      throw new ConformanceStoppedException(fixture);
-    }
-    if (outcome.timedOut || outcome.exitCode !== 0) {
-      throw new ConformanceFixtureBuildException(fixture, this.describeCompileFailure(outcome));
-    }
-  }
-
-  /**
-   * The compiler arguments that make `@types/node` resolve from stainlex's own installation, so a
-   * fixture root anywhere, with no `node_modules` above it, still compiles.
-   *
-   * @remarks
-   * TypeScript only, as the check-only configs are (`TargetBuildService.buildCheckConfigFiles`): the
-   * written driver tsconfig cannot hold an absolute path (P3), so the type root is given to `tsc` on
-   * its command line instead, with `types` narrowed to `node`.
-   */
-  private listTypeRootArgs(target: string): string[] {
-    if (target !== typescriptTarget) {
-      return [];
-    }
-    const typeRoot = dirname(this.parts.resolveInstalledPath(target, nodeTypesPackage));
-    return ['--typeRoots', typeRoot, '--types', 'node'];
-  }
-
-  /**
-   * Runs the scenarios, at most `resolveConformanceConcurrency(cpuCount)` at once, each against its
-   * built fixture.
-   *
-   * @param builtFixturesDirectory - where the scenarios' fixtures were built.
-   * @returns the results in the scenarios' order.
+   * @param variantRun - the driver, the build variant and the executable.
+   * @param selectedScenarios - the scenarios to run, in path order.
+   * @param preparedFixtures - where the scenarios' fixtures were built, and which were refused.
+   * @returns the results in the scenarios' order, each scenario's run variants in the driver's order.
    */
   private async runScenarios(
-    driver: IConformanceDriver,
+    variantRun: IBuildVariantRun,
     selectedScenarios: readonly ILoadedScenario[],
-    executable: string,
-    builtFixturesDirectory: string,
+    preparedFixtures: IPreparedFixtures,
   ): Promise<IScenarioResult[]> {
+    const { target } = variantRun.driver;
+    const buildVariant = variantRun.buildVariant.name;
+    const scenarioRuns = this.listScenarioRuns(variantRun, selectedScenarios);
     const results: IScenarioResult[] = [];
-    const queue = selectedScenarios.entries();
+    const queue = scenarioRuns.entries();
     const runFromQueue = async (): Promise<void> => {
-      for (const [index, loaded] of queue) {
-        const fixtureDirectory = join(builtFixturesDirectory, loaded.scenario.fixture);
-        results[index] = await this.parts.runScenario(loaded, {
-          target: driver.target,
-          fixtureDirectory,
-          executable,
-          runCommand: driver.runCommand(fixtureDirectory),
-        });
+      for (const [index, scenarioRun] of queue) {
+        const { loaded } = scenarioRun;
+        const scope: IExceptionScope = { target, buildVariant, runVariant: scenarioRun.runVariant };
+        const exceptedResult = this.targetExceptionService.toExceptedResult(
+          loaded,
+          scope,
+          preparedFixtures.refusedFixtures.has(loaded.scenario.fixture),
+        );
+        results[index] =
+          exceptedResult ??
+          this.targetExceptionService.failStaleException(
+            await this.runScenarioOnFixture(
+              variantRun,
+              scenarioRun,
+              preparedFixtures.builtFixturesDirectory,
+            ),
+            loaded,
+            scope,
+          );
       }
     };
     const workerCount = Math.min(
       resolveConformanceConcurrency(this.parts.cpuCount),
-      selectedScenarios.length,
+      scenarioRuns.length,
     );
     await Promise.all(Array.from({ length: workerCount }, runFromQueue));
     return results;
   }
 
   /**
-   * Why a fixture's build failed: its first Error or Fatal, else the deliberate failure the run
-   * ended on, else that it stopped before the SDK model.
+   * Each scenario once per run variant of the driver, its id suffixed with
+   * `@<buildVariant>/<runVariant>` when the driver has more than one build or run variant, so each
+   * replay has its own result and its own `runs/` folder.
    */
-  private describeBuildFailure(outcome: IBuildOutcome): string {
-    const firstError = outcome.diagnostics.find(
-      ({ severity }) =>
-        severity === DiagnosticSeverity.error || severity === DiagnosticSeverity.fatal,
+  private listScenarioRuns(
+    variantRun: IBuildVariantRun,
+    selectedScenarios: readonly ILoadedScenario[],
+  ): IScenarioVariantRun[] {
+    const { driver, buildVariant } = variantRun;
+    const isVariantNamed = driver.buildVariants.length > 1 || driver.runVariants.length > 1;
+    return selectedScenarios.flatMap((loaded) =>
+      driver.runVariants.map((runVariant) => ({
+        loaded: isVariantNamed
+          ? { ...loaded, id: `${loaded.id}@${buildVariant.name}/${runVariant}` }
+          : loaded,
+        runVariant,
+      })),
     );
-    if (firstError !== undefined) {
-      return `${firstError.code}: ${firstError.message}`;
-    }
-    return outcome.error?.message ?? 'the build stopped before the SDK model was built';
   }
 
   /**
-   * How the driver's compile ended, with the start of what it printed (marked `…` when cut), or why
-   * it did not start.
+   * Runs one scenario under one run variant against its built fixture.
+   *
+   * @param variantRun - the driver, the build variant and the executable, `null` for a built binary.
+   * @param scenarioRun - the scenario and its run variant.
+   * @param builtFixturesDirectory - where the build variant's fixtures were built.
+   * @returns what the scenario run returned.
    */
-  private describeCompileFailure(outcome: IChildProcessOutcome): string {
-    if (outcome.spawnError !== null) {
-      return `the driver compile did not start: ${outcome.spawnError}`;
-    }
-    let ending: string;
-    if (outcome.timedOut) {
-      ending = 'timed out';
-    } else if (outcome.exitCode === null) {
-      ending = `was killed by ${outcome.signal ?? 'a signal'}`;
-    } else {
-      ending = `exited with code ${outcome.exitCode}`;
-    }
-    const marker = outcome.isOutputCut ? cutOutputMarker : '';
-    return `the driver compile ${ending}: ${outcome.outputHead.trim()}${marker}`;
+  private runScenarioOnFixture(
+    variantRun: IBuildVariantRun,
+    scenarioRun: IScenarioVariantRun,
+    builtFixturesDirectory: string,
+  ): Promise<IScenarioResult> {
+    const { driver, executable } = variantRun;
+    const { loaded, runVariant } = scenarioRun;
+    const fixtureDirectory = join(builtFixturesDirectory, loaded.scenario.fixture);
+    const runCommand = driver.runCommand(fixtureDirectory, runVariant);
+    // A built binary is its own executable: the program its fixture's prepare commands wrote (ON-11).
+    return this.parts.runScenario(loaded, {
+      target: driver.target,
+      fixtureDirectory,
+      executable: executable ?? runCommand.command,
+      runCommand,
+    });
   }
 }

@@ -1,10 +1,13 @@
 import type { ILoadedScenario, IScenarioResult, IScenarioRunContext } from '@stainlex/conformance';
-import type { IConformanceDriver } from '@stainlex/writer-kit';
+import type {
+  IChildProcessOutcome,
+  IChildProcessRequest,
+  IConformanceDriver,
+  IToolchain,
+} from '@stainlex/writer-kit';
 
 import type { IBuildRequest } from './i-build-request.js';
 import type { IBuildWithModel } from './i-build-with-model.js';
-import type { IChildProcessOutcome } from './i-child-process-outcome.js';
-import type { IChildProcessRequest } from './i-child-process-request.js';
 import type { IFixtureDirectories } from './i-fixture-directories.js';
 
 /**
@@ -23,6 +26,8 @@ export interface IConformanceRunnerParts extends IFixtureDirectories {
   runChildProcess: (request: IChildProcessRequest) => Promise<IChildProcessOutcome>;
   /** Finds a package, or a file inside one, in stainlex's own installation. */
   resolveInstalledPath: (target: string, specifier: string) => string;
+  /** Resolves the executable each driver's compile and run commands run on. */
+  toolchain: IToolchain;
   /** Every target's conformance driver. */
   drivers: readonly IConformanceDriver[];
   /** The CPUs available, which bound how many scenarios run at once. */

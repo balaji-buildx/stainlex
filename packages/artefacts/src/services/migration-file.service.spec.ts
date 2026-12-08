@@ -5,13 +5,13 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import type { INodeMigrationConfig, IStainlessConfig } from '@stainlex/config';
-import { FileHeaderService } from '@stainlex/target-typescript';
+import { requirePackageName } from '@stainlex/writer-kit';
 import { describe, expect, it } from 'vitest';
 
+import { createTypeScriptWriter } from '../../../targets/typescript/src/test-support/sdk-pipeline.spec-support.js';
+import { createStubLanguageProfile } from '../../../writer-kit/src/services/language-profile.spec-support.js';
 import { loadAcmeFixture } from './acme-fixture.spec-support.js';
 import { MigrationFileService } from './migration-file.service.js';
-import { TypeScriptExportsMapService } from './typescript-exports-map.service.js';
-import { TypeScriptPackageFilesService } from './typescript-package-files.service.js';
 
 const acmeFixture = await loadAcmeFixture();
 
@@ -43,12 +43,9 @@ function configWith(nodeMigration: INodeMigrationConfig | undefined): IStainless
 
 describe('MigrationFileService', () => {
   const { model } = acmeFixture;
-  const typeScriptPackageFilesService = new TypeScriptPackageFilesService(
-    new FileHeaderService(),
-    new TypeScriptExportsMapService(),
-  );
-  const service = new MigrationFileService(typeScriptPackageFilesService);
-  const packageName = typeScriptPackageFilesService.requirePackageName(model);
+  const { languageProfile } = createTypeScriptWriter();
+  const service = new MigrationFileService(languageProfile);
+  const packageName = requirePackageName(model, languageProfile.target);
 
   it('node_migration writes MIGRATION.md naming both versions and the package', () => {
     const file = service.build(
@@ -89,6 +86,14 @@ describe('MigrationFileService', () => {
       service.build(model, configWith({ previous_version: '', migrated_version: ' ' })),
     ).toBeNull();
     expect(service.build(model, configWith({ previous_version: '  ' }))).toBeNull();
+  });
+
+  it('writes no MIGRATION.md for a target other than the one node_migration belongs to', () => {
+    const config = configWith({ previous_version: '3.1.0', migrated_version: '4.0.0' });
+
+    expect(
+      new MigrationFileService(createStubLanguageProfile('python')).build(model, config),
+    ).toBeNull();
   });
 
   it('the text holds no hosted-Stainless identifier (P8)', () => {

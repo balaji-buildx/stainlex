@@ -42,8 +42,36 @@ export class ClientBaseUrlService implements IClientBaseSlotWriter {
             ? this.renderRequiredBaseUrl(client)
             : this.renderEnvironmentBaseUrl(client, casing),
       },
+      {
+        slot: ClientBaseSlot.baseUrlOverridden,
+        code: this.renderBaseUrlOverridden(client),
+      },
       { slot: ClientBaseSlot.withOptionsCarry, code: this.renderWithOptionsCarry(client, casing) },
     ];
+  }
+
+  /**
+   * Writes the body of `#baseURLOverridden`, which decides whether a call's `defaultBaseURL` may
+   * replace the client's base URL: the base URL is not the selected environment's, as LI `a443d3c3`
+   * `client.ts:607-609` writes it, with `||` as there and in the constructor's `baseUrl` fill, for the
+   * one `production` environment, here against the first environment when none is chosen; with one
+   * environment against its URL written in place (H `src/client.ts:287-289`, H-M7 10). A client
+   * with no environments always got its base URL from
+   * `baseURL`, so it is always overridden. With server variables the environment's URL is unfilled,
+   * so the base URL never equals it: UNCONFIRMED, as no pinned SDK has both a variable and
+   * `defaultBaseURL`.
+   *
+   * @param client - the client model, for its environments.
+   * @returns the `baseUrlOverridden` fill.
+   */
+  private renderBaseUrlOverridden(client: IClientModel): string {
+    const [defaultEnvironment] = client.environments;
+    if (defaultEnvironment === undefined) {
+      return 'return true;';
+    }
+    return client.environments.length === 1
+      ? `return this.baseURL !== ${JSON.stringify(defaultEnvironment.baseUrl)};`
+      : `return this.baseURL !== environments[this._options.environment || ${JSON.stringify(defaultEnvironment.name)}];`;
   }
 
   /**
@@ -67,7 +95,9 @@ export class ClientBaseUrlService implements IClientBaseSlotWriter {
   /**
    * Writes the Ambiguous URL check and the base URL: `baseURL`, else the environment given, else the
    * first one, with its server variables filled into the local `environmentURL`, which no option may
-   * be named (`constructorOptionNames`).
+   * be named (`constructorOptionNames`). With one environment there is no `environment` option, so no
+   * Ambiguous URL check, and the base URL falls back to that environment's URL written in place, as H
+   * `src/client.ts:242` writes it (H-M7 10).
    *
    * @param client - the client model: its environments, options and prefix.
    * @param casing - the casing that names each option's binding.
@@ -80,20 +110,23 @@ export class ClientBaseUrlService implements IClientBaseSlotWriter {
       `Ambiguous URL; The \`baseURL\` option (or ${prefix}_BASE_URL env var) and the \`environment\` option are given. If you want to use the environment you must pass baseURL: null`,
     );
     const variableOptions = client.options.filter(({ serverVariable }) => serverVariable !== null);
-    const ambiguousCheck = [
-      'if (baseURL && opts.environment) {',
-      `throw new Errors.${client.className}Error(${ambiguousURL});`,
-      '}',
-    ];
+    const isSingleEnvironment = client.environments.length === 1;
+    const ambiguousCheck = isSingleEnvironment
+      ? []
+      : [
+          'if (baseURL && opts.environment) {',
+          `throw new Errors.${client.className}Error(${ambiguousURL});`,
+          '}',
+        ];
+    const environmentURL = isSingleEnvironment
+      ? JSON.stringify(client.environments[0]?.baseUrl ?? '')
+      : `environments[opts.environment || ${defaultEnvironment}]`;
     if (variableOptions.length === 0) {
-      return [
-        ...ambiguousCheck,
-        `this.baseURL = baseURL || environments[opts.environment || ${defaultEnvironment}];`,
-      ].join('\n');
+      return [...ambiguousCheck, `this.baseURL = baseURL || ${environmentURL};`].join('\n');
     }
     return [
       ...ambiguousCheck,
-      `let environmentURL: string = environments[opts.environment || ${defaultEnvironment}];`,
+      `let environmentURL: string = ${environmentURL};`,
       ...variableOptions.flatMap((option) => this.renderVariableFill(client, option, casing)),
       'this.baseURL = baseURL || environmentURL;',
     ].join('\n');
@@ -133,7 +166,8 @@ export class ClientBaseUrlService implements IClientBaseSlotWriter {
   /**
    * Writes what `withOptions` carries after `_options`: the base URL, unless it came from an
    * environment or the override names one, in which case `null` lets the copy resolve its own
-   * without reading `<PREFIX>_BASE_URL` again; the inherited environment, unless the override gives
+   * without reading `<PREFIX>_BASE_URL` again (with one environment, the same rule with no
+   * `environment` to inherit); the inherited environment, unless the override gives
    * a base URL, which then wins (ruling OD-21, UNCONFIRMED); then every option's resolved value.
    *
    * @remarks
@@ -149,10 +183,12 @@ export class ClientBaseUrlService implements IClientBaseSlotWriter {
     const baseUrlCarry =
       client.environments.length === 0
         ? ['baseURL: this.baseURL,']
-        : [
-            "baseURL: options.environment === undefined && (this._options.baseURL ?? '') !== '' ? this.baseURL : null,",
-            "environment: (options.baseURL ?? '') === '' ? this._options.environment : undefined,",
-          ];
+        : client.environments.length === 1
+          ? ["baseURL: (this._options.baseURL ?? '') !== '' ? this.baseURL : null,"]
+          : [
+              "baseURL: options.environment === undefined && (this._options.baseURL ?? '') !== '' ? this.baseURL : null,",
+              "environment: (options.baseURL ?? '') === '' ? this._options.environment : undefined,",
+            ];
     return [
       ...baseUrlCarry,
       ...client.options.map((option) => {

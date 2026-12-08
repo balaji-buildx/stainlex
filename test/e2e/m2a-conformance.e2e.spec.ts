@@ -2,10 +2,12 @@ import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
 import {
+  coveringScenarioOutcomes,
   createStainlexCore,
   CryptoRandom,
   type IConformanceReport,
   type IStainlexCore,
+  ScenarioOutcomeKind,
   SystemClock,
 } from '@stainlex/core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -126,6 +128,7 @@ describe('M2a conformance: every scenario against the TypeScript target', () => 
       scenarioPatterns: null,
       runtime: null,
       isIsolated: false,
+      buildVariant: null,
     });
   }, testTimeoutMs);
 
@@ -159,7 +162,9 @@ describe('M2a conformance: every scenario against the TypeScript target', () => 
     () => {
       // A split criterion counts once, when its `-a` and `-b` parts (and any later part) all pass (X7).
       const isPassed = (id: string): boolean =>
-        report.results.some((result) => result.id === id && result.failures.length === 0);
+        report.results.some(
+          (result) => result.id === id && coveringScenarioOutcomes.has(result.outcome),
+        );
       const missingIds = listM2aAcceptanceIds().flatMap((criterionId) => {
         const partIds = report.results
           .map((result) => result.id)
@@ -190,7 +195,9 @@ describe('M2a conformance: every scenario against the TypeScript target', () => 
     'every documented item has its scenario',
     () => {
       const passingIds = new Set(
-        report.results.filter(({ isPassed }) => isPassed).map(({ id }) => id),
+        report.results
+          .filter(({ outcome }) => outcome === ScenarioOutcomeKind.pass)
+          .map(({ id }) => id),
       );
       const unprovedItems = documentedItemScenarios
         .filter(({ scenarioId }) => !passingIds.has(scenarioId))
@@ -208,6 +215,7 @@ describe('M2a conformance: every scenario against the TypeScript target', () => 
         scenarioPatterns: scenarioIds,
         runtime: null,
         isIsolated: false,
+        buildVariant: null,
       });
       expect(rerun.results.flatMap((result) => result.failures)).toEqual([]);
       expect(rerun.isFailing).toBe(false);

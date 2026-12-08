@@ -1,0 +1,9 @@
+fixture: basic
+description: A go exception for a build variant the go driver never builds.
+client: {}
+routes: []
+calls: [{ target: accounts.retrieve, mode: await }]
+expect: { requests: [], outcomes: [{ result: null }] }
+divergences: []
+targetExceptions:
+  - { target: go, kind: notWritten, owner: F23, reason: v1 SSE, buildVariant: v3 }

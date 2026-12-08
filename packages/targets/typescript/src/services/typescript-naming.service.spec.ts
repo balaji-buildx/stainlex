@@ -20,6 +20,19 @@ describe('TypeScriptNamingService', () => {
   });
 
   it.each([
+    ['snapshotId', 'snapshotID'],
+    ['volumeId', 'volumeID'],
+    ['account_id', 'accountID'],
+    ['pageSize', 'pageSize'],
+    ['id', 'id'],
+  ])(
+    'hypeman-ts-22f83f9d H5: names the parameter %s %s, a camelCase wire name taking its initialisms',
+    (name, expected) => {
+      expect(naming.toParameterName(name, casing)).toBe(expected);
+    },
+  );
+
+  it.each([
     ['ApiKeyAuth', 'apiKeyAuth'],
     ['bearer', 'bearerAuth'],
     ['api_key', 'apiKeyAuth'],
@@ -72,12 +85,25 @@ describe('TypeScriptNamingService', () => {
   });
 
   it.each([
-    ['ModelInfo', 'ModelInfosPage'],
-    ['MessageBatch', 'MessageBatchesPage'],
-    ['FileMetadata', 'FileMetadataPage'],
-    ['Policy', 'PoliciesPage'],
-  ])('toPageAliasName(%s) is %s', (itemModelName, expected) => {
-    expect(naming.toPageAliasName(itemModelName, casing)).toBe(expected);
+    ['ModelInfo', 'page', 'ModelInfosPage'],
+    ['MessageBatch', 'page', 'MessageBatchesPage'],
+    ['FileMetadata', 'page', 'FileMetadataPage'],
+    ['Policy', 'page', 'PoliciesPage'],
+    ['SkillListResponse', 'page_cursor', 'SkillListResponsesPageCursor'],
+    ['DisputeV2', 'cursor_page', 'DisputeV2sCursorPage'],
+    ['BGPPrefix', 'single_page', 'BGPPrefixesSinglePage'],
+  ])(
+    'toPageAliasName(%s, %s) is %s, the page class after the plural item (AN, LI, CF)',
+    (itemName, schemeName, expected) => {
+      expect(naming.toPageAliasName(itemName, schemeName, casing)).toBe(expected);
+    },
+  );
+
+  it('departs from OpenAI, whose alias ends in Page whatever the class (UNCONFIRMED cause; cf810ed5 batches.ts:56)', () => {
+    const openAiAlias = 'BatchesPage';
+
+    expect(naming.toPageAliasName('Batch', 'cursor_page', casing)).toBe('BatchesCursorPage');
+    expect(naming.toPageAliasName('Batch', 'cursor_page', casing)).not.toBe(openAiAlias);
   });
 
   it('a casing override {singular: person, plural: people} gives PeoplePage', () => {
@@ -96,6 +122,6 @@ describe('TypeScriptNamingService', () => {
       ],
     };
 
-    expect(naming.toPageAliasName('Person', peopleCasing)).toBe('PeoplePage');
+    expect(naming.toPageAliasName('Person', 'page', peopleCasing)).toBe('PeoplePage');
   });
 });

@@ -111,8 +111,12 @@ function buildStringEnum(values: readonly string[], isNullable: boolean): IEnumT
 function buildModelOf(name: string, nonObjectType: TypeReference): IModelDefinition {
   return {
     name,
+    nameBeforeClassRename: null,
+    isMethodReached: true,
+    isForcedReached: false,
     specPointer: '',
     resourcePath: ['things'],
+    isStandaloneApi: false,
     properties: [],
     additionalProperties: null,
     isClosed: false,
@@ -135,6 +139,7 @@ function buildModelOf(name: string, nonObjectType: TypeReference): IModelDefinit
 
 const emptyObject: IObjectTypeReference = {
   kind: TypeReferenceKind.object,
+  description: null,
   isEmptyObject: false,
   properties: [],
   additionalProperties: null,
@@ -379,7 +384,12 @@ describe('TypeDeclarationService through TypeScriptWriter (F7 shapes)', () => {
           ...carriedNone,
         },
       ],
-      nestedName: { parentNames: ['ThingCreateParams'], name: 'Address' },
+      nestedName: {
+        parentNames: ['ThingCreateParams'],
+        name: 'Address',
+        pathNames: ['Address'],
+        isComponentRoot: false,
+      },
     };
     const property = {
       wireName: 'address',
@@ -430,7 +440,12 @@ describe('TypeDeclarationService through TypeScriptWriter (F7 shapes)', () => {
       composedModels: [
         { kind: TypeReferenceKind.model, name: 'Place', isNullable: false, isEmptyObject: false },
       ],
-      nestedName: { parentNames: ['ThingCreateParams'], name: 'Address' },
+      nestedName: {
+        parentNames: ['ThingCreateParams'],
+        name: 'Address',
+        pathNames: ['Address'],
+        isComponentRoot: false,
+      },
     };
     const [namespace] = typeDeclarationService.buildNestedNamespaces(
       'ThingCreateParams',
@@ -486,7 +501,12 @@ describe('TypeDeclarationService through TypeScriptWriter (F7 shapes)', () => {
           ...carriedNone,
         },
       ],
-      nestedName: { parentNames: ['Card'], name: 'Merchant' },
+      nestedName: {
+        parentNames: ['Card'],
+        name: 'Merchant',
+        pathNames: ['Merchant'],
+        isComponentRoot: true,
+      },
     };
 
     const merchantProperty: IPropertyModel = {

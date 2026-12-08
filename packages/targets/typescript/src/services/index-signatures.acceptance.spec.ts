@@ -12,7 +12,7 @@ import { type IOutputFile, type IUnwritableShape, UnwritableShapeKind } from '@s
 import { afterAll, describe, expect, it } from 'vitest';
 
 import { createTypescriptModule } from '../typescript.module.js';
-import { compileStrictly } from './typescript-compile.spec-support.js';
+import { compileStrictly } from '../test-support/typescript-compile.spec-support.js';
 
 const fixtureRoot = fileURLToPath(
   new URL('../../../../../test/fixtures/sdk-model/index-signatures/', import.meta.url),

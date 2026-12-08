@@ -13,6 +13,7 @@ import { createSourcePositionsModule } from '@stainlex/source-positions';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createConfigModule } from '../config.module.js';
+import { ConfigDiscoveryStep } from '../enums/config-discovery-step.enum.js';
 import { ConfigFileNotFoundException } from '../exceptions/config-file-not-found.exception.js';
 import { OutputPathOverlapException } from '../exceptions/output-path-overlap.exception.js';
 import type { IDiscoveryRequest } from '../interfaces/i-discovery-request.js';
@@ -120,8 +121,10 @@ describe('WorkspaceDiscoveryService', () => {
     expect(workspace).toEqual({
       rootDirectory: toPosixPath(root),
       workspaceFilePath: `${toPosixPath(root)}/.stainless/workspace.json`,
+      projectName: 'acme',
       specPaths: [`${toPosixPath(root)}/api/openapi.yml`],
       configPath: `${toPosixPath(root)}/stainless.yml`,
+      discoveryStep: ConfigDiscoveryStep.workspaceStainlessConfig,
       targetOutputPaths: [
         { target: 'typescript', outputPath: `${toPosixPath(root)}/sdks/typescript` },
       ],
@@ -143,8 +146,10 @@ describe('WorkspaceDiscoveryService', () => {
     expect(workspace).toEqual({
       rootDirectory: toPosixPath(start),
       workspaceFilePath: null,
+      projectName: null,
       specPaths: [],
       configPath: `${toPosixPath(start)}/stainless.yml`,
+      discoveryStep: ConfigDiscoveryStep.currentDirectoryStainlessYml,
       targetOutputPaths: [],
       generatorVersion: null,
       generatorVersionLocation: null,
@@ -162,6 +167,59 @@ describe('WorkspaceDiscoveryService', () => {
       expect(raised.diagnostic.severity).toBe(DiagnosticSeverity.fatal);
       expect(raised.diagnostic.message).toContain('stainless.yml, stainlex.yml');
     }
+  });
+
+  it('raises one Migration/AmbiguousConfigFile for two *.stainless.yml files', () => {
+    const root = createTree({ '.git/': '', 'a.stainless.yml': '', 'b.stainless.yml': '' });
+    const collector = new DiagnosticCollector(diagnosticCatalogue);
+
+    const raised = captureError(() => discoverFrom(root, {}, collector));
+
+    expect(raised).toBeInstanceOf(PipelineStoppedException);
+    if (raised instanceof PipelineStoppedException) {
+      expect(raised.diagnostic.code).toBe('Migration/AmbiguousConfigFile');
+      expect(raised.diagnostic.severity).toBe(DiagnosticSeverity.fatal);
+      expect(raised.diagnostic.message).toContain('a.stainless.yml, b.stainless.yml');
+    }
+    expect(collector.list()).toEqual([]);
+  });
+
+  it('prefers openapi.yml over openapi.json', () => {
+    const root = createTree({
+      '.git/': '',
+      'stainless.yml': '',
+      'openapi.json': '',
+      'openapi.yml': '',
+    });
+
+    expect(discoverFrom(root).specPaths).toEqual([`${toPosixPath(root)}/openapi.yml`]);
+  });
+
+  it('names the current-directory rule that matched, one step per rung', () => {
+    const stainlexRoot = createTree({ '.git/': '', 'stainlex.yml': '' });
+    const stainlessRoot = createTree({ '.git/': '', 'stainless.yml': '' });
+    const perProjectRoot = createTree({ '.git/': '', 'acme.stainless.yml': '' });
+
+    expect(discoverFrom(stainlexRoot).discoveryStep).toBe(
+      ConfigDiscoveryStep.currentDirectoryStainlexYml,
+    );
+    expect(discoverFrom(stainlessRoot).discoveryStep).toBe(
+      ConfigDiscoveryStep.currentDirectoryStainlessYml,
+    );
+    expect(discoverFrom(perProjectRoot).discoveryStep).toBe(
+      ConfigDiscoveryStep.currentDirectoryPerProjectConfig,
+    );
+  });
+
+  it('keeps the --config and workspace stainless_config steps', () => {
+    expect(ConfigDiscoveryStep.configFlag).toBe('--config');
+    expect(ConfigDiscoveryStep.workspaceStainlessConfig).toBe(
+      "the workspace file's stainless_config",
+    );
+    const flagRoot = createTree({ '.git/': '', 'stainless.yml': '' });
+    expect(discoverFrom(flagRoot, { configOverride: 'stainless.yml' }).discoveryStep).toBe(
+      ConfigDiscoveryStep.configFlag,
+    );
   });
 
   it('finds a *.stainless.yml and openapi.yml in the current directory when there is no workspace file', () => {
@@ -415,7 +473,7 @@ describe('WorkspaceDiscoveryService', () => {
       'Config/DiscoveryStep: The config file conf/b.yml was found by --config.',
     ]);
     expect(messagesOf(verboseFallback)).toEqual([
-      'Config/DiscoveryStep: The config file stainless.yml was found by the current-directory fallback.',
+      'Config/DiscoveryStep: The config file stainless.yml was found by the current-directory stainless.yml.',
     ]);
     expect(quiet.list()).toEqual([]);
   });

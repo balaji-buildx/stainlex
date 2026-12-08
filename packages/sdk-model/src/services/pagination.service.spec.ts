@@ -45,7 +45,7 @@ const cardsSpec = [
   'components:',
   '  schemas:',
   '    Card: { type: object, required: [id], properties: { id: { type: string } } }',
-  '    CardsPage: { type: object, properties: { id: { type: string } } }',
+  '    CardsCursorIdPage: { type: object, properties: { id: { type: string } } }',
   '',
 ].join('\n');
 
@@ -378,6 +378,7 @@ describe('PaginationService: matching methods to schemes (F13)', () => {
           isNullable: false,
           isEmptyObject: false,
         },
+        itemName: 'Card',
         hasPageAlias: true,
       });
     }
@@ -590,7 +591,11 @@ describe('PaginationService: the page alias (F13)', () => {
   it('two fitting schemes for one method raise one Model/GeneratedNameClash for the winner only', async () => {
     const { diagnostics } = await buildInlineSdkModel(
       cardsSpec,
-      cardsConfig(['list_cards: get /cards'], twoSchemes, 'card: Card, cards_page: CardsPage'),
+      cardsConfig(
+        ['list_cards: get /cards'],
+        twoSchemes,
+        'card: Card, cards_cursor_id_page: CardsCursorIdPage',
+      ),
     );
 
     expect(findingsOf(diagnostics, /^Model\/GeneratedNameClash$/)).toEqual([
@@ -598,7 +603,7 @@ describe('PaginationService: the page alias (F13)', () => {
     ]);
   });
 
-  it("a later scheme for the same item in one resource's file has no alias and raises Name/Collision (Warning)", async () => {
+  it('two schemes for one item each name their own alias, so the same file holds both with no finding', async () => {
     const { model, diagnostics } = await buildInlineSdkModel(
       cardsSpec,
       cardsConfig(
@@ -610,9 +615,52 @@ describe('PaginationService: the page alias (F13)', () => {
       ),
     );
 
-    expect([aliasOf(model, 'list_cards'), aliasOf(model, 'list_by_cursor')]).toEqual([true, false]);
-    expect(findingsOf(diagnostics, /^Name\/Collision$/)).toEqual([
-      ['Name/Collision', 'warning', 'resources.cards.methods.list_by_cursor'],
+    expect([aliasOf(model, 'list_cards'), aliasOf(model, 'list_by_cursor')]).toEqual([true, true]);
+    expect(findingsOf(diagnostics, /^(?:Name\/Collision|Model\/GeneratedNameClash)$/)).toEqual([]);
+  });
+
+  it("an inferred name equal to the alias is a clash only in one of the method's families (M5c)", async () => {
+    const draftsSpec = cardsSpec.replace(
+      'components:\n',
+      [
+        '  /drafts:',
+        '    post:',
+        '      requestBody:',
+        '        content:',
+        '          application/json:',
+        '            schema: { type: object, x-stainless-param: CardsCursorIDPage, properties: { id: { type: string } } }',
+        "      responses: { '200': { description: ok } }",
+        'components:',
+        '',
+      ].join('\n'),
+    );
+    const buildWithDrafts = (
+      draftsResource: readonly string[],
+    ): ReturnType<typeof buildInlineSdkModel> =>
+      buildInlineSdkModel(
+        draftsSpec,
+        cardsConfig(['list_cards: get /cards'], cursorIdScheme, 'card: Card', draftsResource),
+      );
+    const nephew = await buildWithDrafts([
+      '  archive:',
+      '    subresources:',
+      '      drafts:',
+      '        methods:',
+      '          create: post /drafts',
+    ]);
+    const sibling = await buildWithDrafts([
+      '  drafts:',
+      '    methods:',
+      '      create: post /drafts',
+    ]);
+
+    expect([aliasOf(nephew.model, 'list_cards'), aliasOf(sibling.model, 'list_cards')]).toEqual([
+      true,
+      false,
+    ]);
+    expect(findingsOf(nephew.diagnostics, /^Model\/GeneratedNameClash$/)).toEqual([]);
+    expect(findingsOf(sibling.diagnostics, /^Model\/GeneratedNameClash$/)).toEqual([
+      ['Model/GeneratedNameClash', 'error', 'resources.cards.methods.list_cards'],
     ]);
   });
 
@@ -632,5 +680,87 @@ describe('PaginationService: the page alias (F13)', () => {
       true,
     ]);
     expect(findingsOf(diagnostics, /^(?:Name\/Collision|Model\/GeneratedNameClash)$/)).toEqual([]);
+  });
+});
+
+describe('PaginationService: an inline item (F7, F13)', () => {
+  const skillsSpec = [
+    'openapi: 3.0.3',
+    'info: { title: Skills, version: 1.0.0 }',
+    'paths:',
+    '  /skills:',
+    '    get:',
+    '      parameters:',
+    '        - { name: after, in: query, schema: { type: string } }',
+    '      responses:',
+    '        "200":',
+    '          description: A page of skills.',
+    '          content:',
+    '            application/json:',
+    '              schema:',
+    '                type: object',
+    '                required: [data, next_cursor]',
+    '                properties:',
+    '                  data:',
+    '                    type: array',
+    '                    items:',
+    '                      type: object',
+    '                      required: [id]',
+    '                      properties:',
+    '                        id: { type: string }',
+    '                        source: { type: object, properties: { kind: { type: string } } }',
+    '                  next_cursor: { type: string, nullable: true }',
+    '',
+  ].join('\n');
+  const skillsConfig = [
+    'organization: { name: acme }',
+    'environments: { production: https://api.acme.example }',
+    'pagination:',
+    ...cursorScheme,
+    'resources:',
+    '  skills:',
+    '    methods:',
+    '      list: get /skills',
+    'targets:',
+    '  typescript: { package_name: acme }',
+    '',
+  ].join('\n');
+
+  it('takes the response name in place of the list body, with its nested objects under it', async () => {
+    const { model } = await buildInlineSdkModel(skillsSpec, skillsConfig);
+    const list = model.resources.find(({ name }) => name === 'skills')?.methods[0];
+    const itemType = list?.pagination?.itemType;
+
+    expect(list?.responseTypeName).toBe('SkillListResponse');
+    expect(list?.pagination).toMatchObject({ itemName: 'SkillListResponse', hasPageAlias: true });
+    expect(itemType).toMatchObject({
+      kind: TypeReferenceKind.object,
+      nestedName: { parentNames: [], name: 'SkillListResponse' },
+    });
+    expect(
+      itemType?.kind === TypeReferenceKind.object
+        ? itemType.properties.map(({ type }) =>
+            type.kind === TypeReferenceKind.object ? type.nestedName : null,
+          )
+        : [],
+    ).toEqual([
+      null,
+      {
+        parentNames: ['SkillListResponse'],
+        name: 'Source',
+        pathNames: ['Source'],
+        isComponentRoot: false,
+      },
+    ]);
+  });
+
+  it('reports a nested-name collision in an inline item once', async () => {
+    const clashing = skillsSpec.replace(
+      'source: { type: object, properties: { kind: { type: string } } }',
+      'source: { type: object, properties: { kind: { type: string } } }\n                        sources: { type: array, items: { type: object, properties: { kind: { type: string } } } }',
+    );
+    const { diagnostics } = await buildInlineSdkModel(clashing, skillsConfig);
+
+    expect(findingsOf(diagnostics, /^Name\/Collision$/)).toHaveLength(1);
   });
 });

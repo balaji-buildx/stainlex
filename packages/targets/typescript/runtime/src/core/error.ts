@@ -11,7 +11,7 @@ export class StainlexError extends Error {}
 export class APIError<
   TStatus extends number | undefined = number | undefined,
   THeaders extends Headers | undefined = Headers | undefined,
-  TError extends object | undefined = object | undefined,
+  TError extends Object | undefined = Object | undefined,
 > extends StainlexError {
   /** The failed response's status code; `undefined` when no response arrived. */
   readonly status: TStatus;
@@ -39,7 +39,7 @@ export class APIError<
    */
   private static makeMessage(
     status: number | undefined,
-    error: object | undefined,
+    error: Object | undefined,
     message: string | undefined,
   ): string {
     const detail = APIError.describeBody(error) ?? message;
@@ -58,7 +58,7 @@ export class APIError<
     return '(no status code or body)';
   }
 
-  private static describeBody(error: object | undefined): string | undefined {
+  private static describeBody(error: Object | undefined): string | undefined {
     if (error === undefined) {
       return undefined;
     }
@@ -76,7 +76,7 @@ export class APIError<
    */
   static generate(
     status: number | undefined,
-    errorResponse: object | undefined,
+    errorResponse: Object | undefined,
     message: string | undefined,
     headers: Headers | undefined,
   ): APIError {

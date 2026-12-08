@@ -354,6 +354,64 @@ describe('SchemaExtensionService: x-stainless-naming on schemas (F7, F8; erratum
     ]);
   });
 
+  it.each([
+    ['before', ['pick', 'choice']],
+    ['after', ['choice', 'pick']],
+  ])(
+    'a union V1 merges away is reported nowhere when a direct use carries its overrides, the direct use coming %s the merge',
+    async (_order, propertyNames) => {
+      const properties: Record<string, string[]> = {
+        pick: ["        pick: { $ref: '#/components/schemas/Choice' }"],
+        choice: [
+          '        choice:',
+          '          anyOf:',
+          "            - $ref: '#/components/schemas/Choice'",
+          '            - type: integer',
+        ],
+      };
+      const spec = anthropicPlacementsSpec.replace(
+        '    Turns: { type: object, properties: { value: { type: integer } } }\n',
+        [
+          '    Turns:',
+          '      type: object',
+          '      properties:',
+          ...propertyNames.flatMap((name) => properties[name] ?? []),
+          '    Choice:',
+          '      oneOf: [{ type: string }, { type: boolean }]',
+          '      x-stainless-naming: { go: { type_name: GoChoice } }',
+          '',
+        ].join('\n'),
+      );
+      const { diagnostics } = await buildInlineSdkModel(spec, blocksConfig);
+
+      expect(namingFindings(diagnostics)).toEqual([]);
+    },
+  );
+
+  it('still reports the overrides of a union V1 merges away when no direct use carries them', async () => {
+    const spec = anthropicPlacementsSpec.replace(
+      '    Turns: { type: object, properties: { value: { type: integer } } }\n',
+      [
+        '    Turns:',
+        '      type: object',
+        '      properties:',
+        '        choice:',
+        '          anyOf:',
+        "            - $ref: '#/components/schemas/Choice'",
+        '            - type: integer',
+        '    Choice:',
+        '      oneOf: [{ type: string }, { type: boolean }]',
+        '      x-stainless-naming: { go: { type_name: GoChoice } }',
+        '',
+      ].join('\n'),
+    );
+    const { diagnostics } = await buildInlineSdkModel(spec, blocksConfig);
+
+    expect(namingFindings(diagnostics)).toEqual([
+      ['Config/NotYetHonoured', 'note', '/components/schemas/Choice/x-stainless-naming'],
+    ]);
+  });
+
   it('reports the overrides of a request body that $refs a component that is no model at that component, a node that exists', async () => {
     const spec = anthropicPlacementsSpec
       .replace(

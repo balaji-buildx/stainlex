@@ -79,7 +79,11 @@ export class EnvironmentModelService {
   ): void {
     const { name, baseUrl } = environment;
     const keyPath = this.keyPathService.format(['environments', name]);
-    const location = { spec: null, config: context.configDocument.positions.positionOf(keyPath) };
+    const location = {
+      spec: null,
+      config: context.configDocument.positions.positionOf(keyPath),
+      surface: null,
+    };
     const unfilled = [...baseUrl.matchAll(serverVariablePattern)]
       .map((match) => match[0])
       .filter((variable) => !filledVariables.has(variable.slice(1, -1)));

@@ -1,8 +1,7 @@
+import { cliResultSchemaVersion, diagnosticSchema, nullValueSchema } from '@stainlex/core';
 import type { JSONSchemaType } from 'ajv';
 
-import { cliResultSchemaVersion } from '../constants/cli-result-schema-version.constant.js';
 import type { IJsonReport } from '../interfaces/i-json-report.js';
-import { diagnosticSchema, nullValueSchema } from './diagnostic.schema.js';
 
 /**
  * The published schema of the `build` and `lint` `--format json` result (F42, acceptance 5), one of
@@ -43,11 +42,12 @@ export const cliResultSchema: JSONSchemaType<IJsonReport> = {
       items: {
         type: 'object',
         additionalProperties: false,
-        required: ['target', 'outputPath', 'fileCount'],
+        required: ['target', 'outputPath', 'fileCount', 'committedBranch'],
         properties: {
           target: { type: 'string' },
           outputPath: { type: 'string' },
           fileCount: { type: 'integer', minimum: 0 },
+          committedBranch: { anyOf: [nullValueSchema, { type: 'string' }] },
         },
       },
     },

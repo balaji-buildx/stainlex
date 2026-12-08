@@ -1,4 +1,4 @@
-fixture: client-core
+fixture: client-core-static
 description: 'F20 acceptance 2: 503, 503, 200 makes exactly three requests that carry one idempotency key and x-stainless-retry-count 0, 1 and 2, with backoff gaps in the bands of 0.5 s and 1 s.'
 client: { env: { ACME_API_KEY: k_env } }
 routes:

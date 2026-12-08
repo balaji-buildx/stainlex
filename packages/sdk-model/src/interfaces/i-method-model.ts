@@ -31,6 +31,13 @@ export interface IMethodModel {
    */
   specPointer: string;
   /**
+   * The config key path the method is declared at, for example
+   * `resources.accounts.subresources.cards.methods.list` or `resources.$client.methods.health`; an
+   * alias carries its own. `null` for a method an operation declares with `x-stainless-method`,
+   * which has no config key. Read by the SDK-model diff to name the key responsible for a change.
+   */
+  configKeyPath: string | null;
+  /**
    * The snake_case name of the method of the same resource this one is an alias of, from `to`, or
    * `null` for a method that is not an alias.
    */
@@ -58,6 +65,17 @@ export interface IMethodModel {
    * as the body, so the fields of these models travel with {@link parameters} (F7).
    */
   paramsComposedModels: readonly IModelTypeReference[];
+  /**
+   * The declared model the request body is a `$ref` to, directly, when the body is an object whose
+   * fields {@link parameters} copy; `null` for any other body.
+   *
+   * @remarks
+   * Recorded, not acted on: the fields stay parameters and the model gains no request use
+   * (`ModelWireUseService`), so no writer's output changes for it. The Go writer holds such a body
+   * whole, as H's `InstanceStandbyParams.StandbyInstanceRequest` (H:instance.go:1781-1788@8dd4897;
+   * task 639).
+   */
+  bodyModelName: string | null;
   /**
    * What the object request body whose fields are {@link parameters} says of its properties as a
    * whole (`minProperties`, `not`, …), for the values a generated test sends; `null` for any other
@@ -96,6 +114,13 @@ export interface IMethodModel {
    * `text` body one `string` parameter (MB-3).
    */
   requestEncoding: RequestEncoding | null;
+  /**
+   * The wire names of the multipart parts whose `encoding.<part>.contentType` is JSON, in spec
+   * order: each is sent as one JSON part rather than as bracketed text parts (CF-PY
+   * `workers/scripts/scripts.py` `update`, `multipart_syntax="json"`, R5 section 2c). Empty for any
+   * other body. A target writer that cannot send such a part must refuse the method (P1).
+   */
+  jsonEncodedParts: readonly string[];
   /**
    * The JSON type the method resolves to, or `null` when the success response has no JSON body, and
    * for a `DELETE` whose JSON success response has no schema (erratum 40-R2).
@@ -153,6 +178,23 @@ export interface IMethodModel {
    */
   streaming: IMethodStreamingModel | null;
   /**
+   * A `text/event-stream` success response with no `streaming` block, modelled as the stream it is
+   * (`isConfigured` false, `sse`, no param switch), when its event is a declared model or a plain
+   * `string`; `null` otherwise.
+   *
+   * @remarks
+   * Recorded beside the binary response MB-2 writes ({@link responseKind} stays `binary` and
+   * {@link streaming} `null`), so a writer streams it only by reading this field. The Go writer streams it, as H
+   * writes `InstanceService.LogsStreaming` and `BuildService.EventsStreaming` for such responses
+   * (H:instance.go:129, build.go:83@8dd4897; hypeman's config gives neither a `streaming` block, and
+   * hypeman-ts streams both too). Task 639. The TypeScript writer streams it too, as hypeman-ts
+   * writes `APIPromise<Stream<InstanceLogsResponse>>` and `APIPromise<Stream<BuildEvent>>`
+   * (`src/resources/instances/instances.ts:132`, `src/resources/builds.ts:54@22f83f9d`; H5). A plain
+   * `string` event takes the inferred response name as its `eventTypeName`
+   * (`InstanceLogsResponse = string`, `instances.ts:790`).
+   */
+  unconfiguredEventStream: IMethodStreamingModel | null;
+  /**
    * Every part of the endpoint the SDK model cannot describe yet, in spec order: parameters, then
    * the request body, then the success response. Empty when the model describes the whole endpoint.
    *
@@ -169,6 +211,16 @@ export interface IMethodModel {
   excludedTargets: readonly string[];
   /** Its deprecation, from `deprecated`, or `null` when it is not deprecated. */
   deprecation: IDeprecationModel | null;
+  /**
+   * Its operation's `summary`, or `null` when it has none. The config's own method `summary` is not
+   * honoured (`MethodConfigReadService`), so it never replaces this.
+   */
+  summary: string | null;
+  /**
+   * Its operation's `description`, or `null` when it has none. The config's own method `description`
+   * is not honoured (`MethodConfigReadService`), so it never replaces this.
+   */
+  description: string | null;
   /** `false` for `document: false`: the method is left out of snippet documentation (F34). */
   isDocumented: boolean;
   /**
@@ -227,6 +279,12 @@ export interface IMethodModel {
    * `default` key is not read.
    */
   skipTestReason: string | null;
+  /**
+   * Why the method's generated Python tests are skipped, from its own `skip_test_reason`: the string
+   * form, or the per-language map's `python` entry (F35, M5a task 421). `null` when it sets neither.
+   * The `python` key follows the target's name; no source shows a Python map entry (UNCONFIRMED).
+   */
+  pythonSkipTestReason: string | null;
   /**
    * The response property the method's snippets refer to, from `docs.response_property`: the name,
    * `false` to log the whole response, or `null` when unset (F34). A name that is not on the

@@ -13,7 +13,7 @@ import { type IOutputFile, UnwritableShapeKind } from '@stainlex/writer-kit';
 import { afterAll, describe, expect, it } from 'vitest';
 
 import { createTypescriptModule } from '../typescript.module.js';
-import { compileStrictly } from './typescript-compile.spec-support.js';
+import { compileStrictly } from '../test-support/typescript-compile.spec-support.js';
 import { requireShape } from './unwritable-shape.spec-support.js';
 
 const context = { generatorVersion: '0.0.0-test' };
@@ -177,11 +177,22 @@ paths:
   /lines:
     post:
       requestBody:
+        required: true
         content: { application/x-ndjson: { schema: { type: object, properties: { a: { type: string } } } } }
+      responses: { '204': { description: ok } }
+  /optional-lines:
+    post:
+      requestBody:
+        content: { application/x-ndjson: { schema: { type: object, properties: { a: { type: string } } } } }
+      responses: { '204': { description: ok } }
+  /jsonl:
+    post:
+      requestBody:
+        content: { application/jsonl: { schema: { type: object, properties: { a: { type: string } } } } }
       responses: { '204': { description: ok } }
 `;
 
-/** The methods every build binds; `/lines` is bound only by the build that checks its refusal. */
+/** The methods every build binds; `/jsonl` and `/optional-lines` are bound only by the build that checks its refusal. */
 const uploadsMethods = [
   '      upload: post /files',
   '      download: get /files/{file_id}/content',
@@ -192,6 +203,7 @@ const uploadsMethods = [
   '      add_logo: post /logos',
   '      read_capture: get /captures/{capture_id}',
   '      put_raw: put /files/raw',
+  '      lines: post /lines',
   '      read_note: get /notes',
   '      write_note: put /notes',
   '      submit_form: post /forms',
@@ -469,8 +481,33 @@ describe('uploads, binary and text bodies and responses (F15, M2b task 69)', () 
     );
   });
 
-  it('an ndjson body is still refused, owner F15 (M3)', async () => {
-    const model = await buildModel(['      lines: post /lines']);
+  it('an ndjson body is body: Uploadable sent raw with the x-ndjson Content-Type (CF-TS indexes.ts:210-223)', async () => {
+    const files = await typeScriptWriter.write(await buildModel(), context);
+    const resource = squash(contentOf(files, 'src/resources/files.ts'));
+
+    expect(resource).toContain(
+      'lines(body: Uploadable, options?: RequestOptions): APIPromise<void> {',
+    );
+    expect(resource).toContain(
+      "{ body, ...options, headers: buildHeaders([{ 'Content-Type': 'application/x-ndjson' }, options?.headers]) }",
+    );
+  });
+
+  it('a JSON Lines body that is not NDJSON is still refused, owner F15 (M3)', async () => {
+    const model = await buildModel(['      jsonl: post /jsonl']);
+    expect(
+      requireShape(
+        typeScriptWriter.findUnwritableShapes(model),
+        UnwritableShapeKind.nonJsonRequestBody,
+      ),
+    ).toMatchObject({
+      owner: 'F15 (M3)',
+      description: 'method files.jsonl: request body sent as application/jsonl',
+    });
+  });
+
+  it('an optional NDJSON body is refused, because only required ones have evidence (CF-TS indexes.ts:210-223)', async () => {
+    const model = await buildModel(['      optional_lines: post /optional-lines']);
 
     expect(
       requireShape(
@@ -479,7 +516,8 @@ describe('uploads, binary and text bodies and responses (F15, M2b task 69)', () 
       ),
     ).toMatchObject({
       owner: 'F15 (M3)',
-      description: 'method files.lines: request body sent as application/x-ndjson',
+      description:
+        'method files.optional_lines: request body sent as application/x-ndjson (an optional NDJSON body has no evidence)',
     });
   });
 
@@ -508,7 +546,9 @@ describe('uploads, binary and text bodies and responses (F15, M2b task 69)', () 
     });
   });
 
-  it('writes an event stream without a streaming block as a binary response (MB-2), and one with a block as a Stream (F14)', async () => {
+  it('writes an event stream without a streaming block as an always-streaming method of its event type (H5, against MB-2), and one with a block as a Stream (F14)', async () => {
+    // hypeman-ts `instances.logs` has no block: `APIPromise<Stream<InstanceLogsResponse>>`,
+    // `stream: true`, and `InstanceLogsResponse = string` (src/resources/instances/instances.ts:128-139,790@22f83f9d).
     const plain = await buildModel(['      events: get /events']);
     const streamed = await buildModel([
       '      events: { endpoint: get /events, streaming: { param_discriminator: null } }',
@@ -518,10 +558,13 @@ describe('uploads, binary and text bodies and responses (F15, M2b task 69)', () 
     );
 
     expect(typeScriptWriter.findUnwritableShapes(plain)).toEqual([]);
-    expect(resource).toContain('events(options?: RequestOptions): APIPromise<Response> {');
     expect(resource).toContain(
-      "{ ...options, headers: buildHeaders([{ Accept: 'text/event-stream' }, options?.headers]), __binaryResponse: true }",
+      'events(options?: RequestOptions): APIPromise<Stream<FileEventsResponse>> {',
     );
+    expect(resource).toContain(
+      "{ ...options, headers: buildHeaders([{ Accept: 'text/event-stream' }, options?.headers]), stream: true }",
+    );
+    expect(resource).toContain('export type FileEventsResponse = string;');
     expect(typeScriptWriter.findUnwritableShapes(streamed)).toEqual([]);
     expect(
       squash(contentOf(await typeScriptWriter.write(streamed, context), 'src/resources/files.ts')),

@@ -1,7 +1,7 @@
 ---
 title: Phase 1 implementation plan (v1)
 version: 1
-status: proposed 2026-10-28 — awaiting approval
+status: closed 2026-11-10 (D96)
 phase: 1
 ---
 

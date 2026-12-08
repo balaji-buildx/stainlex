@@ -1,4 +1,4 @@
-fixture: client-core
+fixture: client-core-static
 description: 'F12 acceptance 5: with idempotency.header Idempotency-Key, a POST retried twice sends one stainless-node-retry key on all three attempts, and a GET sends none.'
 client: { env: { ACME_API_KEY: k_env } }
 routes:
@@ -23,4 +23,31 @@ expect:
     - { method: POST, path: /cards, headers: { idempotency-key: { sameAs: 0 } } }
     - { method: GET, path: /cards/c1, headers: { idempotency-key: { absent: true } } }
   outcomes: [{ result: { id: c1 } }, { result: { id: c1 } }]
-divergences: []
+divergences:
+  - target: go
+    editions: [go.2025-10-08, go.2026-2-3, go.2026-03-10, go.2026-04-15]
+    # Go's retry key is `stainless-go-retry-<uuid4>`: the runtime's language token is `go` (H
+    # internal/requestconfig/requestconfig.go:71@8dd4897; v1 the same, O :72@f279718; the prefix is UNCONFIRMED,
+    # F12 note 2026-11-22).
+    expect:
+      requests:
+        - method: POST
+          path: /cards
+          headers: { idempotency-key: { pattern: ^stainless-go-retry- } }
+        - { method: POST, path: /cards, headers: { idempotency-key: { sameAs: 0 } } }
+        - { method: POST, path: /cards, headers: { idempotency-key: { sameAs: 0 } } }
+        - { method: GET, path: /cards/c1, headers: { idempotency-key: { absent: true } } }
+      outcomes: [{ result: { id: c1 } }, { result: { id: c1 } }]
+  - target: python
+    editions: [python.2025-10-08, python.2025-11-20]
+    # Python's retry key is `stainless-python-retry-<uuid4>` (O _base_client.py:811@b90fe1f, I :807@12b6674,
+    # L :812@a345491, A :839, OA :866).
+    expect:
+      requests:
+        - method: POST
+          path: /cards
+          headers: { idempotency-key: { pattern: ^stainless-python-retry- } }
+        - { method: POST, path: /cards, headers: { idempotency-key: { sameAs: 0 } } }
+        - { method: POST, path: /cards, headers: { idempotency-key: { sameAs: 0 } } }
+        - { method: GET, path: /cards/c1, headers: { idempotency-key: { absent: true } } }
+      outcomes: [{ result: { id: c1 } }, { result: { id: c1 } }]

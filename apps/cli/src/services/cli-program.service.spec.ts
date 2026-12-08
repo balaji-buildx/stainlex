@@ -23,6 +23,7 @@ import {
 import { Ajv, type SchemaObject } from 'ajv';
 import { afterAll, afterEach, describe, expect, it } from 'vitest';
 
+import { laterPhaseCommands } from '../constants/later-phase-commands.constant.js';
 import { ExitCode } from '../enums/exit-code.enum.js';
 import { cliResultSchema } from '../schemas/cli-result.schema.js';
 import { resultSchema } from '../schemas/result.schema.js';
@@ -37,12 +38,18 @@ import { ExitCodeService } from './exit-code.service.js';
 /**
  * A child that starts a long-running grandchild, records the grandchild's PID in the file named by
  * its first argument, ignores SIGTERM and runs forever.
+ *
+ * @remarks
+ * Each PID file in this spec is written to a temporary file and renamed into place, so it appears
+ * whole: written in place, it exists (empty) before the PID is in it, and on a loaded machine the spec
+ * could read `''` as PID `0` (M4 task 327).
  */
 const parentOfGrandchildScript = [
   "const { spawn } = require('node:child_process');",
-  "const { writeFileSync } = require('node:fs');",
+  "const { renameSync, writeFileSync } = require('node:fs');",
   "const grandchild = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' });",
-  'writeFileSync(process.argv[1], String(grandchild.pid));',
+  "writeFileSync(process.argv[1] + '.tmp', String(grandchild.pid));",
+  "renameSync(process.argv[1] + '.tmp', process.argv[1]);",
   "process.on('SIGTERM', () => {});",
   'setInterval(() => {}, 1000);',
 ].join('\n');
@@ -52,7 +59,8 @@ const parentOfGrandchildScript = [
  * argument, ignores SIGTERM and runs until it is killed.
  */
 const mockServerStandInScript = [
-  "require('node:fs').writeFileSync(process.argv[1], String(process.pid));",
+  "require('node:fs').writeFileSync(process.argv[1] + '.tmp', String(process.pid));",
+  "require('node:fs').renameSync(process.argv[1] + '.tmp', process.argv[1]);",
   "process.on('SIGTERM', () => {});",
   'setInterval(() => {}, 1000);',
 ].join('\n');
@@ -60,7 +68,9 @@ const mockServerStandInScript = [
 const temporaryRoot = mkdtempSync(join(tmpdir(), 'stainlex-cli-'));
 
 afterAll(() => {
-  rmSync(temporaryRoot, { recursive: true, force: true });
+  // A killed child tree can hold its working directory on Windows (EPERM, EBUSY) for a while after it
+  // is reported gone when the machine is loaded: retry for up to about 6 s, as the core process spec does.
+  rmSync(temporaryRoot, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 });
 
 /**
@@ -204,6 +214,37 @@ async function runCli(
   return { exitCode, reporter, requests };
 }
 
+describe('CliProgramService build --target (D110)', () => {
+  it.each([
+    [
+      'build --integrate --target python',
+      ['build', '--integrate', '--target', 'python'],
+      ['python'],
+    ],
+    [
+      'repeated --target, in order',
+      ['build', '--target', 'python', '--integrate', '--target', 'typescript'],
+      ['python', 'typescript'],
+    ],
+    ['plain build --target go', ['build', '--target', 'go'], ['go']],
+    [
+      'a comma is part of the name, not a separator',
+      ['build', '--target', 'go,python'],
+      ['go,python'],
+    ],
+    ['no --target', ['build', '--integrate'], undefined],
+  ])(
+    'passes the --target selection to the pipeline: %s',
+    async (_name, args: string[], expectedSelectedTargets?: string[]) => {
+      const { exitCode, requests } = await runCli(args);
+
+      expect(exitCode).toBe(ExitCode.success);
+      expect(requests).toHaveLength(1);
+      expect(requests[0]?.selectedTargets).toEqual(expectedSelectedTargets);
+    },
+  );
+});
+
 describe('CliProgramService', () => {
   /** The services the signal cases create, killed after each case even when an assertion failed. */
   const signalledServices: ChildProcessService[] = [];
@@ -226,7 +267,7 @@ describe('CliProgramService', () => {
     ]);
 
     expect(exitCode).toBe(ExitCode.success);
-    expect(requests).toEqual([
+    expect(requests).toMatchObject([
       {
         startDirectory: '/work',
         configOverride: 'c.yml',
@@ -293,7 +334,7 @@ describe('CliProgramService', () => {
 
       expect(exitCode).toBe(expectedExitCode);
       expect(JSON.parse(reporter.stdout)).toMatchObject({
-        schemaVersion: 2,
+        schemaVersion: 6,
         isFailing: expectedIsFailing,
       });
     },
@@ -316,7 +357,7 @@ describe('CliProgramService', () => {
     const members = printed.anyOf as SchemaObject[];
 
     expect(printed.$schema).toBe('http://json-schema.org/draft-07/schema#');
-    expect(members).toHaveLength(2);
+    expect(members).toHaveLength(7);
     for (const member of members) {
       expect(member).not.toHaveProperty('$schema');
       expect(member).not.toHaveProperty('title');
@@ -348,7 +389,14 @@ describe('CliProgramService', () => {
       'a written target',
       {
         ...passingOutcome,
-        writtenTargets: [{ target: 'typescript', outputPath: 'out/typescript', fileCount: 3 }],
+        writtenTargets: [
+          {
+            target: 'typescript',
+            outputPath: 'out/typescript',
+            fileCount: 3,
+            hasCheckCommands: true,
+          },
+        ],
       },
     ],
   ])(
@@ -380,7 +428,7 @@ describe('CliProgramService', () => {
           code: 'Config/SchemaViolation',
           severity: DiagnosticSeverity.error,
           message: 'bad',
-          location: { spec: null, config: null },
+          location: { spec: null, config: null, surface: null },
           target: null,
           fix: null,
         },
@@ -414,10 +462,10 @@ describe('CliProgramService', () => {
   });
 
   it('answers a later-phase command with "lands in phase N" and exit 2', async () => {
-    const { exitCode, reporter } = await runCli(['diff', 'main', '--breaking']);
+    const { exitCode, reporter } = await runCli(['studio']);
 
     expect(exitCode).toBe(ExitCode.usage);
-    expect(reporter.stderr).toBe('error: stainlex diff lands in phase 2 (F41).\n');
+    expect(reporter.stderr).toBe('error: stainlex studio lands in phase 3 (F43).\n');
   });
 
   it('prints the version and exits 0', async () => {
@@ -432,7 +480,7 @@ describe('CliProgramService', () => {
       code: 'OpenAPISpecFatalError',
       severity: DiagnosticSeverity.fatal,
       message: 'gone',
-      location: { spec: null, config: null },
+      location: { spec: null, config: null, surface: null },
       target: null,
       fix: null,
     });
@@ -463,7 +511,7 @@ describe('CliProgramService', () => {
           code: 'Config/UndocumentedKey',
           severity: DiagnosticSeverity.warning,
           message: 'client_setings is not a documented Stainless config key.',
-          location: { spec: null, config: null },
+          location: { spec: null, config: null, surface: null },
           target: null,
           fix: null,
         },
@@ -481,7 +529,7 @@ describe('CliProgramService', () => {
     expect(json.reporter.stderr).toBe('');
     const report: unknown = JSON.parse(json.reporter.stdout);
     expect(report).toEqual({
-      schemaVersion: 2,
+      schemaVersion: 6,
       isFailing: false,
       diagnostics: [expect.objectContaining({ code: 'Config/UndocumentedKey' })],
       writtenTargets: [],
@@ -657,4 +705,16 @@ describe('CliProgramService', () => {
       expect(hostProcess.listenerCount('SIGINT') + hostProcess.listenerCount('SIGTERM')).toBe(0);
     },
   );
+});
+
+describe('the adopt command', () => {
+  it('no longer lists adopt as a later-phase command', () => {
+    expect(laterPhaseCommands.map(({ name }) => name)).not.toContain('adopt');
+  });
+});
+
+describe('the migrate command', () => {
+  it('no longer lists migrate as a later-phase command', () => {
+    expect(laterPhaseCommands.map(({ name }) => name)).not.toContain('migrate');
+  });
 });

@@ -245,7 +245,7 @@ export class ConfigValidationService {
       code: 'Config/DuplicateKey',
       severity: DiagnosticSeverity.error,
       message: `${location.keyPath} appears more than once in the same mapping; only the last value is used.`,
-      location: { spec: null, config: location },
+      location: { spec: null, config: location, surface: null },
       target: null,
       fix: `Keep one ${location.keyPath}.`,
     };
@@ -262,7 +262,11 @@ export class ConfigValidationService {
       code: 'Config/SchemaViolation',
       severity: DiagnosticSeverity.error,
       message: `${keyPath === '' ? 'The config' : keyPath}: ${this.describeViolation(data, error)}.`,
-      location: { spec: null, config: this.resolveLocation(document, tokens, keyPath) },
+      location: {
+        spec: null,
+        config: this.resolveLocation(document, tokens, keyPath),
+        surface: null,
+      },
       target: null,
       fix: null,
     };

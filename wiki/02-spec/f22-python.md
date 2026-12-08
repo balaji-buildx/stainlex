@@ -1,11 +1,30 @@
 ---
 id: F22
 title: Python target
-status: specified
+status: built
 area: target
 phase: 2
 depends_on: [F3, F10, F11, F12, F13, F14, F15, F16, F17, F18, F19, F20, F34, F35]
-stainless_keys: [targets.python, targets.python.package_name, targets.python.project_name, targets.python.options.use_uv, targets.python.options.python_version_range, targets.python.options.websockets_extra_name, targets.python.options.standardwebhooks_extra_name, client_settings.python.default_http_limits, client_settings.python.default_http_limits.max_connections, client_settings.python.default_http_limits.max_keepalive_connections, client_settings.python.default_http_limits.keepalive_expiry, settings.python.license_classifier, targets.python.options.use_eager_iterables, readme.example_requests.python.raw_streaming_response]
+stainless_keys: [targets.python, targets.python.package_name, targets.python.project_name, targets.python.options.use_uv, targets.python.options.python_version_range, targets.python.options.websockets_extra_name, targets.python.options.standardwebhooks_extra_name, client_settings.python.default_http_limits, client_settings.python.default_http_limits.max_connections, client_settings.python.default_http_limits.max_keepalive_connections, client_settings.python.default_http_limits.keepalive_expiry, settings.python.license_classifier, targets.python.options.use_eager_iterables, readme.example_requests.python.raw_streaming_response, readme.example_requests.python.raw_streaming_response.type, readme.example_requests.python.raw_streaming_response.endpoint, readme.example_requests.python.raw_streaming_response.params, readme.example_requests.python.raw_streaming_response.assign_to, readme.example_requests.python.raw_streaming_response.response_property]
+open_in_later_phase:
+  - criterion: The config choosing library delegation or a hand-written webhook check; the default names of the webhooks extra and the WebSocket extra
+    owner: phase 3
+    reason: re-check on new evidence (the F22 M5a note, 2026-11-10)
+  - criterion: Whether `unwrap` and `verify_signature` are fixed output or come from method config; WebSocket reconnect, ping or backoff and naming
+    owner: phase 3
+    reason: re-check on new evidence (the F22 M5a note, 2026-11-10)
+  - criterion: `{var}` server variables, per-environment variables and the OAuth client credentials shape
+    owner: phase 3
+    reason: re-check on new evidence (the F22 M5a note, 2026-11-10)
+  - criterion: `use_eager_iterables` and the README organisation files, `MIGRATION.md` and `scripts/mock-spec.json`
+    owner: phase 3
+    reason: re-check on new evidence (the F22 M5a note, 2026-11-10)
+  - criterion: The 10 check 2 rows on lumaai-python, additive optional keyword arguments from a newer runtime vintage
+    owner: phase 3
+    reason: re-check on new evidence (D109, 2026-12-06)
+  - criterion: An operation's `deprecated: true` writes nothing, and a scalar header parameter is refused (`Unsupported/NotYetWritten`)
+    owner: phase 3
+    reason: D116 (the user, 2026-12-06); no pinned Python SDK shows either, so the gap and the refusal stay
 ---
 
 # F22 — Python target
@@ -46,8 +65,7 @@ natively. This feature is the Python target writer: it turns the SDK model into 
   max_keepalive_connections, keepalive_expiry}` set the httpx connection-pool defaults.
 - **Licence classifier.** `settings.python.license_classifier` sets the PyPI trove classifier written to
   `pyproject.toml`.
-- **README.** `readme.example_requests.raw_streaming_response` is the Python-only README example for
-  `.with_streaming_response` ([F34](f34-readme-and-repo-scaffolding.md)).
+- **README.** `readme.example_requests.python.raw_streaming_response` is the Python-only example for `.with_streaming_response` ([F34](f34-readme-and-repo-scaffolding.md)), else the `raw_response` slot's call. UNCONFIRMED, by analogy with `raw/01-config-schema.md:115`: its leaf keys (`type`, `endpoint`, `params`, `assign_to`, `response_property`), key-by-key inheritance from `default` with `params` replaced whole (D38), and that only the streaming example reads it.
 - **Extras names.** `options.websockets_extra_name` and `options.standardwebhooks_extra_name` name the
   optional extras. The extra's name is public surface (`pip install pkg[name]`).
 
@@ -104,8 +122,9 @@ natively. This feature is the Python target writer: it turns the SDK model into 
 1. The generated SDK passes the [F20](f20-target-contract.md) conformance suite with both the sync and
    the async client, on the lowest and highest Python version in its declared range, and with Pydantic
    v1 and v2.
-2. **Public-surface parity, structural checklist** against lithic-python and anthropic-sdk-python: the
-   same `src/<pkg>/` module names; `Client` and `AsyncClient` reading `<PREFIX>_API_KEY`; the same
+2. **Public-surface parity, structural checklist** against the pinned anthropic-sdk-python v0.90.0,
+   isaacus-python and OneBusAway python-sdk (retargeted from lithic-python, pinned for its surface only; task 432):
+   the same `src/<pkg>/` module names; `Client` and `AsyncClient` reading `<PREFIX>_API_KEY`; the same
    exception class names; iteration auto-paging; `.with_raw_response` and `.with_streaming_response`;
    `with_options` and the `extra_*` keyword arguments.
 3. The output-parity check ([output parity](../04-migration/output-parity.md)) passes against the last
@@ -113,6 +132,66 @@ natively. This feature is the Python target writer: it turns the SDK model into 
 4. With no `edition` and no `use_uv`, the repo scripts use Rye; with `edition: python.2025-11-20` they
    use uv.
 5. `pyright` and `mypy` report no errors on the generated package.
+
+**Note, 2026-11-10 (task 311, open list update).** The [observed-output page, section 15](../03-stainless-reference/python-output-observed-v1-2.md)
+reads openai-python (surface only, provenance rule applied). It settles part of what was open here:
+
+- **Webhooks.** `webhooks.unwrap(payload, headers, secret=)` and `verify_signature(..., tolerance=300)` are plain methods on a
+  lazily built `webhooks` resource. The failure type derives from `ValueError`, and openai-python has no `standardwebhooks`
+  extra. The config keys that name the methods, and the extra's presence in a stock SDK, stay **UNCONFIRMED**.
+- **WebSockets.** A `connect(model=..., extra_query=, extra_headers=, websocket_connection_options=)` call returns a context
+  manager over a connection with `recv`, `recv_bytes`, `send`, `close` and `parse_event`, backed by the `websockets`
+  library in a feature-named extra. No evidence for reconnect behaviour or for a path-parameter WebSocket.
+- **Environments.** No evidence for named environments in any of four Python references. The `environment="sandbox"`
+  argument in the table above rests on the config docs alone.
+**Dated updates of 2026-11-10** (settled from the observed output; the skeleton's own wording, ruling ON-27), in their own page: [F22 notes](f22-python-notes.md).
+
+## Update, 2026-11-13: M5 evidence (task 400)
+
+Source: [Python output observed, part 3](../03-stainless-reference/python-output-observed-v1-3.md). lithic-python
+v0.130.0 (`a345491`, 2026-08-03, bannered, pre-stlc) is now pinned as a surface-only fixture. This updates
+UNCONFIRMED item 3 above. Environments now have one observed instance. Webhooks have two, which disagree on
+verification. WebSockets still have one.
+
+**Task 407 builds:**
+- `_models.py` and `_response.py` as planned.
+- The `_streaming.py` template, made of two parts:
+  - The stock loop. L and O are identical here (clause (a)), and neither has an event dispatch.
+  - The `on_event` slot, written to the F14 contract.
+  Whether A's dispatch is codegen is **UNCONFIRMED**, because the cache has no history. Nothing is recorded as codegen.
+- `_decoders/jsonl.py`. Its names are admitted by rule (c), and its body is written fresh to F14.
+
+**Task 411** writes environments from L's shape (part 3 §1):
+- a module-level `ENVIRONMENTS` map, exported from the package;
+- a `Literal`-typed `environment=` argument before `base_url`;
+- the order: `base_url`, then `environment`, then `<PREFIX>_BASE_URL`, then the first entry;
+- "Ambiguous URL" and "Unknown environment" `ValueError`s;
+- `copy(environment=...)`.
+
+**Task 416 builds:**
+- **The webhook surface that L and P share:**
+  - `Webhooks` and `AsyncWebhooks`, with plain `def` methods;
+  - `unwrap(payload, headers, *, secret=None)` and `verify_signature(...)`;
+  - the `webhook_secret` option, read from `<PREFIX>_WEBHOOK_SECRET`;
+  - the three `webhook-*` headers through `get_required_header`;
+  - a `ValueError` when no secret is set.
+
+  **Open for the controller:** the two instances verify differently.
+  - L delegates to `standardwebhooks` behind a `webhooks` extra, with no `tolerance` argument and an untyped `unwrap`.
+  - P checks the HMAC by hand with `tolerance=300`, has no extra and returns a typed `unwrap`.
+
+  The plan's line for 416 names P's shape. The documented `standardwebhooks_extra_name` key matches L's.
+- **The WebSocket `connect(...)` manager and connection**, from P's single bannered instance (part 2 §15.3). The extra
+  name comes from `websockets_extra_name`. Its default when the key is unset is **UNCONFIRMED**.
+
+**Stays "phase 3, re-check on new evidence":**
+- the config that chooses library delegation or a hand-written check;
+- the default name of the webhooks extra and of the WebSocket extra;
+- whether `unwrap`/`verify_signature` are fixed output or come from method config;
+- WebSocket reconnect, ping or backoff, and naming for spec-generated or multiple WebSocket methods;
+- `{var}` server variables and per-environment variables;
+- the shape of OAuth client credentials. Neither L nor P has it, and task 414 writes to the F11 contract;
+- who wrote A's `_streaming.py` dispatch and `_decoders/jsonl.py`.
 
 ---
 
@@ -123,3 +202,150 @@ natively. This feature is the Python target writer: it turns the SDK model into 
 [F20](f20-target-contract.md), [F34](f34-readme-and-repo-scaffolding.md),
 [F35](f35-tests-and-mock-server.md)
 **Applies:** [P1, P2, P4, P7, P9](../01-principles/principles.md) · **Catalogue:** [all features](index.md)
+
+**Update 2026-11-13 (controller).** The "open for the controller" point above is settled by [ON-49](../06-decisions/overnight-decisions-2026-11-11.md): task 416 follows lithic-python 0.130.0 (`standardwebhooks` behind the extra, no `tolerance`, untyped `unwrap`, `parse`/`parse_unsafe`), and an unset `standardwebhooks_extra_name` is an `Unsupported/NotYetWritten` refusal owned by phase 3, per ON-49's 2026-11-14 correction (it was first written as `Config/NotYetHonoured`; WebSockets are refused whole, see [the webhooks notes](f22-python-webhooks.md)).
+
+**Update 2026-11-13 (task 405).** The runtime core now ships `_types`, `_compat`, `_qs`, `_files` and the `_utils`
+package, written fresh to O (`b90fe1f`). `Querystring` defaults to `repeat` and `brackets`, and implements all four
+array formats. `deepcopy_with_paths` is written to O's shape and wired to no option. Each file's evidence and
+admission clause are in `pythonRuntimeProvenance` (`packages/targets/python/src/constants/python-runtime-provenance.constant.ts`),
+not in the shipped files (ON-53). The diff table is in
+[part 3](../03-stainless-reference/python-output-observed-v1-3.md). The runtime now imports `typing-extensions`, `anyio`
+and `sniffio`, so `pyproject.toml` declares O's ranges for them.
+
+**Update 2026-11-13 (task 405, ON-56).** Docstrings and comments in the shipped runtime files are a permitted class
+of divergence. stainlex writes them fresh (G20) and adds no provenance to them (ON-53), so none needs its own row in
+the table above. Caller-visible text stays as the reference has it, which is what ON-27 keeps verbatim: exception and
+error messages, warning text, and the sentinel docstrings already ruled on. Every `timeout` argument also changed. The
+runtime's `make_request_options`, the generated resource methods and the generated client constructor now take O's
+`float | httpx.Timeout | None | NotGiven` (`O _base_client.py:1957`, `O resources/agencies_with_coverage.py:50`,
+`O _client.py:123@b90fe1f`), so `timeout=5.0` type-checks.
+
+**Update 2026-11-13 (task 406).** The runtime core now ships the base client, written fresh to O (`b90fe1f`): the
+retries, the platform and retry headers, request building, the page bases and `AsyncPaginator`, the sync and async
+httpx clients, `DefaultAioHttpClient`, and the idempotency slot, `None` by default. `_models.py` gains the request
+options the base client needs. The stream, raw-response, cast-override and response-class paths need `_response.py`
+and `_streaming.py`, so they wait for task 407. Until then a response is parsed as JSON into the model, with no
+nested construction. `pyproject.toml` now declares `distro` and the `aiohttp` extra, `_constants.py` declares the
+connection limits, and the generated client passes `_strict_response_validation`, `False` by default. The details
+read alongside are in [part 3](../03-stainless-reference/python-output-observed-v1-3.md).
+
+**Update 2026-11-13 (task 412).** `pagination.py` is generated output (bannered like the other generated modules, no stainlex
+provenance, docstrings and comments written fresh under ON-56) and exists only in an SDK with a scheme. The rules, the refusals and
+the evidence are in [F13](f13-pagination.md). The `_resource.py` template gains `self._get_api_list = client.get_api_list`
+(`O _resource.py:24@b90fe1f`), which a list method calls. Until task 407 builds a page's items as their model, the
+`cursor_id` page cannot read an id from the dict items the 406 interim leaves; its process test stands in for that step.
+
+**2026-11-13 (M5 task 407): runtime 3.** `_models.py` is now O's whole module, written fresh: models are built
+from responses without validation, nested values included, and keep unknown fields under Pydantic v1 and v2;
+`EagerIterable` ships unwired, as in O. `_response.py` (the parsed, raw and streamed responses and their wrappers)
+and `_streaming.py` ship bannerless, as in I and O, and the base client's stream, raw-response, cast-override and
+response-class paths are restored, replacing the interim parser. `_streaming.py`'s event loops are written from
+`streaming.on_event` to the F14 contract: the default list writes the stock loop byte for byte. The task 400 check on
+A's dispatch stays UNCONFIRMED (no history read), so the slot is contract-written and its provenance UNCONFIRMED, not
+recorded as codegen. The error class and messages of the `error` action and of `error_property` are UNCONFIRMED: the
+stock loop has none, A raises a status error and openai-python an `APIError`; stainlex raises `APIError` with no
+status, taking the message from the error's `message` (a recorded ON-27 divergence). `_decoders/jsonl.py` ships only
+when a JSON Lines method is written (clause (c), names only), with `_response.py`'s JSON Lines branch; a blank line is
+skipped, per contract 6, where A's decoder would fail on it. On-event rules are not applied to a JSON Lines stream in
+Python. Details: [part 3](../03-stainless-reference/python-output-observed-v1-3.md).
+
+**2026-11-14 (M5 task 407, fix round 1).** With 407 on top of 412, a `cursor_id` page's items are built as its model
+by `construct_type`, so 412's stand-in fixture in `test_pagination.py` is removed. An empty `event_type` list is now
+refused by the config schema (see [F14](f14-streaming-and-websockets.md)), so no target writes a handler with no
+condition. With task 410 in, its interim seam is gone: resource modules declare the four response wrappers and the
+`with_raw_response`/`with_streaming_response` properties, and streaming methods are no longer refused by the scope
+check. A JSON Lines method is still refused by the resource writer (`resource-stream-parts.service.ts`), so
+`_decoders/jsonl.py` ships in no real build yet (lifted by task 437, [status notes](f22-python-status.md)).
+
+**Update 2026-11-14 (task 411).** The generated client writes both classes from one renderer: the sync class and
+`AsyncX`, each with `copy` and `with_options = copy`, the `X-Stainless-Async` header (`"false"` or `async:<library>`),
+`Client` and `AsyncClient` aliases, and the observed missing-credential message (`I _client.py:73-80@12b6674`).
+- **Base URL.** `<PREFIX>_BASE_URL` is read when `base_url` is not given, the prefix being the model's
+  `environmentVariablePrefix` (`I _client.py:84@12b6674`, `L _client.py:187@a345491`; O's `ONEBUSAWAY_SDK_BASE_URL` is the
+  part 1 UNCONFIRMED item 9). One environment writes the observed single-environment shape (the URL as a literal).
+  Two or more write lithic-python's: the `ENVIRONMENTS` map, the `environment` literal and the four-step resolution
+  (`L _client.py:129-209@a345491`). That one environment writes no map is inferred from I and O having neither, and is
+  UNCONFIRMED as a rule. Server variables stay refused.
+- **`qs`** writes both `array_format` and `nested_format` from `query_settings` (comma and brackets when unset).
+  `I _client.py:140@12b6674` writes only `array_format="comma"`, which is the same behaviour, since the runtime's
+  `nested_format` default is `brackets`.
+- **Constants.** The timeout is written as `timeout=60` (O), so the read-timeout header says `60`. The three
+  `client_settings.python.default_http_limits` keys are now honoured: each limit set replaces its stock value
+  (100 and 20), and `keepalive_expiry`, which I and O do not write, appears only when set (its Python spelling is UNCONFIRMED).
+- **Package root.** Re-exports `AsyncX`, `AsyncClient`, `Timeout`, `Transport`, `ProxiesTypes`, `RequestOptions`, the
+  three constants, the three default httpx clients, `types`, the lazy `resources`, and the `__module__` rewrite
+  (`O __init__.py@b90fe1f`, `I __init__.py:81-91@12b6674`); `ENVIRONMENTS` only with two or more environments.
+- **Wrappers (rebased on 407).** Each client class has `with_raw_response` and `with_streaming_response`, and the four
+  wrapper classes behind them (`<Client>WithRawResponse`, `<Client>WithStreamedResponse`, async twins), each giving a
+  resource's wrapper (`I _client.py:128-135,439-583@12b6674`). The package root also re-exports `Stream`, `AsyncStream`,
+  `APIResponse`, `AsyncAPIResponse` and `APIResponseValidationError` (`I __init__.py:8,11,27,62-63@12b6674`).
+- **Not yet.** `<PREFIX>_CUSTOM_HEADERS` and `<PREFIX>_LOG` (task 415). `_exceptions.py` stays a template: it has
+  nothing that varies but the client's name.
+
+**Update 2026-11-14 (task 414).** The generated client writes authentication to the F11 contract. Evidence letters: I =
+isaacus-python `@12b6674`, A = anthropic-sdk-python `@40155da`, O = OneBusAway python-sdk `@b90fe1f`.
+- **Credentials.** Any credential option of a bearer, basic, header API key, query API key or OAuth2 scheme is written,
+  required or `nullable`. A required one raises the package's error at construction (`I _client.py:73-80`); a nullable
+  one is `str | None`, read from its variable and left `None` (`A _client.py:55-56,92-98`). One bearer scheme with a
+  required token keeps I's two-line `auth_headers` (`I _client.py:143-146`). Otherwise each header scheme is a helper
+  property returning `{}` while a credential of it is unset, merged by `auth_headers` (`A _client.py:157-172`). The
+  helper is named after its scheme, `_bearer_auth` for `BearerAuth` (agrees with A's two helpers, but A's scheme names are
+  not cached: UNCONFIRMED). The scheme keyword replaces `Bearer` and `Basic`.
+- **Query key.** The `default_query` override puts the key before the caller's own query (`O _client.py:378-386`), and
+  leaves it out while a nullable key is unset. O's `_get_api_key_query_param` hook (`O _client.py:439`) is not written:
+  nothing in the runtime calls it.
+- **Basic.** `Basic base64(username:password)`, unencoded under `disable_base64`, nothing while either part is unset. No
+  Python SDK shows it (UNCONFIRMED); it follows the F11 contract in the helper shape.
+- **`_validate_headers`.** Written when every credential is nullable, with no per-endpoint security and at least one
+  header-writing scheme, an OAuth2 token's `Authorization` included (the token is added before the check, so a client
+  given only `client_id` and `client_secret` passes). A's three conditions fold into two, with its message verbatim,
+  including the quotation marks it carries (`A _client.py:185-198`). Its option and header lists generalise A's
+  two-credential wording, and a set query key also passes: both UNCONFIRMED.
+- **Per-endpoint security (edition 2026-01-30, F11 contract 5).** No admitted Python source shows it, so the shape is
+  private (UNCONFIRMED). Each resource method passes its alternatives as the call's `security` option
+  (`make_request_options(security=[{...}, ...])`; `{}` alone for an operation with no security), a private field of
+  `FinalRequestOptions` and `RequestOptions` that the runtime files carry as a recorded delta. `_prepare_options`, the
+  hook the base client runs once per attempt (`I _base_client.py:915,986@12b6674`), leaves out the credentials the first
+  satisfiable alternative does not name. `{}` sends none. With no alternative met, the client raises its error before
+  sending. A request with no `security` (a custom `client.get`, a next-page URL) sends every credential set, as contract
+  4 has it. openai-python 2.53.0 shows the option (`P _models.py:933,949`, `_types.py:128`, `_base_client.py:2095,2122-2123@5e36cd3`) with
+  a per-scheme boolean dict value, so the alternatives value stays private (UNCONFIRMED). An earlier version of this task matched the endpoint from the method and URL;
+  it was replaced because an id equal to a literal sibling, an absolute URL and an overlap of equal specificity chose the
+  wrong endpoint.
+- **OAuth2 client credentials (contract 6).** `runtime/oauth/_oauth.py`, shipped with the banner and only with a
+  `tokenUrl`, holds `OAuthTokens` and `AsyncOAuthTokens`: lazy fetch, one token per sorted scope set, single-flight,
+  replaced 30 s before `expires_in` (a non-numeric `expires_in` means no expiry; 30 or less is always stale), a failed
+  fetch forgotten. The token request is a form `POST` through the client's own pipeline (retries included) with `Basic`
+  over the form-encoded pair, and omits the client's other credentials. The token is attached in `_prepare_options`
+  unless the caller gave an `Authorization` header. A 401 to a call that sent a token discards it and sends the call
+  once more, with the call's remaining retries and the retry count of the rejected attempt, keeping its idempotency key
+  (as the TypeScript target does); a second 401 is `AuthenticationError`. The backoff of a replay's own retries
+  restarts its schedule (UNCONFIRMED). It is in the manifest under the `contract` clause; the `security` option is a
+  recorded delta on the three clause (a) files it touches. Specs: `python-auth.process.spec.ts`.
+- **Refused.** A digest scheme, an API key in a cookie, two schemes that write one header, and a credential no option
+  supplies. The two-schemes-one-header refusal is a Python gap, not TypeScript parity: TypeScript lifted
+  `duplicateAuthHeader` under per-endpoint security (F11 note of 2026-11-13, ON-5), and keeps it only without
+  per-endpoint security or for an alternative that needs both schemes. The skeleton's former rules (a required bearer
+  token only, one option for one scheme, security equal to every credential) are lifted.
+- **Not yet.** (The idempotency header is written since task 415: see the F22 task 415 notes.) The tests build the conformance fixtures with two changes: the
+  `auth-oauth` model has no idempotency header, and the `list` and `search` methods of `auth`, which answer arrays the
+  skeleton does not write, answer the `Record` model like `retrieve`. So the real `auth` and `auth-oauth` fixtures are
+  still refused for Python.
+
+**Update 2026-11-14 (task 416): webhooks written, WebSockets refused.** Task 416 writes one verified webhook-unwrap method
+from lithic-python 0.130.0 (ON-49) and refuses every WebSocket method and an unset `standardwebhooks_extra_name` as
+`Unsupported/NotYetWritten`, owner phase 3. The detail, citations and UNCONFIRMED choices are on
+[Python target, webhooks and WebSockets notes](f22-python-webhooks.md).
+
+**Task 415 notes** (headers, idempotency, logging and JSON Lines `on_event`, in their own page): [F22 status notes](f22-python-status.md).
+**Task 420 notes** (scripts, the CI file and their open items, in their own page): [F22 scripts notes](f22-python-scripts.md).
+**Task 435 notes** (client options, default headers and request defaults, in their own page): [F22 client-core notes](f22-python-client-core.md).
+**Task 428 notes** (the structural checklist, F22 acceptance 2, and the refusals the pinned configs meet, in their own page): [F22 surface notes](f22-python-surface.md), and task 481's in [part 2](f22-python-surface-2.md).
+**Task 432 notes** (F22 after the M5a build: the defaults, the query default, the `Resource` suffix, Steady, mypy, the `Python/*` codes, the model and params docstrings, the re-owned items and the floor, then follow-ups 432-M and 432-C, in their own page): [F22 after M5a](f22-python-m5a.md).
+**Task 520-P note** (2026-12-05): the Python writer is `releaseState` shipped, so `stainlex build`, `lint`, `watch` and the action write it. Go stays preview until task 472; see [Task 520](../07-implementation/phase-2/m5-typescript-plan-v1.md).
+**Task 427 notes** (the type-check gate, F22 acceptance 5; 2026-12-05: met on `p2-427-gate` after the nox seed, 70 of 70 gate cases with 0 pyright and 0 mypy errors on both Pythons): [F22 type-check notes](f22-python-typecheck.md).
+**Task 520-P-init note** (2026-12-05): a camelCase body field is cased and sent under its wire name through `PropertyInfo(alias=...)` (O's query rule composed with the body's `maybe_transform`, UNCONFIRMED; a multipart file field casing renames stays refused, since `extract_files` names the part by its Python key), and a map response of a plain scalar is a `Dict[str, <scalar>]` alias (H's map alias composed with the scalar annotation, UNCONFIRMED). Still refused for want of a pin, owner F22: an integer positional path parameter, a `$shared` params twin, an alias on a formatted value and a path parameter named like a body field; see the [F9](f09-config-bootstrap.md) note of the same date.
+**Task py-adopt note** (2026-12-06, F22 acceptance 3): closed on adopted lumaai-python `6360134a` by **[D109](../06-decisions/decision-log-phase-2.md)** (user, 2026-12-06), on a constructed layout ([F46 note](f46-stainless-migration.md)). Checks 1 and 3 pass. Check 2's 10 rows are accepted by D109 as a measured runtime-version difference, owner a phase 3 re-check; acceptance 3's zero-failure bar is not met without that decision. The rows: the pin (release `1.18.2`, 2025-12-19) has no `content` argument on the client's `post`/`put`/`patch`/`delete` (8 rows) and no `options` on the `Stream` constructors (2 rows), all additive optional keyword arguments; the runtime's cited edition, OneBusAway python-sdk `@b90fe1f` (2026-08), has both. The pinned changelogs date both members after the pin: anthropic-sdk-python 0.76.0 (2026-01-13) "add support for binary request streaming" and 0.84.0 (2026-02-25) "add request options to SSE classes"; isaacus-python (2026-02-04) has `content` only, and every later pin has both. A real adoption of the pinned tree itself still refuses on those 10 rows (`Adoption/PublicSurfaceDrift`). lumaai's `generated`/`next` branches are public ([reference SDKs v2 §4](../03-stainless-reference/reference-sdks-v2.md)); whether the pin lies on them is UNCONFIRMED.
+
+**Status note (2026-12-08, M7 close, [D116](../06-decisions/decision-log-phase-2-close.md)): `built`.** By the user's decision of 2026-12-06 (triage B-3), the writer gaps no pinned Python SDK shows are owned by phase 3, so F22 is `built`. The regenerations surfaced two: an operation's `deprecated: true` writes nothing, and a scalar header parameter is refused (the patch 07 variant, [D119](../06-decisions/decision-log-phase-2-close.md), takes its place). Both are entries under `open_in_later_phase`.

@@ -248,7 +248,12 @@ export class SpecDiagnosticService {
     location: ISpecLocation | null,
     message: string,
   ): IDiagnostic {
-    return this.buildLocated(code, severity, { spec: location, config: null }, message);
+    return this.buildLocated(
+      code,
+      severity,
+      { spec: location, config: null, surface: null },
+      message,
+    );
   }
 
   private buildLocated(

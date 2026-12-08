@@ -1,0 +1,12 @@
+fixture: basic
+description: A go divergence beside a notApplicable exception for v1 only, so it applies under v2.
+client: {}
+routes: []
+calls: [{ target: accounts.retrieve, mode: await }]
+expect: { requests: [], outcomes: [{ result: null }] }
+divergences:
+  - target: go
+    editions: [go.2025-10-08]
+    expect: { requests: [], outcomes: [{ result: null }] }
+targetExceptions:
+  - { target: go, kind: notApplicable, owner: F21, reason: v1 only, buildVariant: v1 }

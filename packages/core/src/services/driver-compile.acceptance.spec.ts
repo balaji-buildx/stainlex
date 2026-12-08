@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { createConfigModule } from '@stainlex/config';
-import { ContractRow, type ILoadedScenario } from '@stainlex/conformance';
+import { ContractRow, type ILoadedScenario, ScenarioOutcomeKind } from '@stainlex/conformance';
 import { createOpenapiModule, NodeRemoteDocumentFetcher } from '@stainlex/openapi';
 import { createSdkModelModule, type ISdkModel } from '@stainlex/sdk-model';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
@@ -17,7 +17,9 @@ import { buildAcmeSdkModel } from './acme-model.spec-support.js';
 import { CheckCommandRunnerService } from './check-command-runner.service.js';
 import { ChildProcessService } from './child-process.service.js';
 import { ConformanceRunnerService } from './conformance-runner.service.js';
+import { writeFixtureSources } from './conformance-runner.spec-support.js';
 import { EnvService } from './env.service.js';
+import { ToolchainService } from './toolchain.service.js';
 
 /**
  * The smallest SDK the driver compiles beside: a tsconfig that, like the generated one, sets no
@@ -68,13 +70,15 @@ describe('the TypeScript conformance driver compile', () => {
     const { modelNamingService } = createSdkModelModule(openapiModule, configModule);
     const { typeScriptConformanceDriver } = createTypescriptModule(modelNamingService);
     const childProcessService = new ChildProcessService(new EnvService(), 1_000);
+    const toolchainService = new ToolchainService(new EnvService());
     const checkCommandRunnerService = new CheckCommandRunnerService(
       createWriterKitModule([], { nextFloat: () => 0.5 }).targetWriterRegistryService,
       childProcessService,
+      toolchainService,
       checkCommandTimeoutMs,
     );
     const builtFixturesDirectory = join(temporaryRoot, '.fixtures');
-    const fixtureRoot = join(builtFixturesDirectory, 'basic');
+    const fixtureRoot = join(builtFixturesDirectory, 'typescript-default', 'basic');
     const scenario: ILoadedScenario = {
       row: ContractRow.harness,
       id: 'smoke',
@@ -87,7 +91,9 @@ describe('the TypeScript conformance driver compile', () => {
         calls: [],
         expect: { requests: [], outcomes: [] },
         divergences: [],
+        targetExceptions: [],
       },
+      fixtureEditions: [],
     };
     const parts: IConformanceRunnerParts = {
       buildWithModel: () => {
@@ -112,18 +118,22 @@ describe('the TypeScript conformance driver compile', () => {
           id: loaded.id,
           fixture: loaded.scenario.fixture,
           row: loaded.row,
-          isPassed: existsSync(join(fixtureRoot, 'build', 'conformance', 'src', 'driver.js')),
+          outcome: existsSync(join(fixtureRoot, 'build', 'conformance', 'src', 'driver.js'))
+            ? ScenarioOutcomeKind.pass
+            : ScenarioOutcomeKind.fail,
           failures: [],
         }),
       runChildProcess: (request) => childProcessService.run(request),
       resolveInstalledPath: (target, specifier) =>
         checkCommandRunnerService.resolveInstalledPath(target, specifier),
+      toolchain: toolchainService,
       drivers: [typeScriptConformanceDriver],
       fixturesDirectory: join(temporaryRoot, 'fixtures'),
       builtFixturesDirectory,
       cpuCount: 1,
       compileTimeoutMs: checkCommandTimeoutMs,
     };
+    writeFixtureSources(parts.fixturesDirectory, [scenario]);
     const runner = new ConformanceRunnerService(parts);
 
     const report = await runner.run({
@@ -131,9 +141,10 @@ describe('the TypeScript conformance driver compile', () => {
       scenarioPatterns: [scenario.id],
       runtime: null,
       isIsolated: false,
+      buildVariant: null,
     });
 
     expect(report.isFailing).toBe(false);
-    expect(report.results.map((result) => result.isPassed)).toEqual([true]);
+    expect(report.results.map((result) => result.outcome)).toEqual([ScenarioOutcomeKind.pass]);
   });
 });

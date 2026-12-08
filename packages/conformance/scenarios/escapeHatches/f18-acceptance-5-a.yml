@@ -1,4 +1,4 @@
-fixture: client-core
+fixture: client-core-static
 description: 'F18 acceptance 5, default half: without omit_stainless_headers, a request carries the six platform headers and the retry count.'
 client: { env: { ACME_API_KEY: k_env } }
 routes:
@@ -20,4 +20,38 @@ expect:
         x-stainless-retry-count: { equals: '0' }
         user-agent: { present: true }
   outcomes: [{ result: { id: c1 } }]
-divergences: []
+divergences:
+  - target: go
+    editions: [go.2025-10-08, go.2026-2-3, go.2026-03-10, go.2026-04-15]
+    # Go's language header is `go` (H internal/requestconfig/requestconfig.go:71@8dd4897, A the same; v1: O :72@f279718).
+    expect:
+      requests:
+        - method: GET
+          path: /cards/c1
+          headers:
+            x-stainless-lang: { equals: go }
+            x-stainless-package-version: { present: true }
+            x-stainless-os: { present: true }
+            x-stainless-arch: { present: true }
+            x-stainless-runtime: { present: true }
+            x-stainless-runtime-version: { present: true }
+            x-stainless-retry-count: { equals: '0' }
+            user-agent: { present: true }
+      outcomes: [{ result: { id: c1 } }]
+  - target: python
+    editions: [python.2025-10-08, python.2025-11-20]
+    # Python's language header is `python` (O _base_client.py:2061@b90fe1f, I and L the same).
+    expect:
+      requests:
+        - method: GET
+          path: /cards/c1
+          headers:
+            x-stainless-lang: { equals: python }
+            x-stainless-package-version: { present: true }
+            x-stainless-os: { present: true }
+            x-stainless-arch: { present: true }
+            x-stainless-runtime: { present: true }
+            x-stainless-runtime-version: { present: true }
+            x-stainless-retry-count: { equals: '0' }
+            user-agent: { present: true }
+      outcomes: [{ result: { id: c1 } }]

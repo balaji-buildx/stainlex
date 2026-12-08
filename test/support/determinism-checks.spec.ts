@@ -82,15 +82,23 @@ describe('requireWrittenOutputPath', () => {
 });
 
 describe('requireExpectedFixtures', () => {
-  const fixed = ['acme/m0', 'acme/m1', 'readme', 'endpoints-30'];
+  const fixed = [
+    'acme/m0',
+    'acme/m1',
+    'readme',
+    'endpoints-30',
+    'determinism/python',
+    'determinism/go',
+    'init/petstore-swagger2',
+  ];
 
-  it('accepts the fixed four plus a conformance fixture', () => {
+  it('accepts the fixed list plus a conformance fixture', () => {
     expect(() => requireExpectedFixtures([...fixed, 'conformance/basic'])).not.toThrow();
   });
 
   it('fails when a fixed fixture is missing', () => {
     expect(() => requireExpectedFixtures(['acme/m0', 'conformance/basic'])).toThrow(
-      'missing: acme/m1, readme, endpoints-30',
+      'missing: acme/m1, readme, endpoints-30, determinism/python, determinism/go, init/petstore-swagger2',
     );
   });
 

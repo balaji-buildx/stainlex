@@ -1,0 +1,90 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`ParamsFileService (M5a task 409) > writes a query params TypedDict: a list of strings, an inline object, a date-time, a nullable > serialisation types/item_list_params.py 1`] = `
+"from __future__ import annotations
+
+from typing import Union, Optional
+from datetime import datetime
+from typing_extensions import Annotated, TypedDict
+
+from .._types import SequenceNotStr
+from .._utils import PropertyInfo
+
+__all__ = ["ItemListParams", "ItemListParamsFilter"]
+
+
+class ItemListParams(TypedDict, total=False):
+    active: bool
+
+    cursor: Optional[str]
+
+    filter: ItemListParamsFilter
+
+    ids: SequenceNotStr[str]
+
+    limit: int
+
+    since: Annotated[Union[str, datetime], PropertyInfo(format="iso8601")]
+
+
+class ItemListParamsFilter(TypedDict, total=False):
+    status: str
+"
+`;
+
+exports[`ParamsFileService (M5a task 409) > writes an aliased field: a header param Python casing renames is sent under its wire name > serialisation types/item_trace_params.py 1`] = `
+"from __future__ import annotations
+
+from typing_extensions import Annotated, TypedDict
+
+from .._utils import PropertyInfo
+
+__all__ = ["ItemTraceParams"]
+
+
+class ItemTraceParams(TypedDict, total=False):
+    x_trace_id: Annotated[str, PropertyInfo(alias="x-trace-id")]
+"
+`;
+
+exports[`ParamsFileService (M5a task 409) > writes the cursor params of a paginated list (pagination fixture) > pagination types/card_list_params.py 1`] = `
+"from __future__ import annotations
+
+from typing_extensions import TypedDict
+
+__all__ = ["CardListParams"]
+
+
+class CardListParams(TypedDict, total=False):
+    ending_before: str
+
+    limit: int
+
+    starting_after: str
+"
+`;
+
+exports[`ParamsFileService (M5a task 409) > writes the four-part streaming split (A types/completion_create_params.py:26-136@40155da) > streaming types/message_create_params.py 1`] = `
+"from __future__ import annotations
+
+from typing import Union
+from typing_extensions import Literal, Required, TypedDict
+
+__all__ = ["MessageCreateParamsBase", "MessageCreateParamsNonStreaming", "MessageCreateParamsStreaming"]
+
+
+class MessageCreateParamsBase(TypedDict, total=False):
+    model: Required[str]
+
+
+class MessageCreateParamsNonStreaming(MessageCreateParamsBase, total=False):
+    stream: Literal[False]
+
+
+class MessageCreateParamsStreaming(MessageCreateParamsBase):
+    stream: Required[Literal[True]]
+
+
+MessageCreateParams = Union[MessageCreateParamsNonStreaming, MessageCreateParamsStreaming]
+"
+`;

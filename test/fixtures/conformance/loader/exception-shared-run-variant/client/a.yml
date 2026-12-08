@@ -1,0 +1,10 @@
+fixture: basic
+description: Two python exceptions for run variant sync.
+client: {}
+routes: []
+calls: [{ target: accounts.retrieve, mode: await }]
+expect: { requests: [], outcomes: [{ result: null }] }
+divergences: []
+targetExceptions:
+  - { target: python, kind: notApplicable, owner: F22, reason: no abort surface, runVariant: sync }
+  - { target: python, kind: notApplicable, owner: F21, reason: browser-only, runVariant: sync }

@@ -224,6 +224,21 @@ describe('SpecLoaderService', () => {
     expect(diagnostics[1]?.location.spec).toMatchObject({ line: 5, column: 7 });
   });
 
+  it('reports a server with no url or a variable with no default as OAS/NotValid', async () => {
+    const { spec, diagnostics } = await load(
+      writeText(
+        'bad-servers.yaml',
+        'openapi: 3.0.3\ninfo:\n  title: T\nservers:\n  - description: no url\n  - url: https://{a}.example.com\n    variables:\n      a:\n        enum: [x]\n',
+      ),
+    );
+
+    expect(spec).toBeNull();
+    expect(diagnostics.map((diagnostic) => diagnostic.location.spec?.jsonPointer)).toEqual([
+      '/servers/0',
+      '/servers/1/variables/a',
+    ]);
+  });
+
   it('checks every typed schema key: a discriminator, title, bound, length or flag of the wrong type is OAS/NotValid', async () => {
     const { spec, diagnostics } = await load(
       writeText(

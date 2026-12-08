@@ -15,3 +15,6 @@ export interface IOpenApiPathItem {
   patch?: IOpenApiOperation;
   trace?: IOpenApiOperation;
 }
+
+/** The keys of a path item that hold an operation, one per HTTP method. */
+export type OperationMethod = Exclude<keyof IOpenApiPathItem, 'parameters'>;

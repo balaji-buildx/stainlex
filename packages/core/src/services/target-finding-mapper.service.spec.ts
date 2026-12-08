@@ -1,0 +1,127 @@
+import { DiagnosticSeverity } from '@stainlex/diagnostics';
+import { TypeScriptWriter } from '@stainlex/target-typescript';
+import { UnwritableShapeKind } from '@stainlex/writer-kit';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { createStainlexCore } from '../core.module.js';
+import { createAcmeBuildRequest } from './acme-model.spec-support.js';
+
+/**
+ * `TargetFindingMapperService.toTargetWarningDiagnostic` through the real composition root: a writer
+ * finding keeps the severity it carries, and one that carries none is a Warning; and
+ * `TargetBuildService.reportUnwritableShapes` raises a Note or Error finding beside a refused shape,
+ * where it drops a Warning (task 417).
+ */
+describe('TargetFindingMapperService', () => {
+  const core = createStainlexCore({
+    clock: { now: () => new Date(0) },
+    random: { nextFloat: () => 0.5 },
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('raises a writer finding at the severity it carries, else at Warning', async () => {
+    vi.spyOn(TypeScriptWriter.prototype, 'inspect').mockReturnValue({
+      shapes: [],
+      warnings: [
+        { code: 'Test/ValueOmitted', specPointer: null, description: 'a plain finding' },
+        {
+          code: 'Python/NameNotAllowed',
+          severity: DiagnosticSeverity.note,
+          specPointer: null,
+          description: 'model None: the name is a Python keyword',
+        },
+      ],
+    });
+
+    const { diagnostics } = await core.lint(createAcmeBuildRequest());
+
+    expect(
+      diagnostics
+        .filter(({ target }) => target === 'typescript')
+        .map(({ code, severity, message }) => ({ code, severity, message })),
+    ).toEqual([
+      {
+        code: 'Test/ValueOmitted',
+        severity: 'warning',
+        message: 'The typescript target: a plain finding.',
+      },
+      {
+        code: 'Python/NameNotAllowed',
+        severity: 'note',
+        message: 'The typescript target: model None: the name is a Python keyword.',
+      },
+    ]);
+  });
+
+  it('locates a writer finding with no spec node at its config key, else at targets.<target> (task 466)', async () => {
+    vi.spyOn(TypeScriptWriter.prototype, 'inspect').mockReturnValue({
+      shapes: [],
+      warnings: [
+        {
+          code: 'Test/ValueOmitted',
+          specPointer: null,
+          configKeyPath: 'readme.example_requests',
+          description: 'at the key',
+        },
+        {
+          code: 'Test/ValueOmitted',
+          specPointer: null,
+          configKeyPath: 'readme.no_such_key',
+          description: 'at a key the config lacks',
+        },
+        { code: 'Test/ValueOmitted', specPointer: null, description: 'with no key' },
+      ],
+    });
+
+    const { diagnostics } = await core.lint(createAcmeBuildRequest());
+    const lines = diagnostics
+      .filter(({ target }) => target === 'typescript')
+      .map(({ location }) => location.config?.line);
+
+    expect(lines).toEqual([14, 17, 17]);
+  });
+
+  it('beside a refused shape, raises a writer finding that carries a Note or Error severity and drops a plain Warning', async () => {
+    vi.spyOn(TypeScriptWriter.prototype, 'inspect').mockReturnValue({
+      shapes: [
+        {
+          kind: UnwritableShapeKind.notYetWritten,
+          specPointer: null,
+          configKeyPath: null,
+          owner: 'F22 (M5)',
+          description: 'model None: a name that is a Python keyword',
+        },
+      ],
+      warnings: [
+        { code: 'Test/ValueOmitted', specPointer: null, description: 'a plain Warning' },
+        {
+          code: 'Python/NameNotAllowed',
+          severity: DiagnosticSeverity.note,
+          specPointer: null,
+          description: 'model None: the name is a Python keyword',
+        },
+        {
+          code: 'Python/RequestParamShadowsDefault',
+          severity: DiagnosticSeverity.error,
+          specPointer: null,
+          description: 'method cards.list: parameter timeout shadows the request option timeout',
+        },
+      ],
+    });
+
+    const { diagnostics } = await core.lint(createAcmeBuildRequest());
+
+    const findings = diagnostics
+      .filter(({ target }) => target === 'typescript')
+      .map(({ code, severity }) => ({ code, severity }))
+      .sort((left, right) => left.code.localeCompare(right.code));
+    expect(findings).toEqual([
+      { code: 'Python/NameNotAllowed', severity: 'note' },
+      { code: 'Python/RequestParamShadowsDefault', severity: 'error' },
+      { code: 'Unsupported/NotYetWritten', severity: 'error' },
+    ]);
+  });
+});

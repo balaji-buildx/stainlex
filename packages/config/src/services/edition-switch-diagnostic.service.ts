@@ -66,7 +66,7 @@ export class EditionSwitchDiagnosticService {
       code: 'Config/NotYetHonoured',
       severity,
       message: `${behaviour}, which edition ${context.activeEdition} switches on, is not honoured yet (${features}, phase 1).`,
-      location: { spec: null, config: context.location },
+      location: { spec: null, config: context.location, surface: null },
       target: this.toTarget(context.definition),
       fix: optOut === null ? null : `Set ${optOut} to opt out until it is honoured.`,
     };
@@ -84,7 +84,7 @@ export class EditionSwitchDiagnosticService {
       code: caveat.code,
       severity: DiagnosticSeverity.warning,
       message: `${switchDefinition.behaviour}, which edition ${context.activeEdition} switches on, ${caveat.consequence} (${switchDefinition.features}).`,
-      location: { spec: null, config: context.location },
+      location: { spec: null, config: context.location, surface: null },
       target: this.toTarget(context.definition),
       fix: `Review the generated diff before releasing${optOutClause}.`,
     };

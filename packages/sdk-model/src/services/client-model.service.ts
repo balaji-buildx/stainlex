@@ -172,6 +172,7 @@ export class ClientModelService {
       isStainlessHeadersOmitted: clientSettings?.omit_stainless_headers === true,
       browser: this.buildBrowser(context),
       packageManager: this.resolvePackageManager(context, editionSwitches.isPnpmDefault),
+      isTreeShakable: this.isTreeShakingEnabled(context),
       methods,
     };
   }
@@ -294,6 +295,17 @@ export class ClientModelService {
   }
 
   /**
+   * Reads `targets.typescript.options.enable_treeshaking`, which a config that writes `targets.node`
+   * reaches through the rename config validation makes (task 103).
+   *
+   * @param context - the validated config.
+   * @returns `true` only when the option is `true` (F21, M5c task 507).
+   */
+  private isTreeShakingEnabled(context: ISdkModelBuildContext): boolean {
+    return context.config.targets?.typescript?.options?.enable_treeshaking === true;
+  }
+
+  /**
    * Names the TypeScript target as the file spells it: `node` when it writes the deprecated name
    * (task 103's synonym), else `typescript`. Config validation refuses both together, so at most one
    * is in the file.
@@ -375,7 +387,11 @@ export class ClientModelService {
         code: 'Security/SchemeNotFound',
         severity: DiagnosticSeverity.error,
         message: `${keyPath} names the security scheme ${name}, ${reason}.`,
-        location: { spec: null, config: context.configDocument.positions.positionOf(keyPath) },
+        location: {
+          spec: null,
+          config: context.configDocument.positions.positionOf(keyPath),
+          surface: null,
+        },
         target: null,
         fix,
       });

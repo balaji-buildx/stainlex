@@ -1,13 +1,16 @@
 import { type ChildProcessByStdio, spawn, spawnSync } from 'node:child_process';
-import type { Readable } from 'node:stream';
+import type { Readable, Writable } from 'node:stream';
 import { setTimeout as delay } from 'node:timers/promises';
 
 import type { ILaunchedProcess, ILaunchRequest, IProcessLauncher } from '@stainlex/mock-server';
+import type {
+  IChildProcessOutcome,
+  IChildProcessRequest,
+  IProcessRunner,
+} from '@stainlex/writer-kit';
 
 import { childProcessStoppingRefusal } from '../constants/child-process-stopping-refusal.constant.js';
 import type { IActiveChildProcess } from '../interfaces/i-active-child-process.js';
-import type { IChildProcessOutcome } from '../interfaces/i-child-process-outcome.js';
-import type { IChildProcessRequest } from '../interfaces/i-child-process-request.js';
 import type { EnvService } from './env.service.js';
 
 /** Windows has no process groups to signal, so its process tree is killed with `taskkill /T`. */
@@ -37,7 +40,7 @@ const leadingLowSurrogatePattern = /^[\uDC00-\uDFFF]/;
  *   the process (the CLI) must call {@link stopAll} when it is interrupted, and {@link killAllNow}
  *   when it is interrupted again and about to exit, so no child outlives stainlex.
  */
-export class ChildProcessService implements IProcessLauncher {
+export class ChildProcessService implements IProcessLauncher, IProcessRunner {
   private readonly activeChildren = new Set<IActiveChildProcess>();
 
   private isStopping = false;
@@ -75,11 +78,10 @@ export class ChildProcessService implements IProcessLauncher {
     if (this.isStopping) {
       return { ...outcome, spawnError: childProcessStoppingRefusal };
     }
-    const { envService } = this;
-    const environment = request.isEnvironmentIsolated
-      ? envService.resolveIsolatedEnvironment(request.environment)
-      : envService.resolveChildEnvironment(request.environment);
-    const child = this.spawnChild(request, environment);
+    const child = this.trySpawnChild(request, this.resolveRunEnvironment(request), request.stdin);
+    if (typeof child === 'string') {
+      return { ...outcome, spawnError: child };
+    }
     this.captureOutputTails(child, outcome, request.outputLimitChars);
     const ended = new Promise<IChildProcessOutcome>((resolve) => {
       child.once('error', (error: Error) => resolve({ ...outcome, spawnError: error.message }));
@@ -105,27 +107,24 @@ export class ChildProcessService implements IProcessLauncher {
    * @param request - the executable, its arguments, directory and environment.
    * @returns the running process, at once. Its output is drained from the first byte, whether or
    *   not anyone listens, so a full pipe can never block it. It never throws: a process that cannot
-   *   start sends the error's message to its output and exits; one refused because {@link stopAll}
-   *   was called is returned already exited, and hands the reason to each listener.
+   *   start sends the error's message to its output and exits; one whose spawn Node throws on
+   *   ({@link trySpawnChild}), or refused because {@link stopAll} was called, is returned already
+   *   exited, and hands the reason to each listener.
    * @remarks
    * Its `stop()` is the same tree kill as a timeout: `SIGTERM`, then `SIGKILL` to its process group
    * after the grace period (POSIX), or `taskkill /T /F` (Windows).
    */
   launch(request: ILaunchRequest): ILaunchedProcess {
     if (this.isStopping) {
-      return {
-        onOutput: (listener): void => {
-          listener(childProcessStoppingRefusal);
-        },
-        exited: Promise.resolve(),
-        hasExited: () => true,
-        stop: () => Promise.resolve(),
-      };
+      return this.toExitedLaunch(childProcessStoppingRefusal);
     }
-    const child = this.spawnChild(
+    const child = this.trySpawnChild(
       request,
       this.envService.resolveChildEnvironment(request.environment),
     );
+    if (typeof child === 'string') {
+      return this.toExitedLaunch(child);
+    }
     const listeners: Array<(chunk: string) => void> = [];
     const forward = (chunk: string): void => {
       listeners.forEach((listener) => {
@@ -158,6 +157,58 @@ export class ChildProcessService implements IProcessLauncher {
   }
 
   /**
+   * Builds a run's environment: isolated or inherited, as its request says.
+   *
+   * @param request - the run.
+   * @returns the child's whole environment.
+   */
+  private resolveRunEnvironment(request: IChildProcessRequest): NodeJS.ProcessEnv {
+    const { envService } = this;
+    return request.isEnvironmentIsolated
+      ? envService.resolveIsolatedEnvironment(request.environment)
+      : envService.resolveChildEnvironment(request.environment);
+  }
+
+  /**
+   * A launch that never started: already exited, handing its reason to each listener.
+   *
+   * @param reason - why it did not start.
+   * @returns the exited process.
+   */
+  private toExitedLaunch(reason: string): ILaunchedProcess {
+    return {
+      onOutput: (listener): void => {
+        listener(reason);
+      },
+      exited: Promise.resolve(),
+      hasExited: () => true,
+      stop: () => Promise.resolve(),
+    };
+  }
+
+  /**
+   * {@link spawnChild}, with a spawn that Node refuses by throwing turned into the error's message.
+   *
+   * @returns the child, or why it could not start.
+   * @remarks
+   * Node emits only `EACCES`, `EAGAIN`, `EMFILE`, `ENFILE` and `ENOENT` as an `error` event, and
+   * throws every other spawn failure from `spawn` itself. Windows reports a `CreateProcess` it
+   * refuses, which a loaded machine does, as `EPERM`, so without this `run` rejected and `launch`
+   * threw, against their contracts (M4 task 327).
+   */
+  private trySpawnChild(
+    request: ILaunchRequest,
+    environment: NodeJS.ProcessEnv,
+    stdin?: string,
+  ): ChildProcessByStdio<Writable | null, Readable, Readable> | string {
+    try {
+      return this.spawnChild(request, environment, stdin);
+    } catch (error) {
+      return error instanceof Error ? error.message : 'the process could not be started';
+    }
+  }
+
+  /**
    * Spawns the executable directly, never through a shell, with piped output, the environment
    * {@link EnvService} built for it, and (POSIX) as the leader of its own process group, so its
    * tree can be killed.
@@ -165,18 +216,29 @@ export class ChildProcessService implements IProcessLauncher {
    * @param request - the executable, its arguments and its directory.
    * @param environment - the child's whole environment: inherited for a launch, inherited or
    *   isolated for a run, as its request says.
+   * @param stdin - the text written to the child's standard input, which is then closed. Absent: the
+   *   child's standard input is ignored (the null device), as it always was.
    */
   private spawnChild(
     request: ILaunchRequest,
     environment: NodeJS.ProcessEnv,
-  ): ChildProcessByStdio<null, Readable, Readable> {
-    return spawn(request.command, [...request.args], {
-      cwd: request.cwd,
-      env: environment,
-      stdio: ['ignore', 'pipe', 'pipe'],
-      windowsHide: true,
-      detached: !isWindows,
-    });
+    stdin?: string,
+  ): ChildProcessByStdio<Writable | null, Readable, Readable> {
+    const options = { cwd: request.cwd, env: environment, windowsHide: true, detached: !isWindows };
+    const child =
+      stdin === undefined
+        ? spawn(request.command, [...request.args], {
+            ...options,
+            stdio: ['ignore', 'pipe', 'pipe'],
+          })
+        : spawn(request.command, [...request.args], {
+            ...options,
+            stdio: ['pipe', 'pipe', 'pipe'],
+          });
+    // A child that exits before reading all of its input is not a failure of this write.
+    child.stdin?.on('error', () => undefined);
+    child.stdin?.end(stdin);
+    return child;
   }
 
   /**
@@ -185,7 +247,7 @@ export class ChildProcessService implements IProcessLauncher {
    * a character split across chunks arrives whole.
    */
   private captureOutputTails(
-    child: ChildProcessByStdio<null, Readable, Readable>,
+    child: ChildProcessByStdio<Writable | null, Readable, Readable>,
     outcome: IChildProcessOutcome,
     limitChars: number,
   ): void {
@@ -284,12 +346,21 @@ export class ChildProcessService implements IProcessLauncher {
 
   /**
    * Runs `taskkill /T /F` on a process tree and waits for it to finish.
+   *
+   * @remarks
+   * A `taskkill` that cannot start, whether its spawn emits the error or throws it (`EPERM`, see
+   * {@link trySpawnChild}), resolves rather than rejects, so a stop never rejects; the caller then
+   * kills the child itself.
    */
   private runTaskkill(pid: number): Promise<void> {
     return new Promise((resolve) => {
-      spawn('taskkill', ['/pid', String(pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true })
-        .once('error', () => resolve())
-        .once('close', () => resolve());
+      try {
+        spawn('taskkill', ['/pid', String(pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true })
+          .once('error', () => resolve())
+          .once('close', () => resolve());
+      } catch {
+        resolve();
+      }
     });
   }
 

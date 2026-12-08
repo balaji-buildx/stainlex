@@ -21,4 +21,11 @@ export interface IConformanceRequest {
    * the shared built fixtures directory and stay there (D78).
    */
   isIsolated: boolean;
+  /**
+   * The `--build-variant` (M5 task 463): the name of the one driver build variant to build and run,
+   * such as Go's `v2`, or `null` to run every build variant in the driver's order. Result ids keep
+   * their `@<buildVariant>/<runVariant>` suffix either way, so a selected run's ids match a full
+   * run's.
+   */
+  buildVariant: string | null;
 }

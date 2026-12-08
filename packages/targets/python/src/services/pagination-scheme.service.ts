@@ -1,0 +1,271 @@
+import {
+  type ICasingModel,
+  type IPaginationPropertyModel,
+  type IPaginationSchemeModel,
+  PaginationKind,
+  ParameterLocation,
+} from '@stainlex/sdk-model';
+import { UnwritableSdkModelException } from '@stainlex/writer-kit';
+
+import { pythonTarget } from '../constants/python-target.constant.js';
+import type { IPageCursorPurposes } from '../interfaces/i-page-cursor-purposes.js';
+import type { IPageKindPurposes } from '../interfaces/i-page-kind-purposes.js';
+import type { IPythonField } from '../interfaces/i-python-field.js';
+import type { IPythonPageCursor } from '../interfaces/i-python-page-cursor.js';
+import type { IPythonPageScheme } from '../interfaces/i-python-page-scheme.js';
+import type { PythonNamingService } from './python-naming.service.js';
+
+/**
+ * The purposes of each kind that has an observed page. A response field with any other purpose, or
+ * none, has no observed field, so the scheme is refused. `max_per_page` is documentation only (F13)
+ * and is accepted on the request alone.
+ */
+const writtenKinds: ReadonlyMap<PaginationKind, IPageKindPurposes> = new Map([
+  [
+    PaginationKind.cursor,
+    {
+      response: ['items', 'has_next_page', 'next_cursor_field', 'previous_cursor_field'],
+      request: ['next_cursor_param', 'previous_cursor_param', 'max_per_page'],
+      next: { param: 'next_cursor_param', field: 'next_cursor_field' },
+      previous: { param: 'previous_cursor_param', field: 'previous_cursor_field' },
+    },
+  ],
+  [
+    PaginationKind.cursorId,
+    {
+      response: ['items', 'has_next_page', 'cursor_item_id'],
+      request: ['next_cursor_id_param', 'previous_cursor_id_param', 'max_per_page'],
+      next: { param: 'next_cursor_id_param', field: 'cursor_item_id' },
+      previous: { param: 'previous_cursor_id_param', field: 'cursor_item_id' },
+    },
+  ],
+  [
+    PaginationKind.pageNumber,
+    {
+      response: ['items', 'current_page_number_field', 'total_page_count_field'],
+      request: ['page_number_param', 'max_per_page'],
+      next: { param: 'page_number_param', field: 'current_page_number_field' },
+      previous: null,
+    },
+  ],
+  [
+    PaginationKind.fakePage,
+    { response: ['items', 'has_next_page'], request: ['max_per_page'], next: null, previous: null },
+  ],
+]);
+
+/**
+ * Checks a pagination scheme against the observed Python pages and reads it into what the page
+ * classes are written from.
+ *
+ * @remarks
+ * Three kinds have an observed page, so they are the only ones written; every other shape is refused
+ * (`Unsupported/NotYetWritten`) rather than written to the F13 contract, which would invent an output
+ * shape (P1):
+ * - `cursor`: a response field holds the next cursor, sent as a request parameter, with a second pair
+ *   for the previous one (`A pagination.py:13-47,108-113@40155da`, the id and token pages);
+ * - `cursor_id`: the last or first item's own field is the cursor
+ *   (`L pagination.py:18-55@a345491`); a scheme with no previous parameter is that page's forward
+ *   half only, which no SDK shows alone (UNCONFIRMED);
+ * - `fake_page`: a page with no next page (`L pagination.py:98-120@a345491`);
+ * - `page_number`: the page after the current page field, up to the total page count field
+ *   (`H pagination.py:13-37@9be4f05`, honcho-python-core, whose paired config declares the scheme
+ *   `page`, `page_number`, at `openapi.stainless.yml:136-165@d0fe5dad`); a scheme without either
+ *   field has no observed page, since H reads the page from the response, never the request.
+ *
+ * A request field with no purpose (A's `limit`) is a plain parameter of each paginated method: no
+ * page reads or sends it (`A pagination.py:13-47@40155da`, whose pages send only `after_id` and
+ * `before_id`, beside the `limit` argument of `A resources/models.py:89-94@40155da`; M7 parity round 1).
+ *
+ * Refused for lack of an observed page: `offset` and `cursor_url` schemes (A, L, P and H show none);
+ * a `page_number` scheme without its current page or total page count field;
+ * `continue_on_empty_items`; a `description` (no page has one); a previous cursor sent in the body; a
+ * field read from a header or nested; a response that is itself the item array; a response field of
+ * no purpose; and a field with a purpose no observed page has.
+ */
+export class PaginationSchemeService {
+  /**
+   * @param pythonNamingService - names the page class and its fields.
+   */
+  constructor(private readonly pythonNamingService: PythonNamingService) {}
+
+  /**
+   * Reads one scheme.
+   *
+   * @param scheme - the SDK model's scheme.
+   * @param casing - the SDK model's casing, which names the page class.
+   * @returns the scheme as a page is written from it.
+   * @throws UnwritableSdkModelException for a scheme no observed page covers.
+   */
+  resolveScheme(scheme: IPaginationSchemeModel, casing: ICasingModel): IPythonPageScheme {
+    const purposes = this.requireWrittenPurposes(scheme);
+    const items = this.findProperty(scheme.responseProperties, 'items');
+    if (items === undefined) {
+      throw this.toRefusal(scheme, 'no items field');
+    }
+    const next = this.toCursor(scheme, purposes.next, true);
+    const previous = this.toCursor(scheme, purposes.previous, false);
+    if (previous !== null && scheme.paramLocation === ParameterLocation.body) {
+      throw this.toRefusal(scheme, 'a previous cursor sent in the body');
+    }
+    const hasNextPage = this.findProperty(scheme.responseProperties, 'has_next_page');
+    const itemCursor = this.findProperty(scheme.responseProperties, 'cursor_item_id');
+    const pageFields = scheme.responseProperties.filter(({ isItemField }) => !isItemField);
+    return {
+      className: this.pythonNamingService.toTypeName(scheme.name, casing),
+      kind: scheme.kind,
+      itemsName: this.pythonNamingService.toMemberName(items.wireName),
+      itemsPosition: pageFields.indexOf(items),
+      fields: pageFields
+        .filter(({ paginationPurpose }) => paginationPurpose !== 'items')
+        .map((property) => this.toField(property)),
+      hasNextPage: hasNextPage === undefined ? null : this.toField(hasNextPage),
+      totalPageCountField: this.findTotalPageCountField(scheme),
+      next,
+      previous,
+      itemCursorField: itemCursor === undefined ? null : this.toField(itemCursor),
+      paramLocation: scheme.paramLocation,
+    };
+  }
+
+  /**
+   * Refuses the schemes and fields no observed page covers.
+   *
+   * @returns the kind's purposes.
+   */
+  private requireWrittenPurposes(scheme: IPaginationSchemeModel): IPageKindPurposes {
+    const purposes = writtenKinds.get(scheme.kind);
+    if (purposes === undefined) {
+      throw this.toRefusal(scheme, `the ${scheme.kind} kind, which no observed page covers`);
+    }
+    if (scheme.continuesOnEmptyItems) {
+      throw this.toRefusal(scheme, 'continue_on_empty_items, which no observed page overrides');
+    }
+    if (scheme.description !== null) {
+      throw this.toRefusal(scheme, 'a description, which no observed page carries');
+    }
+    this.assertProperties(scheme, scheme.responseProperties, purposes.response, 'response');
+    // A request field of no purpose is a plain parameter of the method, never read by the page.
+    const purposedRequest = scheme.requestProperties.filter(
+      ({ paginationPurpose }) => paginationPurpose !== null,
+    );
+    this.assertProperties(scheme, purposedRequest, purposes.request, 'request');
+    return purposes;
+  }
+
+  /** Refuses a property read from a header, nested, the whole body, or of another purpose. */
+  private assertProperties(
+    scheme: IPaginationSchemeModel,
+    properties: readonly IPaginationPropertyModel[],
+    allowedPurposes: readonly string[],
+    side: string,
+  ): void {
+    for (const property of properties) {
+      const subject = `${side} field ${property.wireName}`;
+      const problem = this.findPropertyProblem(property, allowedPurposes);
+      if (problem !== null) {
+        throw this.toRefusal(scheme, `${subject} ${problem}`);
+      }
+    }
+  }
+
+  /** Why no observed page has a property, or `null` when one does. */
+  private findPropertyProblem(
+    property: IPaginationPropertyModel,
+    allowedPurposes: readonly string[],
+  ): string | null {
+    if (property.fromHeader !== null) {
+      return 'is read from a header';
+    }
+    if (property.isTopLevelArray) {
+      return 'is the whole body';
+    }
+    if (!property.isItemField && property.path.length > 1) {
+      return 'is nested in another field';
+    }
+    return allowedPurposes.includes(property.paginationPurpose ?? '')
+      ? null
+      : `has the purpose ${property.paginationPurpose ?? 'none'}`;
+  }
+
+  /**
+   * Reads a cursor from its request parameter and the field it is read from.
+   *
+   * @param purposes - the parameter's purpose and the field's; `null` for a kind with no cursor.
+   * @param isRequired - whether the scheme must have it: the next cursor, not the previous one.
+   * @returns the cursor, or `null` when the kind or the scheme has none.
+   */
+  private toCursor(
+    scheme: IPaginationSchemeModel,
+    purposes: IPageCursorPurposes | null,
+    isRequired: boolean,
+  ): IPythonPageCursor | null {
+    if (purposes === null) {
+      return null;
+    }
+    const param = this.findProperty(scheme.requestProperties, purposes.param);
+    const field = this.findProperty(scheme.responseProperties, purposes.field);
+    if (param === undefined || field === undefined) {
+      if (isRequired || param !== undefined) {
+        throw this.toRefusal(scheme, `a cursor without its ${purposes.param} or ${purposes.field}`);
+      }
+      return null;
+    }
+    return {
+      paramName: param.wireName,
+      memberName: this.pythonNamingService.toMemberName(field.wireName),
+    };
+  }
+
+  /**
+   * The total page count field a `page_number` page stops at.
+   *
+   * @returns the field, or `null` for another kind.
+   * @throws UnwritableSdkModelException for a `page_number` scheme without one, which no page shows.
+   */
+  private findTotalPageCountField(scheme: IPaginationSchemeModel): IPythonField | null {
+    if (scheme.kind !== PaginationKind.pageNumber) {
+      return null;
+    }
+    const field = this.findProperty(scheme.responseProperties, 'total_page_count_field');
+    if (field === undefined) {
+      throw this.toRefusal(
+        scheme,
+        'no total_page_count_field, which the observed page_number page stops at',
+      );
+    }
+    return this.toField(field);
+  }
+
+  /** The property with a purpose, or `undefined`. */
+  private findProperty(
+    properties: readonly IPaginationPropertyModel[],
+    purpose: string,
+  ): IPaginationPropertyModel | undefined {
+    return properties.find((property) => property.paginationPurpose === purpose);
+  }
+
+  /**
+   * One response property as a field of the page, written as a model field is, with no docstring:
+   * a page's fields have none (`A pagination.py:13-17@40155da`).
+   */
+  private toField(property: IPaginationPropertyModel): IPythonField {
+    return {
+      name: property.wireName,
+      wireName: property.wireName,
+      type: property.type,
+      isRequired: property.isRequired,
+      location: null,
+      description: null,
+    };
+  }
+
+  /** The refusal of a scheme, for the reason given. */
+  private toRefusal(scheme: IPaginationSchemeModel, reason: string): UnwritableSdkModelException {
+    return new UnwritableSdkModelException(
+      pythonTarget,
+      `pagination scheme ${scheme.name}`,
+      reason,
+    );
+  }
+}

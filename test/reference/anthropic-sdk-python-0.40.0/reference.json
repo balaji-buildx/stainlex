@@ -1,0 +1,42 @@
+{
+  "tests": {
+    "repository": "anthropics/anthropic-sdk-python",
+    "commit": "e7c5fd1cf9226d73122870d07906664696da3ab8",
+    "cacheDirectory": "anthropic-sdk-python-0.40.0-source",
+    "include": ["^scripts/", "^[.]stats[.]yml$", "^api[.]md$"],
+    "files": [
+      {
+        "path": ".stats.yml",
+        "sha256": "7f4d4b73f8dac4321e90df5b87fa52d98c28a295c1b059b1bdb28dd27151aff6"
+      },
+      {
+        "path": "api.md",
+        "sha256": "d44f9d84900ecd2c25998f952bcb2f1dbca40f5d8f5be11f85f608f6cd0dadf2"
+      },
+      {
+        "path": "scripts/bootstrap",
+        "sha256": "99e8d4eea68eea64252d64367a8bbf59559ae03442fe3407f7c47cc91c635368"
+      },
+      {
+        "path": "scripts/format",
+        "sha256": "c25cecdb749aa337fc412cd654762c04cd016c7653a621274b9380911f466043"
+      },
+      {
+        "path": "scripts/lint",
+        "sha256": "3e128288352abf416488e975563ce74dd1141c83abb9a9d183377473c9ce6243"
+      },
+      {
+        "path": "scripts/mock",
+        "sha256": "ccb1c61d6caf92cdd85f4356ef0fffb2e4f6df2ecfbf9e8145bb9d146b1f0bff"
+      },
+      {
+        "path": "scripts/test",
+        "sha256": "855e1bdba837697bc507924c0aec9da4e1aac7b105c4fec4129b1662c30fa53a"
+      },
+      {
+        "path": "scripts/utils/ruffen-docs.py",
+        "sha256": "659573494722bd44bce2e0f482961147a15ae55ba578328b26e98a916169a989"
+      }
+    ]
+  }
+}

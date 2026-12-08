@@ -1,0 +1,36 @@
+import { GoApiMdService } from './services/go-api-md.service.js';
+import { GoReadmeService } from './services/go-readme.service.js';
+import { GoServiceRenderer } from './services/go-service-renderer.service.js';
+import { GoLanguageProfile } from './services/go.language-profile.js';
+import type { IGoSharedServices } from './interfaces/i-go-shared-services.js';
+import type { ModulePathService } from './services/module-path.service.js';
+import type { SurfaceSelectionService } from './services/surface-selection.service.js';
+
+/**
+ * Builds the Go language profile with the services that write the README's sections and `api.md`
+ * (task 467), which name and type as the writer does.
+ *
+ * @param shared - the services `createGoModule` built once.
+ * @param modulePathService - resolves the module the README installs and `api.md` links to.
+ * @param surfaceSelectionService - selects the surface the README and `api.md` are written for.
+ * @returns the profile. The service renderer it declares arguments with is its own instance of the
+ *   writer's, which is stateless.
+ */
+export function createGoLanguageProfile(
+  shared: IGoSharedServices,
+  modulePathService: ModulePathService,
+  surfaceSelectionService: SurfaceSelectionService,
+): GoLanguageProfile {
+  const { goNamingService } = shared;
+  return new GoLanguageProfile(
+    goNamingService,
+    surfaceSelectionService,
+    new GoReadmeService(modulePathService, surfaceSelectionService),
+    new GoApiMdService({
+      ...shared,
+      goServiceRenderer: new GoServiceRenderer(shared),
+      modulePathService,
+      surfaceSelectionService,
+    }),
+  );
+}

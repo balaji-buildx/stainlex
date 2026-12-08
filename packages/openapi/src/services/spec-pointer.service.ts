@@ -153,6 +153,7 @@ export class SpecPointerService {
     return {
       spec: this.locateNearest(index, jsonPointer),
       config: index.configOriginOf(jsonPointer),
+      surface: null,
     };
   }
 

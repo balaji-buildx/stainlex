@@ -1,14 +1,14 @@
 import { hasPaginatedMethod } from '@stainlex/sdk-model';
+import { type ILanguageProfile, ReadmeSectionKind } from '@stainlex/writer-kit';
 
+import { defaultItemName, defaultResultName } from '../constants/readme-example-names.constant.js';
 import type { IReadmeSectionContext } from '../interfaces/i-readme-section-context.js';
+import {
+  type IReadmeSectionSource,
+  type ReadmeSectionBuilders,
+} from '../interfaces/i-readme-section-builders.js';
 import type { ReadmeExampleCallService } from './readme-example-call.service.js';
 import type { ReadmeSnippetService } from './readme-snippet.service.js';
-
-/** The variable a README example assigns its result to when the slot's `assign_to` names none. */
-const defaultResultName = 'response';
-
-/** The variable the pagination example calls each item when the slot's `assign_to` names none. */
-const defaultItemName = 'item';
 
 /** A property name that reads as `.name`; any other reads as `['name']`. */
 const identifierPattern = /^[A-Za-z_$][\w$]*$/;
@@ -29,15 +29,33 @@ const titleSuffix = 'API Library';
  * `pagination`) and `errors.example_properties`. A section never names a request type: those
  * names belong to the types the model's type positions give, not to the README.
  */
-export class ReadmeSectionService {
+export class ReadmeSectionService implements IReadmeSectionSource {
   /**
    * @param readmeSnippetService - builds the code, client construction and calls the sections hold.
    * @param readmeExampleCallService - renders a config value as a TypeScript literal.
+   * @param languageProfile - the target profile, which writes the heads of the loops.
    */
   constructor(
     private readonly readmeSnippetService: ReadmeSnippetService,
     private readonly readmeExampleCallService: ReadmeExampleCallService,
+    private readonly languageProfile: ILanguageProfile,
   ) {}
+
+  /** {@inheritDoc IReadmeSectionSource.listBuilders} */
+  listBuilders(): ReadmeSectionBuilders {
+    return {
+      [ReadmeSectionKind.introduction]: (context) => this.buildIntroduction(context),
+      [ReadmeSectionKind.installation]: (context) => this.buildInstallation(context),
+      [ReadmeSectionKind.usage]: (context) => this.buildUsage(context),
+      [ReadmeSectionKind.errors]: (context) => this.buildErrors(context),
+      [ReadmeSectionKind.retries]: (context) => this.buildRetries(context),
+      [ReadmeSectionKind.timeouts]: (context) => this.buildTimeouts(context),
+      [ReadmeSectionKind.pagination]: (context) => this.buildPagination(context),
+      [ReadmeSectionKind.versioning]: () => this.buildVersioning(),
+      [ReadmeSectionKind.requirements]: () => this.buildRequirements(),
+      [ReadmeSectionKind.attribution]: (context) => this.buildAttribution(context),
+    };
+  }
 
   /**
    * Writes the title, the screencast, the one-line description and the documentation link.
@@ -190,7 +208,9 @@ export class ReadmeSectionService {
       `Certain errors are automatically retried ${maxRetries} times by default, with a short exponential backoff. Connection errors (for example, due to a network connectivity problem), 408 Request Timeout, 409 Conflict, 429 Rate Limit, and >=500 Internal errors are all retried by default.`,
       'You can use the `maxRetries` option to configure or disable this:',
       this.readmeSnippetService.buildOptionExample(context, 'retries', {
-        clientLines: [`maxRetries: 0, // default is ${maxRetries}`],
+        clientOptions: [
+          { name: 'maxRetries', valueSource: '0', comment: `default is ${maxRetries}` },
+        ],
         requestComment: 'Or, configure per-request:',
         requestOptions: '{ maxRetries: 5 }',
       }),
@@ -209,7 +229,13 @@ export class ReadmeSectionService {
       '### Timeouts',
       `Requests time out after ${defaultSeconds} seconds by default. You can configure this with a \`timeout\` option, in milliseconds, which applies to each attempt of a request:`,
       this.readmeSnippetService.buildOptionExample(context, 'timeouts', {
-        clientLines: [`timeout: 20 * 1000, // 20 seconds (default is ${defaultSeconds} seconds)`],
+        clientOptions: [
+          {
+            name: 'timeout',
+            valueSource: '20 * 1000',
+            comment: `20 seconds (default is ${defaultSeconds} seconds)`,
+          },
+        ],
         requestComment: 'Override per-request:',
         requestOptions: '{ timeout: 5 * 1000 }',
       }),
@@ -240,14 +266,14 @@ export class ReadmeSectionService {
       lines.push(
         'You can use the `for await … of` syntax to iterate through items across all pages:',
         this.readmeSnippetService.fence([
-          `for await (const ${item} of ${call}) {`,
+          this.languageProfile.renderAsyncIteration(item, call),
           `  console.log(${item});`,
           '}',
         ]),
         'Alternatively, you can request a single page at a time:',
         this.readmeSnippetService.fence([
           `let page = await ${call};`,
-          `for (const ${item} of page.getPaginatedItems()) {`,
+          this.languageProfile.renderIteration(item, 'page.getPaginatedItems()'),
           `  console.log(${item});`,
           '}',
           '',

@@ -1,0 +1,526 @@
+openapi: 3.0.3
+info:
+  title: Python generated-test fixture
+  version: 1.0.0
+paths:
+  /cards:
+    post:
+      operationId: createCard
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - name
+                - tags
+                - metadata
+              properties:
+                name:
+                  type: string
+                  minLength: 12
+                tags:
+                  type: array
+                  minItems: 2
+                  items:
+                    type: string
+                metadata:
+                  $ref: '#/components/schemas/CardMetadata'
+                limit:
+                  type: number
+                  exclusiveMinimum: true
+                  minimum: 0
+                kind:
+                  anyOf:
+                    - type: string
+                      enum: [physical, virtual]
+                    - type: integer
+                issued_at:
+                  type: string
+                  format: date-time
+      responses:
+        '200':
+          description: The created card.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Card'
+  /cards/search:
+    get:
+      operationId: searchCards
+      parameters:
+        - name: status
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [active, closed]
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 5
+            maximum: 50
+      responses:
+        '200':
+          description: The first matching card.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Card'
+  /cards/{card_id}:
+    delete:
+      operationId: removeCard
+      parameters:
+        - name: card_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The removed card.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Card'
+  /cards/{card_id}/archive:
+    post:
+      operationId: archiveCard
+      parameters:
+        - name: card_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '204':
+          description: Archived, with no content.
+  /accounts/{account_id}/cards/{card_id}:
+    get:
+      operationId: getAccountCard
+      parameters:
+        - name: account_id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: card_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The card.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Card'
+  /rules/patterned:
+    post:
+      operationId: sendPatterned
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code]
+              properties:
+                code:
+                  type: string
+                  pattern: '^[A-Z]{3}-[0-9]{2}$'
+      responses:
+        '200':
+          description: The card.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Card'
+  /rules/encoded:
+    post:
+      operationId: sendEncoded
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [payload]
+              properties:
+                payload:
+                  type: string
+                  format: byte
+                  example: abc
+      responses:
+        '200':
+          description: The card.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Card'
+  /rules/exclusive:
+    post:
+      operationId: sendExclusive
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [choice]
+              properties:
+                choice:
+                  oneOf:
+                    - type: string
+                    - type: integer
+      responses:
+        '200':
+          description: The card.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Card'
+  /rules/contacts:
+    post:
+      operationId: sendContact
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [contact]
+              properties:
+                contact:
+                  $ref: '#/components/schemas/Contact'
+      responses:
+        '200':
+          description: The card.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Card'
+  /rules/schedule:
+    post:
+      operationId: sendSchedule
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [at]
+              properties:
+                at:
+                  type: string
+                  format: date-time
+                  example: soon
+      responses:
+        '200':
+          description: The card.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Card'
+  /rules/weigh:
+    post:
+      operationId: sendWeigh
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name:
+                  type: string
+                weight:
+                  oneOf:
+                    - type: number
+                    - type: integer
+                label:
+                  type: string
+      responses:
+        '200':
+          description: The card.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Card'
+  /rules/tune:
+    post:
+      operationId: sendTune
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              minProperties: 1
+              properties:
+                color:
+                  type: string
+                size:
+                  type: integer
+      responses:
+        '200':
+          description: The card.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Card'
+  /rules/prefer:
+    post:
+      operationId: sendPrefer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [prefs]
+              properties:
+                prefs:
+                  type: object
+                  minProperties: 1
+                  properties:
+                    theme:
+                      type: string
+      responses:
+        '200':
+          description: The card.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Card'
+  /rules/filter:
+    get:
+      operationId: sendFilter
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: filters
+          in: query
+          schema:
+            type: array
+            items:
+              type: object
+              required: [field]
+              properties:
+                field:
+                  type: string
+      responses:
+        '200':
+          description: The card.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Card'
+  /rules/adopt:
+    post:
+      operationId: sendAdopt
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [pet]
+              properties:
+                pet:
+                  $ref: '#/components/schemas/Pet'
+      responses:
+        '200':
+          description: The card.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Card'
+  /rules/fail:
+    post:
+      operationId: sendFail
+      responses:
+        '400':
+          description: Always refused.
+  /rules/public:
+    get:
+      operationId: sendPublic
+      security:
+        - {}
+      responses:
+        '200':
+          description: The card.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Card'
+  /rules/cap:
+    post:
+      operationId: sendCap
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              maxProperties: 1
+              properties:
+                first:
+                  type: string
+                second:
+                  type: string
+      responses:
+        '200':
+          description: The card.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Card'
+  /rules/trim:
+    post:
+      operationId: sendTrim
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [opts]
+              properties:
+                opts:
+                  type: object
+                  maxProperties: 1
+                  properties:
+                    first:
+                      type: string
+                    second:
+                      type: string
+      responses:
+        '200':
+          description: The card.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Card'
+  /rules/exclude:
+    post:
+      operationId: sendExclude
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                first:
+                  type: string
+                second:
+                  type: string
+              not:
+                required: [first, second]
+      responses:
+        '200':
+          description: The card.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Card'
+  /rules/pick:
+    post:
+      operationId: sendPick
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                first:
+                  type: string
+                second:
+                  type: string
+              anyOf:
+                - required: [first]
+                - required: [second]
+      responses:
+        '200':
+          description: The card.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Card'
+  /rules/hidden:
+    post:
+      operationId: sendHidden
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, secret]
+              properties:
+                name:
+                  type: string
+      responses:
+        '200':
+          description: The card.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Card'
+components:
+  schemas:
+    Card:
+      type: object
+      required:
+        - id
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+    CardMetadata:
+      type: object
+      required:
+        - region
+      properties:
+        region:
+          type: string
+          enum: [eu, us]
+        note:
+          type: string
+    Contact:
+      type: object
+      required: [email]
+      properties:
+        email:
+          type: string
+          format: email
+        name:
+          type: string
+      example:
+        email: pat@example.com
+        name: Pat
+    Pet:
+      type: object
+      required: [id, name]
+      properties:
+        id:
+          type: string
+          readOnly: true
+        name:
+          type: string
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+security:
+  - BearerAuth: []

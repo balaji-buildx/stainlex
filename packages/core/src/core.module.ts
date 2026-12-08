@@ -1,51 +1,52 @@
-import { type FSWatcher, readFileSync, type Stats, statSync, watch } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
 
-import { createArtefactsModule } from '@stainlex/artefacts';
-import { createConfigModule, type IConfigModule, stainlessConfigSchema } from '@stainlex/config';
+import {
+  ConfigFixPatchService,
+  createConfigModule,
+  type IConfigModule,
+  KeyPathService,
+  stainlessConfigSchema,
+} from '@stainlex/config';
 import { createConformanceModule, defaultConformanceDirectories } from '@stainlex/conformance';
 import { createDiagnosticsModule, type IDiagnosticsModule } from '@stainlex/diagnostics';
-import { createMockServerModule } from '@stainlex/mock-server';
 import { createOpenapiModule, NodeRemoteDocumentFetcher } from '@stainlex/openapi';
 import { createSdkModelModule } from '@stainlex/sdk-model';
-import { createSourcePositionsModule } from '@stainlex/source-positions';
-import { createTypescriptModule, type TypeScriptNamingService } from '@stainlex/target-typescript';
-import {
-  createWriterKitModule,
-  type ITargetWriter,
-  type IWriterKitModule,
-} from '@stainlex/writer-kit';
+import { createSourcePositionsModule, YamlEditService } from '@stainlex/source-positions';
+import { createWriterKitModule } from '@stainlex/writer-kit';
 
+import { createInitMethod } from './init.wiring.js';
+import { createBuildPipeline, createConformanceBuildServices } from './build-pipeline.wiring.js';
+import { createTargetModules } from './target-build.wiring.js';
+import { createNodeFileWatcher } from './file-watcher.wiring.js';
+import { createDiffAndPreviewMethods } from './preview.wiring.js';
+import { createMigrateMethod } from './migrate.wiring.js';
+import { createReleaseStatusMethod } from './release.wiring.js';
 import { checkCommandTimeoutMs } from './constants/check-command-timeout.constant.js';
 import { childProcessKillGraceMs } from './constants/child-process-kill-grace.constant.js';
 import { watchDebounceMs } from './constants/watch-debounce.constant.js';
+import type { IBuildOutcome } from './interfaces/i-build-outcome.js';
 import type { IBuildRequest } from './interfaces/i-build-request.js';
-import type { IBuildParts } from './interfaces/i-build-parts.js';
-import type { IBuildSourceParts } from './interfaces/i-build-source-parts.js';
+import type { IConformanceReport } from './interfaces/i-conformance-report.js';
 import type { IConformanceRunnerParts } from './interfaces/i-conformance-runner-parts.js';
 import type { IConformanceWiring } from './interfaces/i-conformance-wiring.js';
 import type { ICoreOptions } from './interfaces/i-core-options.js';
 import type { ILintWithInputs } from './interfaces/i-lint-with-inputs.js';
 import type { IPackageManifest } from './interfaces/i-package-manifest.js';
+import type { IPipelineParts } from './interfaces/i-pipeline-parts.js';
+import type { IWriterCheckWiring } from './interfaces/i-writer-check-wiring.js';
 import type { IStainlexCore } from './interfaces/i-stainlex-core.js';
-import type { ITargetBuildParts } from './interfaces/i-target-build-parts.js';
-import type { ITargetCheckWiring } from './interfaces/i-target-check-wiring.js';
-import { BuildInputService } from './services/build-input.service.js';
-import { BuildOutcomeService } from './services/build-outcome.service.js';
-import { BuildSourceService } from './services/build-source.service.js';
-import { BuildService } from './services/build.service.js';
-import { CheckCommandRunnerService } from './services/check-command-runner.service.js';
+import type { BuildService } from './services/build.service.js';
 import { ChildProcessDriverRunner } from './services/child-process.driver-runner.js';
 import { ChildProcessService } from './services/child-process.service.js';
 import { ConformanceRunnerService } from './services/conformance-runner.service.js';
 import { EnvService } from './services/env.service.js';
+import { LintFixService } from './services/lint-fix.service.js';
 import { LintWatchService } from './services/lint-watch.service.js';
-import { NodeFileWatcher } from './services/node.file-watcher.js';
-import { ReadmeBlockCheckService } from './services/readme-block-check.service.js';
-import { TargetBuildService } from './services/target-build.service.js';
-import { TargetCheckService } from './services/target-check.service.js';
+import { ToolchainService } from './services/toolchain.service.js';
 import { WorkspaceRelativePathService } from './services/workspace-relative-path.service.js';
 import { WorkspaceService } from './services/workspace.service.js';
+import { MissingTargetWriterException } from './exceptions/missing-target-writer.exception.js';
 
 /**
  * The composition root: joins every package's module and binds each port to its adapter
@@ -55,12 +56,14 @@ import { WorkspaceService } from './services/workspace.service.js';
  * @returns the pipeline every front end calls.
  * @remarks
  * - Every child process (the check commands, Prism, and each conformance driver and its compile)
- *   goes through one `ChildProcessService`, which `IProcessLauncher` is bound to (G47-I6), and
+ *   goes through one `ChildProcessService`, which `IProcessLauncher` and `IProcessRunner` are bound to (G47-I6), and
  *   `IDriverRunner` through `ChildProcessDriverRunner` (no third spawn path). `stop` tree-kills the test command and the mock
  *   server together; the check's `finally` stop then finds the mock server already exited. `kill`
  *   reaches every tree at once, a Prism still starting too.
- * - `ITargetWriter` is bound to the registered writers, TypeScript only in M0; `IMockServer` to
- *   Prism; `IRemoteDocumentFetcher` to `NodeRemoteDocumentFetcher` with Node's default roots, which
+ * - `ITargetWriter` is bound to the registered writers: TypeScript (shipped), and the Python
+ *   and Go walking skeletons (M4 tasks 325 and 326, preview) with their conformance drivers.
+ *   `build`, `lint` and `watch` run a pipeline over the shipped writers only; `conformance` runs
+ *   one over its target's writer (ON-22); `IMockServer` to Prism; `IRemoteDocumentFetcher` to `NodeRemoteDocumentFetcher` with Node's default roots, which
  *   the spec loader calls only under `--allow-remote-refs` (D35); `IFileWatcher` to
  *   `NodeFileWatcher`, which only `lint --watch` starts; `IClock` and `IRandom` to
  *   `options`. Nothing in M0 reads the clock yet; it is bound here so the first stage that needs
@@ -73,41 +76,39 @@ export function createStainlexCore(options: ICoreOptions): IStainlexCore {
   const diagnosticsModule = createDiagnosticsModule();
   const configModule = createConfigModule(yamlSourceService);
   const openapiModule = createOpenapiModule(yamlSourceService, new NodeRemoteDocumentFetcher(null));
-  const { sdkModelBuilderService, modelNamingService } = createSdkModelModule(
-    openapiModule,
-    configModule,
-  );
-  const typescriptModule = createTypescriptModule(modelNamingService);
-  const writers = [typescriptModule.typeScriptWriter];
+  const sdkModelModule = createSdkModelModule(openapiModule, configModule);
+  const { sdkModelBuilderService, modelNamingService } = sdkModelModule;
+  const { writers, shippedWriters, drivers } = createTargetModules(modelNamingService);
   const writerKitModule = createWriterKitModule(writers, options.random);
   const version = readGeneratorVersion();
   const childProcessService = new ChildProcessService(new EnvService(), childProcessKillGraceMs);
-  const checkCommandRunnerService = new CheckCommandRunnerService(
-    writerKitModule.targetWriterRegistryService,
-    childProcessService,
-    checkCommandTimeoutMs,
-  );
-  const targetBuildService = createTargetBuildService(
-    {
-      writers,
-      typeScriptWriter: typescriptModule.typeScriptWriter,
-      generatorVersion: version,
-      specPointerService: openapiModule.specPointerService,
-    },
-    typescriptModule.typeScriptNamingService,
+  const pipelineParts: IPipelineParts = {
+    configModule,
+    openapiModule,
+    diagnosticsModule,
+    sdkModelBuilderService,
     writerKitModule,
-    { checkCommandRunnerService, childProcessService },
+    childProcessService,
+    workspaceRelativePathService: new WorkspaceRelativePathService(),
+    generatorVersion: version,
+    clock: options.clock,
+  };
+  const { buildService, checkCommandRunnerService } = createBuildPipeline(
+    pipelineParts,
+    shippedWriters,
   );
-  const workspaceRelativePathService = new WorkspaceRelativePathService();
-  const buildService = createBuildService(
-    { configModule, openapiModule, generatorVersion: version },
-    { diagnosticsModule, sdkModelBuilderService, targetBuildService },
-    workspaceRelativePathService,
-    writers,
-  );
+  const { workspaceRelativePathService } = pipelineParts;
+  const tools: IWriterCheckWiring = { writers, checkCommandRunnerService };
   return {
     version,
     configSchema: stainlessConfigSchema,
+    ...createInitMethod(options, shippedWriters, {
+      configModule,
+      openapiModule,
+      diagnosticsModule,
+      buildService,
+      workspaceRelativePathService,
+    }),
     ...createBuildMethods(buildService),
     ...createWorkspaceAndWatchMethods(
       buildService,
@@ -116,59 +117,19 @@ export function createStainlexCore(options: ICoreOptions): IStainlexCore {
       workspaceRelativePathService,
     ),
     ...createConformanceMethod({
-      buildService,
+      buildServicesByTarget: createConformanceBuildServices(pipelineParts, writers),
       checkCommandRunnerService,
       childProcessService,
       yamlSourceService,
-      drivers: [typescriptModule.typeScriptConformanceDriver],
+      toolchain: new ToolchainService(new EnvService()),
+      drivers,
       directories: options.conformanceDirectories ?? defaultConformanceDirectories,
     }),
+    ...createDiffAndPreviewMethods(pipelineParts, buildService, checkCommandRunnerService, writers),
+    ...createMigrateMethod(pipelineParts, buildService, [sdkModelModule, yamlSourceService, tools]),
+    ...createReleaseStatusMethod(pipelineParts, buildService, yamlSourceService, options.clock),
     ...createProcessControls(childProcessService),
   };
-}
-
-/**
- * Wires the target builds: the writers, the artefacts, the output writer and the target checks.
- *
- * @param targetParts - the writers, the version and the spec pointer service.
- * @param typeScriptNamingService - the writer's naming service, which the README cases names with.
- * @param writerKitModule - the output file writer.
- * @param checkWiring - the check runner and the child-process service: every check command, the
- *   README block check's compiler and the mock server run through the one child-process service,
- *   so `stop` can kill them.
- * @returns the target build service.
- */
-function createTargetBuildService(
-  targetParts: Pick<
-    ITargetBuildParts,
-    'writers' | 'typeScriptWriter' | 'generatorVersion' | 'specPointerService'
-  >,
-  typeScriptNamingService: TypeScriptNamingService,
-  writerKitModule: IWriterKitModule,
-  checkWiring: ITargetCheckWiring,
-): TargetBuildService {
-  const artefactsModule = createArtefactsModule(
-    typeScriptNamingService,
-    targetParts.specPointerService,
-  );
-  const { checkCommandRunnerService, childProcessService } = checkWiring;
-  return new TargetBuildService({
-    ...targetParts,
-    artefactsModule,
-    outputFileWriterService: writerKitModule.outputFileWriterService,
-    targetCheckService: new TargetCheckService({
-      typeScriptWriter: targetParts.typeScriptWriter,
-      typeScriptPackageFilesService: artefactsModule.typeScriptPackageFilesService,
-      checkCommandRunnerService,
-      readmeBlockCheckService: new ReadmeBlockCheckService(
-        artefactsModule.readmeBlockUnitService,
-        childProcessService,
-        checkCommandRunnerService,
-        checkCommandTimeoutMs,
-      ),
-      mockServer: createMockServerModule(childProcessService).mockServer,
-    }),
-  });
 }
 
 /**
@@ -186,27 +147,49 @@ function createTargetBuildService(
 function createConformanceMethod(
   wiring: IConformanceWiring,
 ): Pick<IStainlexCore, 'runConformance'> {
-  const { buildService, checkCommandRunnerService, childProcessService, directories } = wiring;
+  const { buildServicesByTarget, checkCommandRunnerService, childProcessService, directories } =
+    wiring;
   const { scenarioLoaderService, scenarioRunService } = createConformanceModule(
     wiring.yamlSourceService,
     new ChildProcessDriverRunner(childProcessService),
   );
-  const runnerParts: IConformanceRunnerParts = {
-    buildWithModel: (request) => buildService.buildWithModel(request),
+  const variantsByTarget = new Map(
+    wiring.drivers.map((driver) => [
+      driver.target,
+      {
+        buildVariants: driver.buildVariants.map(({ name }) => name),
+        runVariants: driver.runVariants,
+      },
+    ]),
+  );
+  const runnerParts: Omit<IConformanceRunnerParts, 'buildWithModel'> = {
     loadScenarios: () =>
-      scenarioLoaderService.loadAll(directories.scenariosDirectory, directories.fixturesDirectory),
+      scenarioLoaderService.loadAll(
+        directories.scenariosDirectory,
+        directories.fixturesDirectory,
+        variantsByTarget,
+      ),
     runScenario: (loaded, context) => scenarioRunService.run(loaded, context),
     runChildProcess: (request) => childProcessService.run(request),
     resolveInstalledPath: (target, specifier) =>
       checkCommandRunnerService.resolveInstalledPath(target, specifier),
+    toolchain: wiring.toolchain,
     drivers: wiring.drivers,
     fixturesDirectory: directories.fixturesDirectory,
     builtFixturesDirectory: directories.builtFixturesDirectory,
     cpuCount: availableParallelism(),
     compileTimeoutMs: checkCommandTimeoutMs,
   };
-  const conformanceRunnerService = new ConformanceRunnerService(runnerParts);
-  return { runConformance: (request) => conformanceRunnerService.run(request) };
+  return {
+    runConformance: (request): Promise<IConformanceReport> => {
+      // A target with no writer has no pipeline; the runner refuses it for its missing driver first.
+      const buildService = buildServicesByTarget.get(request.target);
+      const buildWithModel: IConformanceRunnerParts['buildWithModel'] = (buildRequest) =>
+        buildService?.buildWithModel(buildRequest) ??
+        Promise.reject(new MissingTargetWriterException(request.target));
+      return new ConformanceRunnerService({ ...runnerParts, buildWithModel }).run(request);
+    },
+  };
 }
 
 /**
@@ -244,89 +227,62 @@ function createProcessControls(
 }
 
 /**
- * Wires the pipeline runner and the source stages it runs first.
- *
- * @param sourceParts - the config and openapi modules and the version.
- * @param buildParts - the collector factory, the SDK-model builder and the target builds.
- * @param workspaceRelativePathService - builds each run's path scope; shared with the workspace
- *   commands.
- * @param writers - the registered writers: their targets are the shipped ones, and each reserves
- *   type names in its own idiom.
- * @returns the build service.
- */
-function createBuildService(
-  sourceParts: Omit<
-    IBuildSourceParts,
-    | 'workspaceRelativePathService'
-    | 'buildInputService'
-    | 'shippedTargets'
-    | 'reservedTypeNamesByTarget'
-  >,
-  buildParts: Pick<
-    IBuildParts,
-    'diagnosticsModule' | 'sdkModelBuilderService' | 'targetBuildService'
-  >,
-  workspaceRelativePathService: WorkspaceRelativePathService,
-  writers: readonly ITargetWriter[],
-): BuildService {
-  const buildInputService = new BuildInputService();
-  return new BuildService({
-    ...buildParts,
-    buildSourceService: new BuildSourceService({
-      ...sourceParts,
-      shippedTargets: writers.map((writer) => writer.target),
-      reservedTypeNamesByTarget: new Map(
-        writers.map((writer) => [writer.target, writer.reservedTypeNames]),
-      ),
-      workspaceRelativePathService,
-      buildInputService,
-    }),
-    workspaceRelativePathService,
-    buildOutcomeService: new BuildOutcomeService(
-      buildParts.diagnosticsModule,
-      workspaceRelativePathService,
-    ),
-    buildInputService,
-  });
-}
-
-/**
- * Binds `workspace init`, `workspace status` and `lint --watch`, with `IFileWatcher` bound to
+ * Binds `workspace init`, `workspace status`, `lint --fix` and `lint --watch`, with `IFileWatcher` bound to
  * `NodeFileWatcher` over Node's `fs.watch` and `fs.statSync`.
  *
  * @param buildService - runs each `lint` the watch starts.
  * @param configModule - discovery and the workspace file writer.
  * @param diagnosticsModule - the collector factory discovery needs.
  * @param workspaceRelativePathService - makes the workspace's and the failures' paths relative.
- * @returns the three pipeline methods.
+ * @returns the five pipeline methods.
  */
 function createWorkspaceAndWatchMethods(
   buildService: BuildService,
   configModule: IConfigModule,
   diagnosticsModule: IDiagnosticsModule,
   workspaceRelativePathService: WorkspaceRelativePathService,
-): Pick<IStainlexCore, 'initWorkspace' | 'describeWorkspace' | 'watchLint'> {
+): Pick<
+  IStainlexCore,
+  'initWorkspace' | 'describeWorkspace' | 'fixLint' | 'watchLint' | 'watchFixLint'
+> {
   const workspaceService = new WorkspaceService(
     configModule,
     diagnosticsModule,
     workspaceRelativePathService,
   );
-  const lintWatchService = new LintWatchService({
-    lint: (request: IBuildRequest): Promise<ILintWithInputs> =>
-      buildService.lintCollectingInputs(request),
-    listCandidatePaths: (request: IBuildRequest): string[] =>
-      configModule.workspaceDiscoveryService.listCandidatePaths(request),
-    fileWatcher: new NodeFileWatcher({
-      watch: (directory, listener): FSWatcher => watch(directory, listener),
-      stat: (path): Stats | undefined => statSync(path, { throwIfNoEntry: false }),
-    }),
-    debounceMs: watchDebounceMs,
-  });
+  const lintCollectingInputs = (request: IBuildRequest): Promise<ILintWithInputs> =>
+    buildService.lintCollectingInputs(request);
+  const configFixPatchService = new ConfigFixPatchService(
+    new KeyPathService(),
+    new YamlEditService(),
+  );
+  const createLintFixService = (): LintFixService =>
+    new LintFixService({ lint: lintCollectingInputs, configFixPatchService });
+  const createLintWatchService = (
+    lint: (request: IBuildRequest) => Promise<ILintWithInputs>,
+  ): LintWatchService<IBuildOutcome> =>
+    new LintWatchService({
+      lint,
+      listCandidatePaths: (request: IBuildRequest): string[] =>
+        configModule.workspaceDiscoveryService.listCandidatePaths(request),
+      fileWatcher: createNodeFileWatcher(),
+      debounceMs: watchDebounceMs,
+    });
   return {
     initWorkspace: (request) => workspaceService.initWorkspace(request),
     describeWorkspace: (request) => workspaceService.describeWorkspace(request),
+    fixLint: async (request) => (await createLintFixService().lintAndFix(request)).outcome,
     watchLint: (request, onOutcome, onFault, signal) =>
-      lintWatchService.watch(request, onOutcome, onFault, signal),
+      createLintWatchService(lintCollectingInputs).watch(request, onOutcome, onFault, signal),
+    watchFixLint: (request, onOutcome, onFault, signal): Promise<void> => {
+      const lintFixService = createLintFixService();
+      return createLintWatchService((lintRequest) => lintFixService.lintAndFix(lintRequest)).watch(
+        request,
+        onOutcome,
+        onFault,
+        signal,
+      );
+    },
   };
 }
 

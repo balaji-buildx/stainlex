@@ -1,0 +1,8 @@
+{
+  "openapi_spec": "../openapi.yml",
+  "stainless_config": "../stainless.yml",
+  "targets": {
+    "typescript": { "output_path": "../../../.fixtures/client-core-static/sdk" },
+    "go": { "output_path": "../../../.fixtures/client-core-static/sdk-go" }
+  }
+}

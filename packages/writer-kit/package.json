@@ -18,5 +18,10 @@
   "dependencies": {
     "@stainlex/diagnostics": "workspace:*",
     "@stainlex/sdk-model": "workspace:*"
+  },
+  "devDependencies": {
+    "@stainlex/config": "workspace:*",
+    "@stainlex/openapi": "workspace:*",
+    "@stainlex/source-positions": "workspace:*"
   }
 }

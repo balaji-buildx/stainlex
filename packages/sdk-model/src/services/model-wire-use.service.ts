@@ -1,9 +1,11 @@
+import { listOperationModelNames } from '../constants/operation-reach.constant.js';
 import { ModelWireUse } from '../enums/model-wire-use.enum.js';
 import { TypeReferenceKind } from '../enums/type-reference-kind.enum.js';
 import type { IModelDefinition } from '../interfaces/i-model-definition.js';
 import type { IObjectTypeReference } from '../interfaces/i-object-type-reference.js';
 import type { IResourceModel } from '../interfaces/i-resource-model.js';
 import type { IResourceTree } from '../interfaces/i-resource-tree.js';
+import type { ISchemaContext } from '../interfaces/i-schema-context.js';
 import type { TypeReference } from '../interfaces/i-type-reference.js';
 
 /**
@@ -52,28 +54,119 @@ export class ModelWireUseService {
    * - Every method counts, whatever targets it is excluded from, because the SDK model is
    *   target-neutral. UNCONFIRMED: whether Stainless leaves out a method a target skips.
    * - Pagination sets only each method's page, so the tree before paging gives the same uses.
+   * - `isMethodReached` is either use, plus a model a request names before its `param_model` swap,
+   *   so a model whose twin is sent stays reached, and a method's body model, flattened or not (H
+   *   writes `StandbyInstanceRequestParam` for one, H:instance.go:1281@8dd4897), and the event of a
+   *   `text/event-stream` response no `streaming` block configures (H streams `BuildEvent`,
+   *   H:build.go:83, 165@8dd4897), neither of which changes `wireUse`. An alias is reached when
+   *   its target is (UNCONFIRMED: no pin shows an unreached alias, D113). A model already
+   *   recorded as reached stays reached (`recordSpecReach`, or a target's second pass).
+   * - `isForcedReached` is the same closure from each `force_generation` model, so a forced model's
+   *   references are written with it (D113, fix round 2).
    *
    * @param tree - every built method: the client's and each resource's, at any depth.
    * @param models - every model definition, the `$shared` ones included.
-   * @returns the definitions, in the same order, each with its `wireUse`.
+   * @param wholeBodyModelNames - the models a target sends whole where the SDK model flattens the
+   *   body into params fields (`IMethodModel.bodyModelName`), each then request-used too; none for
+   *   the SDK model itself. The Go writer names them (task 639).
+   * @returns the definitions, in the same order, each with its `wireUse`, `isMethodReached` and
+   *   `isForcedReached`.
    */
-  recordWireUse(tree: IResourceTree, models: readonly IModelDefinition[]): IModelDefinition[] {
+  recordWireUse(
+    tree: IResourceTree,
+    models: readonly IModelDefinition[],
+    wholeBodyModelNames: readonly string[] = [],
+  ): IModelDefinition[] {
     const definitions = new Map(models.map((model) => [model.name, model]));
     const resources = this.flattenResources(tree.resources);
+    const requestModelNames = this.listRequestTypes(tree, resources).flatMap((type) =>
+      this.listNamedModels(type),
+    );
     const requestNames = this.collectReachedModelNames(
-      this.listRequestTypes(tree, resources)
-        .flatMap((type) => this.listNamedModels(type))
-        .map((name) => definitions.get(name)?.paramsModelName ?? name),
+      [
+        ...requestModelNames.map((name) => definitions.get(name)?.paramsModelName ?? name),
+        ...wholeBodyModelNames,
+      ],
       definitions,
     );
     const responseNames = this.collectReachedModelNames(
       this.listResponseTypes(tree, resources).flatMap((type) => this.listNamedModels(type)),
       definitions,
     );
+    const reachedNames = this.collectReachedModelNames(
+      [
+        ...requestNames,
+        ...responseNames,
+        ...requestModelNames,
+        ...this.listOtherReachingNames(tree, resources, models),
+      ],
+      definitions,
+    );
+    const forcedNames = this.collectReachedModelNames(
+      models.filter(({ isForced }) => isForced).map(({ name, aliasOf }) => aliasOf ?? name),
+      definitions,
+    );
     return models.map((model) => ({
       ...model,
       wireUse: this.decideWireUse(requestNames.has(model.name), responseNames.has(model.name)),
+      isMethodReached: reachedNames.has(model.aliasOf ?? model.name),
+      isForcedReached: model.isForced || forcedNames.has(model.aliasOf ?? model.name),
     }));
+  }
+
+  /**
+   * Records which models the bound operations name in the spec (`listOperationModelNames`): each
+   * method's path-item parameters, error responses, a response envelope `unwrap_response_fields`
+   * removes, and a schema a model's `deduplicate` lists as its copy included,
+   * which the SDK model's types do not carry: a model reached only that way is method-reached, so Go
+   * keeps writing it as before D113 (fix round 2 ruling: D113 removes only what the pin shows).
+   *
+   * @param tree - every built method.
+   * @param models - the declared model definitions.
+   * @param context - the schema context: the spec the operations are bound in, and the model-name
+   *   lookups by reference and by copied schema's pointer.
+   * @returns the definitions, in the same order, each `isMethodReached` when an operation names it;
+   *   `recordWireUse` keeps that and adds what the types reach.
+   */
+  recordSpecReach(
+    tree: IResourceTree,
+    models: readonly IModelDefinition[],
+    context: ISchemaContext,
+  ): IModelDefinition[] {
+    const methods = [
+      ...tree.clientMethods,
+      ...this.flattenResources(tree.resources).flatMap(({ methods: own }) => own),
+    ];
+    const reach = listOperationModelNames(
+      context,
+      methods.map(({ specPointer }) => specPointer),
+    );
+    return models.map((model) => ({
+      ...model,
+      isMethodReached:
+        model.isMethodReached ||
+        reach.names.has(model.name) ||
+        (model.specPointer !== null && reach.references.has(`#${model.specPointer}`)),
+    }));
+  }
+
+  /**
+   * Lists the names that reach a model without changing its wire use: each method's body model, the
+   * event of each unconfigured event stream, and each model already recorded as reached
+   * (`recordSpecReach`, or an earlier `recordWireUse`).
+   */
+  private listOtherReachingNames(
+    tree: IResourceTree,
+    resources: readonly IResourceModel[],
+    models: readonly IModelDefinition[],
+  ): string[] {
+    return [
+      ...this.listBodyModelNames(tree, resources),
+      ...this.listUnconfiguredStreamTypes(tree, resources).flatMap((type) =>
+        this.listNamedModels(type),
+      ),
+      ...models.filter(({ isMethodReached }) => isMethodReached).map(({ name }) => name),
+    ];
   }
 
   /** Lists a resource and its sub-resources at any depth, parent first. */
@@ -99,6 +192,24 @@ export class ModelWireUseService {
         webSocketMethod === null ? [] : [webSocketMethod.clientEvent, webSocketMethod.query],
       ),
     ].filter((type) => type !== null);
+  }
+
+  /** Lists the declared models each method's body is, flattened into params fields or not. */
+  private listBodyModelNames(tree: IResourceTree, resources: readonly IResourceModel[]): string[] {
+    return [...tree.clientMethods, ...resources.flatMap(({ methods }) => methods)].flatMap(
+      ({ bodyModelName }) => (bodyModelName === null ? [] : [bodyModelName]),
+    );
+  }
+
+  /** Lists the event types of the `text/event-stream` responses no `streaming` block configures. */
+  private listUnconfiguredStreamTypes(
+    tree: IResourceTree,
+    resources: readonly IResourceModel[],
+  ): TypeReference[] {
+    return [...tree.clientMethods, ...resources.flatMap(({ methods }) => methods)].flatMap(
+      ({ unconfiguredEventStream }) =>
+        unconfiguredEventStream === null ? [] : [unconfiguredEventStream.eventType],
+    );
   }
 
   /** Lists the types the API returns: responses, stream, server and webhook events. */

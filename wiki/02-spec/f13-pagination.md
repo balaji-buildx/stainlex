@@ -6,6 +6,10 @@ area: runtime
 phase: 1
 depends_on: [F6, F7, F10]
 stainless_keys: [pagination, "pagination[].name", "pagination[].type", "pagination[].description", "pagination[].request", "pagination[].response", "pagination[].param_location", "pagination[].continue_on_empty_items", "resources.*.methods.*.paginated", x-stainless-pagination-property, x-stainless-pagination-property.purpose, x-stainless-pagination-property.from_header, x-stainless-pagination-property.is_top_level_array, x-stainless-pagination-property.required]
+open_in_later_phase:
+  - criterion: `continue_on_empty_items` with no stop field: the refusal is correct and stays
+    owner: phase 3
+    reason: re-check on new evidence (the M4 task 308 note, 2026-11-10)
 ---
 
 # F13 — Pagination
@@ -232,3 +236,55 @@ in the M2a status above. No behaviour changed.
 **Applies:** [P6, P7](../01-principles/principles.md) · **Catalogue:** [all features](index.md)
 
 **2026-11-10 (M3 task 240, D86): status `built`.** Acceptance 1 to 5 pass in TypeScript, the only phase 1 target, as the scenarios `f13-acceptance-1` to `-5` (`pagination` row); Python and Go re-check acceptance 5 in F22 and F23 (phase 2), as for [F17](f17-webhooks.md). Phase 2 and not holding the page: the spec-schema pagination overlay (D86, above), a method a scheme would page but whose response is unwrapped (T43-a), and `continue_on_empty_items` on a scheme with no stop field (OD-76).
+
+**2026-11-10 (M4 task 308, D103): carry-over evidence verdicts.** Sources: recon R4 and R5 (pinned SHAs, retrieved 2026-11-10) and the [M4 design](../07-implementation/phase-2/m4-design-v1.md) §3.4 and §5. A file counts only under the provenance rule (design §3.4, D103 item 2: Stainless banner on a release before the generator switch; a bannerless runtime file only when identical across two independent same-vintage SDKs). "Phase 3" below means owner "phase 3, re-check on new evidence" (D103 item 4); the diagnostic or refusal stays. No status change.
+
+- `continue_on_empty_items` with no stop field: PARTIAL (R5 §8; CF-TS `core/pagination.ts:31-35,134-166`). The docs give no rule for offset or page-number schemes without a stop field, so the refusal is correct and stays. Attributing OA's `NextCursorPage.hasNextPage` override to the flag is UNCONFIRMED. Owner: phase 3.
+
+**2026-11-10 (M5c task 490, evidence triage).** Rule: [provenance appendix](../07-implementation/phase-2-plan-v1.md) (banner before any generator switch; a line in a generated file from a bot codegen commit; identical across independent SDKs). "Phase 3" means owner "phase 3, re-check on new evidence". Pins and citations: [M5 TypeScript pool](../07-implementation/phase-2/m5-typescript-pool-v1.md). 
+- The spec-schema `x-stainless-pagination-property` keys and T43-a (a method a scheme would page whose response is unwrapped): **phase 3.** No spec was paired with a generated SDK, so neither rule can be read from output. The refusals stay.
+
+**2026-11-10 (M5 task 493): page alias names.** The alias is `<Items><PageClass>`, with the item's last word plural and the page class the scheme's name in PascalCase (`CardsCursorIDPage` for `cursor_id_page`; `ModelInfosPage` for `page`), as three SDKs show (Anthropic, Lithic and Cloudflare; R4 listed four, but OpenAI is the exception: its pinned source (cf810ed5) ends the alias in `Page` whatever the class (`audit-logs.ts:38` `AuditLogListResponsesPage = ConversationCursorPage<...>`, `batches.ts:56` `BatchesPage = CursorPage<Batch>`); the cause (a config option or the generator vintage) is UNCONFIRMED, and stainlex follows the three SDKs that agree.) An inline item takes the method's response name and gets an alias too (supersedes the 2026-11-07 line that an inline item gets none). Two schemes for one item now name two aliases, so the per-file scheme claim and its `Name/Collision` for aliases are removed; `Model/GeneratedNameClash` still guards an alias name another declared or inferred type has.
+
+**2026-11-11 (M5c task 495).** A paginated method returns through `getAPIList` only, with `method: '<verb>'` after the params entries for a list that is not a `GET` (OA `cf810ed5` `vector-stores.ts:113-118`); generated code no longer calls `requestAPIList`. A page class takes its response interface as the body (`core/pagination.ts:148`).
+
+**Update 2026-11-13 (M5 task 412, Python).** The Python writer writes `pagination.py` for an SDK with a scheme: a `Sync<Name>` and
+`Async<Name>` page class per scheme, named by the scheme's configured name in PascalCase (`cursor_page` is
+`SyncCursorPage`). Only three kinds have an observed page, so only they are written: `cursor` (A `pagination.py:13-47,108-113@40155da`,
+with a previous cursor when the scheme has one), `cursor_id` (L `pagination.py:14-55@a345491`; a scheme with no previous
+parameter is that page's forward half alone, UNCONFIRMED) and `fake_page` (L `pagination.py:98-120@a345491`). Every other shape is
+refused with `Unsupported/NotYetWritten` at `pagination[<i>]`: `offset`, `page_number` and `cursor_url` schemes (no observed Python
+page), `continue_on_empty_items`, a `description`, a previous cursor sent in the body, a field read from a header or nested, a
+response that is itself the item array, and a field with any other purpose. A body-located forward cursor is written as
+`PageInfo(json=...)`, which the base client takes (UNCONFIRMED: no page shows it). Which of A's optional `has_more` and L's required
+one a field's `required` flag selects is UNCONFIRMED. Only A has a bannered `pagination.py` of the three SDKs the task named
+(O and I have none); L, the lithic pin, supplies `cursor_id` and `fake_page` and is the controller's to confirm.
+
+**Update 2026-11-14 (M5 task 434, Python).** Paginated methods are written, and `page_number` joins the written kinds.
+- **Methods.** A paginated method returns `Sync<Page>[Item]` through `self._get_api_list(path, page=..., [body=...,]
+  options=..., model=Item)`, adding `method="post"` for a POST. Its async twin is a plain `def` with no `await`, which returns
+  `AsyncPaginator[Item, Async<Page>[Item]]` (A `resources/models.py:89-152,220-283@40155da`; H
+  `resources/workspaces/peers/peers.py:154-173,524,537,570-576@9be4f05`, with `model=` and `method="post"` at `:171-172`).
+  openai-python 2.54.0 shows the same shape but is Castiron, a lead only (ON-66).
+  - A method whose scheme is refused is still written. The scheme's own `pagination[<i>]` refusal blocks the SDK, so there is
+    no second refusal at the method.
+  - Refused: a paginated stream, a body or response that is not JSON, a verb other than GET or POST, and an item that is not a
+    declared model.
+- **`page_number`** is written from honcho-python-core (H, `pagination.py:13-37@9be4f05`, banner on line 1, a four-line
+  pre-stlc `.stats.yml`), whose config scheme `page` is paired with it at `plastic-labs/honcho-stainless-config@d0fe5dad`
+  (`openapi.stainless.yml:136-165`). The next page is the current page field (or 1 when that field is missing) plus one.
+  Paging stops once the total page count field is reached. A scheme without either field has no observed page and is
+  refused, since H never reads the page from the request.
+  - The fixture's `numbered_page` has no current page field, so it stays refused.
+  - The page's fields now follow config order around the items field, as H puts `total` before `items`. This is observed in
+    H alone, since A's and L's configs are not pinned.
+- **Still refused, with no pinned Python page** (re-owned on F22 for gate 425's `notWritten` list):
+  - `cursor_url`;
+  - `offset`;
+  - a top-level-array response;
+  - `continue_on_empty_items`;
+  - a `page_number` scheme with no current page or total page count field.
+
+  The Stainless-bannered `pagination.py` files of A, L and H show none of these. openai-python 2.54.0's (a lead only, ON-66)
+  shows none either. F13 acceptance 5 holds for Python: `pagination-single`'s `list_cards` walks 25 items in 3
+  requests, and that check is pytest, not the conformance runner.

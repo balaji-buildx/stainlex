@@ -10,3 +10,6 @@ expect:
         kind: client
         message: { equals: Call the Acme API from your server; this client holds a secret key. }
 divergences: []
+targetExceptions:
+  - { target: python, kind: notApplicable, owner: F21, reason: browser-only }
+  - { target: go, kind: notApplicable, owner: F21, reason: browser-only }

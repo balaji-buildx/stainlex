@@ -1,0 +1,9 @@
+fixture: basic
+description: A python exception for a run variant the python driver never runs.
+client: {}
+routes: []
+calls: [{ target: accounts.retrieve, mode: await }]
+expect: { requests: [], outcomes: [{ result: null }] }
+divergences: []
+targetExceptions:
+  - { target: python, kind: notApplicable, owner: F22, reason: no abort surface, runVariant: trio }

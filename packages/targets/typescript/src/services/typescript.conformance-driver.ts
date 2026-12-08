@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync } from 'node:fs';
-import { join, relative, sep } from 'node:path';
+import { dirname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import {
@@ -18,6 +18,9 @@ import {
   type IConformanceWebSocketEntry,
   type IOutputFile,
   type IToolCommand,
+  singleConformanceBuildVariants,
+  singleConformanceRunVariants,
+  ToolchainKind,
 } from '@stainlex/writer-kit';
 
 import {
@@ -69,6 +72,15 @@ const sourceExtensionPattern = /\.ts$/;
 /** The driver's tsconfig, relative to the fixture root. */
 const driverTsconfigPath = 'conformance/tsconfig.json';
 
+/** The type package the driver's `node:` imports, `process` and `__dirname` need. */
+const nodeTypesPackage = '@types/node';
+
+/**
+ * The folder under the fixture root that the TypeScript SDK is written to
+ * (`IConformanceDriver.sdkDirectoryName`). The template's `build/sdk/` is where `tsc` emits it.
+ */
+const typescriptSdkDirectoryName = 'sdk';
+
 /**
  * The driver's tsconfig: the SDK's own options, emitting the driver and the SDK together to
  * `build/`. `module` and `moduleResolution` are stated here rather than inherited, because the
@@ -76,7 +88,7 @@ const driverTsconfigPath = 'conformance/tsconfig.json';
  * CommonJS emit whatever the SDK's tsconfig says.
  */
 const driverTsconfig: IDriverTsconfig = {
-  extends: '../sdk/tsconfig.json',
+  extends: `../${typescriptSdkDirectoryName}/tsconfig.json`,
   compilerOptions: {
     noEmit: false,
     outDir: '../build',
@@ -87,7 +99,7 @@ const driverTsconfig: IDriverTsconfig = {
     declarationMap: false,
     sourceMap: false,
   },
-  include: ['./src/**/*.ts', '../sdk/src/**/*.ts'],
+  include: ['./src/**/*.ts', `../${typescriptSdkDirectoryName}/src/**/*.ts`],
 };
 
 /**
@@ -115,10 +127,14 @@ const buildPackageJson: IBuildPackageJson = { type: 'commonjs' };
 export class TypeScriptConformanceDriver implements IConformanceDriver {
   readonly target = typescriptTarget;
 
-  readonly compileCommand: IToolCommand = {
-    command: typescriptCompilerCommand,
-    args: ['-p', driverTsconfigPath],
-  };
+  /** {@inheritDoc IConformanceDriver.sdkDirectoryName} */
+  readonly sdkDirectoryName = typescriptSdkDirectoryName;
+
+  /** {@inheritDoc IConformanceDriver.runVariants} */
+  readonly runVariants = singleConformanceRunVariants;
+
+  /** {@inheritDoc IConformanceDriver.buildVariants} */
+  readonly buildVariants = singleConformanceBuildVariants;
 
   /**
    * @param typeScriptNamingService - cases method and option names as the writer does.
@@ -168,6 +184,31 @@ export class TypeScriptConformanceDriver implements IConformanceDriver {
     };
   }
 
+  /**
+   * {@inheritDoc IConformanceDriver.prepareCommands}
+   *
+   * @remarks
+   * One command, `tsc -p conformance/tsconfig.json`, with `@types/node` made to resolve from stainlex's own
+   * installation, so a fixture root anywhere, with no `node_modules` above it, still compiles. The
+   * written tsconfig cannot hold that absolute path (P3), so the type root is given on the command
+   * line instead, with `types` narrowed to `node`.
+   */
+  prepareCommands(resolveInstalledPath: (specifier: string) => string): readonly IToolCommand[] {
+    const compileCommand: IToolCommand = {
+      command: typescriptCompilerCommand,
+      toolchain: ToolchainKind.nodePackage,
+      args: [
+        '-p',
+        driverTsconfigPath,
+        '--typeRoots',
+        dirname(resolveInstalledPath(nodeTypesPackage)),
+        '--types',
+        'node',
+      ],
+    };
+    return [compileCommand];
+  }
+
   /** {@inheritDoc IConformanceDriver.files} */
   files(model: ISdkModel): readonly IOutputFile[] {
     return [
@@ -180,7 +221,11 @@ export class TypeScriptConformanceDriver implements IConformanceDriver {
 
   /** {@inheritDoc IConformanceDriver.runCommand} */
   runCommand(directory: string): IToolCommand {
-    return { command: join(directory, 'build', 'conformance', 'src', 'driver.js'), args: [] };
+    return {
+      command: join(directory, 'build', 'conformance', 'src', 'driver.js'),
+      toolchain: ToolchainKind.nodePackage,
+      args: [],
+    };
   }
 
   /**

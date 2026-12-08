@@ -69,6 +69,7 @@ describe('UnhonouredKeyReportService', () => {
             column: 1,
             keyPath: 'client_setings',
           },
+          surface: null,
         },
         target: null,
         fix: 'Did you mean client_settings?',
@@ -129,6 +130,19 @@ describe('UnhonouredKeyReportService', () => {
     expect(
       summarise(reportFixture('python-enabled-valid-key.yml', ['typescript', 'python'])),
     ).toEqual([['Config/NotYetHonoured', DiagnosticSeverity.warning, 'targets.python']]);
+  });
+
+  it('a typo in a Go option still raises Config/UndocumentedKey beside the typed options (F23, task 320)', () => {
+    const diagnostics = reportFixture('go-enabled-unknown-option.yml', ['typescript', 'go']);
+
+    expect(summarise(diagnostics)).toContainEqual([
+      'Config/UndocumentedKey',
+      DiagnosticSeverity.warning,
+      'targets.go.options.client_nam',
+    ]);
+    expect(diagnostics.find(({ code }) => code === 'Config/UndocumentedKey')?.fix).toBe(
+      'Did you mean targets.go.options.client_name?',
+    );
   });
 
   it('targets.python.skip true raises no target Warning', () => {
@@ -288,6 +302,20 @@ describe('UnhonouredKeyReportService', () => {
     expect(reportFixture('empty.yml')).toEqual([]);
   });
 
+  describe('isHonouredKey', () => {
+    const { unhonouredKeyReportService } = configModule;
+
+    it('is true for an honoured key, a container above one, and a node target key', () => {
+      expect(unhonouredKeyReportService.isHonouredKey('organization.name')).toBe(true);
+      expect(unhonouredKeyReportService.isHonouredKey('client_settings')).toBe(true);
+      expect(unhonouredKeyReportService.isHonouredKey('targets.node.package_name')).toBe(true);
+    });
+
+    it('is false for a key that is documented but not built', () => {
+      expect(unhonouredKeyReportService.isHonouredKey('organization.github_org')).toBe(false);
+    });
+  });
+
   describe('resolveExtensionTier', () => {
     const { unhonouredKeyReportService } = configModule;
 
@@ -311,18 +339,11 @@ describe('UnhonouredKeyReportService', () => {
 });
 
 describe('UnhonouredKeyReportService targets.node (F21, M2c task 103)', () => {
-  it('reads a targets.node key as its targets.typescript twin: publish.npm keeps F39 and the edition and package_name raise nothing', () => {
-    const diagnostics = reportFixture('node-target.yml');
-
-    expect(summarise(diagnostics)).toEqual([
-      ['Config/NotYetHonoured', DiagnosticSeverity.error, 'targets.node.publish.npm'],
-    ]);
-    expect(diagnostics[0]?.message).toContain('(F39, phase 2)');
+  it('reads a targets.node key as its targets.typescript twin: publish.npm (F39, task 579), the edition and package_name raise nothing', () => {
+    expect(summarise(reportFixture('node-target.yml'))).toEqual([]);
   });
 
   it('reads targets.node as typescript when the caller lists it under its own name', () => {
-    expect(summarise(reportFixture('node-target.yml', ['node']))).toEqual([
-      ['Config/NotYetHonoured', DiagnosticSeverity.error, 'targets.node.publish.npm'],
-    ]);
+    expect(summarise(reportFixture('node-target.yml', ['node']))).toEqual([]);
   });
 });

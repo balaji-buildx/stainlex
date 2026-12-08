@@ -5,9 +5,9 @@ import { setTimeout as delay } from 'node:timers/promises';
 
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 
-import type { ILaunchRequest } from '@stainlex/mock-server';
+import type { ILaunchedProcess, ILaunchRequest } from '@stainlex/mock-server';
+import type { IChildProcessOutcome, IChildProcessRequest } from '@stainlex/writer-kit';
 
-import type { IChildProcessRequest } from '../interfaces/i-child-process-request.js';
 import { ChildProcessService } from './child-process.service.js';
 import { EnvService } from './env.service.js';
 
@@ -15,12 +15,18 @@ import { EnvService } from './env.service.js';
  * A child that starts a long-running grandchild, records the grandchild's PID in the file named by
  * its first argument, ignores `SIGTERM` (the worst case: only the group `SIGKILL` stops it on POSIX)
  * and then runs forever.
+ *
+ * @remarks
+ * The PID is written to a temporary file and renamed into place, so the file appears whole. Written
+ * in place, it exists (empty) before the PID is in it, and a loaded machine let a spec that saw it
+ * read `''`, `Number('')` being `0`, which no process is (M4 task 327).
  */
 const parentOfGrandchildScript = [
   "const { spawn } = require('node:child_process');",
-  "const { writeFileSync } = require('node:fs');",
+  "const { renameSync, writeFileSync } = require('node:fs');",
   "const grandchild = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' });",
-  'writeFileSync(process.argv[1], String(grandchild.pid));',
+  "writeFileSync(process.argv[1] + '.tmp', String(grandchild.pid));",
+  "renameSync(process.argv[1] + '.tmp', process.argv[1]);",
   "process.on('SIGTERM', () => {});",
   'setInterval(() => {}, 1000);',
 ].join('\n');
@@ -58,6 +64,51 @@ async function waitFor(condition: () => boolean): Promise<boolean> {
     await delay(100);
   }
   return condition();
+}
+
+/**
+ * Waits for the PID a child records, or for the child to end without recording one.
+ *
+ * @param pidFile - the file the child writes its grandchild's PID to.
+ * @param ended - settles, with how the child ended, once it has.
+ * @returns the PID.
+ * @throws Error naming how the child ended, such as a `spawn EPERM`, when it never recorded a PID, so a
+ *   child that could not start fails as that, not as a PID that never appeared.
+ */
+async function waitForPid(pidFile: string, ended: Promise<string>): Promise<number> {
+  const endings: string[] = [];
+  void ended.then((how) => endings.push(how));
+  await waitFor(() => existsSync(pidFile) || endings.length > 0);
+  if (!existsSync(pidFile)) {
+    throw new Error(`the child recorded no PID: ${endings[0] ?? 'still running, past the wait'}`);
+  }
+  return Number(readFileSync(pidFile, 'utf8'));
+}
+
+/**
+ * Says how a run ended, for a failure message.
+ *
+ * @param outcome - the run's outcome.
+ * @returns its spawn error, or its exit code and signal.
+ */
+function describeOutcome(outcome: IChildProcessOutcome): string {
+  return (
+    outcome.spawnError ??
+    `exited ${String(outcome.exitCode)} (${String(outcome.signal)}): ${outcome.output}`
+  );
+}
+
+/**
+ * Says how a launched process ended, for a failure message.
+ *
+ * @param launched - the process.
+ * @returns settles once it has exited, with everything it printed (a spawn error among it).
+ */
+async function describeLaunchEnd(launched: ILaunchedProcess): Promise<string> {
+  const chunks: string[] = [];
+  launched.onOutput((chunk) => chunks.push(chunk));
+  await launched.exited;
+  return `exited: ${chunks.join('')}`;
 }
 
 describe('ChildProcessService', () => {
@@ -116,6 +167,30 @@ describe('ChildProcessService', () => {
     expect(outcome.outputChars).toBe(length);
   });
 
+  it('writes the request stdin to the child and closes it, and gives a child with none an empty input', async () => {
+    const service = new ChildProcessService(new EnvService(), 1_000);
+    const script =
+      "let text = ''; process.stdin.on('data', (chunk) => { text += chunk; }).on('end', () => process.stdout.write('[' + text + ']'));";
+
+    const fed = await service.run(nodeScript(script, '', { stdin: 'a\r\nb' }));
+    const unfed = await service.run(nodeScript(script, ''));
+
+    expect(fed.stdout).toBe('[a\r\nb]');
+    expect(unfed.stdout).toBe('[]');
+  });
+
+  it('gives a child with no stdin request the null device, not a pipe', async () => {
+    const service = new ChildProcessService(new EnvService(), 1_000);
+    const script =
+      "process.stdout.write(String(require('node:fs').fstatSync(0).isCharacterDevice()));";
+
+    const fed = await service.run(nodeScript(script, '', { stdin: '' }));
+    const unfed = await service.run(nodeScript(script, ''));
+
+    expect(fed.stdout).toBe('false');
+    expect(unfed.stdout).toBe('true');
+  });
+
   it("an isolated child does not see a parent's HTTP_PROXY", async () => {
     vi.stubEnv('HTTP_PROXY', 'http://proxy.invalid:8080');
     const service = new ChildProcessService(new EnvService(), 1_000);
@@ -172,8 +247,7 @@ describe('ChildProcessService', () => {
       const service = new ChildProcessService(new EnvService(), 1_000);
       const pidFile = nextPidFile();
       const running = service.run(nodeScript(parentOfGrandchildScript, pidFile));
-      expect(await waitFor(() => existsSync(pidFile))).toBe(true);
-      const grandchildPid = Number(readFileSync(pidFile, 'utf8'));
+      const grandchildPid = await waitForPid(pidFile, running.then(describeOutcome));
       expect(isRunning(grandchildPid)).toBe(true);
 
       await service.stopAll();
@@ -194,8 +268,7 @@ describe('ChildProcessService', () => {
       const service = new ChildProcessService(new EnvService(), 600_000);
       const pidFile = nextPidFile();
       const running = service.run(nodeScript(parentOfGrandchildScript, pidFile));
-      expect(await waitFor(() => existsSync(pidFile))).toBe(true);
-      const grandchildPid = Number(readFileSync(pidFile, 'utf8'));
+      const grandchildPid = await waitForPid(pidFile, running.then(describeOutcome));
       const stopping = service.stopAll();
 
       service.killAllNow();
@@ -231,8 +304,7 @@ describe('ChildProcessService', () => {
     const service = createLaunchingService(1_000);
     const pidFile = nextPidFile();
     const launched = service.launch(launchRequest(pidFile));
-    expect(await waitFor(() => existsSync(pidFile))).toBe(true);
-    const grandchildPid = Number(readFileSync(pidFile, 'utf8'));
+    const grandchildPid = await waitForPid(pidFile, describeLaunchEnd(launched));
     expect(isRunning(grandchildPid)).toBe(true);
 
     await launched.stop();
@@ -247,8 +319,7 @@ describe('ChildProcessService', () => {
     const service = createLaunchingService(600_000);
     const pidFile = nextPidFile();
     const launched = service.launch(launchRequest(pidFile));
-    expect(await waitFor(() => existsSync(pidFile))).toBe(true);
-    const grandchildPid = Number(readFileSync(pidFile, 'utf8'));
+    const grandchildPid = await waitForPid(pidFile, describeLaunchEnd(launched));
 
     service.killAllNow();
 
@@ -280,15 +351,26 @@ describe('ChildProcessService', () => {
   });
 
   it('a timeout kills the child and the grandchild it started', { timeout: 60_000 }, async () => {
-    const service = new ChildProcessService(new EnvService(), 1_000);
-    const pidFile = nextPidFile();
+    // The run's limit is on a fake clock, advanced only once the child has recorded its grandchild: on
+    // a real clock a loaded machine could reach 3 s before the child had started at all, and the case
+    // would test nothing (M4 task 327). `waitFor` and the kill's grace use `node:timers/promises`,
+    // which stays real.
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const service = new ChildProcessService(new EnvService(), 1_000);
+      const pidFile = nextPidFile();
+      const running = service.run(
+        nodeScript(parentOfGrandchildScript, pidFile, { timeoutMs: 3_000 }),
+      );
+      const grandchildPid = await waitForPid(pidFile, running.then(describeOutcome));
 
-    const outcome = await service.run(
-      nodeScript(parentOfGrandchildScript, pidFile, { timeoutMs: 3_000 }),
-    );
+      vi.advanceTimersByTime(3_000);
+      const outcome = await running;
 
-    expect(outcome.timedOut).toBe(true);
-    const grandchildPid = Number(readFileSync(pidFile, 'utf8'));
-    expect(await waitFor(() => !isRunning(grandchildPid))).toBe(true);
+      expect(outcome.timedOut).toBe(true);
+      expect(await waitFor(() => !isRunning(grandchildPid))).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

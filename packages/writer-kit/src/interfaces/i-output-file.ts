@@ -11,4 +11,10 @@ export interface IOutputFile {
   path: string;
   /** The file's text. The writer normalises its line endings; the producer need not. */
   content: string;
+  /**
+   * Whether the file is written with the executable bit (mode `0o755`), as a script is. Absent or
+   * `false` leaves the mode to the system's default. It is a mode, not content: it is not part of
+   * the file's bytes, and where chmod does nothing (Windows) it has no effect.
+   */
+  isExecutable?: boolean;
 }

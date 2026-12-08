@@ -1,0 +1,39 @@
+openapi: 3.0.3
+info:
+  title: Conformance Shared Header Auth API
+  version: 1.0.0
+paths:
+  /records/{record_id}:
+    get:
+      operationId: getRecord
+      security:
+        - FirstAuth: []
+      parameters:
+        - name: record_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The record.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Record'
+components:
+  schemas:
+    Record:
+      type: object
+      required:
+        - id
+      properties:
+        id:
+          type: string
+  securitySchemes:
+    FirstAuth:
+      type: http
+      scheme: bearer
+    SecondAuth:
+      type: http
+      scheme: bearer

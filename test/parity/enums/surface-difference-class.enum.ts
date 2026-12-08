@@ -9,4 +9,10 @@ export enum SurfaceDifferenceClass {
   configInput = 'configInput',
   /** It belongs to work phase 1 does not own, such as hand-written custom code (F37). */
   phase2 = 'phase2',
+  /**
+   * The reference is an older form than the one stainlex follows: the pins disagree, the disagreement
+   * does not follow the config `edition`, and stainlex follows the newest pin (M7 task 639, ruling 3).
+   * Measured, dated and recorded; never a fix.
+   */
+  versionDifference = 'versionDifference',
 }

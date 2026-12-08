@@ -17,7 +17,7 @@ const ruleLocation = { file: 'stainless.yml', line: 30, column: 5, keyPath: 'dia
 function diagnostic(
   code: string,
   severity: DiagnosticSeverity,
-  where: { jsonPointer?: string; keyPath?: string; target?: string } = {},
+  where: { jsonPointer?: string; keyPath?: string; target?: string; symbol?: string } = {},
 ): IDiagnostic {
   return {
     code,
@@ -32,6 +32,10 @@ function diagnostic(
         where.keyPath === undefined
           ? null
           : { file: 'stainless.yml', line: 2, column: 1, keyPath: where.keyPath },
+      surface:
+        where.target === undefined || where.symbol === undefined
+          ? null
+          : { target: where.target, symbol: where.symbol },
     },
     target: where.target ?? null,
     fix: null,
@@ -39,7 +43,7 @@ function diagnostic(
 }
 
 function rule(code: string, kind: SuppressionKind, value: string | null): ISuppressionRule {
-  return { code, kind, value, target: null, ruleLocation };
+  return { code, kind, value, target: null, reason: null, ruleLocation };
 }
 
 describe('DiagnosticSuppressionService', () => {
@@ -47,7 +51,7 @@ describe('DiagnosticSuppressionService', () => {
     const recommended = diagnostic('Model/Recommended', DiagnosticSeverity.note);
     const other = diagnostic('Endpoint/NotConfigured', DiagnosticSeverity.note);
 
-    const kept = service.apply(
+    const { diagnostics: kept } = service.apply(
       [recommended, other],
       [rule('Model/Recommended', SuppressionKind.everywhere, null)],
       completeRun,
@@ -57,7 +61,7 @@ describe('DiagnosticSuppressionService', () => {
   });
 
   it('f4-acceptance-2: a location entry that matches nothing yields one Config/UnusedIgnore naming the entry', () => {
-    const kept = service.apply(
+    const { diagnostics: kept } = service.apply(
       [
         diagnostic('Endpoint/NotConfigured', DiagnosticSeverity.note, {
           jsonPointer: '/paths/~1a/get',
@@ -81,7 +85,7 @@ describe('DiagnosticSuppressionService', () => {
     const at = (jsonPointer: string): IDiagnostic =>
       diagnostic('Endpoint/NotConfigured', DiagnosticSeverity.note, { jsonPointer });
 
-    const kept = service.apply(
+    const { diagnostics: kept } = service.apply(
       [at('/paths/~1health'), at('/paths/~1health/get'), at('/paths/~1healthz/get')],
       [rule('Endpoint/NotConfigured', SuppressionKind.location, '/paths/~1health')],
       completeRun,
@@ -94,7 +98,7 @@ describe('DiagnosticSuppressionService', () => {
     const at = (keyPath: string): IDiagnostic =>
       diagnostic('Config/NotYetHonoured', DiagnosticSeverity.note, { keyPath });
 
-    const kept = service.apply(
+    const { diagnostics: kept } = service.apply(
       [at('pagination'), at('pagination[0].name'), at('pagination_x')],
       [rule('Config/NotYetHonoured', SuppressionKind.location, 'pagination')],
       completeRun,
@@ -109,7 +113,7 @@ describe('DiagnosticSuppressionService', () => {
     });
     const python = diagnostic('Model/NotFound', DiagnosticSeverity.error, { target: 'python' });
 
-    const kept = service.apply(
+    const { diagnostics: kept } = service.apply(
       [typescript, python],
       [rule('Model/NotFound', SuppressionKind.target, 'typescript')],
       completeRun,
@@ -125,7 +129,7 @@ describe('DiagnosticSuppressionService', () => {
     const wrongTarget = at('/components/schemas/Widget', 'python');
     const wrongLocation = at('/components/schemas/Other', 'typescript');
 
-    const kept = service.apply(
+    const { diagnostics: kept } = service.apply(
       [both, wrongTarget, wrongLocation],
       [
         {
@@ -142,7 +146,7 @@ describe('DiagnosticSuppressionService', () => {
   it('f4-acceptance-5: never suppresses a Fatal, even when a rule names its code', () => {
     const fatal = diagnostic('OpenAPISpecFatalError', DiagnosticSeverity.fatal);
 
-    const kept = service.apply(
+    const { diagnostics: kept } = service.apply(
       [fatal],
       [rule('OpenAPISpecFatalError', SuppressionKind.everywhere, null)],
       { reportsUnused: false, unreachedCodes: [] },
@@ -152,16 +156,20 @@ describe('DiagnosticSuppressionService', () => {
   });
 
   it('reports no stale entry when the run did not complete', () => {
-    const kept = service.apply([], [rule('Model/Recommended', SuppressionKind.everywhere, null)], {
-      reportsUnused: false,
-      unreachedCodes: [],
-    });
+    const { diagnostics: kept } = service.apply(
+      [],
+      [rule('Model/Recommended', SuppressionKind.everywhere, null)],
+      {
+        reportsUnused: false,
+        unreachedCodes: [],
+      },
+    );
 
     expect(kept).toEqual([]);
   });
 
   it('lint never reports an ignore of TestCommandError as unused', () => {
-    const kept = service.apply(
+    const { diagnostics: kept } = service.apply(
       [],
       [
         rule('TestCommandError', SuppressionKind.everywhere, null),
@@ -178,12 +186,107 @@ describe('DiagnosticSuppressionService', () => {
   it('returns the kept diagnostics and the stale notes in output order', () => {
     const warning = diagnostic('Model/NotFound', DiagnosticSeverity.error);
 
-    const kept = service.apply(
+    const { diagnostics: kept } = service.apply(
       [warning],
       [rule('Model/Recommended', SuppressionKind.everywhere, null)],
       completeRun,
     );
 
     expect(kept.map((entry) => entry.code)).toEqual(['Model/NotFound', 'Config/UnusedIgnore']);
+  });
+
+  describe('a surface acknowledgement (F41, stainlex-own)', () => {
+    const surfaceRule = rule(
+      'Breaking/SurfaceChanged',
+      SuppressionKind.location,
+      'typescript:Client.messages.create',
+    );
+    const create = diagnostic('Breaking/SurfaceChanged', DiagnosticSeverity.error, {
+      target: 'typescript',
+      symbol: 'Client.messages.create',
+    });
+
+    it('suppresses that symbol of that target and no other', () => {
+      const otherSymbol = diagnostic('Breaking/SurfaceChanged', DiagnosticSeverity.error, {
+        target: 'typescript',
+        symbol: 'Client.messages.list',
+      });
+      const otherTarget = diagnostic('Breaking/SurfaceChanged', DiagnosticSeverity.error, {
+        target: 'python',
+        symbol: 'Client.messages.create',
+      });
+
+      const { diagnostics: kept } = service.apply(
+        [create, otherSymbol, otherTarget],
+        [surfaceRule],
+        completeRun,
+      );
+
+      expect(kept).toEqual([otherSymbol, otherTarget]);
+    });
+
+    it('does not suppress another code at that symbol', () => {
+      const unreadable = diagnostic('Breaking/SurfaceUnreadable', DiagnosticSeverity.error, {
+        target: 'typescript',
+        symbol: 'Client.messages.create',
+      });
+
+      const { diagnostics: kept } = service.apply([unreadable], [surfaceRule], completeRun);
+
+      expect(kept.map((entry) => entry.code)).toEqual([
+        'Breaking/SurfaceUnreadable',
+        'Config/UnusedIgnore',
+      ]);
+    });
+
+    it('is not read as a config key path when the diagnostic has no surface', () => {
+      const atConfig = diagnostic('Breaking/SurfaceChanged', DiagnosticSeverity.error, {
+        keyPath: 'typescript:Client.messages.create',
+      });
+
+      expect(service.apply([atConfig], [surfaceRule], completeRun).diagnostics).toContainEqual(
+        atConfig,
+      );
+    });
+
+    it('an acknowledgement keyed on an alias path matches no change, so it is reported unused', () => {
+      const aliasRule = rule(
+        'Breaking/SurfaceChanged',
+        SuppressionKind.location,
+        'typescript:Message.create',
+      );
+
+      const { diagnostics: kept } = service.apply([create], [aliasRule], completeRun);
+
+      expect(kept.map((entry) => entry.code)).toEqual([
+        'Breaking/SurfaceChanged',
+        'Config/UnusedIgnore',
+      ]);
+      expect(kept.at(-1)?.message).toBe(
+        'The diagnostics.ignored entry for Breaking/SurfaceChanged at typescript:Message.create matches no diagnostic.',
+      );
+    });
+
+    it('a rule left unmatched once the baseline moves gives Config/UnusedIgnore', () => {
+      expect(
+        service.apply([], [surfaceRule], completeRun).diagnostics.map((entry) => entry.code),
+      ).toEqual(['Config/UnusedIgnore']);
+    });
+
+    it('returns each removed diagnostic with the first rule that matched it, and never a Fatal', () => {
+      const reasoned: ISuppressionRule = { ...surfaceRule, reason: 'dropped on purpose' };
+      const secondRule: ISuppressionRule = { ...surfaceRule, reason: 'a later reason' };
+      const fatal = diagnostic('Repo/CustomCodeChanged', DiagnosticSeverity.fatal);
+      const fatalRule = rule('Repo/CustomCodeChanged', SuppressionKind.everywhere, null);
+
+      const outcome = service.apply(
+        [create, fatal],
+        [reasoned, secondRule, fatalRule],
+        completeRun,
+      );
+
+      expect(outcome.suppressed).toEqual([{ diagnostic: create, rule: reasoned }]);
+      expect(outcome.diagnostics).toContainEqual(fatal);
+    });
   });
 });

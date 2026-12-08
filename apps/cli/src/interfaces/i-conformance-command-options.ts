@@ -16,4 +16,6 @@ export interface IConformanceCommandOptions {
    * `false` when not given.
    */
   isolated: boolean;
+  /** `--build-variant <name>`: the one driver build variant to run, such as Go's `v2`; absent for every one. */
+  buildVariant?: string;
 }

@@ -1,27 +1,28 @@
-import type { IArtefactsModule } from '@stainlex/artefacts';
-import type { SpecPointerService } from '@stainlex/openapi';
-import type { TypeScriptWriter } from '@stainlex/target-typescript';
-import type { ITargetWriter, OutputFileWriterService } from '@stainlex/writer-kit';
+import type { ReleaseDoctorService } from '@stainlex/release';
+import type { OutputFileWriterService } from '@stainlex/writer-kit';
 
 import type { TargetCheckService } from '../services/target-check.service.js';
+import type { TargetFindingMapperService } from '../services/target-finding-mapper.service.js';
+import type { IWriterArtefacts } from './i-writer-artefacts.js';
 
 /**
  * The collaborators of the write-targets stage, grouped so the constructor stays within the
  * parameter cap.
  */
 export interface ITargetBuildParts {
-  /** Every registered writer, in registry order, which is the order targets are written in. */
-  writers: readonly ITargetWriter[];
-  /** The TypeScript writer: the target the M0 artefacts (package files, README) belong to. */
-  typeScriptWriter: TypeScriptWriter;
-  /** The services that write the files beside an SDK's source. */
-  artefactsModule: IArtefactsModule;
+  /**
+   * Every registered writer with the artefacts built from its language profile, in registry
+   * order, which is the order targets are written in.
+   */
+  writerArtefacts: readonly IWriterArtefacts[];
   /** Swaps a target's files into its output path in one step. */
   outputFileWriterService: OutputFileWriterService;
   /** Runs a prepared target's checks: lint, the README blocks and test. */
   targetCheckService: TargetCheckService;
   /** The generator's version, named in every generated file's header. */
   generatorVersion: string;
-  /** Locates each unwritable shape at its spec node. */
-  specPointerService: SpecPointerService;
+  /** Maps each unwritable shape, warning and configuration error to a diagnostic at its spec node. */
+  targetFindingMapperService: TargetFindingMapperService;
+  /** Writes the release doctor beside a target's publish workflows (F39). */
+  releaseDoctorService: ReleaseDoctorService;
 }

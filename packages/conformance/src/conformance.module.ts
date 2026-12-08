@@ -13,7 +13,9 @@ import { ScenarioConsistencyService } from './services/scenario-consistency.serv
 import { ScenarioLoaderService } from './services/scenario-loader.service.js';
 import { ScenarioRunService } from './services/scenario-run.service.js';
 import { ScriptedResponseWriterService } from './services/scripted-response-writer.service.js';
+import { ScriptedServerSessionService } from './services/scripted-server-session.service.js';
 import { ScriptedWebSocketService } from './services/scripted-web-socket.service.js';
+import { TargetEntryConsistencyService } from './services/target-entry-consistency.service.js';
 import { ValueMatcherService } from './services/value-matcher.service.js';
 
 /**
@@ -41,11 +43,12 @@ export function createConformanceModule(
 ): IConformanceModule {
   const ajv = new Ajv();
   const valueMatcherService = new ValueMatcherService();
+  const scriptedWebSocketService = new ScriptedWebSocketService();
   const scriptedServer = new NodeScriptedServer(
-    new PerformanceClock(),
     new RequestBodyReaderService(),
     new ScriptedResponseWriterService(),
-    new ScriptedWebSocketService(),
+    scriptedWebSocketService,
+    new ScriptedServerSessionService(new PerformanceClock(), scriptedWebSocketService),
   );
   const requestLogComparisonService = new RequestLogComparisonService(
     valueMatcherService,
@@ -57,6 +60,7 @@ export function createConformanceModule(
       yamlSourceService,
       ajv,
       new ScenarioConsistencyService(),
+      new TargetEntryConsistencyService(),
     ),
     scenarioRunService: new ScenarioRunService(
       scriptedServer,

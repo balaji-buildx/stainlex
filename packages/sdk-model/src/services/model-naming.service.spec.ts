@@ -42,6 +42,8 @@ function scopeOf(
 ): INestedNamingScope {
   return {
     parentNames: [rootName],
+    pathNames: [],
+    isComponentRoot: false,
     casing: defaultCasing,
     reservedTypeNames,
     reportCollision: ({ parentNames, name, fallback, clash }): void => {
@@ -90,6 +92,7 @@ function buildObject(properties: readonly IPropertyModel[]): IObjectTypeReferenc
     objectConstraints: null,
     isNullable: false,
     nestedName: null,
+    description: null,
     isEmptyObject: false,
     hasArraySuffix: false,
   };

@@ -13,4 +13,35 @@ expect:
       headers: { authorization: { equals: Bearer secret_k } }
   outcomes: [{ result: { id: acc_1 } }]
   logs: { present: [sending request, "authorization: '***'"], absent: [secret_k] }
-divergences: []
+divergences:
+  - target: go
+    editions: [go.2025-10-08, go.2026-2-3, go.2026-03-10, go.2026-04-15]
+    # Go has no logger (F20), so it logs no line and nothing can leak: the log checks only the absences.
+    expect:
+      requests:
+        - method: GET
+          path: /accounts/acc_1
+          headers: { authorization: { equals: Bearer secret_k } }
+      outcomes: [{ result: { id: acc_1 } }]
+      logs: { absent: [secret_k] }
+  - target: python
+    editions: [python.2025-10-08, python.2025-11-20]
+    # Python sets the level through its logger, as <PREFIX>_LOG does (O _utils/_logs.py:17-25@b90fe1f), and words
+    # its request line as `Sending HTTP Request: <method> <url>` (O _base_client.py:1003@b90fe1f, L :1004@a345491).
+    # The client's Authorization header is merged after the `Request options` line, so no line shows it, redacted
+    # or not: the log checks the request line and the absences.
+    expect:
+      requests:
+        - method: GET
+          path: /accounts/acc_1
+          headers: { authorization: { equals: Bearer secret_k } }
+      outcomes: [{ result: { id: acc_1 } }]
+      logs:
+        present: ['Sending HTTP Request: GET https://api.conformance.invalid/accounts/acc_1']
+        absent: [secret_k]
+targetExceptions:
+  - target: go
+    kind: notWritten
+    buildVariant: v1
+    owner: 'phase 3, re-check on new evidence'
+    reason: "notWritten on go v1 because fixture basic is refused for accounts.list (cursor_page, a next_cursor field with has_more (PARTIALLY PINNED: K pagination.go:255-354@4b86a0d has a next-cursor field without has_more, and L has has_more only with cursor_id); and v1 writes no page types or auto-pager) (task 464 v1 survey of K, L and O; openai-go is not Stainless-generated, D103); this scenario's own method accounts.retrieve uses no refused shape; re-check when the fixture builds"

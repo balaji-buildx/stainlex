@@ -1,5 +1,5 @@
 import type { BaseStainlexClient } from '../client';
-import type { FilePropertyBag } from './builtin-types';
+import type { Fetch, FilePropertyBag } from './builtin-types';
 import { StainlexError } from '../core/error';
 import type { FinalRequestOptions, RequestOptions } from './request-options';
 import type { QueryFormat } from './utils/query';
@@ -92,12 +92,17 @@ const nameProperties = ['name', 'url', 'filename', 'path'] as const;
 /**
  * Checks that the runtime has a global `File`, which every upload is built as.
  *
+ * The message's first sentence is the reference SDK's, which its `tests/uploads.test.ts` pins; on a
+ * Node.js older than 20 it adds what to upgrade to.
+ *
  * @throws {StainlexError} when `File` is missing, as on Node 18.
  */
 export const checkFileSupport = (): void => {
   if (typeof File === 'undefined') {
+    const nodeVersion = typeof process === 'undefined' ? undefined : process.versions.node;
+    const isOldNode = nodeVersion !== undefined && parseInt(nodeVersion, 10) < 20;
     throw new StainlexError(
-      'Uploading files needs the global `File` class, which this runtime does not have. On Node.js, use version 20 or later.',
+      `\`File\` is not defined as a global, which is required for file uploads.${isOldNode ? ' On Node.js, use version 20 or later.' : ''}`,
     );
   }
 };
@@ -373,12 +378,17 @@ const joinCommaPart = (key: string, entries: readonly unknown[]): FormPart[] => 
  * added in the body's key order, so the form never depends on which upload finished first.
  *
  * @param body - the request body; each property is one form value.
+ * @param _fetch - the client, or the `fetch`, that sends the form. It is not read: it keeps the
+ *   reference signature, `createForm(body, fetch)` (hypeman-ts `22f83f9d` `src/internal/uploads.ts:125`).
+ *   The reference uses it to check that the `fetch` can send the global `FormData`; that check is not
+ *   made here.
  * @param arrayFormat - how arrays are written; this SDK's `multipartArrayFormat` by default.
  * @throws {StainlexError} when the runtime has no `File`, or a `comma` array holds a file or object.
  * @throws {TypeError} for a `null` value, or a value a form cannot send.
  */
 export const createForm = async (
   body: object | undefined,
+  _fetch: BaseStainlexClient | Fetch,
   arrayFormat: MultipartArrayFormat = multipartArrayFormat,
 ): Promise<FormData> => {
   checkFileSupport();
@@ -397,15 +407,16 @@ export const createForm = async (
  * `FormData`. No `Content-Type` is set, so `fetch` writes the header with the form's boundary.
  *
  * @param opts - the call's options, whose `body` holds the form's values.
- * @param _client - the client that sends the request. It is not read: it exists only so the generated
- *   call keeps the reference form, `multipartFormRequestOptions({ body, ...options }, this._client)`.
- *   The reference also uses it to check that the client's `fetch` can send the global `FormData`;
- *   that check is not made here, so a `fetch` that cannot (such as node-fetch v2) is not caught.
+ * @param fetch - the client, or the `fetch`, that sends the request. It is not read: it exists only so
+ *   the generated call keeps the reference form, `multipartFormRequestOptions({ body, ...options },
+ *   this._client)`, and a caller may pass a `fetch` instead, as the reference allows. The reference
+ *   also uses it to check that the `fetch` can send the global `FormData`; that check is not made
+ *   here, so a `fetch` that cannot (such as node-fetch v2) is not caught.
  */
 export const multipartFormRequestOptions = async <Options extends RequestOptions | FinalRequestOptions>(
   opts: Options,
-  _client: BaseStainlexClient,
+  fetch: BaseStainlexClient | Fetch,
 ): Promise<Options> => {
   const body = typeof opts.body === 'object' && opts.body !== null ? opts.body : undefined;
-  return { ...opts, body: await createForm(body) };
+  return { ...opts, body: await createForm(body, fetch) };
 };

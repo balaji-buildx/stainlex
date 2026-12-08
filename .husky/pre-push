@@ -3,4 +3,10 @@
 # If it is slow enough to tempt you into --no-verify, fix the slow step rather than skipping the hook.
 set -e
 
+# Git runs this hook with GIT_DIR (and, from a worktree, its siblings) pointing at this repository.
+# A spec that starts git without its own environment would inherit them and write into this repository
+# instead of its scratch one, as one did on 2026-11-14. Clear them so nothing under `pnpm check` can.
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_OBJECT_DIRECTORY \
+  GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_PREFIX GIT_QUARANTINE_PATH
+
 pnpm check

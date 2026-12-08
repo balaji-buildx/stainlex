@@ -80,18 +80,7 @@ export class ExtensionScanService {
    *   transform that wrote it).
    */
   scan(spec: ISpecDocument, context: IExtensionScanContext, collector: DiagnosticCollector): void {
-    const walk: IExtensionWalk = {
-      sites: [],
-      requestBodyReferences: new Set(),
-      parameterSchemaReferences: new Set(),
-      successResponsePointers: new Set(),
-      overriddenPointers: new Set(),
-      parameterContentSchemaPointers: new Set(),
-      useReferences: new Map(),
-      allOfOwnerKinds: new Map(),
-      pathParameterSchemaPointers: new Set(),
-      collapsedVariantPointers: new Set(),
-    };
+    const walk = this.createWalk();
     this.collectSites(spec.bundledDocument, SpecNodeKind.root, [], walk);
     const writtenRoots = this.parts.specReachabilityService.listWrittenRoots(
       spec.bundledDocument,
@@ -113,6 +102,37 @@ export class ExtensionScanService {
         });
       }
     }
+  }
+
+  /**
+   * Lists the extension names a spec uses, as `scan` reads them: the catalogued keys and every
+   * other `x-stainless-*` key, each once, sorted.
+   *
+   * @param spec - the loaded spec, whose bundled document is read.
+   * @returns the distinct names in code-point order, so the list is deterministic (P3).
+   * @remarks
+   * It judges nothing and raises nothing: `stainlex migrate` classifies each name itself.
+   */
+  listExtensionNames(spec: ISpecDocument): readonly string[] {
+    const walk = this.createWalk();
+    this.collectSites(spec.bundledDocument, SpecNodeKind.root, [], walk);
+    return [...new Set(walk.sites.map(({ name }) => name))].sort();
+  }
+
+  /** Starts a walk with nothing recorded. */
+  private createWalk(): IExtensionWalk {
+    return {
+      sites: [],
+      requestBodyReferences: new Set(),
+      parameterSchemaReferences: new Set(),
+      successResponsePointers: new Set(),
+      overriddenPointers: new Set(),
+      parameterContentSchemaPointers: new Set(),
+      useReferences: new Map(),
+      allOfOwnerKinds: new Map(),
+      pathParameterSchemaPointers: new Set(),
+      collapsedVariantPointers: new Set(),
+    };
   }
 
   /**

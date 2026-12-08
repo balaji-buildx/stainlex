@@ -1,0 +1,16 @@
+# Test values for shapes the generator once refused and now derives (F35, task 500).
+edition: 2026-05-06
+organization: { name: derivedvalues }
+environments: { production: https://api.derivedvalues.example }
+client_settings:
+  opts:
+    api_key: { type: string, read_env: DERIVEDVALUES_API_KEY }
+resources:
+  items:
+    models:
+      binding: Binding
+    methods:
+      list: get /items
+      create: post /items
+targets:
+  typescript: { package_name: derivedvalues }

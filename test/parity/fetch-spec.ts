@@ -12,27 +12,24 @@
 // A file already cached with its pinned SHA-256 is not downloaded again.
 //
 // Run by Node directly, with its built-in type stripping, so it uses only erasable TypeScript and
-// imports nothing but Node built-ins, the reference files and the pure pin helpers.
+// imports nothing but Node built-ins, the reference files and the shared fetcher
+// (test/reference/reference-fetcher.ts), which holds the download, gzip, SHA-256 and pin logic.
 
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { gunzipSync } from 'node:zlib';
 
 import anthropicReference from './anthropic-0.85.0/reference.json' with { type: 'json' };
 import cloudflareReference from './cloudflare-typescript/reference.json' with { type: 'json' };
 import type { IPinnedFile } from './interfaces/i-pinned-file.js';
 import type { IPinnedSource } from './interfaces/i-pinned-source.js';
+import { treeUrl } from './pinned-source.ts';
 import {
-  downloadPinnedEntries,
-  isGitTree,
-  rawFileUrl,
-  toSha256,
-  treeUrl,
-} from './pinned-source.ts';
-
-/** The first two bytes of every gzip stream. archive.org can serve the spec still gzip-encoded. */
-const gzipMagicBytes: readonly number[] = [0x1f, 0x8b];
+  fetchPinnedFile,
+  fetchPinnedSource,
+  pinSourceFiles,
+  storeCacheFile,
+} from '../reference/reference-fetcher.ts';
 
 /** Where the fetched files are kept: git-ignored, so none is committed. */
 const cacheDirectory = fileURLToPath(new URL('.cache/', import.meta.url));
@@ -45,93 +42,39 @@ const cloudflareReferencePath = fileURLToPath(
   new URL('cloudflare-typescript/reference.json', import.meta.url),
 );
 
-/** GitHub's REST API refuses a request with no `User-Agent`. */
-const listingHeaders: Readonly<Record<string, string>> = {
-  accept: 'application/vnd.github+json',
-  'user-agent': 'stainlex-parity-fetch',
-};
-
 /**
- * Says whether bytes are a gzip stream, by their magic number rather than by a response header,
- * because archive.org does not always label an encoded body.
- *
- * @param bytes - the downloaded bytes.
- * @returns `true` when they start with the gzip magic number.
- */
-function isGzip(bytes: Uint8Array): boolean {
-  return gzipMagicBytes.every((magicByte, index) => bytes[index] === magicByte);
-}
-
-/**
- * Downloads one URL's bytes.
- *
- * @param url - where to download from.
- * @param headers - request headers, if any.
- * @returns the bytes, decompressed when they are a gzip stream.
- * @throws Error when the server answers with a status other than 2xx.
- */
-async function download(
-  url: string,
-  headers: Readonly<Record<string, string>> = {},
-): Promise<Uint8Array> {
-  const response = await fetch(url, { headers });
-  if (!response.ok) {
-    throw new Error(`${url} answered ${String(response.status)}.`);
-  }
-  const downloaded = new Uint8Array(await response.arrayBuffer());
-  return isGzip(downloaded) ? gunzipSync(downloaded) : downloaded;
-}
-
-/**
- * Says whether a cache file exists with the pinned SHA-256, so it need not be downloaded again.
- *
- * @param cacheFile - its path below `.cache/`.
- * @param pinnedSha256 - the SHA-256 it must have.
- * @returns `true` when it is cached and matches.
- */
-function isCachedWith(cacheFile: string, pinnedSha256: string): boolean {
-  const cachePath = join(cacheDirectory, cacheFile);
-  return existsSync(cachePath) && toSha256(readFileSync(cachePath)) === pinnedSha256;
-}
-
-/**
- * Stores bytes in the cache: written beside the final name and renamed into place, so an
- * interrupted write never leaves a file the parity run would trust.
- *
- * @param cacheFile - its path below `.cache/`.
- * @param bytes - the checked bytes.
- */
-function storeCacheFile(cacheFile: string, bytes: Uint8Array): void {
-  const cachePath = join(cacheDirectory, cacheFile);
-  mkdirSync(dirname(cachePath), { recursive: true });
-  writeFileSync(`${cachePath}.partial`, bytes);
-  renameSync(`${cachePath}.partial`, cachePath);
-}
-
-/**
- * Fetches one pinned file unless it is already cached with its SHA-256.
+ * Fetches one pinned file unless it is already cached with its SHA-256, and says which.
  *
  * @param url - where to download it from.
  * @param pinnedSha256 - the SHA-256 it must have.
  * @param cacheFile - its path below `.cache/`.
  * @throws Error when the download fails or the SHA-256 does not match.
  */
-async function fetchPinnedFile(
+async function fetchLoggedFile(
   url: string,
   pinnedSha256: string,
   cacheFile: string,
 ): Promise<void> {
-  if (isCachedWith(cacheFile, pinnedSha256)) {
-    console.log(`Kept ${cacheFile}: already cached with the pinned SHA-256.`);
-    return;
-  }
-  const bytes = await download(url);
-  const sha256 = toSha256(bytes);
-  if (sha256 !== pinnedSha256) {
-    throw new Error(`Refused ${url}: its SHA-256 is ${sha256}, not the pinned ${pinnedSha256}.`);
-  }
-  storeCacheFile(cacheFile, bytes);
-  console.log(`Stored ${cacheFile} (SHA-256 ${sha256}).`);
+  logCacheFile(
+    cacheFile,
+    pinnedSha256,
+    await fetchPinnedFile(url, pinnedSha256, join(cacheDirectory, cacheFile), fetch),
+  );
+}
+
+/**
+ * Says whether a pinned file was downloaded or already cached.
+ *
+ * @param cacheFile - its path below `.cache/`.
+ * @param sha256 - its pinned SHA-256.
+ * @param downloaded - `false` when the cached copy was kept.
+ */
+function logCacheFile(cacheFile: string, sha256: string, downloaded: boolean): void {
+  console.log(
+    downloaded
+      ? `Stored ${cacheFile} (SHA-256 ${sha256}).`
+      : `Kept ${cacheFile}: already cached with the pinned SHA-256.`,
+  );
 }
 
 /**
@@ -149,15 +92,10 @@ async function fetchPinnedFile(
  */
 async function pinSource(source: IPinnedSource): Promise<IPinnedFile[]> {
   console.log(`Listing ${treeUrl(source)} for the rules ${source.include.join(', ')}.`);
-  const listingBytes = await download(treeUrl(source), listingHeaders);
-  storeCacheFile(`${source.cacheDirectory}.tree.json`, listingBytes);
-  const listing: unknown = JSON.parse(new TextDecoder().decode(listingBytes));
-  if (!isGitTree(listing)) {
-    throw new Error(`${treeUrl(source)} did not answer with a tree listing.`);
-  }
-  const downloads = await downloadPinnedEntries(source, listing, (url) => download(url));
+  const { listingBytes, downloads } = await pinSourceFiles(source, fetch);
+  storeCacheFile(join(cacheDirectory, `${source.cacheDirectory}.tree.json`), listingBytes);
   for (const file of downloads) {
-    storeCacheFile(join(source.cacheDirectory, file.path), file.bytes);
+    storeCacheFile(join(cacheDirectory, source.cacheDirectory, file.path), file.bytes);
     console.log(`Pinned ${file.path} (${String(file.bytes.byteLength)} bytes).`);
   }
   return downloads.map((file) => ({ path: file.path, sha256: file.sha256 }));
@@ -169,14 +107,10 @@ async function pinSource(source: IPinnedSource): Promise<IPinnedFile[]> {
  * @param source - the pinned source.
  * @throws Error on the first download that fails or does not match.
  */
-async function fetchPinnedSource(source: IPinnedSource): Promise<void> {
-  for (const file of source.files) {
-    await fetchPinnedFile(
-      rawFileUrl(source, file.path),
-      file.sha256,
-      join(source.cacheDirectory, file.path),
-    );
-  }
+async function fetchLoggedSource(source: IPinnedSource): Promise<void> {
+  await fetchPinnedSource(source, cacheDirectory, fetch, (file, downloaded) => {
+    logCacheFile(join(source.cacheDirectory, file.path), file.sha256, downloaded);
+  });
 }
 
 /**
@@ -190,7 +124,7 @@ async function fetchSource(
   recordPins: (pins: IPinnedFile[]) => void,
 ): Promise<void> {
   if (source.files.length > 0) {
-    await fetchPinnedSource(source);
+    await fetchLoggedSource(source);
     return;
   }
   try {
@@ -219,12 +153,12 @@ function writeReference<TContent>(path: string, content: TContent): void {
 const anthropicTests: IPinnedSource = anthropicReference.tests;
 const cloudflareSource: IPinnedSource = cloudflareReference;
 
-await fetchPinnedFile(
+await fetchLoggedFile(
   anthropicReference.specUrl,
   anthropicReference.specSha256,
   anthropicReference.specCacheFile,
 );
-await fetchPinnedFile(
+await fetchLoggedFile(
   anthropicReference.apiMdUrl,
   anthropicReference.apiMdSha256,
   anthropicReference.apiMdCacheFile,

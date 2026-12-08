@@ -38,6 +38,12 @@ const fileValueType: TypeReference = {
   isRecursionCut: false,
 };
 
+/** The encodings whose body is one file parameter sent as raw bytes: binary and NDJSON (MB-3, F15). */
+const fileBodyEncodings: ReadonlyArray<RequestEncoding | null> = [
+  RequestEncoding.binary,
+  RequestEncoding.ndjson,
+];
+
 /** The type of a `text/*` request body's one parameter: a string (MB-3). */
 const stringValueType: TypeReference = {
   kind: TypeReferenceKind.primitive,
@@ -113,10 +119,10 @@ export class BodyParameterService {
   ): IMethodParameters {
     const { requestBody } = endpoint;
     const encoding = toRequestEncoding(requestBody?.mediaType ?? null);
-    if (requestBody === null || encoding === null || encoding === RequestEncoding.ndjson) {
+    if (requestBody === null || encoding === null || this.isUnsourcedBody(requestBody, encoding)) {
       return this.buildNoBody();
     }
-    if (encoding === RequestEncoding.binary) {
+    if (fileBodyEncodings.includes(encoding)) {
       return this.buildPositionalBody(requestBody, configuredName, fileValueType, true);
     }
     if (encoding === RequestEncoding.text) {
@@ -128,6 +134,18 @@ export class BodyParameterService {
       );
     }
     return this.buildFieldBody(requestBody, encoding, context, configuredName);
+  }
+
+  /**
+   * Whether a body has no source for how Stainless sends it: a JSON Lines body that is not NDJSON, or
+   * an optional NDJSON one (CF-TS shows required bodies only, R5 section 1). Such a body gets no
+   * parameter, and the TypeScript writer refuses the method.
+   */
+  private isUnsourcedBody(requestBody: IEndpointBody, encoding: RequestEncoding): boolean {
+    return (
+      encoding === RequestEncoding.jsonl ||
+      (encoding === RequestEncoding.ndjson && !requestBody.isRequired)
+    );
   }
 
   /**
@@ -208,6 +226,7 @@ export class BodyParameterService {
       parameters: [parameter],
       bodyParameterName,
       composedModels: [],
+      bodyModelName: null,
       objectConstraints: null,
     };
   }
@@ -218,6 +237,7 @@ export class BodyParameterService {
       parameters: [],
       bodyParameterName: null,
       composedModels: [],
+      bodyModelName: null,
       objectConstraints: null,
     };
   }
@@ -261,6 +281,7 @@ export class BodyParameterService {
       parameters: [parameter],
       bodyParameterName,
       composedModels: [],
+      bodyModelName: null,
       objectConstraints: null,
     };
   }
@@ -323,6 +344,7 @@ export class BodyParameterService {
         parameters: [],
         bodyParameterName: null,
         composedModels: [],
+        bodyModelName: null,
         objectConstraints: null,
       };
     }
@@ -358,7 +380,15 @@ export class BodyParameterService {
       parameters,
       bodyParameterName: null,
       composedModels: body.composedModels,
+      bodyModelName: this.findBodyModelName(written, context),
       objectConstraints: body.objectConstraints,
     };
+  }
+
+  /** The declared model a body schema is a `$ref` to, directly (`IMethodParameters.bodyModelName`). */
+  private findBodyModelName(written: IOpenApiSchema, context: ISchemaContext): string | null {
+    return written.$ref === undefined
+      ? null
+      : (context.modelNamesByReference.get(written.$ref) ?? null);
   }
 }

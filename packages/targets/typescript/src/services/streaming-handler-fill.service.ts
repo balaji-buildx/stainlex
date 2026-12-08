@@ -4,9 +4,8 @@ import {
   StreamingAction,
   StreamingMatch,
 } from '@stainlex/sdk-model';
-import type { IOutputFile } from '@stainlex/writer-kit';
+import { type IOutputFile, listReachedHandlers } from '@stainlex/writer-kit';
 
-import { listReachedHandlers } from '../constants/streaming-method.constant.js';
 import { StreamingSlot } from '../enums/streaming-slot.enum.js';
 import type { IClientBaseSlotFill } from '../interfaces/i-client-base-slot-fill.js';
 import type { IClientBaseSlotWriter } from '../interfaces/i-client-base-slot-writer.js';

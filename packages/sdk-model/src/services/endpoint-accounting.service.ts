@@ -265,6 +265,7 @@ export class EndpointAccountingService {
     return {
       spec: spec.positions.positionOf(jsonPointer),
       config: spec.positions.configOriginOf(jsonPointer),
+      surface: null,
     };
   }
 }

@@ -70,7 +70,11 @@ export class KeyPathService {
    *   not written there.
    */
   locateConfigKey(document: IConfigDocument, tokens: readonly string[]): IDiagnosticLocation {
-    return { spec: null, config: document.positions.positionOf(this.format(tokens)) };
+    return {
+      spec: null,
+      config: document.positions.positionOf(this.format(tokens)),
+      surface: null,
+    };
   }
 
   /**
@@ -278,6 +282,29 @@ export class KeyPathService {
       tokens.at(-1) === subresourcesKey &&
       this.foldSubresources([...tokens, anyNameToken]).length === 2
     );
+  }
+
+  /**
+   * Reads the value at a key path of the config's data (M5b task 460, moved from `EditionService`
+   * so the unhonoured-key report reads values the same way).
+   *
+   * @remarks
+   * Walks the data rather than the interface because the registry names keys as data, and a key
+   * the config interface does not model (`targets.python.options.use_uv`) is still readable.
+   *
+   * @param data - the config's data, validated or not.
+   * @param tokens - the key path's name tokens.
+   * @returns the value, or `undefined` when no such key is set.
+   */
+  readValue(data: unknown, tokens: readonly string[]): unknown {
+    let current: unknown = data;
+    for (const token of tokens) {
+      if (typeof current !== 'object' || current === null) {
+        return undefined;
+      }
+      current = Reflect.get(current, token);
+    }
+    return current;
   }
 
   private unquote(quoted: string): string {

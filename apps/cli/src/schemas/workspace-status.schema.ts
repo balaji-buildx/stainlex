@@ -1,7 +1,7 @@
+import { diagnosticSchema, nullValueSchema } from '@stainlex/core';
 import type { JSONSchemaType } from 'ajv';
 
 import type { IWorkspaceStatusReport } from '../interfaces/i-workspace-status-report.js';
-import { diagnosticSchema, nullValueSchema } from './diagnostic.schema.js';
 
 /**
  * The schema of the `workspace status --format json` document.

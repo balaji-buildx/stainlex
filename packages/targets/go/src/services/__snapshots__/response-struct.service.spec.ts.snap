@@ -1,0 +1,388 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`the v2 response structs, unions and enums (M5b task 448) > writes client-core with the constant package and no constant (H ships it empty) > client-core shared/constant/constants.go 1`] = `
+"// File generated from our OpenAPI spec by stainlex 0.0.0-test.
+
+package constant
+
+import (
+	shimjson "conformance.invalid/acme-go/internal/encoding/json"
+)
+
+type Constant[T any] interface {
+	Default() T
+}
+
+// ValueOf gives the default value of a constant from its type. It's helpful when
+// constructing constants as variants in a one-of. Note that empty structs are
+// marshalled by default. Usage: constant.ValueOf[constant.Foo]()
+func ValueOf[T Constant[T]]() T {
+	var t T
+	return t.Default()
+}
+
+type constant[T any] interface {
+	Constant[T]
+	*T
+}
+
+func marshalString[T ~string, PT constant[T]](v T) ([]byte, error) {
+	var zero T
+	if v == zero {
+		v = PT(&v).Default()
+	}
+	return shimjson.Marshal(string(v))
+}
+"
+`;
+
+exports[`the v2 response structs, unions and enums (M5b task 448) > writes every response shape as snapshotted; the SDK builds and its Go test passes > card.go 1`] = `
+"// File generated from our OpenAPI spec by stainlex 0.0.0-test.
+
+package shapeco
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"slices"
+
+	"example.invalid/shapeco-go/internal/apijson"
+	"example.invalid/shapeco-go/internal/requestconfig"
+	"example.invalid/shapeco-go/option"
+	"example.invalid/shapeco-go/packages/param"
+	"example.invalid/shapeco-go/packages/respjson"
+	"example.invalid/shapeco-go/shared/constant"
+)
+
+// CardService contains methods and other services that help with interacting with
+// the shapeco API.
+//
+// Note, unlike clients, this service does not read variables from the environment
+// automatically. You should not instantiate this service directly, and instead use
+// the [NewCardService] method instead.
+type CardService struct {
+	Options []option.RequestOption
+}
+
+// NewCardService generates a new service that applies the given options to each
+// request. These options are applied after the parent client's options (if there
+// is one), and before any request-specific options.
+func NewCardService(opts ...option.RequestOption) (r CardService) {
+	r = CardService{}
+	r.Options = opts
+	return
+}
+
+func (r *CardService) New(ctx context.Context, body CardNewParams, opts ...option.RequestOption) (res *Card, err error) {
+	opts = slices.Concat(r.Options, opts)
+	path := "cards"
+	err = requestconfig.ExecuteNewRequest(ctx, http.MethodPost, path, body, &res, opts...)
+	return res, err
+}
+
+type Card struct {
+	ID    string \`json:"id" api:"required"\`
+	Brand string \`json:"brand" api:"required"\`
+	// Why the card closed.
+	ClosedReason string \`json:"closed_reason" api:"required"\`
+	// Spend limits.
+	Limits    Limits        \`json:"limits" api:"required"\`
+	Object    constant.Card \`json:"object" default:"card"\`
+	Events    []EventUnion  \`json:"events"\`
+	LastEvent EventUnion    \`json:"last_event"\`
+	Memo      string        \`json:"memo" api:"nullable"\`
+	// The card network.
+	//
+	// Any of "visa", "mastercard".
+	Network Network \`json:"network"\`
+	// The card state.
+	//
+	// Any of "OPEN", "PAUSED".
+	State CardState \`json:"state"\`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		ID           respjson.Field
+		Brand        respjson.Field
+		ClosedReason respjson.Field
+		Limits       respjson.Field
+		Object       respjson.Field
+		Events       respjson.Field
+		LastEvent    respjson.Field
+		Memo         respjson.Field
+		Network      respjson.Field
+		State        respjson.Field
+		ExtraFields  map[string]respjson.Field
+		raw          string
+	} \`json:"-"\`
+}
+
+// Returns the unmodified JSON received from the API
+func (r Card) RawJSON() string { return r.JSON.raw }
+func (r *Card) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// The card state.
+type CardState string
+
+const (
+	CardStateOpen   CardState = "OPEN"
+	CardStatePaused CardState = "PAUSED"
+)
+
+// Spend limits.
+type Limits struct {
+	Daily   int64 \`json:"daily" api:"required"\`
+	Monthly int64 \`json:"monthly"\`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		Daily       respjson.Field
+		Monthly     respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} \`json:"-"\`
+}
+
+// Returns the unmodified JSON received from the API
+func (r Limits) RawJSON() string { return r.JSON.raw }
+func (r *Limits) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// ToParam converts this Limits to a LimitsParam.
+//
+// Warning: the fields of the param type will not be present. ToParam should only
+// be used at the last possible moment before sending a request. Test for this with
+// LimitsParam.Overrides()
+func (r Limits) ToParam() LimitsParam {
+	return param.Override[LimitsParam](json.RawMessage(r.RawJSON()))
+}
+
+// Spend limits.
+//
+// The property Daily is required.
+type LimitsParam struct {
+	Daily   int64            \`json:"daily" api:"required"\`
+	Monthly param.Opt[int64] \`json:"monthly,omitzero"\`
+	paramObj
+}
+
+func (r LimitsParam) MarshalJSON() (data []byte, err error) {
+	type shadow LimitsParam
+	return param.MarshalObject(r, (*shadow)(&r))
+}
+func (r *LimitsParam) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// The card network.
+type Network string
+
+const (
+	NetworkVisa       Network = "visa"
+	NetworkMastercard Network = "mastercard"
+)
+
+// EventUnion contains all possible properties and values from [CardOpened],
+// [CardPaused].
+//
+// Use the [EventUnion.AsAny] method to switch on the variant.
+//
+// Use the methods beginning with 'As' to cast the union to one of its variants.
+type EventUnion struct {
+	CardID string \`json:"card_id"\`
+	// This field is from variant [CardOpened].
+	OpenedBy string \`json:"opened_by"\`
+	// Any of "card.opened", "card.paused".
+	Type string \`json:"type"\`
+	// This field is from variant [CardPaused].
+	Reason string \`json:"reason"\`
+	JSON   struct {
+		CardID   respjson.Field
+		OpenedBy respjson.Field
+		Type     respjson.Field
+		Reason   respjson.Field
+		raw      string
+	} \`json:"-"\`
+}
+
+// anyEvent is implemented by each variant of [EventUnion] to add type safety for
+// the return type of [EventUnion.AsAny]
+type anyEvent interface {
+	implEventUnion()
+}
+
+func (CardOpened) implEventUnion() {}
+func (CardPaused) implEventUnion() {}
+
+// Use the following switch statement to find the correct variant
+//
+//	switch variant := EventUnion.AsAny().(type) {
+//	case shapeco.CardOpened:
+//	case shapeco.CardPaused:
+//	default:
+//	  fmt.Errorf("no variant present")
+//	}
+func (u EventUnion) AsAny() anyEvent {
+	switch u.Type {
+	case "card.opened":
+		return u.AsCardOpened()
+	case "card.paused":
+		return u.AsCardPaused()
+	}
+	return nil
+}
+
+func (u EventUnion) AsCardOpened() (v CardOpened) {
+	apijson.UnmarshalRoot(json.RawMessage(u.JSON.raw), &v)
+	return
+}
+
+func (u EventUnion) AsCardPaused() (v CardPaused) {
+	apijson.UnmarshalRoot(json.RawMessage(u.JSON.raw), &v)
+	return
+}
+
+// Returns the unmodified JSON received from the API
+func (u EventUnion) RawJSON() string { return u.JSON.raw }
+
+func (r *EventUnion) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+type CardOpened struct {
+	CardID   string              \`json:"card_id" api:"required"\`
+	OpenedBy string              \`json:"opened_by" api:"required"\`
+	Type     constant.CardOpened \`json:"type" default:"card.opened"\`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		CardID      respjson.Field
+		OpenedBy    respjson.Field
+		Type        respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} \`json:"-"\`
+}
+
+// Returns the unmodified JSON received from the API
+func (r CardOpened) RawJSON() string { return r.JSON.raw }
+func (r *CardOpened) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+type CardPaused struct {
+	CardID string              \`json:"card_id" api:"required"\`
+	Type   constant.CardPaused \`json:"type" default:"card.paused"\`
+	Reason string              \`json:"reason"\`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		CardID      respjson.Field
+		Type        respjson.Field
+		Reason      respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} \`json:"-"\`
+}
+
+// Returns the unmodified JSON received from the API
+func (r CardPaused) RawJSON() string { return r.JSON.raw }
+func (r *CardPaused) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+type CardNewParams struct {
+	Limits       LimitsParam       \`json:"limits,omitzero" api:"required"\`
+	Name         string            \`json:"name" api:"required"\`
+	Memo         param.Opt[string] \`json:"memo,omitzero"\`
+	BackupLimits LimitsParam       \`json:"backup_limits,omitzero"\`
+	paramObj
+}
+
+func (r CardNewParams) MarshalJSON() (data []byte, err error) {
+	type shadow CardNewParams
+	return param.MarshalObject(r, (*shadow)(&r))
+}
+func (r *CardNewParams) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+"
+`;
+
+exports[`the v2 response structs, unions and enums (M5b task 448) > writes every response shape as snapshotted; the SDK builds and its Go test passes > shared/constant/constants.go 1`] = `
+"// File generated from our OpenAPI spec by stainlex 0.0.0-test.
+
+package constant
+
+import (
+	shimjson "example.invalid/shapeco-go/internal/encoding/json"
+)
+
+type Constant[T any] interface {
+	Default() T
+}
+
+// ValueOf gives the default value of a constant from its type. It's helpful when
+// constructing constants as variants in a one-of. Note that empty structs are
+// marshalled by default. Usage: constant.ValueOf[constant.Foo]()
+func ValueOf[T Constant[T]]() T {
+	var t T
+	return t.Default()
+}
+
+type Card string       // Always "card"
+type CardOpened string // Always "card.opened"
+type CardPaused string // Always "card.paused"
+
+func (c Card) Default() Card             { return "card" }
+func (c CardOpened) Default() CardOpened { return "card.opened" }
+func (c CardPaused) Default() CardPaused { return "card.paused" }
+
+func (c Card) MarshalJSON() ([]byte, error)       { return marshalString(c) }
+func (c CardOpened) MarshalJSON() ([]byte, error) { return marshalString(c) }
+func (c CardPaused) MarshalJSON() ([]byte, error) { return marshalString(c) }
+
+type constant[T any] interface {
+	Constant[T]
+	*T
+}
+
+func marshalString[T ~string, PT constant[T]](v T) ([]byte, error) {
+	var zero T
+	if v == zero {
+		v = PT(&v).Default()
+	}
+	return shimjson.Marshal(string(v))
+}
+"
+`;
+
+exports[`the v2 response structs, unions and enums (M5b task 448) > writes serialisation's Item and its inline enum as snapshotted, and refuses the params shapes no pin shows > serialisation Item 1`] = `
+"type Item struct {
+	ID   string \`json:"id" api:"required"\`
+	Name string \`json:"name" api:"required"\`
+	// Any of "active", "closed".
+	Status ItemStatus \`json:"status"\`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		ID          respjson.Field
+		Name        respjson.Field
+		Status      respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} \`json:"-"\`
+}
+
+// Returns the unmodified JSON received from the API
+func (r Item) RawJSON() string { return r.JSON.raw }
+func (r *Item) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+type ItemStatus string
+
+const (
+	ItemStatusActive ItemStatus = "active"
+	ItemStatusClosed ItemStatus = "closed"
+)"
+`;

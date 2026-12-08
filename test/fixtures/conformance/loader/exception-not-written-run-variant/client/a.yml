@@ -1,0 +1,9 @@
+fixture: basic
+description: A notWritten exception for one run variant, though a refused build fails every run variant.
+client: {}
+routes: []
+calls: [{ target: accounts.retrieve, mode: await }]
+expect: { requests: [], outcomes: [{ result: null }] }
+divergences: []
+targetExceptions:
+  - { target: python, kind: notWritten, owner: F22, reason: refused shape, runVariant: sync }

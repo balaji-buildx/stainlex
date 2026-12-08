@@ -29,7 +29,7 @@ export class UnwritableSdkModelException extends DomainException {
   constructor(
     readonly target: string,
     readonly subject: string,
-    reason: string,
+    readonly reason: string,
   ) {
     super(`The ${target} target cannot write ${subject} yet: ${reason}`);
   }

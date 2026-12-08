@@ -99,6 +99,10 @@ export class MemberExclusionService {
         method.bodyParameterName,
       ),
       responseType: this.omitFromNullable(method.responseType),
+      pagination:
+        method.pagination === null
+          ? null
+          : { ...method.pagination, itemType: this.omitFromType(method.pagination.itemType) },
     };
   }
 

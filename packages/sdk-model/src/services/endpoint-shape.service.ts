@@ -8,6 +8,7 @@ import type {
   SpecPointerService,
 } from '@stainlex/openapi';
 
+import { listJsonEncodedParts } from '../constants/media-type-encoding.constant.js';
 import { isJsonMediaType, findSuccessStatus } from '../constants/openapi.constant.js';
 import type { IEndpoint } from '../interfaces/i-endpoint.js';
 import type { IEndpointBody } from '../interfaces/i-endpoint-body.js';
@@ -216,6 +217,7 @@ export class EndpointShapeService {
       mediaTypes,
       mediaType: mediaType === '' ? null : mediaType,
       isJson,
+      jsonEncodedParts: listJsonEncodedParts(content, mediaType),
       jsonSchema: isJson ? schema : null,
       schema,
       schemaLocation: this.locateSchema(resolved.specPointer, mediaType),

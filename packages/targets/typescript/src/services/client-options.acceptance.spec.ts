@@ -12,7 +12,7 @@ import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createTypescriptModule } from '../typescript.module.js';
 import { importGeneratedClient } from './stub-server.spec-support.js';
-import { compileStrictly } from './typescript-compile.spec-support.js';
+import { compileStrictly } from '../test-support/typescript-compile.spec-support.js';
 import { requireShape } from './unwritable-shape.spec-support.js';
 
 const context = { generatorVersion: '0.0.0-test' };
@@ -208,7 +208,7 @@ describe('client keys and option values in TypeScript (F10 contracts 1 and 2)', 
     const { files } = await buildSdk(['  default_client_name: acme_cloud']);
 
     const client = readClientFile(files);
-    expect(client).toContain('export class AcmeCloud extends BaseAcmeCloud {');
+    expect(client).toContain('export class AcmeCloud {');
     expect(client).toContain('static AcmeCloud = this;');
     expect(client).toContain('throw new Errors.AcmeCloudError(');
     expectCompiles(files);
@@ -560,6 +560,71 @@ describe('environments, server variables and withOptions in TypeScript (F10 cont
     expect(client.withOptions({ timeout: 5 }).baseURL).toBe('https://custom.acme.example');
     vi.stubEnv('ACME_BASE_URL', 'https://env.acme.example');
     expect(new Acme({}).baseURL).toBe('https://env.acme.example');
+  });
+
+  it('hypeman-ts-22f83f9d ClientOptions#environment: one environment writes no environment option and no environments map, as H, I and G do', async () => {
+    const { model, files } = await buildSdk(acmeNameSetting);
+
+    expect(typeScriptWriter.findUnwritableShapes(model)).toEqual([]);
+    const clientFile = readClientFile(files);
+    expect(clientFile).not.toMatch(/\benvironment\?:/);
+    expect(clientFile).not.toMatch(/\bconst environments\b|\btype Environment\b/);
+    expect(clientFile).toContain("return this.baseURL !== 'https://api.acme.example';");
+    expectCompiles(files);
+    const Acme = await importClientClass(files, 'Acme');
+    expect(new Acme({}).baseURL).toBe('https://api.acme.example');
+    const custom = new Acme({ baseURL: 'https://custom.acme.example' });
+    expect(custom.withOptions({ timeout: 5 }).baseURL).toBe('https://custom.acme.example');
+    expect(new Acme({}).withOptions({ timeout: 5 }).baseURL).toBe('https://api.acme.example');
+    vi.stubEnv('ACME_BASE_URL', 'https://env.acme.example');
+    expect(new Acme({}).baseURL).toBe('https://env.acme.example');
+  });
+
+  it('hypeman-ts-22f83f9d Hypeman#getAPIList and #requestAPIList: an SDK with no pagination writes neither, nor the page imports, as H and I do', async () => {
+    const { files } = await buildSdk(acmeNameSetting);
+
+    const clientFile = readClientFile(files);
+    expect(clientFile).not.toMatch(
+      /\bgetAPIList\b|\brequestAPIList\b|\bPagePromise\b|\bAbstractPage\b|\bPagination\b/,
+    );
+    expectCompiles(files);
+  });
+
+  it('hypeman-ts-22f83f9d BaseHypeman: without enable_treeshaking the client class holds the request loop itself, with no Base<Client>, as H, I, G and OA cf810ed5 do', async () => {
+    const { files } = await buildSdk(acmeNameSetting);
+
+    expect(readClientFile(files)).toMatch(/^export class Acme \{$/m);
+    expect(
+      files.filter(({ content }) => /\bBaseAcme\b/.test(content)).map(({ path }) => path),
+    ).toEqual([]);
+    expectCompiles(files);
+    const Acme = await importClientClass(files, 'Acme');
+    expect(Object.getPrototypeOf(Acme)).toBe(Function.prototype);
+  });
+
+  it('one environment with a server variable fills it with no environment option', async () => {
+    const { files } = await buildSdk(regionOption, [
+      'environments:',
+      '  production: https://{region}.api.acme.example',
+    ]);
+
+    expectCompiles(files);
+    const Acme = await importClientClass(files, 'Acme');
+    expect(new Acme({ region: 'eu' }).baseURL).toBe('https://eu.api.acme.example');
+    expect(new Acme({ region: 'eu' }).withOptions({ region: 'us' }).baseURL).toBe(
+      'https://us.api.acme.example',
+    );
+    expect(captureConstructionError(() => new Acme({})).constructor.name).toBe('AcmeError');
+  });
+
+  it('#baseURLOverridden compares with the first environment (LI a443d3c3 client.ts:607-609), and is true with none', async () => {
+    const none = await buildSdk(acmeNameSetting, []);
+    const two = await buildSdk(acmeNameSetting, twoEnvironments);
+
+    expect(readClientFile(none.files)).toContain('return true;');
+    expect(readClientFile(two.files)).toContain(
+      "return this.baseURL !== environments[this._options.environment || 'production'];",
+    );
   });
 
   it('withOptions on a sandbox client keeps sandbox and does not throw', async () => {

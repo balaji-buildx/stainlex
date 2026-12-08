@@ -1,0 +1,2671 @@
+{
+  "specUrl": "https://web.archive.org/web/2026id_/https://storage.googleapis.com/stainless-sdk-openapi-specs/anthropic/anthropic-04225437444990f383d0581df2f07022baab6ad510de0f3a8bd6b07c38d83cc9.yml",
+  "specSha256": "04225437444990f383d0581df2f07022baab6ad510de0f3a8bd6b07c38d83cc9",
+  "specCacheFile": "anthropic-04225437-openapi.yml",
+  "tests": {
+    "repository": "anthropics/anthropic-sdk-python",
+    "commit": "40155dac9afd9a8ae5d2bb70e1269a2c2671026e",
+    "cacheDirectory": "anthropic-sdk-python-0.90.0-source",
+    "include": [
+      "^src/",
+      "^tests/",
+      "^scripts/",
+      "^pyproject[.]toml$",
+      "^[.]stats[.]yml$",
+      "^README[.]md$",
+      "^api[.]md$",
+      "^[.]github/workflows/(ci|create-releases|release-doctor|publish-[a-z]+)[.]yml$",
+      "^bin/(check-release-environment|publish-[a-z]+)$",
+      "^[.]release-please-manifest[.]json$",
+      "^release-please-config[.]json$",
+      "^CHANGELOG[.]md$",
+      "^noxfile[.]py$",
+      "^Brewfile$",
+      "^[.]python-version$",
+      "^requirements-dev[.]lock$",
+      "^uv[.]lock$"
+    ],
+    "files": [
+      {
+        "path": ".github/workflows/ci.yml",
+        "sha256": "f5367d4c98af9fdf6b729e9b1f699516ee930480f96965dd4a11ce6ec6f74294"
+      },
+      {
+        "path": ".github/workflows/create-releases.yml",
+        "sha256": "10936145f2dd0710f69fb6b4bfbd0311b50f77251c12589475889f9942ed7c4b"
+      },
+      {
+        "path": ".github/workflows/publish-pypi.yml",
+        "sha256": "9f1d2f0736be8da4048f4139c5df5d9b21eeb934ee9c50c1c578579b2c496b0f"
+      },
+      {
+        "path": ".github/workflows/release-doctor.yml",
+        "sha256": "7be438edaf772d91c45f91e601e4ae4647e24b7f1ec8d4668b753bd55b591fd6"
+      },
+      {
+        "path": ".python-version",
+        "sha256": "16457064a67eebfcf1b4778722f77c7e27867d4f946ff9c4d8745a7ea7967057"
+      },
+      {
+        "path": ".release-please-manifest.json",
+        "sha256": "ddf2a9ea1385971f48fc5b8d1daae9a49b530b2f98dd6e20ca634648de8ac7e3"
+      },
+      {
+        "path": ".stats.yml",
+        "sha256": "99956bb390867ec2e724525559e482e556d98eb34533e75a05077554b1aa57ce"
+      },
+      {
+        "path": "Brewfile",
+        "sha256": "03cd4a45e357f5f5146bf8aa0dcc03ceb604d6ef88bda5caccb42d4ec971e351"
+      },
+      {
+        "path": "CHANGELOG.md",
+        "sha256": "ba0106e6a8070da33064106cd21d729bbd256c20823857d7ef9a5fdfc3fcb573"
+      },
+      {
+        "path": "README.md",
+        "sha256": "6956fcba32230016b045f9b767afeea57a32d516ef61922f9be4996445f745e4"
+      },
+      {
+        "path": "api.md",
+        "sha256": "5d581b7698809c5256eed3962f0361bc1ebd48c3cb6994a402273c53fba9d693"
+      },
+      {
+        "path": "bin/check-release-environment",
+        "sha256": "94671d049fc500d9385cc287b89ba57cdcf231a9d570a8d321a98abf3b24090c"
+      },
+      {
+        "path": "bin/publish-pypi",
+        "sha256": "5344109b2ba4db85c9694abca15a10ddc998b380cc80efffb88cea1e92d04e7c"
+      },
+      {
+        "path": "pyproject.toml",
+        "sha256": "b5e0de9fe2c7d3ae5a42afc994fc9b9b4a14628c42764253ef940b863cc8ffbb"
+      },
+      {
+        "path": "release-please-config.json",
+        "sha256": "72bdaa5dca206bf67821bb88c50877d3871d1934726dfa96f03086a4f5acc62b"
+      },
+      {
+        "path": "requirements-dev.lock",
+        "sha256": "983dfa9c67f7791cbeb8d9fe0ca8fee77a73be8db6684fcbf4728113cb9b3904"
+      },
+      {
+        "path": "scripts/bootstrap",
+        "sha256": "bcb9a3421d98291f2a2ffeb4641d4dc6c5c6a11e8f380e6f4cfd47d76767d28d"
+      },
+      {
+        "path": "scripts/detect-breaking-changes",
+        "sha256": "606d689d454666fbfbe5709fe79bd61952cfcc06b5ad86170706a691449bdd6c"
+      },
+      {
+        "path": "scripts/detect-breaking-changes.py",
+        "sha256": "5fb7106ecec06641626e54e447a0e29631b7ac7563c996bfb617418000b2e2a0"
+      },
+      {
+        "path": "scripts/format",
+        "sha256": "f645388814cb64caf84f1c3fbea89bbd355c1d1db91d28a1850801f207cbab3a"
+      },
+      {
+        "path": "scripts/lint",
+        "sha256": "19604784ccecd0552b151f2f3f21e0291a276ce590bedef087166a33447ce5c2"
+      },
+      {
+        "path": "scripts/mock",
+        "sha256": "6e6538c6d7b532df2b84043d7f4016af2998d684c4359ca89a298aacdc0808ec"
+      },
+      {
+        "path": "scripts/test",
+        "sha256": "2d461bd0e48e0636473ed212874ec508f1880a0354da54983ec4a24cdb8a492b"
+      },
+      {
+        "path": "scripts/utils/ruffen-docs.py",
+        "sha256": "da4c57fe200f40d65dc9cefdfb1fa65245c407daa595b6522f43c44f14b271af"
+      },
+      {
+        "path": "scripts/utils/upload-artifact.sh",
+        "sha256": "f25e7aabeafa98b9317048311f5f314a45c627c03a167c2491c80fe6dfc79bf5"
+      },
+      {
+        "path": "src/anthropic/__init__.py",
+        "sha256": "ba18cae999cecdb4dd2f2c30a29a131d84324f882b3cb9999f23a3b96bbbcb89"
+      },
+      {
+        "path": "src/anthropic/_base_client.py",
+        "sha256": "dcb62f99433f54d962106ab3af58bfdaf3074beedc7c25c7486f9e0977aa4a5c"
+      },
+      {
+        "path": "src/anthropic/_client.py",
+        "sha256": "1ab85cfe26f4215487a2bd6edd5b8ae4f1a44f63e0f974499ee521a1277ab9d7"
+      },
+      {
+        "path": "src/anthropic/_compat.py",
+        "sha256": "004d4e1d185623ed0a8e965bad487e1692c2d2ff8cfb3367ba1d0490001925a6"
+      },
+      {
+        "path": "src/anthropic/_constants.py",
+        "sha256": "c000de52a63796cb1e1742fa8c87a7f8f7b17d0d3a14eb5fd9d5444970ccf36f"
+      },
+      {
+        "path": "src/anthropic/_decoders/jsonl.py",
+        "sha256": "2832f0f85ae3a3b811ba9e6a0e9fc15a45c867e985654e6f143cf458184429cb"
+      },
+      {
+        "path": "src/anthropic/_exceptions.py",
+        "sha256": "9a72f7067ff3509dd61be7514f3134815984c389359ea0a08ad73aaa9fb56a57"
+      },
+      {
+        "path": "src/anthropic/_files.py",
+        "sha256": "fd4c7abfa9c0b312b87bfe1e7ddb750e220e6748469a547664a29c55f2487c65"
+      },
+      {
+        "path": "src/anthropic/_legacy_response.py",
+        "sha256": "ddd0db2fda0077831ec6786f7e720a213e8b08835ebe3003592343fa933694c4"
+      },
+      {
+        "path": "src/anthropic/_models.py",
+        "sha256": "3c0ec8109a9f5e502c31d4c0fff43941e5217e98af2c6bf624e103305a3e17cf"
+      },
+      {
+        "path": "src/anthropic/_qs.py",
+        "sha256": "131bc44aa673fdae5900b646d5a476ae4cc4df9a3d466934c8f310b4a3740d3a"
+      },
+      {
+        "path": "src/anthropic/_resource.py",
+        "sha256": "15810ecdf841f975934768324e642eb85a1e7118955f17bf4a98d9950406cad5"
+      },
+      {
+        "path": "src/anthropic/_response.py",
+        "sha256": "c8eb5a4b3d488160315fa984ca851786e6917c1fc11a281c718d7a1ce1d9757e"
+      },
+      {
+        "path": "src/anthropic/_streaming.py",
+        "sha256": "24dd1efccfcb83af2923ffa38f7a8c33eb5197f1c35a87bfecac8749b5207430"
+      },
+      {
+        "path": "src/anthropic/_types.py",
+        "sha256": "8c8329b8b9027c267cacba5f9ca9c62ef1d604422aa36f9497df7647d63ba7d3"
+      },
+      {
+        "path": "src/anthropic/_utils/__init__.py",
+        "sha256": "db05df849414587018bdf37193891090b2780d7e2498e0c382e4b9e4fdf96ce9"
+      },
+      {
+        "path": "src/anthropic/_utils/_compat.py",
+        "sha256": "df7db8e9e0dc977a702fa916b04855b93e0092b77c819116f4b3d39b8eb9a219"
+      },
+      {
+        "path": "src/anthropic/_utils/_datetime_parse.py",
+        "sha256": "6c0053b3405ceab69b745be72305e312158bd794dc460599ffa5c64ea37cc549"
+      },
+      {
+        "path": "src/anthropic/_utils/_httpx.py",
+        "sha256": "6ee4e331c51fa7f2814f020f4ad003d26c753eb7892079f5d227fdcbfff005e6"
+      },
+      {
+        "path": "src/anthropic/_utils/_json.py",
+        "sha256": "6e5f79bae216c2049f5d7fa03f5b6b2bf94300fc09ba361f274e42c68d92102e"
+      },
+      {
+        "path": "src/anthropic/_utils/_logs.py",
+        "sha256": "47c16acc49f1a0babe04b0333113909801ce289bacb0091b7787992f9c4191e7"
+      },
+      {
+        "path": "src/anthropic/_utils/_path.py",
+        "sha256": "0e4dbde257afb895cfe5ee26db46110c36453e5ef37a05ef73d29bddd502c092"
+      },
+      {
+        "path": "src/anthropic/_utils/_proxy.py",
+        "sha256": "6a09678f6c814c3c865fd02493672b647ae5d74a2a46671e532d99a74d3c5c4b"
+      },
+      {
+        "path": "src/anthropic/_utils/_reflection.py",
+        "sha256": "6cd70c50de625eae69b52716a30f4380d57f9fdda1fff35365e6de2a7673fa32"
+      },
+      {
+        "path": "src/anthropic/_utils/_resources_proxy.py",
+        "sha256": "63a59a4df0f3065b7e1975654d02e5223a6449967c7d194ccd7b91061eb80ab0"
+      },
+      {
+        "path": "src/anthropic/_utils/_streams.py",
+        "sha256": "48c0bdd1d88515e729120ff38034556dd4778521088155628f8b5a0fe9e830b3"
+      },
+      {
+        "path": "src/anthropic/_utils/_sync.py",
+        "sha256": "1c19d9924067cf1b703997b4db5d82e04ca846fc614d5b53acb143cf6ff15428"
+      },
+      {
+        "path": "src/anthropic/_utils/_transform.py",
+        "sha256": "3aaa8ced84a6204745c227cc215fe42e51f412267079b277c83ed75b8729e0be"
+      },
+      {
+        "path": "src/anthropic/_utils/_typing.py",
+        "sha256": "3d4bd41a78ff9293b98f6d89f212595b4f9fc2edac682afb94ddebf95570e6cd"
+      },
+      {
+        "path": "src/anthropic/_utils/_utils.py",
+        "sha256": "ba07d46a778e2bb23c87d6f7eb9e9f9707f9bbf92d858d20bcdbaabe038ba125"
+      },
+      {
+        "path": "src/anthropic/_version.py",
+        "sha256": "8495880312b6a9e8181d197ba558ca6dc8ea3cb402c796e3d3e9c205dd48119d"
+      },
+      {
+        "path": "src/anthropic/lib/.keep",
+        "sha256": "c2e36bcfee525e8de325a24e260cf8bc51cce35607fe0db4179711428d2f2deb"
+      },
+      {
+        "path": "src/anthropic/lib/__init__.py",
+        "sha256": "79ddd55e8b02967ea25d2a23c2eb4d663ce3a085690cb2077cc8a23224878e55"
+      },
+      {
+        "path": "src/anthropic/lib/_extras/__init__.py",
+        "sha256": "6bd1d7ebdf95f6744e338126f5ae32fb16538222c4da37650b20ba64ab717f26"
+      },
+      {
+        "path": "src/anthropic/lib/_extras/_common.py",
+        "sha256": "2211e302c8ab636c5f2c9af396df6b4bfd083ec4c9796a8a0361d652ebc3375e"
+      },
+      {
+        "path": "src/anthropic/lib/_extras/_google_auth.py",
+        "sha256": "5ae921e953a07034584ac142553f6dc7fa1723502922c9a2a122c432c62f0dfc"
+      },
+      {
+        "path": "src/anthropic/lib/_files.py",
+        "sha256": "815b4e591f9ebec20957f1c25f6db9b4f454e83ca3ef71565dbece3ede4255c4"
+      },
+      {
+        "path": "src/anthropic/lib/_parse/_response.py",
+        "sha256": "fc211b986fb179ee37c18365720403e4d6383afdd48fee2cb0d981529caaa630"
+      },
+      {
+        "path": "src/anthropic/lib/_parse/_transform.py",
+        "sha256": "08c44ad327dfa7c03c326e1895d6f92336a6db5749abf1bbb85530d699f4ba08"
+      },
+      {
+        "path": "src/anthropic/lib/_stainless_helpers.py",
+        "sha256": "0aeec2306a275650640b31eca098e74b188bc98f6d6b715c90e6ad2d1651da1e"
+      },
+      {
+        "path": "src/anthropic/lib/aws/__init__.py",
+        "sha256": "6b8683c2335013d6b9a3f3649a8b4597b9e01ccd4ed8958ee56cdac1983dce16"
+      },
+      {
+        "path": "src/anthropic/lib/aws/_auth.py",
+        "sha256": "d56cb446a16349ee9ddf4af3e8ee46d69c578097284fff75db02909cce97f4a8"
+      },
+      {
+        "path": "src/anthropic/lib/aws/_client.py",
+        "sha256": "8e611451eb576eaa5d0b6a6d240c9acb0ae0e961a96c46961eb8477b12b8a1b3"
+      },
+      {
+        "path": "src/anthropic/lib/aws/_credentials.py",
+        "sha256": "e558dee604346edcd302c26473ef4082795d0feb12c00e152f08aab350026d5d"
+      },
+      {
+        "path": "src/anthropic/lib/bedrock/__init__.py",
+        "sha256": "dc6cef6b2af896b483335b2d16f402dbb6917c895ad048f491e13f874a29223d"
+      },
+      {
+        "path": "src/anthropic/lib/bedrock/_auth.py",
+        "sha256": "ea29d3202dc49b1f3a49514c9dc7e494dfebcb8f3a0ddd553d06e6c7ca60df33"
+      },
+      {
+        "path": "src/anthropic/lib/bedrock/_beta.py",
+        "sha256": "f245ec514206b2d7fa7597e266d9bab3d39612e7ae4a0adaf1d3ef91a51a732e"
+      },
+      {
+        "path": "src/anthropic/lib/bedrock/_beta_messages.py",
+        "sha256": "0a53cbdb552b45b27d335d06f0f71195afc5bbd1a858dff8db4154bb0f756e66"
+      },
+      {
+        "path": "src/anthropic/lib/bedrock/_client.py",
+        "sha256": "f5393f6544c248d3889f45c542a7677cf9efbc6af1af34cdadd6b9d824f77656"
+      },
+      {
+        "path": "src/anthropic/lib/bedrock/_stream.py",
+        "sha256": "c024bed68b707c82156df1b74c514ac530fe6a7b498939a9ad6e9e0001930830"
+      },
+      {
+        "path": "src/anthropic/lib/bedrock/_stream_decoder.py",
+        "sha256": "81396c4e7d2cea254e2f84a6a7f8a784350170e66e0a01a02626fb7ce45b4163"
+      },
+      {
+        "path": "src/anthropic/lib/foundry.md",
+        "sha256": "8c55959cfe5af2a011cd08d476dbf1845d69da990fa3658245f92e9a1bdd959c"
+      },
+      {
+        "path": "src/anthropic/lib/foundry.py",
+        "sha256": "ab87d93a76c170158513f7d5c0bf44c89045b7e44593497bf1bcc5c723bd4369"
+      },
+      {
+        "path": "src/anthropic/lib/streaming/__init__.py",
+        "sha256": "1e343e141981ed88a5883fc7bb7f8b8b8736506f111f0b79a66daa5778970083"
+      },
+      {
+        "path": "src/anthropic/lib/streaming/_beta_messages.py",
+        "sha256": "bcfaf3b8f728cbcd5a1b8da7a4c40cdc845b8afd555e50386bbc719e44811dca"
+      },
+      {
+        "path": "src/anthropic/lib/streaming/_beta_types.py",
+        "sha256": "a9e007f729ea3d17f816cb4c3f0aa0a4bdf4d224fb0597c2cfc8c530fa9af482"
+      },
+      {
+        "path": "src/anthropic/lib/streaming/_messages.py",
+        "sha256": "e8767e5f1f0075614b56d6c2d465bdf59e3ff35313c7cc871ddc0e8db1ce67e5"
+      },
+      {
+        "path": "src/anthropic/lib/streaming/_types.py",
+        "sha256": "f2ede3f18696d8a68c6c09a8d87174b7bf80550f45303d91988fa083799306f2"
+      },
+      {
+        "path": "src/anthropic/lib/tools/__init__.py",
+        "sha256": "9d140f879ec0489403939b015bfa3651d6ee2f3ad65b02b5735411fb25b4293a"
+      },
+      {
+        "path": "src/anthropic/lib/tools/_beta_builtin_memory_tool.py",
+        "sha256": "ce511c806381166a4fce373ceaf7c9aba733888a2f6662f13074ceb18fd3e4b5"
+      },
+      {
+        "path": "src/anthropic/lib/tools/_beta_compaction_control.py",
+        "sha256": "53726e71381686a14112dd09fd465ddf3c3ae882f0791dcb22aef8756601a7e7"
+      },
+      {
+        "path": "src/anthropic/lib/tools/_beta_functions.py",
+        "sha256": "89ef4bfdbb1967f1cce02e94eac1274feacc5a1472d8cf1b05a121b3c50adaa1"
+      },
+      {
+        "path": "src/anthropic/lib/tools/_beta_runner.py",
+        "sha256": "bb8a26c05f918ddfc8bfbbb3643deb346869da149c2220a089dacab643c65431"
+      },
+      {
+        "path": "src/anthropic/lib/tools/mcp.py",
+        "sha256": "9156ba144c41dde31f76b9d9b7139b0d957d324c3a0649f1a01a44bcf9d9d934"
+      },
+      {
+        "path": "src/anthropic/lib/vertex/__init__.py",
+        "sha256": "03cbee2b5a953ed98aaf5fcb4203ee0d1540e88e319bfc9ed9a3dd01ae321ac2"
+      },
+      {
+        "path": "src/anthropic/lib/vertex/_auth.py",
+        "sha256": "b62af3f6f6f203b770a7881b74de921bcdf4d5b0378a2d8ecb948302f55df714"
+      },
+      {
+        "path": "src/anthropic/lib/vertex/_beta.py",
+        "sha256": "f245ec514206b2d7fa7597e266d9bab3d39612e7ae4a0adaf1d3ef91a51a732e"
+      },
+      {
+        "path": "src/anthropic/lib/vertex/_beta_messages.py",
+        "sha256": "e1fb15d85e93cc1d780ee1cba3d93c8bde6fca671b8b120f8eca65aa9b077da7"
+      },
+      {
+        "path": "src/anthropic/lib/vertex/_client.py",
+        "sha256": "f9b0a66bc7d2643c376993deb4062168d1360f6db9b858db324ccc79a854e090"
+      },
+      {
+        "path": "src/anthropic/pagination.py",
+        "sha256": "3201856f1dc60e6e170128a359ab34fb67956f588647e0e0ab23eb0dfe49965f"
+      },
+      {
+        "path": "src/anthropic/py.typed",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "path": "src/anthropic/resources/__init__.py",
+        "sha256": "1f4b7f57e03fbba6c85666c052963d65f82aa0d22321fc8da59cfb840884ac80"
+      },
+      {
+        "path": "src/anthropic/resources/beta/__init__.py",
+        "sha256": "4bcf78e3a00cf0ab6ea416cfbddb8bd239c5d58ec80c643a33a2585672f00609"
+      },
+      {
+        "path": "src/anthropic/resources/beta/beta.py",
+        "sha256": "1cc187bf3c9428611f5f3eb5bbd9d8dbacde09ac6721ca423f72e61eda26253d"
+      },
+      {
+        "path": "src/anthropic/resources/beta/files.py",
+        "sha256": "001c43e88f4d9d2688909087241832966dc1372301226bc79fc8579d3d29a3bc"
+      },
+      {
+        "path": "src/anthropic/resources/beta/messages/__init__.py",
+        "sha256": "ed93b8841ee13c18574236bb80cce4c0b5d05439726a9e09b2286903450a6639"
+      },
+      {
+        "path": "src/anthropic/resources/beta/messages/batches.py",
+        "sha256": "133d0b2414f2ec586363e1c575c6b9883648102e707bf9aaaf2ceb43a54bd0b5"
+      },
+      {
+        "path": "src/anthropic/resources/beta/messages/messages.py",
+        "sha256": "25033af5c77c022c2bf24871056da6c47d2e3af4ee690fa3985d92ff9ff33b06"
+      },
+      {
+        "path": "src/anthropic/resources/beta/models.py",
+        "sha256": "7bf846326ba8d6c9949ddba1e9e45a3d572000373ed2f1b127c735d81e25b96b"
+      },
+      {
+        "path": "src/anthropic/resources/beta/skills/__init__.py",
+        "sha256": "40c0bf1c4cdf23e9348e17ca2538545237fdc1fed5b3c1d3c525d8367bd5c76a"
+      },
+      {
+        "path": "src/anthropic/resources/beta/skills/skills.py",
+        "sha256": "de0070a78cf4722336d1c565338d90ba6909a9feea43f3cf32b613c5db51ba52"
+      },
+      {
+        "path": "src/anthropic/resources/beta/skills/versions.py",
+        "sha256": "e065552cb631e50d7ad58cad8f1390263223d472f18d45a504e15b4942741655"
+      },
+      {
+        "path": "src/anthropic/resources/completions.py",
+        "sha256": "0f7ecad20198c8a01a47b24b9079da8f4923703cfc5c9dd051833f0456a551ad"
+      },
+      {
+        "path": "src/anthropic/resources/messages/__init__.py",
+        "sha256": "88e4818780fb3535ea7bb44d870f47642885989bc37c88151678da17baf6ed85"
+      },
+      {
+        "path": "src/anthropic/resources/messages/batches.py",
+        "sha256": "ff5d7b85513afd1121327d642f8803d36d9319a4a0aebb1f0803cc430970fa67"
+      },
+      {
+        "path": "src/anthropic/resources/messages/messages.py",
+        "sha256": "82fa4af10f4304480f78e90e349ee84299643e118adeb18a7e2e7784f7d3df6a"
+      },
+      {
+        "path": "src/anthropic/resources/models.py",
+        "sha256": "02393300f2e0c9ccad4afb6ddce3564e127e6fa39a4c7821a51febbe2b362ca9"
+      },
+      {
+        "path": "src/anthropic/tools/__init__.py",
+        "sha256": "b29d7a41a7ce01a0adc37597146b93f0b88d25c1d4ca631867a242a3998b9143"
+      },
+      {
+        "path": "src/anthropic/tools/memory.py",
+        "sha256": "d487e3fa3e71952ab912c9f686d2d60bee27952c79baa00b1fb8dafab30558d9"
+      },
+      {
+        "path": "src/anthropic/types/__init__.py",
+        "sha256": "fc80aa9da964fb47e5011ce53ab347dec9a338af8a3c74f01b6b378aa75edadb"
+      },
+      {
+        "path": "src/anthropic/types/anthropic_beta_param.py",
+        "sha256": "e0dbf7d4c6503b8a4437e49263d963324db8fa12150c76b9f529ca182ebe1068"
+      },
+      {
+        "path": "src/anthropic/types/base64_image_source_param.py",
+        "sha256": "e1d8d9e067d770bda4870720f0aa5475920b2a69b31eba396055d3764852aa9c"
+      },
+      {
+        "path": "src/anthropic/types/base64_pdf_source.py",
+        "sha256": "f47bdd8bfba96c0d3867e24b91597070a5784926ecc3f1be9861a9c657d56799"
+      },
+      {
+        "path": "src/anthropic/types/base64_pdf_source_param.py",
+        "sha256": "37600b99796308455f3a1f6851b8058c7f2117788d16840b2bbcb431fbcf9789"
+      },
+      {
+        "path": "src/anthropic/types/bash_code_execution_output_block.py",
+        "sha256": "65d86602e8c272656aac51c7910d9a9effad167dca8e485e98e3f301e5c1ab99"
+      },
+      {
+        "path": "src/anthropic/types/bash_code_execution_output_block_param.py",
+        "sha256": "25337c7390573a1f0cd6ab7d53eb462ff1fe7d1e98c07c297d48c178059dcac2"
+      },
+      {
+        "path": "src/anthropic/types/bash_code_execution_result_block.py",
+        "sha256": "89c063ae3c83c7f013a2bfb4232c25dc96a7a06bde4a53a039a368874672f7af"
+      },
+      {
+        "path": "src/anthropic/types/bash_code_execution_result_block_param.py",
+        "sha256": "71b974782852f888d87047bc3949a474b5e7b801bde60d5a31842af0f6140845"
+      },
+      {
+        "path": "src/anthropic/types/bash_code_execution_tool_result_block.py",
+        "sha256": "ea3ead3c592a7eaf2c99ffe356e4d2ab382135cc1ca46531350b0205a9319b14"
+      },
+      {
+        "path": "src/anthropic/types/bash_code_execution_tool_result_block_param.py",
+        "sha256": "8e1b0c06d5e9b3ffbf72e22ce1e5ae8382212c51c42b544d04e2c15707331024"
+      },
+      {
+        "path": "src/anthropic/types/bash_code_execution_tool_result_error.py",
+        "sha256": "21be1d3a82ce420a1ebc4569d882f5bed5bb73b0fdb8585ef8aaee5d37f2b845"
+      },
+      {
+        "path": "src/anthropic/types/bash_code_execution_tool_result_error_code.py",
+        "sha256": "080d4f73a1ac8ffd67dffa02cd325426ac6a91a184ae4338faa9a34f0aee21d1"
+      },
+      {
+        "path": "src/anthropic/types/bash_code_execution_tool_result_error_param.py",
+        "sha256": "cd6cca5de7c0610213c69b50618985db5aa79f4952e1fc190f01c714eae55336"
+      },
+      {
+        "path": "src/anthropic/types/beta/__init__.py",
+        "sha256": "f529ec9de7416cf501e308d526b001af125bea925831475daefc72189a6c18f7"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_all_thinking_turns_param.py",
+        "sha256": "b42dac17f4c8db6820e296ba04de0460711db9dab43390c888041ccea896c80a"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_base64_image_source_param.py",
+        "sha256": "9e3ae734225c2722edf49250722757df0b86f64a58fc5e715a36f70d13b7b494"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_base64_pdf_block_param.py",
+        "sha256": "698cd7a87b9aa325e034d2119d5a3461dc954f7974adda53f54a0de029806252"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_base64_pdf_source.py",
+        "sha256": "45b92b17abdf738b4c827b6593753b8e6adda5af3be87c4ef220dadbcb33b0a0"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_base64_pdf_source_param.py",
+        "sha256": "11e0eb4d2a09d13b47d987e29851edbf0314450d2b6d2b6fac01157af0a7912b"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_bash_code_execution_output_block.py",
+        "sha256": "dc79d2487fd70ca40a6e9d53c20fecccd1d7571a1e557e84c1b2c9fd5da7a848"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_bash_code_execution_output_block_param.py",
+        "sha256": "32f65413831974871c01fe7f4262cab2f1e7a1c56bfa8f22a9dad7bd0de2754f"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_bash_code_execution_result_block.py",
+        "sha256": "3d2a0644dcdfaf4e3943d8e9124ecfc73adb4020f5c7a5870dd7c8e903bcae7e"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_bash_code_execution_result_block_param.py",
+        "sha256": "3add8cc804299504791467a62445954a8546ffcea0e0a0eefa7a1dce877b4789"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_bash_code_execution_tool_result_block.py",
+        "sha256": "79e9bd8c2f601e61df1bea6edbb90b640a0c12174e61c759d05f0625b532b836"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_bash_code_execution_tool_result_block_param.py",
+        "sha256": "7fb31eb31e2995d2cd786792903d929bedd874109db4d5590f034322c130c75a"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_bash_code_execution_tool_result_error.py",
+        "sha256": "a298d7d914c74ab179d603139e7ff4cd486835698dc6fcbb835d23736da9f192"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_bash_code_execution_tool_result_error_param.py",
+        "sha256": "140a4110be17c9936d3a0a55a5a872a25cde2eb432d9130a289045ae6a2d4ef5"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_cache_control_ephemeral_param.py",
+        "sha256": "97f927cff31fd0a9d79213b8ee4469ec05bfe56c09655f2422313ef094913c37"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_cache_creation.py",
+        "sha256": "cea555e89f2cc444ddaeb38b98f415300b319cba6d733f844a91de25c5ebce9a"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_capability_support.py",
+        "sha256": "5f21f3e442872139e46dc2b3e72584d77871f9d4d82aadf03973fecfe5f56106"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_citation_char_location.py",
+        "sha256": "1a8018a8bf8414a549c864a9051e809b3893441df6d1d50cfb5951de3d7b8b04"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_citation_char_location_param.py",
+        "sha256": "e50f667a9a832809e6e413346ccadca893f8e0fc1fab0dc004320e5d6da24c29"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_citation_config.py",
+        "sha256": "4b9f63a1a7b5e6d5bbf3dcf896643f2acc735189ee5835f5540acabcd58d1a2d"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_citation_content_block_location.py",
+        "sha256": "659586191d33280d397f3ba8b96871346f51173ab70422d4e73c1b4cc42d8f2c"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_citation_content_block_location_param.py",
+        "sha256": "7a00553843d31879a5002763402da6b3196bc54c840c4e5af2db8354e450f8fa"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_citation_page_location.py",
+        "sha256": "60f948e91d0e7d57a4f304fcf3f0d7fb6fceb695c4edd4686774e2990f4fdc99"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_citation_page_location_param.py",
+        "sha256": "55d92ef91788a3e56c56569274854cca82f151df9cee0dc87512e5702d89f989"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_citation_search_result_location.py",
+        "sha256": "3d0189bc1024e5fa01da7ccf775fbd86522313a5c1eecc2faeb8750344988d4e"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_citation_search_result_location_param.py",
+        "sha256": "f71a00972fd9ed261feae85be01bb83c0df75723ee8659c371b5b084b21a0984"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_citation_web_search_result_location_param.py",
+        "sha256": "e119141fdac6f5b214ef3829584d89c1f999995b6bc8abba810d6100c4db8f1d"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_citations_config_param.py",
+        "sha256": "de6bf61f30bb048235398a31d747618ed8318919ae713e5e35844bc4ba189bb1"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_citations_delta.py",
+        "sha256": "1639374afe5f56e67dd2ae2d3c036410b6a25a32eb4f186edb16fc8a98ad887e"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_citations_web_search_result_location.py",
+        "sha256": "9b4dd9dfd4dcdbfe8a731faa834fe87665a03196dd35c52c30614e3eb62b3884"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_clear_thinking_20251015_edit_param.py",
+        "sha256": "850c1d4756658badf641348845e6993227bd90569d0759522077f3f1e5e11a1d"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_clear_thinking_20251015_edit_response.py",
+        "sha256": "8184c33124445b5fa043e27a8c279c6446891aaee87f1232a9f2141c22feb5c3"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_clear_tool_uses_20250919_edit_param.py",
+        "sha256": "ffc01530d8830f0d49d0e8e4ce4de08b515ecaee99fb3a86ad1ff49a5b95da51"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_clear_tool_uses_20250919_edit_response.py",
+        "sha256": "99b1ced8a7da4d5611109064c613e3e2f105b59c85b7095ecca39bb2fec57ba1"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_code_execution_output_block.py",
+        "sha256": "3a93435feb9c9160cb060ef45f580a60d9362c08fa45edd408e80eb27c496352"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_code_execution_output_block_param.py",
+        "sha256": "10eb4f04191df802526e61e0fd10d4634d6b40b1fdd10d7f3598d7e421c501ea"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_code_execution_result_block.py",
+        "sha256": "f7149198de632ed2d4ee2f0eca4219d9abc8c9a41837e01aaee1ba887dbe1fcd"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_code_execution_result_block_param.py",
+        "sha256": "9ed3e4fdcd5fd318ef5bef042a29ce240c9684ab1fc323ebc1cc4c6caf3ed2df"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_code_execution_tool_20250522_param.py",
+        "sha256": "9d064c415c463bce267bc660952b9962c5c62cb86f416c04bf5b2bd1e98f7597"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_code_execution_tool_20250825_param.py",
+        "sha256": "ce643461e4c12fb5b284b01e31eae42b7e981bb3b075188ca274cfef5c57a493"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_code_execution_tool_20260120_param.py",
+        "sha256": "bd4d512629355a0ee4244d8019959ab30a267216c81fe783417525b235c388e3"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_code_execution_tool_result_block.py",
+        "sha256": "e0b259f55021bd9d9b9f2a14766d8170195a79bd973a0c77c296b9de971be0fd"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_code_execution_tool_result_block_content.py",
+        "sha256": "a73eec36d45496cb32260dcd74180246c0ca711deb957c32a006aaed9f0ae9c3"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_code_execution_tool_result_block_param.py",
+        "sha256": "2bc8dda1ffa1dbc4c7eacea9c60903fa7a0f003c8b688b5537111f5408da31a8"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_code_execution_tool_result_block_param_content_param.py",
+        "sha256": "09039c6d358106030d01e500d56c3bd91c2b5176dc7f1831972a11fed51de103"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_code_execution_tool_result_error.py",
+        "sha256": "4ae2c41b8d803c11a13b48d5736c6ef1e5cb4b5fe633dc79b6bc6dc2b5d2e689"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_code_execution_tool_result_error_code.py",
+        "sha256": "06aa2aaec4f0a373ee5d8cf898f899af8cfeab5931da1b3988ba0beffa2d9b25"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_code_execution_tool_result_error_param.py",
+        "sha256": "ad3753fdbb843c87da78652717dfe975f7b16618e1ff37508eedcb70444d562b"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_compact_20260112_edit_param.py",
+        "sha256": "beda28401b4f5d344f0000c435caa6e74a8e63eb926a618319e308a94c8a9246"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_compaction_block.py",
+        "sha256": "d5307e9453554e7831ac75a26bff769ae3ef89de621631295e62080ae586323e"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_compaction_block_param.py",
+        "sha256": "756ecef9729a65741e6bb45f5374277d387fd4a7c1deea8f4cdec915ec010944"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_compaction_content_block_delta.py",
+        "sha256": "b6b76879c6496d1162ec29f85c7ff7ece68d3c9573db6ec087bddf68070f6bb1"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_compaction_iteration_usage.py",
+        "sha256": "23bbea3007098a04010991bc6f35e11653d10217c711fbe94d21526396631e75"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_container.py",
+        "sha256": "4dd34c4664d526526ebcdd0a1237826264935de29fd169bc16e3662ac2f21440"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_container_params.py",
+        "sha256": "248d6096d24ab33fba4561fb232868f3f63d226eb9f5bf76527fec2903983fd8"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_container_upload_block.py",
+        "sha256": "79b36ea8ea56881878d50daa22b559af52585aa331c68410d7edccca5cb01bc9"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_container_upload_block_param.py",
+        "sha256": "e3d3330faca53eb7ae0cd492db68934fe072c8cc239709919cef72c52e590062"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_content_block.py",
+        "sha256": "d43c33986bf73cb5a4ee4ff22253c0628e84d4173546f0b0419d83e5ea4b1bd3"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_content_block_param.py",
+        "sha256": "3fa045ee8772bf900dcf4b0f808c15fa642f461bc2944c960cce788c3f4b87d3"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_content_block_source_content_param.py",
+        "sha256": "23179106acd43c40b7e555c7af8c47910769330fc0e61a929c1c328b19fdbfb1"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_content_block_source_param.py",
+        "sha256": "6dababad428096c14ca879e1b4437fd5d1980bb6f5bda90aa5d2e25fcee91615"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_context_management_capability.py",
+        "sha256": "479af6ab4e2118b23f7a4d74e5e5dbeccbb69bcee65b4ed0693865954ba8614a"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_context_management_config_param.py",
+        "sha256": "481c8bd6b5c6872022fc84fc921cec5deb9ff06c89acada0f7fa3cd4e5753f81"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_context_management_response.py",
+        "sha256": "ab092113abed4e81bb9b7e11f1cc4fc8e7f37a3ff1ecd7de8ace6db845a4f262"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_count_tokens_context_management_response.py",
+        "sha256": "79f2f49ecace940eca4c843e3392225d199b99beaaf9d6a42e9de8367121e46f"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_direct_caller.py",
+        "sha256": "4cce6184fb1506510e6fb1b5e7adfa78e1ee3a0223c0cde61ff63a88ab49975e"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_direct_caller_param.py",
+        "sha256": "51a1969e7ba1816258ebd699f5113bf6034f52226f00b2dcda590b8bed4db2ff"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_document_block.py",
+        "sha256": "95e85a01861d18725acbc17f27e19f30b3985807b41bc81559f7a2c40e571f6b"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_effort_capability.py",
+        "sha256": "03475440b9c9d4e17e94826f8c25b5d17ab48c1db1f0272b511d205e36d55508"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_encrypted_code_execution_result_block.py",
+        "sha256": "e072f5970561e5af8f774050f446c71658019a01ef9c4360ca37c5dc77759f22"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_encrypted_code_execution_result_block_param.py",
+        "sha256": "05d77195c7635f7957b3ab5d177d0a6045c5b53f683c6791fca4788280c132f0"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_file_document_source_param.py",
+        "sha256": "6b9fde89c24284eacea01afb308563e6103e31916cd6cca8e4e8bc5bf26fd7fe"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_file_image_source_param.py",
+        "sha256": "e6881a2771ff34dcf633541ae575b2076b947fed071c72e4c185c9b80de43b04"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_image_block_param.py",
+        "sha256": "0a44bff85b7d46e88811db14357505312a615580f6442c4919253fd82e191b29"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_input_json_delta.py",
+        "sha256": "30f96df4b99fbb09a95abc906a08e49151c76517d9cc8259ab76ba2568bb6ae1"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_input_tokens_clear_at_least_param.py",
+        "sha256": "f55316e2b37f65e490a7989a9f3fbcd79bdcfe1db75e30be148e99202b02eddf"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_input_tokens_trigger_param.py",
+        "sha256": "ffb31246af19ca448e671c6bdaea673eaa52644438dbf9b9df01e172a890dab1"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_iterations_usage.py",
+        "sha256": "3e8980116dbdc3cb8bc2990e40e9a410f21b5a34e22e7dbea6dd34e73b827da4"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_json_output_format_param.py",
+        "sha256": "0d838d17e71b3fa812573d33ff90b81ff37283e341addc79f4fc13ad78b221b0"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_mcp_tool_config_param.py",
+        "sha256": "5015efb50922868a19165096fc36b31ca1879c8b39653fe624dbfbf66fc85689"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_mcp_tool_default_config_param.py",
+        "sha256": "c5804e3cbd133dd9fcddb831e05b9f54d19da8c4751a1abb7756c9ed8658c78c"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_mcp_tool_result_block.py",
+        "sha256": "9aac75587875df06281a97f93e71bc7601ac8a1ab7a9df4f83ab7d9e8948c062"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_mcp_tool_use_block.py",
+        "sha256": "291bc3216c837eae62db3286b65637643c47b18c6d7e6a876b4927109e546675"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_mcp_tool_use_block_param.py",
+        "sha256": "b04fb5eab2f344422b8b8e223c66d0800b91330f93b23e6f4cb5289cea96e4ad"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_mcp_toolset_param.py",
+        "sha256": "94d12220be6b7c50f3fad7da7365c65a49141367b475d1573982358dc063fc8d"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_memory_tool_20250818_command.py",
+        "sha256": "22dfb1361c4ee0cec34aaa5ccd57d9abb983d853c3667887194c42abdc12186b"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_memory_tool_20250818_create_command.py",
+        "sha256": "8e6adcf1a595821333e4f456eefa392cfa7719a50366497b22bf2b9aa355b07c"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_memory_tool_20250818_delete_command.py",
+        "sha256": "7518d24640a199ce8ffef2302169649d51177178a433a1198c9c5982a7d3f930"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_memory_tool_20250818_insert_command.py",
+        "sha256": "0247213379a3cd898b0bd3acd7697583834d22f3b509a7fd14d93fd70fa32087"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_memory_tool_20250818_param.py",
+        "sha256": "64d763f880ab057606a280859e13da39686308c9a95b451d84cd4a4ef909dd10"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_memory_tool_20250818_rename_command.py",
+        "sha256": "dfd0214ddbab2445f011d2b9e3f67e463cc038c4afa3c01e368d8a1c3f2f9600"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_memory_tool_20250818_str_replace_command.py",
+        "sha256": "d85051b4094c6c68a8f3bea2c6fdcd9e80e47481877e82b042cc145a8eaa4dfb"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_memory_tool_20250818_view_command.py",
+        "sha256": "346bef25dfc611a4117ce5c7d3e626198a72c82b63ed6917f51419d6255cfce1"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_message.py",
+        "sha256": "91e24f41e0a4d33ecac7a0300a478e0530217000858ab735a0b648842a4e697b"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_message_delta_usage.py",
+        "sha256": "4f726c3c065dc00a3eaab162811c7071b15534b9b77ee653bb953accecd2deda"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_message_iteration_usage.py",
+        "sha256": "5a0c1c36555da7678ed8111df90b2841007065ceeca598c60d6d9764332f685d"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_message_param.py",
+        "sha256": "8de948e5b2ffe4314c5b9f9a283a417f52ac2be0af21992e792ad4fc6a378147"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_message_tokens_count.py",
+        "sha256": "c8eff6ff8da205a3f35f98b3175bd35e81924b5ab2f4bc7301fd4af46420af86"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_metadata_param.py",
+        "sha256": "8ee954b4015f8270974add2c37ca90fbf1ae849be95db432aa53e1cb313c8e64"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_model_capabilities.py",
+        "sha256": "7b680c3a23a31199dca22810d997a335f2f5d3d80e079e22ae3ef4ec6f4de275"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_model_info.py",
+        "sha256": "e6d4b58da3864ec38523ea84d7c992e5364f1d9775c8ac54a64b69b4d2aced0b"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_output_config_param.py",
+        "sha256": "c287dd8f577a407e3c90eb79ea22220f75d0d8dc5d769a3026e4b68ce492866f"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_plain_text_source.py",
+        "sha256": "bb75e930fa234f19fefcbbc575860c2dcfdbf16236820217768678a432b843e6"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_plain_text_source_param.py",
+        "sha256": "e555bf6a94769f7f86e8a983aba6f9f0c7bb9064dc3762001c0c2c19b3eb9554"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_raw_content_block_delta.py",
+        "sha256": "caacebbd6b2e24c15a8432ce206f1c351a2c809a15bc58ddc00962fa3a673591"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_raw_content_block_delta_event.py",
+        "sha256": "fa19f8a1a61f64709627999459e0070ccf61fd788f9cb24844eaa1ced9220cce"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_raw_content_block_start_event.py",
+        "sha256": "a1a856a2e39c10b23a5bce5769ef377b2b38a8d92ca9ab6282e531f7fe2f02ad"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_raw_content_block_stop_event.py",
+        "sha256": "25c0ab334d387980639ac6c543fd09faf0278003c22a591dbf7d32961edf8bbd"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_raw_message_delta_event.py",
+        "sha256": "8b64c5b2475d3f0e778e8a7e4899ede76bb5e6b27db589771a91e6e78ea510df"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_raw_message_start_event.py",
+        "sha256": "bfb75c35b96a4b2f630fae5a8752efbcd583ef521105b60c7081b42f74b25e40"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_raw_message_stop_event.py",
+        "sha256": "5f2a3e50f38b82339309803c9186682b8731fc2fc97a07793185637f40b6fadf"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_raw_message_stream_event.py",
+        "sha256": "f00abe400174164e9eb0d888fcbe3831bafd48c68816a35f8bca76345e9a3bcd"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_redacted_thinking_block.py",
+        "sha256": "0d536e379f5c096a5504559362f1397d53f00446f52d1176eddf811d5800a492"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_redacted_thinking_block_param.py",
+        "sha256": "053a5a6f99aa814b654a0b574cf6a9d31f07a6a540c93bcba01de97faa354ea2"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_refusal_stop_details.py",
+        "sha256": "9d91f602417ab94b34fdc9e8feb9e1e2a13baf780575fee074794f74379e150d"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_request_document_block_param.py",
+        "sha256": "9442169dd35705741200d29ae8a2fd0600ba4fb3061dfab8df3d0e6ef0eac3a9"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_request_mcp_server_tool_configuration_param.py",
+        "sha256": "0852337b24fd9e2d6504c094cc8c24ca9f03ffaaf2f4c9962da3e131007254c0"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_request_mcp_server_url_definition_param.py",
+        "sha256": "8fc3748b1bc61c585e4f62aaa88eb81cab9f1e65524fd55c2604a1b6590fcd4c"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_request_mcp_tool_result_block_param.py",
+        "sha256": "c4af5263c6e67ad9fe2d6378864b3c2836de8765a2174a6db5c097b01f7dbfce"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_search_result_block_param.py",
+        "sha256": "baaccabbfe9854345eeab21b55299fbd013b6257b245f6bf52773023693772e2"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_server_tool_caller.py",
+        "sha256": "0966862abec5dfd944fafbd4008cff1ac139ecd2dd48b1b04c94b3729fe9138f"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_server_tool_caller_20260120.py",
+        "sha256": "7800aa32a8df11bd56abf6a6b875194b356ea2554930d8837ee2b7412f61566b"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_server_tool_caller_20260120_param.py",
+        "sha256": "422abd7d0d583ce7f83d9818a9ea24e35929d075c89a273e805e46c9c69bba5c"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_server_tool_caller_param.py",
+        "sha256": "804203a88d8978a755117ff9420995bcdf00aa8daa1d58b016d283b2bbecb59e"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_server_tool_usage.py",
+        "sha256": "4ada246763d9050e6be57f2b8bbd61f9e66c147a8b753d35dfc4da7eacb66b3e"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_server_tool_use_block.py",
+        "sha256": "37cbc617386bdca3bcecd1f36863a14a3a84c33e9815409ab71e28e84169f3e2"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_server_tool_use_block_param.py",
+        "sha256": "c98284d9b1e4c0cd98fe03592afbfff1c12e39a7182445dbf3d3bee1a892b536"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_signature_delta.py",
+        "sha256": "2c68c1ec033ab827239f97620ad83348f18cb2c7fe85f4be2506efb53998dbe2"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_skill.py",
+        "sha256": "9af9f12c651600ddfd19829d2a225500af3ff99c6f4229dbda8bf1c1d52a2a95"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_skill_params.py",
+        "sha256": "99d467791f2df431cf5f662bc108b43419109ac1792d59d262a0808204453921"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_stop_reason.py",
+        "sha256": "72a6b19f0cba194b2cc498da218961e6cdde5a20d3377c022192f934a45f1c2a"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_text_block.py",
+        "sha256": "8ab722557ca951c07976b4c5e69d1bb47d50cc1dd995f117abb5f18c5d5cb3f5"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_text_block_param.py",
+        "sha256": "b5109f48c8b6262b73e8a2e9f63ffb28eb93a337b70ad966f83b901fa2e2d43a"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_text_citation.py",
+        "sha256": "21affe909e3c410e1937901e59b0920b3005c0d5e354ce0b1dffb9fa3c812688"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_text_citation_param.py",
+        "sha256": "42e045828d717cc9149779b0588e450d345803e549dbb4a913b391a725284c9b"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_text_delta.py",
+        "sha256": "1145cc5c243b324f019c64339be90aa88aa8e586db7462e8025acd2f15314bed"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_text_editor_code_execution_create_result_block.py",
+        "sha256": "9eb4399658c840d93f244e03c3ca390a74f4758f7ae0afc145e4e6423e04e0f0"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_text_editor_code_execution_create_result_block_param.py",
+        "sha256": "63a5a8c1824f28f0c90d0313a7eedcbf07b8814d060f54387a2f35621105b37c"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_text_editor_code_execution_str_replace_result_block.py",
+        "sha256": "807437ee83d243b734426505ed767a75c6d3c477366970a0fb601eeac88f407d"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_text_editor_code_execution_str_replace_result_block_param.py",
+        "sha256": "f45c2f0d55d7e17b171301320910f2a1cc07cd78ead3dce37e26e87df9c0bfe5"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_text_editor_code_execution_tool_result_block.py",
+        "sha256": "fe58b3c58940ed3cfff66040027eda58fc3bb583c624ba23f0c34dc9504eff6c"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_text_editor_code_execution_tool_result_block_param.py",
+        "sha256": "27299940740448e3458936d453716b28c1d5c7ff0eb2fc1b715348070b8407f8"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_text_editor_code_execution_tool_result_error.py",
+        "sha256": "31c0ba03b9d4dd0562255ee52db1b2c0d9944c38ab8b0bccb5827fd20f80575b"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_text_editor_code_execution_tool_result_error_param.py",
+        "sha256": "c4203547303fe67306a69e3f0a96bdb14824a87afd224a3b2381b1d4e2db5e47"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_text_editor_code_execution_view_result_block.py",
+        "sha256": "2e1f771d0e0d8d5fb5394a9771117e7df1bd5d4d0b9f1794848a6ac108930cbf"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_text_editor_code_execution_view_result_block_param.py",
+        "sha256": "3fd501ec7571ee8addbbb619e8ce0471e3b7c86f8ec2dac3c87a253defc421cd"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_thinking_block.py",
+        "sha256": "47ec3464b68d67310b4b6b9d3f4bedc6d0e613632035c7f9817cfd1723105448"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_thinking_block_param.py",
+        "sha256": "b623a4e7dd92c511d9efb9c32292eea1ccf7e41ff5c81dea6ebecc4d9aa19c40"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_thinking_capability.py",
+        "sha256": "e81ac4b24dee53a332d78b4b1e56b47e83c0e93ceeb23db45e61373a49093949"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_thinking_config_adaptive_param.py",
+        "sha256": "9c2521fa0e1fb8004ffe26cf0d55bcf7f23256b9bac9d928e907f666ac0e3285"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_thinking_config_disabled_param.py",
+        "sha256": "b6256357acf53710d4772978dc4a44cf70512058431b67500a370162345ce78a"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_thinking_config_enabled_param.py",
+        "sha256": "6fbb67b240779343399b8b3963ff1d77b67cffca3b7d940bc81b01f195212d23"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_thinking_config_param.py",
+        "sha256": "7044a496a3ada10dc4bbe7b130f660abca0e4f6fc1d55aeeb365c63126c0196b"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_thinking_delta.py",
+        "sha256": "e0ef7340785caadbcecf5cdea9c24ea35609a6fccd37bb74ab4744cde3ecc1c7"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_thinking_turns_param.py",
+        "sha256": "e2b853b50a9aa2dd5524e85500825b1a343743849552cf48374a3e4eb45f7a3a"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_thinking_types.py",
+        "sha256": "e5589cae8e7b84dc10296c546060ea6e1b107ca2f23cfbcad85b526a313ac2cc"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_tool_bash_20241022_param.py",
+        "sha256": "931da2703716851773364d8b964316ceea1f3d649b1f12b4dc7399cdbb2dff6e"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_tool_bash_20250124_param.py",
+        "sha256": "c18079f0f0a788e5e57813b550c93876911c400913ea3f57e5e779d102b1b356"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_tool_choice_any_param.py",
+        "sha256": "0cf44e6ad6b6b753916e6795d20e90415befceb1b6e769fdbfcc6bcf01ab2a3b"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_tool_choice_auto_param.py",
+        "sha256": "5a548fe6083ded6b5e60c6232a9fbcd625cdca0c83ac42c0a62b2612c56ea8aa"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_tool_choice_none_param.py",
+        "sha256": "36a68292a937a0a5eb4390c2ef2e5361a330b8247e146e5c80f75ff506179b56"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_tool_choice_param.py",
+        "sha256": "9099d10f5816cf1fcd3e9c9f312859b685eb51c1d7eade960af86135dd925abf"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_tool_choice_tool_param.py",
+        "sha256": "59065b9fdd8d2099c843f9bdf166cccd5dc9326426b1ad1a64fff078ef1c891d"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_tool_computer_use_20241022_param.py",
+        "sha256": "3e7c76a00419180ecdd90ac6c108ed38ae31420c6ec282702a32bfd5b2564ea6"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_tool_computer_use_20250124_param.py",
+        "sha256": "45a2e61897b1c974d7905ca891fd2a47d28262638aed9f1066e761ee1e81e021"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_tool_computer_use_20251124_param.py",
+        "sha256": "f1004b147f5077f06350001a1279d838b6c9bf27cc877b7d413e87db82cc1fdf"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_tool_param.py",
+        "sha256": "f784d496f54c7a6fe146c4e5ece1a643167c866bf3695ed542b5318536217f75"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_tool_reference_block.py",
+        "sha256": "57d8e8fef58c40c02b76ae4d75c9149c2bbe21ea992a84e600674041b158e1d2"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_tool_reference_block_param.py",
+        "sha256": "8c1dc066f2a6a707516725eea08f4154e23f1ab95d63badf4e51e9953be4638d"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_tool_result_block_param.py",
+        "sha256": "36aebe9bbe20ee0947554a96e9d80ca6afdcd41f74d6be0d85450418f075e2ad"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_tool_search_tool_bm25_20251119_param.py",
+        "sha256": "32a9bb9eb354e95f1ca0f7eb9a411b848b26cf72c747c23d21be32a9660fb1b0"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_tool_search_tool_regex_20251119_param.py",
+        "sha256": "d71eb2d78584ef62665e7842fa58d0d789662b89db64d79eced6ff44c2bb5983"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_tool_search_tool_result_block.py",
+        "sha256": "91556c30f930701cc782fd040dff2b61a6c5262dc032e26f221a658a73f0ecea"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_tool_search_tool_result_block_param.py",
+        "sha256": "746897e71c9660e01bcc89ed19ae140e16931466a7d7a2d390a2c58dac18dd29"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_tool_search_tool_result_error.py",
+        "sha256": "b6747e5ffb98150d218b296e6aed2ef5df91c74294df12bd1055c4ad095aec51"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_tool_search_tool_result_error_param.py",
+        "sha256": "a8e1985702bbc5aa61803c6278fa37e88104de9cf77cf504e0a7daaca0b5ab07"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_tool_search_tool_search_result_block.py",
+        "sha256": "d4c0f92be198445c688a5dba9e1a089f66721a5b373774eaed639303a5bf908f"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_tool_search_tool_search_result_block_param.py",
+        "sha256": "6aa0101dc7bcc6fb803df118162c4b24238ebbfffa7089c96935a198acccbbd0"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_tool_text_editor_20241022_param.py",
+        "sha256": "133f2609754aa3c6c2b2c23e3d30927a9dafc217e2512f6fde8b9a9d6694fbe0"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_tool_text_editor_20250124_param.py",
+        "sha256": "575667df982497d9e5c410c9ed509923b227338f91b14cfae3eaca273ed04ac0"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_tool_text_editor_20250429_param.py",
+        "sha256": "f77675f2824e9d144f4af40f5b78c81381fdc841950069184411b8d5291ac332"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_tool_text_editor_20250728_param.py",
+        "sha256": "ac2fba8184f3e73fd0c4a1c1ad53d3ec08d37259edc0c00f84109f4db88463d0"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_tool_union_param.py",
+        "sha256": "748c4ee8640cb163b0da5162da449089f7b1694f06b0b764e675e2149dacd871"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_tool_use_block.py",
+        "sha256": "5c40d9bff0173d2101da34e4ebdb7130007940b539f76d79b179b398dea8d24c"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_tool_use_block_param.py",
+        "sha256": "46f01bd9dc70eced6f76dc1bd2ed409e866443da1a4940cbaf5d639998e88067"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_tool_uses_keep_param.py",
+        "sha256": "47db07c44c10ab7de4490122206fce366f7611493460598a234dfdb64865e2fa"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_tool_uses_trigger_param.py",
+        "sha256": "3db4e47ab286b670a5602ac00866a876c4e41ce4a94f3f34d63a7f3f3bf20442"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_url_image_source_param.py",
+        "sha256": "a6aba1930f1bd774dbc215c0ebf74c90f3feeefc587db6d76e357f055c7fd196"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_url_pdf_source_param.py",
+        "sha256": "3b1d94d0633ad0c26040179cf0d28fc38f6e673f43811f268712c2653ed12159"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_usage.py",
+        "sha256": "b2c2a598bf2881f91eb0c5f5b34d02cc1a698676a1ed78e20f6234a031d9e442"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_user_location_param.py",
+        "sha256": "536163350408eb9fabeff09852ac89d7f10d8eb2e1d28dfa3443c2fdb60f781d"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_web_fetch_block.py",
+        "sha256": "ccbdc0dd859cb933e77413c25e44b642754df1d480e71f77c7faa861f5af630e"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_web_fetch_block_param.py",
+        "sha256": "eaae814793236e49ddf92ddf22be4590311f5d9b7c09f9e5a570755ef88d873e"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_web_fetch_tool_20250910_param.py",
+        "sha256": "244bbde562538856063f58cce3710543773b378524cd94b825f5f9ca973f6b89"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_web_fetch_tool_20260209_param.py",
+        "sha256": "faf6aec42a404534466882a0e5a36d89ae353001d94895bbcbcfaddaba2450a6"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_web_fetch_tool_20260309_param.py",
+        "sha256": "5c74a2a620fd88744c0b003a10f0e8a769c6152ab25d8da1ee5c25111f9f0560"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_web_fetch_tool_result_block.py",
+        "sha256": "8dfff2a405067570edf6f980d2c187fd79ef81b79e6f21aeb07ae02a296da296"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_web_fetch_tool_result_block_param.py",
+        "sha256": "22cc60e4d3f4c129afdf25c28b51c9cff977d58852ebf194fd56ccc53fc40538"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_web_fetch_tool_result_error_block.py",
+        "sha256": "2563fb37034722fc342be389d93296b08581155d0730091d7aed02cc0f9c4175"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_web_fetch_tool_result_error_block_param.py",
+        "sha256": "5fdb84bba0f7e206ccac17b06c8a3ae9c77414e9c6cd7355af4c39b1f8128684"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_web_fetch_tool_result_error_code.py",
+        "sha256": "fa46632952147263e7bf5e5d0db61bb341ebd71aa3e17d8b556d55db6038a15d"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_web_search_result_block.py",
+        "sha256": "f24d65b6a174dc755be38d0dbe6b387d10f5c4a666bdbac51be0477a8b7e4865"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_web_search_result_block_param.py",
+        "sha256": "a4029c10edd10b9725ba342819200938eda8d60a5fb18cda79bb19e9a20c39f9"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_web_search_tool_20250305_param.py",
+        "sha256": "0fb558922b7c88126ab156f47d74d84ca65ff85ebbb54d0f2ede69ce540bd65f"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_web_search_tool_20260209_param.py",
+        "sha256": "671405bb489d80734c7223193e21e1e5009b266a53fb1b48a3d3ea659fa937e3"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_web_search_tool_request_error_param.py",
+        "sha256": "3dd451aed2078343f4d0046151e9280a79575d9d87e8ae85e705a6249bca90da"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_web_search_tool_result_block.py",
+        "sha256": "cf391a803d8a64bb2f76c0ae729c5937fe77dc28739164125a3b1283e9d31fda"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_web_search_tool_result_block_content.py",
+        "sha256": "aa6efb098b54cf93b087ddf8523e66d282f209e27a028499ff3dd9c2b122d6a9"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_web_search_tool_result_block_param.py",
+        "sha256": "a470537b832153d9813709ce023cedd3d3f6a7e5e08268e15913eecb127646f0"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_web_search_tool_result_block_param_content_param.py",
+        "sha256": "814e3a894c320fe2f1a5a8a253341bcdce09961b8f88f61a0b5d55b6f4eff81d"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_web_search_tool_result_error.py",
+        "sha256": "b681972206a6ee8b74ad13239672ba56e846bb2bfe1e679a1e36e414731d706b"
+      },
+      {
+        "path": "src/anthropic/types/beta/beta_web_search_tool_result_error_code.py",
+        "sha256": "fd3140284d0b3aae26a0250d5e9649c6d94f665020efa4d078de816ee5a861b7"
+      },
+      {
+        "path": "src/anthropic/types/beta/deleted_file.py",
+        "sha256": "57070f7266958b02c38ab110eb3218939ef4be109b1e6524e0b8fad644f811fd"
+      },
+      {
+        "path": "src/anthropic/types/beta/file_list_params.py",
+        "sha256": "92e8dd5eea469f3742b63d334cac8be8ce6982ed685e06bae035d9c9af6ec2c0"
+      },
+      {
+        "path": "src/anthropic/types/beta/file_metadata.py",
+        "sha256": "4b3367a1b61ce493b6df7ff5d89af92039dded288313c5c7c783ecbf28ee6836"
+      },
+      {
+        "path": "src/anthropic/types/beta/file_upload_params.py",
+        "sha256": "0af5b93e9c693f6bb22f9888116062d0cb0d88dc93b2b5a6e08ff9036432fff7"
+      },
+      {
+        "path": "src/anthropic/types/beta/message_count_tokens_params.py",
+        "sha256": "aea3ec439ed4b9235cba68890a9d7b8fe8eb64da42153bbe87bb1042dd94ebae"
+      },
+      {
+        "path": "src/anthropic/types/beta/message_create_params.py",
+        "sha256": "7bb2215fba0c487682827db17efc180372706b38cb22530878336cc631726c53"
+      },
+      {
+        "path": "src/anthropic/types/beta/messages/__init__.py",
+        "sha256": "eb2ba6bc2b18f485d4f63656d7222b5d71805f35e9072c7646573c6961dd40a4"
+      },
+      {
+        "path": "src/anthropic/types/beta/messages/batch_create_params.py",
+        "sha256": "00e7bdeaeb7cc954a872a254d35e2c12c345a839b98ac9d65dd82bf04117d594"
+      },
+      {
+        "path": "src/anthropic/types/beta/messages/batch_list_params.py",
+        "sha256": "fe954504a86e1cf2774ea5e203d9563bfe56f5b8d51b6f7549109ce41aee2ee6"
+      },
+      {
+        "path": "src/anthropic/types/beta/messages/beta_deleted_message_batch.py",
+        "sha256": "7f19d7c927e94f1bf1c6907444f6173dc95ee8cd7b06fe0b09e31f0e0b8215a5"
+      },
+      {
+        "path": "src/anthropic/types/beta/messages/beta_message_batch.py",
+        "sha256": "c6f2ae332879a336568bd64d406ecc0a167af6b77b716ba7514d5686032c248a"
+      },
+      {
+        "path": "src/anthropic/types/beta/messages/beta_message_batch_canceled_result.py",
+        "sha256": "6541daf50bca3d1ef4a534385fec8e8247343899d72816a9c5e16799ff6774ba"
+      },
+      {
+        "path": "src/anthropic/types/beta/messages/beta_message_batch_errored_result.py",
+        "sha256": "debd36c9725de5e01cdc884980b06a1750be1af4b1f2c8875a525715bf2e39bf"
+      },
+      {
+        "path": "src/anthropic/types/beta/messages/beta_message_batch_expired_result.py",
+        "sha256": "1aebc82caa140d52be9ab3adcdb9c09c97ede657b2ea6aeba5ae21a51467917e"
+      },
+      {
+        "path": "src/anthropic/types/beta/messages/beta_message_batch_individual_response.py",
+        "sha256": "eeba9ce51af6e00894145a9b2f11e25fd57718bfca0f72d9a93026eba32c5b04"
+      },
+      {
+        "path": "src/anthropic/types/beta/messages/beta_message_batch_request_counts.py",
+        "sha256": "9958f7a60b5f80b74e21a3206cf5c5f337a1f7d42e4323e8c7cf53fbc839c164"
+      },
+      {
+        "path": "src/anthropic/types/beta/messages/beta_message_batch_result.py",
+        "sha256": "6aaf8b7cd8ae442060f59625a0d51745f40410524913b2e2bd6a57c99188a728"
+      },
+      {
+        "path": "src/anthropic/types/beta/messages/beta_message_batch_succeeded_result.py",
+        "sha256": "cb86a936f0d14db27f95d929338b568a48b0d68d2044e9eb21367477b428ceb8"
+      },
+      {
+        "path": "src/anthropic/types/beta/model_list_params.py",
+        "sha256": "0aac5257a3de5aa64e87d0fd0f5aac25e0ba7ec58b1509af63543c1b5ab81b3a"
+      },
+      {
+        "path": "src/anthropic/types/beta/parsed_beta_message.py",
+        "sha256": "fad50c6b6c3819c96b749637aaed266e924c7c2fc24535fe22e355461975267b"
+      },
+      {
+        "path": "src/anthropic/types/beta/skill_create_params.py",
+        "sha256": "e68c872b2abf16597f2783f0bf12e723b267f9386a7ca2124a554294adc02204"
+      },
+      {
+        "path": "src/anthropic/types/beta/skill_create_response.py",
+        "sha256": "77a86710ac62514bc3f1c871d1109ed0c9ba1be1c70910f3e910c896373c276e"
+      },
+      {
+        "path": "src/anthropic/types/beta/skill_delete_response.py",
+        "sha256": "ebff2243cb9fbdbce8c6bad1a36c030b940f81c760cccc8ba3e121940acd359c"
+      },
+      {
+        "path": "src/anthropic/types/beta/skill_list_params.py",
+        "sha256": "044cf35f79d6a40f8400ac7c5089b4fef8dc2730d1c563baa346e41d7b8c092d"
+      },
+      {
+        "path": "src/anthropic/types/beta/skill_list_response.py",
+        "sha256": "8c8988fe43c7610f0b1ed9739300fdaa30491c01e9b3ca0bcc4273b1aae0ee73"
+      },
+      {
+        "path": "src/anthropic/types/beta/skill_retrieve_response.py",
+        "sha256": "3056e48cc28fddad07dfcb69b19e1b5996582ee7ba78db2d81ecc525644e44e2"
+      },
+      {
+        "path": "src/anthropic/types/beta/skills/__init__.py",
+        "sha256": "3bb34eec5850dfcf36474abc52d841162f0a941f4ec20f778e3740f67b531a08"
+      },
+      {
+        "path": "src/anthropic/types/beta/skills/version_create_params.py",
+        "sha256": "e7ad3c949e4cd2be5fbaf458aa774bfbc43a70959a12cdb1414a0678afa6b00f"
+      },
+      {
+        "path": "src/anthropic/types/beta/skills/version_create_response.py",
+        "sha256": "87ff3ca41a831cbf9261e7cb7f1f9903d8b44555b294edc4eae1598d2ad66fc2"
+      },
+      {
+        "path": "src/anthropic/types/beta/skills/version_delete_response.py",
+        "sha256": "fec27cf7602ea84b4067a839c3fafb02603c374ec57e19cb60ce2ffa314d5ed3"
+      },
+      {
+        "path": "src/anthropic/types/beta/skills/version_list_params.py",
+        "sha256": "ef26c99ba02839fad1136daa105dc6681743be4a536a5d43a32c2230dd32f103"
+      },
+      {
+        "path": "src/anthropic/types/beta/skills/version_list_response.py",
+        "sha256": "4b689f7125e5b45af8c89ce1084b6e40042d434b0cc9c4eebf576385121de67e"
+      },
+      {
+        "path": "src/anthropic/types/beta/skills/version_retrieve_response.py",
+        "sha256": "d5c7ca92aca72cde42cb6469517748fad952653dcd2b87bec4851de23530104a"
+      },
+      {
+        "path": "src/anthropic/types/beta_api_error.py",
+        "sha256": "aebfd5071169f55a8d9958d3528918ce9918458bcef4c561fede34e81bc68b7f"
+      },
+      {
+        "path": "src/anthropic/types/beta_authentication_error.py",
+        "sha256": "de7c636638865b0c57cef6cf5654a18e4d31efe10c82faf226c66fa6b5480fc0"
+      },
+      {
+        "path": "src/anthropic/types/beta_billing_error.py",
+        "sha256": "ea583bf76e1199f54ac50ca6099063216b30b2f32001b98da5b47157623aaf77"
+      },
+      {
+        "path": "src/anthropic/types/beta_error.py",
+        "sha256": "bbba6915dd115ef9343a5ee0538930294fcd4c95f197c71563cc4700ca330af3"
+      },
+      {
+        "path": "src/anthropic/types/beta_error_response.py",
+        "sha256": "a399655b2fde3aca77f251100c8a5910dbf1b0e3d330dc98556d4c8ed43e8192"
+      },
+      {
+        "path": "src/anthropic/types/beta_gateway_timeout_error.py",
+        "sha256": "25ed35c72132013e8e97818e0fd4f23a7dbaa089082dc5acd3fc5fe008e3a851"
+      },
+      {
+        "path": "src/anthropic/types/beta_invalid_request_error.py",
+        "sha256": "693fe1caccd9c1f8f4dab85d9ea2fd2dc9cf7b589ff91aa0c26b2a30ef0c2f64"
+      },
+      {
+        "path": "src/anthropic/types/beta_not_found_error.py",
+        "sha256": "3b27366d7c41d67fead709bd7a324763e4c108874d2fe4a5f3eca2953eb56ffd"
+      },
+      {
+        "path": "src/anthropic/types/beta_overloaded_error.py",
+        "sha256": "4cf065fbb02e4ce8f48b621c07c97c380601b0913e5a3c73c8a1a52a1d1e79e2"
+      },
+      {
+        "path": "src/anthropic/types/beta_permission_error.py",
+        "sha256": "394f74867a0e6952f188ffddc186d139db76e50852663ba129b55d4cdc77b803"
+      },
+      {
+        "path": "src/anthropic/types/beta_rate_limit_error.py",
+        "sha256": "f88d1e74cdf5cad3425a73b9a3362a832cc2f7653b3df25b16f68009210fef3b"
+      },
+      {
+        "path": "src/anthropic/types/cache_control_ephemeral_param.py",
+        "sha256": "ab4df031353cfd3b4a0574e55491fa377eb220f9afe2245b97082f959d0b2c10"
+      },
+      {
+        "path": "src/anthropic/types/cache_creation.py",
+        "sha256": "06bf579282874ebfb60e92823819030337f96cfc508980427a61d9bd744f63d3"
+      },
+      {
+        "path": "src/anthropic/types/capability_support.py",
+        "sha256": "368972aea5cebee7591a1c0dc95f491c2dd7f7d868193f6e735f39f9ef71862a"
+      },
+      {
+        "path": "src/anthropic/types/citation_char_location.py",
+        "sha256": "d4f9984383641209a124f3afea6ed785c5ed7749b2a7e807be0b72434530b3eb"
+      },
+      {
+        "path": "src/anthropic/types/citation_char_location_param.py",
+        "sha256": "f6d93a3e003e92d319db50353de5a089d5d08da5bb70813611328519673eead1"
+      },
+      {
+        "path": "src/anthropic/types/citation_content_block_location.py",
+        "sha256": "c05d87fe765c67b5d595cda7e99cd3b1dc6e879e61ea5508544237f125d61a0c"
+      },
+      {
+        "path": "src/anthropic/types/citation_content_block_location_param.py",
+        "sha256": "396c094b72bdacf8f05575f7ce273d3b449f22919b8badbaf281a266672086b1"
+      },
+      {
+        "path": "src/anthropic/types/citation_page_location.py",
+        "sha256": "66b748e57f9b91c1d47d3564ba05f5bda2ec182fcdf47e9440d4e451c8a2ec8a"
+      },
+      {
+        "path": "src/anthropic/types/citation_page_location_param.py",
+        "sha256": "1da19b7393b2788d2a364f4f633c31ff1199c2ea10a49fcdbf06e4457046713a"
+      },
+      {
+        "path": "src/anthropic/types/citation_search_result_location_param.py",
+        "sha256": "570b896edfd0f8ee6280abedf557657730f9f9fbc62704c80e31edf0736c3444"
+      },
+      {
+        "path": "src/anthropic/types/citation_web_search_result_location_param.py",
+        "sha256": "2ffe3d9cbdbe390ee3bf48a1b9a6651a94f096c1e5ec914a423d97c95bee9f4b"
+      },
+      {
+        "path": "src/anthropic/types/citations_config.py",
+        "sha256": "2d2448120fa36ea2b953f33195ef8806bd8bf1d722b7aa90254631467be12f42"
+      },
+      {
+        "path": "src/anthropic/types/citations_config_param.py",
+        "sha256": "41aa9f58e4b9ebc22fd0b3a5c27b3084251717c26d4be0231accff7c624a9a92"
+      },
+      {
+        "path": "src/anthropic/types/citations_delta.py",
+        "sha256": "d659cf1a1e277e8a04f74aea0513689f01af1cfbb2cc5efe46cefa2c77876e04"
+      },
+      {
+        "path": "src/anthropic/types/citations_search_result_location.py",
+        "sha256": "f543784258e8c10f69dcd5561e21a7fefba1d414eba9084d5378a3899f40b66b"
+      },
+      {
+        "path": "src/anthropic/types/citations_web_search_result_location.py",
+        "sha256": "af16dc26686a3dadfde15e76e775c3296b6984d92566ae3846c2a1b3cfddff18"
+      },
+      {
+        "path": "src/anthropic/types/code_execution_output_block.py",
+        "sha256": "4e3bb0254f09f93142c38f83e0a34268e92b0ef6cc37f6df4b2b0ffa3793a23e"
+      },
+      {
+        "path": "src/anthropic/types/code_execution_output_block_param.py",
+        "sha256": "05073c795b1718de49cc8bc9ed88f690b9bcc03ef2c770f844dcda5916d64a3b"
+      },
+      {
+        "path": "src/anthropic/types/code_execution_result_block.py",
+        "sha256": "4a8608aead3031c1c60795d82b128b94dd949954458ea0ca7d50ee9710f8a3df"
+      },
+      {
+        "path": "src/anthropic/types/code_execution_result_block_param.py",
+        "sha256": "08957269a34064efb5595ab26734e953666c8dc9951d6dbd276abe4069057af1"
+      },
+      {
+        "path": "src/anthropic/types/code_execution_tool_20250522_param.py",
+        "sha256": "6bdf669992d26632591589e9691aba1718595133d204882270a620bf8317ff65"
+      },
+      {
+        "path": "src/anthropic/types/code_execution_tool_20250825_param.py",
+        "sha256": "9c5c9dad5990f795784e4e59e45a0af0e89eafcd82ef67240a5219155b681250"
+      },
+      {
+        "path": "src/anthropic/types/code_execution_tool_20260120_param.py",
+        "sha256": "e4192e28145824e328d44b41d5e680d88d8809dd3079b2c25a68c3a51b136e29"
+      },
+      {
+        "path": "src/anthropic/types/code_execution_tool_result_block.py",
+        "sha256": "78c64aad1d4aa53aca366be9487f98214003d1dc9ce1bb445da69e69d9a5aaa5"
+      },
+      {
+        "path": "src/anthropic/types/code_execution_tool_result_block_content.py",
+        "sha256": "c25ccd099f5a85b4915f897c81fcb6151057a9062af0cef24f036fa234b6bbe6"
+      },
+      {
+        "path": "src/anthropic/types/code_execution_tool_result_block_param.py",
+        "sha256": "44ed99e7dcbf4853d6e8058f75c1ceee231e6508041ca3b8415201aaf14fdce0"
+      },
+      {
+        "path": "src/anthropic/types/code_execution_tool_result_block_param_content_param.py",
+        "sha256": "e33f83980ceb49c5cc24addcf4852341959100e38753089172065599afbd041b"
+      },
+      {
+        "path": "src/anthropic/types/code_execution_tool_result_error.py",
+        "sha256": "4c8e0fff3f64678fa4f253e3185c4e2073e334d0fcb975753d0bafd453212199"
+      },
+      {
+        "path": "src/anthropic/types/code_execution_tool_result_error_code.py",
+        "sha256": "9635f2243f8a2914366e6778356e2ca29c477f37101c391d29d4918bdea35f63"
+      },
+      {
+        "path": "src/anthropic/types/code_execution_tool_result_error_param.py",
+        "sha256": "9c4c62724b335b8ca3d0abce6204a0415632c558bfaeb9d46f07cba43d666816"
+      },
+      {
+        "path": "src/anthropic/types/completion.py",
+        "sha256": "af0c997882d640c8f34da600ef034e245610ad3a1b886b7982cc48a43ede8dd2"
+      },
+      {
+        "path": "src/anthropic/types/completion_create_params.py",
+        "sha256": "ae6af898ebe010570855eb060a0443a8aad41eecb4faf9eb79ac6ce2c6c5b150"
+      },
+      {
+        "path": "src/anthropic/types/container.py",
+        "sha256": "7e3249d5ba628dd04c1f76af5bd9a4b91543885e7c30af499784288f87ea2b03"
+      },
+      {
+        "path": "src/anthropic/types/container_upload_block.py",
+        "sha256": "e0f1f4fd56af303272bcafe4510b017477fbefa4cdc8c83dafd155fec513b45a"
+      },
+      {
+        "path": "src/anthropic/types/container_upload_block_param.py",
+        "sha256": "8a888c10b9c5ff2ca5914233fc36f93adcff6ab7d0d8acb9bca023058ef71961"
+      },
+      {
+        "path": "src/anthropic/types/content_block.py",
+        "sha256": "79aedfc1903d16087caa5942737197b444b6a5a44b73dcc376c5f5ed4cca5b26"
+      },
+      {
+        "path": "src/anthropic/types/content_block_delta_event.py",
+        "sha256": "635c0b2d08a81d82b6e4578560c1efd326b632b3b0dba8854a4b19c272bd787b"
+      },
+      {
+        "path": "src/anthropic/types/content_block_param.py",
+        "sha256": "ff24f0c9e5d0766ca05d3137c65c9abec31cdfe7afd44e7de1239382e6035098"
+      },
+      {
+        "path": "src/anthropic/types/content_block_source_content_param.py",
+        "sha256": "4bb8d86c7c3f1612f8735a4d5be344757a487a4eed4a4d55f35d8e629699b941"
+      },
+      {
+        "path": "src/anthropic/types/content_block_source_param.py",
+        "sha256": "42cfb09aee434e51022c8bb24e2f8887c62b310b72bb8deb280655d560fafbef"
+      },
+      {
+        "path": "src/anthropic/types/content_block_start_event.py",
+        "sha256": "2882a3b2baab92b3b33a56608db592db809ea36ffcfb9c92f16b54c6d0e811bc"
+      },
+      {
+        "path": "src/anthropic/types/content_block_stop_event.py",
+        "sha256": "24b7e31de5710daf66d51d4fa77a634a34cb89a03a307062d2dbf24059df803c"
+      },
+      {
+        "path": "src/anthropic/types/context_management_capability.py",
+        "sha256": "e7474da58f473d1aca4646a1e65a3dc0daa72b2c83e48161304163d6ff3c58d7"
+      },
+      {
+        "path": "src/anthropic/types/direct_caller.py",
+        "sha256": "d2c7c88d8463d8bf43b38c90c693ca0f34ca9a8d470860032563ca3827e955c1"
+      },
+      {
+        "path": "src/anthropic/types/direct_caller_param.py",
+        "sha256": "5194b6200063d70c0aa9cff7decd7486e0bd41530cbbd76485da39b1f0ec93a6"
+      },
+      {
+        "path": "src/anthropic/types/document_block.py",
+        "sha256": "fca4cb696e200a83c213a107936dae0a301eed0863a4ae59b1b1d59cbe805a14"
+      },
+      {
+        "path": "src/anthropic/types/document_block_param.py",
+        "sha256": "0131a30ec6f4b3803713125a9638f9902421f6eb63ca0bf520acba82b1b051c3"
+      },
+      {
+        "path": "src/anthropic/types/effort_capability.py",
+        "sha256": "cf1b8591b190c137aa96adfb9b949c22da22944b900e38abb2710b6c295bb930"
+      },
+      {
+        "path": "src/anthropic/types/encrypted_code_execution_result_block.py",
+        "sha256": "0649863e440befe4ac1cc711e7f640c788b239f78df7677d79e650f2d18af796"
+      },
+      {
+        "path": "src/anthropic/types/encrypted_code_execution_result_block_param.py",
+        "sha256": "eefa751cd0f728418c4c1b6af729b749d5bb2b2ff4dd7e90e394decd891ea8ee"
+      },
+      {
+        "path": "src/anthropic/types/image_block_param.py",
+        "sha256": "a8887b904dc8c80e30adde0a3619859a9bf67e939e26bd43a7e58d24b8d0571d"
+      },
+      {
+        "path": "src/anthropic/types/input_json_delta.py",
+        "sha256": "b3e0ec6c6e2355ec759d8c405cd39eada0aa1a96d189d09b46a051fd38766182"
+      },
+      {
+        "path": "src/anthropic/types/json_output_format_param.py",
+        "sha256": "3970037508319fd3b3a62135ea19b79de5d45d33cc98f6f0d2ec700cef5a6361"
+      },
+      {
+        "path": "src/anthropic/types/memory_tool_20250818_param.py",
+        "sha256": "682b0e7803d2c8d13b3f8f883bac36033e7007eb5ad87708540bb17930dddfe5"
+      },
+      {
+        "path": "src/anthropic/types/message.py",
+        "sha256": "93d7185097b3a693cf948bcc8735b6c05a9d544eaf8f2028ea8e72a297ea678d"
+      },
+      {
+        "path": "src/anthropic/types/message_count_tokens_params.py",
+        "sha256": "2381c089b26aecbe1f4403e1d486c44662cc518eb4e5cf5839e7f315584b2d2c"
+      },
+      {
+        "path": "src/anthropic/types/message_count_tokens_tool_param.py",
+        "sha256": "fab206e6e3639da431770b70fd3d341dc3e1a836d19ebb0d17c65fd0ef5721c7"
+      },
+      {
+        "path": "src/anthropic/types/message_create_params.py",
+        "sha256": "b45e14c10a2bde4d92b4e63101c5380c0ae7960f940f8d1469dda2fd558ca66d"
+      },
+      {
+        "path": "src/anthropic/types/message_delta_event.py",
+        "sha256": "6170e8162722781c8dfaeaf52f490b3250682c91214306230fec115206d38973"
+      },
+      {
+        "path": "src/anthropic/types/message_delta_usage.py",
+        "sha256": "c5c916b0eb3217641746e2537cc2ab9643cba2132c39cd25c8c145a660fc4b0b"
+      },
+      {
+        "path": "src/anthropic/types/message_param.py",
+        "sha256": "c99c35cba26ffd30ad01a3b5426d190dcdad95262312d5887d76040a196d05d9"
+      },
+      {
+        "path": "src/anthropic/types/message_start_event.py",
+        "sha256": "653196626b4029c5d6818a2f334f48bad1c6885f3ffce97dc765cc922bf355a3"
+      },
+      {
+        "path": "src/anthropic/types/message_stop_event.py",
+        "sha256": "aed621d45f9bf718a5bbcb3f45d6878a33fb91fde89ba16f2bd7173fe309a3af"
+      },
+      {
+        "path": "src/anthropic/types/message_stream_event.py",
+        "sha256": "3aca42a35205a48b72243af84dad7aa3c0d0993b205564a678d8380617cc3343"
+      },
+      {
+        "path": "src/anthropic/types/message_tokens_count.py",
+        "sha256": "26691c5b0f67640520af6598e46e0cc2ab368dc9ccb995e1f76d0c95492f63bd"
+      },
+      {
+        "path": "src/anthropic/types/messages/__init__.py",
+        "sha256": "acbd14e5ec3d9ea67325132479dd82748f945486ae334700c7c3bd6b6445e6aa"
+      },
+      {
+        "path": "src/anthropic/types/messages/batch_create_params.py",
+        "sha256": "bb8f03e0ce23440551ecb9496c41a4a618eaca9fa949694390e05957dffc7f44"
+      },
+      {
+        "path": "src/anthropic/types/messages/batch_list_params.py",
+        "sha256": "baec91b2addadaa6fcf6f1128cabafcfb97a6e455ec1f41226c5735a9f252ab2"
+      },
+      {
+        "path": "src/anthropic/types/messages/deleted_message_batch.py",
+        "sha256": "7f90832738f8504b11032f529188afa4cbb3f84e65a5fa0b1d397c98b7938408"
+      },
+      {
+        "path": "src/anthropic/types/messages/message_batch.py",
+        "sha256": "d8ec69d7088e929db6c3f52f22404be1c8301fee08919700c7b32937ec9c6068"
+      },
+      {
+        "path": "src/anthropic/types/messages/message_batch_canceled_result.py",
+        "sha256": "bb655ebcc6a9d36bf40757e05ecf1b86206873ca1b1360166ca57ba9dd2fb68d"
+      },
+      {
+        "path": "src/anthropic/types/messages/message_batch_errored_result.py",
+        "sha256": "567c6d5c3c4e3494f165b0af97ff0379f1bec91d6934b4888a46407cf69cdf40"
+      },
+      {
+        "path": "src/anthropic/types/messages/message_batch_expired_result.py",
+        "sha256": "ce7b44c64e7585aa0b93680695d4c20ae856270f23fb1bf90f13a7c7a183ca7e"
+      },
+      {
+        "path": "src/anthropic/types/messages/message_batch_individual_response.py",
+        "sha256": "0950aa46428fe3f4498409da438c89b66b794b322ba03cf2f829f8bcc3df945d"
+      },
+      {
+        "path": "src/anthropic/types/messages/message_batch_request_counts.py",
+        "sha256": "28beb80e9f08483e4ac31af2606cc347dc60e26e8ebe6fbaa246971d644f70d0"
+      },
+      {
+        "path": "src/anthropic/types/messages/message_batch_result.py",
+        "sha256": "55d3431ec7bdfbc8b9a203364a2e18a7771cef7acc1a57c32c9ccd61d59b1005"
+      },
+      {
+        "path": "src/anthropic/types/messages/message_batch_succeeded_result.py",
+        "sha256": "935aee05a173693e9d9d4c6e7a52e9b8548e0bfff5119e8d9e2d6c3c71de5145"
+      },
+      {
+        "path": "src/anthropic/types/metadata_param.py",
+        "sha256": "a7a8fc6d687715f2373c1faf26353826146e90fd8d65dadc1368108b1c39ce0c"
+      },
+      {
+        "path": "src/anthropic/types/model.py",
+        "sha256": "c957885baa0c98a72cbee53e71bdf089439b533fbb6992107670f34d0e157880"
+      },
+      {
+        "path": "src/anthropic/types/model_capabilities.py",
+        "sha256": "6722453358c54f32e89b109087ff08b12fb96fc0838ed7838779b4e335dc2511"
+      },
+      {
+        "path": "src/anthropic/types/model_info.py",
+        "sha256": "6e5d1d3926e3fda5fe13fa6cc58d8ee541d14a668dd885582c4114579630aa54"
+      },
+      {
+        "path": "src/anthropic/types/model_list_params.py",
+        "sha256": "3b61893801ebea907bc8600984b8dcc2c0c9f000ad1351ab3ab236243923d30f"
+      },
+      {
+        "path": "src/anthropic/types/model_param.py",
+        "sha256": "ed9928efe1dc84764a8b335af1d22b33da39c4d2f9083aa35abd94a150eb7ded"
+      },
+      {
+        "path": "src/anthropic/types/output_config_param.py",
+        "sha256": "fec1964874e0a48434bfea01b507b28ed77c19e5c8311494f01e3b30ce14033c"
+      },
+      {
+        "path": "src/anthropic/types/parsed_message.py",
+        "sha256": "a0c3f591482e9a21c4397032f1b433c87a693840e7e1ca09b8231218e15c3a21"
+      },
+      {
+        "path": "src/anthropic/types/plain_text_source.py",
+        "sha256": "f259f1df069ddc5f2b5a5c3fcd527b480de1e52c74d727d8888657942ec03f1a"
+      },
+      {
+        "path": "src/anthropic/types/plain_text_source_param.py",
+        "sha256": "cddccb31f490647dbff59f2cb1573984b1b5c3f02e159d99dc4d7b9449ed0338"
+      },
+      {
+        "path": "src/anthropic/types/raw_content_block_delta.py",
+        "sha256": "4f58b58121aaf6ef686d86f1817600c2ec7e58846a4915895bdb418c10d7a0ff"
+      },
+      {
+        "path": "src/anthropic/types/raw_content_block_delta_event.py",
+        "sha256": "5caa58fdc0a58d9e8d16d542b79477f2298f6e76406c5c905480797782b86606"
+      },
+      {
+        "path": "src/anthropic/types/raw_content_block_start_event.py",
+        "sha256": "2e7972db1284901cda50174db305d85c9c8ec881d15187e198a683d016cb9525"
+      },
+      {
+        "path": "src/anthropic/types/raw_content_block_stop_event.py",
+        "sha256": "fd6fa259f1d3d440476928bc5442fce875fad4d48a9aa0f01036b2e8303c0490"
+      },
+      {
+        "path": "src/anthropic/types/raw_message_delta_event.py",
+        "sha256": "16725e7e227df8c6b91b3bbfd06d62c08231722e3e5f725cf38f8fe1ae0a43d4"
+      },
+      {
+        "path": "src/anthropic/types/raw_message_start_event.py",
+        "sha256": "4b534d18a964866f36b43a42688226ef5a7490e2bc0b0f080e1d808f45934450"
+      },
+      {
+        "path": "src/anthropic/types/raw_message_stop_event.py",
+        "sha256": "272b9d4bdc272f4736746f75dd00c3b9e9c86911a35c4987a1ca9bc9ba0ae6c0"
+      },
+      {
+        "path": "src/anthropic/types/raw_message_stream_event.py",
+        "sha256": "7dacf332149ff712d52d71d0bbad9fee0447c818967d35a479abddd06f8272b5"
+      },
+      {
+        "path": "src/anthropic/types/redacted_thinking_block.py",
+        "sha256": "ad1a1cdc050f194698cb0676f5c2e467ba06bda023ebdbe5488662a6bfd9a9c4"
+      },
+      {
+        "path": "src/anthropic/types/redacted_thinking_block_param.py",
+        "sha256": "c74d063495ce9c060b3ea58cae4443707bde38912fad4e2201a4cfd6b98da815"
+      },
+      {
+        "path": "src/anthropic/types/refusal_stop_details.py",
+        "sha256": "cdb25e66f7644c1224b4e34e6930600cd1ce5175f25d8682b8c0c6f2ed02cb77"
+      },
+      {
+        "path": "src/anthropic/types/search_result_block_param.py",
+        "sha256": "f3d259cc3a80019710645bba632d6336a5cad0fc7ae111a0f30ca0ea63743dfb"
+      },
+      {
+        "path": "src/anthropic/types/server_tool_caller.py",
+        "sha256": "0869fe8eb9f48459d3c805fab5dc12f6bec855d979c4b5e0fdc79c4f15868812"
+      },
+      {
+        "path": "src/anthropic/types/server_tool_caller_20260120.py",
+        "sha256": "35687094ddf616fdd9e93cf6fccf4d1990f2c0273323d86582a59e2cb33824e4"
+      },
+      {
+        "path": "src/anthropic/types/server_tool_caller_20260120_param.py",
+        "sha256": "bfa848ac1d18b026b124b3c3369557f6e5af3cf67e1aa9d928ea93528965f87f"
+      },
+      {
+        "path": "src/anthropic/types/server_tool_caller_param.py",
+        "sha256": "fed0c26bbb951d3c7cc4a8c4f06f86f3b3cfe99d1d67b82dfffcb2c82e2f9428"
+      },
+      {
+        "path": "src/anthropic/types/server_tool_usage.py",
+        "sha256": "030262bed1f451020d901425e43fc636e1080b3a57698b4ae0c6766bf6933bdb"
+      },
+      {
+        "path": "src/anthropic/types/server_tool_use_block.py",
+        "sha256": "6d4f8eae05b07fe821c808eb181f29148467968bb08990fa535b703f128363eb"
+      },
+      {
+        "path": "src/anthropic/types/server_tool_use_block_param.py",
+        "sha256": "8c5d67197597b492df2d640730052ace6f7b20ebd7638658e42698be4438e727"
+      },
+      {
+        "path": "src/anthropic/types/shared/__init__.py",
+        "sha256": "5d909a4c1a9bdc21f221eb99dcde89a1c5ed6026c544c432196ea782f5c3990d"
+      },
+      {
+        "path": "src/anthropic/types/shared/api_error_object.py",
+        "sha256": "ec063f16eb3ec8178b85a0858b1dfd5455740c74ab529779e0158a7afbb3e73e"
+      },
+      {
+        "path": "src/anthropic/types/shared/authentication_error.py",
+        "sha256": "5dc11c5c92e8b19e1648e7734e3b04e16e987e293406718985128c77cb0f1ac7"
+      },
+      {
+        "path": "src/anthropic/types/shared/billing_error.py",
+        "sha256": "c8acc55cf39689cc26f5bdd548c8933def41fff15425e19cbf47b485e6a6f6e8"
+      },
+      {
+        "path": "src/anthropic/types/shared/error_object.py",
+        "sha256": "986811c898073fb9ad5688e549fc73d3cb3c97d1335d7438ffaefe8d8facb310"
+      },
+      {
+        "path": "src/anthropic/types/shared/error_response.py",
+        "sha256": "bfdb667e7ae096adb1b32cce20be029846af56deccf358d7d0039f7f9f2483d8"
+      },
+      {
+        "path": "src/anthropic/types/shared/error_type.py",
+        "sha256": "816d0ca11d93fc82d748d8f294426be9cfc45e8b6be6c4646f3c870051988dd0"
+      },
+      {
+        "path": "src/anthropic/types/shared/gateway_timeout_error.py",
+        "sha256": "f923d10f3ee0cd41edad12c2fc4ec1d30686f4449b544c75261c327abafcc82a"
+      },
+      {
+        "path": "src/anthropic/types/shared/invalid_request_error.py",
+        "sha256": "46c340f161ad6d7055a4e13a3a21f443f65afe513d58e163c5684592f52258a8"
+      },
+      {
+        "path": "src/anthropic/types/shared/not_found_error.py",
+        "sha256": "47a3ac0af026b1ffd20764f0a17e84eb7a34e3da9931a03a84bbf3cd2a882a54"
+      },
+      {
+        "path": "src/anthropic/types/shared/overloaded_error.py",
+        "sha256": "3e5ca11eddf09b3727ca749f9166df3f85e42e85ac3daf41dfd5770b201d831f"
+      },
+      {
+        "path": "src/anthropic/types/shared/permission_error.py",
+        "sha256": "9eecb1b4b5ce88491811b1515e20168f153a5ed7728e401a5d0d8d80c077a63c"
+      },
+      {
+        "path": "src/anthropic/types/shared/rate_limit_error.py",
+        "sha256": "79850b0138d76ba28a76a7816ae7acb7b473b8df9b846b18e415b01fd798bf87"
+      },
+      {
+        "path": "src/anthropic/types/signature_delta.py",
+        "sha256": "d5eeccc14514da3e683a27bbf71fb9414e3e162d565dc703aa020c9efc5f5d34"
+      },
+      {
+        "path": "src/anthropic/types/stop_reason.py",
+        "sha256": "2d94dfc0dd7ce07a481f8c4d07080d678e04b249010c8bd459270481a25649dd"
+      },
+      {
+        "path": "src/anthropic/types/text_block.py",
+        "sha256": "a2d0edb3cb1b4da0f0f6422cbf2a8c1c0c44fa1c49bf81781cae2aed0902983a"
+      },
+      {
+        "path": "src/anthropic/types/text_block_param.py",
+        "sha256": "a33ef9741056b9d3f0dc8065f97a6ee2c2cfe0e771426af3f2a6d073aa4ca02c"
+      },
+      {
+        "path": "src/anthropic/types/text_citation.py",
+        "sha256": "a2d28db85ada9780ffdb9bfdf0ae4db860f4a4358a0321d35b9bafafdd16a79a"
+      },
+      {
+        "path": "src/anthropic/types/text_citation_param.py",
+        "sha256": "9eab967c17ca8b0fc13dac036ec25a42285c779a78e88fdd6492b655bd801ffd"
+      },
+      {
+        "path": "src/anthropic/types/text_delta.py",
+        "sha256": "73d2174f910434eafd4d94c3e05ea81db8b4815dd2c6db16fc52d27209acdd24"
+      },
+      {
+        "path": "src/anthropic/types/text_editor_code_execution_create_result_block.py",
+        "sha256": "6e343c1013d6664f7ccecaea7479ebf7804210c29603e095269b088fc709aab1"
+      },
+      {
+        "path": "src/anthropic/types/text_editor_code_execution_create_result_block_param.py",
+        "sha256": "9863bd0623dde9b3a92feaf165dbb2b442a8b53037c03161992cdf41f87e62be"
+      },
+      {
+        "path": "src/anthropic/types/text_editor_code_execution_str_replace_result_block.py",
+        "sha256": "4ff19aaa7f11f05fe8e2d770c2969ad1b87eb4aa49ff76e9d2bb2b183e1ede5e"
+      },
+      {
+        "path": "src/anthropic/types/text_editor_code_execution_str_replace_result_block_param.py",
+        "sha256": "ed1645808065dd97b6ed60183ad564f2a4730bc26ca6b2fb9bf120d33e2f80d0"
+      },
+      {
+        "path": "src/anthropic/types/text_editor_code_execution_tool_result_block.py",
+        "sha256": "f75b408ff779102093ec7158fdde8c1b098f048c2ba3a42cfd9817599f54981e"
+      },
+      {
+        "path": "src/anthropic/types/text_editor_code_execution_tool_result_block_param.py",
+        "sha256": "087d802f4c5cda399d85bb98e08cf3ef2bacc53e2bc8e97c4756b622e35bda46"
+      },
+      {
+        "path": "src/anthropic/types/text_editor_code_execution_tool_result_error.py",
+        "sha256": "1f4995e59f322536653539cdc81f3ac6daa88cdb044cbf4533efdc9b7d7614d4"
+      },
+      {
+        "path": "src/anthropic/types/text_editor_code_execution_tool_result_error_code.py",
+        "sha256": "60bf365c79243858c04b4c6c85650b9eaf9795b2c9e29989a2c358a83726dd53"
+      },
+      {
+        "path": "src/anthropic/types/text_editor_code_execution_tool_result_error_param.py",
+        "sha256": "5152322f54dc68a7d80a46bf6f8ea96698dd5348a53708e40a10338f72bcb5db"
+      },
+      {
+        "path": "src/anthropic/types/text_editor_code_execution_view_result_block.py",
+        "sha256": "7b2ba5bfff01e810d1fec2a1a6169da53d3ddb434b9b781d62dfd241f5b424d1"
+      },
+      {
+        "path": "src/anthropic/types/text_editor_code_execution_view_result_block_param.py",
+        "sha256": "de001796b442cac88055e8f8c82facf1c37f6107395f76bc769a433d8ebd736f"
+      },
+      {
+        "path": "src/anthropic/types/thinking_block.py",
+        "sha256": "d92403617c1d83456b62041505eb3ab45636554ee715ef540a6a8158be1dba7f"
+      },
+      {
+        "path": "src/anthropic/types/thinking_block_param.py",
+        "sha256": "7ea798d7f8879c209c1ffdfafd36637f03fdd01752f22912a7f598987b217929"
+      },
+      {
+        "path": "src/anthropic/types/thinking_capability.py",
+        "sha256": "358008ef0b6b90cbb397c75a575d0ed8d69455fe1b020c926397f2352816fa02"
+      },
+      {
+        "path": "src/anthropic/types/thinking_config_adaptive_param.py",
+        "sha256": "cc4eb9358114d8a16686b908874f1c6c7a8ada6a03c1c7964bb5324fd4c02ead"
+      },
+      {
+        "path": "src/anthropic/types/thinking_config_disabled_param.py",
+        "sha256": "d7740756f88279a046719dbfc6c61044eac2f69e3e18585da1e2155d9f405d7e"
+      },
+      {
+        "path": "src/anthropic/types/thinking_config_enabled_param.py",
+        "sha256": "53b4e00f3a6dcded897e82db0a8fcd0b3cdfedb294cedfef291c4169b2291606"
+      },
+      {
+        "path": "src/anthropic/types/thinking_config_param.py",
+        "sha256": "5a75da562cd5bcb04dfae5fc6af2e3169607dd789b56d70b9b31f607ca81805c"
+      },
+      {
+        "path": "src/anthropic/types/thinking_delta.py",
+        "sha256": "39f1ac16ebf648428a21b310c347dd4019c83d9b70345404076a068e5af208d8"
+      },
+      {
+        "path": "src/anthropic/types/thinking_types.py",
+        "sha256": "45ea9172ef579b490765f60c3bddc374e5a7afc4b5d5a30a40c280b4b5219eed"
+      },
+      {
+        "path": "src/anthropic/types/tool_bash_20250124_param.py",
+        "sha256": "f507cb52d422701dcd8d426975cc7db17b8eeed6c7d973b35809abf0110c47d9"
+      },
+      {
+        "path": "src/anthropic/types/tool_choice_any_param.py",
+        "sha256": "40ab4d41b02fa9b079b21d3629ba62871770efbb4215c0ce80f575985bb787dd"
+      },
+      {
+        "path": "src/anthropic/types/tool_choice_auto_param.py",
+        "sha256": "664dacf71e1035e40de39f27cec263199969570c522e87a4189526e5267564bd"
+      },
+      {
+        "path": "src/anthropic/types/tool_choice_none_param.py",
+        "sha256": "b80555f7d24d557182e5a16c4118a5766cc28b0d6c5a958ade6ccc483a01baab"
+      },
+      {
+        "path": "src/anthropic/types/tool_choice_param.py",
+        "sha256": "9c0ed5368f5728f353a687fccabec672000f28e8d6c91de0951a41559651da07"
+      },
+      {
+        "path": "src/anthropic/types/tool_choice_tool_param.py",
+        "sha256": "db0ffc98f5ab65332ea8ac711e0fba4c6cd1bf54046063cc148b6ad26af4f6bb"
+      },
+      {
+        "path": "src/anthropic/types/tool_param.py",
+        "sha256": "cd4f030e6fd52dbd0621020952b5897f5e0715b10c701b1d31fe4cc79c9ad1df"
+      },
+      {
+        "path": "src/anthropic/types/tool_reference_block.py",
+        "sha256": "8228137ddf71405e2977c1e59523642991e2d8144cc59533eef38133283077d7"
+      },
+      {
+        "path": "src/anthropic/types/tool_reference_block_param.py",
+        "sha256": "938fc80274de5ca24818f7bf3baf7c59e387883582a89d6f4debeb21c433bad8"
+      },
+      {
+        "path": "src/anthropic/types/tool_result_block_param.py",
+        "sha256": "e1d1e2542eaf8859d5c25821d5cce0ecbad4efb9e19354ae7ee0e5579c3e27c9"
+      },
+      {
+        "path": "src/anthropic/types/tool_search_tool_bm25_20251119_param.py",
+        "sha256": "d774c0f936ad58ea24d35e26e5c441ff89dba8c8125027548c7b4391ebdd88be"
+      },
+      {
+        "path": "src/anthropic/types/tool_search_tool_regex_20251119_param.py",
+        "sha256": "1c5d91c7764b9f86019dbe5b833bf4d66ac87955592063f149417181a46f1bcf"
+      },
+      {
+        "path": "src/anthropic/types/tool_search_tool_result_block.py",
+        "sha256": "e3895f46a8d801a1d7d96fc66d0d981e211ec0e930454e77ef2cb52352ead4a0"
+      },
+      {
+        "path": "src/anthropic/types/tool_search_tool_result_block_param.py",
+        "sha256": "3fb80f6e29a0bbf04f992f022a776ace479550d9e1039fa73f162f649ed382f9"
+      },
+      {
+        "path": "src/anthropic/types/tool_search_tool_result_error.py",
+        "sha256": "92a5bb8a2b93b8cd5edaf2e95318b29ad1655447f97dac45aaa8e7f655d2b5e7"
+      },
+      {
+        "path": "src/anthropic/types/tool_search_tool_result_error_code.py",
+        "sha256": "d0e28219d2fc2313b55e4a311b44c47de09145c50edc675212c0a466dc6fbff5"
+      },
+      {
+        "path": "src/anthropic/types/tool_search_tool_result_error_param.py",
+        "sha256": "88e25a23d02feb81892e7959b6a65f5595805b527f688fa5af59be924a95ce93"
+      },
+      {
+        "path": "src/anthropic/types/tool_search_tool_search_result_block.py",
+        "sha256": "4fd5ab33005a33466ce687a0319f6f07af5831600945837b2c39863735374eb0"
+      },
+      {
+        "path": "src/anthropic/types/tool_search_tool_search_result_block_param.py",
+        "sha256": "8e647c5104ef192428a93ed9554ea470fdf29b0ff40c2b36e4f434b07248c1b3"
+      },
+      {
+        "path": "src/anthropic/types/tool_text_editor_20250124_param.py",
+        "sha256": "468bfa3197a130461f175ad6973a6475737d0a22df14f82ade6f741b25b83874"
+      },
+      {
+        "path": "src/anthropic/types/tool_text_editor_20250429_param.py",
+        "sha256": "4f4d27559d85761b24953a308a82d3140eadee0ac6cca42689bb9550108582c3"
+      },
+      {
+        "path": "src/anthropic/types/tool_text_editor_20250728_param.py",
+        "sha256": "75b2625bcd7677c4cd86e484dcf8183cd92dc159316994b7f30d6201c2b4757c"
+      },
+      {
+        "path": "src/anthropic/types/tool_union_param.py",
+        "sha256": "964e6066c17293b93c9ffa11200144e775027ae5f0766a6517a9710cc834d03e"
+      },
+      {
+        "path": "src/anthropic/types/tool_use_block.py",
+        "sha256": "4582cdfc9fcc15eda328f30272c5cc2da62fcadbbd87f4b5edb07065639c8918"
+      },
+      {
+        "path": "src/anthropic/types/tool_use_block_param.py",
+        "sha256": "5e655f2740b85ea254b9f83f8b6d793e4a4b958aaf3a037af6c23d006e95cf44"
+      },
+      {
+        "path": "src/anthropic/types/url_image_source_param.py",
+        "sha256": "8e18166e0c0580284ef2ffd7673b8ca6ebf6bb713447ccc849a9bc59b5705f2c"
+      },
+      {
+        "path": "src/anthropic/types/url_pdf_source_param.py",
+        "sha256": "92715bf0314e5a5ac5158c179d96d0c7cb6a7a38d66cf4239f77ae2163c130a9"
+      },
+      {
+        "path": "src/anthropic/types/usage.py",
+        "sha256": "eb2fa614064e2b23a625c8127618e29d4b1d868470e885ffd1f9dd7c5f97b7d4"
+      },
+      {
+        "path": "src/anthropic/types/user_location_param.py",
+        "sha256": "1bc0fc69b65a18af5dc74b0f2faef7cc594d0a948088ba8671d7755ebbb61bd6"
+      },
+      {
+        "path": "src/anthropic/types/web_fetch_block.py",
+        "sha256": "773acc3262fdcbb3645c8d8120c4919e0065567fd6e81586b8d8219371924917"
+      },
+      {
+        "path": "src/anthropic/types/web_fetch_block_param.py",
+        "sha256": "550a0fe7efe15575d71ad5b674c08b2aab0f1395d6b78e115a78310c352c89c6"
+      },
+      {
+        "path": "src/anthropic/types/web_fetch_tool_20250910_param.py",
+        "sha256": "84f92de6c6ffcfab788fc64ebb2ffd4af3f8eee3a3a8a9906b313da1dd6cd59e"
+      },
+      {
+        "path": "src/anthropic/types/web_fetch_tool_20260209_param.py",
+        "sha256": "2e49aee50ad3d90a3090c559000481ab135325695189ae9e73da159068c4079c"
+      },
+      {
+        "path": "src/anthropic/types/web_fetch_tool_20260309_param.py",
+        "sha256": "bc7439411ee6684f048f184b9a54773c4fac519b094f716142e6aa18e6b062ce"
+      },
+      {
+        "path": "src/anthropic/types/web_fetch_tool_result_block.py",
+        "sha256": "46fdaba555abcc401661c2ed46e4704f05601bbe01163266a366f77e34176a48"
+      },
+      {
+        "path": "src/anthropic/types/web_fetch_tool_result_block_param.py",
+        "sha256": "be7cdb91d95821b1e7712a437bf589748b8ec837b2c281338a92a150cca9ded6"
+      },
+      {
+        "path": "src/anthropic/types/web_fetch_tool_result_error_block.py",
+        "sha256": "eea92bbfdc136ca5cff1accd7bd90dbb4974d194ec511bcb21435739c816ba61"
+      },
+      {
+        "path": "src/anthropic/types/web_fetch_tool_result_error_block_param.py",
+        "sha256": "aac8c5429f62b8608a040dc2b98c05b3d288a7641134f5b7630dd52e1c67e4dc"
+      },
+      {
+        "path": "src/anthropic/types/web_fetch_tool_result_error_code.py",
+        "sha256": "c59be74494c8df6a90b2bcb8aa5f2e9e6421f6b5628c0a7b467e55831b98d542"
+      },
+      {
+        "path": "src/anthropic/types/web_search_result_block.py",
+        "sha256": "63cfabd27f3aa8a7b1e1ea270c22ab7b8992d70ed25e57ae3853024fa1e6a475"
+      },
+      {
+        "path": "src/anthropic/types/web_search_result_block_param.py",
+        "sha256": "01b427248c9f4181d2384518c41086b9936a3f9866a45648ff54b1c83e500bc0"
+      },
+      {
+        "path": "src/anthropic/types/web_search_tool_20250305_param.py",
+        "sha256": "24ed8100f28b1f5c8a4af78ee10180f952b168083f3dedc3f84144a0f34769b0"
+      },
+      {
+        "path": "src/anthropic/types/web_search_tool_20260209_param.py",
+        "sha256": "1958cc8458617ddefc9c429ab26b26505e43a7849adf887e3d6652eabbec9b8a"
+      },
+      {
+        "path": "src/anthropic/types/web_search_tool_request_error_param.py",
+        "sha256": "48a846f7aaf19644ffa4caaa65bcc673d2cf27860b4f151d39f588c68a0335f6"
+      },
+      {
+        "path": "src/anthropic/types/web_search_tool_result_block.py",
+        "sha256": "eb4d106c713507265463fd515e2ad37e46144faaae09f9507f3dc8936df28b64"
+      },
+      {
+        "path": "src/anthropic/types/web_search_tool_result_block_content.py",
+        "sha256": "12ffd02fd28c3bb7a628671376e664360c961590221bb9186a63c6ab0a427df9"
+      },
+      {
+        "path": "src/anthropic/types/web_search_tool_result_block_param.py",
+        "sha256": "7ced6ca4e863b19fb98ca39e0953b39ccab062a8cd00dd105c3189f68b024fbb"
+      },
+      {
+        "path": "src/anthropic/types/web_search_tool_result_block_param_content_param.py",
+        "sha256": "60805870323519296b23ee1006e809ff660ba64a1f47b0dadef3b0543538e25a"
+      },
+      {
+        "path": "src/anthropic/types/web_search_tool_result_error.py",
+        "sha256": "710c536365e9c6625bf9b9c2c99b749978f458e5e7a57d53d99a38c2112b4492"
+      },
+      {
+        "path": "src/anthropic/types/web_search_tool_result_error_code.py",
+        "sha256": "e0f9e15eabdfe4ee2107985b84dc459b2137e3ddf77cc16200f348d705b214b7"
+      },
+      {
+        "path": "tests/__init__.py",
+        "sha256": "8a42a1e6e726f6a148f99e369ce2b184184423e60769ac6fb1275d3bf371d3e6"
+      },
+      {
+        "path": "tests/api_resources/__init__.py",
+        "sha256": "8a42a1e6e726f6a148f99e369ce2b184184423e60769ac6fb1275d3bf371d3e6"
+      },
+      {
+        "path": "tests/api_resources/beta/__init__.py",
+        "sha256": "8a42a1e6e726f6a148f99e369ce2b184184423e60769ac6fb1275d3bf371d3e6"
+      },
+      {
+        "path": "tests/api_resources/beta/messages/__init__.py",
+        "sha256": "8a42a1e6e726f6a148f99e369ce2b184184423e60769ac6fb1275d3bf371d3e6"
+      },
+      {
+        "path": "tests/api_resources/beta/messages/test_batches.py",
+        "sha256": "1eb0ea47c671d8551aa66fb9351084dbac15c9f84ee90ad10122d669bb634f40"
+      },
+      {
+        "path": "tests/api_resources/beta/skills/__init__.py",
+        "sha256": "8a42a1e6e726f6a148f99e369ce2b184184423e60769ac6fb1275d3bf371d3e6"
+      },
+      {
+        "path": "tests/api_resources/beta/skills/test_versions.py",
+        "sha256": "fdd2ac4e193b5c770c7c3b53a15c025daef5dfc9ca7f20fa500cb14b6da7097c"
+      },
+      {
+        "path": "tests/api_resources/beta/test_files.py",
+        "sha256": "b02c875f5dfe4bcd899d929f1f4ce1ca501287cfafddf6ea357d132dd0b76c71"
+      },
+      {
+        "path": "tests/api_resources/beta/test_messages.py",
+        "sha256": "70a877a8708a2e053da3934f6822aa25255ed825e50960d4b6379c4dfc989f3a"
+      },
+      {
+        "path": "tests/api_resources/beta/test_models.py",
+        "sha256": "15219c603eaee7b39eff086b1ef22e512adbddc25f8143639c8c3cbf8b2cffe8"
+      },
+      {
+        "path": "tests/api_resources/beta/test_output_format_conversion.py",
+        "sha256": "ce6f5d53646b319a12cbe8aecd56812e4283ef7626832f86e9235bf6b9de73e9"
+      },
+      {
+        "path": "tests/api_resources/beta/test_skills.py",
+        "sha256": "842990d399f27d54eb1a51dd14990612a14f1f720ed8c6a96e59845e91aa4935"
+      },
+      {
+        "path": "tests/api_resources/messages/__init__.py",
+        "sha256": "8a42a1e6e726f6a148f99e369ce2b184184423e60769ac6fb1275d3bf371d3e6"
+      },
+      {
+        "path": "tests/api_resources/messages/test_batches.py",
+        "sha256": "1be3a9dae2830c45859c978ad612e40711352bd3e350982dd5e5ce55d2c378d2"
+      },
+      {
+        "path": "tests/api_resources/test_completions.py",
+        "sha256": "ec816b01ae394b7f5626b83763b3283b3ac0f53ebb506ade635235e067b51b55"
+      },
+      {
+        "path": "tests/api_resources/test_messages.py",
+        "sha256": "b1261d4604b9062aecb535d4fd419620018b2634b17ff61f599fbf315482053b"
+      },
+      {
+        "path": "tests/api_resources/test_models.py",
+        "sha256": "76236fa6fca22f9455ac7aef038c692b2afca58eaa91a53f4fe4cac731a0de97"
+      },
+      {
+        "path": "tests/conftest.py",
+        "sha256": "9309986537121277bd83ab88d90140eedcca0c644fc45e1732751c58923bc9dd"
+      },
+      {
+        "path": "tests/decoders/test_jsonl.py",
+        "sha256": "302cc47a004521317b4dfdb597abce74ebd3b768f2bd5cfa803e2dcc39138927"
+      },
+      {
+        "path": "tests/lib/__init__.py",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "path": "tests/lib/_parse/__init__.py",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "path": "tests/lib/_parse/__inline_snapshot__/test_beta_messages/TestAsyncMessages/9381e2b7-7fa1-46f7-9f78-46dc8431ea9d.json",
+        "sha256": "32b0289d0f708071246fc78c4db1b241400bc07bde9692bae382eee50d58ae2a"
+      },
+      {
+        "path": "tests/lib/_parse/__inline_snapshot__/test_beta_messages/TestAsyncMessages/d7092a7d-b723-4470-8fb0-da138cd103a1.json",
+        "sha256": "8756bfbe633b28ba04531ac40eeec028e099b6f25172b2fdde50c67def86a828"
+      },
+      {
+        "path": "tests/lib/_parse/__inline_snapshot__/test_messages/TestAsyncParse/924cfccc-c863-44ed-9838-c36b37416eaf.json",
+        "sha256": "a028475edaa074b78659abb5eaa41d7460494d50b5d338046e2729cb1204012a"
+      },
+      {
+        "path": "tests/lib/_parse/__inline_snapshot__/test_messages/TestAsyncParse/d743d628-16aa-4c9f-ae78-51deb578f746.json",
+        "sha256": "48961939a2230bb3309bb410125cebc9dd5b027efad64470dbeca0c2eadfcea7"
+      },
+      {
+        "path": "tests/lib/_parse/__inline_snapshot__/test_messages/TestAsyncStream/a8b7dbb8-2321-4624-abdb-7ba2136b5c38.json",
+        "sha256": "5702e544ef8b9c7ee7691b40d3ba393166bfbd51fd838532547a8ff1961dd66e"
+      },
+      {
+        "path": "tests/lib/_parse/__inline_snapshot__/test_messages/TestSyncParse/bd7029d5-d8d4-4e06-be3a-2ac9c60803a6.json",
+        "sha256": "c3a021a5d9824ec3b6ec792eef0f54ce84a65a113283fd722a0a9fb19a4c2171"
+      },
+      {
+        "path": "tests/lib/_parse/__inline_snapshot__/test_messages/TestSyncParse/c11eefc7-fff0-4466-8453-42eef73b8876.json",
+        "sha256": "73f5f5989eba688c5c768b2362468c89605ad7307b48302b91363d939a5fa9aa"
+      },
+      {
+        "path": "tests/lib/_parse/test_beta_messages.py",
+        "sha256": "3af5b4973cad47b40936218d55b828b109b00261892128341d0b69b7588029ca"
+      },
+      {
+        "path": "tests/lib/_parse/test_messages.py",
+        "sha256": "1b65a2cf08786c865455e48d8ab42bf1505b25a6f4cb521497fe7e5f2e985c24"
+      },
+      {
+        "path": "tests/lib/_parse/test_transform.py",
+        "sha256": "27446ede004596e64f6b9710eacd0a28cb087b58e7bd878660cb637fc739fcc0"
+      },
+      {
+        "path": "tests/lib/streaming/__init__.py",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "path": "tests/lib/streaming/fixtures/basic_response.txt",
+        "sha256": "4cef9a87292eb74b7c282f7de5a2b407160d36a9dfed25be05f59047a59033bd"
+      },
+      {
+        "path": "tests/lib/streaming/fixtures/incomplete_partial_json_response.txt",
+        "sha256": "e0e79ee10c18063861f4cc191ff6c6bdda767cd7407bec1c050c7831ff41f90d"
+      },
+      {
+        "path": "tests/lib/streaming/fixtures/tool_use_response.txt",
+        "sha256": "53787cbf836155a1f5dffb60cde0cf0fa42e21db2dbed0aa76f51c76a70b02f6"
+      },
+      {
+        "path": "tests/lib/streaming/helpers.py",
+        "sha256": "48d1b1e18786fbe496e0853e9dd09c4cab245810f95e0e08997271bc41aaa40c"
+      },
+      {
+        "path": "tests/lib/streaming/test_beta_messages.py",
+        "sha256": "630024f29f62201c2b6f5ea5a6872fc913cf0c380bc8b197d37e60c39c8381bd"
+      },
+      {
+        "path": "tests/lib/streaming/test_messages.py",
+        "sha256": "7981bd278625b4f3ea2da215ea88403a14b232812942ef7887bc9038e56aed3e"
+      },
+      {
+        "path": "tests/lib/streaming/test_partial_json.py",
+        "sha256": "a2c519ae9d6bc7fe39cb0d09fbd0252f675a1f67c4f52e60afe45f46a92988cd"
+      },
+      {
+        "path": "tests/lib/test_aws.py",
+        "sha256": "aa506696c40780d81da098978c3aa8595396d9b67eeefec6cae3a34b09b8ac09"
+      },
+      {
+        "path": "tests/lib/test_aws_auth.py",
+        "sha256": "8a3fc0741f3d5098a16f3d84292c7315483fad4ec5047d06b6d47ac3b9977602"
+      },
+      {
+        "path": "tests/lib/test_azure.py",
+        "sha256": "ef3bee9d6935e2d0bafce0ab7af09fd36f91f312e75869eb4511fc694143af50"
+      },
+      {
+        "path": "tests/lib/test_bedrock.py",
+        "sha256": "942687fcb319232c1c37835c80308ad8e4fac688891f2cd6cfe49f87e8c5ec31"
+      },
+      {
+        "path": "tests/lib/test_vertex.py",
+        "sha256": "dc3a36a2c4cc75e1c9e902770a58e7c7d603b3ccb1ef87647fcc6984b04e98f3"
+      },
+      {
+        "path": "tests/lib/tools/__init__.py",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "path": "tests/lib/tools/__inline_snapshot__/test_runners/TestSyncRunTools/092be1de-d3f8-4c22-a4ea-a7ad54689836.json",
+        "sha256": "4c24107a4954f324c6c2473297aa8f166da88c49e2bdbca5faf7932726d7b417"
+      },
+      {
+        "path": "tests/lib/tools/__inline_snapshot__/test_runners/TestSyncRunTools/10e53c1d-51be-4c64-b5bf-99adb3fa4719.json",
+        "sha256": "38426af9f0a91987952e3c74cbea347347f9b7e8b329135e6122d69fbf86a45d"
+      },
+      {
+        "path": "tests/lib/tools/__inline_snapshot__/test_runners/TestSyncRunTools/32da0815-2270-4d29-87be-3b5b63ab42e2.json",
+        "sha256": "891c652c93d58a6f1d4fb6feabe723869a01212c9a61ecaca75b7b758df266dc"
+      },
+      {
+        "path": "tests/lib/tools/__inline_snapshot__/test_runners/TestSyncRunTools/555fb399-a54c-455b-9ac5-2c9673f18e12.json",
+        "sha256": "758e46edd256b78f98841a3bfdb1d6d86573325e266d6db68d953a6f7e637aa1"
+      },
+      {
+        "path": "tests/lib/tools/__inline_snapshot__/test_runners/TestSyncRunTools/771c64ff-a0af-4cd9-8080-a5a539da7cb9.json",
+        "sha256": "c88a866ae59afea6391b2121229ed7c47e121261099685dd35b8a40998324feb"
+      },
+      {
+        "path": "tests/lib/tools/__inline_snapshot__/test_runners/TestSyncRunTools/956fa2fe-8752-4f7c-8f9a-33735e62b898.json",
+        "sha256": "4d8f99a4877982ee79fe47cc97ee48822dd23aa053035c7033afcd96803e6f02"
+      },
+      {
+        "path": "tests/lib/tools/__inline_snapshot__/test_runners/TestSyncRunTools/a8ac789b-f856-48cd-9ff3-d5f36799e432.json",
+        "sha256": "20dcdd49df5dbcf236dac47a8a74614956335683e85d0f38a2317bd22648b957"
+      },
+      {
+        "path": "tests/lib/tools/__inline_snapshot__/test_runners/TestSyncRunTools/b38bbf6c-9a76-40ca-b09d-7a3911776e0f.json",
+        "sha256": "caa0aa9eec0fbc7fd2d05c76780aef70dcf75bcdedcc802ef5f2b9d47916228a"
+      },
+      {
+        "path": "tests/lib/tools/__inline_snapshot__/test_runners/TestSyncRunTools/e075a6c2-de4d-4125-9709-f0e178058190.json",
+        "sha256": "7d1308c37f323ac6b27c26309e71ea746a321af6c1be6293dbfd7f470a2d9747"
+      },
+      {
+        "path": "tests/lib/tools/__inline_snapshot__/test_runners/TestSyncRunTools/f59a9391-643b-422c-96dc-1f28bc7ea4d7.json",
+        "sha256": "edf9c2ce914634e3852dfd7d873a592f9e29260d91c4a9395b0f14a130661c73"
+      },
+      {
+        "path": "tests/lib/tools/__inline_snapshot__/test_runners/__module__/64fe7974-681a-4023-9848-b32ba39c8664.json",
+        "sha256": "89c4a34150efb426459589ff23ce5d09e8e19d5a8b55c1c4784e524f3e863bbe"
+      },
+      {
+        "path": "tests/lib/tools/memory_tools/test_filesystem.py",
+        "sha256": "579f3bf423f39564d5a4c00be92c495836d6826a870a9bdba3031f1a157aa1ca"
+      },
+      {
+        "path": "tests/lib/tools/test_functions.py",
+        "sha256": "875607c0a61584384ed77abab6426a26fbc0c6242eece0e1576283969b854b00"
+      },
+      {
+        "path": "tests/lib/tools/test_mcp_tool.py",
+        "sha256": "a1cab6a5417e626913823423d8154c01815e863538754f4f92962d353704fa97"
+      },
+      {
+        "path": "tests/lib/tools/test_runners.py",
+        "sha256": "5241554ff58013b0fb0418e4579db112545f8dbf0d11c4360203ad98bbcc3b50"
+      },
+      {
+        "path": "tests/lib/utils.py",
+        "sha256": "92c669113e7daed32ee5c689b943f903912c4efc02de1c34be4af292010fa638"
+      },
+      {
+        "path": "tests/sample_file.txt",
+        "sha256": "d9014c4624844aa5bac314773d6b689ad467fa4e1d1a50a1b8a99d5a95f72ff5"
+      },
+      {
+        "path": "tests/test_client.py",
+        "sha256": "7ed16f9615fa599b13d88c9401d0a7d3997db3fbf26e6e7eedf1b840b63ad525"
+      },
+      {
+        "path": "tests/test_deepcopy.py",
+        "sha256": "84ac2a2eb7e42da9f33b97f9fce8af3963b744eb9ec8c8ad9fe0f23f29239676"
+      },
+      {
+        "path": "tests/test_extract_files.py",
+        "sha256": "64e445b10280e5194f22d112e8bf470b369d0efbd987561a1910b32161ac118e"
+      },
+      {
+        "path": "tests/test_files.py",
+        "sha256": "699e0c41fbaf393d04c2ba421464033606702b506a9f005e51e0d46f58b3e960"
+      },
+      {
+        "path": "tests/test_legacy_response.py",
+        "sha256": "c837ffde5d30f3bb9cf33847987016786d6697e2d3ca1da8a05f8f94f0a574b4"
+      },
+      {
+        "path": "tests/test_models.py",
+        "sha256": "77c96843838ca32a27ce3101b1cc783b4a96e70b6f3fbc74385bac60073e29f7"
+      },
+      {
+        "path": "tests/test_qs.py",
+        "sha256": "e74347f6ceebcd1c0737256f5b6177b1fae8420002b690cdddbfc600c4d87974"
+      },
+      {
+        "path": "tests/test_required_args.py",
+        "sha256": "51d1255f981696d5dd19d19e5c1e564ab87940158d82bfab7f4cfa7ef39683ef"
+      },
+      {
+        "path": "tests/test_response.py",
+        "sha256": "ef378cbd9e5d32fed5626f1690beab73c7f373cfde5a231b4b16a278312c1603"
+      },
+      {
+        "path": "tests/test_streaming.py",
+        "sha256": "3aebf036805cece453caa450fef08504148f9a3cb2652cff82ef1838569aeb2a"
+      },
+      {
+        "path": "tests/test_transform.py",
+        "sha256": "b6c45b4775fb56aaf18d61811a57b36a666299c3ba4bda6271c1e06c4654270a"
+      },
+      {
+        "path": "tests/test_utils/test_datetime_parse.py",
+        "sha256": "4361c05cd171460c9cb7fb3cd195e0fb16d6e77db4b266cf32227a9d480c9773"
+      },
+      {
+        "path": "tests/test_utils/test_json.py",
+        "sha256": "d8fcf5859e512b77ffea3df6db1b437a582ddfca8fef13c4dc15acbd536517f0"
+      },
+      {
+        "path": "tests/test_utils/test_path.py",
+        "sha256": "39b1ecf0ce9165e9bdd6e729223e478e052b7b590c90f0e184bf2fb7c072cbc4"
+      },
+      {
+        "path": "tests/test_utils/test_proxy.py",
+        "sha256": "73a8c4786df710f9fd43c05d1f54c35576193a8b0bcae2bba4040c6bb695c5f1"
+      },
+      {
+        "path": "tests/test_utils/test_typing.py",
+        "sha256": "af89ac8c086b8d252771c917241ea0e8753f5196b5d5c8112fcbb8f78d51f82a"
+      },
+      {
+        "path": "tests/utils.py",
+        "sha256": "409db7e2d7f8adb1b3b593b39334e3323bc457f6e535c0dd3ba0bc8ae0748203"
+      },
+      {
+        "path": "uv.lock",
+        "sha256": "506c9d50b03d639e139c161f3961b4f091abbfdaf72a8c5d6c26f60eaade5358"
+      }
+    ]
+  }
+}

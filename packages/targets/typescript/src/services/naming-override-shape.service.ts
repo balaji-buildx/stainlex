@@ -1,4 +1,5 @@
 import {
+  findDeclaredResponseType,
   type IMethodModel,
   type IModelDefinition,
   type INamingOverrideModel,
@@ -7,9 +8,8 @@ import {
   type TypeReference,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
-import { type IUnwritableShape, UnwritableShapeKind } from '@stainlex/writer-kit';
+import { type IUnwritableShape, typeNameCategory, UnwritableShapeKind } from '@stainlex/writer-kit';
 
-import { typeNameCategory } from '../constants/type-name-category.constant.js';
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
 import { toUnwritableShape } from '../constants/unwritable-shape-owners.constant.js';
 
@@ -112,14 +112,21 @@ export class NamingOverrideShapeService {
     );
   }
 
-  /** Lists the params and response type names of methods, at every depth of the resource tree. */
+  /**
+   * Lists the params and response type names the methods declare, at every depth of the resource
+   * tree. A paginated method whose item is named otherwise declares no response type
+   * (`findDeclaredResponseType`), so its response name is not listed (Task 493 review, M1).
+   */
   private listInferredNames(
     resources: readonly IResourceModel[],
     methods: readonly IMethodModel[],
   ): string[] {
     return [
-      ...methods.flatMap(({ paramsTypeName, responseTypeName }) =>
-        [paramsTypeName, responseTypeName].filter((name) => name !== null),
+      ...methods.flatMap((method) =>
+        [
+          method.paramsTypeName,
+          findDeclaredResponseType(method) === null ? null : method.responseTypeName,
+        ].filter((name) => name !== null),
       ),
       ...resources.flatMap((resource) =>
         this.listInferredNames(resource.subresources, resource.methods),

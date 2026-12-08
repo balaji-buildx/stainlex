@@ -1,0 +1,25 @@
+import type { ICasingModel, IModelDefinition } from '@stainlex/sdk-model';
+
+import type { PythonTypeSide } from '../enums/python-type-side.enum.js';
+
+/**
+ * What writing one type annotation depends on: the side it is written for and the declared models
+ * a reference can name.
+ */
+export interface IPythonTypeScope {
+  /** The side the annotation is written for. */
+  side: PythonTypeSide;
+  /** Every declared model the Python writer writes, by name, so a reference finds its module. */
+  modelsByName: ReadonlyMap<string, IModelDefinition>;
+  /** The SDK model's casing, whose initialisms name a referenced model's module. */
+  casing: ICasingModel;
+  /** What holds the type, such as `model Item`, named when the type cannot be written. */
+  subject: string;
+  /**
+   * The params module, as a dotted path from the package root (`types.reranking_create_params`),
+   * whose classes an inline object of a method argument is: the argument names the class through the
+   * module (`reranking_create_params.ChunkingOptions`, `I resources/rerankings.py:10,56@12b6674`).
+   * `null` where the classes are declared in the module being written.
+   */
+  nestedClassModule: string | null;
+}

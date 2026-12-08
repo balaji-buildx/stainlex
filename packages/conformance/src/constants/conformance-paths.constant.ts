@@ -18,6 +18,9 @@ export const scenariosDirectory = fileURLToPath(new URL('../../scenarios/', impo
 /** `packages/conformance/fixtures/`: one `<name>/` per fixture, each holding `stainless.yml`. */
 export const fixturesDirectory = fileURLToPath(new URL('../../fixtures/', import.meta.url));
 
+/** The config file at the root of every fixture, `fixtures/<name>/stainless.yml`. */
+export const fixtureConfigName = 'stainless.yml';
+
 /** `packages/conformance/.fixtures/`: the git-ignored SDKs built from the fixtures (D78). */
 export const builtFixturesDirectory = fileURLToPath(new URL('../../.fixtures/', import.meta.url));
 

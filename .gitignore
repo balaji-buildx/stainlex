@@ -6,7 +6,10 @@ dist/
 test/e2e/.tmp/
 # The real-SDK parity check's fetched spec and its scratch builds.
 test/parity/.cache/
+test/reference/.cache/
 test/parity/.tmp/
+# The parity proof's per-fixture results (M7 tasks 633-635).
+test/parity/results/
 # The large-spec benchmark's fetched spec and its scratch projects.
 test/benchmark/.cache/
 test/benchmark/.tmp/
@@ -14,3 +17,6 @@ test/benchmark/.tmp/
 packages/conformance/.fixtures/
 
 __pycache__/
+
+# The offline seeds for Python wheels and Go modules (pnpm seed:python, pnpm seed:go).
+.cache/

@@ -1,7 +1,7 @@
 ---
 title: M3 parity report (v1) — the Anthropic 0.85.0 public surface against the full derivation
 version: 1
-status: draft 2026-11-10 (M3 task 223d), for the controller's review
+status: final (D96)
 milestone: M3
 ---
 
@@ -270,3 +270,92 @@ Acceptance 4 asks for "the last Stainless build of a migrated SDK". Anthropic's 
 derived config is not a migration. D86 therefore re-owns acceptance 4, read against a migrated SDK, to
 phase 2 with `stainlex adopt`. M3 delivers the surface comparison itself: the extractor, the diff, the
 classifier and the two cases. Phase 2 can run them against a migrated SDK's last build.
+
+## 9. Re-measured after the per-resource method-name scope (2026-11-11, M5 task 492)
+
+M5 task 492 built the per-resource method-name scope ([M5c design](../phase-2/m5c-method-scope-design-v1.md);
+rulings ON-24, ON-28, ON-30 and ON-32). It was measured on `p2-lane-a` rebased onto `p2-integration`
+`d6a3bc48`, which already holds Task 493's paginated response naming. The baseline is the list that Task
+493 re-baselined: 1666 rows, 1024 config input and 642 phase 2.
+
+**Result.**
+- **The list.** 1628 rows: 1366 config input, 262 phase 2 and **0 fix**.
+- **The parity run.** Every case passes, `surface.check-2-diff` included.
+- **The committed list.** `surface-differences.json` was regenerated from the run, not edited by hand.
+
+**What became of the 384 OM-12 rows** (traced by symbol, with the `Params2`/`Response2` digit removed):
+
+| Where the rows went | Rows | Why |
+|---|---|---|
+| Vanished | 57 | Both sides now have one unnumbered name |
+| `undeclared-component-nested-types` (config input) | 311 | Beta's inline copies of the components the derived config declares no model for (OM-11). They are found by cause: a holder member names a copy exactly where the reference names a type only the real config declares (`listUndeclaredComponentCopies`; ON-28) |
+| `undeclared-component-types` (config input) | 6 | The Beta twin of a measured non-Beta row (ON-30) |
+| `multi-cause-difference` (config input) | 8 | A signature whose every difference is path reading, the stream event model or a config-only response name (ON-28) |
+| `response-model-name-uses` (config input) | 2 | The Beta twin (ON-30) |
+
+The 19 newly aligned Beta rows went to:
+
+| Rule | Rows | How |
+|---|---|---|
+| `undeclared-component-holders` | 14 | By cause |
+| `param-form-of-both-sided-model` | 4 | Three by the Beta twin, and `Beta.Messages.BatchCreateParams.Request.Params#model` by the reused type's member (ON-32) |
+| `multi-cause-difference` | 1 | `Request#params`, path reading only |
+
+**What did not move.** No row outside OM-12 changed rule or class. Four rows kept their rule, and their
+text changed only by losing a number.
+
+**Rule changes.**
+- **Deleted:** the four OM-12 rules, the `numberedNames` rewrite and the `hasNumberedTwin` condition.
+- **Added:** the `multi-cause-difference` rule, and three conditions: undeclared-component copies and
+  holders, the segment twin, and the reused-type member.
+- **Unchanged:** no measured symbol pattern was widened. Each new condition is its own alternative beside
+  the measured one.
+
+**Per rule.**
+
+| Rule | Before | After |
+|---|---|---|
+| The four OM-12 rules | 384 | 0 |
+| `undeclared-component-nested-types` | 89 | 400 |
+| `undeclared-component-types` | 285 | 291 |
+| `undeclared-component-holders` | 42 | 56 |
+| `param-form-of-both-sided-model` | 26 | 30 |
+| `response-model-name-uses` | 20 | 22 |
+| `multi-cause-difference` | 0 | 9 |
+
+§7's F7 row loses the OM-12 rows: 384 on this baseline, against the 388 before Task 493 (493 closed 4). The per-resource scope is built (F7, 2026-11-11 note).
+
+## 10. The 1021 config-input rows re-measured on a real config (2026-12-05, M7 task 640)
+
+**Not closeable on Anthropic, and only partly closed elsewhere.** Stainless publishes no Anthropic config, so the
+1021 rows in §7 cannot be closed on Anthropic. Task 640 ran the 13 config-input rules of
+`test/parity/anthropic-0.85.0/surface-classification.ts` on the one TypeScript tier A pin that builds,
+`hypeman-ts-22f83f9d`, with its real config. The outcome is per rule, not for the set.
+
+**How it was measured.** Each rule ran alone, not first-match, over the pin's check 2 surface diff, against its
+`api.md` and spec (`test/parity/config-input-rules.spec.ts`). The table names the Anthropic client in its patterns
+(`Anthropic.*`, `BaseAnthropic`), so it was read for the pin's namespace (`Hypeman.*`, `BaseHypeman`) before the
+run (`retarget-surface-rules.ts`). Only the namespace changes, and for `Anthropic` the retargeted table equals the
+original, so Anthropic's own classification is unchanged. The other two pins, `isaacus-typescript-3c85fd30` and
+`grid-js-sdk-f876a478`, have refused builds (D107, phase 3) and could not be measured.
+
+| Rule | On `hypeman-ts-22f83f9d` | Owner |
+|---|---|---|
+| `undeclared-component-nested-types`, `undeclared-component-holders`, `multi-cause-difference` | 0 rows | closed: measured on the real-config fixture `hypeman-ts` (one pin) |
+| `auth-headers` | 1 row, `Hypeman#bearerAuth` | open: a fix row, owned by the M7 fix rounds. The real SDK declares it on `BaseHypeman` (the client split) |
+| `derived-environments` | 1 row, `ClientOptions#environment` | open: a fix row, owned by the M7 fix rounds. The real config declares one environment and the real SDK has no `environment` option; whether Stainless leaves it out for one environment is UNCONFIRMED |
+| `api-md-name-without-component` | 2 rows, `InstanceLogsResponse` (twice) | open: a fix row, owned by the M7 fix rounds. It is the inferred response of the streaming method `instances.logs`, which stainlex writes as a binary `Response`: a writer row, not a name only a config gives |
+| `completions-without-heading`, `response-model-name-uses`, `api-md-name-uses`, `response-model-names`, `messages-create-overloads`, `undeclared-component-types`, `undeclared-component-reference-types` | not applicable | stays owned by "phase 3, re-check on new evidence": each names something only the Anthropic SDK has (its completions resource, Files and batches response types, `messages.create`, its component names), so no other SDK's surface can give it a row, and it needs an SDK that has them |
+
+**What this does and does not show.** The three rules at 0 are measured on one pin, so the claim is that they
+match nothing on `hypeman-ts`, not that the 1021 rows are config inputs. The 1021 rows stay a measurement of the
+derived config against a published SDK, as §3 says. The pass condition (each rule at 0) is not met: three rules
+match rows, and seven could not be measured.
+
+**The Anthropic Python and Go rows are counted, not claimed.** The rules read TypeScript surfaces. Anthropic
+Python's check 2 on the derived config has 1102 differences, Anthropic Go's build is refused (150
+`Unsupported/NotYetWritten`), and neither is claimed as 0.
+
+## 11. Pointer (2026-12-06, M7 task 655)
+
+The M7 close continues this report for all three languages in the [parity report v2](../phase-2/parity-report-v2.md). Its text above is unchanged.

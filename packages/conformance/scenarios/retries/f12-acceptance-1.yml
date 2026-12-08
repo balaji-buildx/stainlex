@@ -1,4 +1,4 @@
-fixture: client-core
+fixture: client-core-static
 description: 'F12 acceptance 1 (D68): 503, 503, 200 succeeds after exactly 3 attempts, with backoff gaps in the bands of 0.5 s and 1 s.'
 client: { env: { ACME_API_KEY: k_env } }
 routes:

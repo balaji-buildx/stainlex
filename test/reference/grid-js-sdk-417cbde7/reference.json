@@ -1,0 +1,142 @@
+{
+  "tests": {
+    "repository": "lightsparkdev/grid-js-sdk",
+    "commit": "417cbde792432be3594d064616d181f40e081f88",
+    "cacheDirectory": "grid-js-sdk-417cbde7-source",
+    "include": [
+      "^src/(client|index)[.]ts$",
+      "^src/internal/request-options[.]ts$",
+      "^src/resources/[^/]+[.]ts$",
+      "^package[.]json$",
+      "^[.]stats[.]yml$",
+      "^README[.]md$",
+      "^api[.]md$"
+    ],
+    "files": [
+      {
+        "path": ".stats.yml",
+        "sha256": "a1a991d2fc25c2c853fcc0c6a81f53f9a69904c1c759dc1ff572a10e2d80ae8a"
+      },
+      {
+        "path": "README.md",
+        "sha256": "5aa216de02923e95ae5468514babf248b4d90cc0b73c364822a694521272a223"
+      },
+      {
+        "path": "api.md",
+        "sha256": "58c66a8df5410716dbfa9d09b3c2e734d1fca95fba89fb81d417c94f4e15243e"
+      },
+      {
+        "path": "package.json",
+        "sha256": "97f0c279900b186c86f08f5172224d8974f9e1d1be40af5425f41582d1e5468f"
+      },
+      {
+        "path": "src/client.ts",
+        "sha256": "1d9f5e1e21a05dcae8defc8e8adc64b6647b5c97e541958be3d4b83a27d0e9c7"
+      },
+      {
+        "path": "src/index.ts",
+        "sha256": "c5ef5c8457bc98c482e89234d6bb27480d8858cc3d12f353c0d606b38ca31d8e"
+      },
+      {
+        "path": "src/internal/request-options.ts",
+        "sha256": "a6f87a3ceffcd3f7605481b1d9e9382b1ac8b517657c3e87f0b4b2dde3da0257"
+      },
+      {
+        "path": "src/resources/agents.ts",
+        "sha256": "421ec58d1ca2e68fdfa4a0a59365d8fcfd81de097e5562c8ef1ac8b6d453e006"
+      },
+      {
+        "path": "src/resources/auth.ts",
+        "sha256": "1551e128c758046bd855023d55f013f4c76e4dc99dc4a35b88d9e16ccbf8f80a"
+      },
+      {
+        "path": "src/resources/beneficial-owners.ts",
+        "sha256": "8df5db6b132221987869adac1fe2053a87f1906cf44583236d62465e067d1c17"
+      },
+      {
+        "path": "src/resources/cards.ts",
+        "sha256": "2982fa33a9793d10ede544824de4907aa101ea1fef9f6ef5bbcb00d7a7186ebb"
+      },
+      {
+        "path": "src/resources/config.ts",
+        "sha256": "35626367a8b79fd25794fb72f9263ae7e1e2a1291d39734ba07a207715fb1d6c"
+      },
+      {
+        "path": "src/resources/crypto.ts",
+        "sha256": "ef425f4660e2b6daea1f8e5a2c8a967efb275748a873615f397b2a8c33402630"
+      },
+      {
+        "path": "src/resources/customers.ts",
+        "sha256": "48ae8179e1a164c4760ef59764e7bb754f1304804479fa1f7cd2004ca3e13fc2"
+      },
+      {
+        "path": "src/resources/discoveries.ts",
+        "sha256": "ee757f66ae15380516404b5fbd21fa761be6bbb805e2ecef84624dda384b6684"
+      },
+      {
+        "path": "src/resources/documents.ts",
+        "sha256": "360609509e72de66ccfb89a3e4aa7dab02efbb687a7e9f617d3ceaa21138431f"
+      },
+      {
+        "path": "src/resources/exchange-rates.ts",
+        "sha256": "f174a0effe2c3640dc2882a6f67de66fdc181f81ec98d26bdcb1d0f367c1c947"
+      },
+      {
+        "path": "src/resources/index.ts",
+        "sha256": "cbf08a28f420192a41e676e10520dda4c6a30dd49da3838c8ef1ff08ee682979"
+      },
+      {
+        "path": "src/resources/invitations.ts",
+        "sha256": "249bbbf7d1b06b349dadf4b18ff39332c8a338a58525d74eb9ee80b1c5abf85f"
+      },
+      {
+        "path": "src/resources/platform.ts",
+        "sha256": "5db2a76719e98b8f4b6e7518fd8191ad7256de819d31c2b2ba64c824ec363ebf"
+      },
+      {
+        "path": "src/resources/quotes.ts",
+        "sha256": "ad4e63f900e079b32d3a85d6b89c37820317dc2e6c4f7c48be5df6da37d4e3a1"
+      },
+      {
+        "path": "src/resources/receiver.ts",
+        "sha256": "f7ce8c150088b5a323cbe2d9156e84a833a6c9faf0eeb36820a01db17f67093b"
+      },
+      {
+        "path": "src/resources/sandbox.ts",
+        "sha256": "91318c8d5b91dab963dc250f06ebdcd21b04b78cc3b2c33b9cc249d2e3cf8382"
+      },
+      {
+        "path": "src/resources/shared.ts",
+        "sha256": "0dedd997dd4661b05711d9c4f1b342a3840711367401fc2867a936277f2fbbad"
+      },
+      {
+        "path": "src/resources/tokens.ts",
+        "sha256": "13a3befe6e0076cc32d933cd1e00461ceb4a011283cf08dd0921ddff43817857"
+      },
+      {
+        "path": "src/resources/transactions.ts",
+        "sha256": "c35830b534ccdc3750b11e378b16479816f1483b9644727dc765b90814fa97e8"
+      },
+      {
+        "path": "src/resources/transfer-in.ts",
+        "sha256": "6e334c065a4f9145e3a8f89774c328f892b033468fdb521be260f07918e253ca"
+      },
+      {
+        "path": "src/resources/transfer-out.ts",
+        "sha256": "0b03bb58a54994839da82d794f59bcf5deff29b032830dfdd6a27b9b1cafb0e0"
+      },
+      {
+        "path": "src/resources/uma-providers.ts",
+        "sha256": "95b934ef0b91fbb5bb668a96e6d6fd9a83dd462c750cdb93b9d9d737d7430393"
+      },
+      {
+        "path": "src/resources/verifications.ts",
+        "sha256": "2b015ed7f41b6c576cc0948fc571b0ff0a0aea1855aa6a8f3e230fda5450c501"
+      },
+      {
+        "path": "src/resources/webhooks.ts",
+        "sha256": "da8534904a00853ede6c5304aa0032477c2123f87d84102d76bc04a956b5f5cf"
+      }
+    ]
+  }
+}

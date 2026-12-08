@@ -1,0 +1,37 @@
+package sdk
+
+import (
+	"context"
+	"fmt"
+	"net/http"
+	"strings"
+)
+
+// Client calls the Widget API.
+type Client struct {
+	HTTP    *http.Client
+	BaseURL string
+}
+
+// Get fetches a widget.
+func (c *Client) Get(ctx context.Context, id string) (*http.Response, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.BaseURL+"/widgets/"+id, nil)
+	if err != nil {
+		return nil, err
+	}
+	return c.HTTP.Do(req)
+}
+
+// Delete deletes a widget.
+func (c *Client) Delete(ctx context.Context, id int) (*http.Response, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodDelete, fmt.Sprintf("%s/widgets/%d", c.BaseURL, id), nil)
+	if err != nil {
+		return nil, err
+	}
+	return c.HTTP.Do(req)
+}
+
+// Slug turns a widget name into its slug – «custom», kept across regenerations.
+func (c *Client) Slug(name string) string {
+	return strings.ToLower(strings.ReplaceAll(name, " ", "-"))
+}

@@ -11,10 +11,10 @@ import {
 } from 'node:fs';
 import { join } from 'node:path';
 
-import { ContractRow, type IChildProcessOutcome } from '@stainlex/core';
+import { ContractRow, type IChildProcessOutcome, ScenarioOutcomeKind } from '@stainlex/core';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
-import { cliResultSchemaVersion } from '../../apps/cli/src/constants/cli-result-schema-version.constant.js';
+import { cliResultSchemaVersion } from '../../packages/core/src/index.js';
 import type { IConformanceJsonReport } from '../../apps/cli/src/interfaces/i-conformance-json-report.js';
 import {
   discoverRuntimes,
@@ -311,8 +311,15 @@ describe('M2c task 120: a runtime that fails is recorded, never thrown (D64)', (
       schemaVersion: cliResultSchemaVersion,
       target: 'typescript',
       runtime: 'stub 1.0.0',
-      results: [{ ...scenarioIdentity, isPassed, failures: isPassed ? [] : ['boom'] }],
+      results: [
+        {
+          ...scenarioIdentity,
+          outcome: isPassed ? ScenarioOutcomeKind.pass : ScenarioOutcomeKind.fail,
+          failures: isPassed ? [] : ['boom'],
+        },
+      ],
       uncoveredRows: [],
+      exceptedRows: [],
       isFailing: !isPassed,
     };
     return outcomeOf({ exitCode: isPassed ? 0 : 1, stdout: JSON.stringify(report) });

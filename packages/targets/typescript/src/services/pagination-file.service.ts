@@ -5,7 +5,7 @@ import type {
 } from '@stainlex/sdk-model';
 
 import { paginationFilePath } from '../constants/resource-file-paths.constant.js';
-import { clientBaseClassPrefix } from '../constants/runtime-placeholders.constant.js';
+import { toClientBaseClassName } from '../constants/runtime-placeholders.constant.js';
 import { TypeScriptDeclarationKind } from '../enums/typescript-declaration-kind.enum.js';
 import type { ITypeScriptDeclaration } from '../interfaces/i-typescript-declaration.js';
 import type { ITypeScriptMember } from '../interfaces/i-typescript-member.js';
@@ -81,9 +81,7 @@ export class PaginationFileService {
           isTypeOnly: true,
         },
         {
-          ...renderer.buildNamedImport('./client', [
-            `${clientBaseClassPrefix}${model.client.className}`,
-          ]),
+          ...renderer.buildNamedImport('./client', [toClientBaseClassName(model.client)]),
           isTypeOnly: true,
         },
       ],
@@ -178,9 +176,9 @@ export class PaginationFileService {
 
   /**
    * Writes the constructor, which reads each field from the body or the response's headers. It
-   * takes the body as `unknown`, as `AbstractPage` does, so the class fits `PageConstructor`, whose
-   * parameters a constructor type checks strictly; the reference SDK types it as its response
-   * interface and widens the constructor type with `any` instead.
+   * takes the body as its response interface, as the reference SDK does (`core/pagination.ts:148`),
+   * so the client's `getAPIList` takes the class through its `any[]` constructor type. A top-level
+   * array page takes `Array<Item>`, which no pinned SDK shows (UNCONFIRMED).
    */
   private buildConstructor(
     fields: readonly IPaginationPropertyModel[],
@@ -190,9 +188,8 @@ export class PaginationFileService {
     return {
       docComment: null,
       code: [
-        `constructor(client: ${clientBaseClassPrefix}${model.client.className}, response: Response, body: unknown, options: FinalRequestOptions) {`,
+        `constructor(client: ${toClientBaseClassName(model.client)}, response: Response, body: ${bodyType}, options: FinalRequestOptions) {`,
         'super(client, response, body, options);',
-        `const page = body as ${bodyType};`,
         '',
         ...fields.map(
           (field) =>

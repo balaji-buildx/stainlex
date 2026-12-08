@@ -30,6 +30,15 @@ describe('EnvService', () => {
     expect(environment.ACME_API_KEY).toBe('k');
   });
 
+  it('the process environment is a copy, so a change to it never reaches the process', () => {
+    vi.stubEnv('ACME_INPUT', 'value');
+
+    const environment = new EnvService().resolveProcessEnvironment();
+    environment.ACME_INPUT = 'changed';
+
+    expect(new EnvService().resolveProcessEnvironment().ACME_INPUT).toBe('value');
+  });
+
   it('a variable of the request wins over a kept one of the same name', () => {
     vi.stubEnv('TEMP', '/tmp/parent');
 

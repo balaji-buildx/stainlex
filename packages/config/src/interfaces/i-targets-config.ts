@@ -1,3 +1,4 @@
+import type { IGoTargetConfig } from './i-go-target-config.js';
 import type { IPythonTargetConfig } from './i-python-target-config.js';
 import type { ISkippableTargetConfig } from './i-skippable-target-config.js';
 import type { ITypeScriptTargetConfig } from './i-typescript-target-config.js';
@@ -13,7 +14,7 @@ import type { ITypeScriptTargetConfig } from './i-typescript-target-config.js';
 export interface ITargetsConfig {
   /** The TypeScript target. */
   readonly typescript?: ITypeScriptTargetConfig;
-  /** The Python target. Modelled only as far as its edition and `skip`. */
+  /** The Python target. */
   readonly python?: IPythonTargetConfig;
   /**
    * The deprecated Node target. Typed as TypeScript's, because it is read as `targets.typescript`
@@ -21,7 +22,7 @@ export interface ITargetsConfig {
    */
   readonly node?: ITypeScriptTargetConfig;
   /** The Go target. */
-  readonly go?: ISkippableTargetConfig;
+  readonly go?: IGoTargetConfig;
   /** The Java target. */
   readonly java?: ISkippableTargetConfig;
   /** The Kotlin target. */

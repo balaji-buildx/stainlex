@@ -285,13 +285,21 @@ describe('query_settings (F19 contracts 1 and 2)', () => {
   it('query_settings {array_format: repeat, nested_format: dots} gives querySettings {repeat, dots}', async () => {
     const build = await buildItems([arrayParameter], repeatAndDots);
 
-    expect(build.model.querySettings).toEqual({ arrayFormat: 'repeat', nestedFormat: 'dots' });
+    expect(build.model.querySettings).toEqual({
+      arrayFormat: 'repeat',
+      nestedFormat: 'dots',
+      targetDefaults: [],
+    });
   });
 
   it('no query_settings gives {comma, brackets}', async () => {
     const build = await buildItems([arrayParameter]);
 
-    expect(build.model.querySettings).toEqual({ arrayFormat: 'comma', nestedFormat: 'brackets' });
+    expect(build.model.querySettings).toEqual({
+      arrayFormat: 'comma',
+      nestedFormat: 'brackets',
+      targetDefaults: [],
+    });
   });
 
   it('style form, explode true under repeat raises nothing; under comma raises Parameter/StyleNotHonoured', async () => {
@@ -390,7 +398,11 @@ describe('query_settings is honoured (F19, ruling R22 superseded)', () => {
       ['query_settings:', '  array_format: repeat', '  nested_format: dots'],
     );
 
-    expect(build.model.querySettings).toEqual({ arrayFormat: 'repeat', nestedFormat: 'dots' });
+    expect(build.model.querySettings).toEqual({
+      arrayFormat: 'repeat',
+      nestedFormat: 'dots',
+      targetDefaults: [],
+    });
     expect(build.diagnostics.filter(({ code }) => code === 'Config/NotYetHonoured')).toEqual([]);
   });
 

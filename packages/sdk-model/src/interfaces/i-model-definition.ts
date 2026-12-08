@@ -14,6 +14,13 @@ export interface IModelDefinition {
   /** The type name, PascalCase: `account` in the config becomes `Account`. */
   name: string;
   /**
+   * The type name the model had before the SDK model renamed it for sharing a resource class's name
+   * (`ModelDeclarationService.renameClassClashes`), for example `SnapshotSchedule` for a `name` of
+   * `SnapshotSchedule2`; `null` when it was not renamed. Read by a target whose resource classes
+   * never take a model's name, so it writes the model under this name (Go, task 639 Go 4d).
+   */
+  nameBeforeClassRename: string | null;
+  /**
    * The JSON pointer of its schema, which locates findings about it, for example
    * `/components/schemas/Account`; `null` for an alias model, which has no schema of its own and so
    * no spec location. The SDK model's own findings about an alias sit at its declaration.
@@ -26,6 +33,11 @@ export interface IModelDefinition {
    * the config.
    */
   resourcePath: readonly string[];
+  /**
+   * Whether the resource that declares it sets `standalone_api: true`, copied from the resource as
+   * {@link resourcePath} is, so a target writer can place the model without walking the resource tree.
+   */
+  isStandaloneApi: boolean;
   /** The schema's properties, in the order the spec lists them, with its `allOf` merged in. */
   properties: readonly IPropertyModel[];
   /**
@@ -98,4 +110,18 @@ export interface IModelDefinition {
    * A model reached from no method is `response`, which writes it unchanged.
    */
   wireUse: ModelWireUse;
+  /**
+   * Whether a method reaches the model: a request or response type of some method names it, at any
+   * depth, as `wireUse` walks them, or a bound operation names it in the spec (an error response
+   * or an unwrapped envelope included), or, for an alias, its target is reached. Recorded with `wireUse`
+   * (`ModelWireUseService.recordWireUse`). Read by a target that leaves out a declared model no
+   * method reaches unless `force_generation` keeps it (Go, D113); the others write every model.
+   */
+  isMethodReached: boolean;
+  /**
+   * Whether a `force_generation` model reaches it: it is forced, or a forced model names it at any
+   * depth, or, for an alias, its target is so reached. Recorded with `isMethodReached`; Go writes a
+   * model either reaches (D113, fix round 2).
+   */
+  isForcedReached: boolean;
 }

@@ -96,6 +96,31 @@ paths:
       responses:
         '204':
           description: Tagged.
+  /cards/{card_id}/freeze:
+    post:
+      operationId: freezeCard
+      parameters:
+        - name: card_id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason:
+                  type: string
+      responses:
+        '200':
+          description: The card.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Card'
 components:
   schemas:
     Card:

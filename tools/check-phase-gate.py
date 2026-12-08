@@ -6,19 +6,23 @@ Reads the front matter of every `wiki/02-spec/f<n>-*.md` feature page and the in
 
   1. STATUS MISMATCH  a page's `status` differs from its index row (or a page / row has no partner);
      PHASE MISMATCH   likewise for the Phase column; PHASE: a missing or non-numeric `phase`;
-  2. SPECIFIED        a `phase: 1` page is still `specified`;
-  3. OPEN CRITERIA    a `phase: 1` page that is not `built` has no `open_in_later_phase` list, or an
-                      entry lacks `criterion`, `owner` or `reason`, or names no owner of phase 2 or later.
+  2. SPECIFIED        a page of phase N or earlier is still `specified`;
+  3. OPEN CRITERIA    a page of phase N or earlier that is not `built` has no `open_in_later_phase` list, or an
+                      entry lacks `criterion`, `owner` or `reason`, or names no owner of phase N+1 or later.
 
-An owner "names a later phase" when every comma-separated token of it is exactly `phase N` (N >= 2) or an
-`F<n>` whose own page is `phase: 2` or later. Anything else in the cell (`M3`, `M3 (not phase 2)`,
+N is the phase being closed: `--closing N`, default 1. At the phase 2 close (`--closing 2`) a phase 1 page
+owned by "F46, phase 2" fails, because nothing of phase 2 or earlier may still own open work.
+
+An owner "names a later phase" when every comma-separated token of it is exactly `phase M` (M > N) or an
+`F<n>` whose own page is `phase: M` with M > N. Anything else in the cell (`M3`, `M3 (not phase 2)`,
 `before phase 2 lands`) fails; a trailing ` # comment` is stripped first. An empty list on a page that is
 not `built` counts as no list, because a page that is not built must name what is open.
 
-`<feature>-status.md` companion pages (dated notes split from a feature page) carry no status of their
-own and are skipped.
+`<feature>-status.md` companion pages and any page whose own `status` is `notes` (dated notes split from a
+feature page to hold its line budget, such as `f22-python-m5a.md`) carry no status of their own and are skipped.
 
 Usage: python tools/check-phase-gate.py              check the real wiki; exit 1 on any problem
+       python tools/check-phase-gate.py --closing 2  the same for the close of phase 2
        python tools/check-phase-gate.py --self-test  run the fixtures and in-memory cases
 
 Standard library only. The new optional front-matter key `open_in_later_phase` is a YAML list:
@@ -43,6 +47,7 @@ ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)),
 SPEC = os.path.join(ROOT, "wiki", "02-spec")
 FIXTURES = os.path.join(ROOT, "tools", "fixtures", "phase-gate")
 OPEN_KEY = "open_in_later_phase"
+NOTES_STATUS = "notes"
 ENTRY_KEYS = ("criterion", "owner", "reason")
 FEATURE_FILE = re.compile(r"^f\d+-")
 INDEX_ROW = re.compile(r"^\|\s*\*\*F(\d+)\*\*\s*\|\s*\[[^\]]*\]\(([^)]+)\)\s*\|[^|]*\|\s*(\d+)\s*\|\s*([\w-]+)\s*\|")
@@ -121,6 +126,8 @@ def load_pages(directory, ext):
         if not (FEATURE_FILE.match(name) and name.endswith(ext)) or name.endswith("-status" + ext):
             continue
         fm = front_matter(read_text(os.path.join(directory, name)))
+        if scalar(fm, "status") == NOTES_STATUS:
+            continue
         entries, error = parse_open_list(fm)
         pages[name] = {"id": scalar(fm, "id"), "status": scalar(fm, "status"),
                        "phase": scalar(fm, "phase"), "open": entries, "open_error": error}
@@ -137,18 +144,18 @@ def load_index(path):
     return rows
 
 
-def names_later_phase(owner, pages):
-    """True when every comma-separated owner token is `phase N` (N >= 2) or an F-page of phase 2 or later."""
-    later = {p["id"] for p in pages.values() if (p["phase"] or "").isdigit() and int(p["phase"]) >= 2}
+def names_later_phase(owner, pages, closing=1):
+    """True when every comma-separated owner token is `phase M` (M > closing) or an F-page of such a phase."""
+    later = {p["id"] for p in pages.values() if (p["phase"] or "").isdigit() and int(p["phase"]) > closing}
     for token in (t.strip() for t in owner.split(",")):
         phase = re.match(r"^phase\s*(\d+)$", token, re.I)
-        if not (phase and int(phase.group(1)) >= 2) and not (re.match(r"^F\d+$", token) and token in later):
+        if not (phase and int(phase.group(1)) > closing) and not (re.match(r"^F\d+$", token) and token in later):
             return False
     return True
 
 
-def check_open_entries(name, page, pages):
-    """Problems of one non-built phase 1 page's `open_in_later_phase` list."""
+def check_open_entries(name, page, pages, closing=1):
+    """Problems of one non-built page's `open_in_later_phase` list."""
     if page["open_error"]:
         return ["%s: OPEN CRITERIA  unparsable `%s`: %s" % (name, OPEN_KEY, page["open_error"])]
     if not page["open"]:
@@ -158,9 +165,9 @@ def check_open_entries(name, page, pages):
         missing = [k for k in ENTRY_KEYS if not entry.get(k)]
         if missing:
             problems.append("%s: OPEN CRITERIA  entry %d lacks %s" % (name, n, ", ".join(missing)))
-        elif not names_later_phase(entry["owner"], pages):
-            problems.append("%s: OPEN CRITERIA  entry %d owner %r names no owner of phase 2 or later"
-                            % (name, n, entry["owner"]))
+        elif not names_later_phase(entry["owner"], pages, closing):
+            problems.append("%s: OPEN CRITERIA  entry %d owner %r names no owner of phase %d or later"
+                            % (name, n, entry["owner"], closing + 1))
     return problems
 
 
@@ -176,8 +183,8 @@ def check_index_row(name, page, row):
     return problems
 
 
-def check(directory, index_path, ext=".md"):
-    """Runs the checks and returns the problem lines."""
+def check(directory, index_path, ext=".md", closing=1):
+    """Runs the checks for the close of phase `closing` and returns the problem lines."""
     pages = load_pages(directory, ext)
     rows = load_index(index_path)
     problems = []
@@ -185,12 +192,12 @@ def check(directory, index_path, ext=".md"):
         problems.extend(check_index_row(name, page, rows.get(name)))
         if not (page["phase"] or "").isdigit():
             problems.append("%s: PHASE  missing or not a number: %r" % (name, page["phase"]))
-        elif page["phase"] != "1":
+        elif int(page["phase"]) > closing:
             continue
         elif page["status"] == "specified":
-            problems.append("%s: SPECIFIED  phase 1 page is still specified" % name)
+            problems.append("%s: SPECIFIED  phase %s page is still specified" % (name, page["phase"]))
         elif page["status"] != "built":
-            problems.extend(check_open_entries(name, page, pages))
+            problems.extend(check_open_entries(name, page, pages, closing))
     for name in sorted(set(rows) - set(pages)):
         problems.append("%s: STATUS MISMATCH  index row has no page" % name)
     return problems
@@ -202,16 +209,17 @@ def open_block(owner, reason="needs the later feature", indent="  "):
         indent, indent, owner, indent, reason)
 
 
-def run_case(pages, rows):
+def run_case(pages, rows, closing=1):
     """Writes in-memory pages {name: (id, phase, status, extra front matter)} and index rows
-    [(name, phase, status)] to a temporary directory and returns the problems found there."""
+    [(name, phase, status)] to a temporary directory and returns the problems found there when
+    phase `closing` closes."""
     with tempfile.TemporaryDirectory() as d:
         for name, (fid, phase, status, extra) in pages.items():
             with io.open(os.path.join(d, name), "w", encoding="utf-8", newline="\n") as f:
                 f.write("---\nid: %s\ntitle: T\nstatus: %s\nphase: %s\n%s---\n" % (fid, status, phase, extra))
         with io.open(os.path.join(d, "index.txt"), "w", encoding="utf-8", newline="\n") as f:
             f.write("".join("| **F1** | [T](%s) | core | %s | %s |\n" % row for row in rows))
-        return check(d, os.path.join(d, "index.txt"), ".txt")
+        return check(d, os.path.join(d, "index.txt"), ".txt", closing)
 
 
 def self_test():
@@ -243,11 +251,32 @@ def self_test():
         ("value on next line", "unparsable", run_case(
             one(ip, "open_in_later_phase:\n  - criterion:\n      A\n"), row())),
         ("phase 1 specified", "SPECIFIED", run_case(one("specified", ""), row("specified"))),
+        ("notes page skipped", None, run_case(
+            {**one("built", ""), "f90-b.txt": ("F90", "1", "notes", "")}, row("built"))),
         ("page without row", "no index row", run_case(one("built", ""), [])),
         ("row without page", "index row has no page", run_case({}, row())),
         ("status mismatch", "STATUS MISMATCH", run_case(one("built", ""), row())),
         ("phase mismatch", "PHASE MISMATCH", run_case(one("built", ""), row("built", "2"))),
         ("phase not a number", "PHASE  missing", run_case(one("built", "", "one"), row("built", "1"))),
+    ]
+    two = lambda status, extra, phase="2": {"f92-b.txt": ("F92", phase, status, extra)}
+    row2 = lambda status="in-progress": [("f92-b.txt", "2", status)]
+    cases += [
+        ("closing 2, phase 2 page owned by phase 3", None, run_case(
+            two(ip, open_block("phase 3")), row2(), 2)),
+        ("closing 2, phase 2 page owned by phase 2", "names no owner of phase 3 or later", run_case(
+            two(ip, open_block("phase 2")), row2(), 2)),
+        ("closing 2, F21-shaped page owned by F46, phase 2", "names no owner of phase 3 or later", run_case(
+            {**one(ip, open_block("F46, phase 2")), "f46-m.txt": ("F46", "2", ip, open_block("phase 3"))},
+            row() + [("f46-m.txt", "2", ip)], 2)),
+        ("closing 2, owner F-page of phase 3", None, run_case(
+            {**two(ip, open_block("F43")), "f43-s.txt": ("F43", "3", "specified", "")},
+            row2() + [("f43-s.txt", "3", "specified")], 2)),
+        ("closing 2, phase 2 page specified", "SPECIFIED", run_case(two("specified", ""), row2("specified"), 2)),
+        ("closing 2, phase 2 page built", None, run_case(two("built", ""), row2("built"), 2)),
+        ("closing 2, phase 3 page not checked", None, run_case(
+            two("specified", "", "3"), [("f92-b.txt", "3", "specified")], 2)),
+        ("closing 1, phase 2 page not checked", None, run_case(two("specified", ""), row2("specified"))),
     ]
     expected = {"pass": None, "status-mismatch": "STATUS MISMATCH", "m3-owner": "names no owner"}
     for case, needle in expected.items():
@@ -265,7 +294,15 @@ def self_test():
 def main():
     if "--self-test" in sys.argv[1:]:
         return self_test()
-    problems = check(SPEC, os.path.join(SPEC, "index.md"))
+    args = sys.argv[1:]
+    closing = 1
+    if "--closing" in args:
+        value = args[args.index("--closing") + 1:][:1]
+        if not (value and value[0].isdigit()):
+            print("usage: --closing <N>, N a phase number")
+            return 2
+        closing = int(value[0])
+    problems = check(SPEC, os.path.join(SPEC, "index.md"), ".md", closing)
     for line in problems:
         print(line)
     print("RESULT: %s" % ("PASS" if not problems else "%d problem(s)" % len(problems)))

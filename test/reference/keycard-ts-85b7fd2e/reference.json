@@ -1,0 +1,62 @@
+{
+  "tests": {
+    "repository": "keycardai/keycard-ts",
+    "commit": "85b7fd2e06da614f2fb8e5ca653ab2ee6ac5a52e",
+    "cacheDirectory": "keycard-ts-85b7fd2e-source",
+    "include": [
+      "^src/(client|index)[.]ts$",
+      "^src/internal/request-options[.]ts$",
+      "^src/resources/[^/]+[.]ts$",
+      "^package[.]json$",
+      "^[.]stats[.]yml$",
+      "^README[.]md$",
+      "^api[.]md$"
+    ],
+    "files": [
+      {
+        "path": ".stats.yml",
+        "sha256": "3b283908b57898d22b020c1b51f6779283587c1840aca29817b2bbdadbaedecb"
+      },
+      {
+        "path": "README.md",
+        "sha256": "7070fe92b7557cb482a78a5c0dc764fe32454aac41232b1a873e1a1ea8e824c3"
+      },
+      {
+        "path": "api.md",
+        "sha256": "61b1c291617d56ad23f2a91689cab93180896854c9f328151918e5a7f0ed5425"
+      },
+      {
+        "path": "package.json",
+        "sha256": "255e22c9779d118a158e16e9a969fd7723f4cc258f1593b49922d15e57a09850"
+      },
+      {
+        "path": "src/client.ts",
+        "sha256": "152924f6a350ade622e01aabe62833481a058e48d72d7bdc0f4513a1264feb66"
+      },
+      {
+        "path": "src/index.ts",
+        "sha256": "164b42909e58bfdc73ea693b48d449fe80d9ae28f5336e5885853030e43030a9"
+      },
+      {
+        "path": "src/internal/request-options.ts",
+        "sha256": "3a41605bf004cdb64b3725f3decb79f8087d137fbc326ca2b77180cdefa5f028"
+      },
+      {
+        "path": "src/resources/index.ts",
+        "sha256": "650485faf219a41b10b23dd22477c2bb30d2a680495a6af3c974d00ea53b3d71"
+      },
+      {
+        "path": "src/resources/invitations.ts",
+        "sha256": "7c5af244895c4ed4c898b2472763083ed932b3e82db713fd4db8ef91af550a7f"
+      },
+      {
+        "path": "src/resources/organizations.ts",
+        "sha256": "247a9975a9afbefba5353aa570e9ff9574676f7063de4ddb74010f5497478528"
+      },
+      {
+        "path": "src/resources/zones.ts",
+        "sha256": "0707946b205ffac4e833e8e4e915894acbc405a6bd36e783dcb895d12ef6cc5d"
+      }
+    ]
+  }
+}

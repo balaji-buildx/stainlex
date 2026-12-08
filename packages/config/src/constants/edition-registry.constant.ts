@@ -16,8 +16,10 @@ export const topLevelEditionScope = 'topLevel';
  *   (`EditionService.reportUnhonouredSwitches`), rather than building output that silently ignores
  *   the edition. `unionVariantNameFromTitle` is honoured by F7's union variant naming (M1a task 15),
  *   `normalizerV2` by F7's normalizers (M1a task 17), and `perEndpointSecurity` by F11's
- *   per-endpoint credential selection (M2a protocol tasks 42 and 43), and `typescriptPnpm` by F21's
- *   default package manager (M2c task 107).
+ *   per-endpoint credential selection (M2a protocol tasks 42 and 43), `typescriptPnpm` by F21's
+ *   default package manager (M2c task 107), and `goNullableMapItems` by F23 (M5b task 444): the
+ *   Go model carries the resolved `nullable_map_items`, and the Go writer refuses the map and nullable
+ *   shapes it would change (`GoTypeService`), so no written output differs yet.
  * - `normalizerV2` has a caveat: Stainless documents only some of what V2 changes, so while it is on
  *   one `Config/NormalizerV2Unverified` Warning says undocumented differences may remain (D34). It
  *   replaces G49's Error for that switch.
@@ -60,6 +62,20 @@ export const editionSwitchDefinitions: Readonly<Record<EditionSwitch, IEditionSw
     isHonoured: true,
     caveat: null,
   },
+  [EditionSwitch.goNullableMapItems]: {
+    behaviour: 'Pointers for nullable map and array items',
+    features: 'F23',
+    severity: DiagnosticSeverity.error,
+    isHonoured: true,
+    caveat: null,
+  },
+  [EditionSwitch.pythonUv]: {
+    behaviour: 'uv as the default package manager',
+    features: 'F22',
+    severity: DiagnosticSeverity.error,
+    isHonoured: true,
+    caveat: null,
+  },
 };
 
 /**
@@ -77,12 +93,15 @@ export const editionSwitchDefinitions: Readonly<Record<EditionSwitch, IEditionSw
  *   and Python (S16) pages.
  * - `typescript.2025-10-10` lists `yarn` and `npm` as opt-out values: the switch is "pnpm is the
  *   default package manager", and naming any other manager means the default is not in use.
- * - `python.2025-11-20` switches on the Rye to uv change, but no feature reads it yet, so it has no
- *   `EditionSwitch`. The row is kept so that the edition is known and its opt-out documented.
+ * - `python.2025-11-20` switches on the Rye to uv change (`pythonUv`), owned by F22. The SDK model
+ *   resolves `useUv` from it, and F39 reads that: PyPI trusted publishing needs uv
+ *   (`Publish/OidcRequiresUv`, M6 task 580).
  * - `isVerified` is false only for the three later Go editions: the editions reference lists them
- *   but no source says what they change (D38), so using one raises `Config/UnverifiedEdition`. An
- *   initial edition changes nothing, so it is verified. The Go rows list no switch and no opt-out
- *   for that reason.
+ *   but no source says all they change (D38), so using one raises `Config/UnverifiedEdition`. An
+ *   initial edition changes nothing, so it is verified. `go.2026-2-3` and `go.2026-03-10` list no
+ *   switch and no opt-out, so they behave as `go.2025-10-08`. `go.2026-04-15` switches on
+ *   `goNullableMapItems`, the one change the editions reference documents for it. No Go edition
+ *   changes a default timeout: Go has no default request timeout (F23).
  */
 export const editionRegistry: readonly IEditionDefinition[] = [
   {
@@ -152,7 +171,7 @@ export const editionRegistry: readonly IEditionDefinition[] = [
   {
     edition: 'python.2025-11-20',
     scope: 'python',
-    switchesOn: [],
+    switchesOn: [EditionSwitch.pythonUv],
     optOutKeyPath: 'targets.python.options.use_uv',
     optOutValues: [false],
     isVerified: true,
@@ -192,9 +211,9 @@ export const editionRegistry: readonly IEditionDefinition[] = [
   {
     edition: 'go.2026-04-15',
     scope: 'go',
-    switchesOn: [],
-    optOutKeyPath: null,
-    optOutValues: [],
+    switchesOn: [EditionSwitch.goNullableMapItems],
+    optOutKeyPath: 'targets.go.options.nullable_map_items',
+    optOutValues: [false],
     isVerified: false,
   },
   {

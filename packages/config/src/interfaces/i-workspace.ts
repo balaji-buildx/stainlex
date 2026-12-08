@@ -1,5 +1,6 @@
 import type { IConfigLocation } from '@stainlex/diagnostics';
 
+import type { ConfigDiscoveryStep } from '../enums/config-discovery-step.enum.js';
 import type { ITargetOutputPath } from './i-target-output-path.js';
 
 /**
@@ -14,10 +15,14 @@ export interface IWorkspace {
   rootDirectory: string;
   /** The workspace file that was read, or `null` when there is none. */
   workspaceFilePath: string | null;
+  /** The hosted project name the workspace file records (`project`), or `null`. Recorded in the migration report and never used (P8). */
+  projectName: string | null;
   /** The OpenAPI specs to read, in the order given. Empty when none was named or found. */
   specPaths: readonly string[];
   /** The config file to read. */
   configPath: string;
+  /** The rule that matched the config file, named in the migration report. */
+  discoveryStep: ConfigDiscoveryStep;
   /** Output directories named by the workspace file, in its source order. */
   targetOutputPaths: readonly ITargetOutputPath[];
   /** The pinned generator version, or `null`. Read only from `.stainlex/workspace.json`. */

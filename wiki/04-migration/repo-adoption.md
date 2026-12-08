@@ -229,6 +229,8 @@ release-please files as its state. It neither resets them nor regenerates them.
 - **Tags and releases.** Existing tags and GitHub Releases are left untouched. The first stainlex
   release's tag continues the same sequence.
 
+*Note (2026-12-04, M7 task 628, fix round 1).* The sentence "The adoption commit is `chore`, so on its own it does not bump the version" does not hold for the observed configs. Their `changelog-sections` list `chore` (Chores) without `hidden` (release workflow observed §2, `an-py release-please-config.json:14-61@40155da`, "identical in all eight"). In release-please, a release exists when the changelog would not be empty (`strategies/base.ts:331@ea20bc26`), and any non-feature, non-breaking type bumps patch (`versioning-strategies/default.ts:70-105@ea20bc26`, [F38 note](../02-spec/f38-versioning-and-release.md)). Reading "would not be empty" as "a commit of a visible type is present" is stainlex's inference and is UNCONFIRMED, because the preset that renders the changelog is not pinned. So with such a config, stainlex's planner plans the adoption commit alone as a patch release (`1.4.0` → `1.4.1`), listed under Chores. `adopt`'s acceptance spec asserts this, beside the `fix` case. The version files are still untouched by adoption itself. Only the next release PR includes the commit. The text above is kept.
+
 ### Open PRs at adoption time
 
 | PR state | Action |
@@ -280,6 +282,34 @@ This happens after adoption is verified. Freezing the bot (§2, precondition 1) 
   - a drift classified with no public-surface hunks;
   - an empty interdiff between `C0` and `C1`;
   - its customer workflows (`stlc-*`, `release-please.yml`) unchanged on `next`.
+- **Note (2026-11-10, M7 task 601; appendix §E).** The "Lithic baseline" criterion is re-owned: the Lithic spec is unrecoverable
+  (0 of 12 sampled spec URLs on Wayback) and no config is public, so the M7 tier A pair (hypeman-go and isaacus-python)
+  carries it. The text above is unchanged.
 - **Foreign generator refused.** Adopting `openai/openai-python` stops with `Adoption/ForeignGenerator`.
 - **Next release is not a major.** After adoption, the next release PR proposes the manifest version
   bumped only by the Conventional Commits that followed it.
+
+- **Note (2026-12-06, M7 task 646): what was built, and what differs from this page.** Sources: the F46 notes of
+  tasks 619 to 626 and 641, and [M7 design §3.3](../07-implementation/phase-2/m7-design-v1.md).
+  - **Rung 4 (§3).** It runs only for a repo whose `.stats.yml` has neither hash, given `--config-repo`. It reads the
+    config repository's `stainless/workspace.json`, else `.stainless/workspace.json` (stainlex's choice from two
+    observations, UNCONFIRMED), and takes the commits that change `stainless_config` or `openapi_spec` after G0's
+    first parent and up to G0 by committer time, inclusive. Exactly one is **date-paired**, and only when rung 3
+    passed and that commit's blobs are the candidate's; zero or several fail the rung. Without `--spec` and
+    `--config` that one commit is measured as its own candidate inside the scratch clone. `Adoption/InputsUnpinned`
+    stays raised until a `diagnostics.ignored` entry with a `reason` suppresses it, and T1 is never built from
+    unconfirmed inputs.
+  - **The scratch clone (§4).** `adopt` works in `.stainlex/adopt/<repo-name>/` under where stainlex ran: `git init`,
+    one fetch of every ref, no remote, so nothing can push back. It is refused (exit 2) when it already exists or
+    when stainlex runs inside the adopted repository. It is kept only when T1 was written; deleting it is the
+    rollback before `--push`.
+  - **G1 and the fast-forward deviation.** ON-13 item 2 chose the scratch clone and accepted one deviation: `--push`
+    writes G1 to `generated` as a fast-forward, as the bot did, and only N1 is proposed as a pull request
+    (`stainlex/adopt` into the integrated branch). A PR merge would make G1 a merge commit and break "G1 is a child of
+    G0". It is built (task 626) and is controller-accepted under ON-13, pending the user's review: ON-13 was a controller
+    decision on the user's overnight delegation, and no user ratification of this item is recorded in the sources read.
+  - **G1's trailers.** G1 is one commit whose only parent is G0 and whose tree is T1, titled `chore(internal): adopt
+    stainlex generator`, with three trailers: `Stainlex-Generator`, `Stainlex-Spec-Hash` and `Stainlex-Config-Hash`
+    (the raw-byte MD5s rung 2 compares). N1, the cherry-pick of G1 onto the integrated branch, keeps that message
+    and adds `Stainlex-Generated-Commit: <G1>`.
+  - **A run that writes no T1** raises `Adoption/NoRegeneratedTree` (Error) and exits 1, instead of reporting success.

@@ -1,0 +1,11 @@
+fixture: basic
+description: Go exceptions for v1 and v2, then a variant-less one that never applies.
+client: {}
+routes: []
+calls: [{ target: accounts.retrieve, mode: await }]
+expect: { requests: [], outcomes: [{ result: null }] }
+divergences: []
+targetExceptions:
+  - { target: go, kind: notWritten, owner: F23, reason: v1 SSE, buildVariant: v1 }
+  - { target: go, kind: notWritten, owner: F23, reason: v2 SSE, buildVariant: v2 }
+  - { target: go, kind: notApplicable, owner: F21, reason: browser-only }

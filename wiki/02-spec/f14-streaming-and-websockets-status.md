@@ -228,3 +228,8 @@ Acceptance 1 to 5 each have a passing scenario; acceptance 2 was met after the M
 - Still open for M3 and unchanged: `stream_event_model`, waiting on the parity classification (task 221). The index status is unchanged.
 
 **Status note, 2026-11-10 (M3 task 240, round 3): `stream_event_model` settled, index status `built`.** The parity event type (`Stream<Message>` where the reference has `Stream<RawMessageStreamEvent>`) is a config input: the derived parity config sets no `stream_event_model`, so the documented default (the response schema) applies, and the reference's `RawMessageStreamEvent` is no component of the spec (task 223b; parity row `messages-create-overloads`). Owner: the real Stainless config (phase 2, `stainlex adopt`). No M3 task builds more here. Supersedes "Still open for M3" in the previous note. The three owed items are now all phase 2 (OM-1, OM-6); the page is `built` under ruling M74.
+
+**Status note, 2026-11-28 (M5 task 456): Go streaming.** Go writes SSE and JSON Lines streams on v2, with the
+`on_event` handlers written into its stream runtime to contracts 2 to 6. v1 is refused, owned by phase 3: task 440
+found no v1 stream. The 14 streaming scenarios carry a `notWritten` exception for Go with `buildVariant: v1`.
+`f14-acceptance-2` and `f14-acceptance-4` diverge for Go. Details are in the [Go status notes](f23-go-status.md).

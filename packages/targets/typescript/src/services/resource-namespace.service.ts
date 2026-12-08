@@ -1,6 +1,7 @@
 import type { ISdkModel } from '@stainlex/sdk-model';
 
 import { toModuleAlias } from '../constants/resource-file-paths.constant.js';
+import { toBaseClassName } from '../constants/tree-shaking.constant.js';
 import { TypeScriptDeclarationKind } from '../enums/typescript-declaration-kind.enum.js';
 import type { IResourceLocation } from '../interfaces/i-resource-location.js';
 import type { ITypeScriptDeclaration } from '../interfaces/i-typescript-declaration.js';
@@ -81,21 +82,31 @@ export class ResourceNamespaceService {
    *
    * @param location - the resource.
    * @param children - its written sub-resources.
-   * @returns one assignment per sub-resource, in order.
+   * @param model - the SDK model: with `enable_treeshaking` each sub-resource's base class is set
+   *   too, right after the class (`Teams.BaseLogo = BaseLogo;`, `teams.ts:446@e335bef`).
+   * @returns one assignment per sub-resource class, in order.
    */
   buildSubresourceAssignments(
     location: IResourceLocation,
     children: readonly IResourceLocation[],
+    model: ISdkModel,
   ): ITypeScriptDeclaration[] {
-    return children.map(({ className }) => ({
-      kind: TypeScriptDeclarationKind.assignment,
-      name: `${location.className}.${className}`,
-      isExported: false,
-      docComment: null,
-      heritage: null,
-      members: [],
-      initializer: `${toModuleAlias(className)}.${className}`,
-    }));
+    return children.flatMap(({ className }) =>
+      this.listChildClassNames(className, model).map((childClassName) => ({
+        kind: TypeScriptDeclarationKind.assignment,
+        name: `${location.className}.${childClassName}`,
+        isExported: false,
+        docComment: null,
+        heritage: null,
+        members: [],
+        initializer: `${toModuleAlias(className)}.${childClassName}`,
+      })),
+    );
+  }
+
+  /** Names the classes a parent carries for a sub-resource: its class, and with tree shaking its base. */
+  private listChildClassNames(className: string, model: ISdkModel): string[] {
+    return model.client.isTreeShakable ? [className, toBaseClassName(className)] : [className];
   }
 
   /**
@@ -150,7 +161,9 @@ export class ResourceNamespaceService {
     return {
       docComment: null,
       code: [
-        `export import ${className} = ${importName}.${className};`,
+        ...this.listChildClassNames(className, model).map(
+          (childClassName) => `export import ${childClassName} = ${importName}.${childClassName};`,
+        ),
         ...this.listExportedTypeNames(child, model)
           .filter((typeName) => !fileOnlyTypeNames.includes(typeName))
           .map((typeName) => `export type ${typeName} = ${importName}.${typeName};`),

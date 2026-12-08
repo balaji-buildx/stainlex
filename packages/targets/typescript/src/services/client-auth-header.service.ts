@@ -9,7 +9,10 @@ import {
 } from '@stainlex/sdk-model';
 import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 
-import { isClientCredentialsScheme } from '../constants/client-credentials-scheme.constant.js';
+import {
+  isClientCredentialsScheme,
+  isSecuritySelectionWritten,
+} from '../constants/client-credentials-scheme.constant.js';
 import { selectHelpersBody } from '../constants/select-helpers-body.constant.js';
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
 import { ClientBaseSlot } from '../enums/client-base-slot.enum.js';
@@ -50,7 +53,7 @@ const validateHeadersMember = [
   '/**',
   ' * Checks the merged headers of a request before it is sent. No credential is required yet.',
   ' */',
-  'protected validateHeaders(_headers: NullableHeaders): void {',
+  'protected validateHeaders({ values, nulls }: NullableHeaders): void {',
   '// Nothing is checked until credentials are required (F11).',
   '}',
 ].join('\n');
@@ -130,7 +133,7 @@ export class ClientAuthHeaderService implements IClientBaseSlotWriter {
    *
    * @remarks
    * Per-endpoint security or an OAuth2 client-credentials scheme writes `#selectHelpers`
-   * (`isSelectionWritten`), so an older-edition client with neither ignores `__security`, which
+   * (`isSecuritySelectionWritten`), so an older-edition client with neither ignores `__security`, which
    * nothing passes it. An OAuth2 token request passes `__security: {}` under every edition (protocol
    * task 44), so it carries none of the client's other credentials.
    *
@@ -142,17 +145,25 @@ export class ClientAuthHeaderService implements IClientBaseSlotWriter {
     const schemes = client.securitySchemes.filter(({ kind }) => kind !== SecuritySchemeKind.digest);
     const headerSchemes = schemes.filter((scheme) => !this.isQueryScheme(scheme));
     const querySchemes = schemes.filter((scheme) => this.isQueryScheme(scheme));
+    const [inlineScheme] = headerSchemes;
+    const isHeaderInline =
+      schemes.length === 1 &&
+      inlineScheme !== undefined &&
+      !isClientCredentialsScheme(inlineScheme) &&
+      !isSecuritySelectionWritten(client);
     return [
       validateHeadersMember,
-      this.buildAuthHeadersMember(client, headerSchemes, casing),
+      isHeaderInline
+        ? this.buildInlineAuthHeadersMember(client, inlineScheme, casing)
+        : this.buildAuthHeadersMember(client, headerSchemes, casing),
       ...(querySchemes.length === 0
         ? []
         : [this.buildAuthQueryMember(client, querySchemes, casing)]),
       ...headerSchemes
-        .filter((scheme) => !isClientCredentialsScheme(scheme))
+        .filter((scheme) => !isHeaderInline && !isClientCredentialsScheme(scheme))
         .map((scheme) => this.buildSchemeMember(client, scheme, casing)),
       ...this.oAuthClientCredentialsService.renderMembers(client, casing),
-      ...(this.isSelectionWritten(client)
+      ...(isSecuritySelectionWritten(client)
         ? [this.buildSelectHelpersMember(client, schemes, casing)]
         : []),
     ].join('\n\n');
@@ -167,22 +178,6 @@ export class ClientAuthHeaderService implements IClientBaseSlotWriter {
   private renderRedactedLogNames(client: IClientModel): string {
     const names = this.credentialReferenceService.listRedactedNames(client);
     return `${this.sourceFileRendererService.renderDocComment(redactedLogNamesDocComment)}#redactedLogNames: readonly string[] = [${names.map((name) => JSON.stringify(name)).join(', ')}];`;
-  }
-
-  /**
-   * Whether the client routes its credentials through `#selectHelpers`, and so honours `__security`:
-   * under per-endpoint security, or when it has an OAuth2 client-credentials scheme, whose token
-   * request sends `__security: {}` so that it carries none of the client's other credentials and never
-   * asks for a token itself (protocol task 44, task 42 review minor 5). Without either, the members
-   * keep their M1b form.
-   */
-  private isSelectionWritten(client: IClientModel): boolean {
-    return client.isPerEndpointSecurity || this.hasClientCredentialsScheme(client);
-  }
-
-  /** Whether the client has an OAuth2 scheme with a client-credentials token URL. */
-  private hasClientCredentialsScheme(client: IClientModel): boolean {
-    return client.securitySchemes.some(isClientCredentialsScheme);
   }
 
   /** Whether a scheme sends its credential in the query: an API key `in: query`. */
@@ -209,13 +204,37 @@ export class ClientAuthHeaderService implements IClientBaseSlotWriter {
     const helperNames = schemes.map(({ name }) =>
       this.typeScriptNamingService.toAuthHelperName(name, casing),
     );
-    const helperCalls = this.isSelectionWritten(client)
+    const helperCalls = isSecuritySelectionWritten(client)
       ? helperNames.map(
           (helper) => `helpers.has('${helper}') ? await this.${helper}(opts) : undefined`,
         )
       : helperNames.map((helper) => `await this.${helper}(opts)`);
     const selection = this.renderSelection(client, helperNames.length > 0);
     return `${this.sourceFileRendererService.renderDocComment(docComment)}protected async authHeaders${authMemberSignature} {\n${selection}return buildHeaders([${helperCalls.join(', ')}]);\n}`;
+  }
+
+  /**
+   * Writes `authHeaders` for a client with one security scheme, which sends a header: it returns that
+   * header itself, and no per-scheme helper is written (H `src/client.ts:299-301`, I
+   * `src/client.ts:213-215`, B `src/client.ts:359-361@e335bef`; with two or more schemes AN, G, K, C
+   * and F write a helper per scheme, H-M7 9). Under `disable_base64` its doc comment says how an
+   * unencoded basic pair fails, as the merging form's does.
+   *
+   * @param client - the client model, whose options supply the credential.
+   * @param scheme - the one scheme.
+   * @param casing - the SDK model's casing.
+   * @returns the member.
+   */
+  private buildInlineAuthHeadersMember(
+    client: IClientModel,
+    scheme: ISecuritySchemeModel,
+    casing: ICasingModel,
+  ): string {
+    const docComment =
+      scheme.kind === SecuritySchemeKind.basic && scheme.isBase64Disabled
+        ? unencodedBasicDocComment
+        : authHeadersDocComment;
+    return `${this.sourceFileRendererService.renderDocComment(docComment)}protected async authHeaders${authMemberSignature} {\nreturn buildHeaders([{ ${this.renderAuthHeader(client, scheme, casing)} }]);\n}`;
   }
 
   /**
@@ -237,7 +256,7 @@ export class ClientAuthHeaderService implements IClientBaseSlotWriter {
       );
       const entry = `${this.typeScriptNamingService.toPropertyKey(scheme.apiKeyName ?? scheme.name)}: ${key.reference}`;
       const conditions = [
-        ...(this.isSelectionWritten(client)
+        ...(isSecuritySelectionWritten(client)
           ? [`helpers.has('${this.typeScriptNamingService.toAuthHelperName(scheme.name, casing)}')`]
           : []),
         ...(key.isRequired ? [] : [`${key.reference} !== null`]),
@@ -255,7 +274,7 @@ export class ClientAuthHeaderService implements IClientBaseSlotWriter {
    * unsatisfiable requirement still throws. Nothing without per-endpoint security.
    */
   private renderSelection(client: IClientModel, isRead: boolean): string {
-    if (!this.isSelectionWritten(client)) {
+    if (!isSecuritySelectionWritten(client)) {
       return '';
     }
     return isRead ? 'const helpers = this.#selectHelpers(opts);\n' : 'this.#selectHelpers(opts);\n';
@@ -304,8 +323,9 @@ export class ClientAuthHeaderService implements IClientBaseSlotWriter {
    * Writes the header one security scheme sends, from the options that supply its credentials: a
    * bearer token, or an OAuth2 token with no token URL, as `Authorization: <keyword> <value>`, basic
    * credentials as `<keyword> base64(username:password)` (unencoded under `disable_base64`), and an
-   * API key in the header it names (F11 target contract 1 to 3). An optional credential that is
-   * `null` sends no header.
+   * API key in the header it names (F11 target contract 1 to 3), a key in a cookie in a header named
+   * as the cookie (`CredentialReferenceService.toApiKeyHeaderName`, M5c task 509). An optional credential that is `null` sends
+   * no header.
    */
   private renderAuthHeader(
     client: IClientModel,
@@ -321,18 +341,15 @@ export class ClientAuthHeaderService implements IClientBaseSlotWriter {
     if (scheme.kind === SecuritySchemeKind.basic) {
       return this.renderBasicHeader(client, scheme, casing);
     }
-    if (
-      scheme.kind === SecuritySchemeKind.apiKey &&
-      scheme.apiKeyName !== null &&
-      scheme.apiKeyLocation === ParameterLocation.header
-    ) {
+    const apiKeyHeaderName = this.credentialReferenceService.toApiKeyHeaderName(scheme);
+    if (apiKeyHeaderName !== null) {
       const key = this.credentialReferenceService.resolveCredential(
         client,
         scheme,
         CredentialRole.value,
         casing,
       );
-      return `${JSON.stringify(scheme.apiKeyName)}: ${key.reference}`;
+      return `${JSON.stringify(apiKeyHeaderName)}: ${key.reference}`;
     }
     throw new UnwritableSdkModelException(
       typescriptTarget,

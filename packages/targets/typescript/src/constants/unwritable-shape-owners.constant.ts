@@ -1,4 +1,8 @@
-import { type IUnwritableShape, UnwritableShapeKind } from '@stainlex/writer-kit';
+import {
+  type IUnwritableShape,
+  testValueShapeOwner,
+  UnwritableShapeKind,
+} from '@stainlex/writer-kit';
 
 /**
  * The feature, and the milestone in the phase 1 plan, that teaches the TypeScript writer each shape
@@ -8,7 +12,7 @@ import { type IUnwritableShape, UnwritableShapeKind } from '@stainlex/writer-kit
  * Declared once, so every `Unsupported/NotYetWritten` of one kind names the same owner. An owner the
  * plan does not pin (the HTTP verbs, the media types, the layout collisions, the client member
  * collisions, a type nested past `typeNestingLimit`) is the
- * closest feature page's, UNCONFIRMED (D38). Since M2b task 69, an NDJSON request body waits for M3
+ * closest feature page's, UNCONFIRMED (D38). Since M2b task 69, a JSON Lines request body that is not NDJSON waits for M3
  * (M2-Q22), and an `x-stainless-only` conflict between generated targets for phase 2 (MB-5). Since
  * M2b task 73 streaming methods are written; the forms it does not write wait for M3 (UNCONFIRMED,
  * the plan pins no owner for them). A Param form name another type already has (TS-2) waits for
@@ -57,9 +61,9 @@ const ownerByKind: Readonly<Record<UnwritableShapeKind, string>> = {
   [UnwritableShapeKind.protocolRelativeEnvironment]: 'F10 (phase 2)',
   [UnwritableShapeKind.pathTransportTypeMismatch]: 'F10 (phase 2)',
   [UnwritableShapeKind.nestingDepth]: 'F21 (phase 2)',
-  [UnwritableShapeKind.unsatisfiableComposition]: 'F35 (phase 2)',
+  [UnwritableShapeKind.unsatisfiableComposition]: testValueShapeOwner,
   [UnwritableShapeKind.emptyUnion]: 'F21 (phase 2)',
-  [UnwritableShapeKind.testValue]: 'F35 (phase 2)',
+  [UnwritableShapeKind.testValue]: testValueShapeOwner,
   [UnwritableShapeKind.webSocketPathParameter]: 'F14 (phase 2)',
   [UnwritableShapeKind.webSocketEventShape]: 'F14 (phase 2)',
   [UnwritableShapeKind.webSocketTypeNameClash]: 'F14 (phase 2)',
@@ -67,6 +71,9 @@ const ownerByKind: Readonly<Record<UnwritableShapeKind, string>> = {
   [UnwritableShapeKind.webhookKeyOptionType]: 'F17 (phase 2)',
   [UnwritableShapeKind.webhookEventTypeNameClash]: 'F17 (phase 2)',
   [UnwritableShapeKind.paramVariantTypeNameClash]: 'F7 (phase 2)',
+  // Never raised by TypeScript: the Python and Go writers' kind (M5a task 417, M5b task 460), named
+  // here because the table covers every kind.
+  [UnwritableShapeKind.notYetWritten]: 'F22 (M5)',
 };
 
 /**

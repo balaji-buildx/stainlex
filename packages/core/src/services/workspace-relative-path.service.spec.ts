@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import {
+  ConfigDiscoveryStep,
   ConfigFileNotFoundException,
   OutputPathOverlapException,
   SpecFileNotFoundException,
@@ -49,7 +50,7 @@ function diagnosticAt(file: string, message: string, fix: string | null = null):
     code: 'OpenAPISpecFatalError',
     severity: DiagnosticSeverity.fatal,
     message,
-    location: { spec: { file, line: 1, column: 1, jsonPointer: '' }, config: null },
+    location: { spec: { file, line: 1, column: 1, jsonPointer: '' }, config: null, surface: null },
     target: null,
     fix,
   };
@@ -60,7 +61,12 @@ function diagnosticAt(file: string, message: string, fix: string | null = null):
  */
 function rewriteMessage(message: string, pathScope: IRelativePathScope = scope): string {
   const [diagnostic] = service.toRelativeDiagnostics(
-    [{ ...diagnosticAt('openapi.yml', message), location: { spec: null, config: null } }],
+    [
+      {
+        ...diagnosticAt('openapi.yml', message),
+        location: { spec: null, config: null, surface: null },
+      },
+    ],
     pathScope,
   );
   return diagnostic?.message ?? '';
@@ -79,8 +85,10 @@ describe('WorkspaceRelativePathService', () => {
       service.createWorkspaceScope({
         rootDirectory: root,
         workspaceFilePath: `${root}/.stainless/workspace.json`,
+        projectName: null,
         specPaths: [`${root}/openapi.yml`],
         configPath: `${root}/stainless.yml`,
+        discoveryStep: ConfigDiscoveryStep.workspaceStainlessConfig,
         targetOutputPaths: [{ target: 'typescript', outputPath: `${root}/out/typescript` }],
         generatorVersion: null,
         generatorVersionLocation: null,
@@ -111,6 +119,21 @@ describe('WorkspaceRelativePathService', () => {
     expect(diagnostic?.location.spec?.file).toBe('specs/openapi.yml');
     expect(diagnostic?.message).toBe('The spec file specs/openapi.yml cannot be read.');
     expect(diagnostic?.fix).toBe('Check specs/openapi.yml.');
+  });
+
+  it('keeps a surface location, which holds no path', () => {
+    const surface = { target: 'typescript', symbol: 'Client.messages.create' };
+    const [diagnostic] = service.toRelativeDiagnostics(
+      [
+        {
+          ...diagnosticAt('openapi.yml', 'A break.'),
+          location: { spec: null, config: null, surface },
+        },
+      ],
+      scope,
+    );
+
+    expect(diagnostic?.location.surface).toEqual(surface);
   });
 
   it('makes a location file outside the root relative with .., in its message too', () => {
@@ -191,10 +214,19 @@ describe('WorkspaceRelativePathService', () => {
   it('makes a written target output path relative to the root', () => {
     expect(
       service.toRelativeWrittenTargets(
-        [{ target: 'typescript', outputPath: `${root}/out/typescript`, fileCount: 3 }],
+        [
+          {
+            target: 'typescript',
+            outputPath: `${root}/out/typescript`,
+            fileCount: 3,
+            hasCheckCommands: true,
+          },
+        ],
         scope,
       ),
-    ).toEqual([{ target: 'typescript', outputPath: 'out/typescript', fileCount: 3 }]);
+    ).toEqual([
+      { target: 'typescript', outputPath: 'out/typescript', fileCount: 3, hasCheckCommands: true },
+    ]);
   });
 
   it.each([

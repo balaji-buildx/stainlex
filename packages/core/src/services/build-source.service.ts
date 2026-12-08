@@ -1,10 +1,14 @@
+import { join } from 'node:path';
+
 import {
   type IConfigDocument,
   type IResolvedEditions,
   type ISkippableTargetConfig,
   type IStainlessConfig,
   type IWorkspace,
+  nodeTargetSynonyms,
   SpecFileNotFoundException,
+  toPosixPath,
 } from '@stainlex/config';
 import {
   DiagnosticSeverity,
@@ -14,7 +18,10 @@ import {
 import type { ISpecDocument, ITransformContext } from '@stainlex/openapi';
 import type { ISdkModelSource } from '@stainlex/sdk-model';
 
+import { TargetSelectionInvalidException } from '../exceptions/target-selection-invalid.exception.js';
+import type { IBuildLoadedConfig } from '../interfaces/i-build-loaded.js';
 import type { IBuildRequest } from '../interfaces/i-build-request.js';
+import type { IBuildSourceRequest } from '../interfaces/i-build-source-request.js';
 import type { IBuildRun } from '../interfaces/i-build-run.js';
 import type { IBuildSourceParts } from '../interfaces/i-build-source-parts.js';
 import type { IBuildSources } from '../interfaces/i-build-sources.js';
@@ -40,18 +47,15 @@ export class BuildSourceService {
    * @returns the validated inputs, or `null` when the config or the spec is invalid.
    * @throws PipelineStoppedException when a stage records a Fatal.
    */
-  async loadSources(request: IBuildRequest, run: IBuildRun): Promise<IBuildSources | null> {
+  async loadSources(request: IBuildSourceRequest, run: IBuildRun): Promise<IBuildSources | null> {
     const { collector } = run;
-    const { configModule } = this.parts;
     const workspace = this.discoverWorkspace(request, run);
-    const isPinMismatched = configModule.editionService.reportGeneratorVersionMismatch(
+    const isPinMismatched = this.parts.configModule.editionService.reportGeneratorVersionMismatch(
       workspace,
       this.parts.generatorVersion,
       collector,
     );
-    const configDocument = configModule.configLoaderService.load(workspace.configPath, collector);
-    const config = configModule.configValidationService.validate(configDocument, collector);
-    const editions = this.resolveEditionsAndIgnoreRules(configDocument, config, run);
+    const { configDocument, config, editions } = this.loadConfig(workspace, run);
     const spec = await this.loadSpec(
       workspace,
       request,
@@ -67,16 +71,115 @@ export class BuildSourceService {
       return null;
     }
     return {
-      workspace,
+      workspace: this.redirectOutputPaths(workspace, request, config),
       enabledTargets: this.listEnabledTargets(config),
       modelSource: this.toModelSource(spec, configDocument, config, editions),
     };
   }
 
   /**
+   * Narrows a run's sources to the targets `build --target` selected (D110), checking each name
+   * against the config once it is read. The SDK model's source keeps every enabled target, so the
+   * selected targets' output is byte for byte what a build of every target writes for them.
+   *
+   * @param sources - the validated inputs, with every enabled target.
+   * @param selectedTargets - the names `--target` gave, absent for every enabled target.
+   * @returns the sources with only the selected enabled targets, in config order; the sources as
+   *   they are when nothing was selected.
+   * @throws TargetSelectionInvalidException when a name is not listed under `targets`, is listed
+   *   with `skip: true`, or has no writer, so the build would write nothing for it.
+   */
+  selectTargets(
+    sources: IBuildSources,
+    selectedTargets: IBuildRequest['selectedTargets'],
+  ): IBuildSources {
+    if (selectedTargets === undefined) {
+      return sources;
+    }
+    const buildableTargets = sources.enabledTargets.filter((target) =>
+      this.parts.shippedTargets.includes(target),
+    );
+    const unbuildableTarget = selectedTargets.find((target) => !buildableTargets.includes(target));
+    if (unbuildableTarget !== undefined) {
+      throw new TargetSelectionInvalidException(
+        unbuildableTarget,
+        this.describeUnbuildableTarget(sources, unbuildableTarget),
+        buildableTargets,
+      );
+    }
+    return {
+      ...sources,
+      enabledTargets: sources.enabledTargets.filter((target) => selectedTargets.includes(target)),
+    };
+  }
+
+  /**
+   * Says why a selected target cannot be built, for {@link selectTargets}. A synonym such as `node`
+   * is never selectable, because the loader reads `targets.node` as `targets.typescript`: the reason
+   * names the target to pass instead (no alias, D110).
+   *
+   * @param sources - the validated inputs, with every enabled target.
+   * @param target - the target named.
+   * @returns the reason, ending without a full stop.
+   */
+  private describeUnbuildableTarget(sources: IBuildSources, target: string): string {
+    const synonymTarget = nodeTargetSynonyms[target];
+    if (synonymTarget !== undefined) {
+      return `targets.${target} is built as the ${synonymTarget} target; pass --target ${synonymTarget}`;
+    }
+    if (!Object.hasOwn(sources.modelSource.config.targets ?? {}, target)) {
+      return `no targets.${target} in the config`;
+    }
+    if (!sources.enabledTargets.includes(target)) {
+      return `targets.${target} sets skip: true`;
+    }
+    return 'stainlex has no writer for it yet';
+  }
+
+  /**
+   * Points every enabled target at its own directory under the request's scratch output root, when
+   * it has one, so the run never writes a workspace output path.
+   *
+   * @returns the workspace, with its output paths replaced when the request has a scratch root.
+   */
+  private redirectOutputPaths(
+    workspace: IWorkspace,
+    request: IBuildSourceRequest,
+    config: IStainlessConfig,
+  ): IWorkspace {
+    const { scratchOutputRoot } = request;
+    if (scratchOutputRoot === undefined) {
+      return workspace;
+    }
+    return {
+      ...workspace,
+      targetOutputPaths: this.listEnabledTargets(config).map((target) => ({
+        target,
+        outputPath: toPosixPath(join(scratchOutputRoot, target)),
+      })),
+    };
+  }
+
+  /**
+   * Stages 2 to 4: loads and validates the config and resolves its editions and ignore rules, and
+   * records what was loaded on the run, so `migrate` can report it even if a later stage fails.
+   *
+   * @returns the config as read, the validated config and the editions, the last two `null` when
+   *   the config did not validate.
+   */
+  private loadConfig(workspace: IWorkspace, run: IBuildRun): IBuildLoadedConfig {
+    const { configLoaderService, configValidationService } = this.parts.configModule;
+    const configDocument = configLoaderService.load(workspace.configPath, run.collector);
+    const config = configValidationService.validate(configDocument, run.collector);
+    const editions = this.resolveEditionsAndIgnoreRules(configDocument, config, run);
+    run.loaded = { workspace, configDocument, config, editions, spec: null };
+    return { configDocument, config, editions };
+  }
+
+  /**
    * Stage 1: discovers the workspace, and from then on reports paths relative to its root.
    */
-  private discoverWorkspace(request: IBuildRequest, run: IBuildRun): IWorkspace {
+  private discoverWorkspace(request: IBuildSourceRequest, run: IBuildRun): IWorkspace {
     const workspace = this.parts.configModule.workspaceDiscoveryService.discover(
       request,
       run.collector,
@@ -196,7 +299,7 @@ export class BuildSourceService {
    */
   private async loadSpec(
     workspace: IWorkspace,
-    request: IBuildRequest,
+    request: IBuildSourceRequest,
     transformContext: ITransformContext,
     run: IBuildRun,
   ): Promise<ISpecDocument | null> {
@@ -213,6 +316,9 @@ export class BuildSourceService {
       run.collector,
     );
     run.areInputPathsComplete = true;
+    if (run.loaded !== null) {
+      run.loaded.spec = spec;
+    }
     return spec;
   }
 

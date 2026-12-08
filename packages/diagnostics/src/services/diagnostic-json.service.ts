@@ -2,6 +2,7 @@ import type { IConfigLocation } from '../interfaces/i-config-location.js';
 import type { IDiagnostic } from '../interfaces/i-diagnostic.js';
 import type { IFixPatch } from '../interfaces/i-fix-patch.js';
 import type { ISpecLocation } from '../interfaces/i-spec-location.js';
+import type { ISurfaceLocation } from '../interfaces/i-surface-location.js';
 
 /**
  * Renders diagnostics as the JSON that `--format json`, Studio and the language server consume.
@@ -43,6 +44,8 @@ export class DiagnosticJsonService {
         spec: diagnostic.location.spec && this.toOrderedSpecLocation(diagnostic.location.spec),
         config:
           diagnostic.location.config && this.toOrderedConfigLocation(diagnostic.location.config),
+        surface:
+          diagnostic.location.surface && this.toOrderedSurfaceLocation(diagnostic.location.surface),
       },
       target: diagnostic.target,
       fix: diagnostic.fix,
@@ -83,5 +86,9 @@ export class DiagnosticJsonService {
       column: location.column,
       keyPath: location.keyPath,
     };
+  }
+
+  private toOrderedSurfaceLocation(location: ISurfaceLocation): ISurfaceLocation {
+    return { target: location.target, symbol: location.symbol };
   }
 }

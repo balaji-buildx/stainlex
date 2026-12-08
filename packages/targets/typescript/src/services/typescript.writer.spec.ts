@@ -23,6 +23,7 @@ import {
 import { createSourcePositionsModule } from '@stainlex/source-positions';
 import {
   TargetCheckStep,
+  ToolchainKind,
   type IOutputFile,
   type IUnwritableShape,
   UnwritableShapeKind,
@@ -37,7 +38,10 @@ import { ClientBaseSlot } from '../enums/client-base-slot.enum.js';
 import type { IClientBaseSlotFill } from '../interfaces/i-client-base-slot-fill.js';
 import { createTypescriptModule } from '../typescript.module.js';
 import { ClientBaseTemplateService } from './client-base-template.service.js';
+import { FileHeaderService } from './file-header.service.js';
 import { RuntimeFilesService } from './runtime-files.service.js';
+import { TypeScriptExportsMapService } from './typescript-exports-map.service.js';
+import { TypeScriptPackageFilesService } from './typescript-package-files.service.js';
 
 const fixtureDirectory = fileURLToPath(
   new URL('../../../../../test/fixtures/acme/m0/', import.meta.url),
@@ -209,6 +213,7 @@ function mapOf(valueType: TypeReference): TypeReference {
     unmergedTypes: [],
     objectConstraints: null,
     isNullable: false,
+    description: null,
     isEmptyObject: false,
     nestedName: null,
     namingOverrides: [],
@@ -217,8 +222,8 @@ function mapOf(valueType: TypeReference): TypeReference {
 }
 
 /**
- * Every path the writer gives the acme M0 fixture, sorted: src/client.ts, the runtime files with
- * core/pagination.ts but neither client-base.ts nor client.d.ts, the root re-export modules, the resource
+ * Every path the writer gives the acme M0 fixture, sorted: src/client.ts, the runtime files without
+ * core/pagination.ts (no pagination) and neither client-base.ts nor client.d.ts, the root re-export modules, the resource
  * files and the tests.
  */
 const acmeOutputPaths: readonly string[] = [
@@ -226,7 +231,6 @@ const acmeOutputPaths: readonly string[] = [
   'src/client.ts',
   'src/core/api-promise.ts',
   'src/core/error.ts',
-  'src/core/pagination.ts',
   'src/core/resource.ts',
   'src/core/streaming.ts',
   'src/core/uploads.ts',
@@ -256,7 +260,6 @@ const acmeOutputPaths: readonly string[] = [
   'src/internal/utils/sleep.ts',
   'src/internal/utils/uuid.ts',
   'src/internal/utils/values.ts',
-  'src/pagination.ts',
   'src/resource.ts',
   'src/resources.ts',
   'src/resources/accounts.ts',
@@ -271,6 +274,23 @@ const acmeOutputPaths: readonly string[] = [
   'tests/retries.test.ts',
   'tests/stringifyQuery.test.ts',
 ];
+
+/** Builds the package files as the writer's own package files service does. */
+const packageFilesService = new TypeScriptPackageFilesService(
+  new FileHeaderService(),
+  new TypeScriptExportsMapService(),
+);
+
+/**
+ * Keeps the files the writer formats and stamps: everything it writes but its package files.
+ *
+ * @param model - the SDK model the files were written from.
+ * @param writtenFiles - everything `write` returned.
+ */
+function listSourceFiles(model: ISdkModel, writtenFiles: readonly IOutputFile[]): IOutputFile[] {
+  const packageFilePaths = new Set(packageFilesService.build(model, []).map(({ path }) => path));
+  return writtenFiles.filter(({ path }) => !packageFilePaths.has(path));
+}
 
 describe('TypeScriptWriter', () => {
   const { typeScriptWriter } = createTypescriptModule(new ModelNamingService());
@@ -291,18 +311,24 @@ describe('TypeScriptWriter', () => {
       {
         step: TargetCheckStep.lint,
         command: 'typescript/bin/tsc',
+        toolchain: ToolchainKind.nodePackage,
         args: ['--noEmit', '-p', 'tsconfig.json'],
       },
       {
         step: TargetCheckStep.test,
         command: 'jest/bin/jest.js',
+        toolchain: ToolchainKind.nodePackage,
         args: ['--ci', `--maxWorkers=${resolveJestWorkerCount(availableParallelism())}`],
       },
     ]);
   });
 
-  it('writes exactly: src/client.ts, the runtime files with core/pagination.ts but neither client-base.ts nor client.d.ts, the root re-export modules, src/index.ts, src/resources/accounts.ts, src/resources/index.ts, tests/api-resources/accounts.test.ts, tests/buildHeaders.test.ts, tests/index.test.ts, tests/retries.test.ts, tests/stringifyQuery.test.ts', () => {
-    expect(files.map((file) => file.path).sort()).toEqual(acmeOutputPaths);
+  it('writes exactly: src/client.ts, the runtime files without core/pagination.ts (no pagination, H-M7 11) and neither client-base.ts nor client.d.ts, the root re-export modules, src/index.ts, src/resources/accounts.ts, src/resources/index.ts, tests/api-resources/accounts.test.ts, tests/buildHeaders.test.ts, tests/index.test.ts, tests/retries.test.ts, tests/stringifyQuery.test.ts', () => {
+    expect(
+      listSourceFiles(model, files)
+        .map((file) => file.path)
+        .sort(),
+    ).toEqual(acmeOutputPaths);
     // With no client method types, top-level.ts is still written, as an empty module (AN-M3 7).
     expect(
       contentOf(files, 'src/resources/top-level.ts')
@@ -314,8 +340,8 @@ describe('TypeScriptWriter', () => {
   it('client.ts declares export class Acme with baseURL default https://api.acme.example', () => {
     const client = contentOf(files, 'src/client.ts');
 
-    expect(client).toContain('export class Acme extends BaseAcme {');
-    expect(client).toContain("production: 'https://api.acme.example'");
+    expect(client).toContain('export class Acme {');
+    expect(client).toContain("this.baseURL = baseURL || 'https://api.acme.example';");
     expect(client).toContain("readEnv('ACME_BASE_URL')");
   });
 
@@ -374,7 +400,7 @@ describe('TypeScriptWriter', () => {
   it('roots the error hierarchy at AcmeError and leaves no runtime placeholder behind', () => {
     expect(contentOf(files, 'src/core/error.ts')).toContain('export class AcmeError extends Error');
     expect(contentOf(files, 'src/core/resource.ts')).toContain(
-      "import type { BaseAcme } from '../client';",
+      "import type { Acme } from '../client';",
     );
     expect(contentOf(files, 'src/index.ts')).toContain('AcmeError,');
     expect(contentOf(files, 'src/index.ts')).toContain(
@@ -390,8 +416,20 @@ describe('TypeScriptWriter', () => {
     }
   });
 
-  it('stamps every file with the generator version', () => {
-    for (const file of files) {
+  it('adds the package files, unformatted, with an exports map from the paths of the files above', () => {
+    const sourceFiles = listSourceFiles(model, files);
+    const packageFiles = files.filter((file) => !sourceFiles.includes(file));
+
+    expect(packageFiles).toEqual(
+      packageFilesService.build(
+        model,
+        sourceFiles.map(({ path }) => path),
+      ),
+    );
+  });
+
+  it('stamps every source file with the generator version', () => {
+    for (const file of listSourceFiles(model, files)) {
       expect(file.content.split('\n')[0], file.path).toBe(
         '// File generated from our OpenAPI spec by stainlex 0.0.0-test.',
       );
@@ -412,7 +450,7 @@ describe('TypeScriptWriter', () => {
       '// File generated from our OpenAPI spec by stainlex 0.0.0-test.',
       '',
     ]);
-    for (const file of headedFiles) {
+    for (const file of listSourceFiles(model, headedFiles)) {
       expect(
         file.content.startsWith('// Copyright Acme.\n// All rights reserved.\n\n'),
         file.path,
@@ -505,7 +543,7 @@ describe('TypeScriptWriter', () => {
     ]);
   });
 
-  it('lists a security scheme it cannot write rather than dropping the credential', () => {
+  it('lists a cookie key whose name is not an HTTP token rather than dropping the credential', () => {
     const cookieKeyModel: ISdkModel = {
       ...model,
       client: {
@@ -513,7 +551,7 @@ describe('TypeScriptWriter', () => {
         securitySchemes: model.client.securitySchemes.map((scheme) => ({
           ...scheme,
           kind: SecuritySchemeKind.apiKey,
-          apiKeyName: 'session',
+          apiKeyName: 'bad name',
           apiKeyLocation: ParameterLocation.cookie,
         })),
       },
@@ -526,7 +564,7 @@ describe('TypeScriptWriter', () => {
         configKeyPath: null,
         owner: 'F11 (phase 2)',
         description:
-          'security scheme BearerAuth: apiKey credentials in a cookie are not written yet',
+          'security scheme BearerAuth: its cookie name "bad name" is sent as a header name, and it is not an HTTP token',
       },
     ]);
   });
@@ -551,18 +589,18 @@ describe('TypeScriptWriter', () => {
     ]);
   });
 
-  it('lists an NDJSON request body rather than writing the method without it (M2-Q22)', () => {
-    const ndjsonModel = withMethods((method) => ({
+  it('lists a JSON Lines request body rather than writing the method without it (M2-Q22)', () => {
+    const jsonlModel = withMethods((method) => ({
       ...method,
-      requestMediaType: method.name === 'create' ? 'application/x-ndjson' : null,
-      requestEncoding: method.name === 'create' ? RequestEncoding.ndjson : null,
+      requestMediaType: method.name === 'create' ? 'application/jsonl' : null,
+      requestEncoding: method.name === 'create' ? RequestEncoding.jsonl : null,
     }));
 
-    expect(findShapes(ndjsonModel)).toEqual([
+    expect(findShapes(jsonlModel)).toEqual([
       expect.objectContaining({
         kind: UnwritableShapeKind.nonJsonRequestBody,
         owner: 'F15 (M3)',
-        description: 'method accounts.create: request body sent as application/x-ndjson',
+        description: 'method accounts.create: request body sent as application/jsonl',
       }),
     ]);
   });
@@ -607,8 +645,8 @@ describe('TypeScriptWriter', () => {
   it('lists a non-JSON body and a cookie parameter of one method, each once', () => {
     const cookieAndMultipartModel = withMethods((method) => ({
       ...method,
-      requestMediaType: method.name === 'create' ? 'application/x-ndjson' : null,
-      requestEncoding: method.name === 'create' ? RequestEncoding.ndjson : null,
+      requestMediaType: method.name === 'create' ? 'application/jsonl' : null,
+      requestEncoding: method.name === 'create' ? RequestEncoding.jsonl : null,
       parameters: method.parameters.map((parameter) => ({
         ...parameter,
         location: parameter.isPositional ? parameter.location : ParameterLocation.cookie,
@@ -652,7 +690,7 @@ describe('TypeScriptWriter', () => {
         securitySchemes: model.client.securitySchemes.map((scheme) => ({
           ...scheme,
           kind: SecuritySchemeKind.apiKey,
-          apiKeyName: 'session',
+          apiKeyName: 'bad name',
           apiKeyLocation: ParameterLocation.cookie,
         })),
       },
@@ -666,7 +704,7 @@ describe('TypeScriptWriter', () => {
       target: 'typescript',
     });
     await expect(writing).rejects.toThrow(
-      'security scheme BearerAuth: apiKey credentials in a cookie',
+      'security scheme BearerAuth: its cookie name "bad name" is sent as a header name',
     );
   });
 
@@ -707,15 +745,14 @@ describe('TypeScriptWriter client base (D71)', () => {
     files = await typeScriptWriter.write(model, context);
   });
 
-  it('src/client.ts declares BaseAcme and Acme extends BaseAcme, in the pinned order', () => {
+  it('hypeman-ts-22f83f9d BaseHypeman: src/client.ts declares Acme alone, holding the request loop and its resources, in the pinned order', () => {
     const client = contentOf(files, 'src/client.ts');
     const landmarks = [
       "import * as Errors from './core/error';",
       "import * as API from './resources/index';",
-      'const environments = {',
       'export interface ClientOptions {',
-      'export class BaseAcme {',
-      'export class Acme extends BaseAcme {',
+      'export class Acme {',
+      'async buildRequest(',
       'accounts: API.Accounts = new API.Accounts(this);',
     ];
 
@@ -745,9 +782,9 @@ describe('TypeScriptWriter client base (D71)', () => {
     expect(client).toMatch(/@default 2\n\s*\*\/\n\s*maxRetries\?: number \| undefined;/);
   });
 
-  it('src/index.ts exports BaseAcme beside Acme, as the reference exports BaseAnthropic', () => {
+  it('src/index.ts exports Acme and no BaseAcme without enable_treeshaking (H-M7 13)', () => {
     expect(contentOf(files, 'src/index.ts')).toContain(
-      "export { Acme, BaseAcme, type ClientOptions } from './client';",
+      "export { Acme, type ClientOptions } from './client';",
     );
   });
 
@@ -772,23 +809,20 @@ describe('TypeScriptWriter client base (D71)', () => {
     );
   });
 
-  it('BaseStainlexClient becomes BaseAcme in every copied file', () => {
-    for (const path of [
-      'src/core/api-promise.ts',
-      'src/core/pagination.ts',
-      'src/internal/parse.ts',
-    ]) {
-      expect(contentOf(files, path), path).toContain("import type { BaseAcme } from '../client';");
+  it('BaseStainlexClient becomes Acme in every copied file without enable_treeshaking (H-M7 13)', () => {
+    for (const path of ['src/core/api-promise.ts', 'src/internal/parse.ts']) {
+      expect(contentOf(files, path), path).toContain("import type { Acme } from '../client';");
     }
     for (const file of files) {
       expect(file.content, file.path).not.toContain('Stainlex');
     }
   });
 
-  it('an unpaginated SDK ships core/pagination.ts but does not export PagePromise', () => {
+  it('an unpaginated SDK ships no core/pagination.ts, does not export PagePromise, and leaves the page type out of WithRequestID (H-M7 11)', () => {
     expect(model.paginationSchemes).toEqual([]);
-    expect(contentOf(files, 'src/core/pagination.ts')).toContain('export class PagePromise');
+    expect(files.map(({ path }) => path)).not.toContain('src/core/pagination.ts');
     expect(contentOf(files, 'src/index.ts')).not.toContain('PagePromise');
+    expect(contentOf(files, 'src/internal/parse.ts')).not.toContain('AbstractPage');
   });
 
   it('a client with no OAuth2 client-credentials scheme writes none of the token replay (task 44 review I1)', () => {
@@ -802,15 +836,13 @@ describe('TypeScriptWriter client base (D71)', () => {
   });
 
   it('the members have the pinned modifiers', () => {
-    const members = listClassMembers(contentOf(files, 'src/client.ts'), 'BaseAcme');
+    const members = listClassMembers(contentOf(files, 'src/client.ts'), 'Acme');
 
     expect(members.filter(({ access }) => access === 'public').map(({ name }) => name)).toEqual(
       expect.arrayContaining([
         'withOptions',
         'buildURL',
         'request',
-        'getAPIList',
-        'requestAPIList',
         'fetchWithTimeout',
         'buildRequest',
         'get',
@@ -828,7 +860,6 @@ describe('TypeScriptWriter client base (D71)', () => {
     ).toEqual([
       '_options',
       'authHeaders',
-      'bearerAuth',
       'defaultIdempotencyKey',
       'defaultQuery',
       'idempotencyHeader',
@@ -856,7 +887,7 @@ describe('TypeScriptWriter client base (D71)', () => {
       'shouldRetry',
     ]);
     expect(members.filter(({ isAsync }) => isAsync).map(({ name }) => name)).toEqual(
-      expect.arrayContaining(['authHeaders', 'bearerAuth']),
+      expect.arrayContaining(['authHeaders']),
     );
   });
 
@@ -878,8 +909,40 @@ describe('TypeScriptWriter client base (D71)', () => {
 
     const clientBase = clientBaseTemplateService.buildClientBase(model, template);
 
-    expect(clientBase).toContain('export class BaseAcme {');
+    expect(clientBase).toContain('export class Acme {');
     expect(clientBase).toContain('// StainlexClient, as a user wrote it');
     expect(clientBase).not.toContain('BaseStainlexClient');
+  });
+});
+
+describe('TypeScriptWriter: a paginated method declares its item, not its list body', () => {
+  const { typeScriptWriter } = createTypescriptModule(new ModelNamingService());
+
+  it('finds no unwritable shape in the list body, which is not declared', async () => {
+    const model = await buildFixtureModel();
+    const leafType = model.models[0]?.properties[0]?.type;
+    if (leafType === undefined) {
+      throw new Error('the acme Account model has no property');
+    }
+    const listBody = Array.from({ length: 300 }).reduce<TypeReference>(mapOf, leafType);
+    const pagination = {
+      schemeName: 'page',
+      itemType: leafType,
+      itemName: 'Item',
+      hasPageAlias: true,
+    };
+    const paged: ISdkModel = {
+      ...model,
+      resources: model.resources.map((resource) => ({
+        ...resource,
+        methods: resource.methods.map((method) =>
+          method.name === 'retrieve'
+            ? { ...method, responseType: listBody, responseTypeName: 'ListBody', pagination }
+            : method,
+        ),
+      })),
+    };
+
+    expect(typeScriptWriter.findUnwritableShapes(paged)).toEqual([]);
   });
 });

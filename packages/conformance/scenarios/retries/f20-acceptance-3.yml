@@ -1,4 +1,4 @@
-fixture: client-core
+fixture: client-core-static
 description: 'F20 acceptance 3 (TypeScript, phase 1): 409 then 200 makes exactly two requests that carry one idempotency key and x-stainless-retry-count 0 and 1, with one backoff gap in the band of 0.5 s.'
 client: { env: { ACME_API_KEY: k_env } }
 routes:

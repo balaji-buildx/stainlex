@@ -1,6 +1,6 @@
 import type { IPropertyModel } from '@stainlex/sdk-model';
+import type { IComposedTypeSource } from '@stainlex/writer-kit';
 
-import type { IComposedTypeSource } from './i-composed-type-source.js';
 import type { ITypeScope } from './i-type-scope.js';
 import type { ITypeScriptMember } from './i-typescript-member.js';
 

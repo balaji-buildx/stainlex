@@ -6,6 +6,13 @@ area: runtime
 phase: 1
 depends_on: [F3, F10, F12]
 stainless_keys: [security, security_schemes, x-stainless-auth, "security_schemes.*.x-stainless-auth.scheme_keyword", "security_schemes.*.x-stainless-auth.disable_base64", "client_settings.opts.*.auth", "client_settings.opts.*.auth.security_scheme", "client_settings.opts.*.auth.role", settings.per_endpoint_security, "security[]", "security_schemes.*", "security_schemes.*.type", "security_schemes.*.description", "security_schemes.*.scheme", "security_schemes.*.bearerFormat", "security_schemes.*.in", "security_schemes.*.name", "security_schemes.*.flows", "security_schemes.*.flows.*.authorizationUrl", "security_schemes.*.flows.*.tokenUrl", "security_schemes.*.flows.*.refreshUrl", "security_schemes.*.flows.*.scopes", x-stainless-auth.scheme_keyword, x-stainless-auth.disable_base64]
+open_in_later_phase:
+  - criterion: An `http` scheme's `Authorization` as a client-managed header: omit-by-null and override-by-header only
+    owner: phase 3
+    reason: re-check on new evidence (the M4 task 308 note, 2026-11-10)
+  - criterion: `disable_base64` on a non-basic scheme: schema only, no basic-auth SDK found
+    owner: phase 3
+    reason: re-check on new evidence (the M4 task 308 note, 2026-11-10)
 ---
 
 # F11 — Authentication
@@ -343,3 +350,40 @@ source supports one (UNCONFIRMED).
 - an `http` scheme's `Authorization` as a client-managed header parameter (task 222 note above), the async `ApiKeySetter` (OM-12), an API key in a cookie, `missingCredentialOption`, `misplacedAuthKey`, `authBoundTransport`, non-Latin-1 basic credentials and `disable_base64`: F11 (phase 2);
 - the WebSocket upgrade 401 replay under OAuth2: F14 (phase 2, OM-6);
 - the derived Anthropic parity config holds the API key scheme only; the bearer scheme and `authToken` rows are config input, owned by the real Stainless config (phase 2, `stainlex adopt`, OM-13).
+
+**2026-11-10 (M4 task 308, D103): carry-over evidence verdicts.** Sources: recon R4 and R5 (pinned SHAs, retrieved 2026-11-10) and the [M4 design](../07-implementation/phase-2/m4-design-v1.md) §3.4 and §5. A file counts only under the provenance rule (design §3.4, D103 item 2: Stainless banner on a release before the generator switch; a bannerless runtime file only when identical across two independent same-vintage SDKs). "Phase 3" below means owner "phase 3, re-check on new evidence" (D103 item 4); the diagnostic or refusal stays. No status change.
+
+- `duplicateAuthHeader`: **provenance check failed, so the row is re-owned.** R5 §10 reads openai-node `src/client.ts` at b7fe31a0 (release 7.55.0, 2026-11-10). That file's banner reads "generated from our OpenAPI spec by Castiron", not Stainless, and its commit post-dates the Castiron switch (2026-08-12), so it never counts. Owner: phase 3. A lead for that re-check, not a verdict: `src/client.ts` at v7.0.0 (cf810ed5, release commit 2026-07-27) carries the Stainless banner, mentions `adminAPIKeyAuth` and defaults `options.__security ?? { bearerAuth: true }`; it was not read for the full rule.
+- An `http` scheme's `Authorization` as a client-managed header: PARTIAL (R5 §10; AN `client.ts:452-495`). The evidence shows omit-by-null and override-by-header, not the method-parameter question. Owner: phase 3.
+- `disable_base64` on a non-basic scheme: PARTIAL, schema only (R5 §10; the docs list it under basic only). No generated basic-auth SDK found. Owner: phase 3.
+
+**2026-11-10 (M5c task 490, evidence triage).** Rule: [provenance appendix](../07-implementation/phase-2-plan-v1.md) (banner before any generator switch; a line in a generated file from a bot codegen commit; identical across independent SDKs). "Phase 3" means owner "phase 3, re-check on new evidence". Pins and citations: [M5 TypeScript pool](../07-implementation/phase-2/m5-typescript-pool-v1.md). 
+- `duplicateAuthHeader` (ON-5): **ADMITTED, M5c task 508.** openai-node v7.0.0 (`cf810ed5`, 2026-07-27) `src/client.ts` has the Stainless banner and predates the Castiron switch. Its per-endpoint `__security` mechanism came in bot commit `f711b1c0` (`client.ts:565-616@cf810ed`, `request-options.ts:80`). Its `?? { bearerAuth: true }` default (`:696,793,1176`) came from `a2573817`, a human patch re-committed by the bot, so that line is **not admitted**. Four independent bannered SDKs (Finch, keycard, chunkify, grid) each write two schemes to `Authorization` and default a request without `__security` to every scheme, in declaration order, the later replacing the earlier on a shared header. This closes the "no source supports a rule for the request without `__security`" gap in the 2026-11-10 task 235 note. Still refused: an alternative needing two same-header schemes together (no source), and the case with per-endpoint security off.
+- Cookie API key: **ADMITTED, M5c task 509**, one bannered bot-authored instance (`promptingcompany/sdk-typescript client.ts:375-380@37288de`): the credential is a client option and is sent as a header named by the cookie's name. Single source, so only that shape.
+- `ApiKeySetter`: **phase 3.** The only bannered copies are openai-node (`client.ts:250,265@cf810ed`, from human PR #1587, `51c8c022`) and anthropic-sdk-typescript (human `f09faaee`); both fail the line rule.
+- `missingCredentialOption`: **phase 3.** A refusal about stainlex config; no Stainless output to settle it.
+
+**2026-11-13 (M5c task 508, ON-5): `duplicateAuthHeader` is lifted under per-endpoint security.**
+- **Provenance check of the all-schemes default (controller ruling, task 490).** `git log -S` was **not run**. The pinned caches (`test/reference/.cache/<fixture>-source`) are hash-checked file trees with no `.git`, no clone of the four repositories exists on this machine, and the task may not read the network. Authorship of the `options.__security ?? { <every scheme> }` line is therefore unverified by git (UNCONFIRMED). The fallback is the banner plus the file evidence:
+  - each `src/client.ts` carries the Stainless banner on line 1;
+  - the same construct sits at Finch `client.ts:802@12469f5` (`{ bearerAuth: true, basicAuth: true }`), keycard `client.ts:765@85b7fd2` (`{ bearerAuth: true, oAuth2Auth: true }`), chunkify `client.ts:773@79c40f3` (`{ projectAccessTokenAuth: true, teamAccessTokenAuth: true }`) and grid `client.ts:957@417cbde` (`{ basicAuth: true, agentAuth: true, webhookSignatureAuth: true }`);
+  - each default lists every scheme in the order its `authHeaders` calls the helpers (Finch `:328-329`, keycard `:275-276`, chunkify `:305-306`, grid `:474-476`).
+  These are four independent vendors, so the admission rests on Appendix A's clause (a), identical across independent SDKs. The openai-node finding (`a2573817`, a human patch narrowing the default to `{ bearerAuth: true }`) is carried from task 490 and was not re-verified here. grid's other pin, `f876a478`, has no `__security` default.
+- **Heads.** Finch (`12469f5`), keycard (`85b7fd2`) and chunkify (`79c40f3`) are bannered heads of non-OpenAI vendors, as task 490 pinned them on 2026-11-10; they were not re-checked, because the task reads no network. The generator switch is per vendor, and none of these three files carries another generator's banner. grid is left out of this sentence: it has two pins, so `417cbde` is not established as its head.
+- **Behaviour.** With per-endpoint security on, schemes that write the same header are written. The writer already does what the four SDKs do, through `#selectHelpers` (protocol task 43):
+  - a method's `__security` picks the scheme it sends, and `security: []` writes `__security: {}`;
+  - a request without `__security`, such as `client.get`, sends every scheme's helper in declaration order through `buildHeaders`, so the later scheme's value replaces the earlier one on the shared header (`openai-node-7.0.0 src/internal/headers.ts:72-96`);
+  - an unset optional credential leaves the earlier value standing, because `buildHeaders` skips an `undefined` value (`headers.ts:59`).
+  So the change is the refusal alone (`SecuritySchemeShapeService`).
+- **Still refused (`duplicateAuthHeader`, owner F11 (phase 2)).**
+  - Per-endpoint security off: every credential is sent on every request (contract 4), so one would be lost.
+  - An alternative of a written method, or of a websocket handshake, that requires two schemes on one header together. No source writes this.
+  - Two API keys in one query parameter. No source, and `authQuery` would repeat an object key.
+- **Departures from the pinned shape, kept from protocol task 43.**
+  - `authHeaders(opts)` reads `__security` through `#selectHelpers`; the pinned SDKs take a `schemes` argument, `authHeaders(opts, schemes)`.
+  - An unset credential's helper returns `buildHeaders([{ Authorization: undefined }])`, not `undefined`. The merge result is the same.
+  - `validateHeaders` checks nothing.
+  Following the pinned signature would move every per-endpoint SDK's `client.ts` (the `auth` and `auth-oauth` conformance fixtures), so it was not done here. The runtime files are unchanged.
+- **Tests.** `authentication.acceptance.spec.ts`, describe block "two schemes on one header under per-endpoint security". It covers two bearer schemes, plus the Finch pair (bearer and basic) and the keycard pair (bearer and OAuth2 client credentials). The keycard pair builds and compiles, and a request without `__security` fetches one token and sends it as the later scheme. A method naming either scheme sends only that one. The conformance scenario is `client/f11-shared-header` on the new fixture `auth-shared-header`: the method sends `Bearer first`, and `client.get` sends `Bearer second`.
+
+Later dated notes: [Authentication dated notes](f11-authentication-notes.md).

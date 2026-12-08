@@ -1,0 +1,10 @@
+fixture: basic
+description: A python exception for sync, then one for every run variant, which holds for async.
+client: {}
+routes: []
+calls: [{ target: accounts.retrieve, mode: await }]
+expect: { requests: [], outcomes: [{ result: null }] }
+divergences: []
+targetExceptions:
+  - { target: python, kind: notApplicable, owner: F22, reason: no abort surface, runVariant: sync }
+  - { target: python, kind: notWritten, owner: F22, reason: refused shape }

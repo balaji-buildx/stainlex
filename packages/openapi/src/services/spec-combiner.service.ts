@@ -209,7 +209,7 @@ export class SpecCombinerService {
       if (!merged.has(key)) {
         merged.set(key, value);
         merge.keptSubtrees.push({ rootPointer: pointer, combinedPointer: pointer });
-      } else if (pathItemMethods.includes(key)) {
+      } else if (pathItemMethods.some((method) => method === key)) {
         this.reportDuplicate(merge, `${key} ${segments[1] ?? ''}`, pointer);
       } else if (!isDeepStrictEqual(merged.get(key), value)) {
         this.parts.specTopLevelMergeService.reportDifferingValue(

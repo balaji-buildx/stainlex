@@ -5,6 +5,7 @@ import {
   stainlessWorkspaceFileName,
   workspaceFileNames,
 } from '../constants/workspace-file-names.constant.js';
+import { ConfigDiscoveryStep } from '../enums/config-discovery-step.enum.js';
 import { ConfigFileNotFoundException } from '../exceptions/config-file-not-found.exception.js';
 import { SpecFileNotFoundException } from '../exceptions/spec-file-not-found.exception.js';
 import { TooManyWorkspaceSpecsException } from '../exceptions/too-many-workspace-specs.exception.js';
@@ -85,8 +86,11 @@ export class WorkspaceFileWriterService {
     const workspace: IWorkspace = {
       rootDirectory: toPosixPath(directory),
       workspaceFilePath: toPosixPath(workspaceFilePath),
+      projectName: null,
       specPaths: this.resolveSpecPaths(directory, request.specPaths),
       configPath: toPosixPath(this.resolveConfigPath(directory, request.configPath)),
+      // The file just written names the config, so this is the step a later discovery reports.
+      discoveryStep: ConfigDiscoveryStep.workspaceStainlessConfig,
       targetOutputPaths: request.targetOutputPaths.map((targetOutputPath) => ({
         target: targetOutputPath.target,
         outputPath: toPosixPath(resolve(directory, targetOutputPath.outputPath)),

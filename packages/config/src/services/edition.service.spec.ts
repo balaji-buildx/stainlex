@@ -17,6 +17,7 @@ import { ambiguousKeyPlacements } from '../constants/ambiguous-key-placements.co
 import {
   editionRegistry,
   editionSwitchDefinitions,
+  topLevelEditionScope,
 } from '../constants/edition-registry.constant.js';
 import { EditionSwitch } from '../enums/edition-switch.enum.js';
 import type { IResolvedEditions } from '../interfaces/i-resolved-editions.js';
@@ -337,6 +338,52 @@ describe('EditionService', () => {
     expect(diagnostics.map((diagnostic) => diagnostic.code)).toEqual(['Config/UnverifiedEdition']);
   });
 
+  describe('the Go editions (M5b task 444)', () => {
+    const goSwitchesOf = (
+      edition: string,
+      options?: IStainlessConfig['targets'],
+    ): EditionSwitch[] => {
+      const config: IStainlessConfig = {
+        organization,
+        targets: { go: { package_name: 'acme', edition, ...options?.go } },
+      };
+      const { editions } = resolveConfig(config);
+      return Object.values(EditionSwitch).filter((editionSwitch) =>
+        editionService.isSwitchOn(editionSwitch, editions, config, 'go'),
+      );
+    };
+
+    it.each(['go.2025-10-08', 'go.2026-2-3', 'go.2026-03-10'])(
+      '%s switches nothing on, so the two unverified editions behave as go.2025-10-08',
+      (edition) => {
+        expect(goSwitchesOf(edition)).toEqual([]);
+      },
+    );
+
+    it('go.2026-04-15 turns goNullableMapItems on by default, and nullable_map_items: false opts out', () => {
+      expect(goSwitchesOf('go.2026-04-15')).toEqual([EditionSwitch.goNullableMapItems]);
+      expect(
+        goSwitchesOf('go.2026-04-15', {
+          go: { package_name: 'acme', options: { nullable_map_items: false } },
+        }),
+      ).toEqual([]);
+    });
+
+    it('no Go edition row switches on anything but goNullableMapItems, so none sets a default timeout', () => {
+      const goRows = editionRegistry.filter(({ scope }) => scope === 'go');
+
+      expect(goRows.map(({ edition }) => edition)).toEqual([
+        'go.2025-10-08',
+        'go.2026-2-3',
+        'go.2026-03-10',
+        'go.2026-04-15',
+      ]);
+      expect(goRows.flatMap(({ switchesOn }) => switchesOn)).toEqual([
+        EditionSwitch.goNullableMapItems,
+      ]);
+    });
+  });
+
   it.each([
     'go.2025-10-08',
     'java.2025-10-08',
@@ -420,6 +467,7 @@ describe('EditionService.reportAmbiguousPlacements', () => {
             line: 2,
             keyPath: 'settings.prefer_title_over_refnames',
           }) as unknown,
+          surface: null,
         },
         target: null,
         fix: 'Move it to prefer_title_over_refnames.',
@@ -549,6 +597,7 @@ describe('EditionService.reportUnhonouredSwitches', () => {
         location: {
           spec: null,
           config: { file: configPath, line: 2, column: 1, keyPath: 'edition' },
+          surface: null,
         },
         target: null,
         fix: 'Review the generated diff before releasing, or set settings.normalizer: v1 to opt out.',
@@ -710,5 +759,12 @@ describe('EditionService.reportResolvedEditions', () => {
     editionService.reportResolvedEditions(editions, config, document.positions, collector);
 
     expect(collector.list()[0]?.message).toBe('Editions resolved: 2026-01-30 (no switches on).');
+  });
+
+  it('names the newest verified edition of a scope, skipping later unverified rows', () => {
+    expect(editionService.newestVerifiedEdition(topLevelEditionScope)).toBe('2026-05-06');
+    expect(editionService.newestVerifiedEdition('typescript')).toBe('typescript.2025-10-10');
+    expect(editionService.newestVerifiedEdition('go')).toBe('go.2025-10-08');
+    expect(editionService.newestVerifiedEdition('cobol')).toBeNull();
   });
 });

@@ -94,6 +94,7 @@ describe('ResourceMappingService', () => {
           column: 7,
           keyPath: 'resources.accounts.methods.nope',
         },
+        surface: null,
       },
       target: null,
       fix: null,

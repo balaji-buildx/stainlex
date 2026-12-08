@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { createConfigModule } from '@stainlex/config';
+import { scenariosDirectory } from '@stainlex/conformance';
 import { createDiagnosticsModule, FailOnThreshold } from '@stainlex/diagnostics';
 import { createOpenapiModule, NodeRemoteDocumentFetcher } from '@stainlex/openapi';
 import { SdkModelBuilderService } from '@stainlex/sdk-model';
@@ -72,6 +73,9 @@ describe('the reserved type names core passes to the SDK model', () => {
       allowRemoteRefs: false,
       failOn: FailOnThreshold.error,
       isTestStepSkipped: false,
+      isIntegrating: false,
+      isPushing: false,
+      isResuming: false,
     };
   }
 
@@ -125,7 +129,9 @@ describe('BuildSourceService reserved type names', () => {
       lastStage: BuildStage.buildSdkModel,
       pathScope: new WorkspaceRelativePathService().createStartScope(directory),
       inputPaths: [],
+      configPath: null,
       areInputPathsComplete: false,
+      loaded: null,
       model: null,
     };
     const sources = await buildSourceService.loadSources(
@@ -135,8 +141,6 @@ describe('BuildSourceService reserved type names', () => {
         specOverrides: [],
         isVerbose: false,
         allowRemoteRefs: false,
-        failOn: FailOnThreshold.error,
-        isTestStepSkipped: false,
       },
       run,
     );
@@ -159,5 +163,81 @@ describe('BuildSourceService reserved type names', () => {
     );
 
     expect(names).toEqual(['Array', 'dict']);
+  });
+});
+
+describe('the reserved type names a conformance run passes to the SDK model', () => {
+  const temporaryRoot = mkdtempSync(join(tmpdir(), 'stainlex-reserved-conformance-'));
+  const pythonFixture = fileURLToPath(
+    new URL('../../../../test/fixtures/target-python/client-core/', import.meta.url),
+  );
+  const seenNames: Array<readonly string[]> = [];
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    seenNames.length = 0;
+  });
+
+  afterAll(() => {
+    rmSync(temporaryRoot, { recursive: true, force: true });
+  });
+
+  /**
+   * Runs one conformance target over a fixture that enables TypeScript and Python, stopping at the
+   * SDK model, and returns the reserved names the model was built against.
+   */
+  async function loadConformanceNames(target: string): Promise<readonly string[]> {
+    const root = join(temporaryRoot, target);
+    const fixtureDirectory = join(root, 'fixtures', 'client-core-static');
+    cpSync(pythonFixture, fixtureDirectory, { recursive: true });
+    const configPath = join(fixtureDirectory, 'stainless.yml');
+    writeFileSync(
+      configPath,
+      readFileSync(configPath, 'utf8').replace(
+        'targets:\n',
+        'targets:\n  typescript: { package_name: acme }\n',
+      ),
+    );
+    cpSync(
+      join(scenariosDirectory, 'client', 'f10-acceptance-1-a.yml'),
+      join(root, 'scenarios', 'client', 'f10-acceptance-1-a.yml'),
+    );
+    vi.spyOn(SdkModelBuilderService.prototype, 'build').mockImplementation((source) => {
+      seenNames.push(source.reservedTypeNames);
+      throw sourceSeen;
+    });
+    const core = createStainlexCore({
+      clock: { now: () => new Date(0) },
+      random: { nextFloat: () => 0.5 },
+      conformanceDirectories: {
+        scenariosDirectory: join(root, 'scenarios'),
+        fixturesDirectory: join(root, 'fixtures'),
+        builtFixturesDirectory: join(root, '.fixtures'),
+      },
+    });
+    await expect(
+      core.runConformance({
+        target,
+        scenarioPatterns: null,
+        runtime: null,
+        isIsolated: false,
+        buildVariant: null,
+      }),
+    ).rejects.toBe(sourceSeen);
+    return seenNames[0] ?? [];
+  }
+
+  it('reserves only the TypeScript names in a TypeScript run, as build does', async () => {
+    expect(await loadConformanceNames('typescript')).toEqual([
+      'Array',
+      'Errors',
+      'JSONLDecoder',
+      'Record',
+      'Stream',
+    ]);
+  });
+
+  it('reserves only the Python names in a Python run', async () => {
+    expect(await loadConformanceNames('python')).toEqual(['False', 'None', 'True']);
   });
 });

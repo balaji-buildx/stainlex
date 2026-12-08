@@ -1,4 +1,4 @@
-fixture: client-core
+fixture: client-core-static
 description: 'F16 acceptance 2 (M2-Q15): a 404 with body {message: no such card} and x-request-id req_9 gives the message 404 no such card, status 404 and the request ID req_9.'
 client: { env: { ACME_API_KEY: k_env } }
 routes:
@@ -18,4 +18,34 @@ expect:
         status: 404
         requestID: req_9
         message: { equals: 404 no such card }
-divergences: []
+divergences:
+  - target: go
+    editions: [go.2025-10-08, go.2026-2-3, go.2026-03-10, go.2026-04-15]
+    # Go's status error is `<METHOD> "<url>": <status> <status text> <raw body>`, and H's Error type has no
+    # request ID (H internal/apierror/apierror.go:17-37@8dd4897). A adds a RequestID read from `request-id`
+    # (A internal/apierror/apierror.go:26, 39-41@80df704); whether that is A's customisation or a later
+    # vintage is UNCONFIRMED. v1 has H's format and no request ID (O internal/apierror/apierror.go:16-40@f279718).
+    expect:
+      requests: [{ method: GET, path: /cards/c1 }]
+      outcomes:
+        - error:
+            kind: status
+            status: 404
+            message:
+              {
+                equals: 'GET "https://production.conformance.invalid/cards/c1": 404 Not Found {"message":"no such card"}',
+              }
+  - target: python
+    editions: [python.2025-10-08, python.2025-11-20]
+    # Python's status message is `Error code: <status> - <body>`, the parsed body as Python prints it
+    # (O _base_client.py:413-422@b90fe1f, I and L the same, P _base_client.py:428-437). Python's status
+    # error has no request ID, as O, lithic, I, L and H (O _exceptions.py:1-108@b90fe1f); A reads
+    # `request-id` and P `x-request-id` (A _exceptions.py:66,73@40155da, P _exceptions.py:98,104@5e36cd3),
+    # so whether theirs is customer code is UNCONFIRMED (M7 parity round 3). The request ID is not compared.
+    expect:
+      requests: [{ method: GET, path: /cards/c1 }]
+      outcomes:
+        - error:
+            kind: status
+            status: 404
+            message: { equals: "Error code: 404 - {'message': 'no such card'}" }

@@ -1,0 +1,173 @@
+import { createArtefactsModule, ReadmeBlockUnitService } from '@stainlex/artefacts';
+import { typescriptTarget } from '@stainlex/config';
+import { createMockServerModule } from '@stainlex/mock-server';
+import {
+  GoRegistryPublisher,
+  NpmRegistryPublisher,
+  PypiRegistryPublisher,
+  ReleaseDoctorService,
+} from '@stainlex/release';
+import type { ModelNamingService } from '@stainlex/sdk-model';
+import { createGoModule, goTarget } from '@stainlex/target-go';
+import { createPythonModule, pythonTarget } from '@stainlex/target-python';
+import { createTypescriptModule } from '@stainlex/target-typescript';
+import {
+  type ITargetWriter,
+  type IWriterKitModule,
+  TargetReleaseState,
+} from '@stainlex/writer-kit';
+
+import { checkCommandTimeoutMs } from './constants/check-command-timeout.constant.js';
+import { resolveGoToolchain } from './constants/go-toolchain.constant.js';
+import { resolvePythonRuntimeLeg } from './constants/python-runtime-leg.constant.js';
+import type { ITargetBuildWiringInputs } from './interfaces/i-target-build-wiring-inputs.js';
+import type { ITargetBuildWiring } from './interfaces/i-target-build-wiring.js';
+import type { ITargetCheckWiring } from './interfaces/i-target-check-wiring.js';
+import type { ITargetModules } from './interfaces/i-target-modules.js';
+import type { ITargetRegistryPublisher } from './interfaces/i-target-registry-publisher.js';
+import { CheckCommandRunnerService } from './services/check-command-runner.service.js';
+import type { ChildProcessService } from './services/child-process.service.js';
+import { EnvService } from './services/env.service.js';
+import { ReadmeBlockCheckService } from './services/readme-block-check.service.js';
+import { TargetBuildService } from './services/target-build.service.js';
+import { TargetCheckService } from './services/target-check.service.js';
+import { TargetFindingMapperService } from './services/target-finding-mapper.service.js';
+import { ToolchainService } from './services/toolchain.service.js';
+
+/**
+ * Creates the target packages and lists what the core registers of them.
+ *
+ * @param modelNamingService - the one model naming service, which every target cases names with.
+ * @returns the writers, the shipped ones among them, and the conformance drivers, in registry order:
+ *   TypeScript, then the Python (M4 task 325, shipped by 520-P) and Go (M4 task 326, shipped by 520-G) writers.
+ *   The Python driver runs on the runtime leg `STAINLEX_PYTHON_VERSION` and `STAINLEX_PYDANTIC_MAJOR`
+ *   name (M5 task 426), 3.14 with Pydantic v2 when they are unset. The Go driver compiles on the
+ *   `GOTOOLCHAIN` stainlex inherits (M5 task 461), `local` when it is unset.
+ * @throws PythonRuntimeLegInvalidException when either variable holds a value the leg cannot take.
+ */
+export function createTargetModules(modelNamingService: ModelNamingService): ITargetModules {
+  const typescriptModule = createTypescriptModule(modelNamingService);
+  const pythonModule = createPythonModule(
+    modelNamingService,
+    resolvePythonRuntimeLeg(new EnvService().resolveProcessEnvironment()),
+  );
+  const goModule = createGoModule(
+    modelNamingService,
+    resolveGoToolchain(new EnvService().resolveProcessEnvironment()),
+  );
+  // Typed as the port, so the filter below stays a real check now that every registered writer is shipped.
+  const writers: ITargetWriter[] = [
+    typescriptModule.typeScriptWriter,
+    pythonModule.pythonWriter,
+    goModule.goWriter,
+  ];
+  return {
+    writers,
+    shippedWriters: writers.filter(
+      ({ releaseState }) => releaseState === TargetReleaseState.shipped,
+    ),
+    drivers: [
+      typescriptModule.typeScriptConformanceDriver,
+      pythonModule.pythonConformanceDriver,
+      goModule.goConformanceDriver,
+    ],
+  };
+}
+
+/**
+ * Wires the check runner and, over it, the target builds.
+ *
+ * @param writers - the registered writers, in registry order.
+ * @param writerKitModule - the output file writer.
+ * @param targetParts - the version and the spec pointer service.
+ * @param childProcessService - runs every check command, so `stop` can kill them.
+ * @returns the check runner, which the conformance run also uses, and the target build service.
+ *   The check runner and the mock server both search the `node_modules` directory
+ *   `STAINLEX_TOOLCHAIN_NODE_MODULES` names first (M6 task 596).
+ */
+export function createTargetBuildWiring(
+  writers: readonly ITargetWriter[],
+  writerKitModule: IWriterKitModule,
+  targetParts: ITargetBuildWiringInputs,
+  childProcessService: ChildProcessService,
+): ITargetBuildWiring {
+  const toolchainService = new ToolchainService(new EnvService());
+  const checkCommandRunnerService = new CheckCommandRunnerService(
+    writerKitModule.targetWriterRegistryService,
+    childProcessService,
+    toolchainService,
+    checkCommandTimeoutMs,
+  );
+  return {
+    checkCommandRunnerService,
+    targetBuildService: createTargetBuildService(writers, targetParts, writerKitModule, {
+      checkCommandRunnerService,
+      childProcessService,
+      resolveToolchainModulesDirectory: () => toolchainService.resolveModulesDirectory(),
+    }),
+  };
+}
+
+/**
+ * Wires the target builds: the writers, the artefacts, the output writer and the target checks.
+ *
+ * @param writers - the registered writers, in registry order. Each gets the artefacts built from
+ *   its own language profile, so each target gets exactly the artefacts its profile provides, in its
+ *   own language (ruling ON-25).
+ * @param targetParts - the version and the spec pointer service.
+ * @param writerKitModule - the output file writer.
+ * @param checkWiring - the check runner and the child-process service: every check command, the
+ *   README block check's compiler and the mock server run through the one child-process service,
+ *   so `stop` can kill them.
+ * @returns the target build service, each writer with the registry publishers of its target.
+ */
+function createTargetBuildService(
+  writers: readonly ITargetWriter[],
+  targetParts: ITargetBuildWiringInputs,
+  writerKitModule: IWriterKitModule,
+  checkWiring: ITargetCheckWiring,
+): TargetBuildService {
+  const { checkCommandRunnerService, childProcessService, resolveToolchainModulesDirectory } =
+    checkWiring;
+  const registryPublishers = createRegistryPublishers();
+  return new TargetBuildService({
+    generatorVersion: targetParts.generatorVersion,
+    targetFindingMapperService: new TargetFindingMapperService(targetParts.specPointerService),
+    releaseDoctorService: new ReleaseDoctorService(),
+    writerArtefacts: writers.map((writer) => ({
+      writer,
+      artefactsModule: createArtefactsModule(
+        writer.languageProfile,
+        targetParts.specPointerService,
+      ),
+      registryPublishers: registryPublishers
+        .filter(({ target }) => target === writer.target)
+        .map(({ registryPublisher }) => registryPublisher),
+    })),
+    outputFileWriterService: writerKitModule.outputFileWriterService,
+    targetCheckService: new TargetCheckService({
+      checkCommandRunnerService,
+      readmeBlockCheckService: new ReadmeBlockCheckService(
+        new ReadmeBlockUnitService(),
+        childProcessService,
+        checkCommandRunnerService,
+        checkCommandTimeoutMs,
+      ),
+      mockServer: createMockServerModule(childProcessService, resolveToolchainModulesDirectory)
+        .mockServer,
+    }),
+  });
+}
+
+/**
+ * Binds `IRegistryPublisher` (F39): each adapter, with the target whose output carries its files.
+ *
+ * @returns npm for TypeScript (M6 task 579) and PyPI for Python (580) and Go (581, tag-only: it writes no file).
+ */
+function createRegistryPublishers(): readonly ITargetRegistryPublisher[] {
+  return [
+    { target: typescriptTarget, registryPublisher: new NpmRegistryPublisher() },
+    { target: pythonTarget, registryPublisher: new PypiRegistryPublisher() },
+    { target: goTarget, registryPublisher: new GoRegistryPublisher() },
+  ];
+}

@@ -376,6 +376,10 @@ readme:
       raw_streaming_response:
         type: request
         endpoint: get /widgets/events
+        params:
+          id: w1
+        assign_to: events
+        response_property: id
   example_types:
     object:
       type: model

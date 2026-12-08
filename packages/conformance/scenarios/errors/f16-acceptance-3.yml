@@ -1,4 +1,4 @@
-fixture: client-core
+fixture: client-core-static
 description: 'F16 acceptance 3: a refused connection raises the connection error after 3 attempts on the client defaults, and a hung server with timeout 200 and max_retries 0 raises the timeout subclass.'
 client: { env: { ACME_API_KEY: k_env } }
 routes:

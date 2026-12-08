@@ -38,10 +38,44 @@
  * `deprecated` and `document` `Config/NotYetHonoured`. `event_name_separator` stays unhonoured: it
  * has no TypeScript meaning (MB-7).
  *
+ * `targets.python.package_name`, `targets.python.project_name` and
+ * `targets.python.options.python_version_range` are F22's (M4 task 325): the Python skeleton writes
+ * the import package, the distribution name (`package_name` when unset) and `requires-python`
+ * (`>= 3.9` when unset). The three `client_settings.python.default_http_limits` keys are F22's too
+ * (M5a task 411): the Python writer writes them into `_constants.py`'s `httpx.Limits`.
+ * `targets.python.options.use_uv` (the uv or Rye tooling and pyproject form), `settings.python.license_classifier`
+ * (the licence's classifier) and `targets.python.options.standardwebhooks_extra_name` (the Standard Webhooks
+ * extra, written with the webhooks resource) are F22's too (M5a task 430). Every other Python key still
+ * reports: `use_eager_iterables`, `websockets_extra_name` (WebSockets are refused) and
+ * the other per-language README overrides. `readme.example_requests.python.raw_streaming_response` is
+ * honoured: the Python README's streaming response example calls it, else the `raw_response` slot's
+ * call (`type`, `endpoint`, `params`, `assign_to` and `response_property`).
+ *
+ * `targets.go.package_name`, `targets.go.module_path`, `targets.go.options.go_module_path_override`
+ * and `targets.go.options.go_language_version` are F23's, written by the Go walking skeleton (M4
+ * task 326): the root package's name, the module path (`module_path`, else the override, else
+ * `github.com/<org>/<repo>` from `targets.go.production_repo`, M5b task 443; both set and different is
+ * `Go/ModulePathConflict`) and the `go` directive. `targets.go.options.enable_v2` is F23's too (M5b
+ * task 444): `true` selects the v2 surface and anything else v1 (`SurfaceSelectionService`).
+ * `targets.go.options.escape_html_in_json` is F23's (M5b task 457): the fallback JSON encoder's
+ * `SetEscapeHTML(<value>)` in `requestconfig.go`, `true` by default.
+ * `targets.go.options.client_name` is F23's too (M5b task 460): it names the client struct and its
+ * `New<Name>` constructor (`resolveGoClientName`). Every other `targets.go` key still reports:
+ * `code_style` (its meaning is UNCONFIRMED), `option_package_name`, `back_compat_options_field_name`,
+ * `nullable_map_items` (honoured by design §3.2, but nothing writes them yet and no pin shows their
+ * output: follow-up 460-K, re-owned to phase 3 on `f23-go-status.md`, 2026-12-06), and
+ * the four §3.2 options whose effect is not stated exactly: `union_property_getters` and
+ * `path_param_encoding` only off their documented default `true` (`documentedDefaultKeys`),
+ * `subtle_union_naming` and `remove_params_suffix` (no documented default) whenever set.
+ *
  * `targets.node` and `targets.node.package_name` are F21's (M2c task 103): the deprecated `node`
  * target is read as `typescript` (`Migration/DeprecatedTarget`), so its `package_name` names the
  * TypeScript package. Its other keys keep their owners' findings, judged as their `targets.typescript`
  * twins'; `targets.node.options.browser.state` joins with the browser guard (task 117).
+ *
+ * `targets.*.production_repo` and `targets.*.keep_files` are F37's (M6 task 557): `build --integrate`
+ * checks the output path is a clone of the production repository and commits onto `generated` with
+ * the kept paths carried forward. Plain `build` has nothing to keep and does not read them.
  *
  * `settings.license` (both forms, with `name`, `contents` and `extension`) and `settings.file_header`
  * are F34's (M2c task 130): the licence file and the comment at the top of every generated source file.
@@ -127,6 +161,11 @@
  * 103); the SDK model reads only `targets.typescript`. A browser header whose value is not a string
  * is `Config/NotYetHonoured`, as a default header's is.
  *
+ * `targets.typescript.options.enable_treeshaking` and its `targets.node` twin are F21's (M5c task 507):
+ * `true` writes the base resource classes, `src/tree-shakable.ts` and the doubled generated tests; unset or
+ * `false` writes what the target wrote before the option. The node key is read through its
+ * `targets.typescript` twin once the node target is renamed (task 103).
+ *
  * `query_settings.array_format` and `query_settings.nested_format` are F19's (M1b task 38; M2a
  * tasks 47 and 48, which supersede ruling R22): every value is honoured, carried in the SDK model's
  * `querySettings` and sent by the runtime's query encoder.
@@ -173,6 +212,35 @@
  * sets the option. Which options the test client sets beyond it (the credential options of one
  * satisfiable security alternative, `IClientModel.testCredentialOptionNames`) and the rule for
  * choosing that alternative are stainlex's own, UNCONFIRMED against Stainless (D38).
+ *
+ * `targets.typescript.publish.npm` with its `auth_method` and `release_environment` are F39's (M6
+ * task 579): the TypeScript output carries `.github/workflows/publish-npm.yml` and `bin/publish-npm`,
+ * the job runs in the named environment, and `access-token` (the default) raises
+ * `TypeScript/PublishingWithoutOIDC`. `targets.node.publish.npm` (boolean only) is read as its twin.
+ *
+ * `targets.python.publish.pypi` with its `auth_method` and `release_environment` are F39's (M6 task
+ * 580): the Python output carries `.github/workflows/publish-pypi.yml` and `bin/publish-pypi`, the
+ * job runs in the named environment, `api-token` (the default) raises `Python/PublishingWithoutOIDC`
+ * and `oidc` without uv raises `Publish/OidcRequiresUv`. `publish.pypi.package_name`, the deprecated
+ * `project_name`, is not read here and stays unhonoured.
+ *
+ * `codeflow.publish_packages` and `codeflow.release_environment` are F39's (M6 task 582):
+ * `publish_packages: false` publishes to no registry, so no publish workflow, script or release doctor
+ * is written; `release_environment` is the environment of a publish job whose registry names none.
+ * Their effect on any file is UNCONFIRMED against Stainless (release workflow observed, section 8).
+ *
+ * `codeflow.reviewers`, `targets.*.publish.release.prerelease` and `targets.*.publish.github.release_assets`
+ * with each entry's `name` and `path` are F38's and F39's (M6 tasks 575, 576 and 591): the action's
+ * `release` mode reads them for the target whose `production_repo` names the repository, requests the
+ * reviewers on the release pull request, marks the forge release a pre-release, and uploads each asset
+ * under its `name` (a bare path under its file name). Release mode is the only place they have meaning;
+ * `build` does not read them.
+ *
+ * `targets.*.publish.release.branch` is F38's (M6-H): `resolveReleaseBranch` takes it before
+ * `production_repo`'s `#branch` and `main`, and every reader of a release branch calls it:
+ * `build --integrate` (the integrated branch before a first release), the `diff --sdk-repo` baseline
+ * and the release mode (task 591, once it adopts the resolver). `preview` reads the key alone for its base, for
+ * `typescript`, `python` and `go`.
  */
 export const honouredKeys: readonly string[] = [
   'organization.name',
@@ -182,6 +250,10 @@ export const honouredKeys: readonly string[] = [
   'organization.security_policy_url',
   'organization.security_policy_terms',
   'codeflow.code_owners',
+  'codeflow.detect_breaking_changes',
+  'codeflow.publish_packages',
+  'codeflow.release_environment',
+  'codeflow.reviewers',
   'environments',
   'environments.*',
   'client_settings.opts.*.type',
@@ -377,16 +449,37 @@ export const honouredKeys: readonly string[] = [
   'readme.example_requests.file_uploads.params',
   'readme.example_requests.file_uploads.file_param',
   'readme.example_requests.file_uploads.file_path',
+  'readme.example_requests.python.raw_streaming_response.type',
+  'readme.example_requests.python.raw_streaming_response.endpoint',
+  'readme.example_requests.python.raw_streaming_response.params',
+  'readme.example_requests.python.raw_streaming_response.assign_to',
+  'readme.example_requests.python.raw_streaming_response.response_property',
   'targets.typescript.readme_title',
   'targets.typescript.screencast',
   'readme.include_stainless_attribution',
   'client_settings.default_client_example_name',
   'targets.typescript.package_name',
+  'targets.python.package_name',
+  'targets.python.project_name',
+  'targets.python.options.python_version_range',
+  'targets.python.options.use_uv',
+  'targets.python.options.standardwebhooks_extra_name',
+  'settings.python.license_classifier',
+  'client_settings.python.default_http_limits.max_connections',
+  'client_settings.python.default_http_limits.max_keepalive_connections',
+  'client_settings.python.default_http_limits.keepalive_expiry',
   'targets.node',
   'targets.node.package_name',
   'edition',
   'targets.*.edition',
   'targets.*.skip',
+  'targets.*.production_repo',
+  'targets.*.keep_files',
+  'targets.*.publish.release.branch',
+  'targets.*.publish.release.prerelease',
+  'targets.*.publish.github.release_assets',
+  'targets.*.publish.github.release_assets[].name',
+  'targets.*.publish.github.release_assets[].path',
   'settings.per_endpoint_security',
   'settings.normalizer',
   'prefer_title_over_refnames',
@@ -400,6 +493,22 @@ export const honouredKeys: readonly string[] = [
   'targets.typescript.options.node_migration.previous_version',
   'targets.typescript.options.node_migration.migrated_version',
   'targets.node.options.browser.state',
+  'targets.go.package_name',
+  'targets.go.module_path',
+  'targets.go.options.go_module_path_override',
+  'targets.go.options.go_language_version',
+  'targets.go.options.enable_v2',
+  'targets.go.options.escape_html_in_json',
+  'targets.go.options.client_name',
+  'targets.typescript.options.enable_treeshaking',
+  'targets.node.options.enable_treeshaking',
+  'targets.typescript.publish.npm',
+  'targets.typescript.publish.npm.auth_method',
+  'targets.typescript.publish.npm.release_environment',
+  'targets.node.publish.npm',
+  'targets.python.publish.pypi',
+  'targets.python.publish.pypi.auth_method',
+  'targets.python.publish.pypi.release_environment',
   'diagnostics',
   'diagnostics.ignored',
   'diagnostics.ignored.*',

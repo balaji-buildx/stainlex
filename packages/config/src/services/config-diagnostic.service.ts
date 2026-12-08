@@ -307,6 +307,13 @@ export class ConfigDiagnosticService {
     config: IConfigLocation | null,
     message: string,
   ): IDiagnostic {
-    return { code, severity, message, location: { spec: null, config }, target: null, fix: null };
+    return {
+      code,
+      severity,
+      message,
+      location: { spec: null, config, surface: null },
+      target: null,
+      fix: null,
+    };
   }
 }

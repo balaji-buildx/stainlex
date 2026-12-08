@@ -203,6 +203,11 @@ credentials redacted.
 - **Deviation.** Unlike the reference SDK, no `response parsed` line with the body is written. A body
   can carry a credential, such as an OAuth2 `access_token`. `APIResponseProps` still has
   `requestLogID`, `retryOfRequestLogID` and `startTime`.
+  *Superseded in part, 2026-12-05 (M7 task 636):* a `[<id>] response parsed` debug line is now written,
+  as the reference's is and as hypeman-ts `22f83f9d` `tests/index.test.ts` requires, but with only the
+  status and duration: still no body, and no URL. A bad log level is now warned about in the reference
+  wording, `<source> was set to "<value>", expected one of [...]`
+  ([observed, AN-M7 7](../03-stainless-reference/typescript-output-observed-2.md)).
 - **`client_settings.response_headers`** stays `Config/NotYetHonoured` (M2-Q42).
 - **Acceptance 4** is `f18-acceptance-4` on `basic`. `f18-log-query-api-key` (`auth`) and
   `f18-log-oauth-token-request` (`auth-oauth`) cover the query key and the token request. A basic pair
@@ -247,3 +252,5 @@ credentials redacted.
 - A space in a redacted name also matches `+` in message text, as the URL redaction already decodes it.
 
 **2026-11-10 (M3 task 240, D86): status `built`.** Acceptance 1 to 5 pass as the conformance scenarios `f18-acceptance-1` to `-5-b` (`escapeHatches` row); the deeper log redaction is task 236 (OM-3). `.asResponse()` and `_thenUnwrap` are phase 2 (OD-76) and do not hold the page.
+
+**Status note, 2026-11-12 (M5c task 496): `.asResponse()` and `_thenUnwrap` are built.** They are no longer phase 2. The TypeScript runtime's `APIPromise` (`runtime/src/core/api-promise.ts`) has had both since task 495 wrote the file fresh from the pinned evidence (`typescript-output-observed.md` row 7: `core/api-promise.ts:38-42` for `_thenUnwrap`, `:55-57` for `asResponse`, `:71-74` for `withResponse`). `asResponse()` resolves the request's own `Response` without reading its body, and settles to the request's failure without parsing. `_thenUnwrap(transform)` is a new `APIPromise` over the same response promise whose parse step maps the parsed body and attaches the request ID, so `asResponse()` stays unread and `withResponse()` gives the mapped body. Task 496 adds the runtime unit tests for these (same `Response` object, status and headers, no parse, failure passthrough, a throwing transform, one parse per unwrapped promise). The writer output is unchanged, so no parity row or determinism hash moves.

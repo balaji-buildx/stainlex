@@ -1,15 +1,15 @@
-import type { ReadmeExampleSlotName } from '@stainlex/config';
+import type { ReadmeExampleName } from '@stainlex/config';
 import type { ISdkModel } from '@stainlex/sdk-model';
-import type { TypeScriptNamingService } from '@stainlex/target-typescript';
+import type { ILanguageProfile, IRenderedArgument } from '@stainlex/writer-kit';
 
-import { closingFence, typeScriptFence } from '../constants/readme-fence.constant.js';
+import { closingFence, openingFence } from '../constants/readme-fence.constant.js';
 import type { IReadmeOptionExampleText } from '../interfaces/i-readme-option-example-text.js';
 import type { IReadmeExampleCall } from '../interfaces/i-readme-example-call.js';
 import type { IReadmeSectionContext } from '../interfaces/i-readme-section-context.js';
 import type { IReadmeSlotCall } from '../interfaces/i-readme-slot-call.js';
 
 /** The slot every other slot inherits from. */
-const defaultSlot: ReadmeExampleSlotName = 'default';
+const defaultSlot: ReadmeExampleName = 'default';
 
 /**
  * Builds the pieces every README section is made of: fenced code, the client's construction
@@ -17,17 +17,19 @@ const defaultSlot: ReadmeExampleSlotName = 'default';
  */
 export class ReadmeSnippetService {
   /**
-   * @param typeScriptNamingService - cases client option names the way the writer does.
+   * @param languageProfile - the target's profile, which cases client option names the way the
+   *   writer does.
    */
-  constructor(private readonly typeScriptNamingService: TypeScriptNamingService) {}
+  constructor(private readonly languageProfile: ILanguageProfile) {}
 
   /**
-   * Wraps lines in a TypeScript code fence.
+   * Wraps lines in a code fence in the target's language.
    *
    * @param lines - the code, without the fences.
    */
   fence(lines: readonly string[]): string {
-    return [typeScriptFence, ...lines, closingFence].join('\n');
+    const opening = `${openingFence}${this.languageProfile.codeFenceLanguage}`;
+    return [opening, ...lines, closingFence].join('\n');
   }
 
   /**
@@ -37,10 +39,7 @@ export class ReadmeSnippetService {
    * @param slot - the slot.
    * @returns the slot's call, or `null` when the config does not set the slot.
    */
-  findOwnSlotCall(
-    context: IReadmeSectionContext,
-    slot: ReadmeExampleSlotName,
-  ): IReadmeSlotCall | null {
+  findOwnSlotCall(context: IReadmeSectionContext, slot: ReadmeExampleName): IReadmeSlotCall | null {
     return context.slotCalls.find(({ example }) => example.name === slot) ?? null;
   }
 
@@ -51,37 +50,41 @@ export class ReadmeSnippetService {
    * @param slot - the slot the section reads.
    * @returns the slot's call, or `null` when neither it nor `default` has one.
    */
-  findSlotCall(
-    context: IReadmeSectionContext,
-    slot: ReadmeExampleSlotName,
-  ): IReadmeSlotCall | null {
+  findSlotCall(context: IReadmeSectionContext, slot: ReadmeExampleName): IReadmeSlotCall | null {
     return this.findOwnSlotCall(context, slot) ?? this.findOwnSlotCall(context, defaultSlot);
   }
 
   /**
-   * Writes `const client = new Acme({ ... })` with the required options and any extra lines.
+   * Writes the statement that constructs the client, with its required options and any extra ones.
    *
    * @param model - the SDK model, for the client class, its options and the variable's name.
-   * @param extraLines - further option lines, each already ending in a comma or comment.
-   * @returns the statement, as lines joined by newlines.
+   * @param extraOptions - further options, in the order they follow the required ones.
+   * @returns the statement, as the target's profile writes it.
    */
-  buildClientConstruction(model: ISdkModel, extraLines: readonly string[]): string {
-    const optionLines = model.client.options
+  buildClientConstruction(model: ISdkModel, extraOptions: readonly IRenderedArgument[]): string {
+    const requiredOptions = model.client.options
       .filter((option) => option.isRequired)
-      .map((option) => {
-        const name = this.typeScriptNamingService.toCamelCase(option.name, model.casing);
+      .map((option): IRenderedArgument => {
+        const name = this.languageProfile.toClientOptionName(option.name, model.casing);
         return option.environmentVariable === null
-          ? `${name}: 'My ${model.client.className} ${this.typeScriptNamingService.toTitleWords(option.name, model.casing)}',`
-          : `${name}: process.env['${option.environmentVariable}'], // This is the default and can be omitted`;
+          ? {
+              name,
+              valueSource: this.languageProfile.toScalarLiteral(
+                `My ${model.client.className} ${this.languageProfile.toTitleWords(option.name, model.casing)}`,
+              ),
+              comment: null,
+            }
+          : {
+              name,
+              valueSource: this.languageProfile.renderEnvironmentRead(option.environmentVariable),
+              comment: 'This is the default and can be omitted',
+            };
       });
-    const lines = [...optionLines, ...extraLines];
-    const { className } = model.client;
-    const variable = model.readme.clientVariableName;
-    return lines.length === 0
-      ? `const ${variable} = new ${className}();`
-      : [`const ${variable} = new ${className}({`, ...lines.map((line) => `  ${line}`), '});'].join(
-          '\n',
-        );
+    return this.languageProfile.renderClientConstruction(
+      model.readme.clientVariableName,
+      model.client.className,
+      [...requiredOptions, ...extraOptions],
+    );
   }
 
   /**
@@ -106,7 +109,7 @@ export class ReadmeSnippetService {
    */
   buildOptionExample(
     context: IReadmeSectionContext,
-    slot: ReadmeExampleSlotName,
+    slot: ReadmeExampleName,
     text: IReadmeOptionExampleText,
   ): string {
     const slotCall = this.findSlotCall(context, slot);
@@ -120,7 +123,7 @@ export class ReadmeSnippetService {
           ];
     return this.fence([
       '// Configure the default for all requests:',
-      this.buildClientConstruction(context.model, text.clientLines),
+      this.buildClientConstruction(context.model, text.clientOptions),
       ...perRequest,
     ]);
   }

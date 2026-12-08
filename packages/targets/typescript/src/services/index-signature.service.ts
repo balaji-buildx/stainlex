@@ -1,9 +1,12 @@
 import type { TypeReference } from '@stainlex/sdk-model';
-import { type IUnwritableShape, UnwritableShapeKind } from '@stainlex/writer-kit';
+import {
+  type IComposedTypeSource,
+  type IUnwritableShape,
+  UnwritableShapeKind,
+} from '@stainlex/writer-kit';
 
 import { toUnwritableShape } from '../constants/unwritable-shape-owners.constant.js';
 import type { IComposedPart } from '../interfaces/i-composed-part.js';
-import type { IComposedTypeSource } from '../interfaces/i-composed-type-source.js';
 import type { IIndexConflictScope } from '../interfaces/i-index-conflict-scope.js';
 import type { IIndexMemberSource } from '../interfaces/i-index-member-source.js';
 import type { ITypeRenderer } from '../interfaces/i-type-renderer.js';

@@ -1,5 +1,7 @@
+import type { TestValueDeriverService, TestValueFindingService } from '@stainlex/writer-kit';
+
+import type { ComposedTypeService } from '../services/composed-type.service.js';
 import type { EndpointTestSkipService } from '../services/endpoint-test-skip.service.js';
-import type { TestValueFindingService } from '../services/test-value-finding.service.js';
 import type { TestValueService } from '../services/test-value.service.js';
 import type { TypePositionService } from '../services/type-position.service.js';
 import type { TypeScriptNamingService } from '../services/typescript-naming.service.js';
@@ -13,12 +15,19 @@ import type { TypeScriptNamingService } from '../services/typescript-naming.serv
 export interface IEndpointTestFileParts {
   /** Cases the method, option and argument names. */
   typeScriptNamingService: TypeScriptNamingService;
-  /** Finds why no test of an operation can pass against a mock. */
+  /**
+   * Finds why no test of an operation can pass against a mock, and describes a value with no valid
+   * derivation as a `Test/ValueOmitted` warning.
+   */
   testValueFindingService: TestValueFindingService;
-  /** Derives the value each parameter and client option is given. */
+  /** Writes the value each parameter and client option is given. */
   testValueService: TestValueService;
+  /** Selects the body fields a params object fills. */
+  testValueDeriverService: TestValueDeriverService;
   /** Builds the request scope the values are derived in. */
   typePositionService: TypePositionService;
+  /** Decides what a composition of scalars is, for the request types' reader. */
+  composedTypeService: ComposedTypeService;
   /** Writes a test that is generated as skipped, whatever skips it. */
   endpointTestSkipService: EndpointTestSkipService;
 }

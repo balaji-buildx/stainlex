@@ -1,6 +1,8 @@
 import * as Errors from './core/error';
 import { APIPromise } from './core/api-promise';
-import { PagePromise, type AbstractPage, type PageConstructor } from './core/pagination';
+// @stainlex-slot paginationImport
+import { PagePromise, type AbstractPage } from './core/pagination';
+// @stainlex-slot-end
 import type { Fetch, RequestInfo } from './internal/builtin-types';
 import { castToError, isAbortError } from './internal/errors';
 import { buildHeaders, type HeadersLike, type NullableHeaders } from './internal/headers';
@@ -13,6 +15,7 @@ import type {
   MergedRequestInit,
   PromiseOrValue,
 } from './internal/types';
+import { ReadableStreamFrom } from './internal/shims';
 import { toFile } from './internal/to-file';
 import { isAsyncIterable, isBlobShaped, isResponseShaped } from './internal/uploads';
 import { readEnv } from './internal/utils/env';
@@ -33,6 +36,7 @@ import { uuid4 } from './internal/utils/uuid';
 import { isAbsoluteURL, isEmptyObj, safeJSON } from './internal/utils/values';
 import { VERSION } from './version';
 // @stainlex-slot clientImports
+import type * as Pagination from './core/pagination';
 import { getPlatformHeaders, isRunningInBrowser } from './internal/detect-platform';
 import { ClientCredentialsTokenManager } from './internal/oauth';
 // @stainlex-slot-end
@@ -163,6 +167,16 @@ const isRawBody = (body: unknown): body is NonNullable<RequestInit['body']> =>
   body instanceof ReadableStream;
 
 /**
+ * Whether a request body is streamed from its items: an async iterable, or an iterator (an iterable
+ * with its own `next`, such as a generator). An array is iterable too, but is sent as JSON.
+ */
+const isIteratedBody = (body: unknown): body is Iterable<Uint8Array> | AsyncIterable<Uint8Array> =>
+  typeof body === 'object' &&
+  body !== null &&
+  (Symbol.asyncIterator in body ||
+    (Symbol.iterator in body && 'next' in body && typeof body.next === 'function'));
+
+/**
  * Reads a binary body that `fetch` cannot send as it is, or can send only once, into a `File` with
  * `toFile`, so every attempt sends the same bytes (MB-3): a response-shaped body, a blob-shaped body
  * that is not a real `Blob` (one from node-fetch or another realm), or an async iterable such as a
@@ -206,10 +220,12 @@ const readServerDelayMs = (responseHeaders: Headers | undefined): number | undef
   return Number.isNaN(retryAt) ? undefined : retryAt - Date.now();
 };
 
+// @stainlex-slot clientClassDoc
 /**
  * The base class of the StainlexClient API client: its options, its credentials and the request loop.
  * The client class extends it with the API's resources.
  */
+// @stainlex-slot-end
 export class BaseStainlexClient {
   // @stainlex-slot statics
   static StainlexClient = this;
@@ -377,7 +393,7 @@ export class BaseStainlexClient {
   /**
    * Checks the merged headers of a request before it is sent. No credential is required yet.
    */
-  protected validateHeaders(_headers: NullableHeaders): void {
+  protected validateHeaders({ values, nulls }: NullableHeaders): void {
     // Every credential is optional at send time until authentication is checked here (F11).
   }
 
@@ -511,10 +527,20 @@ export class BaseStainlexClient {
   // @stainlex-slot-end
 
   /**
+   * Whether the base URL is not the selected environment's, in which case a call's `defaultBaseURL`
+   * does not replace it.
+   */
+  #baseURLOverridden(): boolean {
+    // @stainlex-slot baseUrlOverridden
+    return this.baseURL !== environments[this._options.environment ?? 'production'];
+    // @stainlex-slot-end
+  }
+
+  /**
    * The query parameters sent with every request: the options the client sends as query parameters,
    * then the `defaultQuery` option.
    */
-  protected defaultQuery(): Record<string, unknown> | undefined {
+  protected defaultQuery(): Record<string, string | undefined> | undefined {
     // @stainlex-slot defaultQuery
     return this._options.defaultQuery;
     // @stainlex-slot-end
@@ -548,7 +574,7 @@ export class BaseStainlexClient {
    */
   protected makeStatusError(
     status: number,
-    error: object | undefined,
+    error: Object,
     message: string | undefined,
     headers: Headers,
   ): Errors.APIError {
@@ -559,12 +585,18 @@ export class BaseStainlexClient {
    * The URL a request is sent to: the path on the base URL, unless it is absolute, with its query
    * built from the query the path already carries, then `defaultQuery()`, then the call's own, later
    * winning. A call's `undefined` removes a parameter.
+   *
+   * A call's `defaultBaseURL`, the server of its own endpoint, replaces the client's base URL unless that
+   * is not its environment's (LI `a443d3c3` `client.ts:607-609`).
    */
-  buildURL(path: string, query: Record<string, unknown> | null | undefined): string {
+  buildURL(path: string, query: Record<string, unknown> | null | undefined, defaultBaseURL?: string): string {
+    const useDefaultBaseURL =
+      !this.#baseURLOverridden() && defaultBaseURL !== undefined && defaultBaseURL !== '';
+    const baseURL = useDefaultBaseURL ? defaultBaseURL : this.baseURL;
     const url =
       isAbsoluteURL(path) ?
         new URL(path)
-      : new URL(this.baseURL + (this.baseURL.endsWith('/') && path.startsWith('/') ? path.slice(1) : path));
+      : new URL(baseURL + (baseURL.endsWith('/') && path.startsWith('/') ? path.slice(1) : path));
     const defaultQuery = this.defaultQuery();
     if (!isEmptyObj(defaultQuery) || !isEmptyObj(query)) {
       const pathQuery = Object.fromEntries(url.searchParams);
@@ -576,7 +608,7 @@ export class BaseStainlexClient {
   /**
    * Runs before each attempt is built, and may change its options. It does nothing unless overridden.
    */
-  protected prepareOptions(_options: FinalRequestOptions): Promise<void> {
+  protected prepareOptions(options: FinalRequestOptions): Promise<void> {
     return Promise.resolve();
   }
 
@@ -585,8 +617,8 @@ export class BaseStainlexClient {
    * depends on the method or URL. It does nothing unless overridden.
    */
   protected prepareRequest(
-    _request: RequestInit,
-    _target: { url: string; options: FinalRequestOptions },
+    request: RequestInit,
+    { url, options }: { url: string; options: FinalRequestOptions },
   ): Promise<void> {
     return Promise.resolve();
   }
@@ -728,12 +760,14 @@ export class BaseStainlexClient {
     const errorObject = typeof parsedBody === 'object' && parsedBody !== null ? parsedBody : undefined;
     const message = errorObject === undefined && failedBodyText !== '' ? failedBodyText : undefined;
     logFailedResponse(attemptLog, response, isRetryable, message);
-    throw this.makeStatusError(response.status, errorObject, message, response.headers);
+    // A body that is not JSON gives `undefined`, which the reference's `Object` parameter does not say.
+    throw this.makeStatusError(response.status, errorObject as Object, message, response.headers);
   }
 
+  // @stainlex-slot listMethods
   getAPIList<Item, PageClass extends AbstractPage<Item> = AbstractPage<Item>>(
     path: string,
-    Page: PageConstructor<PageClass>,
+    Page: new (...args: any[]) => PageClass,
     opts?: PromiseOrValue<RequestOptions>,
   ): PagePromise<PageClass, Item> {
     const toListOptions = (callOptions: RequestOptions | undefined): FinalRequestOptions => ({
@@ -745,11 +779,12 @@ export class BaseStainlexClient {
   }
 
   requestAPIList<Item = unknown, PageClass extends AbstractPage<Item> = AbstractPage<Item>>(
-    Page: PageConstructor<PageClass>,
+    Page: new (...args: ConstructorParameters<typeof Pagination.AbstractPage>) => PageClass,
     options: PromiseOrValue<FinalRequestOptions>,
   ): PagePromise<PageClass, Item> {
     return new PagePromise<PageClass, Item>(this, this.makeRequest(options, null), Page);
   }
+  // @stainlex-slot-end
 
   /**
    * Sends one attempt with `fetch`, bounded by a timer of `ms` milliseconds and by the caller's
@@ -844,9 +879,10 @@ export class BaseStainlexClient {
    * They are merged here, not in `fetchWithTimeout`, so `prepareRequest` sees them.
    */
   async buildRequest(
-    options: FinalRequestOptions,
+    inputOptions: FinalRequestOptions,
     { retryCount = 0 }: { retryCount?: number } = {},
   ): Promise<{ req: FinalizedRequestInit; url: string; timeout: number }> {
+    const options = { ...inputOptions };
     const url = this.buildURL(
       options.path,
       // @stainlex-slot authQuery
@@ -858,11 +894,14 @@ export class BaseStainlexClient {
         // @stainlex-slot-end
         // As the reference SDK does: a call's query is an object of named values.
         (options.query as Record<string, unknown> | null | undefined),
+      options.defaultBaseURL,
     );
     const { bodyHeaders, body } = this.buildBody(options);
     const req: FinalizedRequestInit = {
       method: options.method,
-      headers: await this.buildHeaders(options, bodyHeaders, retryCount),
+      // The caller's own options, as the reference SDK passes them, so the idempotency key written
+      // back on the first attempt is the one every retry sends.
+      headers: await this.buildHeaders(inputOptions, bodyHeaders, retryCount),
       ...(options.signal ? { signal: options.signal } : {}),
       ...(body === undefined ? {} : { body }),
       // A stream body is sent while the response may already be arriving, which fetch must be told.
@@ -933,7 +972,8 @@ export class BaseStainlexClient {
   /**
    * Encodes a request's body. A form, a `Blob`, raw bytes or a stream is sent as it is, and `fetch`
    * sets its `Content-Type` unless the call does; so is a string when the call sets a `Content-Type`.
-   * Anything else is sent as JSON.
+   * An iterator or async iterable is streamed with `ReadableStreamFrom`, with no `Content-Type` of its
+   * own. Anything else is sent as JSON.
    */
   private buildBody(options: FinalRequestOptions): EncodedBody {
     const { body } = options;
@@ -945,6 +985,11 @@ export class BaseStainlexClient {
     if (isRawBody(body) || isTypedText) {
       return { bodyHeaders: undefined, body };
     }
+    if (isIteratedBody(body)) {
+      return { bodyHeaders: undefined, body: ReadableStreamFrom(body) };
+    }
     return { bodyHeaders: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) };
   }
+  // @stainlex-slot clientMembers
+  // @stainlex-slot-end
 }

@@ -1,0 +1,580 @@
+{
+  "specUrl": "https://raw.githubusercontent.com/plastic-labs/honcho-stainless-config/d0fe5dada0aca83c7b541f3e14566ddbdb7a6c99/openapi.json",
+  "specSha256": "ad9d5c0355565dfd29d4138eb83b93060bb5badbddf96791de83d590e5625f07",
+  "specCacheFile": "honcho-d0fe5dad-openapi.json",
+  "config": {
+    "url": "https://raw.githubusercontent.com/plastic-labs/honcho-stainless-config/d0fe5dada0aca83c7b541f3e14566ddbdb7a6c99/openapi.stainless.yml",
+    "commit": "d0fe5dada0aca83c7b541f3e14566ddbdb7a6c99",
+    "sha256": "35f34c65f367f473c411be9701d26724c249bb64463fda6fb2e574b061333de5",
+    "md5": "33cde6f36d5448f056a89939de44a3bd",
+    "cacheFile": "honcho-d0fe5dad-openapi.stainless.yml"
+  },
+  "tests": {
+    "repository": "plastic-labs/honcho-python-core",
+    "commit": "9be4f056dd866fde6102220904de433b65211370",
+    "cacheDirectory": "honcho-python-core-9be4f056-source",
+    "include": [
+      "^src/",
+      "^tests/",
+      "^scripts/",
+      "^pyproject[.]toml$",
+      "^[.]stats[.]yml$",
+      "^README[.]md$",
+      "^api[.]md$"
+    ],
+    "files": [
+      {
+        "path": ".stats.yml",
+        "sha256": "d40bd9c94a79fc671b48886b6289ca8169549de5643db0c731fbbe78a60ae662"
+      },
+      {
+        "path": "README.md",
+        "sha256": "3195ddb2075ff6191e3c85c0985095e249b80913535055bc1f3fb6619d7d5c0b"
+      },
+      {
+        "path": "api.md",
+        "sha256": "6040b372c18785d0f49480810e60613c362c9643b7cc29437a47f6e3b749c7f3"
+      },
+      {
+        "path": "pyproject.toml",
+        "sha256": "f648da4929fd6e60c6425d766306641661f2e9993be33509893c83aa078d0fc3"
+      },
+      {
+        "path": "scripts/bootstrap",
+        "sha256": "1534b7b2a20b847c48bf087df053bc9c51c1b7416650a03889273e173bca42be"
+      },
+      {
+        "path": "scripts/format",
+        "sha256": "c25cecdb749aa337fc412cd654762c04cd016c7653a621274b9380911f466043"
+      },
+      {
+        "path": "scripts/lint",
+        "sha256": "193558c24793544459d7f30a1dca9daedf848742bf94f2b6d9a5b5343480dbc3"
+      },
+      {
+        "path": "scripts/mock",
+        "sha256": "fe3b9c5554fedd0292de5da4cd97f4177fba19d8de7d8f530fc21a825479189b"
+      },
+      {
+        "path": "scripts/test",
+        "sha256": "e1c21cd6d5738c3b89de711f31830d0ccc94cbfc30ab3017de79c56aba7ddfb1"
+      },
+      {
+        "path": "scripts/utils/ruffen-docs.py",
+        "sha256": "da4c57fe200f40d65dc9cefdfb1fa65245c407daa595b6522f43c44f14b271af"
+      },
+      {
+        "path": "scripts/utils/upload-artifact.sh",
+        "sha256": "13869772c47cba36ec5c1caf12d24990d95f4f01cadfa635b7e55fafae9599f6"
+      },
+      {
+        "path": "src/honcho/lib/.keep",
+        "sha256": "c2e36bcfee525e8de325a24e260cf8bc51cce35607fe0db4179711428d2f2deb"
+      },
+      {
+        "path": "src/honcho_core/__init__.py",
+        "sha256": "6e8a14d076e2e8adc38483d9c2109d5e24d5ab9f7a564c83d14d2040ba9950bf"
+      },
+      {
+        "path": "src/honcho_core/_base_client.py",
+        "sha256": "981680d20ab32fa1a5c49edf8a1beaeb153fe467590ac2d5d605856d87865400"
+      },
+      {
+        "path": "src/honcho_core/_client.py",
+        "sha256": "d78ed72ee3a6f888873caa0fa1bd8c570f1ed977557fe11f9272d7d04396ba53"
+      },
+      {
+        "path": "src/honcho_core/_compat.py",
+        "sha256": "0d00553918c56f7df3721db88f3921335e26b2f9f363b9a64a68032da54550cf"
+      },
+      {
+        "path": "src/honcho_core/_constants.py",
+        "sha256": "4b5e0f173c8df7e237d70895ed298894be466b430b1f176f7a022719d5c7eed3"
+      },
+      {
+        "path": "src/honcho_core/_exceptions.py",
+        "sha256": "f584a323bf257c40e5e91b67f32f9c1040f3b46c7a3a85c53e48497be20ba72b"
+      },
+      {
+        "path": "src/honcho_core/_files.py",
+        "sha256": "f93c006aeca47fcfa9e4b8f0516bd6dfc34c5e7fc796381594d1b33d375dd3ae"
+      },
+      {
+        "path": "src/honcho_core/_models.py",
+        "sha256": "94a9ec9183ce340583bd6a3cb666db564ec7986ed43ac23436f7b4bd23269117"
+      },
+      {
+        "path": "src/honcho_core/_qs.py",
+        "sha256": "72b6882b2bcf92d27de1cbdff739fc8fc7a41bd756273856bf4a1bdf89483afe"
+      },
+      {
+        "path": "src/honcho_core/_resource.py",
+        "sha256": "ef40941b86244941d7fb476ab2dc6a88b813679690e34b271e21016a6f2b76e4"
+      },
+      {
+        "path": "src/honcho_core/_response.py",
+        "sha256": "e06223fdc7c4be134e25da489d6b1d5d0b86dc4340ad0433a5d38e2712bbe06a"
+      },
+      {
+        "path": "src/honcho_core/_streaming.py",
+        "sha256": "9af975d24f652bfa73a95e3dbf0013ba9e61306f09af12458b56b5ec34189526"
+      },
+      {
+        "path": "src/honcho_core/_types.py",
+        "sha256": "04e133d3a84905545af1bcdcd7d8e42fb95182fb1d9a864f20d7346bc4014cd8"
+      },
+      {
+        "path": "src/honcho_core/_utils/__init__.py",
+        "sha256": "edf721d064fdce936712b6dc892a5435af928d3c718d8ea4c47c4a30e338006b"
+      },
+      {
+        "path": "src/honcho_core/_utils/_compat.py",
+        "sha256": "0fc82d02f8c942b0d6b7dba94b45da1bd46be65d50862031fc8ff5bad4ffb6dd"
+      },
+      {
+        "path": "src/honcho_core/_utils/_datetime_parse.py",
+        "sha256": "6c0053b3405ceab69b745be72305e312158bd794dc460599ffa5c64ea37cc549"
+      },
+      {
+        "path": "src/honcho_core/_utils/_logs.py",
+        "sha256": "f96a808b0916b84c7eb20d16f2231240f5ed249f227849dcfa3fe9176339b4e3"
+      },
+      {
+        "path": "src/honcho_core/_utils/_proxy.py",
+        "sha256": "6a09678f6c814c3c865fd02493672b647ae5d74a2a46671e532d99a74d3c5c4b"
+      },
+      {
+        "path": "src/honcho_core/_utils/_reflection.py",
+        "sha256": "6661a42204ff3eec1e772341aeb2866f1a16b64a72b49354d6e5384079e610c5"
+      },
+      {
+        "path": "src/honcho_core/_utils/_resources_proxy.py",
+        "sha256": "b29369fac98111be8e19ffbbb03f4385fd736a0739e8543b2a14adefe45151e9"
+      },
+      {
+        "path": "src/honcho_core/_utils/_streams.py",
+        "sha256": "48c0bdd1d88515e729120ff38034556dd4778521088155628f8b5a0fe9e830b3"
+      },
+      {
+        "path": "src/honcho_core/_utils/_sync.py",
+        "sha256": "4e918baeb8513564c9b4e0cd13a16ea77fe4ef3ad69b58f64658abcc1c2b7bed"
+      },
+      {
+        "path": "src/honcho_core/_utils/_transform.py",
+        "sha256": "3630b39a77ea62bb008a450742283a37d41fb9355b2a2a6e3f7babf6670d17e1"
+      },
+      {
+        "path": "src/honcho_core/_utils/_typing.py",
+        "sha256": "37fe4f3ee14db1aca06ed03f9e965df7c4953752d042f15328be9b9163c16465"
+      },
+      {
+        "path": "src/honcho_core/_utils/_utils.py",
+        "sha256": "d1d0ea6ae51b55911757435597b070bbdd385b0a397b214266941386114d8720"
+      },
+      {
+        "path": "src/honcho_core/_version.py",
+        "sha256": "b2497e1a16a58c56d51e5e050d10931614c1471dea67a2e757a704c591304734"
+      },
+      {
+        "path": "src/honcho_core/lib/.keep",
+        "sha256": "c2e36bcfee525e8de325a24e260cf8bc51cce35607fe0db4179711428d2f2deb"
+      },
+      {
+        "path": "src/honcho_core/pagination.py",
+        "sha256": "883cf5e18d21ecd9dc3ec4ae860f39616b50013d4dc6ed4b27a6933e81d3c2ac"
+      },
+      {
+        "path": "src/honcho_core/py.typed",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "path": "src/honcho_core/resources/__init__.py",
+        "sha256": "b31c835a28b479239b7f6775bea5cc6d35f2fdf62d682653ce56138445a4964a"
+      },
+      {
+        "path": "src/honcho_core/resources/keys.py",
+        "sha256": "ae17a20fa4aef7f5fb167067dd871580161ee56a503b4107adc6e50730230335"
+      },
+      {
+        "path": "src/honcho_core/resources/workspaces/__init__.py",
+        "sha256": "8e7556f29f5d1e4edc8cd81f498f0f06c78a11e284872b720d51eacbcd65ed83"
+      },
+      {
+        "path": "src/honcho_core/resources/workspaces/peers/__init__.py",
+        "sha256": "2091f5b6025523295559f779f075593e607822876ab7f2cbb85ceb0fb369c93a"
+      },
+      {
+        "path": "src/honcho_core/resources/workspaces/peers/peers.py",
+        "sha256": "00a3878e2cbf9669d16aa13df68dfdb3d384b5d01992b5e5582fcbed53a14794"
+      },
+      {
+        "path": "src/honcho_core/resources/workspaces/peers/sessions.py",
+        "sha256": "1df9bab1238dfdb1a32a61a02ad8451c8a22e758bb5d84d709d1a50ff39afd65"
+      },
+      {
+        "path": "src/honcho_core/resources/workspaces/sessions/__init__.py",
+        "sha256": "f54cc24c751a93c974d76e5b393fa0fafe04ee0228846278ffed6d761b08f649"
+      },
+      {
+        "path": "src/honcho_core/resources/workspaces/sessions/messages.py",
+        "sha256": "e56506e1673e2ac321f0cb1b9abb64e002770fe5594de603f6ae8e18b2938a3a"
+      },
+      {
+        "path": "src/honcho_core/resources/workspaces/sessions/peers.py",
+        "sha256": "eeb49b66d007597daa7f9ea581411dd5d09322fd631e4871c75e718c2d2c3fc2"
+      },
+      {
+        "path": "src/honcho_core/resources/workspaces/sessions/sessions.py",
+        "sha256": "b7bcc6312cf3d8c62736feb5538635413c3c25bd39e41eba0b017509188bc547"
+      },
+      {
+        "path": "src/honcho_core/resources/workspaces/webhooks.py",
+        "sha256": "3bbe768e1f5ee029551dffb7c10abb3193dd3f788a6a27ad6dff86a43325f06e"
+      },
+      {
+        "path": "src/honcho_core/resources/workspaces/workspaces.py",
+        "sha256": "7bfe4851432dfa0b789f9fb301c323240f3bc216173d38265d8ca83467b1e036"
+      },
+      {
+        "path": "src/honcho_core/types/__init__.py",
+        "sha256": "f8263702574e76d7d432245ac0a9ea1c538697ac75a130f833f8b78ad35197b1"
+      },
+      {
+        "path": "src/honcho_core/types/deriver_status.py",
+        "sha256": "564ec48f50bbc04af4be125ba8db4f5cd280e0a9bd32d4b164b2c9af488353f1"
+      },
+      {
+        "path": "src/honcho_core/types/key_create_params.py",
+        "sha256": "e944098f05a415c786754619890ac016495996248637b36d9f49b405b75778aa"
+      },
+      {
+        "path": "src/honcho_core/types/workspace.py",
+        "sha256": "2555d829491a04b6346f8823cb9246ebe0f0fce9805bf1261b7858ed1b90ac0d"
+      },
+      {
+        "path": "src/honcho_core/types/workspace_deriver_status_params.py",
+        "sha256": "b986b9e0efb46d03431f4ba7baa22f432ac436c989b4e13455963dd2ba7a738a"
+      },
+      {
+        "path": "src/honcho_core/types/workspace_get_or_create_params.py",
+        "sha256": "f74b2c7d86bb0b2be0bf23b56678139bb2040ccc53325c421be775faa072f2a3"
+      },
+      {
+        "path": "src/honcho_core/types/workspace_list_params.py",
+        "sha256": "2fe38a251ecf38c3cb26f5931b4b21a0c6b165297ff2523db7f31ee22b382ce5"
+      },
+      {
+        "path": "src/honcho_core/types/workspace_search_params.py",
+        "sha256": "49538785407263b2ddb4c22a795cdd29dc486f96fad8503c7ce4d0776b6c116e"
+      },
+      {
+        "path": "src/honcho_core/types/workspace_search_response.py",
+        "sha256": "58d5049f42bd1800864cc2f8302a8f7ec6bc953efc0c2f16579a302500f8bdb7"
+      },
+      {
+        "path": "src/honcho_core/types/workspace_update_params.py",
+        "sha256": "3c38a2fd6be658d3709e3d91f69460944d711e80fb6149f522787f0ca5176eaf"
+      },
+      {
+        "path": "src/honcho_core/types/workspaces/__init__.py",
+        "sha256": "377dafda335f7c25a77115abe9b76c05f7487106fef76b0fd8c87f51e3878d99"
+      },
+      {
+        "path": "src/honcho_core/types/workspaces/page_peer.py",
+        "sha256": "72bd330b4aee2234945b6d874de947648e889a30f36e5dd0f285ae7b5deb227c"
+      },
+      {
+        "path": "src/honcho_core/types/workspaces/page_session.py",
+        "sha256": "a35ac3bb11724eecad1391e7df1534054e01bb18662ddf7648bcfe132fdbaa7d"
+      },
+      {
+        "path": "src/honcho_core/types/workspaces/peer.py",
+        "sha256": "e3be51bfd1eea3a8505d010c693b579cb8c6fd735bc12fd34dc43ec16f489935"
+      },
+      {
+        "path": "src/honcho_core/types/workspaces/peer_card_params.py",
+        "sha256": "fae86816dc1bafe1517412731281306e60a2d1e7e4273a7fb2875670425bdfb0"
+      },
+      {
+        "path": "src/honcho_core/types/workspaces/peer_card_response.py",
+        "sha256": "3de4deeff74b97897b6c6926914b5b12602586c6ec27f9f01f270b590b644fd6"
+      },
+      {
+        "path": "src/honcho_core/types/workspaces/peer_chat_params.py",
+        "sha256": "84ac23f5822a6c5876a319be4bf7ad2e98d103e5d7888625a4a3147aca59d90d"
+      },
+      {
+        "path": "src/honcho_core/types/workspaces/peer_chat_response.py",
+        "sha256": "a6f2c7637480064b16f8337e31755b261e239bf6cf3a00d0d754535e2c445c3c"
+      },
+      {
+        "path": "src/honcho_core/types/workspaces/peer_get_or_create_params.py",
+        "sha256": "df52a4718a726b9ed60778ccb608d6fddf05cf30a7dff1dd39c1312c45ebef6f"
+      },
+      {
+        "path": "src/honcho_core/types/workspaces/peer_list_params.py",
+        "sha256": "d86fe0b15c98af13d19656a230a1b9194759861f8d18ac21d9217370fa84883b"
+      },
+      {
+        "path": "src/honcho_core/types/workspaces/peer_search_params.py",
+        "sha256": "7691efbfd7d38a00caa2bf274e2e4e03d0ca4985ad233b72266cb5ff2efe340d"
+      },
+      {
+        "path": "src/honcho_core/types/workspaces/peer_search_response.py",
+        "sha256": "2373cb5db16b3bdba1cb2715b2b2bae81f578c04987e6e93e939c619b9b0389c"
+      },
+      {
+        "path": "src/honcho_core/types/workspaces/peer_update_params.py",
+        "sha256": "4c71582de09f2926ce73e3725cc432884cd73f8adc3123af5f62e21e72ac535f"
+      },
+      {
+        "path": "src/honcho_core/types/workspaces/peer_working_representation_params.py",
+        "sha256": "29f03cb1be4fdaa8e2b31a9adb7bdf4e16396515abc4631c793ab93230021994"
+      },
+      {
+        "path": "src/honcho_core/types/workspaces/peer_working_representation_response.py",
+        "sha256": "12ad08e4637e22c3303f7f4bdbd88054614ddd083e9394dec38c4294292ab410"
+      },
+      {
+        "path": "src/honcho_core/types/workspaces/peers/__init__.py",
+        "sha256": "5b06d674225974ac9559f1d94828d7c5ac4d069469844354e266e0ba895e88d5"
+      },
+      {
+        "path": "src/honcho_core/types/workspaces/peers/session_list_params.py",
+        "sha256": "bb725fb6913bac96251931d14eab0bb4d2bd4ec3bfb8e5c654877ff686480202"
+      },
+      {
+        "path": "src/honcho_core/types/workspaces/session.py",
+        "sha256": "2f8d7ac1138925e32ee9005ae517b4e3d5f90d6544294f34cc5ee653f2409f5b"
+      },
+      {
+        "path": "src/honcho_core/types/workspaces/session_clone_params.py",
+        "sha256": "f423b6b8fcb30dc34d0da7486c4846aaefa266470feeffa0103106870cfb3d3d"
+      },
+      {
+        "path": "src/honcho_core/types/workspaces/session_get_context_params.py",
+        "sha256": "0fd585d1f99e5f8c4a0532a122c9cb7d8921cb1cade29785615e5d197db05381"
+      },
+      {
+        "path": "src/honcho_core/types/workspaces/session_get_context_response.py",
+        "sha256": "7ff528d08cefd3c6819d57ff064ae967f2b881be0e94a7883ac5bf2e4dd2e552"
+      },
+      {
+        "path": "src/honcho_core/types/workspaces/session_get_or_create_params.py",
+        "sha256": "47221de3e8fda2fbb6a6417bd1e75649dd5d06d6502dc0027cab4b0d120a8917"
+      },
+      {
+        "path": "src/honcho_core/types/workspaces/session_list_params.py",
+        "sha256": "acf7e118330bbb83b18afd2e0d696582b67acaa4a1b986e093e7b9cb80872f33"
+      },
+      {
+        "path": "src/honcho_core/types/workspaces/session_search_params.py",
+        "sha256": "38ebdcdebe2d110bfa7e955334f471ffedef437aa85265ff9480028ae5b53b86"
+      },
+      {
+        "path": "src/honcho_core/types/workspaces/session_search_response.py",
+        "sha256": "6c7009ae8f64390d8f144c217a70979752876173156aa5b2dd505c9f823896e6"
+      },
+      {
+        "path": "src/honcho_core/types/workspaces/session_summaries_response.py",
+        "sha256": "e1d9cb956f81843937fcfdbd73d80406d4fab6281ba8425e755f80e228e421b6"
+      },
+      {
+        "path": "src/honcho_core/types/workspaces/session_update_params.py",
+        "sha256": "10ff232fdb7f5252516bc7c823b0bf9e985ee030dbc2afad67be5cdfd5cfd29e"
+      },
+      {
+        "path": "src/honcho_core/types/workspaces/sessions/__init__.py",
+        "sha256": "5bf0ebfa692bc308d6bb147712f34c67cbe112f52b151647a5a3886fbfaad040"
+      },
+      {
+        "path": "src/honcho_core/types/workspaces/sessions/message.py",
+        "sha256": "1bb74721ca33db5b3d837312fceef8c08ed4f964bc43615c297587a34100aa71"
+      },
+      {
+        "path": "src/honcho_core/types/workspaces/sessions/message_create_param.py",
+        "sha256": "10cafa54586edd1e40d5382b3b0ae255f6f2d66e300d97cf510078b05f262010"
+      },
+      {
+        "path": "src/honcho_core/types/workspaces/sessions/message_create_params.py",
+        "sha256": "9eb20ef47796c5e5d5e10fdb94b02ac89c7ce8caaf03a303a0c8928d537bfe2c"
+      },
+      {
+        "path": "src/honcho_core/types/workspaces/sessions/message_create_response.py",
+        "sha256": "032a79d411d9212ad64cc5fa24426deb57112748e03e56f33a609ec024b74715"
+      },
+      {
+        "path": "src/honcho_core/types/workspaces/sessions/message_list_params.py",
+        "sha256": "765e3a1eaddc6bd3dced052f028b79a3c1fad088b911170b7aca4b9dd3386123"
+      },
+      {
+        "path": "src/honcho_core/types/workspaces/sessions/message_update_params.py",
+        "sha256": "2107c7aaba523a275a0efa0d5b407d0ed8b8811448e358a7fd60827d3336a697"
+      },
+      {
+        "path": "src/honcho_core/types/workspaces/sessions/message_upload_params.py",
+        "sha256": "fc1e7fe44ceca48423d50ed764eba158f89340f03eb1d0edfa518ec907a93970"
+      },
+      {
+        "path": "src/honcho_core/types/workspaces/sessions/message_upload_response.py",
+        "sha256": "f3a2fa58c23dcb18029d1698066dc759196968dc275dbcd29b55ed3d186a9f03"
+      },
+      {
+        "path": "src/honcho_core/types/workspaces/sessions/peer_add_params.py",
+        "sha256": "6a117d6adcfd7aa888cd20817b0e14b7f9104f2e58abf0e5c00953ec36d5802c"
+      },
+      {
+        "path": "src/honcho_core/types/workspaces/sessions/peer_list_params.py",
+        "sha256": "5a0f5142ce74e406077aba1ddb57a15287cd6fec1f453ef26a57a1d58636475b"
+      },
+      {
+        "path": "src/honcho_core/types/workspaces/sessions/peer_remove_params.py",
+        "sha256": "87d9183248e8eff6f5d7988603b487c20c81419a9e53caea92dae5d9d904bb05"
+      },
+      {
+        "path": "src/honcho_core/types/workspaces/sessions/peer_set_config_params.py",
+        "sha256": "3c414b97d554e2321d3719fecdefdc455067fe9aaf1813f29c913cb614a72627"
+      },
+      {
+        "path": "src/honcho_core/types/workspaces/sessions/peer_set_params.py",
+        "sha256": "790e9c763f6fbf1e938d9c1baa05897450fb6ac954410f4f676389781956cbae"
+      },
+      {
+        "path": "src/honcho_core/types/workspaces/sessions/session_peer_config.py",
+        "sha256": "0d550997ac759c9c6d2c2d0b4945d2a98e56380e1aa539141692b4c7e732faf1"
+      },
+      {
+        "path": "src/honcho_core/types/workspaces/sessions/session_peer_config_param.py",
+        "sha256": "41f8d3a866a2d3507d30bcd83cb14df511df8fc9d0d9957710ebf779b069ca0b"
+      },
+      {
+        "path": "src/honcho_core/types/workspaces/webhook_endpoint.py",
+        "sha256": "5b5f0ebf874c8ed1e3e7fa235e92819656d09469cb089c9ae38c4fc308c9ec73"
+      },
+      {
+        "path": "src/honcho_core/types/workspaces/webhook_get_or_create_params.py",
+        "sha256": "480b624746af85e7c5f6ed23517567194d6ca70fc9a66dd087bf5a6df8f4ed5f"
+      },
+      {
+        "path": "src/honcho_core/types/workspaces/webhook_list_params.py",
+        "sha256": "ed90ab07d117e861e16ae099fc1a21f16f11493d15503bad99484498553ab22f"
+      },
+      {
+        "path": "tests/__init__.py",
+        "sha256": "8a42a1e6e726f6a148f99e369ce2b184184423e60769ac6fb1275d3bf371d3e6"
+      },
+      {
+        "path": "tests/api_resources/__init__.py",
+        "sha256": "8a42a1e6e726f6a148f99e369ce2b184184423e60769ac6fb1275d3bf371d3e6"
+      },
+      {
+        "path": "tests/api_resources/test_keys.py",
+        "sha256": "f0f9fa51d1f96bb0104f3208c4e438b76a97a147c875d29f9b499d2555788920"
+      },
+      {
+        "path": "tests/api_resources/test_workspaces.py",
+        "sha256": "558074b9ef060423145670801286e61261741020e2b8039601f01f541304dee6"
+      },
+      {
+        "path": "tests/api_resources/workspaces/__init__.py",
+        "sha256": "8a42a1e6e726f6a148f99e369ce2b184184423e60769ac6fb1275d3bf371d3e6"
+      },
+      {
+        "path": "tests/api_resources/workspaces/peers/__init__.py",
+        "sha256": "8a42a1e6e726f6a148f99e369ce2b184184423e60769ac6fb1275d3bf371d3e6"
+      },
+      {
+        "path": "tests/api_resources/workspaces/peers/test_sessions.py",
+        "sha256": "fc243120a46a101ba3aacc2f8a5476300ffbf84ac3b526c57f380d01f6674250"
+      },
+      {
+        "path": "tests/api_resources/workspaces/sessions/__init__.py",
+        "sha256": "8a42a1e6e726f6a148f99e369ce2b184184423e60769ac6fb1275d3bf371d3e6"
+      },
+      {
+        "path": "tests/api_resources/workspaces/sessions/test_messages.py",
+        "sha256": "e4cd75dbbab7bc0b6f82d1b01e1206c4b9c1da51f450ca4f90e89622e1327558"
+      },
+      {
+        "path": "tests/api_resources/workspaces/sessions/test_peers.py",
+        "sha256": "b5f2b7d757111b12ac4454cd8e895453d6cc9e2c1d65976d4c016adb68b75804"
+      },
+      {
+        "path": "tests/api_resources/workspaces/test_peers.py",
+        "sha256": "c019135b0deb466e4de25aed0aac343edabef004a7d414e92206ef48253b35ba"
+      },
+      {
+        "path": "tests/api_resources/workspaces/test_sessions.py",
+        "sha256": "c2a49b125c50c3be2234bdea155a8411cd9b608a43c1aa43db97a56574d60324"
+      },
+      {
+        "path": "tests/api_resources/workspaces/test_webhooks.py",
+        "sha256": "df8de04e4c20d00570ac6df6bc17716c5d5c0f0316d65c2dddd2d34cfa220d68"
+      },
+      {
+        "path": "tests/conftest.py",
+        "sha256": "34336f665edd87e93f696269bd4ee6432b2a71ea4b879e914b935e8c00cb1538"
+      },
+      {
+        "path": "tests/sample_file.txt",
+        "sha256": "d9014c4624844aa5bac314773d6b689ad467fa4e1d1a50a1b8a99d5a95f72ff5"
+      },
+      {
+        "path": "tests/test_client.py",
+        "sha256": "7558e430621229f736dbbdaefdf4fcaa25c5278be424c6ec2159b2547f7894f6"
+      },
+      {
+        "path": "tests/test_deepcopy.py",
+        "sha256": "05a3551914482412a88398bc4553063c1fb2ce8ed15efd422d7d7974825213ea"
+      },
+      {
+        "path": "tests/test_extract_files.py",
+        "sha256": "7766be09ebc403c167285fe4eb27fe5629fde2d892de34c171e2d44bac17fc55"
+      },
+      {
+        "path": "tests/test_files.py",
+        "sha256": "220c557428000abe7bdbc7026835b2b6650bf3e0d47c1f25434f19781b61b630"
+      },
+      {
+        "path": "tests/test_models.py",
+        "sha256": "06ff322f7f6b86cebc41f42eb5fde6a70a6e328670965504f1cca5e168b270d1"
+      },
+      {
+        "path": "tests/test_qs.py",
+        "sha256": "cf0af882bf763148af3968aad3253fbf766a9c787cb6cbe8a1dfe53001d57fdc"
+      },
+      {
+        "path": "tests/test_required_args.py",
+        "sha256": "d46926f7bef9124cdabdbba0ccc50c1e903c074868f77eef7c8edc5f140dbdee"
+      },
+      {
+        "path": "tests/test_response.py",
+        "sha256": "12275108a7bd5b8e865e99389d675fe9ccfc0ea786a3d73a04c934ffab53cda1"
+      },
+      {
+        "path": "tests/test_streaming.py",
+        "sha256": "3087f20f02697ecd18c0a700c1f43e3f8233983a598f61295bbd98f8ab69c1c6"
+      },
+      {
+        "path": "tests/test_transform.py",
+        "sha256": "10cb0c21e83ac95d8d2efe7292422b5ba72ab63027eae41e6691742adf7b58f9"
+      },
+      {
+        "path": "tests/test_utils/test_datetime_parse.py",
+        "sha256": "0b81ac330da22411704744115a0dac1b507070ca81e2ad480efcff124189332f"
+      },
+      {
+        "path": "tests/test_utils/test_proxy.py",
+        "sha256": "3324f3e002189ee60c6e8acae9d8c06d1e75d73b908cfc91730b059061d2e249"
+      },
+      {
+        "path": "tests/test_utils/test_typing.py",
+        "sha256": "cb1b7935b9118feed9d2d5fce00e3f8800e38d4ab1bc0aa42aa55eb649aec745"
+      },
+      {
+        "path": "tests/utils.py",
+        "sha256": "2549a96c5fc740cb4d7e39e57cb2799e3eb5554e64380eac456efb8e55037890"
+      }
+    ]
+  }
+}

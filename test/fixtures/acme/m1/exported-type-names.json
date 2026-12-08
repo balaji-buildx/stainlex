@@ -1,10 +1,9 @@
 [
   {"file": "src/resources/accounts/accounts.ts", "name": "Account", "rule": "declared model: resources.accounts.models.account"},
-  {"file": "src/resources/accounts/accounts.ts", "name": "AccountListResponse", "rule": "inferred: <Resource><Method>Response for the inline array accounts.list returns"},
   {"file": "src/resources/accounts/accounts.ts", "name": "AccountCreateParams", "rule": "inferred: <Resource><Method>Params for accounts.create"},
   {"file": "src/resources/accounts/accounts.ts", "name": "AccountCreateParams.Address", "rule": "nested: <Parent><Property> for the inline object accounts.create's address holds"},
   {"file": "src/resources/accounts/accounts.ts", "name": "AccountCreateParams.Address.Geo", "rule": "nested: <Parent><Property> one level deeper, for the inline object address.geo holds"},
-  {"file": "src/resources/accounts/accounts.ts", "name": "AccountsPage", "rule": "page alias: the plural of the item model Account, then Page, for accounts.list (F13)"},
+  {"file": "src/resources/accounts/accounts.ts", "name": "AccountsSinglePage", "rule": "page alias: the plural of the item model Account, then the single_page page class, for accounts.list (F13)"},
   {"file": "src/resources/accounts/cards.ts", "name": "CardRetrieveParams", "rule": "inferred: <Resource><Method>Params for accounts.cards.retrieve, whose account_id path parameter is a field of the params object"},
   {"file": "src/resources/cards.ts", "name": "Card", "rule": "declared model: resources.cards.models.card"},
   {"file": "src/resources/cards.ts", "name": "CardStatus", "rule": "declared model: resources.cards.models.card_status, an enum written as a type alias of its literals"},

@@ -1,4 +1,4 @@
-fixture: client-core
+fixture: client-core-static
 description: 'F16 acceptance 1: with max_retries 0, each of 400, 401, 403, 404, 409, 422, 429, 500, 503 and 418 raises the class its status maps to, and 418 the base status error.'
 client: { options: { max_retries: 0 }, env: { ACME_API_KEY: k_env } }
 routes:
@@ -49,4 +49,31 @@ expect:
     - { error: { kind: status, status: 500, errorClass: internal_server } }
     - { error: { kind: status, status: 503, errorClass: internal_server } }
     - { error: { kind: status, status: 418, errorClass: api } }
-divergences: []
+divergences:
+  - target: go
+    editions: [go.2025-10-08, go.2026-2-3, go.2026-03-10, go.2026-04-15]
+    # Go has one exported error type, apierror.Error, for every status: no class per status
+    # (H internal/apierror/apierror.go:17-37@8dd4897; v1 the same, O internal/apierror/apierror.go:16-40@f279718).
+    expect:
+      requests:
+        - { method: GET, path: /cards/c1 }
+        - { method: GET, path: /cards/c1 }
+        - { method: GET, path: /cards/c1 }
+        - { method: GET, path: /cards/c1 }
+        - { method: GET, path: /cards/c1 }
+        - { method: GET, path: /cards/c1 }
+        - { method: GET, path: /cards/c1 }
+        - { method: GET, path: /cards/c1 }
+        - { method: GET, path: /cards/c1 }
+        - { method: GET, path: /cards/c1 }
+      outcomes:
+        - { error: { kind: status, status: 400, errorClass: api } }
+        - { error: { kind: status, status: 401, errorClass: api } }
+        - { error: { kind: status, status: 403, errorClass: api } }
+        - { error: { kind: status, status: 404, errorClass: api } }
+        - { error: { kind: status, status: 409, errorClass: api } }
+        - { error: { kind: status, status: 422, errorClass: api } }
+        - { error: { kind: status, status: 429, errorClass: api } }
+        - { error: { kind: status, status: 500, errorClass: api } }
+        - { error: { kind: status, status: 503, errorClass: api } }
+        - { error: { kind: status, status: 418, errorClass: api } }

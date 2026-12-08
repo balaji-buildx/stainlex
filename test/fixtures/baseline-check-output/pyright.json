@@ -1,0 +1,48 @@
+{
+  "version": "1.1.390",
+  "time": "1731300000000",
+  "generalDiagnostics": [
+    {
+      "file": "/scratch/sdk/tests/api_resources/test_messages.py",
+      "severity": "error",
+      "message": "Cannot access attribute \"create\" for class \"Messages\"\n  Attribute \"create\" is unknown",
+      "range": { "start": { "line": 11, "character": 31 }, "end": { "line": 11, "character": 37 } },
+      "rule": "reportAttributeAccessIssue"
+    },
+    {
+      "file": "/scratch/sdk/tests/api_resources/test_messages.py",
+      "severity": "error",
+      "message": "No parameter named \"max_tokens\"",
+      "range": { "start": { "line": 14, "character": 12 }, "end": { "line": 14, "character": 22 } },
+      "rule": "reportCallIssue"
+    },
+    {
+      "file": "/scratch/sdk/tests/api_resources/test_messages.py",
+      "severity": "error",
+      "message": "Argument of type \"str\" cannot be assigned to parameter \"limit\" of type \"int\" in function \"make\"\n  \"str\" is not assignable to \"int\"",
+      "range": { "start": { "line": 20, "character": 9 }, "end": { "line": 20, "character": 14 } },
+      "rule": "reportArgumentType"
+    },
+    {
+      "file": "/scratch/sdk/tests/test_client.py",
+      "severity": "error",
+      "message": "\"Missing\" is not defined",
+      "range": { "start": { "line": 3, "character": 4 }, "end": { "line": 3, "character": 11 } },
+      "rule": "reportUndefinedVariable"
+    },
+    {
+      "file": "/scratch/sdk/src/sdk/_client.py",
+      "severity": "warning",
+      "message": "Import \"httpx\" could not be resolved from source",
+      "range": { "start": { "line": 0, "character": 7 }, "end": { "line": 0, "character": 12 } },
+      "rule": "reportMissingModuleSource"
+    }
+  ],
+  "summary": {
+    "filesAnalyzed": 4,
+    "errorCount": 4,
+    "warningCount": 1,
+    "informationCount": 0,
+    "timeInSec": 0.4
+  }
+}

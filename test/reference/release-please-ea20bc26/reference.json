@@ -1,0 +1,109 @@
+{
+  "tests": {
+    "repository": "googleapis/release-please",
+    "commit": "ea20bc261acd75149f0be90890bb9c90e681eea7",
+    "cacheDirectory": "release-please-ea20bc26-source",
+    "include": [
+      "^src/versioning-strategies/(default|prerelease)[.]ts$",
+      "^src/versioning-strategy[.]ts$",
+      "^src/version[.]ts$",
+      "^src/strategies/(base|node|python)[.]ts$",
+      "^src/changelog-notes/default[.]ts$",
+      "^src/factories/versioning-strategy-factory[.]ts$",
+      "^src/updaters/(composite|default|generic|generic-json|generic-yaml)[.]ts$",
+      "^src/updaters/node/(package-json|package-lock-json|samples-package-json)[.]ts$",
+      "^src/updaters/python/(pyproject-toml|python-file-with-version|setup-cfg|setup-py)[.]ts$",
+      "^src/util/json-stringify[.]ts$"
+    ],
+    "files": [
+      {
+        "path": "src/changelog-notes/default.ts",
+        "sha256": "ae60acb110db7dffb17e136183be18df00e3dc7eadc03a8d7c66b0aca691bf5c"
+      },
+      {
+        "path": "src/factories/versioning-strategy-factory.ts",
+        "sha256": "357bf6371984d9ae47768bffdad9a6c66d8040cf5927a25ed7393f2c5f6b31e2"
+      },
+      {
+        "path": "src/strategies/base.ts",
+        "sha256": "95b977f65b5f56b7567cbc9f81a714dce46266020f8245d563cc3c06b2f344a9"
+      },
+      {
+        "path": "src/strategies/node.ts",
+        "sha256": "7ac5aec3ab098e19542bb54e87c0b510a6d5901b95b25dfa2e04f7b9f2fe5e8e"
+      },
+      {
+        "path": "src/strategies/python.ts",
+        "sha256": "f58eadf43dac3d0c55718c50d1b414efe36f94460d16f5c27d5c11741e486551"
+      },
+      {
+        "path": "src/updaters/composite.ts",
+        "sha256": "f9eac7bd9070067d316b572bf13f4cce489a41699f3e2162d6859b033865cc01"
+      },
+      {
+        "path": "src/updaters/default.ts",
+        "sha256": "507eb38194608711c16074f1849f11d9333c969447d63e76866c06344505970c"
+      },
+      {
+        "path": "src/updaters/generic-json.ts",
+        "sha256": "c9c7e339d2cd6ea4ba9d494bd6a89b2ca9f60664937a3c1c9d1e5b952f25dc2b"
+      },
+      {
+        "path": "src/updaters/generic-yaml.ts",
+        "sha256": "892fd7f5ef1c33219b89cf6d647ef0e2a59861903bd0866dc87f226973ca521f"
+      },
+      {
+        "path": "src/updaters/generic.ts",
+        "sha256": "e3a4da5811f972223f6fc862cfbc1cc707d8feb8f5065bccf6f7399f9c30f647"
+      },
+      {
+        "path": "src/updaters/node/package-json.ts",
+        "sha256": "039afa9851e0d6981f12e50d1c83709dd60b983f403b89f44b462c483779efe3"
+      },
+      {
+        "path": "src/updaters/node/package-lock-json.ts",
+        "sha256": "ed4401a62427d86605da89182d68c5301bfef179875ea8970e460c9175fce794"
+      },
+      {
+        "path": "src/updaters/node/samples-package-json.ts",
+        "sha256": "1e9a319a026a92f5adabe647a4946a9138291ff260fa54d0a4aaab4ff4443c02"
+      },
+      {
+        "path": "src/updaters/python/pyproject-toml.ts",
+        "sha256": "5a15562f7145d0ec84d31a4b3851bab48b196dadd017d5c77b8b2ae5f615f796"
+      },
+      {
+        "path": "src/updaters/python/python-file-with-version.ts",
+        "sha256": "b92abed808622a8d8a71dee3099c2de7325aaa86d39db807296cbf2acdd5aba4"
+      },
+      {
+        "path": "src/updaters/python/setup-cfg.ts",
+        "sha256": "53a32a1f9dc62704f5f4c9f1b3bf7f6a22a1b5c1cafd0fa71548a66e9d8fcb68"
+      },
+      {
+        "path": "src/updaters/python/setup-py.ts",
+        "sha256": "8ccf19c3e3cae6d74722e47f6e6ac3d263ae4283c409df7f80cce638abccba6f"
+      },
+      {
+        "path": "src/util/json-stringify.ts",
+        "sha256": "4a083df3b24a619290b802efd608dfa9b4526f5a8939e06b1c7a58d36020316f"
+      },
+      {
+        "path": "src/version.ts",
+        "sha256": "c4281232699de410548feb61897fde7d7a96f6157b02a79d28d1315f399c729c"
+      },
+      {
+        "path": "src/versioning-strategies/default.ts",
+        "sha256": "e3ea00427b23a377e241c68304eec0c542ce1e9be6f8b86a32d9f00a795f89c3"
+      },
+      {
+        "path": "src/versioning-strategies/prerelease.ts",
+        "sha256": "507c104eba8694c43b9bf8c9f88207bb6122b3dcec6ddaf059166f061fe86670"
+      },
+      {
+        "path": "src/versioning-strategy.ts",
+        "sha256": "073eef1f0a41a4350309d74e2346ceffa1bd6d6f2bc3d496f5d5541a6abed8e0"
+      }
+    ]
+  }
+}

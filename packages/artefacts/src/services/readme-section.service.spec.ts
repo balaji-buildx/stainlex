@@ -8,17 +8,17 @@ import {
   type ISdkModel,
   ModelNamingService,
 } from '@stainlex/sdk-model';
-import { createTypescriptModule } from '@stainlex/target-typescript';
 import { describe, expect, it } from 'vitest';
 
+import { createTypeScriptWriter } from '../../../targets/typescript/src/test-support/sdk-pipeline.spec-support.js';
 import { createArtefactsModule } from '../artefacts.module.js';
 import { loadAcmeFixture } from './acme-fixture.spec-support.js';
 
 const { model } = await loadAcmeFixture();
 
-const { typeScriptNamingService } = createTypescriptModule(new ModelNamingService());
+const typeScriptWriter = createTypeScriptWriter(new ModelNamingService());
 const { readmeFileService } = createArtefactsModule(
-  typeScriptNamingService,
+  typeScriptWriter.languageProfile,
   new SpecPointerService(),
 );
 
@@ -83,7 +83,7 @@ function withPaginatedRetrieve(sdkModel: ISdkModel): ISdkModel {
   }
   const paginated: IMethodModel = {
     ...retrieve,
-    pagination: { schemeName: 'cursor', itemType, hasPageAlias: false },
+    pagination: { schemeName: 'cursor', itemType, itemName: null, hasPageAlias: false },
   };
   return {
     ...sdkModel,
@@ -219,6 +219,19 @@ describe('ReadmeSectionService', () => {
     expect(sectionOf(content, '### Configuring the HTTP client')).toContain(
       "client.accounts.retrieve('acc_1', { fetchOptions:",
     );
+  });
+
+  it('writes the same README bytes with or without a Python raw_streaming_response example', () => {
+    const withoutOverride = render(withReadme([createDefault, retrieveAccount('raw_response')]));
+    const withOverride = render(
+      withReadme([
+        createDefault,
+        retrieveAccount('raw_response'),
+        retrieveAccount('raw_streaming_response'),
+      ]),
+    );
+
+    expect(withOverride).toBe(withoutOverride);
   });
 
   it('a slot the config does not set writes no section of its own', () => {

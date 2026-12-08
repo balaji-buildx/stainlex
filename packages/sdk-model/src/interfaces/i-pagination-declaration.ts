@@ -8,4 +8,9 @@ export interface IPaginationDeclaration {
   methodLocation: IDiagnosticLocation;
   /** Its `paginated` key, or the method's own key when it has none. */
   paginatedLocation: IDiagnosticLocation;
+  /**
+   * Its resource's config key tokens, whose two families its page alias name is checked in (M5c,
+   * `ModelNamingService.resolveTypeNameFamilies`).
+   */
+  resourceTokens: readonly string[];
 }

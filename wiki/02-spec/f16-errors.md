@@ -72,6 +72,10 @@ config key: Stainless had no knobs for the hierarchy.
        `wire.models.retrieve.request-id` stays `needsRealConfig`.
      - Only `requestID` is added. AN's fifth constructor argument, `type`, is Anthropic's own and is
        not written. Every class name and message is unchanged (P2).
+   - **Note, 2026-12-05 (M7 task 638, parity round 3, Python).** Python's status error has no request
+     ID, as O, lithic, I, L and H. A and P read different headers, so whether theirs is customer code is
+     UNCONFIRMED ([F22 surface notes](f22-python-surface-2.md)). The [F20](f20-target-contract.md) Python
+     divergence of `f16-acceptance-2` compares none.
 3. **Message.**
    - The message is the body's `message` field (stringified if it is not a string). If there is no such
      field, the whole body is serialised. If there is no body, the fallback message is used.
@@ -181,3 +185,9 @@ config key: Stainless had no knobs for the hierarchy.
 **Applies:** [P2, P7](../01-principles/principles.md) · **Catalogue:** [all features](index.md)
 
 **2026-11-10 (M3 task 240, D86): status `built`.** Acceptance 1 to 4 pass as the conformance scenarios `f16-acceptance-1` to `-4` (`errors` row), in the M2b and M2c proof runs. Nothing the page owns is open.
+
+**2026-11-15 (M5 task 426, fix round 1).** Acceptance 4's scenario now aborts after 1000 ms instead of 100 ms, against
+the same route that never answers (`hang`). The scenario means "the client aborts while the request is in flight";
+on a loaded machine the Python client's first request took up to 106 ms to reach the server, so the 100 ms abort
+sometimes fired before the request existed ("expected 1 requests, recorded 0"). The window is the scenario's, so
+every target reads the same change; the expectation (one request, the abort error, no retry) is unchanged.

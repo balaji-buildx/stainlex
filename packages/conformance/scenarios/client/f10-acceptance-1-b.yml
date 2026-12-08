@@ -1,4 +1,4 @@
-fixture: client-core
+fixture: client-core-static
 description: 'F10 acceptance 1, argument half: an api_key argument wins over ACME_API_KEY.'
 client: { options: { api_key: k_arg }, env: { ACME_API_KEY: k_env } }
 routes:

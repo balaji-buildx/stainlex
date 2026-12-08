@@ -29,7 +29,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
  */
 export const seedCacheKeyInputs = [
   'pnpm-lock.yaml',
-  'packages/artefacts/src/constants/sdk-dev-dependencies.constant.ts',
+  'packages/targets/typescript/src/constants/sdk-dev-dependencies.constant.ts',
 ];
 
 /**

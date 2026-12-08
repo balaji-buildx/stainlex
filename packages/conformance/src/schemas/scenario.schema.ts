@@ -6,6 +6,7 @@ import { FileSource } from '../enums/file-source.enum.js';
 import { GapKind } from '../enums/gap-kind.enum.js';
 import { RequestOrder } from '../enums/request-order.enum.js';
 import { ResponseEnd } from '../enums/response-end.enum.js';
+import { TargetExceptionKind } from '../enums/target-exception-kind.enum.js';
 import { scenarioIdPattern } from '../constants/scenario-patterns.constant.js';
 import {
   anyJson,
@@ -239,13 +240,30 @@ const scenarioCallSchema: SchemaObject = {
   ],
 };
 
+/** A name that must say something: a target, an owner, or a build or run variant. */
+const name: SchemaObject = { type: 'string', minLength: 1 };
+
 const divergenceSchema = closedObject(
   {
-    target: { type: 'string', minLength: 1 },
+    target: name,
     editions: { type: 'array', items: text },
     expect: scenarioExpectationSchema,
+    routes: { type: 'array', items: scriptedRouteSchema },
+    timeoutMs: positiveCount,
   },
   ['target', 'editions', 'expect'],
+);
+
+const targetExceptionSchema = closedObject(
+  {
+    target: name,
+    kind: { enum: Object.values(TargetExceptionKind) },
+    owner: name,
+    reason: name,
+    buildVariant: name,
+    runVariant: name,
+  },
+  ['target', 'kind', 'owner', 'reason'],
 );
 
 /**
@@ -257,7 +275,8 @@ const divergenceSchema = closedObject(
  *   matchers by name) constrain their values instead.
  * - **A type guard, not a derivation.** It is compiled with `ajv.compile<IScenario>()`, because
  *   `JSONSchemaType` cannot express the matcher unions and the mode-dependent keys (assumption 7), so
- *   it is aligned with `IScenario` by hand.
+ *   it is aligned with `IScenario` by hand. `targetExceptions` is optional here and required on
+ *   `IScenario`: the loader gives `[]` when the file has none.
  * - A key a branch forbids is the `false` schema at that key, so its error is located at the key.
  * - The cross-checks that need more than one node (unique ids, the fixture on disk, one outcome per
  *   call, indices in bounds) are the loader's, after this schema.
@@ -277,6 +296,7 @@ export const scenarioSchema: SchemaObject = {
       calls: { type: 'array', items: scenarioCallSchema },
       expect: scenarioExpectationSchema,
       divergences: { type: 'array', items: divergenceSchema },
+      targetExceptions: { type: 'array', items: targetExceptionSchema },
     },
     ['fixture', 'description', 'client', 'routes', 'calls', 'expect', 'divergences'],
   ),

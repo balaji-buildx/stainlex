@@ -7,9 +7,9 @@ phase: 1
 depends_on: [F3, F4, F10, F11, F12, F13, F14, F15, F16, F17, F18, F19]
 stainless_keys: [targets, "targets.*.skip"]
 open_in_later_phase:
-  - criterion: Acceptance 4, a Go SDK pinned to go.2026-04-15 keeps having no default timeout
-    owner: F23
-    reason: it needs the Go writer, which is phase 2; re-owned by D86 (task 230)
+  - criterion: Acceptance 4, second half, only the stainlex-defined Go edition introduces the 60 s default
+    owner: phase 3
+    reason: D114 (the user, 2026-12-06); no stainlex edition naming scheme exists and minting one is an F3 design (M5 design decision 5); the first half is met (M5b task 470)
 ---
 
 # F20 — Target contract and conformance suite
@@ -115,6 +115,16 @@ keeps the behaviour its users already rely on ([P2](../01-principles/principles.
 | Ruby | 409 is not retried | divergence | not retried |
 | Ruby | First backoff is 0 s (quadratic formula `0.5·n²`) | divergence | reproduced |
 | Go | No default timeout; the caller's `context` deadline governs | divergence | reproduced |
+| Go | `Retry-After` has no upper bound in the reproduced vintage (H and O honour any value, floored at 0; K caps it below one minute, the contract's 60 s) | divergence | reproduced; the Go scenario waits the 61 s it is sent (evidence: [F23](f23-go.md) retry values, `H requestconfig.go:273-326, :363-366@8dd4897`, `O :369-370@f279718`, `K :363@4b86a0d`) |
+| Go | No logger and no log level: the observed Go output has no `logLevel`/`logger` option (observed absence; the debug-log middleware in `option/middleware.go` is not a logger option, and what it prints is UNCONFIRMED) | divergence | reproduced; the F18 logging scenarios expect no log line (evidence: [F18](f18-escape-hatches.md) options table, `<PREFIX>_LOG` UNCONFIRMED for Go; [Go output observed, part 2](../03-stainless-reference/go-output-observed-v1-2.md) `option/middleware.go`) |
+| Python | A method's `default_request_options.timeout` applies only while the client's own timeout is the default, so a constructor or `copy` timeout beats it (contract 2 has the method win) | divergence | reproduced (evidence: `A resources/completions.py:387-388@40155da`; [F22 client-core notes](f22-python-client-core.md)) |
+| Python | The idempotency retry key is `stainless-python-retry-<uuid4>`, not the Node prefix | divergence | reproduced; the idempotency scenario expects the Python prefix (evidence: `O _base_client.py:811@b90fe1f`, `I :807@12b6674`, `L :812@a345491`, `A :839`, `OA :866`) |
+| Python | No `log_level` client option: the level is the logger's, set by `<PREFIX>_LOG`, and a request is logged as `Sending HTTP Request: <method> <url>` | divergence | reproduced; the F18 logging scenarios expect that line and the same absences, the query-key scenario with its key redacted in the URL as `api_key=***` (task 415's ruling: `***` stands, UNCONFIRMED), and the conformance driver sets the logger level for `log_level` (evidence: `O _utils/_logs.py:17-25, _base_client.py:1003@b90fe1f`, `L _base_client.py:1004@a345491`) |
+| Python | A status error's message is `Error code: <status> - <body>` (the body as Python prints it), the body text, or `Error code: <status>`; and it has no request ID (M7 parity round 3) | divergence | reproduced; `f16-acceptance-2` and `f16-message-forms` expect the Python messages, and `f16-acceptance-2` compares no request ID (evidence: `O _base_client.py:413-422@b90fe1f`, I and L the same, `P _base_client.py:428-437`; no request ID in O, lithic, I, L and H, A and P reading different headers, UNCONFIRMED whether theirs is customer code; [F22 conformance gate](f22-python-conformance.md), [F22 surface notes](f22-python-surface-2.md)) |
+| Python | The read timeout is sent as `x-stainless-read-timeout` on every call (the call's own, else the client's 60), and no `x-stainless-timeout` | divergence | reproduced (evidence: `O _base_client.py:452-457@b90fe1f`, `O _constants.py:9`) |
+| Python | A `None` query value or form field is left out, not sent as `key=` or refused | divergence | reproduced (evidence: `O _qs.py:115-127@b90fe1f`, I, L and A the same; `O _base_client.py:531,585-591`) |
+| Python | A form's fields are sent before its files | divergence | reproduced (evidence: `O _base_client.py:518-531@b90fe1f`; httpx 0.28.1 `_multipart.py:244-256`) |
+| Python | `x-stainless-lang` is `python` | divergence | reproduced (evidence: `O _base_client.py:2061@b90fe1f`) |
 | PHP | Timeout is declared but enforced only by the PSR-18 transport | divergence | reproduced, documented |
 | PHP (older output) | Connection errors not retried; `retry-after` HTTP-date sign inverted | **bug** | fixed |
 | C# | Whether a timeout is retried varied by generator vintage | divergence, **UNCONFIRMED** which is canonical | contract (retried) — an exception to rule 2, **pending decision**, because no single Stainless behaviour exists to reproduce |
@@ -287,3 +297,20 @@ in [M2b close: pending work](../05-roadmap/pending-work-m2b-close.md).
 - **The Bun stall is closed.** `uploads/f15-acceptance-5` passes on Bun 1.4.4; the 60 s stall of the task 87 proof run did not recur (cause never found).
 - **The matrix gaps belong to the TypeScript target, [F21](f21-typescript-status.md) acceptance 1 (phase 2),** not to the contract: Node 18 (no global `File` or `WebSocket`, 8 scenarios) and Deno (driver module resolution, all 120). Every contract row passes on Node 24, Node 22 and Bun.
 - The "enabled writerless target whose inner typos go unreported" item (owner M3) was built by task 230.
+
+**Dated updates of 2026-11-11 and 2026-11-13** (behaviours a writer does not write yet, ON-25; per-target exceptions, five outcomes and divergence selection; driver port v2, the fixture overlay and the variants), in their own page: [F20 notes](f20-target-contract-notes.md).
+
+**Status note, 2026-12-05 (M5b task 470): acceptance 4 met for Go, with its second half re-owned to F3.**
+- **No Go edition writes a default timeout.** `packages/targets/go/src/services/go-edition.acceptance.spec.ts`
+  (`f20-acceptance-4 (go editions)`) builds `client-core` under `go.2025-10-08`, `go.2026-2-3`, `go.2026-03-10` and
+  `go.2026-04-15`, on both Go surfaces, and the only `option.WithRequestTimeout` written is `cards.export`'s own
+  configured 2000 ms, never in `client.go`, whose `DefaultClientOptions` holds no timeout at all. The client's 60 s contract default is not written.
+  The writer's output does not vary by edition today, so the four-edition loop guards against a future edition-dependent
+  default timeout rather than proving a present difference.
+- **The per-method timeout is unchanged for Go.** `timeouts/f12-acceptance-6` passes on v2 and v1 in the Go conformance
+  gate (`m5-go-conformance.e2e.spec.ts`): the 2000 ms method timeout fires, and `cards.retrieve` survives and sends no
+  `x-stainless-timeout`.
+- **Not claimed:** that only a stainlex-defined Go edition introduces the 60 s default. That needs the stainlex edition
+  that F3 owns (M5 design, decision 5).
+
+**Status note, 2026-12-08 (M7 close, [D114](../06-decisions/decision-log-phase-2-close.md)).** By the user's decision of 2026-12-06 (triage B-1), acceptance 4's second half, that only the stainlex-defined Go edition introduces the 60 s default, is owned by phase 3, as M5 design decision 5 proposed. The first half stays met. The page stays `in-progress`, with every open entry owned by phase 3.

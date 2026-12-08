@@ -18,10 +18,19 @@ export interface IConformanceJsonReport {
    * for the Node that runs stainlex (UNCONFIRMED shape).
    */
   runtime: string | null;
-  /** One result per scenario run, in the scenarios' path order. */
-  results: readonly IScenarioResult[];
+  /**
+   * One result per scenario run, in the scenarios' path order, without `rerunCount`: the result
+   * schema is closed, so a new key needs a result schema version of its own (F42, ruling OM-5). A
+   * re-run is printed on the pretty verdict line only.
+   */
+  results: ReadonlyArray<Omit<IScenarioResult, 'rerunCount'>>;
   /** On an unfiltered run, the audited contract rows with no passing scenario; else empty. */
   uncoveredRows: readonly ContractRow[];
+  /**
+   * On an unfiltered run, the audited contract rows whose every scenario is excepted for the target
+   * (`notApplicable` or `notWritten`); else empty (M5 task 401).
+   */
+  exceptedRows: readonly ContractRow[];
   /** Whether the run exits `1`: a scenario failed or a row is uncovered. */
   isFailing: boolean;
 }

@@ -1,4 +1,5 @@
 import type { ISdkModel } from '@stainlex/sdk-model';
+import type { IToolCommand } from '@stainlex/writer-kit';
 
 /**
  * One README to type-check, block by block, against the SDK a target's checks run on.
@@ -12,4 +13,6 @@ export interface IReadmeBlockCheckRequest {
   readmeContent: string;
   /** The target's check-only config directory, where the units are written and tsc runs. */
   workingDirectory: string;
+  /** The target writer's README check command (`ITargetWriter.readmeCheckCommand`). */
+  command: IToolCommand;
 }

@@ -1,0 +1,275 @@
+import {
+  type IParameterModel,
+  ParameterLocation,
+  type TypeReference,
+  TypeReferenceKind,
+} from '@stainlex/sdk-model';
+
+import { GoParamsEncoding } from '../enums/go-params-encoding.enum.js';
+import { GoParamsFieldRun, goParamsFieldRunOrder } from '../enums/go-params-field-run.enum.js';
+import type { IGoParamsField } from '../interfaces/i-go-params-field.js';
+import type { IGoParamsStruct } from '../interfaces/i-go-params-struct.js';
+import { orderGoFields } from './go-field-order.constant.js';
+import { isBarePrimitive } from './go-params-scope.constant.js';
+
+/** The prefix of an optional or nullable primitive's Go type. */
+export const optPrefix = 'param.Opt[';
+
+/** The prefix of a constant's Go type. */
+export const constantPrefix = 'constant.';
+
+/**
+ * The run a params field is ordered in, by its requiredness and Go type (`ParamStructService`'s
+ * field order; moved here in task 636 part B, unchanged).
+ *
+ * @param field - the field.
+ * @param goType - its Go type.
+ * @returns the run.
+ */
+export function toFieldRun(field: IGoParamsField, goType: string): GoParamsFieldRun {
+  if (field.location === ParameterLocation.header) {
+    return GoParamsFieldRun.header;
+  }
+  if (field.location === ParameterLocation.path) {
+    return GoParamsFieldRun.path;
+  }
+  if (goType.startsWith(constantPrefix)) {
+    return GoParamsFieldRun.constant;
+  }
+  const isOpt = goType.startsWith(optPrefix);
+  if (field.isRequired) {
+    return isOpt ? GoParamsFieldRun.requiredOpt : GoParamsFieldRun.requiredOther;
+  }
+  return isOpt ? GoParamsFieldRun.optionalOpt : GoParamsFieldRun.optionalOther;
+}
+
+/**
+ * The packages a v2 params struct's encoding uses: `apijson` and `param` for a JSON body, `net/url`
+ * and `apiquery` for the query string, `bytes`, `mime/multipart` and `apiform` for a multipart body.
+ *
+ * @param encoding - the struct's encoding.
+ * @param modulePath - the SDK's module path.
+ * @returns the import paths.
+ */
+export function listEncodingImports(encoding: GoParamsEncoding, modulePath: string): string[] {
+  const encodingImports: Record<GoParamsEncoding, string[]> = {
+    [GoParamsEncoding.json]: [`${modulePath}/internal/apijson`, `${modulePath}/packages/param`],
+    [GoParamsEncoding.query]: ['net/url', `${modulePath}/internal/apiquery`],
+    [GoParamsEncoding.multipart]: ['bytes', 'mime/multipart', `${modulePath}/internal/apiform`],
+    [GoParamsEncoding.headers]: [],
+  };
+  return encodingImports[encoding];
+}
+
+/**
+ * The packages a params struct that holds its body whole (`findWholeBodyModelName`) marshals it
+ * with: `apijson`, and `internal/encoding/json` under the name `shimjson` (H:instance.go:15,
+ * 17@8dd4897), in place of its encoding's (`listEncodingImports`).
+ *
+ * @param modulePath - the SDK's module path.
+ * @returns the import paths; `GoSourceService.renderImports` names the second `shimjson`.
+ */
+export const listWholeBodyImports = (modulePath: string): string[] => [
+  `${modulePath}/internal/apijson`,
+  `${modulePath}/internal/encoding/json`,
+];
+
+/**
+ * The packages a params struct's own declaration uses: its encoding's (`listEncodingImports`), or a
+ * whole body's (`listWholeBodyImports`), a raw body's multipart ones beside them, then `param` for a
+ * `param.Opt` field, `io` for a file and `shared/constant` for a constant (moved out of
+ * `ParamStructService.listImports` in task 639).
+ *
+ * @param struct - the struct.
+ * @param goTypes - its fields' Go types.
+ * @param modulePath - the SDK's module path.
+ * @returns the import paths, unsorted.
+ */
+export const listStructImports = (
+  struct: IGoParamsStruct,
+  goTypes: readonly string[],
+  modulePath: string,
+): string[] => [
+  ...(struct.wholeBodyFieldName === null
+    ? listEncodingImports(struct.encoding, modulePath)
+    : listWholeBodyImports(modulePath)),
+  ...(struct.isBesideRawBody ? listEncodingImports(GoParamsEncoding.multipart, modulePath) : []),
+  ...(goTypes.some((goType) => goType.startsWith(optPrefix))
+    ? [`${modulePath}/packages/param`]
+    : []),
+  ...(goTypes.some((goType) => goType.startsWith('io.')) ? ['io'] : []),
+  ...(goTypes.some((goType) => goType.startsWith(constantPrefix))
+    ? [`${modulePath}/shared/constant`]
+    : []),
+];
+
+/**
+ * A v2 method's params fields as its struct holds them: each parameter as it is, except that a body
+ * held whole (`findWholeBodyModelName`) is one required field in place of the body fields, named and
+ * typed for the model, with no description (H:instance.go:1781-1784@8dd4897).
+ *
+ * @param parameters - the method's params fields (`listParamsFields`).
+ * @param wholeBodyModelName - the model the body is held whole as, or `null`.
+ * @returns the fields, in the parameters' order.
+ */
+export const toParamsStructFields = (
+  parameters: readonly IParameterModel[],
+  wholeBodyModelName: string | null,
+): IGoParamsField[] => {
+  const fields = parameters.map(({ wireName, name, type, isRequired, description, location }) => ({
+    wireName,
+    name,
+    type,
+    isRequired,
+    description,
+    location,
+  }));
+  const bodyIndex = fields.findIndex(({ location }) => location === ParameterLocation.body);
+  if (wholeBodyModelName === null || bodyIndex < 0) {
+    return fields;
+  }
+  const wholeBodyField: IGoParamsField = {
+    wireName: wholeBodyModelName,
+    name: wholeBodyModelName,
+    type: {
+      kind: TypeReferenceKind.model,
+      name: wholeBodyModelName,
+      isNullable: false,
+      isEmptyObject: false,
+    },
+    isRequired: true,
+    description: null,
+    location: ParameterLocation.body,
+  };
+  const otherFields = fields.filter(({ location }) => location !== ParameterLocation.body);
+  return [...otherFields.slice(0, bodyIndex), wholeBodyField, ...otherFields.slice(bodyIndex)];
+};
+
+/**
+ * The sentence a params struct's doc ends with, naming its required fields in wire order: "The
+ * property X is required." or "The properties A, B are required." (H:ingress.go:148, 206@8dd4897).
+ *
+ * @param requiredNames - the required fields' Go names.
+ * @returns the sentence, or `null` when none is required.
+ */
+export function toRequiredFieldsLine(requiredNames: readonly string[]): string | null {
+  const isOne = requiredNames.length === 1;
+  return requiredNames.length === 0
+    ? null
+    : `The ${isOne ? 'property' : 'properties'} ${requiredNames.join(', ')} ${isOne ? 'is' : 'are'} required.`;
+}
+
+/**
+ * A constant params field's value, for its `default:"…"` tag (A:message.go:6613-6614@80df704).
+ *
+ * @param field - the field.
+ * @returns the value, or `''` for a field that is not a constant.
+ */
+export function toConstantValue(field: IGoParamsField): string {
+  return field.type.kind === TypeReferenceKind.constant ? String(field.type.value) : '';
+}
+
+/** The format a multipart file field keeps in its `format` tag (H:build.go:247@8dd4897). */
+const goBinaryFormat = 'binary';
+
+/** The Go type of a multipart file field (H:build.go:247@8dd4897). */
+const fileType = 'io.Reader';
+
+/**
+ * The type of a file field: `io.Reader` for a required, non-nullable binary file in a multipart
+ * body (H:build.go:247@8dd4897); any other file is refused (`ParamTypeService`; moved here in task
+ * 636 B2, unchanged).
+ *
+ * @param field - a params field holding a file.
+ * @param encoding - its struct's encoding.
+ * @returns the Go type, or `null` when v2 does not write it.
+ */
+export function toFileFieldType(field: IGoParamsField, encoding: GoParamsEncoding): string | null {
+  const { type } = field;
+  const isWrittenFile =
+    encoding === GoParamsEncoding.multipart &&
+    field.isRequired &&
+    !type.isNullable &&
+    type.kind === TypeReferenceKind.primitive &&
+    type.format === goBinaryFormat;
+  return isWrittenFile ? fileType : null;
+}
+
+/**
+ * The type whose values a params field's doc lists: a list's inline enum items, whose `[]string`
+ * names no enum (`AllowedCallers`, A:message.go:1039-1040@80df704), else the field's own type
+ * (`ParamStructService`; moved here in task 639, unchanged).
+ *
+ * @param type - the field's type.
+ * @returns the type whose enum values the doc lists.
+ */
+export function toDocumentedEnumType(type: TypeReference): TypeReference {
+  return type.kind === TypeReferenceKind.array && type.items.kind === TypeReferenceKind.enum
+    ? type.items
+    : type;
+}
+
+/**
+ * A params field's tags, by its location, encoding and Go type (`ParamStructService`'s tag rule;
+ * moved here in task 639). Since task 639 an inline object's validated enum, a `string`, takes
+ * `omitzero` too (`Mode string \`json:"mode,omitzero"\``, H:instance.go:1632@8dd4897).
+ *
+ * @param field - the field.
+ * @param goType - its Go type.
+ * @param encoding - its struct's encoding.
+ * @param formatTag - its ` format:"…"` tag, or `''` (`GoTypeService.toFormatTag`).
+ * @returns the struct tag, backquoted.
+ */
+export function toParamsFieldTag(
+  field: IGoParamsField,
+  goType: string,
+  encoding: GoParamsEncoding,
+  formatTag: string,
+): string {
+  const { wireName } = field;
+  if (field.location === ParameterLocation.header) {
+    return `\`header:"${wireName},omitzero" json:"-"\``;
+  }
+  if (field.location === ParameterLocation.path) {
+    return `\`path:"${wireName}" api:"required" json:"-"\``;
+  }
+  if (goType.startsWith(constantPrefix)) {
+    return `\`json:"${wireName}" default:${JSON.stringify(toConstantValue(field))}\``;
+  }
+  const isBare = isBarePrimitive(goType) && field.type.kind !== TypeReferenceKind.enum;
+  const omitzero = isBare ? '' : ',omitzero';
+  const api = field.isRequired ? ' api:"required"' : '';
+  if (encoding === GoParamsEncoding.query) {
+    return `\`query:"${wireName}${omitzero}"${api} json:"-"\``;
+  }
+  return `\`json:"${wireName}${omitzero}"${api}${formatTag}\``;
+}
+
+/**
+ * Orders a params struct's fields in six runs, each in `orderGoFields` order: the required
+ * `param.Opt` fields, the other required fields, the optional `param.Opt` fields, the other
+ * optional fields, the constants, then the header fields (`ParamStructService`; moved here in task 639, unchanged).
+ *
+ * @remarks
+ * - Required `param.Opt` first: in all 10 of A's params structs whose required fields mix a
+ *   `param.Opt` with other kinds, it leads (`DocumentTitle` before `CitedText`,
+ *   A:betamessage.go:606-610@80df704).
+ * - Optional `param.Opt` first: in all 11 H params structs that mix it with other optional
+ *   fields (`HealthCheckParam`, H:instance.go:449-466@8dd4897; task 448 review, I1).
+ * - Constants last: in all 123 of A's params structs with a constant field, the constants follow
+ *   every other field, in wire order (`PlainTextSourceParam`, A:message.go:4120-4126@80df704).
+ * - Headers last: in all 26 of A's params structs with a header field, it follows every other
+ *   field (`BetaFileListParams`, A:betafile.go:205-219@80df704); none has a constant too, and a
+ *   header beside a constant is refused.
+ * - A required run mixing primitives with models keeps wire order, UNCONFIRMED: H's one such
+ *   struct, `SetSnapshotScheduleRequestParam`, is in both wire and kind order
+ *   (H:instance.go:1116-1121@8dd4897).
+ */
+export function orderParamsFields(
+  fields: readonly IGoParamsField[],
+  toGoType: (field: IGoParamsField) => string,
+): IGoParamsField[] {
+  const runs = new Map(fields.map((field) => [field, toFieldRun(field, toGoType(field))]));
+  const ordered = orderGoFields(fields);
+  return goParamsFieldRunOrder.flatMap((run) => ordered.filter((field) => runs.get(field) === run));
+}

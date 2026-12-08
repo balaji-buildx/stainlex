@@ -1,20 +1,22 @@
 import { join } from 'node:path';
 
-import { readmeFilePath } from '@stainlex/artefacts';
+import { type IArtefactsModule, readmeFilePath } from '@stainlex/artefacts';
 import {
   type DiagnosticCollector,
   DiagnosticSeverity,
   DomainException,
-  type IDiagnostic,
 } from '@stainlex/diagnostics';
+import type { IRegistryPublisher } from '@stainlex/release';
 import type { ISdkModel } from '@stainlex/sdk-model';
-import type {
-  IOutputFile,
-  ITargetWarning,
-  ITargetWriter,
-  IUnwritableShape,
+import {
+  ArtefactKind,
+  type IOutputFile,
+  type ITargetInspection,
+  type ITargetWriter,
+  TargetConfigurationException,
 } from '@stainlex/writer-kit';
 
+import { artefactNames } from '../constants/artefact-names.constant.js';
 import { MissingOutputPathException } from '../exceptions/missing-output-path.exception.js';
 import type { IBuildSources } from '../interfaces/i-build-sources.js';
 import type { ISelectedTarget } from '../interfaces/i-selected-target.js';
@@ -67,30 +69,64 @@ export class TargetBuildService {
   /**
    * Asks each enabled, shipped target's writer to inspect the SDK model once, and reports each shape
    * it cannot write yet, so `lint` and `build` agree (design §3C). A target with no shape also has
-   * its Warnings reported, at Warning severity (D4); a blocked target's are not, as it is not written.
+   * its findings reported, each at its own severity, else at Warning (D4); a blocked target has only
+   * its Notes and Errors reported, which explain its shapes (`Go/NameNotAllowed`), as it is not
+   * written (task 417).
    *
    * @param model - the SDK model.
    * @param sources - the enabled targets, and the spec and config that locate each finding.
    * @param collector - receives one `Unsupported/NotYetWritten` Error per shape, naming the target,
    *   located at the shape's spec node, else at the config key that makes it, else, for a shape no
    *   one key makes (a file path collision), at `targets.<target>` (UNCONFIRMED, D38; ruling M71).
-   * @returns the targets with any such shape, in registry order: they are not written.
+   *   A target whose writer throws `TargetConfigurationException` gets that exception's own code as an
+   *   Error instead (`Go/ModulePathConflict`).
+   * @returns the targets with any such shape or config error, in registry order: they are not written.
    */
   reportUnwritableShapes(
     model: ISdkModel,
     sources: IBuildSources,
     collector: DiagnosticCollector,
   ): readonly string[] {
-    return this.parts.writers
+    return this.parts.writerArtefacts
+      .map(({ writer }) => writer)
       .filter((writer) => sources.enabledTargets.includes(writer.target))
       .filter((writer) => {
-        const { shapes, warnings } = writer.inspect(model);
+        const inspection = this.inspectOrReport(writer, model, sources, collector);
+        if (inspection === null) {
+          return true;
+        }
+        const { shapes, warnings, unemittedConstants = [] } = inspection;
         for (const shape of shapes) {
-          collector.add(this.toUnwritableShapeDiagnostic(writer, shape, sources));
+          collector.add(
+            this.parts.targetFindingMapperService.toUnwritableShapeDiagnostic(
+              writer,
+              shape,
+              sources,
+            ),
+          );
+        }
+        const reportedWarnings = warnings.filter(
+          ({ severity = DiagnosticSeverity.warning }) =>
+            shapes.length === 0 || severity !== DiagnosticSeverity.warning,
+        );
+        for (const warning of reportedWarnings) {
+          collector.add(
+            this.parts.targetFindingMapperService.toTargetWarningDiagnostic(
+              writer,
+              warning,
+              sources,
+            ),
+          );
         }
         if (shapes.length === 0) {
-          for (const warning of warnings) {
-            collector.add(this.toTargetWarningDiagnostic(writer, warning, sources));
+          for (const name of unemittedConstants) {
+            collector.add(
+              this.parts.targetFindingMapperService.toConstantNotEmittedDiagnostic(
+                writer,
+                name,
+                sources,
+              ),
+            );
           }
         }
         return shapes.length > 0;
@@ -99,52 +135,29 @@ export class TargetBuildService {
   }
 
   /**
-   * Describes one Warning a writer raises at Warning severity, located at its spec node, else at
-   * `targets.<target>`.
+   * Inspects the SDK model with one writer, turning a `TargetConfigurationException` (a target's
+   * contradictory config, such as the two Go module paths) into its catalogued Error, located at the
+   * config key it names, else at `targets.<target>`.
+   *
+   * @returns the inspection, or `null` when the writer refused the config: the target is blocked.
    */
-  private toTargetWarningDiagnostic(
+  private inspectOrReport(
     writer: ITargetWriter,
-    warning: ITargetWarning,
+    model: ISdkModel,
     sources: IBuildSources,
-  ): IDiagnostic {
-    const { spec, configDocument } = sources.modelSource;
-    const { target } = writer;
-    return {
-      code: warning.code,
-      severity: DiagnosticSeverity.warning,
-      message: `The ${target} target: ${warning.description}.`,
-      location:
-        warning.specPointer === null
-          ? { spec: null, config: configDocument.positions.positionOf(`targets.${target}`) }
-          : this.parts.specPointerService.locateNode(spec.positions, warning.specPointer),
-      target,
-      fix: null,
-    };
-  }
-
-  /** Describes one unwritable shape as its `Unsupported/NotYetWritten` finding. */
-  private toUnwritableShapeDiagnostic(
-    writer: ITargetWriter,
-    shape: IUnwritableShape,
-    sources: IBuildSources,
-  ): IDiagnostic {
-    const { spec, configDocument } = sources.modelSource;
-    const { target } = writer;
-    const { positions } = configDocument;
-    const configLocation =
-      (shape.configKeyPath === null ? null : positions.positionOf(shape.configKeyPath)) ??
-      positions.positionOf(`targets.${target}`);
-    return {
-      code: 'Unsupported/NotYetWritten',
-      severity: DiagnosticSeverity.error,
-      message: `The ${target} target cannot write ${shape.description} yet (${shape.owner}), so ${target} is not built.`,
-      location:
-        shape.specPointer === null
-          ? { spec: null, config: configLocation }
-          : this.parts.specPointerService.locateNode(spec.positions, shape.specPointer),
-      target,
-      fix: null,
-    };
+    collector: DiagnosticCollector,
+  ): ITargetInspection | null {
+    try {
+      return writer.inspect(model);
+    } catch (error) {
+      if (!(error instanceof TargetConfigurationException)) {
+        throw error;
+      }
+      collector.add(
+        this.parts.targetFindingMapperService.toConfigurationDiagnostic(error, sources),
+      );
+      return null;
+    }
   }
 
   /**
@@ -193,21 +206,24 @@ export class TargetBuildService {
    * Picks the targets to build, in registry order, and resolves each one's output path.
    */
   private selectTargets(inputs: ITargetBuildInputs): readonly ISelectedTarget[] {
-    return this.parts.writers
-      .filter((writer) => inputs.enabledTargets.includes(writer.target))
-      .map((writer) => {
+    return this.parts.writerArtefacts
+      .filter(({ writer }) => inputs.enabledTargets.includes(writer.target))
+      .map((writerArtefacts) => {
+        const { target } = writerArtefacts.writer;
         const targetOutputPath = inputs.targetOutputPaths.find(
-          (candidate) => candidate.target === writer.target,
+          (candidate) => candidate.target === target,
         );
         if (targetOutputPath === undefined) {
-          throw new MissingOutputPathException(writer.target);
+          throw new MissingOutputPathException(target);
         }
-        return { writer, outputPath: targetOutputPath.outputPath };
+        return { ...writerArtefacts, outputPath: targetOutputPath.outputPath };
       });
   }
 
   /**
-   * Prepares one target, checks it, and commits it only when its checks pass.
+   * Prepares one target, checks it, and commits it only when its checks pass. Its files are the
+   * writer's, the artefacts, each of its registry publishers' and the release doctor's (F39, tasks
+   * 579 and 582).
    *
    * @returns the written target, or `null` when its checks failed and nothing was written.
    */
@@ -216,21 +232,18 @@ export class TargetBuildService {
     inputs: ITargetBuildInputs,
     collector: DiagnosticCollector,
   ): Promise<IWrittenTarget | null> {
-    const { writer, outputPath } = selectedTarget;
+    const { writer, outputPath, artefactsModule, registryPublishers } = selectedTarget;
     const { outputFileWriterService } = this.parts;
     const sourceFiles = await writer.write(inputs.model, {
       generatorVersion: this.parts.generatorVersion,
     });
-    const mockSpecFile = this.parts.artefactsModule.mockSpecFileService.build(inputs.spec);
-    const artefactFiles = this.buildArtefactFiles(
-      selectedTarget,
-      inputs,
-      sourceFiles.map(({ path }) => path),
-    );
+    const mockSpecFile = artefactsModule.mockSpecFileService.build(inputs.spec);
+    const artefactFiles = this.buildArtefactFiles(selectedTarget, inputs, mockSpecFile, collector);
+    const publishFiles = this.listPublishFiles(inputs.model, registryPublishers);
     const prepared = await outputFileWriterService.prepare(outputPath, [
       ...sourceFiles,
       ...artefactFiles,
-      mockSpecFile,
+      ...publishFiles,
     ]);
     const checksPassed = await this.parts.targetCheckService
       .check(
@@ -258,7 +271,31 @@ export class TargetBuildService {
     if (inputs.isTestStepSkipped) {
       this.raiseTestsSkippedNote(writer.target, collector);
     }
-    return { target: writer.target, outputPath, fileCount: prepared.files.length };
+    return {
+      target: writer.target,
+      outputPath,
+      fileCount: prepared.files.length,
+      hasCheckCommands: writer.checkCommands.length > 0,
+    };
+  }
+
+  /**
+   * Lists the files that publish a target's package: each registry publisher's, then the release
+   * doctor's, which is written only when a publisher wrote a file (F39, tasks 579 and 582).
+   *
+   * @param model - the SDK model.
+   * @param registryPublishers - the target's registry publishers.
+   * @returns the publish files, none when the package is published nowhere.
+   */
+  private listPublishFiles(
+    model: ISdkModel,
+    registryPublishers: readonly IRegistryPublisher[],
+  ): readonly IOutputFile[] {
+    const registryFiles = registryPublishers.flatMap((publisher) => publisher.listFiles(model));
+    return [
+      ...registryFiles,
+      ...this.parts.releaseDoctorService.listFiles(model, registryPublishers, registryFiles),
+    ];
   }
 
   /**
@@ -276,50 +313,94 @@ export class TargetBuildService {
       code: 'Build/TestsSkipped',
       severity: DiagnosticSeverity.note,
       message: `The SDK's tests were not run for the ${target} target because of --skip-tests.`,
-      location: { spec: null, config: null },
+      location: { spec: null, config: null, surface: null },
       target,
       fix: null,
     });
   }
 
   /**
-   * Builds the files beside the target's source: package files, README, `.stats.yml`, and the
-   * organisation files (`CONTRIBUTING.md`, `SECURITY.md`, `CODEOWNERS`) and, when `node_migration`
-   * is set, `MIGRATION.md`.
+   * Raises one `Unsupported/BehaviourNotWritten` Warning per artefact the writer's language profile
+   * does not provide, so a skipped artefact is never silent (ruling ON-25).
    *
+   * @param writer - the target's writer.
+   * @param collector - receives the Warnings, in `ArtefactKind` order.
+   */
+  private reportUnwrittenArtefacts(writer: ITargetWriter, collector: DiagnosticCollector): void {
+    const { target, languageProfile } = writer;
+    const { writtenArtefacts, owner } = languageProfile.artefactSupport;
+    for (const kind of Object.values(ArtefactKind)) {
+      if (!writtenArtefacts.includes(kind)) {
+        collector.add({
+          code: 'Unsupported/BehaviourNotWritten',
+          severity: DiagnosticSeverity.warning,
+          message: `The ${target} target does not write ${artefactNames[kind]} yet (${owner}), so its output has none.`,
+          location: { spec: null, config: null, surface: null },
+          target,
+          fix: null,
+        });
+      }
+    }
+  }
+
+  /**
+   * Builds the files beside the target's source that its language profile provides: README,
+   * `api.md`, `.stats.yml`, `LICENSE`, the organisation files (`CONTRIBUTING.md`, `SECURITY.md`,
+   * `CODEOWNERS`), `MIGRATION.md` when `node_migration` is set, the breaking-change workflow and
+   * script when `codeflow.detect_breaking_changes` is on, and the mock's spec. Each one the
+   * profile does not provide is not built and is reported (`reportUnwrittenArtefacts`).
+   *
+   * @param selectedTarget - the writer and the artefacts built from its language profile, so
+   *   every target gets them alike, each in its own language.
+   * @param inputs - the SDK model and the config.
+   * @param mockSpecFile - `scripts/mock-spec.json`, already built for the check's mock server.
+   * @param collector - receives a Warning per artefact not built, and the breaking-change
+   *   workflow's `Config/NotYetHonoured` Warning.
    * @remarks
-   * M0 has artefacts for TypeScript only (F34), so any other target gets none. The artefacts read
-   * the SDK model alone: its package name, from `targets.typescript.package_name`, which config
-   * validation requires of an enabled TypeScript target (D21) and the artefacts still guard with
-   * `MissingPackageNameException`. `package.json`'s `exports` map is derived from `sourcePaths`,
-   * the paths the target writer wrote.
+   * The artefacts read the SDK model alone: the package name, from
+   * `targets.<target>.package_name`, which config validation requires of an enabled target (D21)
+   * and the artefacts still guard with `MissingPackageNameException`. The package files
+   * (`package.json` and the rest for TypeScript) are the writer's own, from its `write`.
    */
   private buildArtefactFiles(
     selectedTarget: ISelectedTarget,
     inputs: ITargetBuildInputs,
-    sourcePaths: readonly string[],
+    mockSpecFile: IOutputFile,
+    collector: DiagnosticCollector,
   ): readonly IOutputFile[] {
-    if (selectedTarget.writer.target !== this.parts.typeScriptWriter.target) {
-      return [];
-    }
-    const {
-      apiMdFileService,
-      organisationFilesService,
-      licenseFileService,
-      migrationFileService,
-      readmeFileService,
-      statsFileService,
-      typeScriptPackageFilesService,
-    } = this.parts.artefactsModule;
-    const migrationFile = migrationFileService.build(inputs.model, inputs.config);
-    return [
-      ...organisationFilesService.build(inputs.model, inputs.config),
-      licenseFileService.build(inputs.model),
-      ...(migrationFile === null ? [] : [migrationFile]),
-      ...typeScriptPackageFilesService.build(inputs.model, sourcePaths),
-      readmeFileService.build(inputs.model),
-      apiMdFileService.build(inputs.model),
-      statsFileService.build(inputs.model),
-    ];
+    const { writer, artefactsModule } = selectedTarget;
+    const { model, config } = inputs;
+    const builders: Readonly<Record<ArtefactKind, () => readonly IOutputFile[]>> = {
+      [ArtefactKind.organisationFiles]: () =>
+        artefactsModule.organisationFilesService.build(model, config),
+      [ArtefactKind.license]: () => [artefactsModule.licenseFileService.build(model)],
+      [ArtefactKind.migrationGuide]: () => this.buildMigrationFile(artefactsModule, inputs),
+      [ArtefactKind.readme]: () => [artefactsModule.readmeFileService.build(model)],
+      [ArtefactKind.apiMd]: () => [artefactsModule.apiMdFileService.build(model)],
+      [ArtefactKind.stats]: () => [artefactsModule.statsFileService.build(model)],
+      [ArtefactKind.breakingChangeWorkflow]: () =>
+        artefactsModule.breakingChangeWorkflowService.build(model, config, collector),
+      [ArtefactKind.mockSpec]: () => [mockSpecFile],
+    };
+    this.reportUnwrittenArtefacts(writer, collector);
+    const { writtenArtefacts } = writer.languageProfile.artefactSupport;
+    return Object.values(ArtefactKind)
+      .filter((kind) => writtenArtefacts.includes(kind))
+      .flatMap((kind) => builders[kind]());
+  }
+
+  /**
+   * Builds `MIGRATION.md`, only when `node_migration` is set.
+   *
+   * @param artefactsModule - the target's artefacts.
+   * @param inputs - the SDK model and the config.
+   * @returns the file, or none when the config sets no migration.
+   */
+  private buildMigrationFile(
+    artefactsModule: IArtefactsModule,
+    inputs: ITargetBuildInputs,
+  ): readonly IOutputFile[] {
+    const migrationFile = artefactsModule.migrationFileService.build(inputs.model, inputs.config);
+    return migrationFile === null ? [] : [migrationFile];
   }
 }

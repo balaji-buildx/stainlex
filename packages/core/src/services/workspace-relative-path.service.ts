@@ -146,7 +146,7 @@ export class WorkspaceRelativePathService {
    * One diagnostic, with its location files and the paths in its text made relative.
    */
   private toRelativeDiagnostic(diagnostic: IDiagnostic, scope: IRelativePathScope): IDiagnostic {
-    const { spec, config } = diagnostic.location;
+    const { spec, config, surface } = diagnostic.location;
     const locationFiles = [spec?.file, config?.file].filter((file) => file !== undefined);
     const root = scope.rootDirectory;
     return {
@@ -155,6 +155,7 @@ export class WorkspaceRelativePathService {
       location: {
         spec: spec && { ...spec, file: this.toRelativePath(spec.file, root) },
         config: config && { ...config, file: this.toRelativePath(config.file, root) },
+        surface,
       },
       fix:
         diagnostic.fix === null ? null : this.toRelativeText(diagnostic.fix, locationFiles, scope),

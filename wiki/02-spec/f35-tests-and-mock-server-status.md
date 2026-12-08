@@ -53,10 +53,10 @@ Dated status notes, rulings and fix rounds moved out of [Generated tests and moc
     their format (an integer part makes the value an integer).
   - **Compositions of lists** (an `allOf` of arrays, written `A[] & B[]`): one list whose items are the
     compositions of the parts' scalar items, with the largest `minItems` and the smallest `maxItems` of the
-    parts. Items that share no value, or that are not all scalars, are refused as `unsatisfiableComposition`.
+    parts. Items that share no value, or that differ and are not all scalars, are refused as `unsatisfiableComposition`; items of one and the same type are one list (2026-11-10, task 500, below).
   - **Refused, never guessed**, as `Unsupported/NotYetWritten` findings of kind `testValue` (owner F35, M2),
     located at the schema's parameter or model, so `lint` and `build` report them alike: a `pattern` with a
-    lookaround, a back-reference or a Unicode property, or lengths the generator cannot reach; crossed
+    lookaround (a back-reference and a Unicode property are derived since 2026-11-10, task 500, below), or lengths the generator cannot reach; crossed
     bounds, lengths or item counts (`minItems` above `maxItems`); a format whose value is outside the
     lengths; and a list that needs items whose item has no finite value (a required recursive list). A
     composition of scalars with two formats or two patterns is refused as `unsatisfiableComposition` (also F35, phase 2).
@@ -315,3 +315,78 @@ composition that only a request body composes is written the same way as any oth
 
 **M2c status (2026-11-08).** Branch `m2c-typescript`; the notes above for tasks 121 to 124 are not repeated. Hashes are lane commits; `task-NNN-report` is under `.superpowers/sdd/m2c-typescript-plan-tasks-*-v1/`. **Built:** `TestValueListService` split (102; UNCONFIRMED name); client-core tests I, `index` and `buildHeaders` (125; TS-8, `42a2529d`, 54 of 54); II, `retries`, `stringifyQuery`, `idempotency`, `pagination` and `logging` (126; `ed49274f`, 109 tests over 5 suites, `responses.test.ts` renamed `pagination.test.ts`); strict-compile and e2e harness fixes (`85ab4334`, OD-68). **Acceptance** `f35-acceptance-1` to `-5` pass (127; `d4f23ada`, 60 tests with 58 passed and 2 pending; acceptance 3 is fail-closed on 54 unit tests; `test/fixtures/endpoints-30`); proof run and the 3 Prism-422 tests of the compile case (OD-51.5, unmeasured in task-122-report): [parity gate plan](../07-implementation/phase-1/parity-gate-plan-v1.md) §15 and [M1b benchmark page](../07-implementation/phase-1/m1b-benchmark-v1.md).
 **UNCONFIRMED:** the client-core test contents are paraphrased from the Anthropic reference tests (task-126-report); the earlier rulings above stand. **Re-owned:** `unsatisfiableComposition` and `testValue` to F35 (phase 2; task-124-report, OD-62); OD-60 names none. **Open:** whether a shared required-option predicate landed (task 126 left a one-line `length > 0` inline; nothing else is recorded); names `EndpointTestSkipService`, `testSettings`, `resolveScalarRefusal`.
+
+**2026-11-10 (M5c task 500): the remaining `testValue` refusals, derived or kept.** Every rule below is
+stainlex's own, UNCONFIRMED against Stainless, and a fixed function of the schema (P3). Measured on the
+pinned Cloudflare spec (`37e7a4ae`) with `stainlex lint` over the full derived config: 23
+`Unsupported/NotYetWritten` errors before, 21 after. Both F35-owned ones (kind `unsatisfiableComposition`;
+the benchmark had no `testValue`-kind refusal) are gone: `worker_script.worker_script_patch_settings` and
+`workers_for_platforms.namespace_worker_patch_script_settings`. No other benchmark refusal is F35's.
+- **Derived: lists that declare the same item type.** An `allOf` of arrays whose items are one and the same
+  type (`A[] & A[]`, Cloudflare's `bindings`) is one list of `A`, with the largest `minItems` and the
+  smallest `maxItems`. An item that satisfies one of two identical schemas satisfies both. Lists whose items
+  differ and are not all scalars stay refused as `unsatisfiableComposition`.
+- **Derived: a back-reference** (`\1`, `\k<name>`) writes the text its group wrote, groups numbered by their
+  opening parenthesis. A reference to no group stays refused. The value is still checked against the whole
+  pattern, so a wrong guess is never written.
+- **Derived: a Unicode property** (`\p{...}`, `\P{...}`, also inside a class) writes the first printable ASCII
+  character it matches, else the first code point above ASCII (not a surrogate). An unknown property stays
+  refused. The refusal's wording now names only a lookaround or a construct the generator writes no value for.
+- **Derived: a `uri` or an `email` with a `minLength` above its value.** A `uri` takes a path of `a` after its
+  first slash (`https://example.com/aaaa`), an `email` takes `x` at the end of its local part. A `maxLength`
+  below the value stays refused (a shorter value needs a format-specific minimal form no rule here picks), as
+  does an `email` that would need a local part above the 64 characters RFC 5321 allows.
+- **Kept, with the reason:** a lookahead or lookbehind (the value must be searched for, not walked); crossed
+  `minLength`/`maxLength`, `minimum`/`maximum`, or `minItems`/`maxItems` (no value exists); lists whose items
+  share no value, a list beside own properties (no JSON value is both); an `allOf` of two unions of scalars
+  (satisfiable by intersecting the variants, no spec in the fixtures or the benchmark needs it); a `byte`
+  whose `maxLength` is below four; a pattern whose lengths no raise reaches. A group repeated no times writes
+  no text for a back-reference to it (`^x(a)?\1$` is `x`). A required list of a model that
+  contains itself and an undeclared `required` name are not refusals since T11: they are omitted or skipped
+  with `Test/ValueOmitted`.
+
+**2026-11-15 (M5a task 431): the generated Python tests against Prism.** `test/e2e/m5-python-generated-tests.e2e.spec.ts`
+runs the generated pytest suite of `client-core` and `pagination` on the seeded CPython 3.14.3 under Pydantic v2 (one
+cell per language in `pnpm check`; v1 passed too when run, and the process specs cover it), against stainlex's Prism on each fixture's own spec through `TEST_API_BASE_URL`, offline. Steady is never run. Every
+collected test runs, the `aiohttp` client's among them (the `-k "not aiohttp"` deselect is gone from
+`runGeneratedPytest`). Each fixture must pass exactly its count, with none skipped, failed or errored: neither sets
+`skip_test_reason` or `disable_mock_tests`, so this page documents no skip for either (Python writes no D4a skip; a
+blocked method gets no test). A control run of the resource tests with `TEST_API_BASE_URL` naming an address nothing
+serves must fail, so the suite proves it reaches Prism through that variable and not a mock on the default port.
+- **Result:** `client-core` exactly 68 passed; `pagination` exactly 108 passed; 0 skipped, failed or errored.
+- **Open coverage gap: both fixtures run as reductions.** The Python writer refuses both conformance fixtures whole
+  ([F22](f22-python-status.md)), so 431 does not prove their full generated suites.
+  - `client-core` runs as the M4 Python reduction (`test/fixtures/target-python/client-core`): one GET,
+    `cards.retrieve`. The full fixture's server variables are refused, so its environments, header options,
+    idempotency and the `list`, `create` and `export` methods have no generated test here.
+  - `pagination` covers 3 of its 8 schemes: `cursor_id_page`, `cursor_page` and `search_page`, with the resources that
+    page by them (`cards`, `accounts`, `charges`). The 5 refused under F22 are untested: `link_page` (`cursor_url`),
+    `offset_page` (`offset`), `numbered_page` (a `page_number` scheme with no current page field), `single_page`
+    (a top-level-array body) and `continuing_page` (`continue_on_empty_items`). The reduction filters the model after
+    the real pipeline, so it bypasses the writer's refusal rather than proving it. Nothing is added to either model,
+    so Prism serves the spec the SDK was built from.
+  - Full-fixture coverage waits on the Python writer lifting those refusals. Owner: the F22 refused-shape carries
+    (ON-65), recorded by task 432 with the re-owned items ([F22 after M5a](f22-python-m5a.md): phase 3).
+- **Carried from the task 474 re-review.** Writer-kit exports `noFiniteValueReason` and `describeUndeclaredRequired`,
+  which Python's specs read instead of copied text. An omitted value carries `source`, the object keywords or the
+  property type it was derived from, by identity; Python's `rewordCause` rewords only the constraints and emptied
+  unions its type reader built, so a spec's own undeclared required name keeps the deriver's words. A TypeScript spec
+  proves the plain-call keyword block: a `minProperties` field with only an ambiguous `oneOf` value skips the test.
+
+**2026-12-06 (M5b task 466): the generated Go tests.** The Go writer writes `<resource>_test.go`, `client_test.go` and
+`usage_test.go` ([F23](f23-go-status.md)); `test/e2e/m5-go-generated-tests.e2e.spec.ts` runs them against Prism.
+- **Values** come from the writer-kit deriver for untagged scalar fields only, a divergence from H's and A's fully filled
+  literals. Any other value is left out or skips the test (`Test/ValueOmitted`), and a value no value satisfies is a
+  `testValue` shape, as for the other targets.
+- **`Test/NotWritten`** (Note, new, name to confirm) marks a test or test file left out. It covers `client_test.go` or
+  `usage_test.go` whose README example is unset (located at `readme.example_requests`), names a method the tests cannot
+  call (at the slot), or gives a path param no text (at the param). It also covers the two streaming client tests of a
+  streaming SDK, and an endpoint test whose path argument has no value (at the method's spec node).
+- **Mock skips in process specs.** The Go process specs' `runGoOffline` sets `SKIP_MOCK_TESTS=true` by default, so a
+  generated mock test skips there with no mock running. A spec that must see one pass sets it to `false`, as the e2e
+  does.
+
+**2026-12-06 (M5b task 469): the Go runtime's own unit tests are not written.** The pinned Go SDKs ship tests for
+their runtime packages (`internal/apijson/*_test.go`, `packages/param/*_test.go` and others; 11 in H `8dd4897`, 5 in
+O `f279718`, listed in the [F23](f23-go-status.md) checklist fixtures). stainlex writes none. Owner: **phase 3**
+(controller ruling), as they change neither the SDK's surface nor its behaviour.

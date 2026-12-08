@@ -1,10 +1,14 @@
 import { hasStreamingMethod } from '@stainlex/sdk-model';
-import { findWrittenStreaming, typescriptTarget } from '@stainlex/target-typescript';
+import { type ILanguageProfile, ReadmeSectionKind } from '@stainlex/writer-kit';
 
 import {
   defaultReadmeUploadPath,
   readmeInMemoryUploadCode,
 } from '../constants/readme-file-upload.constant.js';
+import type {
+  IReadmeSectionSource,
+  ReadmeSectionBuilders,
+} from '../interfaces/i-readme-section-builders.js';
 import type { IReadmeSectionContext } from '../interfaces/i-readme-section-context.js';
 import type { ReadmeExampleCallService } from './readme-example-call.service.js';
 import type { ReadmeSnippetService } from './readme-snippet.service.js';
@@ -26,28 +30,38 @@ const defaultStreamName = 'stream';
  *   each event is UNCONFIRMED: the reference says only that it is the variable the result is
  *   assigned to (`config-reference-readme-openapi-settings.md`).
  */
-export class ReadmeStreamingUploadSectionService {
+export class ReadmeStreamingUploadSectionService implements IReadmeSectionSource {
   /**
    * @param readmeSnippetService - builds the fences, the client construction and the calls.
    * @param readmeExampleCallService - renders a slot's call with the values a section writes.
+   * @param languageProfile - the target's profile, which says how each method streams in it.
    */
   constructor(
     private readonly readmeSnippetService: ReadmeSnippetService,
     private readonly readmeExampleCallService: ReadmeExampleCallService,
+    private readonly languageProfile: ILanguageProfile,
   ) {}
+
+  /** {@inheritDoc IReadmeSectionSource.listBuilders} */
+  listBuilders(): ReadmeSectionBuilders {
+    return {
+      [ReadmeSectionKind.streaming]: (context) => this.buildStreaming(context),
+      [ReadmeSectionKind.fileUploads]: (context) => this.buildFileUploads(context),
+    };
+  }
 
   /**
    * Writes the streaming section: the `streaming` slot's call, iterated with `for await`.
    *
    * @param context - the section context.
-   * @returns the section, or `null` when no method of the SDK streams in TypeScript (a `skip` that
-   *   lists `node` leaves one out, OD-70). Without a `streaming` slot,
-   *   or with one naming a method TypeScript does not stream (which the SDK model reports), the
-   *   section has prose and no call.
+   * @returns the section, or `null` when no method of the SDK streams in the profile's target (a
+   *   `skip` that lists `node` leaves one out of TypeScript, OD-70). Without a `streaming` slot, or
+   *   with one naming a method the target does not stream (which the SDK model reports), the section
+   *   has prose and no call.
    */
   buildStreaming(context: IReadmeSectionContext): string | null {
     const { model } = context;
-    if (!hasStreamingMethod(model.client.methods, model.resources, [typescriptTarget])) {
+    if (!hasStreamingMethod(model.client.methods, model.resources, [this.languageProfile.target])) {
       return null;
     }
     const lines = [
@@ -55,7 +69,8 @@ export class ReadmeStreamingUploadSectionService {
       'A streaming method resolves to a stream of the events the server sends, which `for await … of` reads one at a time. A method that streams only when asked takes `stream: true`.',
     ];
     const slotCall = this.readmeSnippetService.findOwnSlotCall(context, 'streaming');
-    const streaming = slotCall === null ? null : findWrittenStreaming(slotCall.call.method);
+    const streaming =
+      slotCall === null ? null : this.languageProfile.findWrittenStreaming(slotCall.call.method);
     if (slotCall !== null && streaming !== null) {
       const { paramDiscriminator } = streaming;
       const streamName = slotCall.example.assignTo ?? defaultStreamName;
@@ -67,7 +82,7 @@ export class ReadmeStreamingUploadSectionService {
       lines.push(
         this.readmeSnippetService.fence([
           `const ${streamName} = await ${this.readmeSnippetService.renderCall(call)};`,
-          `for await (const event of ${streamName}) {`,
+          this.languageProfile.renderAsyncIteration('event', streamName),
           '  console.log(event);',
           '}',
         ]),

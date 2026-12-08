@@ -2,6 +2,7 @@ import type { IClientOptionConfig } from './i-client-option-config.js';
 import type { IDefaultRetriesConfig } from './i-default-retries-config.js';
 import type { IIdempotencyConfig } from './i-idempotency-config.js';
 import type { IJsonObject } from './i-json-value.js';
+import type { IPythonClientSettingsConfig } from './i-python-client-settings-config.js';
 
 /**
  * The `client_settings` section of `stainless.yml`, as far as stainlex reads it.
@@ -39,4 +40,6 @@ export interface IClientSettingsConfig {
    * `X-Stainless-Timeout` (F18); `false` when unset.
    */
   readonly omit_stainless_headers?: boolean;
+  /** The settings only the Python SDK reads (F22). */
+  readonly python?: IPythonClientSettingsConfig;
 }

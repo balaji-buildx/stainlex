@@ -1,0 +1,140 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`query params on v1, and the query settings on both surfaces (M5b task 457) > writes a v1 query params struct as snapshotted: param.Field query tags and a URLQuery with no error; gofmt-clean, vets > item.go 1`] = `
+"// File generated from our OpenAPI spec by stainlex 0.0.0-test.
+
+package itemco
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/http"
+	"net/url"
+	"slices"
+	"time"
+
+	"example.invalid/itemco-go/internal/apijson"
+	"example.invalid/itemco-go/internal/apiquery"
+	"example.invalid/itemco-go/internal/param"
+	"example.invalid/itemco-go/internal/requestconfig"
+	"example.invalid/itemco-go/option"
+)
+
+// ItemService contains methods and other services that help with interacting with
+// the itemco API.
+//
+// Note, unlike clients, this service does not read variables from the environment
+// automatically. You should not instantiate this service directly, and instead use
+// the [NewItemService] method instead.
+type ItemService struct {
+	Options []option.RequestOption
+}
+
+// NewItemService generates a new service that applies the given options to each
+// request. These options are applied after the parent client's options (if there
+// is one), and before any request-specific options.
+func NewItemService(opts ...option.RequestOption) (r *ItemService) {
+	r = &ItemService{}
+	r.Options = opts
+	return
+}
+
+func (r *ItemService) Get(ctx context.Context, itemID string, query ItemGetParams, opts ...option.RequestOption) (res *Item, err error) {
+	opts = slices.Concat(r.Options, opts)
+	if itemID == "" {
+		err = errors.New("missing required item_id parameter")
+		return nil, err
+	}
+	path := fmt.Sprintf("items/%s", itemID)
+	err = requestconfig.ExecuteNewRequest(ctx, http.MethodGet, path, query, &res, opts...)
+	return res, err
+}
+
+func (r *ItemService) List(ctx context.Context, query ItemListParams, opts ...option.RequestOption) (res *Item, err error) {
+	opts = slices.Concat(r.Options, opts)
+	path := "items"
+	err = requestconfig.ExecuteNewRequest(ctx, http.MethodGet, path, query, &res, opts...)
+	return res, err
+}
+
+type Item struct {
+	ID   string   \`json:"id" api:"required"\`
+	JSON itemJSON \`json:"-"\`
+}
+
+// itemJSON contains the JSON metadata for the struct [Item]
+type itemJSON struct {
+	ID          apijson.Field
+	raw         string
+	ExtraFields map[string]apijson.Field
+}
+
+func (r *Item) UnmarshalJSON(data []byte) (err error) {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+func (r itemJSON) RawJSON() string {
+	return r.raw
+}
+
+type ItemGetParams struct {
+	Expand param.Field[string] \`query:"expand"\`
+}
+
+// URLQuery serializes [ItemGetParams]'s query parameters as \`url.Values\`.
+func (r ItemGetParams) URLQuery() (v url.Values) {
+	return apiquery.MarshalWithSettings(r, apiquery.QuerySettings{
+		ArrayFormat:  apiquery.ArrayQueryFormatComma,
+		NestedFormat: apiquery.NestedQueryFormatBrackets,
+	})
+}
+
+type ItemListParams struct {
+	Limit  param.Field[int64]                \`query:"limit" api:"required"\`
+	Active param.Field[bool]                 \`query:"active"\`
+	Ids    param.Field[[]string]             \`query:"ids"\`
+	Kinds  param.Field[[]ItemListParamsKind] \`query:"kinds"\`
+	Since  param.Field[time.Time]            \`query:"since" format:"date-time"\`
+	Status param.Field[ItemListParamsStatus] \`query:"status"\`
+}
+
+// URLQuery serializes [ItemListParams]'s query parameters as \`url.Values\`.
+func (r ItemListParams) URLQuery() (v url.Values) {
+	return apiquery.MarshalWithSettings(r, apiquery.QuerySettings{
+		ArrayFormat:  apiquery.ArrayQueryFormatComma,
+		NestedFormat: apiquery.NestedQueryFormatBrackets,
+	})
+}
+
+type ItemListParamsKind string
+
+const (
+	ItemListParamsKindSmall ItemListParamsKind = "small"
+	ItemListParamsKindLarge ItemListParamsKind = "large"
+)
+
+func (r ItemListParamsKind) IsKnown() bool {
+	switch r {
+	case ItemListParamsKindSmall, ItemListParamsKindLarge:
+		return true
+	}
+	return false
+}
+
+type ItemListParamsStatus string
+
+const (
+	ItemListParamsStatusActive ItemListParamsStatus = "active"
+	ItemListParamsStatusClosed ItemListParamsStatus = "closed"
+)
+
+func (r ItemListParamsStatus) IsKnown() bool {
+	switch r {
+	case ItemListParamsStatusActive, ItemListParamsStatusClosed:
+		return true
+	}
+	return false
+}
+"
+`;

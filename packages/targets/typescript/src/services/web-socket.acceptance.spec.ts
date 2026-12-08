@@ -12,7 +12,7 @@ import { ConformanceCallShape, type IOutputFile, UnwritableShapeKind } from '@st
 import { afterAll, describe, expect, it } from 'vitest';
 
 import { createTypescriptModule } from '../typescript.module.js';
-import { compileStrictly } from './typescript-compile.spec-support.js';
+import { compileStrictly } from '../test-support/typescript-compile.spec-support.js';
 import { requireShape } from './unwritable-shape.spec-support.js';
 
 const context = { generatorVersion: '0.0.0-test' };
@@ -75,6 +75,8 @@ interface IWebSocketSdkVariant {
   configLines?: readonly string[];
   /** Lines under `resources.realtime`, after its methods, such as `subresources` or `models`. */
   realtimeLines?: readonly string[];
+  /** The `health` line under `resources.$client.methods`, `health: get /health` unless given. */
+  healthLine?: string;
 }
 
 /** A spec with one HTTP endpoint, the two event unions of a realtime socket and its query. */
@@ -153,7 +155,7 @@ async function buildModel(variant: IWebSocketSdkVariant = {}): Promise<ISdkModel
       'resources:',
       '  $client:',
       '    methods:',
-      '      health: get /health',
+      variant.healthLine ?? '      health: get /health',
       '  realtime:',
       '    methods:',
       variant.webSocketLine ?? connectLine,
@@ -499,6 +501,31 @@ describe('what TypeScript refuses about a websocket method (F14, P1 writer rule)
       description:
         'websocket method realtime.connect: its type name RealtimeServerEvent is a name another type already has',
     });
+  });
+
+  it('a handshake whose root alternative needs two schemes on one header together is refused under per-endpoint security (F11, task 508)', async () => {
+    const model = await buildModel({
+      componentLines: [
+        '  securitySchemes:',
+        '    FirstAuth: { type: http, scheme: bearer }',
+        '    SecondAuth: { type: http, scheme: bearer }',
+      ],
+      configLines: [
+        'edition: 2026-01-30',
+        'security: [{ FirstAuth: [], SecondAuth: [] }]',
+        'client_settings:',
+        '  opts:',
+        '    first: { type: string, auth: { security_scheme: FirstAuth } }',
+        '    second: { type: string, auth: { security_scheme: SecondAuth } }',
+      ],
+      healthLine: '      health: { endpoint: get /health, skip: [typescript] }',
+    });
+
+    const shapes = typeScriptWriter.findUnwritableShapes(model);
+    expect(shapes.map(({ kind }) => kind)).toEqual([UnwritableShapeKind.duplicateAuthHeader]);
+    expect(requireShape(shapes, UnwritableShapeKind.duplicateAuthHeader).description).toContain(
+      'FirstAuth + SecondAuth',
+    );
   });
 
   it('an event type that uses a model TypeScript leaves out is refused', async () => {

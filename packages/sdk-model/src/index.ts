@@ -1,11 +1,19 @@
+/**
+ * The one HTTP header-name pattern (an RFC 9110 token), owned by `@stainlex/config`, which validates
+ * header names in `stainless.yml`. Re-exported so a target, which may import only `sdk-model` and
+ * `writer-kit`, checks a header name the SDK model carries against the same pattern.
+ */
+export { headerNamePattern } from '@stainlex/config';
 export {
   mockServerBaseUrl,
   mockServerHost,
   mockServerPort,
   testBaseUrlVariable,
 } from './constants/mock-server-address.constant.js';
+export { toPropertySnakeName } from './constants/property-snake-name.constant.js';
 export { defaultInitialisms } from './constants/default-initialisms.constant.js';
 export { defaultLicenseName } from './constants/default-license-name.constant.js';
+export { sharedResourceName } from './constants/reserved-resource-names.constant.js';
 export {
   bodilessHttpMethods,
   declaresSuccessResponse,
@@ -20,6 +28,7 @@ export {
   isParamsField,
   isPositionalArgument,
 } from './constants/parameter-presence.constant.js';
+export { findDeclaredResponseType } from './constants/paginated-response.constant.js';
 export {
   isSpreadBody,
   listSpreadBodyFieldNames,
@@ -33,6 +42,7 @@ export {
 } from './constants/option-transport-keys.constant.js';
 export { ArrayFormat } from './enums/array-format.enum.js';
 export { BrowserState } from './enums/browser-state.enum.js';
+export { RegistryAuthMethod } from './enums/registry-auth-method.enum.js';
 export { HttpMethod } from './enums/http-method.enum.js';
 export { ModelWireUse } from './enums/model-wire-use.enum.js';
 export { NestedFormat } from './enums/nested-format.enum.js';
@@ -78,6 +88,7 @@ export type { IModelDefinition } from './interfaces/i-model-definition.js';
 export type { IModelTypeReference } from './interfaces/i-model-type-reference.js';
 export type { INamingOverrideModel } from './interfaces/i-naming-override-model.js';
 export type { IObjectTypeReference } from './interfaces/i-object-type-reference.js';
+export type { INestedTypeNameModel } from './interfaces/i-nested-type-name-model.js';
 export type { IPackageConstantModel } from './interfaces/i-package-constant-model.js';
 export type { IReadmeExampleModel } from './interfaces/i-readme-example-model.js';
 export type { IReadmeExampleTypeModel } from './interfaces/i-readme-example-type-model.js';
@@ -95,7 +106,15 @@ export type { ILicenseModel } from './interfaces/i-license-model.js';
 export type { IRetryPolicyModel } from './interfaces/i-retry-policy-model.js';
 export type { IRequestDefaultsModel } from './interfaces/i-request-defaults-model.js';
 export type { ISdkModel } from './interfaces/i-sdk-model.js';
+export type { IConfiguredTargetModel } from './interfaces/i-configured-target-model.js';
+export type { IGoOptionsModel } from './interfaces/i-go-options-model.js';
+export type { IGoTargetModel } from './interfaces/i-go-target-model.js';
+export type { IPythonHttpLimitsModel } from './interfaces/i-python-http-limits-model.js';
+export type { IPythonTargetModel } from './interfaces/i-python-target-model.js';
+export type { ITargetQueryDefaultModel } from './interfaces/i-target-query-default-model.js';
 export type { ITargetPackageModel } from './interfaces/i-target-package-model.js';
+export type { IRegistryPublishingModel } from './interfaces/i-registry-publishing-model.js';
+export type { ITargetEditionDefaults } from './interfaces/i-target-edition-defaults.js';
 export type { ITestSettingsModel } from './interfaces/i-test-settings-model.js';
 export type { ISdkModelModule } from './interfaces/i-sdk-model-module.js';
 export type { ISdkModelSource } from './interfaces/i-sdk-model-source.js';
@@ -110,7 +129,19 @@ export type { IValueConstraintsModel } from './interfaces/i-value-constraints-mo
 export type { IUnmodelledShape } from './interfaces/i-unmodelled-shape.js';
 export type { IWebSocketMethodModel } from './interfaces/i-web-socket-method-model.js';
 export { createSdkModelModule } from './sdk-model.module.js';
+export { ExtensionScanService } from './services/extension-scan.service.js';
 export { ModelNamingService } from './services/model-naming.service.js';
+export { ModelWireUseService } from './services/model-wire-use.service.js';
 export { SdkModelBuilderService } from './services/sdk-model-builder.service.js';
+export { compareOrdinal, SdkModelDiffService } from './services/sdk-model-diff.service.js';
 export { hasPaginatedMethod } from './constants/paginated-method.constant.js';
 export { hasStreamingMethod } from './constants/streaming-method.constant.js';
+export type { ISdkDefaultChange } from './interfaces/i-sdk-default-change.js';
+export type { ISdkMethodChange } from './interfaces/i-sdk-method-change.js';
+export type { ISdkMethodEntry } from './interfaces/i-sdk-method-entry.js';
+export type { ISdkModelDiff } from './interfaces/i-sdk-model-diff.js';
+export { extensionCatalogue } from './constants/extension-catalogue.constant.js';
+export { honouredExtensions } from './constants/honoured-extensions.constant.js';
+export { npmRegistry, pypiRegistry } from './constants/package-registries.constant.js';
+export type { IExtensionDefinition } from './interfaces/i-extension-definition.js';
+export type { IHonouredExtension } from './interfaces/i-honoured-extension.js';

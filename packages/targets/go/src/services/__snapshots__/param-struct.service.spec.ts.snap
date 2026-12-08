@@ -1,0 +1,343 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`the v2 params (M5b task 449) > writes every params shape as snapshotted; the SDK builds and its Go test passes > item.go 1`] = `
+"// File generated from our OpenAPI spec by stainlex 0.0.0-test.
+
+package paramco
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"io"
+	"mime/multipart"
+	"net/http"
+	"net/url"
+	"slices"
+
+	"example.invalid/paramco-go/internal/apiform"
+	"example.invalid/paramco-go/internal/apijson"
+	"example.invalid/paramco-go/internal/apiquery"
+	"example.invalid/paramco-go/internal/requestconfig"
+	"example.invalid/paramco-go/option"
+	"example.invalid/paramco-go/packages/param"
+	"example.invalid/paramco-go/packages/respjson"
+	"example.invalid/paramco-go/shared/constant"
+)
+
+// ItemService contains methods and other services that help with interacting with
+// the paramco API.
+//
+// Note, unlike clients, this service does not read variables from the environment
+// automatically. You should not instantiate this service directly, and instead use
+// the [NewItemService] method instead.
+type ItemService struct {
+	Options []option.RequestOption
+}
+
+// NewItemService generates a new service that applies the given options to each
+// request. These options are applied after the parent client's options (if there
+// is one), and before any request-specific options.
+func NewItemService(opts ...option.RequestOption) (r ItemService) {
+	r = ItemService{}
+	r.Options = opts
+	return
+}
+
+func (r *ItemService) New(ctx context.Context, body ItemNewParams, opts ...option.RequestOption) (res *Item, err error) {
+	opts = slices.Concat(r.Options, opts)
+	path := "items"
+	err = requestconfig.ExecuteNewRequest(ctx, http.MethodPost, path, body, &res, opts...)
+	return res, err
+}
+
+func (r *ItemService) List(ctx context.Context, query ItemListParams, opts ...option.RequestOption) (res *Item, err error) {
+	opts = slices.Concat(r.Options, opts)
+	path := "items"
+	err = requestconfig.ExecuteNewRequest(ctx, http.MethodGet, path, query, &res, opts...)
+	return res, err
+}
+
+func (r *ItemService) Upload(ctx context.Context, body ItemUploadParams, opts ...option.RequestOption) (res *Item, err error) {
+	opts = slices.Concat(r.Options, opts)
+	path := "items/upload"
+	err = requestconfig.ExecuteNewRequest(ctx, http.MethodPost, path, body, &res, opts...)
+	return res, err
+}
+
+type Item struct {
+	ID     string \`json:"id" api:"required"\`
+	Window Window \`json:"window"\`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		ID          respjson.Field
+		Window      respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} \`json:"-"\`
+}
+
+// Returns the unmodified JSON received from the API
+func (r Item) RawJSON() string { return r.JSON.raw }
+func (r *Item) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// The item tier.
+type Tier string
+
+const (
+	TierGold   Tier = "gold"
+	TierSilver Tier = "silver"
+)
+
+// Who owns the item.
+//
+// The property Email is required.
+type OwnerParam struct {
+	Email string            \`json:"email" api:"required"\`
+	Team  param.Opt[string] \`json:"team,omitzero"\`
+	paramObj
+}
+
+func (r OwnerParam) MarshalJSON() (data []byte, err error) {
+	type shadow OwnerParam
+	return param.MarshalObject(r, (*shadow)(&r))
+}
+func (r *OwnerParam) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+type Window struct {
+	Length int64 \`json:"length" api:"required"\`
+	// Any of "days", "weeks".
+	Unit WindowUnit \`json:"unit"\`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		Length      respjson.Field
+		Unit        respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} \`json:"-"\`
+}
+
+// Returns the unmodified JSON received from the API
+func (r Window) RawJSON() string { return r.JSON.raw }
+func (r *Window) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// ToParam converts this Window to a WindowParam.
+//
+// Warning: the fields of the param type will not be present. ToParam should only
+// be used at the last possible moment before sending a request. Test for this with
+// WindowParam.Overrides()
+func (r Window) ToParam() WindowParam {
+	return param.Override[WindowParam](json.RawMessage(r.RawJSON()))
+}
+
+type WindowUnit string
+
+const (
+	WindowUnitDays  WindowUnit = "days"
+	WindowUnitWeeks WindowUnit = "weeks"
+)
+
+// The property Length is required.
+type WindowParam struct {
+	Length int64 \`json:"length" api:"required"\`
+	// Any of "days", "weeks".
+	Unit WindowUnit \`json:"unit,omitzero"\`
+	paramObj
+}
+
+func (r WindowParam) MarshalJSON() (data []byte, err error) {
+	type shadow WindowParam
+	return param.MarshalObject(r, (*shadow)(&r))
+}
+func (r *WindowParam) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+type ItemNewParams struct {
+	Title param.Opt[string] \`json:"title,omitzero" api:"required"\`
+	// The item kind.
+	//
+	// Any of "small", "large".
+	Kind ItemNewParamsKind \`json:"kind,omitzero" api:"required"\`
+	// The item name.
+	Name  string           \`json:"name" api:"required"\`
+	Size  int64            \`json:"size" api:"required"\`
+	Count param.Opt[int64] \`json:"count,omitzero"\`
+	// A note.
+	Memo  param.Opt[string] \`json:"memo,omitzero"\`
+	Owner OwnerParam        \`json:"owner,omitzero"\`
+	Tags  []string          \`json:"tags,omitzero"\`
+	// Any of "gold", "silver".
+	Tier   Tier        \`json:"tier,omitzero"\`
+	Window WindowParam \`json:"window,omitzero"\`
+	// The object type.
+	//
+	// This field can be elided, and will marshal its zero value as "item".
+	Type constant.Item \`json:"type" default:"item"\`
+	paramObj
+}
+
+func (r ItemNewParams) MarshalJSON() (data []byte, err error) {
+	type shadow ItemNewParams
+	return param.MarshalObject(r, (*shadow)(&r))
+}
+func (r *ItemNewParams) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// The item kind.
+type ItemNewParamsKind string
+
+const (
+	ItemNewParamsKindSmall ItemNewParamsKind = "small"
+	ItemNewParamsKindLarge ItemNewParamsKind = "large"
+)
+
+type ItemListParams struct {
+	Path string \`query:"path" api:"required" json:"-"\`
+	// Any of "open", "closed".
+	State  ItemListParamsState \`query:"state,omitzero" api:"required" json:"-"\`
+	Cursor param.Opt[string]   \`query:"cursor,omitzero" json:"-"\`
+	Limit  param.Opt[int64]    \`query:"limit,omitzero" json:"-"\`
+	// Any of "gold", "silver".
+	Tier Tier \`query:"tier,omitzero" json:"-"\`
+	paramObj
+}
+
+// URLQuery serializes [ItemListParams]'s query parameters as \`url.Values\`.
+func (r ItemListParams) URLQuery() (v url.Values, err error) {
+	return apiquery.MarshalWithSettings(r, apiquery.QuerySettings{
+		ArrayFormat:  apiquery.ArrayQueryFormatComma,
+		NestedFormat: apiquery.NestedQueryFormatBrackets,
+	})
+}
+
+type ItemListParamsState string
+
+const (
+	ItemListParamsStateOpen   ItemListParamsState = "open"
+	ItemListParamsStateClosed ItemListParamsState = "closed"
+)
+
+type ItemUploadParams struct {
+	File  io.Reader         \`json:"file,omitzero" api:"required" format:"binary"\`
+	Size  int64             \`json:"size" api:"required"\`
+	Label param.Opt[string] \`json:"label,omitzero"\`
+	paramObj
+}
+
+func (r ItemUploadParams) MarshalMultipart() (data []byte, contentType string, err error) {
+	buf := bytes.NewBuffer(nil)
+	writer := multipart.NewWriter(buf)
+	err = apiform.MarshalRoot(r, writer)
+	if err == nil {
+		err = apiform.WriteExtras(writer, r.ExtraFields())
+	}
+	if err != nil {
+		writer.Close()
+		return nil, "", err
+	}
+	err = writer.Close()
+	if err != nil {
+		return nil, "", err
+	}
+	return buf.Bytes(), writer.FormDataContentType(), nil
+}
+"
+`;
+
+exports[`the v2 params (M5b task 449) > writes every params shape as snapshotted; the SDK builds and its Go test passes > shared/constant/constants.go 1`] = `
+"// File generated from our OpenAPI spec by stainlex 0.0.0-test.
+
+package constant
+
+import (
+	shimjson "example.invalid/paramco-go/internal/encoding/json"
+)
+
+type Constant[T any] interface {
+	Default() T
+}
+
+// ValueOf gives the default value of a constant from its type. It's helpful when
+// constructing constants as variants in a one-of. Note that empty structs are
+// marshalled by default. Usage: constant.ValueOf[constant.Foo]()
+func ValueOf[T Constant[T]]() T {
+	var t T
+	return t.Default()
+}
+
+type Item string // Always "item"
+
+func (c Item) Default() Item { return "item" }
+
+func (c Item) MarshalJSON() ([]byte, error) { return marshalString(c) }
+
+type constant[T any] interface {
+	Constant[T]
+	*T
+}
+
+func marshalString[T ~string, PT constant[T]](v T) ([]byte, error) {
+	var zero T
+	if v == zero {
+		v = PT(&v).Default()
+	}
+	return shimjson.Marshal(string(v))
+}
+"
+`;
+
+exports[`the v2 params (M5b task 449) > writes the params of serialisation's methods v2 now admits as snapshotted > serialisation items.count 1`] = `
+"type ItemCountParams struct {
+	Limit param.Opt[int64] \`query:"limit,omitzero" json:"-"\`
+	paramObj
+}
+
+// URLQuery serializes [ItemCountParams]'s query parameters as \`url.Values\`.
+func (r ItemCountParams) URLQuery() (v url.Values, err error) {
+	return apiquery.MarshalWithSettings(r, apiquery.QuerySettings{
+		ArrayFormat:  apiquery.ArrayQueryFormatComma,
+		NestedFormat: apiquery.NestedQueryFormatBrackets,
+	})
+}"
+`;
+
+exports[`the v2 params (M5b task 449) > writes the params of serialisation's methods v2 now admits as snapshotted > serialisation items.issue 1`] = `
+"type ItemIssueParams struct {
+	Name string \`json:"name" api:"required"\`
+	// This field can be elided, and will marshal its zero value as "token".
+	Kind constant.Token \`json:"kind" default:"token"\`
+	paramObj
+}
+
+func (r ItemIssueParams) MarshalJSON() (data []byte, err error) {
+	type shadow ItemIssueParams
+	return param.MarshalObject(r, (*shadow)(&r))
+}
+func (r *ItemIssueParams) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}"
+`;
+
+exports[`the v2 params (M5b task 449) > writes the params of serialisation's methods v2 now admits as snapshotted > serialisation items.update 1`] = `
+"type ItemUpdateParams struct {
+	Name     param.Opt[string] \`json:"name,omitzero"\`
+	Nickname param.Opt[string] \`json:"nickname,omitzero"\`
+	paramObj
+}
+
+func (r ItemUpdateParams) MarshalJSON() (data []byte, err error) {
+	type shadow ItemUpdateParams
+	return param.MarshalObject(r, (*shadow)(&r))
+}
+func (r *ItemUpdateParams) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}"
+`;

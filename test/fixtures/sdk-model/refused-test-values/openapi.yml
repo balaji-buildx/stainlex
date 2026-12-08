@@ -81,4 +81,4 @@ components:
       properties:
         code:
           type: string
-          pattern: '^(a)\1$'
+          pattern: '^(?=b)a$'

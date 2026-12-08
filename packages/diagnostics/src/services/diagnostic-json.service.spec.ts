@@ -12,6 +12,7 @@ const scrambledDiagnostic: IDiagnostic = {
   location: {
     config: { keyPath: 'targets.node', column: 3, line: 7, file: 'stainless.yml' },
     spec: { jsonPointer: '/paths', column: 1, line: 2, file: 'openapi.yml' },
+    surface: { symbol: 'Client.messages.create', target: 'typescript' },
   },
   message: 'A finding.',
   severity: DiagnosticSeverity.warning,
@@ -43,7 +44,8 @@ describe('DiagnosticJsonService', () => {
       'target',
       'fix',
     ]);
-    expect(Object.keys(written?.location ?? {})).toEqual(['spec', 'config']);
+    expect(Object.keys(written?.location ?? {})).toEqual(['spec', 'config', 'surface']);
+    expect(Object.keys(written?.location.surface ?? {})).toEqual(['target', 'symbol']);
     expect(Object.keys(written?.location.spec ?? {})).toEqual([
       'file',
       'line',
@@ -62,7 +64,7 @@ describe('DiagnosticJsonService', () => {
   it('keeps the input order, writes null for absent locations and leaves out an absent patch', () => {
     const bare: IDiagnostic = {
       ...scrambledDiagnostic,
-      location: { spec: null, config: null },
+      location: { spec: null, config: null, surface: null },
       target: null,
       fix: null,
     };
@@ -76,7 +78,8 @@ describe('DiagnosticJsonService', () => {
         '    "message": "A finding.",',
         '    "location": {',
         '      "spec": null,',
-        '      "config": null',
+        '      "config": null,',
+        '      "surface": null',
         '    },',
         '    "target": null,',
         '    "fix": null',

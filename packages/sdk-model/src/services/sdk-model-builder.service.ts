@@ -1,10 +1,11 @@
-import { EditionSwitch, type ITargetsConfig } from '@stainlex/config';
+import { EditionSwitch } from '@stainlex/config';
 import {
   type DiagnosticCollector,
   DiagnosticSeverity,
   PipelineStoppedException,
 } from '@stainlex/diagnostics';
 
+import { listPropertyOnlyNullableReferences } from '../constants/nullable-component.constant.js';
 import { ArrayFormat } from '../enums/array-format.enum.js';
 import type { IClientModel } from '../interfaces/i-client-model.js';
 import type { IDeclaredModel } from '../interfaces/i-declared-model.js';
@@ -16,7 +17,6 @@ import type { IMultipartSettingsModel } from '../interfaces/i-multipart-settings
 import type { IPackageConstantModel } from '../interfaces/i-package-constant-model.js';
 import type { IResourceModel } from '../interfaces/i-resource-model.js';
 import type { IResourceTree } from '../interfaces/i-resource-tree.js';
-import type { ITargetPackageModel } from '../interfaces/i-target-package-model.js';
 import type { ISdkModel } from '../interfaces/i-sdk-model.js';
 import type { ISdkModelBuildContext } from '../interfaces/i-sdk-model-build-context.js';
 import type { ISdkModelBuilderParts } from '../interfaces/i-sdk-model-builder-parts.js';
@@ -149,7 +149,7 @@ export class SdkModelBuilderService {
     context: ISdkModelBuildContext,
   ): Pick<ISdkModel, 'models' | 'client' | 'resources' | 'paginationSchemes'> {
     const models = this.parts.modelWireUseService.recordWireUse(tree, [
-      ...declaredDefinitions,
+      ...this.parts.modelWireUseService.recordSpecReach(tree, declaredDefinitions, context),
       ...this.parts.modelDefinitionService.buildSharedModelDefinitions(context),
     ]);
     const paginationSchemes = this.parts.paginationSchemeService.buildSchemes(context);
@@ -159,6 +159,7 @@ export class SdkModelBuilderService {
       models,
       context,
     );
+    this.parts.namingOverrideExtensionService.reportUncarriedMergedOverrides(context);
     return { models, client: { ...client, methods: clientMethods }, resources, paginationSchemes };
   }
 
@@ -173,10 +174,30 @@ export class SdkModelBuilderService {
     source: ISdkModelSource,
   ): Pick<
     ISdkModel,
-    'targetPackages' | 'organizationName' | 'docsUrl' | 'readmeExamples' | 'readme' | 'testSettings'
+    | 'targetPackages'
+    | 'pythonTarget'
+    | 'goTarget'
+    | 'organizationName'
+    | 'docsUrl'
+    | 'readmeExamples'
+    | 'readme'
+    | 'testSettings'
   > {
     return {
-      targetPackages: this.listTargetPackages(context),
+      ...this.parts.targetOptionModelService.buildTargets(context, {
+        isNullableMapItemsDefault: this.parts.editionService.isSwitchOn(
+          EditionSwitch.goNullableMapItems,
+          source.editions,
+          source.config,
+          'go',
+        ),
+        isPythonUvDefault: this.parts.editionService.isSwitchOn(
+          EditionSwitch.pythonUv,
+          source.editions,
+          source.config,
+          'python',
+        ),
+      }),
       organizationName: context.config.organization.name,
       docsUrl: context.config.organization.docs ?? null,
       readme: this.parts.readmeModelService.buildReadmeModel(context.config),
@@ -187,16 +208,6 @@ export class SdkModelBuilderService {
       ),
       testSettings: this.parts.testSettingsService.buildTestSettings(context),
     };
-  }
-
-  /**
-   * Reads each target's `package_name`. Only `targets.typescript.package_name` is typed, and so
-   * honoured, in M1a; another target's joins with that target's writer.
-   */
-  private listTargetPackages(context: IModelDeclarationContext): ITargetPackageModel[] {
-    const target: keyof ITargetsConfig = 'typescript';
-    const packageName = context.config.targets?.[target]?.package_name;
-    return packageName === undefined ? [] : [{ target, packageName }];
   }
 
   /**
@@ -222,11 +233,12 @@ export class SdkModelBuilderService {
       new Map([...entries].reverse());
     const declaredModelNames = new Set(declaredModels.map(({ name }) => name));
     const claimedTypeNames = new Set<string>();
+    const references = this.parts.modelDeclarationService.listModelReferences(declaredModels);
     const isSwitchOn = (editionSwitch: EditionSwitch): boolean =>
       this.parts.editionService.isSwitchOn(editionSwitch, source.editions, source.config, null);
     return {
       ...declarationContext,
-      modelNamesByReference: firstOf(this.listModelReferences(declaredModels)),
+      modelNamesByReference: firstOf(references),
       modelNamesByDuplicatePointer: firstOf(
         declaredModels.flatMap(({ name, duplicateReferences }) =>
           duplicateReferences.map((reference): [string, string] => [
@@ -235,23 +247,26 @@ export class SdkModelBuilderService {
           ]),
         ),
       ),
+      propertyOnlyNullableReferences: listPropertyOnlyNullableReferences(source.spec),
       ownModelPointer: null,
       direction: null,
       isMultipartBody: false,
       isVariantTitleFirst: isSwitchOn(EditionSwitch.unionVariantNameFromTitle),
       sharedTypes: this.parts.normalizerService.isV2(source.editions, source.config)
-        ? { namesByReference: new Map(), models: [], declaredModelNames, claimedTypeNames }
+        ? {
+            namesByReference: new Map(),
+            typeNames: new Set(),
+            models: [],
+            declaredModelNames,
+            claimedTypeNames,
+          }
         : null,
       endpointsByKey: new Map(endpoints.map((endpoint) => [endpoint.key, endpoint])),
-      modelNamesByLink: new Map(
-        declaredModels.flatMap(({ name, resourcePath, configName, aliasTarget }) =>
-          aliasTarget === null
-            ? [[this.parts.modelNamingService.formatModelLink(resourcePath, configName), name]]
-            : [],
-        ),
-      ),
+      modelNamesByLink: new Map(this.parts.modelDeclarationService.listModelLinks(declaredModels)),
       declaredModelNames,
       claimedTypeNames,
+      claimedTypeNamesByFamily: new Map(),
+      namingOverrideCarriers: new Map(),
       leftOutEndpointKeys: new Set<string>(),
       reservedTypeNames: source.reservedTypeNames,
       generatedTargets: source.extensionScanTargets.generatedTargets,
@@ -263,23 +278,6 @@ export class SdkModelBuilderService {
           declarationContext,
         ),
     };
-  }
-
-  /**
-   * Lists every reference a declared model covers, in source order: its own reference, when it has
-   * a schema, then each of its `deduplicate` entries (erratum 33-R3(1)). Extracted from
-   * `createContext` to keep that method within the function-length cap.
-   *
-   * @param declaredModels - the declared models, in source order.
-   * @returns each covered reference paired with the name of the model that covers it.
-   */
-  private listModelReferences(declaredModels: readonly IDeclaredModel[]): Array<[string, string]> {
-    return declaredModels.flatMap(
-      ({ name, reference, schema, duplicateReferences }): Array<[string, string]> =>
-        [...(reference === null || schema === null ? [] : [reference]), ...duplicateReferences].map(
-          (covered) => [covered, name],
-        ),
-    );
   }
 
   /**
@@ -336,11 +334,12 @@ export class SdkModelBuilderService {
     if (configuredEndpointCount > 0 || hasUnboundMethod) {
       return configuredEndpointCount;
     }
+    const resourcesLocation = context.configDocument.positions.positionOf('resources');
     const diagnostic = {
       code: 'NoHTTPMethodFound',
       severity: DiagnosticSeverity.fatal,
       message: 'No endpoint is bound to a method in resources, so there is nothing to generate.',
-      location: { spec: null, config: context.configDocument.positions.positionOf('resources') },
+      location: { spec: null, config: resourcesLocation, surface: null },
       target: null,
       fix: "Add a method such as retrieve: 'get /accounts/{id}' to a resource.",
     };
@@ -363,7 +362,7 @@ export class SdkModelBuilderService {
     const client = this.parts.clientModelService.buildClient(
       context,
       tree.clientMethods,
-      this.listWrittenMethods(tree.resources, tree.clientMethods),
+      this.parts.resourceTreeService.listMethods(tree.resources, tree.clientMethods),
       {
         isPerEndpointSecurity: isSwitchOn(EditionSwitch.perEndpointSecurity),
         isPnpmDefault: isSwitchOn(EditionSwitch.typescriptPnpm, 'typescript'),
@@ -371,22 +370,6 @@ export class SdkModelBuilderService {
     );
     this.parts.webSocketMethodService.reportUnusedDependencies(client, tree.resources, context);
     return client;
-  }
-
-  /**
-   * Lists every method of the tree in source order: the given methods, then each resource's own and
-   * its sub-resources'.
-   */
-  private listWrittenMethods(
-    resources: readonly IResourceModel[],
-    methods: readonly IMethodModel[],
-  ): IMethodModel[] {
-    return [
-      ...methods,
-      ...resources.flatMap((resource) =>
-        this.listWrittenMethods(resource.subresources, resource.methods),
-      ),
-    ];
   }
 
   /**

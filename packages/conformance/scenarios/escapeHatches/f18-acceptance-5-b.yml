@@ -1,4 +1,4 @@
-fixture: client-quiet
+fixture: client-quiet-static
 description: 'F18 acceptance 5, omitted half: with omit_stainless_headers true, a request carries none of the six platform headers, the retry count or the timeout, and still carries its User-Agent.'
 client: { env: { ACME_API_KEY: k_env } }
 routes:
@@ -22,3 +22,8 @@ expect:
         user-agent: { present: true }
   outcomes: [{ result: { id: c1 } }]
 divergences: []
+targetExceptions:
+  - target: go
+    kind: notWritten
+    owner: 'phase 3, re-check on new evidence'
+    reason: 'omit_stainless_headers: NOT PINNED, every pinned requestconfig.go sets the X-Stainless headers unconditionally (A and H :163-171, K :151-159, L and O :159-167) (task 463 evidence survey)'

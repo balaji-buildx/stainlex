@@ -23,7 +23,10 @@ import type { RequestInfo } from '../src/internal/builtin-types';
 
 type Options = NonNullable<ConstructorParameters<typeof StainlexClient>[0]>;
 
-/** One base URL an `environment` option selects, where its URL needs no server variable. */
+/**
+ * One base URL an `environment` option selects, where its URL needs no server variable; with one environment,
+ * the base URL a client gets with no options.
+ */
 interface IEnvironmentCase {
   options: Options;
   baseURL: string;
@@ -213,6 +216,58 @@ describe('instantiate client', () => {
       expect(newClient({ baseURL: undefined }).baseURL).toEqual('https://example.com/from_env');
     });
 
+    test("a call's defaultBaseURL does not replace a base URL the client was given", async () => {
+      const client = newClient({ baseURL: 'http://localhost:5000/' });
+      expect(withoutQuery(client.buildURL('/foo', null, 'http://localhost:7000'))).toEqual(
+        'http://localhost:5000/foo',
+      );
+      const { url } = await client.buildRequest({
+        path: '/foo',
+        method: 'get',
+        defaultBaseURL: 'http://localhost:7000',
+      });
+      expect(withoutQuery(url)).toEqual('http://localhost:5000/foo');
+    });
+
+    test("a call's defaultBaseURL does not replace a base URL the env variable gave", () => {
+      process.env[baseUrlCase.variableName] = 'https://example.com/from_env';
+      const client = newClient({ baseURL: undefined });
+      expect(withoutQuery(client.buildURL('/foo', null, 'http://localhost:7000'))).toEqual(
+        'https://example.com/from_env/foo',
+      );
+    });
+
+    if (!baseUrlCase.isRequired) {
+      test("a call's defaultBaseURL replaces the base URL the environment gives", async () => {
+        const client = new StainlexClient({ ...requiredOptions });
+        expect(withoutQuery(client.buildURL('/foo', null, 'http://localhost:7000'))).toEqual(
+          'http://localhost:7000/foo',
+        );
+        const { url } = await client.buildRequest({
+          path: '/foo',
+          method: 'get',
+          defaultBaseURL: 'http://localhost:7000',
+        });
+        expect(withoutQuery(url)).toEqual('http://localhost:7000/foo');
+      });
+    }
+
+    test("a base URL equal to the environment's URL is not an override (LI a443d3c3 client.ts:607-609)", () => {
+      const defaultEnvironment = environmentCases.find(({ isDefault }) => isDefault);
+      if (defaultEnvironment === undefined || baseUrlCase.isRequired) {
+        return;
+      }
+      const client = new StainlexClient({ ...requiredOptions, baseURL: defaultEnvironment.baseURL });
+      expect(withoutQuery(client.buildURL('/foo', null, 'http://localhost:7000'))).toEqual(
+        'http://localhost:7000/foo',
+      );
+    });
+
+    test('an empty defaultBaseURL is ignored', () => {
+      const client = new StainlexClient({ ...requiredOptions, baseURL: testBaseURL });
+      expect(withoutQuery(client.buildURL('/foo', null, ''))).toEqual('http://localhost:5000/foo');
+    });
+
     test('explicit option over the env variable', () => {
       process.env[baseUrlCase.variableName] = 'https://example.com/from_env';
       expect(newClient({ baseURL: 'https://example.com/explicit' }).baseURL).toEqual(
@@ -256,11 +311,14 @@ describe('instantiate client', () => {
         });
       }
 
-      test(`a base URL and environment ${JSON.stringify(options)} together are refused`, () => {
-        expect(() => new StainlexClient({ ...requiredOptions, ...options, baseURL: testBaseURL })).toThrow(
-          StainlexError,
-        );
-      });
+      // A client with one environment has no `environment` option, so nothing can be ambiguous.
+      if (Object.keys(options).length > 0) {
+        test(`a base URL and environment ${JSON.stringify(options)} together are refused`, () => {
+          expect(() => new StainlexClient({ ...requiredOptions, ...options, baseURL: testBaseURL })).toThrow(
+            StainlexError,
+          );
+        });
+      }
     }
   });
 

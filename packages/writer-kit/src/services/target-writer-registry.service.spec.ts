@@ -3,18 +3,31 @@ import { describe, expect, it } from 'vitest';
 
 import { DuplicateTargetWriterException } from '../exceptions/duplicate-target-writer.exception.js';
 import { TargetCheckStep } from '../enums/target-check-step.enum.js';
+import { TargetReleaseState } from '../enums/target-release-state.enum.js';
+import { ToolchainKind } from '../enums/toolchain-kind.enum.js';
 import type { ITargetWriter } from '../ports/target-writer.port.js';
+import { createStubLanguageProfile } from './language-profile.spec-support.js';
 import { TargetWriterRegistryService } from './target-writer-registry.service.js';
 
 const typescriptWriter: ITargetWriter = {
   target: 'typescript',
+  releaseState: TargetReleaseState.shipped,
   reservedTypeNames: ['Array', 'Record'],
   checkCommands: [
-    { step: TargetCheckStep.lint, command: 'tsc', args: ['--noEmit'] },
-    { step: TargetCheckStep.test, command: 'jest', args: [] },
+    {
+      step: TargetCheckStep.lint,
+      command: 'tsc',
+      toolchain: ToolchainKind.nodePackage,
+      args: ['--noEmit'],
+    },
+    { step: TargetCheckStep.test, command: 'jest', toolchain: ToolchainKind.nodePackage, args: [] },
   ],
+  readmeCheckCommand: null,
+  // The registry never reads the profile: it only holds the writer.
+  languageProfile: createStubLanguageProfile('typescript'),
   inspect: () => ({ shapes: [], warnings: [] }),
   write: () => Promise.resolve([]),
+  buildCheckConfigFiles: () => [],
 };
 
 /** Runs a function expected to throw and returns what it threw. */
@@ -37,8 +50,18 @@ describe('TargetWriterRegistryService', () => {
 
   it("exposes the registered writer's check commands", () => {
     expect(registry.find('typescript')?.checkCommands).toEqual([
-      { step: TargetCheckStep.lint, command: 'tsc', args: ['--noEmit'] },
-      { step: TargetCheckStep.test, command: 'jest', args: [] },
+      {
+        step: TargetCheckStep.lint,
+        command: 'tsc',
+        toolchain: ToolchainKind.nodePackage,
+        args: ['--noEmit'],
+      },
+      {
+        step: TargetCheckStep.test,
+        command: 'jest',
+        toolchain: ToolchainKind.nodePackage,
+        args: [],
+      },
     ]);
   });
 

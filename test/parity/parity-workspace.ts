@@ -5,7 +5,10 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { ChildProcessService, childProcessKillGraceMs, EnvService } from '@stainlex/core';
-import { type Document, parseDocument } from 'yaml';
+import { GitRepositoryService } from '@stainlex/repo';
+import { BaselineCompileCheckService, type IScratchFile } from '@stainlex/surface';
+import { ToolchainKind } from '@stainlex/writer-kit';
+import { type Document, isMap, isScalar, parseDocument } from 'yaml';
 
 import type { IAdaptableSpec } from './interfaces/i-adaptable-spec.js';
 import type { IBuildRun } from './interfaces/i-build-run.js';
@@ -31,7 +34,7 @@ export const childTimeoutMs = 240_000;
 const cliKillGraceMs = childProcessKillGraceMs * 5;
 
 /** The cap on a child's kept output: the CLI's JSON report for one build is a few hundred KB at most. */
-const childOutputLimitChars = 2_000_000;
+export const childOutputLimitChars = 2_000_000;
 
 /** The project directory of the adapted build, below the reference's scratch directory. */
 const adaptedProjectName = 'build';
@@ -55,6 +58,34 @@ function isAdaptableSpec(value: unknown): value is IAdaptableSpec {
     'paths' in value &&
     typeof value.paths === 'object'
   );
+}
+
+/**
+ * Keeps only the TypeScript target of a config, for the TS parity builds.
+ *
+ * @remarks
+ * The full derivation also configures Python and Go (task 629), for their own parity runs. A TS
+ * build's workspace file gives only `typescript` an output path, and the CLI refuses an enabled
+ * target with none, so the other targets are dropped here. A config with no other target is
+ * returned unchanged, byte for byte.
+ *
+ * @param configText - the config's text.
+ * @returns the config with `typescript` its only target.
+ */
+export function toTypeScriptOnlyConfig(configText: string): string {
+  const config = parseDocument(configText);
+  const targets = config.get('targets');
+  if (!isMap(targets)) {
+    return configText;
+  }
+  const typeScriptTargets = targets.items.filter(
+    ({ key }) => isScalar(key) && key.value === 'typescript',
+  );
+  if (typeScriptTargets.length === targets.items.length) {
+    return configText;
+  }
+  targets.items = typeScriptTargets;
+  return config.toString();
 }
 
 /**
@@ -95,7 +126,7 @@ function isGeneratedSdkModule(value: unknown): value is IGeneratedSdkModule {
  * @param stdout - what the CLI printed with `--format json`.
  * @returns the report, or `null` when stdout is not one.
  */
-function parseBuildReport(stdout: string): ICliBuildReport | null {
+export function parseBuildReport(stdout: string): ICliBuildReport | null {
   try {
     const parsed: unknown = JSON.parse(stdout);
     return isCliBuildReport(parsed) ? parsed : null;
@@ -116,6 +147,14 @@ function parseBuildReport(stdout: string): ICliBuildReport | null {
  */
 export class ParityWorkspace {
   private readonly childProcessService = new ChildProcessService(new EnvService(), cliKillGraceMs);
+
+  /** Runs the compile case's `tsc` in a scratch directory, the same service the baseline check uses. */
+  private readonly baselineCompileCheck = new BaselineCompileCheckService(
+    new GitRepositoryService(this.childProcessService, 'git'),
+    this.childProcessService,
+    { resolve: (): string => process.execPath },
+    { timeoutMs: childTimeoutMs, outputLimitChars: childOutputLimitChars },
+  );
 
   private readonly referenceDirectory: string;
 
@@ -296,31 +335,33 @@ export class ParityWorkspace {
   }
 
   /**
-   * Runs `tsc -p tsconfig.json --pretty false --listFiles` in a directory, with stainlex's
-   * TypeScript. The file list lets the caller check where each import was read from.
+   * Writes files into a fresh scratch directory and runs `tsc -p tsconfig.json --pretty false
+   * --listFiles` there, with stainlex's TypeScript, through the baseline compile check's scratch
+   * runner, which removes the directory afterwards. The file list lets the caller check where each
+   * import was read from.
    *
-   * @param directory - the directory holding the `tsconfig.json`.
+   * @param files - the files to write, including the `tsconfig.json`.
    * @returns what `tsc` printed: the files it read and its error lines.
    * @throws Error when `tsc` timed out, did not start, or failed without printing an error line, so a
    *   crash is never read as zero errors.
    */
-  async runTypeScriptCheck(directory: string): Promise<string> {
-    const check = await this.childProcessService.run({
-      command: process.execPath,
-      args: [
-        nodeRequire.resolve('typescript/bin/tsc'),
-        '-p',
-        'tsconfig.json',
-        '--pretty',
-        'false',
-        '--listFiles',
+  async runTypeScriptCheck(files: readonly IScratchFile[]): Promise<string> {
+    const { outcomes } = await this.baselineCompileCheck.runInScratch({
+      seedDirectory: null,
+      files,
+      buildConfigFiles: null,
+      commands: [
+        {
+          command: 'typescript/bin/tsc',
+          toolchain: ToolchainKind.nodePackage,
+          args: ['-p', 'tsconfig.json', '--pretty', 'false', '--listFiles'],
+        },
       ],
-      cwd: directory,
-      environment: {},
-      timeoutMs: childTimeoutMs,
-      outputLimitChars: childOutputLimitChars,
-      isEnvironmentIsolated: false,
     });
+    const check = outcomes[0];
+    if (check === undefined) {
+      throw new Error('tsc did not run.');
+    }
     const hasErrorLines = /(?:^|\): )error TS\d+:/m.test(check.output);
     if (check.timedOut || check.spawnError !== null || (check.exitCode !== 0 && !hasErrorLines)) {
       throw new Error(`tsc did not finish its check:\n${check.output.slice(-4_000)}`);
@@ -417,7 +458,7 @@ export class ParityWorkspace {
   private writeProject(projectName: string, configText: string): void {
     const projectPath = join(this.scratchDirectory, projectName);
     mkdirSync(join(projectPath, '.stainless'), { recursive: true });
-    writeFileSync(join(projectPath, 'stainless.yml'), configText);
+    writeFileSync(join(projectPath, 'stainless.yml'), toTypeScriptOnlyConfig(configText));
     const workspaceFile = {
       openapi_spec: `../../${adaptedSpecFileName}`,
       stainless_config: '../stainless.yml',

@@ -58,6 +58,22 @@ The **transformed spec is never an input**. Stainlex always reads the original s
 `openapi.transforms` itself ([F5](../02-spec/f05-openapi-transforms.md)). The transformed spec exported
 from Stainless is used only as a check during migration ([overview](overview.md)).
 
+**Note (2026-12-06, M7 task 646): the discovery steps as coded** (`WorkspaceDiscoveryService`, task 611). The config
+file is found in five steps, each a `ConfigDiscoveryStep` (the workspace-file walk order is as coded in `workspaceFileNames`, not separately tested) reported as a `Config/DiscoveryStep` Note under `--verbose`:
+1. `--config`.
+2. The workspace file's `stainless_config`, resolved against the workspace file's directory. The workspace file is
+   found by walking up, in the order `.stainlex/workspace.json`, `.stainless/workspace.json`, then the legacy
+   `stainless-workspace.json`. Its `project` is recorded in the migration report.
+3. `stainlex.yml` in the current directory.
+4. `stainless.yml` in the current directory.
+5. The one `*.stainless.yml` in the current directory.
+
+Steps 3 to 5 are one rule (the table's rule 5). Any two candidates among `stainlex.yml`, `stainless.yml` and
+`*.stainless.yml` raise `Migration/AmbiguousConfigFile` (Fatal) naming all of them, so rules 3 and 4 never both
+match; there is no precedence of `stainlex.yml` over `stainless.yml` (ruling R18, 2026-11-12). With no candidate the run
+stops with a config-file-not-found error. The spec falls back to `openapi.yml`, then `openapi.json`, in the current
+directory, with no Note.
+
 ---
 
 ## 2. The `$schema` comment
@@ -74,6 +90,9 @@ The first URL returned HTTP 522 on every attempt on 2026-10-28.
   bundled schema instead. Completion and validation keep working offline, without the dead URL.
 - **Rewriting the comment is opt-in.** `stainlex migrate --write` offers to point the comment at
   stainlex's schema. It never makes that change on its own.
+  *Note, 2026-11-13 (M7 task 614):* this rewrite is deferred until stainlex's schema location is decided;
+  `migrate --write` leaves the comment untouched and applies only the `targets.node` rename
+  ([F46](../02-spec/f46-stainless-migration.md)).
 
 Stainlex's schema is written from the documented keys and reconciled against the 2026-05-17 capture of
 the Stainless machine schema, the newest available ([D16](../06-decisions/decision-log.md)).
@@ -157,8 +176,10 @@ report. By default it changes nothing. It exits non-zero if any Error or Fatal i
 
 The report is Markdown for people, or JSON with `--format json` for CI. Its sections:
 
-1. **Inputs**: the resolved file paths, how they were found (discovery rule number), and the spec and
-   config hashes.
+1. **Inputs**: the resolved file paths, how they were found (discovery rule number), the hosted
+   `project` name the workspace file records (recorded, never used), how many `openapi.transforms` entries
+   the config lists (a failing one is a finding), and the spec and config hashes. If the spec does not
+   load, its hash is unknown and the rest is still reported.
 2. **Editions**: the effective top-level edition and the effective edition of each target.
 3. **Summary counts**: keys found, split into honoured, honoured (local), renamed, unsupported and
    undocumented; extensions found.

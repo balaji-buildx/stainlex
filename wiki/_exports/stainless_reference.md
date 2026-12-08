@@ -16,6 +16,247 @@ after its hosted service began winding down. Every claim cites its source in the
 
 # Reference
 
+<!-- source: 03-stainless-reference/breaking-change-observed-v1.md -->
+
+## Breaking-change detection workflows observed in public Stainless SDKs (v1)
+
+Stainlex is an open-source SDK generator with the full functionality of Stainless. Stainless-generated repositories
+ship a CI job that detects breaking changes in a pull request. This page records the shape of that job in four
+public SDKs, so stainlex's own job (M6 task 545) can be written against evidence. Everything is paraphrased. Short
+identifiers (file names, step names, commands) are quoted as they appear. Nothing read was executed.
+
+Read under decision D97 (pinned, read-only `gh api` reads) on 2026-11-10. This is task 531 of the
+[M6 surface plan](../07-implementation/phase-2/m6-surface-plan-v1.md). The page is versioned (`-v1`); a later recon
+adds a `-v2`, never an overwrite.
+
+**Citation form.** `repo path:line@sha7`: the repository short name, the path, the line, and the first seven
+characters of the commit read. The four commits, from the [reference SDKs](reference-sdks-v1.md) page:
+
+| Short name | Tag | Commit read |
+|---|---|---|
+| `an-ts` (anthropic-sdk-typescript) | `sdk-v0.85.0` | `4368602` |
+| `an-py` (anthropic-sdk-python) | `v0.90.0` | `40155da` |
+| `an-go` (anthropic-sdk-go) | `v1.31.0` | `80df704` |
+| `oa-py` (openai-python) | `v2.53.0` | `5e36cd3` |
+
+`oa-py` is read at v2.53.0 (ON-10), not at the v2.54.0 that `test/reference/openai-python-2.54.0/` pins. The
+v2.54.0 files carry a human-relabelled Castiron banner on otherwise identical content.
+
+### 1. Provenance of each file
+
+The rule is Appendix A of the [phase 2 plan](../07-implementation/phase-2-plan-v1.md): a file counts as Stainless
+evidence when it carries the generated-file banner, or when its lines arrived in a `stainless-app[bot]` codegen
+commit (found with `git log` on the path), and the release is from before any generator switch. Castiron never
+counts. A commit author alone is weak: Stainless re-commits human patches as the bot.
+
+The workflow and script files are shell and YAML, which carry no banner, so provenance here rests on history. The
+histories were read with the commits API, filtered by path, up to each pinned commit.
+
+| File | Pin | History up to the pin | Verdict |
+|---|---|---|---|
+| `an-py .github/workflows/detect-breaking-changes.yml` | `40155da` | Seven commits, all authored by the bot: `6d23a22` (2025-06-25, added), `e731375`, `8871657`, `670ccf6`, `a627e88`, `9c485f6`, `38437c6` (2026-02-26). `670ccf6` is bot-authored and bot-committed. | Stainless evidence |
+| `an-py scripts/detect-breaking-changes` | `40155da` | One commit, `6d23a22`, bot. | Stainless evidence |
+| `an-py scripts/detect-breaking-changes.py` | `40155da` | One commit, `670ccf6`, bot (2025-08-19). | Stainless evidence |
+| `an-go .github/workflows/detect-breaking-changes.yml` | `80df704` | `83d985a` (added), `f032e99`, `8473bdd`, all bot. | Stainless evidence |
+| `an-go scripts/detect-breaking-changes` | `80df704` | `83d985a`, `5660b52` (bot, "adding support for agent skills"). | Stainless evidence |
+| `an-ts scripts/detect-breaking-changes` | `4368602` | `d60a144` (2025-07-16) and `70099a0` (2025-10-16), both bot-authored; the committer of both is a human, which is how this repository records bot work. | Stainless evidence, with that committer caveat |
+| `an-ts .github/workflows/detect-breaking-changes.yml` | `4368602` | The file is one added blob in the squashed release commit `7b4849b` (`chore: release main (#860)`, many co-authors). Its origin is the bot-authored commit `b181568` (2026-01-05, "add breaking change detection workflow"), on a branch that diverges from the pin. At `b181568` the file is identical to the pin except line 18, where the checkout action is `@v4` there and `@v6` at the pin. | Stainless evidence, except the checkout line, which arrived in a release squash: UNCONFIRMED |
+| `oa-py` workflow, bash script and pyright config | `5e36cd3` | Human commits after the bot's `72e0ad6` (2025-08-19): `8be9907` (apcha-oai, 2026-01-24, "fix breaking change detection with deprecations"), `74b1e6f`, `58184ad`, `cbdc98b`, `24b7cd1`, `875a5c2` (2026-08-03, merge-queue support). The pyright config has only the human commit `8be9907`. | See the UNCONFIRMED section |
+| `oa-py scripts/detect-breaking-changes.py` | `5e36cd3` | Only `72e0ad6`, bot. Identical to the anthropic-sdk-python script except the package name (checked with a diff). | Stainless evidence |
+| Test files used below | each pin | Each opens with the generated-file banner: `an-ts tests/api-resources/models.test.ts:1@4368602`, `an-py tests/api_resources/test_models.py:1@40155da`, `an-go model_test.go:1@80df704`, `oa-py tests/api_resources/test_models.py:1@5e36cd3`. | Stainless evidence |
+
+The origin commit `oa-py 72e0ad6` is also read as evidence: it is bot-authored, from before the Castiron switch, and
+it touched `.stats.yml`, which marks a codegen commit. See section 7.
+
+### 2. The workflow, as the four SDKs have it
+
+All four files have the same file name, `.github/workflows/detect-breaking-changes.yml`, and the same workflow
+name, `CI`, which is also the name of `ci.yml`. The Anthropic three are the same file with one language-specific
+setup step.
+
+**Triggers.** A pull request into `main` or `next`: `an-py .github/workflows/detect-breaking-changes.yml:2-6@40155da`,
+`an-ts ...:2-6@4368602`, `an-go ...:2-6@80df704`. No push, schedule or manual trigger.
+
+**Job.** One job, `detect_breaking_changes`, display name `detect-breaking-changes`, on `ubuntu-latest`, guarded by
+a repository check so forks do not run it (`an-py ...:9-12@40155da`).
+
+**Steps, in order, for the Anthropic SDKs.**
+
+1. **Calculate fetch-depth.** Writes the pull request's commit count plus one into the `FETCH_DEPTH` environment
+   variable (`an-py ...:14-16@40155da`). The extra commit is the base.
+2. **Checkout**, with that depth, so the base commit of the pull request exists in the clone (`an-py ...:18-21@40155da`).
+3. **Language setup and dependency install.**
+   - TypeScript: Node 20, then `yarn install` (`an-ts ...:23-29@4368602`).
+   - Python: `uv` pinned to version 0.10.2, then `uv sync --all-extras` (`an-py ...:23-28@40155da`).
+   - Go: Go from the version in `go.mod`, with no separate install step (`an-go ...:23-26@80df704`).
+4. **Detect removed symbols** (Python only). Runs `scripts/detect-breaking-changes.py` with the base SHA
+   (`an-py ...:29-31@40155da`). See section 4.
+5. **Detect breaking changes** (all). First tries to check out the base commit's copy of
+   `./scripts/detect-breaking-changes`, and ignores failure when the script did not exist there. Then runs the
+   script with the base SHA as its one argument (`an-py ...:33-38@40155da`, `an-ts ...:31-36@4368602`,
+   `an-go ...:28-32@80df704`). The comment in the file says why: so a PR that deletes entire files and their tests
+   is still caught.
+
+**Baseline ref.** The pull request's base SHA, `github.event.pull_request.base.sha` (`an-py ...:31,37@40155da`). It
+is not a tag and not the latest release.
+
+**Action references.** Recorded as read on 2026-11-10. Tags are mutable and the files carry no SHA, so none is
+given here; resolving a tag to a SHA would be a fresh network read outside the pin and was not done.
+
+| SDK | Action | Reference in the file |
+|---|---|---|
+| an-py | `actions/checkout` | tag `v6` (`:18@40155da`) |
+| an-py | `astral-sh/setup-uv` | tag `v5`, with `uv` version `0.10.2` (`:24-26@40155da`) |
+| an-ts | `actions/checkout` | tag `v6` (`:18@4368602`); line UNCONFIRMED, see section 1 |
+| an-ts | `actions/setup-node` | tag `v3`, Node `20` (`:24-26@4368602`) |
+| an-go | `actions/checkout` | tag `v6` (`:18@80df704`) |
+| an-go | `actions/setup-go` | tag `v5`, `go-version-file: ./go.mod` (`:24-26@80df704`) |
+
+### 3. The check script
+
+All three Anthropic scripts are `scripts/detect-breaking-changes`, bash, with `set -e`, and they do the same three
+things (`an-py scripts/detect-breaking-changes:5-24@40155da`).
+
+1. Move to the repository root.
+2. Check out, from the base commit given as `$1`, a fixed list of public-API test paths into the working tree,
+   one `git checkout "$1" -- <path>` per path, each failure ignored. The current SDK's source stays in place.
+3. Run `./scripts/lint`. The comment in the file states the idea: do not run the old tests, use the linter to see
+   whether an older test still compiles against the new SDK. The tests are never executed.
+
+So the whole check is "old tests plus new SDK must still type-check". A removed or renamed method, or a changed
+required parameter, makes an old test fail the lint. A removed test file is restored by the checkout, so deleting
+tests does not hide a break.
+
+**What `scripts/lint` runs, per language** (these steps decide what the old tests are checked by):
+
+| Language | `scripts/lint` steps | Cite |
+|---|---|---|
+| TypeScript | eslint, `scripts/build`, `tsc` (its `tsconfig.json` includes `src`, `tests` and `examples`), Are The Types Wrong, publint | `an-ts scripts/lint:7-21@4368602`, `an-ts tsconfig.json:2@4368602` |
+| Python | ruff, pyright, mypy, then an import check. pyright is strict and excludes only a few paths, so tests are in scope. mypy excludes `tests/.*`, so the type check on old tests is pyright's. | `an-py scripts/lint:12-22@40155da`, `an-py pyproject.toml:146-166,177@40155da` |
+| Go | `go build ./...`, then `go test -run=^$ ./...` (compiles every test, runs none), then the examples build | `an-go scripts/lint:7-14@80df704` |
+
+**Paths restored from the base, per language.**
+
+- **TypeScript.** Eleven test files under `tests/api-resources/` (completions, messages, message batches, models, and
+  the beta equivalents including files, skills and skill versions) plus `tests/index.test.ts`
+  (`an-ts scripts/detect-breaking-changes:9-22@4368602`). One listed path, `tests/api-resources/beta/beta.test.ts`,
+  does not exist at the pin; the ignored failure absorbs it. The two hand-named stream tests in the same folder,
+  `BetaMessageStream.test.ts` and `MessageStream.test.ts`, are not listed.
+- **Python.** The folder `tests/api_resources` as a whole, plus `tests/test_client.py`, `tests/test_response.py`
+  and `tests/test_legacy_response.py` (`an-py scripts/detect-breaking-changes:9-14@40155da`).
+- **Go.** Fourteen root-level test files, one per resource, plus the client, usage and two pagination tests
+  (`an-go scripts/detect-breaking-changes:9-24@80df704`). The two hand-written helper tests, `messageutil_test.go`
+  and `schemautil_test.go`, are not listed.
+
+The list is per SDK and spelled out by hand in each script. Whether Stainless regenerates it from the config when
+resources change is UNCONFIRMED: the history shows the Go and TypeScript scripts changing in the bot commit
+"adding support for agent skills" (`70099a0`, `5660b52`), which fits regeneration, but the generator was not
+observed.
+
+### 4. The Python symbol check
+
+Python has a second detector, a script that compares public symbols. It loads the current package and the package
+at the base ref with `griffe` (`an-py scripts/detect-breaking-changes.py:56-64@40155da`). It then walks the old
+package's public members, those not starting with an underscore (`:13-20`), and reports every member that is no
+longer present in the new package, printing its kind and dotted path (`:32-45`). Imports (aliases) are skipped at
+the package root and inside `types/` (`:14-18`, `:33-36`), with a comment that they are part of the public API but
+nothing prevents changing them. The script prints "Breaking changes detected!" and exits 1 when anything is
+reported (`:68-76`).
+
+It needs the base ref as an argument and fails with a message if it is missing (`:50-54`). It is the only detector
+that sees a removed method whose tests were also removed; it was added in the Python commit that detects "breaking
+changes when removing endpoints" (`e731375`, 2025-08-08, commit message; the Go changelog repeats the same message
+for `f032e99`). The TypeScript and Go jobs have no equivalent. Whether the TypeScript and Go removal-detection
+was ever done another way is UNCONFIRMED.
+
+### 5. The public-API test layout per language
+
+Each Anthropic SDK, and openai-python, keeps one generated test file per resource, opening with the generated-file
+banner. A test calls each public method once with required parameters, once with all parameters, and, in Python and
+TypeScript, through the raw-response and streaming-response variants. The tests run against a local mock of the
+API spec on port 4010; setting `TEST_API_BASE_URL` points them elsewhere. The mock is the `scripts/mock` script,
+which reads the spec URL from `.stats.yml` (`an-ts scripts/mock:7-12@4368602`). For breaking-change detection the
+mock is not needed, because the tests are only compiled.
+
+| Language | Where | Shape | Cite |
+|---|---|---|---|
+| TypeScript | `tests/api-resources/<resource>.test.ts`, nested to follow the resource tree (`beta/messages/batches.test.ts`) | Jest, one `describe('resource <name>')` per file; a test per method, plus an "all params" form that sets an invalid path on the request options to force an error | `an-ts tests/api-resources/models.test.ts:1-34@4368602` |
+| Python | `tests/api_resources/test_<resource>.py`, with `__init__.py` files and subfolders for nested resources | pytest, one class per resource (`TestModels`), a loose and a strict client parametrisation, tests named `test_method_<m>`, `test_method_<m>_with_all_params`, `test_raw_response_<m>`, `test_streaming_response_<m>` | `an-py tests/api_resources/test_models.py:1-50@40155da` |
+| Go | root package `anthropic_test`: `<resource>_test.go` beside the sources, 14 resource files plus the hand-written `messageutil_test.go` and `schemautil_test.go` | Go `testing`, `Test<Resource><Method>WithOptionalParams`, skipped when the mock is down | `an-go model_test.go:1-42@80df704` |
+
+For openai-python the layout is the Python one (`oa-py tests/api_resources/test_models.py:1@5e36cd3`), with 83 test
+files under `tests/api_resources/` at the pin and a root of hand-written tests beside it (for example
+`tests/test_client.py`, `tests/test_module_client.py`).
+
+**What the layout implies for stainlex.** The generated tests are the contract: the detector reuses them, so the
+generator must emit one test per public method with the current signature, and must keep emitting the files the
+script lists.
+
+### 6. Second-tag pins with a real break
+
+Each reference SDK has a second tag, pinned in `test/reference/<fixture>-<tag>/reference.json`. Each pin holds
+`api.md`, `.stats.yml` where present, and `scripts/`, taken from the commit and hashed like the other fixtures
+(`pnpm reference:fetch <fixture>`). The break between each second tag and the main pin is a removed method.
+
+The anthropic SDKs stopped removing methods before the pinned releases: the method lists in `api.md` at the pinned
+tags and at the tags just after them (Python v0.91.0 to v0.93.0, Go v1.32.0 to v1.34.0, TypeScript 0.86.0 to 0.88.0)
+only gain methods. The second tags are therefore older, and the break is what a user upgrading across the
+boundary would meet. The pairs below were found by comparing the `client.` method lines of `api.md` across tags
+and then checked in the cached `api.md`.
+
+| Fixture | Second tag and commit | Break against the main pin | Where in `api.md` |
+|---|---|---|---|
+| `anthropic-sdk-python-0.40.0` | `v0.40.0`, `e7c5fd1` (the next tag, `v0.41.0`, no longer has it) | The two methods `client.beta.prompt_caching.messages.create` and `...messages.stream` are gone from `v0.90.0` | `api.md:167-168` at `e7c5fd1` |
+| `anthropic-sdk-typescript-0.32.1` | `sdk-v0.32.1`, `52bed05` (next tag `sdk-v0.33.0`) | `client.beta.promptCaching.messages.create` and `.stream` are gone from `sdk-v0.85.0` | `api.md:148-149` at `52bed05` |
+| `anthropic-sdk-go-0.2.0-alpha.5` | `v0.2.0-alpha.5`, `eafcc8d` (next tag `v0.2.0-alpha.6`) | `client.Beta.PromptCaching.Messages.New` is gone from `v1.31.0` | `api.md:129-137` at `eafcc8d` |
+| `openai-python-1.65.0` | `v1.65.0`, `939c861` (next tag `v1.66.0`) | The 20 methods of `client.beta.vector_stores` (create, retrieve, update, list, delete, and the file and file-batch methods) are gone from `v2.53.0` | `api.md:339-341` and on, at `939c861` |
+
+The same prompt-caching removal appears in all three Anthropic SDKs because it is one spec change reaching
+all three languages. In each case the method names are from the `api.md` method lines; whether the surviving API
+offers a successor with the same behaviour (for example a non-beta `messages` method) was not examined, so
+"renamed" versus "removed" is UNCONFIRMED. The openai fixture is in the same state: the vector-store methods exist
+at `v2.53.0` under `client.vector_stores`, which was seen only as a count of `vector_stores` lines at `v2.20.0` (23), so
+treat it as a probable move out of `beta`, not a verified rename.
+
+The breaks lie before the detector existed (it first appears in mid-2025), so these tags do not show the
+detector firing. They give the surface diff a known removed method for the M6 surface-diff tests, and no more.
+
+### 7. UNCONFIRMED: no Stainless-origin evidence
+
+Items that fail the provenance rule, with the reason. Task 545 writes stainlex's own shape for each and labels it
+as stainlex's own.
+
+| Item | Reason |
+|---|---|
+| `oa-py` workflow at `5e36cd3`: the merge-queue and manual triggers (`:7-20`), the `contents: read` permission (`:22-23`), the `BASE_SHA` environment variable and the three-way base expression (`:30-32`), the `Calculate fetch-depth` condition (`:34-39`), the missing-script guard (`:60`), full-SHA action pins (`:41,47,69,86,92`), Rye with cache (`:46-53`), `FETCH_DEPTH: 0` | Customer-owned. Added by human commits `875a5c2`, `24b7cd1`, `cbdc98b`, `58184ad` (2026-03 to 2026-08), none of them Stainless. |
+| `oa-py` job `agents_sdk` (`:63-106`): checks out `openai/openai-agents-python`, links the local SDK into it and runs its `mypy` | Added by the human commit `74b1e6f` (2025-12-16). Not a Stainless job. |
+| `oa-py scripts/detect-breaking-changes` at `5e36cd3` (24 lines) and `scripts/pyrightconfig.breaking-changes.json` (4 lines: extends `pyproject.toml`, sets `reportDeprecated` off) | Last changed by human commit `8be9907`; the pyright file exists only from that commit. The script now runs `./scripts/lint` with `PYRIGHT_PROJECT` set to that file (`:24`). |
+| The checkout line of `an-ts`'s workflow, `@v6` | Arrived in the release squash `7b4849b`; the bot-authored origin `b181568` has `@v4`. |
+| Whether Stainless generates the per-SDK test-path list in the script | Not observed (section 3). |
+| Whether TypeScript and Go have any removed-symbol detector | Not found in the pinned trees. |
+| That a successor exists for each removed method in section 6 | Not examined. |
+| The effect of the `codeflow.detect_breaking_changes` config key on any of these files | No `stainless.yml` is public for these SDKs, and no observed file shows how the key switches this job on or off. |
+
+**Stainless-origin shape of the openai-python job.** The bot commit `oa-py 72e0ad6` (2025-08-19, before the
+Castiron switch) added the workflow, both scripts, and a `.stats.yml` change. At that commit the workflow is the
+Anthropic Python workflow with Rye in place of `uv` (installed by script, version 0.44.0) and `checkout@v4`
+(`oa-py .github/workflows/detect-breaking-changes.yml:1-42@72e0ad6`), and the bash script has no pyright
+override (`oa-py scripts/detect-breaking-changes:1-24@72e0ad6`). That origin shape confirms the Python
+two-detector design across two customers and is usable as evidence; the `v2.53.0` shape is not.
+
+### 8. What this means for the stainlex job (input to task 545)
+
+Observed and usable:
+
+- one workflow file named `detect-breaking-changes.yml`, one job, triggered by a pull request into `main` or `next`;
+- fetch depth of commit count plus one, and the pull request base SHA as the single baseline argument;
+- the base commit's own copy of the script is used, so removing tests does not hide a break;
+- the check restores the base's generated tests onto the current tree and type-checks them, never running them;
+- Python adds a public-symbol diff, run before the test check.
+
+Not observed, so stainlex's own choice and labelled so: the merge-queue and manual triggers, the permission block,
+action pins by SHA, a diff of public symbols for TypeScript and Go, and a job that runs against downstream consumers.
+
 <!-- source: 03-stainless-reference/config-reference-client-and-runtime.md -->
 
 ## Config reference — client, auth, pagination and streaming
@@ -268,6 +509,11 @@ override takes the same slots. Python also has an extra `raw_streaming_response`
 | `readme.example_requests.file_uploads.file_param` | string | yes, in this form | — | The request parameter that holds the file. | [F34](../02-spec/f34-readme-and-repo-scaffolding.md) |
 | `readme.example_requests.file_uploads.file_path` | string | no | `my/file.txt` [S] | Path of the file the example uploads. | [F34](../02-spec/f34-readme-and-repo-scaffolding.md) |
 | `readme.example_requests.python.raw_streaming_response` | ReadmeExampleMethod | no | — | Python-only example of a raw streaming response. | [F22](../02-spec/f22-python.md) |
+| `readme.example_requests.python.raw_streaming_response.type` | `request` | yes | — | Example kind. UNCONFIRMED (shape inferred from the generic example, raw/01-config-schema.md:115; no capture shows these keys under the Python override). | [F22](../02-spec/f22-python.md) |
+| `readme.example_requests.python.raw_streaming_response.endpoint` | `verb /path` | yes | — | Endpoint the example calls. UNCONFIRMED (shape inferred from the generic example, raw/01-config-schema.md:115; no capture shows these keys under the Python override). | [F22](../02-spec/f22-python.md) |
+| `readme.example_requests.python.raw_streaming_response.params` | map | yes | — | Query, body and path parameters for the example. UNCONFIRMED (shape inferred from the generic example, raw/01-config-schema.md:115; no capture shows these keys under the Python override). | [F22](../02-spec/f22-python.md) |
+| `readme.example_requests.python.raw_streaming_response.assign_to` | string | no | — | Name of the variable the result is assigned to. UNCONFIRMED (shape inferred from the generic example, raw/01-config-schema.md:115; no capture shows these keys under the Python override). | [F22](../02-spec/f22-python.md) |
+| `readme.example_requests.python.raw_streaming_response.response_property` | string | no | — | Response property the example logs. UNCONFIRMED (shape inferred from the generic example, raw/01-config-schema.md:115; no capture shows these keys under the Python override). | [F22](../02-spec/f22-python.md) |
 | `readme.example_requests.*.type` | `request` | yes | — | Example kind. | [F34](../02-spec/f34-readme-and-repo-scaffolding.md) |
 | `readme.example_requests.*.endpoint` | `verb /path` | yes | — | Endpoint the example calls. | [F34](../02-spec/f34-readme-and-repo-scaffolding.md) |
 | `readme.example_requests.*.params` | map | yes | — | Query, body and path parameters for the example. | [F34](../02-spec/f34-readme-and-repo-scaffolding.md) |
@@ -1463,6 +1709,2533 @@ The MCP server has no editions of its own: it follows the TypeScript target's ed
   `UnionVariant0`, so the numbering is 0-based. Its TypeScript example re-cases the title `CustomerPOBox`
   as `Address.CustomerPoBox`.
 
+<!-- source: 03-stainless-reference/go-output-observed-v1-10.md -->
+
+## Go output observed (v1, part 10): v1 pages
+
+This page continues [Go output observed (v1)](go-output-observed-v1.md) and parts [2](go-output-observed-v1-2.md) to
+[9](go-output-observed-v1-9.md). The keys L and K, the citation form and the provenance rule of part 1 apply.
+Everything is paraphrased, and nothing from these repositories was executed.
+
+Task 464-P writes the three v1 page forms that a pinned v1 SDK shows whole, and refuses every other form.
+
+### What the pins show
+
+| Shape | Citation |
+|---|---|
+| L's `cursor_id` page: `Data []T` and `HasMore bool` (`api:"required"`), `JSON` with its `cursorPageJSON` metadata, private `cfg` and `res`, `UnmarshalJSON` and `RawJSON` | L packages/pagination/pagination.go:14-35@008aeaf |
+| Its `GetNextPage`: stop on an empty page, then on a present, false `HasMore`, then send the last item's id, read by reflection on its field, as `starting_after` | L packages/pagination/pagination.go:37-69@008aeaf |
+| `SetPageConfig`, and the auto-pager with `page`, `cur`, `idx`, `run` and `err`, `New<Page>AutoPager`, `Next`, `Current`, `Err` and `Index` | L packages/pagination/pagination.go:71-121@008aeaf |
+| K's top-level next-cursor page: `NextCursor string` and the items, no `has_more`; `GetNextPage` stops on an empty cursor, else sends it in the query. K's parameter is nested, sent as the dotted key `query_options.cursor`, while the method's own param is the object `query_options` | K packages/pagination/pagination.go:255-354, 289@4b86a0d; K providerslack.go:214@4b86a0d |
+| K's nested next-cursor page: the cursor in a `page_info` struct field typed `<Page>PageInfo`, a v1 response struct with its own metadata, declared before the page; `GetNextPage` reads `r.PageInfo.After` | K packages/pagination/pagination.go:13-133@4b86a0d |
+| A v1 paged method: `var raw`, the options merged, `WithResponseInto(&raw)` prepended, `NewRequestConfig`, `Execute`, then `SetPageConfig`; `<Method>AutoPaging` wraps it in the page's auto-pager | L card.go:92-112@008aeaf; K providerslack.go:52-76@4b86a0d |
+
+### What is written, and its basis
+
+- **The three forms**, each in the query, with no `continue_on_empty_items`, no header and no top-level array:
+  - a `cursor_id` scheme whose request is only `next_cursor_id_param` and whose response is only the items,
+    `has_next_page` and `cursor_item_id` (L's page);
+  - a `cursor` scheme whose request is only a top-level `next_cursor_param` and whose response is only the items and a
+    top-level `next_cursor_field` (K's top-level page);
+  - the same with the cursor inside a top-level object field that holds nothing else (K's nested page).
+- **The fields** are written in config order. `api:"required"` comes from the pagination block's `required`. That
+  this is where L's tag comes from is **UNCONFIRMED**, because lithic's config is not pinned.
+- **The page's name** is the scheme's name in PascalCase, as on v2, and the struct holder is the page's name plus its
+  field's (`EntriesCursorPageInfo`). Both are **UNCONFIRMED**: the naming rule is config-driven.
+- **The paged method** is the shared one: v1 merges with L's `slices.Concat` (task 455). K's older
+  `append(r.Options[:], opts...)` is a vintage difference, not written.
+
+### What stays refused (phase 3)
+
+- A next cursor with `has_next_page` (`basic`'s `cursor_page`): K shows a next cursor only without `has_more`, and L
+  shows `has_more` only with `cursor_id`.
+- **A nested request parameter (K's `query_options.cursor`).** K sends it as the dotted key, but its method's own
+  param is the object `query_options`, a query object v1 does not write. The SDK model pages a method only when the
+  method's own param has the leaf's name. So the dotted key would follow a first request that sent `cursor`, which is
+  a form no pin shows.
+- A request or response field no form names (no purpose), and an item id nested in the item.
+- A backward `cursor_id` cursor (`ending_before`), a body-located cursor, cursor_url, offset, page_number, a
+  top-level-array fake_page and `continue_on_empty_items`: no v1 pin shows any of them.
+
+### Related
+
+- [Go output observed (v1)](go-output-observed-v1.md) and parts [2](go-output-observed-v1-2.md) to
+  [9](go-output-observed-v1-9.md).
+- [F13](../02-spec/f13-pagination.md), [F23](../02-spec/f23-go.md) and the
+  [M5 Go plan, tasks 2](../07-implementation/phase-2/m5-go-plan-tasks-2-v1.md) (task 464-P).
+
+<!-- source: 03-stainless-reference/go-output-observed-v1-11.md -->
+
+## Go output observed (v1, part 11): formats and maps
+
+This page continues [Go output observed (v1)](go-output-observed-v1.md) and parts [2](go-output-observed-v1-2.md) to
+[10](go-output-observed-v1-10.md). The keys H (hypeman-go), A (anthropic-sdk-go), L (lithic-go), K (knock-go) and
+O (OneBusAway go), the citation form and the provenance rule of part 1 apply. Everything is paraphrased, and nothing
+from these repositories was executed. Each spec line cited is in the pinned spec the SDK was generated from
+(`hypeman-ebac6953`, `anthropic-04225437`, `onebusaway-c42d3d0a`).
+
+Task 636 (M7 fix round 1, Go part A) writes the formats and maps the three Go parity fixtures use, read from the
+lines below. The rule is `goFormats` (`packages/targets/go/src/constants/go-formats.constant.ts`) and
+`GoTypeService.toMapType`.
+
+### Formats
+
+| Shape | Citation |
+|---|---|
+| `integer`/`int64` is `int64` with no `format` tag: a required and a nullable response field, and a required JSON body field (v2) | H resource.go:149, build.go:125, resource.go:199@8dd4897 (spec hypeman-ebac6953-openapi.yml:1966-1968, 2022-2024) |
+| `int64` in the query is `param.Field[int64]` with no tag (v1) | O tripsforlocation.go:364@f279718 (spec onebusaway-c42d3d0a-openapi.yml:701-706) |
+| `integer`/`int32` is `int64` with no tag (v1) | O scheduleforstop.go:208@f279718 (spec :2466-2468) |
+| `number`/`double` is `float64` with no tag: a response field (v2), a required query field (v1) | H resource.go:324@8dd4897 (spec :1864-1866); O arrivalsanddeparturesforlocation.go:438@f279718 (spec :480-486) |
+| `number`/`float` is `float64` with no tag (v1) | O tripsforlocation.go:360@f279718 (spec :657-663) |
+| `string`/`date-time` is `time.Time` tagged `format:"date-time"` after `json` and `api`: required, nullable (not a pointer) and optional response fields (v2) | H build.go:115, 123, 214@8dd4897 |
+| `string`/`date` is `time.Time` tagged `format:"date"`: a response field, a JSON body field and a query field (v1) | L authrulev2.go:9786, externalbankaccount.go:1324@008aeaf; O scheduleforroute.go:215@f279718 |
+| `string`/`byte` stays `string` tagged `format:"byte"`: a response field and a required params field (v2) | A message.go:135, 109@80df704 |
+| No field of the five pins carries a `format` tag for an integer or a number | the `format:"…"` tags of H, A, L, K and O's non-test files: `binary`, `byte`, `date`, `date-time`, `uri`, `uuid` only |
+
+**Written, and its basis.**
+- One table for both surfaces: each format's Go type, whether it keeps its tag, and the surfaces a pin shows it on.
+  `uuid` (v1, part 4) and `date-time` (v1, part 4) were already written on v1; `binary` keeps its tag on the multipart
+  file field (part 6).
+- A v2 params field takes an untagged format in any form (an optional `int64` is `param.Opt[int64]`, as an unformatted
+  integer is, H build.go:253@8dd4897), and a tagged format only as a required, non-nullable `string` in a JSON body (A's
+  `byte`).
+- The runtime already reads the tags: `apijson`, `apiquery` and `apiform` of both vendored runtimes encode a
+  `time.Time` by its `date-time` or `date` tag.
+
+**Still refused (no pin).**
+- On v2: a `time.Time` params field (H and A write `date-time` only in responses), an optional or query field with a
+  format tag, and `int32`, `float` and `date` (no v2 pin writes one from a spec).
+- On v1: `byte` and `uri` (L shows both, not written yet), and any format on a list's items (L's `[]string` of `uuid`
+  items).
+- Every other format.
+
+### Maps
+
+| Shape | Citation |
+|---|---|
+| A schema with only `additionalProperties` is `map[string]T` at each use, with no declaration: H's spec declares `Tags` (`maxProperties: 50`, string values) and H has no `type Tags` | H build.go:138@8dd4897; spec hypeman-ebac6953-openapi.yml:102-112 |
+| A response field: `Tags map[string]string \`json:"tags"\``; a map of `int64` values | H build.go:138, instance.go:695@8dd4897 (spec :1120-1128) |
+| A JSON body field: `json:"tags,omitzero"`, with `omitzero` as for any non-bare type | H device.go:195@8dd4897 |
+| A query field: `query:"tags,omitzero" json:"-"`, sent by the struct's nested format | H build.go:299-309@8dd4897 |
+| v1: a response map, required or nullable; a JSON body field `param.Field[map[string]string]` | L transaction.go:449, authrulev2.go:4657, 6281, transactionmonitoringcase.go:717@008aeaf |
+
+**Written, UNCONFIRMED** (each a composition of pinned rules; *dated 2026-12-05, task 636 fix round 1*):
+- map values of `bool` and `float64` (a plain or `double` number), and on v1 of `int32` and `float`: the surface's
+  pinned scalar rule (formats above) inside the pinned map rule; only `string` and `int64` values are pinned;
+- a required or nullable map on v2: v2's pinned field tags (H build.go:115, 123@8dd4897) on L's required and nullable
+  v1 maps (L transaction.go:449, authrulev2.go:6281@008aeaf); every H map field is optional;
+- object constraints change no Go type: H pins `maxProperties` only (`Tags`); `minProperties` is unpinned.
+
+**Still refused (no pin).** Nullable values (`nullable_map_items`); values with a tagged format, objects or declared
+models (H's `credentials`, a map of inline objects, is refused with inline objects); properties beside
+`additionalProperties`; a list of maps (`[]map[string]T`: no L, O or K field, and v2 lists take no object items); a v1
+map in the query string; a map in a multipart body or a header.
+
+### Related
+
+- [Go output observed (v1)](go-output-observed-v1.md) and parts [2](go-output-observed-v1-2.md) to
+  [10](go-output-observed-v1-10.md).
+- [F23](../02-spec/f23-go.md); [output parity](../04-migration/output-parity.md).
+
+<!-- source: 03-stainless-reference/go-output-observed-v1-12.md -->
+
+## Go output observed (v1, part 12): inline objects on v2
+
+This page continues [Go output observed (v1)](go-output-observed-v1.md) and parts [2](go-output-observed-v1-2.md) to
+[11](go-output-observed-v1-11.md). The key H (hypeman-go), the citation form and the provenance rule of part 1 apply.
+Everything is paraphrased, and nothing from the repository was executed.
+
+Task 636 part B (M7 fix round 1) writes the v2 inline objects H shows. The rule is
+`ResponseTypeService.toInlineObjectType`, `ParamTypeService`'s inline-object field rule and the structs
+`ResponseStructService` and `ParamStructService` write for them.
+
+### What the pin shows
+
+| Shape | Citation |
+|---|---|
+| A response field holding an inline object (a `$ref` to an unconfigured schema, or a direct object) is typed `<Owner><Field>`: `GPU InstanceGPU \`json:"gpu"\``, `Network InstanceNetwork \`json:"network"\`` | H instance.go:673, 687@8dd4897 (spec hypeman-ebac6953-openapi.yml:1033-1036, 1068-1069) |
+| The inline object's struct is a response struct like a model's, documented with the field's description, declared after its owner's methods, in field order with the owner's inline enums (`InstanceGPU`, then the enum `InstanceHypervisor`, then `InstanceNetwork`) | H instance.go:786-818@8dd4897 |
+| A JSON body field holding an inline object is typed `<Params><Field>`, tagged `json:"gpu,omitzero"` | H instance.go:1453, 1462@8dd4897 |
+| Its struct is a params struct (`paramObj`, shadow `MarshalJSON`, `UnmarshalJSON`), documented with the field's description and "The property X is required." as a params form is, declared after the params struct's methods in field order with its inline enums | H instance.go:1485-1640@8dd4897 |
+| In a JSON body, a nested inline object is named one level down, depth-first after its parent: `InstanceNewParamsNetwork`, then `InstanceNewParamsNetworkEgress`, then `InstanceNewParamsNetworkEgressEnforcement`. H's response inline objects are one level deep: `InstanceNetwork` holds no object | H instance.go:818-848, 1581, 1608, 1627@8dd4897 |
+| An enum inside a body inline object is a `string` field documented `Any of …`, with an `apijson.RegisterFieldValidator` in `init()` | H instance.go:1631, 1644-1648@8dd4897 |
+| A map of inline objects names its value struct in the singular: `Credentials map[string]InstanceNewParamsCredential` | H instance.go:1444, 1485@8dd4897 |
+
+### What is written, and its basis
+- Response and JSON-body inline objects, as the rows above show, with the body's nested objects depth-first.
+- **UNCONFIRMED** (compositions of pinned rules, *dated 2026-12-05*; corrected in the B1 review, which found H pins
+  nesting for bodies only):
+  - A nested inline object inside a response inline object, named `<Owner><Field><Field>` and declared depth-first
+    after its parent: the body's nesting rule (H instance.go:1581, 1608, 1627@8dd4897) composed with the response's
+    one-level `<Owner><Field>` rule (H instance.go:673, 687@8dd4897).
+  - An inline enum inside a response inline object, named and declared like the owner's own: H shows no enum inside
+    one.
+
+### What stays refused (F23 (M5))
+- A nullable inline object (no pin).
+- An enum inside a body inline object: H's `string` plus `init()` validator form is not written yet.
+- A map of inline objects: the singular value-struct name has one pin and its rule is UNCONFIRMED.
+- An inline object in the query string, a multipart body, or a declared model's params form, and on v1. (*Dated 2026-12-05: v1 response inline objects are written since task 636 B3-v1,
+  [part 15](go-output-observed-v1-15.md).*)
+
+### Related
+- [Go output observed (v1)](go-output-observed-v1.md) and parts [2](go-output-observed-v1-2.md) to
+  [11](go-output-observed-v1-11.md).
+- [F23](../02-spec/f23-go.md).
+
+<!-- source: 03-stainless-reference/go-output-observed-v1-13.md -->
+
+## Go output observed (v1, part 13): sub-resources and path fields
+
+This page continues [Go output observed (v1)](go-output-observed-v1.md) and parts [2](go-output-observed-v1-2.md) to
+[12](go-output-observed-v1-12.md). The keys H (hypeman-go), A (anthropic-sdk-go), L (lithic-go), the citation form
+and the provenance rule of part 1 apply. Everything is paraphrased, and nothing from the repositories was executed.
+The sources were read in stainlex's pinned reference cache (`test/reference/.cache`).
+
+Task 636 B2 (M7 fix round 1) writes sub-resources on both surfaces and, on v2, the path parameters a method does not
+take positionally. The rules live in `listWrittenResources` and `listPathFields` (`go-written-scope.constant.ts`),
+`GoNamingService.toResourceTypePrefix`, `GoServiceRenderer` and `isWrittenPathFieldScope`
+(`go-params-scope.constant.ts`).
+
+### What the pins show
+
+#### Sub-resources
+
+| Shape | Citation |
+|---|---|
+| A resource's service struct holds one field per sub-resource, in config order, named after the sub-resource (`AutoStandby`, `Volumes`, `Snapshots`, `SnapshotSchedule`) and typed by its service | H instance.go:31-37@8dd4897 |
+| The parent's constructor builds each sub-service from the same options, `r.Volumes = NewInstanceVolumeService(opts...)` | H instance.go:42-50@8dd4897 |
+| On v1 the fields and constructors hold the sub-services by pointer: `Balances *CardBalanceService`, `r.Balances = NewCardBalanceService(opts...)` | L card.go:34-49@008aeaf |
+| A sub-resource's service, constructor, params types and file are named from the whole resource path, each name singular, joined: `InstanceVolumeService`, `NewInstanceVolumeService`, `InstanceVolumeAttachParams`, `instancevolume.go` | H instancevolume.go:24, 31, 69@8dd4897 |
+| A second level follows the same rule: `beta.messages.batches` is `BetaMessageBatchService` in `betamessagebatch.go` | A betamessagebatch.go:32@80df704 |
+| A sub-resource's models are declared in the sub-resource's file: `beta.messages` models in `betamessage.go`, `beta.messages.batches` models in `betamessagebatch.go` | A betamessage.go, betamessagebatch.go@80df704 |
+| Only top-level resources are fields of the client | H client.go:19-30@8dd4897 |
+
+#### Path parameters that are not positional (v2)
+
+| Shape | Citation |
+|---|---|
+| A method with two path parameters takes only the last positionally; the earlier one is a params field, `ID string \`path:"id" api:"required" json:"-"\`` | H instancevolume.go:38, 70@8dd4897 |
+| The path field is first in the params struct, ahead of the body fields | H instancevolume.go:69-75@8dd4897 |
+| A described path field keeps its description as its doc, and comes before the header fields | A betaskillversion.go:334-341@80df704 |
+| The empty checks follow path order, the path field's (`params.ID`) before the positional argument's, each naming its wire name; `fmt.Sprintf` fills the path in path order | H instancevolume.go:39-47@8dd4897 |
+| Beside body fields the argument is `params` and is sent | H instancevolume.go:38, 48@8dd4897 |
+| With only path fields the argument is `body`, the struct is the path field and `paramObj`, and `nil` is sent | H instancevolume.go:54, 65, 86-89@8dd4897 |
+| Beside header fields alone the argument is `params` and `nil` is sent, on a GET and a DELETE | A betaskillversion.go:62-78, 112-128@80df704 |
+| A sub-resource method with one path parameter keeps it positional | H instanceautostandby.go:45, instancesnapshot.go:39@8dd4897 |
+
+Which parameters are positional is the SDK model's rule: by default only the last path placeholder, unless the
+config's `positional_params` lists more (`MethodParameterService.listDefaultPositionalNames`). The Go writer follows
+`isPositional` and does not decide it.
+
+### What is written, and its basis
+- Sub-resources on v2 and v1, nested to any depth, as the rows above show. Each is a service and a file of its own,
+  and its models are declared in its file.
+- v2 path fields, with the argument name and the sent value the rows above pin: beside JSON body fields, beside
+  header fields, or alone on a DELETE.
+- **UNCONFIRMED** (compositions of pinned rules, *dated 2026-12-05*):
+  - A path field alone on a POST is named `body` and sent as `nil`: H's DELETE pin composed with the header-alone
+    rule, which names a POST's argument `body` (A betamessagebatch.go:153@80df704).
+  - A path field ahead of a required `param.Opt` field: the path-first rule composed with the required-`param.Opt`
+    run; no pin shows the two together.
+  - Three or more path parameters, two of them fields: the pinned two-parameter rule applied to each field.
+- **UNCONFIRMED** (compositions found in review, *dated 2026-12-05*, B3 round): the pins show a path field beside
+  JSON body fields only on a POST (H instancevolume.go:48, instancesnapshot.go:61@8dd4897), and beside header fields
+  only on a GET or a DELETE (A betaskillversion.go:76, 126@80df704). Two written cases compose the path-field rule
+  with the verb's own body or header rule, and no pin contradicts either:
+  - a path field beside JSON body fields on a PUT, PATCH or DELETE;
+  - a path field beside header fields on a POST.
+
+### What stays refused (F23 (M5))
+- A `standalone_api` sub-resource: its types drop the ancestors' names, and no Go pin shows one.
+- On v2, a path field beside query fields or a multipart body, or alone on a GET, PUT or PATCH: no pin shows one.
+- On v1, any path parameter that is not positional. L keeps both of a method's path parameters positional
+  (`Get(ctx, cardToken string, financialTransactionToken string, …)`, L cardfinancialtransaction.go:41@008aeaf),
+  which conflicts with H's v2 output; whether L's config lists both is not visible in the cache, so v1 does not
+  borrow v2's field form.
+
+<!-- source: 03-stainless-reference/go-output-observed-v1-14.md -->
+
+## Go output observed (v1, part 14): per-method response structs and camelCase wire names
+
+This page continues [Go output observed (v1)](go-output-observed-v1.md) and parts [2](go-output-observed-v1-2.md) to
+[13](go-output-observed-v1-13.md). The keys H (hypeman-go), A (anthropic-sdk-go), L (lithic-go), O (OneBusAway
+go-sdk), the citation form and the provenance rule of part 1 apply. Everything is paraphrased, and nothing from the
+repositories was executed. The sources were read in stainlex's pinned reference cache (`test/reference/.cache`).
+
+Task 636 B3 (M7 fix round 1) writes, on v2, a method's response that no config model declares as the method's own
+struct, and splits camelCase wire names before the Go initialisms apply, on both surfaces. The rules live in
+`findMethodResponseObject` (`go-method-result.constant.ts`), `ResponseTypeService.toMethodResponse`,
+`GoNamingService.toMethodResponseTypeName` and `GoNamingService`'s camel-hump split.
+
+### What the pins show
+
+#### Per-method response structs
+
+| Shape | Citation |
+|---|---|
+| A response that is a `$ref` to a schema no config model declares (`Health`, hypeman-ebac6953-openapi.yml:2078) is the method's own struct, `HealthCheckResponse`, which the method returns (`res *HealthCheckResponse`) | H health.go:36, 43@8dd4897 |
+| Its fields, `JSON` metadata, `RawJSON` and `UnmarshalJSON` are a model struct's; its inline enum is `<Struct><Field>`, `HealthCheckResponseStatus`, with its `const` block | H health.go:43-64@8dd4897 |
+| The name follows the Go method name, as the params type does: `create` gives `BetaSkillNewResponse`, `retrieve` gives `BetaSkillGetResponse` | A betaskill.go:48, 60, 117, 166@80df704 |
+| The method structs follow the methods in method order, before the params types | A betaskillversion.go:131-305@80df704 |
+| On v1 the same name form: `AgencyGetResponse`, `CardProvisionResponse` | O agency.go:38, 49@f279718; L card.go:944@008aeaf |
+| On v1, in a file with declared models, the method structs follow the models and precede the params types | L card.go:375-943 (models), 944-1180 (method structs `CardProvisionResponse`, `CardWebProvisionResponse`), 1181 (params, `CardNewParams`)@008aeaf |
+
+#### camelCase wire names
+
+| Shape | Citation |
+|---|---|
+| A camelCase path parameter's local name splits at its hump, so the initialism applies: `volumeId` is `volumeID` | H instancevolume.go:38@8dd4897 |
+| The same for exported field names: `agencyId` is `AgencyID`, `fareUrl` is `FareURL`, `privateService` is `PrivateService` | O agencieswithcoverage.go:92, agency.go:101, 104@f279718 |
+| The error for an empty path argument keeps the wire name: `missing required volumeId parameter` | H instancevolume.go:45@8dd4897 |
+
+### What is written, and its basis
+- **v2 method response structs**, as the rows above show, for a JSON response decoded from the whole body (no
+  envelope) of a method that is not paged, when the object is plain (not a map, not nullable, nothing composed) and
+  every field is one v2 writes. The struct is the inline-object rule of [part 12](go-output-observed-v1-12.md) under
+  the name `<Prefix><Method>Response`.
+- **camelCase wire names**: `GoNamingService` splits a name where a lower-case letter or digit meets a capital before
+  the shared namer cases it, each word keeping its own casing, so the Go initialisms apply and a capital run stays one
+  word (`ETag`, `URLPath`). Enum constant names keep their own rule. TypeScript and Python names do not move: the
+  shared namer is unchanged.
+- **UNCONFIRMED** (*dated 2026-12-05*):
+  - On v2, where the method structs sit in a file that also declares models: after the models, as L shows on v1; no
+    v2 file shows both.
+  - A method struct carries no doc comment: neither H's `Health` schema nor A's skill schemas have a description, so
+    no pin shows one with a description.
+  - The seven responses A names after a model (`DeletedFile`, `FileMetadata`, `MessageTokensCount`,
+    `DeletedMessageBatch` and their beta forms, A betafile.go:74, 106, 122@80df704) are written as method structs
+    (`BetaFileDeleteResponse` and so on). Their spec schemas are `$ref`s no model of the derived compile config
+    declares, exactly as the skill schemas are; A's own config declares models for them. Nothing in the spec tells the
+    two apart, so the one rule applies, and the derived config's missing models show as a naming difference.
+  - A camelCase config key (`apiKey`) now gives `WithAPIKey`, as the split runs on every exported name, client
+    options included. A has `WithAPIKey` (A option/requestoption.go:272@80df704), but its setting is the snake_case
+    `api_key`, so the camelCase case is unpinned (task 636 B3 review).
+  - A method answering with an inline `object` schema (no `$ref`) is written as the method struct by the same rule.
+    Every pin above is a `$ref` to a schema no model declares; the inline case is a composition (task 636 B3 review).
+
+### What stays refused (F23 (M5))
+- On v2, a method response whose object is nullable, composed (`allOf`), or has a field v2 does not write.
+- On v1, every method response no model declares (*dated 2026-12-05: written since task 636 B3-v1, plain or
+  embedding one `allOf` model, [part 15](go-output-observed-v1-15.md)*). OneBusAway's 28 are `allOf` compositions of the `$shared`
+  `ResponseWrapper` with an inline `data` object holding `$shared` `References` (onebusaway-c42d3d0a-openapi.yml:47-55).
+  O writes them as `<Service><Method>Response` embedding `shared.ResponseWrapper` last, outside the `JSON` metadata
+  struct, with nested inline structs (`AgencyGetResponseData`, `AgencyGetResponseDataEntry`, O agency.go:49-131@f279718).
+  That needs the v1 `shared` package (refused, [part 4](go-output-observed-v1-4.md); *dated 2026-12-05: written since task
+  636 B3-v1, [part 15](go-output-observed-v1-15.md)*), v1 inline objects (refused,
+  [part 12](go-output-observed-v1-12.md)) and `allOf` embedding, none written yet. L's plain v1 method struct
+  (`CardProvisionResponse`) is pinned but not written alone, as no Go fixture needs it without the rest.
+
+<!-- source: 03-stainless-reference/go-output-observed-v1-15.md -->
+
+## Go output observed (v1, part 15): OneBusAway's v1 responses
+
+This page continues [Go output observed (v1)](go-output-observed-v1.md) and parts [2](go-output-observed-v1-2.md) to
+[14](go-output-observed-v1-14.md). The keys O (OneBusAway go-sdk), L (lithic-go), K (knock-go), the citation form and
+the provenance rule of part 1 apply. Everything is paraphrased, and nothing from the repositories was executed. The
+sources were read in stainlex's pinned reference cache (`test/reference/.cache`).
+
+Task 636 B3-v1 (M7 fix round 1) writes, on the v1 surface, what OneBusAway's 28 responses need, in three steps: the
+v1 `shared` package, v1 inline objects, and a method response that composes a declared model by `allOf`.
+
+### 1. The v1 `shared` package
+
+#### What the pins show
+
+| Shape | Citation |
+|---|---|
+| The config's `$shared` models (`references`, `response_wrapper`) are written in `shared/shared.go`, package `shared`, whose only import is `internal/apijson` | O shared/shared.go:3-7@f279718 |
+| Each is a v1 response struct: fields, the `xxxJSON` metadata struct, `UnmarshalJSON` and `RawJSON`, as in a resource file; the models follow in name order (`References`, then `ResponseWrapper`) | O shared/shared.go:9-36, 513-537@f279718 |
+| No param embed aliases (`paramObj`, `paramUnion`): those are v2's | O shared/shared.go@f279718 |
+| `aliases.go` declares `type Error = apierror.Error`, then one alias per exported type of the file, in file order, each under "This is an alias to an internal type." | O aliases.go:10-61@f279718 |
+| A root file names a shared model `shared.<Name>`, and imports the package: `res *shared.ResponseWrapper` | O reportproblemwithstop.go:17, 40@f279718 |
+| L's shared package also holds string enums, whose constants are aliased under "This is an alias to an internal value.", and params forms (`AddressParam`) | L shared/shared.go:13, 69@008aeaf; L aliases.go:12-27@008aeaf |
+
+#### What is written, and its basis
+- On v1, a `$shared` model that is an object used only in responses is written in `shared/shared.go` by the v1
+  resource file writer, in name order (the v2 rule, [part 7](go-output-observed-v1-7.md)), with `apijson` the only
+  import, and aliased in `aliases.go` by the v2 alias rule. A root file's reference is `shared.<Name>`, and the file
+  imports `shared` when it holds one (the v2 rule, now shared by both surfaces).
+- **Refused on v1** (*dated 2026-12-05*): any other `$shared` model (an enum, a union, a model with a params form):
+  L shows them, but their alias forms and the params forms' qualification are not written yet; and, as on v2, a
+  shared model that uses a model of a resource.
+
+### 2. v1 inline objects
+
+#### What the pins show
+
+| Shape | Citation |
+|---|---|
+| A response property holding a schema no model declares (`$ref`'d or inline) is the struct `<Owner><Property>`, a full v1 response struct with its metadata and methods: `Entry AgencyGetResponseDataEntry` | O agency.go:72, 94-131@f279718 |
+| The struct's doc comment is the object's description; the field's, the property's | O arrivalanddeparture.go:185-186, 239-240@f279718 |
+| A nullable one is the same struct, its field tagged `api:"nullable"` | O arrivalanddeparture.go:280-281, 346@f279718 |
+| A list of them is `[]<Owner><Singular>`, the item named after the property's singular: `Situations []ReferencesSituation`, `NearbyStopIDs []…DataEntryNearbyStopID` | O shared/shared.go:12, 116@f279718; O arrivalsanddeparturesforlocation.go:95@f279718 |
+| The item's own inline types are named under the plural: `ReferencesSituationsActiveWindow`, `ReferencesSituationsConsequencesConditionDetailsDiversionPath`; its inline enums too, `DocumentRequiredDocumentUploadsStatus` | O shared/shared.go:121, 229, 273@f279718; L shared/shared.go:175, 244@008aeaf |
+| The nested types follow their owner's methods, depth first, in field order | O shared/shared.go:116-402@f279718; O arrivalanddeparture.go:87-398@f279718 |
+| In `aliases.go`, a shared enum's constant is aliased under "This is an alias to an internal value." | L aliases.go:17-21@008aeaf |
+
+#### What is written, and its basis
+- On v1, a response property holding a plain inline object (properties, no additional properties, nothing composed),
+  nullable or not, or a list of non-nullable ones, is written as the rows above show (`V1InlineObjectService`), when
+  every response field of the object is one v1 writes. The rule applies in a resource file and in `shared/shared.go`,
+  and the shared constants' aliases take L's comment.
+- **UNCONFIRMED** (*dated 2026-12-05*): an inline object holding an inline enum outside a list item (a composition of
+  O's object rule and the enum rule), and an inline object in a declared model of a resource file (O's are in
+  `shared/shared.go` and in method responses). *Update 2026-12-05 (round 3):* the second is pinned, see
+  [part 16](go-output-observed-v1-16.md) section 3, and no longer UNCONFIRMED.
+- **Refused** (*dated 2026-12-05*): an inline object holding a union (no pin; its registration would be missed), a
+  list of nullable inline objects, an inline object in params (L writes `param.Field[…]` structs, not written yet),
+  and a map.
+- **Not written, a naming gap:** O and L write a plural initialism whole, `RouteIDs`, `StopIDs`, `PlayerIDs`
+  (O shared/shared.go:409@f279718; K and L, `player_ids`, `network_claim_ids`). The Go namer did not, so `routeIds`
+  was `RouteIds`; it is a naming rule of its own (a bare `ids` query field is already written `Ids`). *Update
+  2026-12-05 (round 3):* written now, see [part 16](go-output-observed-v1-16.md) section 1.
+
+### 3. A method response composed by `allOf`
+
+#### What the pins show
+
+| Shape | Citation |
+|---|---|
+| A response that is an `allOf` of the `$shared` `ResponseWrapper` and an inline object (onebusaway-c42d3d0a-openapi.yml:47-56) is the method's own struct `<Service><Method>Response`, the method returning `res *AgencyGetResponse` | O agency.go:38, 49@f279718 |
+| Its fields are the inline object's own (`Data`), then `JSON xxxJSON`, then the composed model embedded, `shared.ResponseWrapper`, last | O agency.go:49-53@f279718 |
+| Its metadata struct lists only its own fields (`Data`), not the embedded model's | O agency.go:55-61@f279718 |
+| Its inline objects follow it, depth first (`AgencyGetResponseData`, `AgencyGetResponseDataEntry`) | O agency.go:71-131@f279718 |
+| The method structs follow the methods in method order, after the models, before the params | O arrivalanddeparture.go:65, 399, 756@f279718; L card.go:375-943 (models), 944-1180 (method structs `CardProvisionResponse`, `CardWebProvisionResponse`), 1181 (params, `CardNewParams`)@008aeaf |
+| With nothing composed, a plain method struct: `CardProvisionResponse` | L card.go:944-949@008aeaf |
+
+#### What is written, and its basis
+- On v1, a JSON response decoded from the whole body (no envelope) of a method that is not paged, whose object no
+  model declares, is the method's own struct (`V1InlineObjectService.toMethodResponse`), named by part 14's rule:
+  its own properties as fields, each written as a v1 response field (inline objects by step 2), then `JSON`, then,
+  when the `allOf` composes one declared object model v1 writes as a response struct, that model embedded, as
+  `shared.<Name>` when shared. The struct, its metadata (own fields only) and its inline objects are written as the
+  rows above show, after the file's models and before its params.
+- **UNCONFIRMED** (*dated 2026-12-05*): a composed model of a resource (O's is shared; the same embedding, unqualified);
+  a method struct's doc comment, taken from the object's description (none of O's has one); the inline-object case
+  of part 14's `findMethodResponseObject` applies here too.
+- **Refused** (*dated 2026-12-05*): two or more composed models, a composed model that is not a non-nullable object
+  model v1 writes (an enum, a union, a request-only model), a nullable or merged object, an object with no own
+  property, and an own field v1 does not write (a constant, a union in an inline object). v2 keeps refusing every
+  composed response (part 14).
+
+### OneBusAway after B3-v1
+- Every `Unsupported/NotYetWritten` refusal is gone (36 before this round, 0 after). Its build still refuses on GO1, a
+  `Config/KeyNotApplicable` Error (its README `pagination` slot names an endpoint that is not paginated), so it reaches
+  no parity check yet; GO1 is outside this round.
+
+### Related
+- [Go output observed (v1)](go-output-observed-v1.md) and parts [2](go-output-observed-v1-2.md) to
+  [14](go-output-observed-v1-14.md).
+
+<!-- source: 03-stainless-reference/go-output-observed-v1-16.md -->
+
+## Go output observed (v1, part 16): plural id words, method order, inline objects of a declared model
+
+This page continues [Go output observed (v1)](go-output-observed-v1.md) and parts [2](go-output-observed-v1-2.md) to
+[15](go-output-observed-v1-15.md). The keys O (OneBusAway go-sdk), L (lithic-go), K (knock-go), H (hypeman-go), A
+(anthropic-sdk-go), the citation form and the provenance rule of part 1 apply. Everything is paraphrased, and nothing
+from the repositories was executed. The sources were read in stainlex's pinned reference cache
+(`test/reference/.cache`).
+
+Task 638 (M7 parity round 3, Go) settles three things the earlier rounds left open.
+
+### 1. Plural id words
+
+| Shape | Citation |
+|---|---|
+| A plural `ids` word after another word is written whole: `routeIds` is `RouteIDs`, `staticRouteIds` is `StaticRouteIDs`, `stopIds` is `StopIDs` | O shared/shared.go:409-410@f279718; O scheduleforroute.go:125@f279718 |
+| In the middle of a name too: the resource `route_ids_for_agency` is `RouteIDsForAgencyService`, `NewRouteIDsForAgencyService`, in `routeidsforagency.go`; a client field `RouteIDsForAgency` | O routeidsforagency.go:18-31@f279718; O client.go:33, 94@f279718 |
+| The same for a snake_case name: `player_ids` is `PlayerIDs`, `network_claim_ids` is `NetworkClaimIDs` | K recipientchanneldata.go:74@4b86a0d; L dispute.go:229@008aeaf |
+| The list item of such a property is singular, `NearbyStopID` | O arrivalsanddeparturesforlocation.go:95@f279718 |
+
+- **Written:** an exported name or a resource's type prefix in which a word `ids` has a word before it
+  (`GoNamingService`), at the end or inside the name.
+- **Not changed:** a bare `ids`. No pinned Go SDK writes one as a Go identifier, so it keeps the existing `Ids` of
+  stainlex's query snapshot (part 1's closed initialism list is for words, not their plurals). A leading `ids`
+  (`ids_filter`) and a local name (`routeIds` as an argument) are UNCONFIRMED and stay as written.
+
+### 2. The order of a resource's methods
+
+| Shape | Citation |
+|---|---|
+| Config `list`, `retrieve`: the file declares `Get`, then `List` | O arrivalanddeparture.go:42, 54@f279718, config test/fixtures/config/real/OneBusAway-sdk-config/stainless.yml:97-102 |
+| Config `list create get update delete standby restore fork start stop logs stat stats wait`: the file declares `New Update List Delete`, then `Fork Get LogsStreaming Restore Standby Start Stat Stats Stop Wait` | H instance.go@8dd4897, config test/fixtures/config/real/kernel-hypeman-9f6b1712/stainless.yml:87-101 |
+| `New Get Update List Delete`, then `ConvertPhysical Embed GetEmbedHTML GetEmbedURL Provision Reissue Renew GetSignals GetSpendLimits SearchByPan WebProvision`; the config names `retrieve_signals`, `retrieve_spend_limits` are the Python SDK's | L card.go:53-363@008aeaf; lithic-python-0.130.0 api.md:307-317 |
+| `New Get List Delete`, then `Cancel ResultsStreaming` | A messagebatch.go@80df704 |
+| `List Delete`, then `AddSubscriptions DeleteSubscriptions Get GetChannelData GetPreferences ListMessages … Set …`: a method named `get` sits among the others | K object.go@4b86a0d |
+
+- **Rule, settled by the five SDKs:** `create`, `retrieve`, `update`, `list`, `delete` first, in that order, those the
+  resource has; then every other method by its config name, alphabetically (a method named `get` is one of them: H
+  and K). A paged method's `ListAutoPaging` and a streaming method's variant follow their base method.
+- stainlex wrote config order until this round. It applies the rule in `listWrittenMethods`, so the service, the
+  params and the response structs, the constants and the conformance driver all follow it.
+- UNCONFIRMED: the rule for a config that names two standard methods alike, and for a method name that sorts by
+  case; no pin shows either.
+
+### 3. Inline objects of a declared model, in a resource file
+
+L's `CardSpendLimits`, a declared model of `cards` that `GetSpendLimits` returns (L card.go:334, 402-426@008aeaf, listed
+as a type in lithic-python-0.130.0 api.md:295), has its object properties as `CardSpendLimitsAvailableSpendLimit`,
+`CardSpendLimitsSpendLimit` and `CardSpendLimitsSpendVelocity`, each written as a model struct right after it
+(L card.go:426, 457, 485@008aeaf). The name is part 15's `<Owner><Property>`. L's OpenAPI document is not in the
+cache, so the properties being inline is read from that name, which a `$ref`ed schema would not have. The rule
+therefore holds in a resource file as it does in `shared/shared.go` (part 15 section 2), and part 15's UNCONFIRMED label
+for it is dropped.
+
+### Related
+- [Go output observed (v1)](go-output-observed-v1.md) and parts [2](go-output-observed-v1-2.md) to
+  [15](go-output-observed-v1-15.md).
+
+<!-- source: 03-stainless-reference/go-output-observed-v1-17.md -->
+
+## Go output observed (v1, part 17): body objects, maps and lists of them, a raw body beside query params, leading method words
+
+This page continues [Go output observed (v1)](go-output-observed-v1.md) and parts [2](go-output-observed-v1-2.md) to
+[16](go-output-observed-v1-16.md). The keys H (hypeman-go), A (anthropic-sdk-go) and L (lithic-go), the citation form
+and the provenance rule of part 1 apply. Everything is paraphrased, and nothing from the repositories was executed. The
+sources were read in stainlex's pinned reference cache (`test/reference/.cache`).
+
+Task 639 (M7 parity round 4, Go) writes the shapes below, all on the v2 surface unless a row says otherwise.
+
+### 1. An enum inside a body object
+
+| Shape | Citation |
+|---|---|
+| An optional string enum inside a params inline object is a plain `string`, `json:"x,omitzero"`, documented with its description, a blank line and "Any of …" | H instance.go:1627-1632@8dd4897 (`Mode`, three objects deep); A messagebatch.go:670-678@80df704 (`ServiceTier`, two deep) |
+| Its values are registered in an `init()` right after the struct's two methods: one `apijson.RegisterFieldValidator` call, with the struct as its type argument, whose arguments are the wire name and the values on one line | H instance.go:1644-1648@8dd4897; A messagebatch.go:801-805@80df704 |
+| Two such fields share one `init()`, one call each, in the spec's property order (not the struct's field order) | A betamessagebatch.go:844-851@80df704 (`service_tier` before `speed`; the struct declares `Speed` first) |
+| An enum directly in the method's params struct keeps its own type, `<Params><Field>` | H instance.go:1460, 1571-1578@8dd4897 (`InstanceNewParamsHypervisor`) |
+
+Written: an optional, non-nullable string enum in any params inline object (`ParamInlineObjectService`). Refused: a
+required one (no pin shows one). Not changed: enums inside a declared model's params form, which follow the params-form
+scope rule.
+
+### 2. Lists and maps of inline objects in a JSON body
+
+| Shape | Citation |
+|---|---|
+| A list of inline objects is `[]<Owner><Singular>`; the item's struct does not take the field's description, which stays on the field | A messagebatch.go:491-493, 505-506@80df704 (`Requests []MessageBatchNewParamsRequest`); H instance.go:1487@8dd4897 (`Inject`) |
+| A map of inline objects is `map[string]<Owner><Singular>`, the same way | H instance.go:1440-1444, 1485-1486@8dd4897 (`Credentials map[string]InstanceNewParamsCredential`, H's one map of objects) |
+| The item's or value's own inline types are named under the singular, unlike v1's response list items (part 15), which use the plural | A messagebatch.go:534@80df704 (`MessageBatchNewParamsRequestParams`); H instance.go:1504-1548@8dd4897 (`InstanceNewParamsCredentialInjectAs`, `…CredentialSource`) |
+| A required inline object or list keeps `omitzero` beside `api:"required"` | H instance.go:1487-1488@8dd4897; A messagebatch.go:516@80df704 |
+
+UNCONFIRMED: a list item or map value whose own schema has a description (neither pin's has one); stainlex leaves the
+struct undocumented beyond its required-fields line. Refused: a list or map of nullable objects.
+
+### 3. A raw body beside query params
+
+| Shape | Citation |
+|---|---|
+| The method takes `body io.Reader` then `params <Method>Params`, and sends `params` to `requestconfig` after prepending `option.WithRequestBody(<media type>, body)` | H volume.go:76-82@8dd4897 |
+| The params struct holds the query fields and declares `MarshalMultipart()` (the multipart body the option overrides), a blank line, then the documented `URLQuery()` | H volume.go:185-222@8dd4897 |
+
+Written: a required binary or `text/*` body whose method's other parameters are path or query parameters. Refused, as
+before: a raw body beside header or body fields.
+
+### 4. Leading `create` and `retrieve` words
+
+| Shape | Citation |
+|---|---|
+| `create_from_archive` is `NewFromArchive`, and its params `VolumeNewFromArchiveParams` | H volume.go:76, 185@8dd4897 |
+| `retrieve_signals` is `GetSignals`; `retrieve_spend_limits` `GetSpendLimits` | L account.go:98@008aeaf (config names from lithic-python api.md:42-43) |
+| `retrieve_metadata` is `GetMetadata`, its params `BetaFileGetMetadataParams` | A betafile.go:106, 241@80df704 |
+
+No pin writes a `Create…` or `Retrieve…` method, so the whole-name renames of part 1 (`create` is `New`, `retrieve` is
+`Get`) now apply to the leading word of any method name.
+
+### 5. Headers the client sends itself
+
+| Shape | Citation |
+|---|---|
+| A's spec declares `anthropic-version` and `x-api-key` as header parameters of its operations | anthropic-04225437-openapi.yml:2358, 2469 |
+| No A params struct holds either; a method's params hold only its own header, `Betas` | A betafile.go:205-219@80df704 (`BetaFileListParams`) |
+| A sends the version from its runtime and the key through the client option | A internal/requestconfig/requestconfig.go:168@80df704; A option/requestoption.go:272-276@80df704 |
+
+Written (task 639): a header parameter the SDK model marks client-managed (a `client_settings.default_headers` key, a
+client option's `send_in_header`, or the client's auth header) is no params field and no method parameter on v2, the
+same rule the TypeScript and Python writers follow. The default header itself stays a client behaviour warning on Go,
+as before. v1 keeps refusing header parameters.
+
+### 6. Hypeman-go's check 1 when it first built (counts corrected)
+
+When hypeman-go first built (task 639 B5), its check 1 had 20 rows: 10 for `lib/cp_test.go` (9 symbols plus one
+"too many errors" line) and 10 writer rows (build 2, client 1, instance 2, schedule 2, resource 3). The B5 report
+first gave 11 and 9; the totals were right. The writer rows and the `lib/` rows are taken up in
+[part 18](go-output-observed-v1-18.md).
+
+<!-- source: 03-stainless-reference/go-output-observed-v1-18.md -->
+
+## Go output observed (v1, part 18): whole bodies, `CPUs` and `MB`, streams with no block, the custom code, the runtime's `any`
+
+This page continues [Go output observed (v1)](go-output-observed-v1.md) and parts [2](go-output-observed-v1-2.md) to
+[17](go-output-observed-v1-17.md). The keys H (hypeman-go), A (anthropic-sdk-go), L (lithic-go), O (OneBusAway go-sdk)
+and K (knock-go), the citation form and the provenance rule of part 1 apply. Everything is paraphrased, and nothing
+from the repositories was executed. The sources were read in stainlex's pinned reference cache
+(`test/reference/.cache`). Task 639's Go part 4b (M7 parity round 4) writes the shapes below, on the v2 surface.
+
+### 1. A JSON body that is a declared model, held whole
+
+| Shape | Citation |
+|---|---|
+| The body of `instances.standby` is a `$ref` to `StandbyInstanceRequest`, which the config declares as a model | hypeman openapi.yaml `/instances/{id}/standby`; stainless.yaml:85@ebac695 |
+| The params struct holds one field, named for the model, typed as its params form, with no tag and no comment | H instance.go:1781-1784@8dd4897 (`StandbyInstanceRequest StandbyInstanceRequestParam`) |
+| `MarshalJSON` marshals that field as the body itself; `UnmarshalJSON` is the usual one | H instance.go:1786-1791@8dd4897 (`shimjson.Marshal(r.StandbyInstanceRequest)`) |
+| `internal/encoding/json` is imported as `shimjson` | H instance.go:17@8dd4897 |
+| The model is written in its params form only: no response struct `StandbyInstanceRequest` | H instance.go:1281-1298@8dd4897 |
+| The same for `SetSnapshotScheduleRequest` and `MemoryReclaimRequest` | H instancesnapshotschedule.go:83-93; resource.go:380-390@8dd4897; stainless.yaml:88, 185@ebac695 |
+| A body that is a `$ref` to a schema the config does not declare is flattened into fields | H `InstanceNewParams` for `CreateInstanceRequest`, and the other ten such bodies |
+
+Exactly H's three bodies that are a `$ref` to a declared model are held whole, and none of its others. A declares no
+body's schema as a model, so it has no counter-example. Written (task 639) on v2 for a JSON body. The SDK model records
+the model as `IMethodModel.bodyModelName` and still flattens the body for every writer, so no other target changes.
+The Go writer counts the model as request-used. **UNCONFIRMED:** a whole body beside query or header fields (no pin),
+v1 (no pin), and a model that a response also uses (it would get both forms).
+
+### 2. `CPUs` and `MB`
+
+| Shape | Citation |
+|---|---|
+| `cpus` is `CPUs` | H build.go:253@8dd4897 |
+| `memory_mb` is `MemoryMB`; `framebuffer_mb` is `FramebufferMB` | H build.go:267; resource.go:89@8dd4897 |
+| `vcpus` stays one word, `Vcpus`; `allocated_vcpus` is `AllocatedVcpus` | H instance.go:715, 903@8dd4897 |
+
+A, L and O name no `cpus` or `mb` word. `mb` joins the closed initialism list. `cpus` is a word override, as `pdfs` and
+`webp` are for enum values (part 1, "Naming"). It is not a plural-initialism rule: a bare `ids` still has no pin.
+Both are written on v1 too, UNCONFIRMED there, as the other v2-only words of the list are.
+
+### 3. A `text/event-stream` response with no `streaming` block
+
+| Shape | Citation |
+|---|---|
+| `instances.logs` and `builds.events` have no `streaming` block, and their spec responses are `text/event-stream` | stainless.yaml:106, 204@ebac695; hypeman openapi.yaml `/instances/{id}/logs`, `/builds/{id}/events` |
+| Go writes each as a method that always streams, `LogsStreaming` (`Stream[string]`) and `EventsStreaming` (`Stream[BuildEvent]`), with no plain twin | H instance.go:129-143; build.go:83-97@8dd4897 |
+| The TypeScript SDK streams both too | hypeman-ts src/resources/instances/instances.ts:128-136; builds.ts:50-58@22f83f9 |
+
+This contradicts MB-2, which reads such a response as binary. MB-2 is unchanged here. The SDK model now also records the
+stream beside the binary response (`IMethodModel.unconfiguredEventStream`), only when its event is a declared model or
+a plain `string`, and only the Go writer reads it. A plain `string` event is written as `Stream[string]`. Whether the
+other targets should follow hypeman-ts is a question for MB-2, not answered here.
+
+*2026-12-06 (H5).* The TypeScript writer now reads it too and follows hypeman-ts: the method always streams, and a
+plain `string` event is declared under the inferred response name, `InstanceLogsResponse = string`, which `api.md`
+lists (hypeman-ts `src/resources/instances/instances.ts:128-139,790`, `api.md:48,58@22f83f9d`). The SDK model claims
+that name in `IMethodStreamingModel.eventTypeName`; Go does not read it, so Go's `Stream[string]` is unchanged. Python
+still writes the binary response.
+
+### 4. The custom code in `lib/`
+
+H's `lib/` is hand-written (part 1, "Generator-immune directories"). The Go parity route now lays the baseline's
+`lib/` over the new SDK before the checks, as the TypeScript route lays its custom code (P5; `customCodeDirectories`).
+Its tests and its surface then match. The laid `lib/` imports modules that the new SDK's `go.mod` does not require
+(go-containerregistry, gorilla/websocket; H go.mod@8dd4897 requires them and `replace`s docker/cli). Go resolves them,
+and the modules they need in turn, at the versions their own `go.mod` files ask for. Two of those transitive versions
+are not in the seeded module cache: docker/cli v29.0.3 (H `replace`s it with v29.2.0, go.mod:59) and otel v1.36.0 (H
+pins v1.38.0). So check 1 reports one row, "the baseline check". How a Go adoption carries the custom code's `go.mod`
+requirements is answered in [part 20](go-output-observed-v1-20.md), section 1.
+
+### 5. The runtime's empty interface
+
+| Runtime | Spelling | Citation |
+|---|---|---|
+| v1: O, L, K | `interface{}` in the client's request methods and `option.WithJSONSet` | O client.go:153, option/requestoption.go:171@f279718 (`go 1.22`); L client.go:171, option/requestoption.go:171@008aeaf (`go 1.22`); K client.go:111, option/requestoption.go:170@4b86a0d (`go 1.21`) |
+| v2: H, A | `any` | H client.go:113, option/requestoption.go:171@8dd4897 (`go 1.24.0`); A client.go:101, option/requestoption.go:171@80df704 (`go 1.23.0`) |
+
+The split follows the runtime generation, not the release date: O (2026-08-23) is later than H (2026-07-28).
+stainlex's common runtime keeps `any` on both surfaces, the same type. So OneBusAway's seven check-2 rows are a measured
+runtime difference, owned by phase 3.
+
+<!-- source: 03-stainless-reference/go-output-observed-v1-19.md -->
+
+## Go output observed (v1, part 19): the README sections and the `api.md` form
+
+This page continues [Go output observed (v1)](go-output-observed-v1.md) and parts [2](go-output-observed-v1-2.md) to
+[17](go-output-observed-v1-17.md). The keys H (hypeman-go), K (knock-go), O (OneBusAway), L (lithic-go) and A
+(anthropic-sdk-go), the citation form and the provenance rule of part 1 apply. Everything is paraphrased, and nothing
+from the repositories was executed. The sources were read in stainlex's pinned reference cache
+(`test/reference/.cache`).
+
+Task 467 (M5b) writes the shapes below. The part number 19 leaves 18 to the naming and params lane.
+
+### 1. README sections
+
+K and O are the v1 template and H the v2 one. A's README is customised (78 lines) and is not a template.
+
+| Shape | Citation |
+|---|---|
+| Order: title, Installation, Requirements, Usage, Request fields, Response objects, RequestOptions, Pagination, Errors, Timeouts, File uploads, Retries, raw response data, custom requests, Middleware, Semantic versioning, Contributing | K README.md:1-399@4b86a0d; O README.md:1-355@f279718 |
+| v2 adds `### Request unions` after Request fields and `### Response Unions` after Response objects | H README.md:128,219@8dd4897 (absent in K and O) |
+| Pagination, File uploads and the custom-requests sections are written even by an SDK with no paged list or upload, with their prose and no example | O README.md:158-165, 209-220@f279718 |
+| The text of Request fields, Response objects, File uploads and the undocumented-params block differs by surface (`param.Field[T]` and `F(...)` against `param.Opt[T]` and struct literals; `FileParam` against `File`; `interface{}` against `any`) | K README.md:74-143, 245-256, 328-341@4b86a0d; H README.md:70-257, 334-363, 427-440@8dd4897 |
+| The other sections read alike in K and H | K README.md:168-243, 258-300, 351-397@4b86a0d; H README.md:283-332, 365-400, 450-485@8dd4897 |
+| The README names the module and the package: `// imported as <package>`, `*<package>.Error`, the pkg.go.dev badge and options link | K README.md:3,16,205@4b86a0d; O README.md:3,16,170@f279718 |
+| The Go floor reads `This library requires Go 1.22+.` in H and O, and `1.18+` in K, whose `go.mod` says 1.21 | H README.md:40@8dd4897; O README.md:34@f279718; K README.md:34@4b86a0d |
+| The feedback link is `https://www.<module path>/issues`, for a module on github.com | K README.md:396@4b86a0d |
+| Sections that call one of the SDK's own methods pick it by a rule no pin states: K uses `Users.Get`, O `CurrentTime.Get`, H `Health.Check` | K README.md:56,212,237@4b86a0d; O README.md:55,177,202@f279718; H README.md:61,271@8dd4897 |
+
+Written: every row above, with `{package}`, the module path and the `go` directive substituted
+(`GoReadmeService`, over `goSharedReadmeText`, `goV1ReadmeText` and `goV2ReadmeText`).
+
+Not written, and so UNCONFIRMED:
+- **A code block that calls a method of the SDK**, and the Usage program: the method and its params literal come from
+  the rule in the last row. The prose is reworded where it pointed at the block (no trailing colon, no "for example"). One `Unsupported/ReadmeBlockOmitted` Note names the sections: Usage, RequestOptions, Pagination, Errors, Timeouts, Retries and Accessing raw response data (K README.md:36,145,168,202,226,258,280@4b86a0d).
+- **The `go get -u '<module>@v<version>'` pin**: the SDK model has no version (K README.md:25-29@4b86a0d).
+- **The Contributing section**: it links a `CONTRIBUTING.md` this target does not write yet (K README.md:399-401@4b86a0d).
+- **H's Development section** and the `option.WithDebugLog` sentence: K and O lack both, so whether either is v2 or
+  H-only is not shown (H README.md:279, 498-515@8dd4897).
+- **H's `:mango:` line**, which is H's own.
+- **The README's Go floor when `go_language_version` is set**: no pin sets it.
+
+### 2. `api.md`
+
+| Shape | Citation |
+|---|---|
+| No `# <Client>` title: the file starts at its first group | K api.md:1@4b86a0d; H api.md:1@8dd4897; O api.md:1@f279718; A api.md:1@80df704 |
+| A group is `# <Resource>`, then `Params Types:`, `Response Types:` and `Methods:`, each present only when it has entries; a sub-resource is one heading deeper | K api.md:12-28@4b86a0d (`# Recipients` at 12, `Params Types:` 14, `Response Types:` 19, `## Subscriptions` 24 with `Response Types:` alone at 26); H api.md:9-17,85-90@8dd4897 (`# Health` with `Response Types:` and `Methods:`; `## AutoStandby` with `Methods:` alone at 87) |
+| A type is `<package>.<Name>`, the package and the name each a pkg.go.dev link | K api.md:5@4b86a0d |
+| An object model is listed as `<Name>` under Response Types and `<Name>Param` under Params Types; a union model as `<Name>Union` and, on v1, `<Name>UnionParam` | K api.md:5,21@4b86a0d (`ConditionParam`; `Recipient`); K api.md:16-17,22@4b86a0d (`RecipientReferenceUnionParam`, `RecipientRequestUnionParam`; `RecipientReferenceUnion`) |
+| An enum model used on both sides is listed on both | L api.md Cards: `SpendLimitDuration` under both lists@008aeaf |
+| The lists follow model order, then each method's own response struct | L api.md Cards: `CardProvisionResponse` and `CardWebProvisionResponse` last@008aeaf |
+| A method is `client.<Resource>.<Method>(ctx context.Context, <path args> string, <params>) (*<Result>, error)`, titled by the verb and path, the method linking to `<Service>.<Method>` | H api.md:17@8dd4897; O api.md:24@f279718 |
+| The params argument is `body` for a body and `query` for a query on K and O; A names a query-only GET's `params`, and H a raw body's companion `params` | K api.md:79-80@4b86a0d; A api.md:240@80df704; H api.md:144@8dd4897 |
+| A method with no result is a bare `error`, with no parentheses | H api.md:29@8dd4897 |
+| A list result is `\*[]<package>.<Name>`; a page is `\*pagination.<Page>[<package>.<Item>]`, the page in `packages/pagination` | H api.md:28@8dd4897; L api.md:40@008aeaf |
+| A raw response is `\*http.Response`, unlinked; a raw body is `body io.Reader`, linked to the builtin page's `io.Reader` anchor | A api.md:532@80df704; H api.md:144@8dd4897 |
+| `<Method>Streaming` has no entry | A api.md: no `Streaming`@80df704 |
+
+Written: the rows above (`GoApiMdService`). Every name comes from the writer's own naming and result services, so
+an entry names what the SDK declares.
+
+Not written, and so UNCONFIRMED:
+- **The `$shared` group**: its form differs by pin, `# Shared` with both labels in K, `# Shared Response Types` in O,
+  and `# Shared Params Types` beside `# Shared Response Types` in H and A.
+- **A stream-only method's entry**: it is written as its `<Method>Streaming` twin alone, which no pin lists.
+- **K's value result** (`(knock.User, error)`): K's vintage returns a value, the writer's v1 returns a pointer as O does.
+
+<!-- source: 03-stainless-reference/go-output-observed-v1-2.md -->
+
+## Go output observed (v1, continued)
+
+This page continues [Go output observed (v1)](go-output-observed-v1.md). That page holds the sources (keys A, H, K and
+O), the citation form, the provenance rule and the main UNCONFIRMED list, and the same conventions apply here. This
+page records which reference files the Go walking skeleton ships (M4 task 326), and on what evidence. M5b's evidence
+tasks clear or replace each UNCONFIRMED entry ([ON-25](../06-decisions/overnight-decisions-2026-11-10.md)).
+
+### Update, 2026-11-12: the skeleton's runtime and its evidence
+
+**Method.**
+- Each file under `packages/targets/go/runtime/` is H's file at `8dd4897` with two placeholders put in: H's module
+  path and the root package name.
+- For each file, the module path and package name were normalised, then H was diffed against A at `80df704`. The
+  counts below are changed lines.
+- A file is admitted in one of two ways:
+  - **by banner**, when it opens with the generated-file line;
+  - **by identity**, when it is a fixed runtime file identical in H and A.
+- The rest are admitted by neither, and stay **UNCONFIRMED**. A bannered file proves its own generated shape, but a
+  line H has and A lacks has no recorded bot-codegen commit (no `git log -S` was run; the caches hold no `.git`). Each
+  such line is UNCONFIRMED too.
+
+**Admitted by identity (0 lines differ between H and A).**
+- `field.go`
+- `internal/apiform/{form,richparam,tag}.go`
+- `internal/apijson/{enum,field,port,subfield,tag,union}.go`
+- `internal/apiquery/{query,richparam,tag}.go`
+- `internal/encoding/json/{decode,fold,scanner,tables,tags}.go`, `sentinel/null.go`, `shims/shims.go`
+- `packages/param/{null,option,param}.go`
+- `packages/respjson/respjson.go`
+
+**Admitted by neither: UNCONFIRMED (11 files).** All are H's newer vintage. Each Go Authors header is kept.
+
+| File | H vs A | What differs |
+|---|---|---|
+| `internal/apiform/encoder.go` | 4 | the `typ` field rename |
+| `internal/apijson/encoder.go` | 4 | the `typ` field rename |
+| `internal/apijson/decoder.go` | 21 | the `typ` rename; A also has a custom-decoder registry |
+| `internal/apijson/registry.go` | 8 | A's `RegisterCustomDecoder` |
+| `internal/apiquery/encoder.go` | 4 | the `typ` field rename |
+| `internal/encoding/json/encode.go` | 21 | H's `EDIT(begin)` skip-compaction option |
+| `internal/encoding/json/indent.go` | 17 | the same option |
+| `internal/encoding/json/stream.go` | 53 | H comments out `RawMessage` |
+| `internal/encoding/json/time.go` | 2 | the same option |
+| `internal/encoding/json/opt.go` | H only | H's `EDIT` addition |
+| `packages/param/encoder.go` | 4 | the skip-compaction calls |
+
+**Bannered, with H-only lines that are UNCONFIRMED.**
+- `option/middleware.go` (46): H redacts sensitive headers in the debug log, and A does not
+  (H:option/middleware.go:11-79@8dd4897).
+- `option/requestoption.go` (16): A's lines are A's own auth and timeout options. The skeleton takes H's generic
+  functions and writes the environment and option functions itself.
+- `internal/requestconfig/requestconfig.go` (6): A adds `anthropic-version`, `AuthToken` and `RequestID`. The skeleton
+  takes H's template and fills its option fields.
+- `internal/apierror/apierror.go` (9): A adds `RequestID`, an A hand edit (part 1, "Hand edits").
+
+**Bannered, wholly admitted.**
+- `client.go`
+- `internal/version.go`
+- `aliases.go`
+- `default_http_client.go` (H:default_http_client.go:1@8dd4897).
+
+The last carries the generated banner in H, and in O at v1.16.0. That corrects the earlier reading of it as
+bannerless ([F23](../02-spec/f23-go.md), item 4). `WithHTTPClient(defaultHTTPClient())` is H's first client default
+(H:client.go:35@8dd4897). A's older `client.go` lacks it, which is a vintage difference.
+
+**The vendored licence.** `internal/encoding/json/LICENSE` is Go's own licence text, copied unchanged from the Go
+1.27.3 install, because the fork's files point at a `LICENSE` that H does not ship. This settles part 1's
+UNCONFIRMED item 12 for the skeleton only. Whether Stainless ships the text is still unobserved.
+
+**Count correction.** ON-25 says the skeleton ships ten UNCONFIRMED runtime files. By this table there are eleven.
+The decision's wording is unchanged.
+
+<!-- source: 03-stainless-reference/go-output-observed-v1-20.md -->
+
+## Go output observed (v1, part 20): the custom code's `go.mod` lines, `EscapeSJSONKey`, and hypeman's open rows
+
+This page continues [Go output observed (v1)](go-output-observed-v1.md) and parts [2](go-output-observed-v1-2.md) to
+[19](go-output-observed-v1-19.md). The keys H (hypeman-go), A (anthropic-sdk-go), P (openai-go), L (lithic-go),
+O (OneBusAway go-sdk) and K (knock-go), the citation form and the provenance rule of part 1 apply. Everything is
+paraphrased, and nothing from the repositories was executed. The sources were read in stainlex's pinned reference cache
+(`test/reference/.cache`). Task 639's Go part 4c (M7 parity round 4) acts on sections 1 and 2.
+
+### 1. A user's `go.mod` lines survive regeneration
+
+**What the pins show.** Each pin's `go.mod` requires what its generated code needs, plus what its own hand-written
+code needs:
+
+| Pin | Beyond `gjson`, `sjson` and `testify`, for example | Code that uses it |
+|---|---|---|
+| H | go-containerregistry v0.20.7, gorilla/websocket v1.5.3, and `replace` docker/cli v29.0.3 => v29.2.0 (go.mod:6-7, 59@8dd4897) | the hand-written `lib/` (part 18, section 4) |
+| A | the AWS SDK modules, oauth2 and the Google API client (go.mod@80df704) | its `bedrock/` and `vertex/` packages |
+| P | the Azure and AWS SDK modules (go.mod@e75e3aa) | its `azure/` and `bedrock/` packages |
+| L | standard-webhooks (go.mod:6@008aeaf) | the generated `webhook.go` (part 3) |
+| K, O | none (go.mod@4b86a0d, @f279718) | none |
+
+No spec names go-containerregistry or a `replace` of docker/cli, so H's lines come from H's maintainers. H is still
+regenerated by Stainless, so those lines survive regeneration.
+
+**What the docs say.**
+- Stainless commits each new output to `generated` and cherry-picks it onto the integrated branch with git, falling
+  back to an AST merge, then to a conflict PR ([raw 03](../99-method/raw/03-platform-and-workflow.md) section 3;
+  repo-and-release, "Custom-code merge algorithm"). A human's edit to any file, `go.mod` included, therefore stays
+  unless the generated change conflicts with it.
+- The Go page says only that a staging repository resolves imports of the production module path with a `replace`
+  directive in `go.mod` ([targets/go](targets/go.md)). It does not say that a user's `replace` survives
+  regeneration, so it is context here, not support.
+- K's CONTRIBUTING lists `lib/` and `examples/` as the directories the generator never touches (part 1,
+  "Generator-immune directories"). `go.mod` is not one of them, so the generator writes it and the merge keeps the
+  user's lines.
+
+**Reading.** `go.mod` is generated and then merged; it is not generator-owned in the sense of being overwritten. So
+carrying a user's `go.mod` lines belongs to the adoption merge, not to the writer. The writer never adds a
+dependency the generated code does not use.
+
+**What stainlex does (task 639, round 4c).** The Go parity route lays the baseline's `lib/` over the new SDK (part 18,
+section 4), and then carries into the new `go.mod`:
+- each baseline `require` line for a module the new `go.mod` does not require;
+- each baseline `replace` line for a module the new `go.mod` does not replace.
+
+A module both files require keeps the new `go.mod`'s version, because the generator owns that line. The lines carried
+are listed in `custom-code.json` beside the result.
+
+**Measured side effects (task 639 round 4c, fix round 1).** Under `-mod=mod` the carried `go.mod` differs from H's in
+two ways that no parity check measures, since no check compares `go.mod`:
+- `go mod edit -require` writes no `// indirect` marker, and `-mod=mod` does not restore one. For H, 41 of the 44
+  carried requirements were `// indirect` in H's `go.mod` (3 were direct), so 41 markers are dropped. The version Go
+  selects is the same either way.
+- Go raises the `go` line from the writer's default 1.22 (`defaultGoLanguageVersion`; hypeman's config sets no
+  `go_language_version`) to 1.24.0, because the carried modules require it. So hypeman's check 1 compiles the
+  generated code at language 1.24, and does not exercise the declared 1.22 floor. H's own `go 1.24.0` may come from
+  those same dependencies, so the difference is not counted against the writer.
+
+**UNCONFIRMED.** Which baseline lines a user wrote cannot be told without the generated `go.mod` they were made
+against, and no pin holds it. So every line the new `go.mod` lacks is carried. That reading composes the merge rule
+(raw 03) with the pins' `go.mod` files above; it is not checked against a real three-way merge.
+
+**Effect on hypeman-go.** With H's `replace` and its indirect pins carried, Go selects docker/cli v29.2.0 and otel
+v1.38.0, the versions in H's `go.sum`, which the D106 Go seed already holds. docker/cli v29.0.3 and otel v1.36.0
+(part 18, section 4) are no longer needed, so nothing was seeded. `go vet ./...` passes offline with `GOPROXY=off`.
+With the `go` line raised as above, hypeman's tests compile at H's own Go version. Check 1 passes. Two baseline tests
+fail on both trees on a Windows host, so they are listed as `failingOnBaseline`, not as differences:
+`TestSanitizePath`, whose cases expect Unix paths (`/dest/file.txt`, lib/cp_test.go:64-77@8dd4897), and
+`TestCpFromInstance_AbsoluteSymlinkTarget`, which needs the symlink privilege. Check 3 then runs, and its one row is
+the empty baseline recording that user decision D108 gives to phase 3.
+
+### 2. `EscapeSJSONKey` on v2
+
+A, H and P spell `packages/param.EscapeSJSONKey` on one line, with interpreted string literals:
+`strings.NewReplacer("\\", "\\\\", "|", "\\|", …, "?", "\\?").Replace` (A, H and P packages/param/encoder.go:20 at
+their pins). H's `internal/apijson/encoder.go:23@8dd4897` spells it the same way. stainlex's v2 runtime wrote the same
+replacer over several lines with raw string literals. The value was the same, but check 2 reads the declaration, so
+it reported a row. Both v2 files now spell it as the pins do (task 639, round 4c).
+
+### 3. Hypeman's open check-2 rows
+
+The 11 rows left come from the SDK model, and are recorded here with their evidence. None is fixed in round 4c.
+They were measured after merging p2-integration `3f9eb705` (2026-12-06): the 13 rows that round 4c measured, less
+the two that TypeScript round 4b removes (below).
+
+**`SnapshotSchedule2` and the two signatures that name it (3 rows).**
+- The SDK model renamed a declared model whose name is also a resource's class name
+  (`ModelDeclarationService.renameClassClashes`, M5c task 494; stainlex-own, UNCONFIRMED, D38). That rule was made for
+  TypeScript's namespaces and applies to every target.
+- TypeScript round 4b (task 639) keeps the name of a model named like its own top-level resource's class (H-M7 7,
+  [TypeScript observed, part 2](typescript-output-observed-2.md)), so `Resources` is written as H writes it
+  (resource.go:349@8dd4897), and hypeman-go's `Resources2` and `ResourceService#Get` rows went with that merge.
+- A model named like a sub-resource class of its own resource is still renamed, so `instances.snapshot_schedule`'s
+  `SnapshotSchedule` stays `SnapshotSchedule2`. H keeps the name, `type SnapshotSchedule struct`
+  (instance.go:1184@8dd4897) beside `InstanceSnapshotScheduleService`: a Go service is always `<Name>Service`, so
+  the two never clash in Go. hypeman-ts keeps it too (`class SnapshotSchedule`,
+  src/resources/instances/snapshot-schedule.ts:10, beside `interface SnapshotSchedule`,
+  src/resources/instances/instances.ts:670@22f83f9). TypeScript round 4b kept the rename because its type writers
+  cannot yet reach the model through the parent's namespace.
+- Keeping the name for Go alone needs the shared SDK model to stop renaming per target, so it waits on the
+  TypeScript writer or a ruling. Owner: F23 (M5), parity fix rounds.
+- Ruled and fixed in Go 4d (2026-12-06): Go keeps the name, TypeScript keeps its rename
+  ([part 23](go-output-observed-v1-23.md), section 1).
+
+**`BuildPolicy` ×4 and `PortMapping` ×4 (8 rows).**
+- The config declares `builds.models.build_policy` and `instances.models.port_mapping` (hypeman stainless.yml@ebac695).
+  No `$ref` in the spec reaches either schema (`openapi.yml@ebac695` defines `PortMapping` and `BuildPolicy` and
+  references neither).
+- H writes neither model, nor its enum type: there is no `BuildPolicy` or `PortMapping` anywhere in H's tree. stainlex
+  writes both models and their enums (`BuildPolicyNetworkMode`, `PortMappingProtocol`).
+- hypeman-ts does write `BuildPolicy` (src/resources/builds.ts:157@22f83f9) and exports `PortMapping` (src/client.ts:102).
+- A candidate rule is that Go leaves out a declared model no method reaches. It rests on these two models of one pin,
+  so it is UNCONFIRMED. Writing it needs the SDK model to record whether a method reaches a model: today an unreached
+  model reads as `response` (`IModelDefinition.wireUse`). Owner: F23 (M5), parity fix rounds.
+- Go 4d (2026-12-06) searched every pin with a committed config and spec for a second case and found none; not
+  implemented ([part 23](go-output-observed-v1-23.md), section 2).
+
+<!-- source: 03-stainless-reference/go-output-observed-v1-21.md -->
+
+## Go output observed (v1, part 21): the Go SDK's `ci.yml`
+
+This page continues [Go output observed (v1)](go-output-observed-v1.md) and parts [2](go-output-observed-v1-2.md) to
+[20](go-output-observed-v1-20.md). The keys H (hypeman-go), O (OneBusAway go-sdk) and K (knock-go), the citation form and
+the provenance rule of part 1 apply. Everything is paraphrased, and nothing was executed. The three files are read in
+stainlex's pinned reference cache: `test/reference/.cache/{hypeman-go-0.21.0,onebusaway-go-1.16.0,knock-go-1.5.0}-source/.github/workflows/ci.yml`,
+pinned in each fixture's `reference.json` (include rule `^[.]github/workflows/ci[.]yml$`) by `pnpm reference:fetch`
+(M5b task 466, fix round 1). It corrects the recon summary of part 1 ("CI"), whose cited line ranges were not the
+files'.
+
+**Provenance, 2026-12-06.** The first draft of this page read the three files directly through the GitHub API, outside
+the pinned-fetch route. That read is replaced by the pinned fetch of the same date: the three fixtures were re-pinned
+with the new include rule, no existing file's SHA-256 moved, and the cached bytes are identical to the bytes first read,
+so no citation and no output changed.
+
+### 1. What the three files hold
+
+H and O are the same 82-line file but for the hosted repository's name and the quote style of the branch filters
+(H single quotes, O double). K is an older 43-line form.
+
+| Shape | H and O | K |
+|---|---|---|
+| Triggers | `push` on every branch but a list of excluded generator branches (`integrated/**`, `stl-preview-head/**`, `stl-preview-base/**`, `generated`, `codegen/**`, with `codegen/stl/**` re-included), and `pull_request` with `branches-ignore` of the two preview branches (O `:2-15@f279718`) | `push` with `branches-ignore` of `generated`, `codegen/**`, `integrated/**` and the two preview branches; no `pull_request` (K `:2-9@4b86a0d`) |
+| `build` job | uploads a tarball to the hosted package service with an OIDC token, only in the hosted generator's own repository (O `:18-48`) | none |
+| `lint` job | `timeout-minutes: 10`, `name: lint`, a runner that is a hosted runner in the hosted generator's repositories and `ubuntu-latest` elsewhere, and `if: github.event_name == 'push' \|\| github.event.pull_request.head.repo.fork`; then checkout, a step named `Setup go` on `actions/setup-go` with `go-version-file: ./go.mod`, and `Run lints` running `./scripts/lint` (O `:49-64`) | the same job with no `if:` (K `:12-26`) |
+| `test` job | the same head, then checkout, `Setup go`, `Bootstrap` running `./scripts/bootstrap` and `Run tests` running `./scripts/test` (O `:65-82`) | the same with no `if:` (K `:27-43`) |
+| Action references | pinned by commit: `actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2`, `actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0` (O `:56,59`) | tags: `actions/checkout@v4`, `actions/setup-go@v5` (K `:18,21`) |
+
+All three agree on the two jobs' names, `timeout-minutes: 10`, the `Setup go` step on Go read from `go.mod`, the step
+names and the scripts each step runs. None has a version matrix.
+
+### 2. What the Go target writes from it
+
+- **Written as H and O have it:** the `lint` and `test` jobs with `timeout-minutes: 10`, the fork `if:`, the
+  commit-pinned actions with their tag comments, the step names, and `ubuntu-latest`.
+- **Not written (P8):** the `build` job, its OIDC token and upload, and the hosted runner choice.
+- **Stainlex's own (UNCONFIRMED):** the branch filters. The excluded branches are the hosted generator's own working
+  branches; H and O exclude them and K excludes a subset. The Go target writes `push` on every branch and a bare
+  `pull_request`, as the Python target's `ci.yml` does (F22), so a customer branch named like one of them is still
+  tested. The alternatives are O's exact lists or K's `branches-ignore`.
+
+<!-- source: 03-stainless-reference/go-output-observed-v1-22.md -->
+
+## Go output observed (v1, part 22): a correction to UNCONFIRMED item 13
+
+**Stainlex** is the open-source SDK generator with the full functionality of Stainless. This is a dated note that
+corrects item 13 of [Go output observed](go-output-observed-v1.md), kept on its own page because that page is at its
+400-line budget. The original item is left as written.
+
+### Note, 2026-12-06 (M5b task 471)
+
+Item 13 recorded, from a raw diff of 2026-11-10, that K's and O's root `field.go` differ and so "only `internal/param`
+is shown identical". That diff was taken before normalising the module path and the root package name, which differ
+between SDKs. [Part 3](go-output-observed-v1-3.md), "The fixed-runtime re-diff" (2026-11-13), normalises both and
+re-diffs:
+- **K and O `field.go` are identical once normalised:** 0 lines, and L against O is 0 lines too. So are
+  `internal/param/field.go`, `internal/apijson/{field,port,registry}.go`, `internal/apiform/form.go` and
+  `internal/apiquery/query.go`.
+- **The other codecs still differ between K and O** (`apiform/{encoder,tag}.go` 4 and 28 lines, `apijson/{encoder,tag}.go`
+  20 and 28, `apijson/decoder.go` 6, `apiquery/{encoder,tag}.go` 21 and 6, `testutil` 4). Part 3 opens each: three
+  refactors and two behaviour changes, a vintage change that A and H share.
+- **L, an independent SDK of O's vintage, equals O in every v1 runtime file but `internal/apijson/decoder.go`** (8
+  lines, the strict-mode guard). So O's v1 runtime is admitted by identity under clause (a) of the
+  [M5 design](../07-implementation/phase-2/m5-design-v1.md) §3.0.2, and the question item 13 left open is answered.
+  The M5 design's index entry records the same: K and O `field.go` identical once normalised.
+- **Task 453 wrote the v1 runtime to O on that basis** (part 3, "The v1 runtime's evidence"; [F23](../02-spec/f23-go.md)).
+
+<!-- source: 03-stainless-reference/go-output-observed-v1-23.md -->
+
+## Go output observed (v1, part 23): Go keeps a declared model's name beside a resource class; Go leaves out a declared model no method reaches
+
+This page continues [Go output observed (v1)](go-output-observed-v1.md) and parts [2](go-output-observed-v1-2.md) to
+[22](go-output-observed-v1-22.md). The keys H (hypeman-go), A (anthropic-sdk-go), P (openai-go), L (lithic-go),
+O (OneBusAway go-sdk) and K (knock-go), the citation form and the provenance rule of part 1 apply. Everything is
+paraphrased, and nothing from the repositories was executed. The sources were read in stainlex's pinned reference cache
+(`test/reference/.cache`) and the committed real configs (`test/fixtures/config/real`). Task 639's Go part 4d (M7
+parity round 4) acts on section 1, and its fix round 1 on section 2 (D113).
+
+### 1. Go never takes the class-clash rename of a declared model
+
+**What stainlex did.** The SDK model renames a declared model whose name is also a resource's class name
+(`ModelDeclarationService.renameClassClashes`, M5c task 494; stainlex-own, UNCONFIRMED, D38). TypeScript needs that
+rename, because a parent namespace would export the name twice. TypeScript round 4b (task 639) exempts only a model
+named like its own top-level resource's class, so part 20 section 3 left three hypeman-go rows: `SnapshotSchedule2`
+and the two `InstanceSnapshotScheduleService` signatures that return it.
+
+**What the Go pins show.** A Go service is always `<Name>Service`, so a model never shares a resource's Go name. The
+pins keep the model's name in both shapes the rename covers:
+- A model declared on a resource and named like that resource's sub-resource class. H declares
+  `instances.models.snapshot_schedule` beside the sub-resource `instances.subresources.snapshot_schedule`
+  (hypeman stainless.yml:86, 125@ebac695). H writes `type SnapshotSchedule struct` (instance.go:1184@8dd4897) beside
+  `type InstanceSnapshotScheduleService struct` (instancesnapshotschedule.go:24@8dd4897).
+- A model declared on a sub-resource and named like that sub-resource's own class. knock's config declares
+  `recipients.subresources.channel_data.models.channel_data` (knocklabs/docs data/specs/api/stainless.yml@7f0146c, and
+  @a8ce496 alike). K writes `type ChannelData struct` (recipientchanneldata.go:34@4b86a0d) beside
+  `type RecipientChannelDataService struct` (recipientchanneldata.go:20@4b86a0d). This is supporting evidence only:
+  K's config hash is not matched to either committed config.
+- No Go pin (A, H, K, L, O, P) writes a type `<X>2` beside a service `…<X>Service`.
+
+O's and H's other declared models clash with no resource class. A, L and P have no committed config, so only their
+output was searched.
+
+**Controller ruling (2026-12-06).** Go keeps the original name where the Go pins show it; TypeScript keeps its rename.
+
+**What stainlex does now (task 639 Go 4d).**
+- The SDK model records the name a model had before the rename, `IModelDefinition.nameBeforeClassRename` (`null` when
+  it was not renamed). Its `name` and TypeScript's and Python's output are unchanged.
+- The Go target renames each such model back everywhere the model is named
+  (`GoNamingService.restoreClassClashNames`, through writer-kit's `ModelRenameService`). That covers references,
+  aliases, `param_model` links, compositions, union variants and nested-name roots. The writer, the shape finder, the
+  language profile (`applyNamingOverrides`, so `api.md` agrees) and the conformance driver all read the renamed model.
+- The SDK model's `Name/Collision` warning for the rename is still raised on a Go-only build. It is right for
+  TypeScript, and the SDK model is shared.
+- Only declared models are restored. An inferred method type name or a normalizer V2 shared name numbered against a
+  resource class (F7, M5c task 494) keeps its number in Go too. No pin shows either case, so it is unmeasured.
+
+### 2. Declared models no method reaches: one pin, adopted for Go (D113)
+
+**What H shows.** hypeman's config declares `builds.models.build_policy` and `instances.models.port_mapping`
+(stainless.yml:196, 90@ebac695), so they are not spec-only schemas. No `$ref` from any configured method reaches
+either schema (hypeman openapi.yml@ebac695). H writes neither model nor its enum. stainlex writes both, which makes 8
+check-2 rows.
+
+**The search for a second source (2026-12-06).** For each pin with a committed config and a pinned spec, the configured
+methods' `$ref` closure was compared with the declared models:
+
+| Pin | Declared models | Unreached | Unreached written? |
+|---|---|---|---|
+| H (Go), config and spec `ebac695` | 48 | `BuildPolicy`, `PortMapping` | no |
+| hypeman-ts (TypeScript), config and spec `9f6b1712` | 40 | the same two | **yes** (src/resources/builds.ts:157; src/client.ts:102@22f83f9) |
+| O (Go) and onebusaway-python | 2 | none | — |
+| isaacus TypeScript and Python | 19 | none | — |
+| grid-js-sdk (TypeScript) | 58 | none | — |
+| honcho-python | 12 | none | — |
+| lumaai-python | 1 | none | — |
+
+- K is tier D: its spec is not pinned, so reachability cannot be read.
+- A's compile config is derived from its TypeScript `api.md` (its header says so), so it is no evidence.
+- L and P have no committed config.
+- No `force_generation` is set on either hypeman model.
+
+The config reference describes `resources.*.models.*.force_generation` as generating a model even when no endpoint uses
+it ([config reference, resources](config-reference-resources.md)), which implies that some target leaves such a model
+out by default. hypeman-ts writes both models anyway, so the default is not the same in every target.
+
+**Status.** "Go leaves out a declared model no method reaches" rests on two models of one pin, so it is UNCONFIRMED.
+
+**Ruled and built (2026-12-06, [D113](../06-decisions/decision-log-phase-2.md), task 639 Go 4d fix round 1).** The user
+adopted the rule for Go, with a phase 3 re-check against more Go pins.
+- **The fact.** The SDK model records `IModelDefinition.isMethodReached` beside `wireUse`
+  (`ModelWireUseService.recordWireUse`). A model is reached when any of these holds:
+  - a request or response type of some method names it, at any depth;
+  - a request names it before its `param_model` swap;
+  - it is a method's body model, flattened or not, which keeps H's `StandbyInstanceRequestParam`;
+  - it is the event of a `text/event-stream` response no `streaming` block configures, which keeps H's `BuildEvent`
+    (build.go:83, 165@8dd4897);
+  - for an alias, its target is reached (UNCONFIRMED: no pin shows an unreached alias);
+  - a bound operation names it anywhere in the spec (its path item's parameters, an error response, an envelope
+    `unwrap_response_fields` removes, or a schema the model's `deduplicate` lists as its copy, fix round 3) (fix round 2 ruling, conservative: no pin shows either case, so Go writes such a model as before D113;
+    UNCONFIRMED, for the phase 3 re-check).
+- **Unlisted webhook operations.** A webhook operation that `event_types` does not list is not bound, so the models
+  only it names are unreached and Go leaves them out. UNCONFIRMED; owner phase 3, re-checked with D113.
+- **Forced closure (fix round 2).** `isForcedReached` is the same closure from each `force_generation: true` model, so
+  a model only a forced model names is written with it, as before D113; a forced alias seeds the walk with its target.
+- **Go.** The writer drops a declared model that neither a method nor a forced model reaches (`isWrittenModel`)
+  before anything is written, so its struct, enum type and constants go. The profile's `listWrittenModels` applies the
+  same rule, so `api.md` agrees.
+- **`force_generation`.** It was already read (`IModelDefinition.isForced`, an honoured key) and changed no output.
+  Go now honours it: a forced model is written though unreached.
+- **Other targets.** TypeScript and Python read neither fact and write every model, as hypeman-ts does.
+- **Result.** hypeman-go's check 2 goes from 8 to 0.
+- **A side effect on anthropic-sdk-go, which stays refused.** stainlex's derived anthropic config links no
+  `stream_event_model`, so `MessageStreamEvent`, its six member events, and the deltas only they reach are unreached
+  and left out. Their 10 refusals go (91 to 81). A writes those types (for example `type MessageStreamEventUnion`).
+  Its real config is not published, so whether it links them is unknown. If the derived config is ever built for
+  parity, it would need a `stream_event_model` taken from evidence, or those types would be missing. **Owner:** phase 3,
+  re-checked with D113 against the real config if it is ever published (anthropic-go is phase 3's under D112).
+
+<!-- source: 03-stainless-reference/go-output-observed-v1-3.md -->
+
+## Go output observed (v1, part 3): the M5b evidence
+
+This page continues [Go output observed (v1)](go-output-observed-v1.md) and its
+[part 2](go-output-observed-v1-2.md). Part 1 holds the keys A, H, K and O, the citation form (`path:line@sha7`) and
+the provenance rule; they apply unchanged. This page is the output of M5 task 440. It records:
+- two new surface-only pins;
+- a re-diff of the fixed runtime set;
+- the provenance of A's SSE event switch;
+- the Go licence;
+- a verdict for each row of the Go list in [M5 design](../07-implementation/phase-2/m5-design-v1.md) §5.
+
+Everything is paraphrased. Nothing from these repositories was executed.
+
+### New pins
+
+Both are surface-only (no spec, no parity claim). They were pinned with `pnpm reference:fetch` and are hash-checked
+against their committed `reference.json`. Each uses OneBusAway's seven `include` patterns: every `.go` file outside
+`examples/`, plus `internal/`, `packages/`, `lib/`, `tests/` and `scripts/`, `go.mod`, `go.sum`, `.stats.yml`,
+`README.md` and `api.md`.
+
+| Key | SDK, ref | Version | Surface | Fixture | Files |
+|---|---|---|---|---|---|
+| L | `lithic-com/lithic-go` at `008aeaf` | v0.116.0, tag `v0.116.0`, released 2026-08-03 | v1 (`internal/param`) | `test/reference/lithic-go-0.116.0/` | 174 |
+| P | `openai/openai-go` at `e75e3aa` | `internal/version.go` reads 3.50.0; the commit is untagged | v2 (`packages/param`) | `test/reference/openai-go-e75e3aaf/` | 279 |
+
+**How each SHA was chosen.**
+- **L.** GitHub's releases list for lithic-go has v0.116.0 (2026-08-03) as the only release in early August 2026; the
+  next one is v0.117.0 (2026-08-31). `git ls-remote` resolves the tag `v0.116.0` to `008aeaf`.
+- **P.** GitHub's commits list with `until=2026-08-12T00:00:00Z`, which returns the newest commit dated before the
+  cut-off, gives `e75e3aa`. Its author and committer dates are both 2026-08-11T16:57:41Z. It is a human-authored
+  commit (PR #764). `git ls-remote --tags` shows no tag on it, so the fixture is named by its SHA, as untagged
+  fixtures already are.
+
+#### P is not admissible evidence
+
+At `e75e3aa`, P's `.go` files carry these first lines:
+- **180** carry a "generated by Castiron" banner;
+- **9** carry the Stainless banner: `auth_test.go`, `default_http_client.go`, `internal/apierror/apierror.go`,
+  `internal/requestconfig/requestconfig.go`, `internal/version.go`, `option/middleware.go`, `option/requestoption.go`,
+  `packages/pagination/pagination.go` and `packages/ssestream/ssestream.go`;
+- the rest have no banner.
+
+The M4 rule ([M4 design](../07-implementation/phase-2/m4-design-v1.md) §3.4) counts a file only from a release made
+before any generator switch. This tree is an untagged commit made after openai-go's Go output had already moved to
+Castiron. So **no P file is admitted**, not even the nine Stainless-bannered ones: nothing shows they are unchanged
+since the last Stainless release.
+
+The M4 rule dates OpenAI's switch to 2026-08-12, but openai-go's Go tree was already mostly Castiron-bannered on
+2026-08-11. When the switch landed in this repository is UNCONFIRMED. Finding it would need a walk of the history,
+which this task's network allowance does not cover.
+
+P is recorded below only as an observation, never as evidence. One observation: its module path ends in `/v3`
+(P:go.mod:1@e75e3aa). It is not admitted, so the `/vN` rule stays UNCONFIRMED.
+
+#### L is Stainless output
+
+- 141 of L's `.go` files carry the Stainless banner, and none carries Castiron's.
+- The 21 unbannered files are the v1 fixed runtime set: `field.go`, `internal/{apiform,apijson,apiquery,param,testutil}`,
+  and `integrations/pagination/main.go`.
+- L's `go` directive is 1.22 (L:go.mod:3@008aeaf). That is O's value, which corroborates 1.22 as the v1 default
+  ([M5 design](../07-implementation/phase-2/m5-design-v1.md) §3.0.3).
+
+### The fixed-runtime re-diff
+
+**Method.**
+1. For each SDK, normalise the module path and the root package name: the `package` line, and the `<pkg>.`
+   qualifiers. stainlex's runtime uses `stainlex.invalid/runtime` and `stainlexsdk`.
+2. Diff the two files line by line.
+
+A count is lines removed plus lines added; 0 means identical.
+
+#### v1: K, O and L
+
+| File | K vs O | L vs O |
+|---|---|---|
+| `field.go` | 0 | 0 |
+| `internal/param/field.go` | 0 | 0 |
+| `internal/apijson/{field,port,registry}.go` | 0 | 0 |
+| `internal/apiform/form.go`, `internal/apiquery/query.go` | 0 | 0 |
+| `internal/apiform/encoder.go` | 4 | 0 |
+| `internal/apiform/tag.go`, `internal/apijson/tag.go` | 28 each | 0 |
+| `internal/apijson/encoder.go` | 20 | 0 |
+| `internal/apijson/decoder.go` | 6 | **8** |
+| `internal/apiquery/encoder.go` | 21 | 0 |
+| `internal/apiquery/tag.go` | 6 | 0 |
+| `internal/testutil/testutil.go` | 4 | 0 |
+| `option/middleware.go`, `default_http_client.go` | O only | 0 |
+
+These results bear on the design's table in three ways.
+- **The two rows the brief names are confirmed.** K and O are identical for `field.go` and `internal/param`: 0 lines.
+  So are `apijson` `field`/`port`/`registry`, `apiform/form` and `apiquery/query`.
+- **The K→O codec deltas are not refactors only.** Opening each diff shows three refactors and two behaviour changes.
+  - **The refactors:**
+    - the `typ` field rename;
+    - explicit returns;
+    - the `api` struct tag, read by `parseApiStructTag`.
+  - **Behaviour change 1: sjson key escaping.** O adds `EscapeSJSONKey`, which escapes sjson's path characters in a
+    literal key. It is used when extra fields are written and when a union discriminator is read
+    (O:internal/apijson/encoder.go:23@f279718). A and H have it too, so it is a vintage change under clause (b).
+  - **Behaviour change 2: the `indices` query format.** K panics with "not supported yet" for the `indices` array
+    format (K:internal/apiquery/encoder.go:234-235@4b86a0d). O encodes it as `key[i]`
+    (O:internal/apiquery/encoder.go:234-240@f279718). A and H, both v2, still panic (A:internal/apiquery/encoder.go:305-306@80df704;
+    H:internal/apiquery/encoder.go:305@8dd4897).
+  - The testutil delta is the mock-server wording: K says "Prism", O does not.
+- **L makes O's vintage admissible by identity.** L, an independent SDK of O's vintage, is identical to O in every
+  v1 runtime file except one. So clause (a) now admits O's v1 runtime directly, not only through clause (b).
+  - The exception is `internal/apijson/decoder.go`, in the time decoder. Every pin (K, O, L, H, A and stainlex) has
+    the same fallback when a time value fails its declared format. It tries seven alternative date and time layouts,
+    then errors that the string cannot be parsed leniently (O:internal/apijson/decoder.go:617-640@f279718;
+    L:internal/apijson/decoder.go:617-641@008aeaf).
+  - The difference is the strict-mode guard in front of the fallback.
+    - O, K, H, A and stainlex return the original parse error at once when decoding is strict
+      (O:internal/apijson/decoder.go:617-619@f279718; H :630@8dd4897; A :647@80df704).
+    - L drops that guard. In its place is a comment saying the layouts give the same `time.Time`, so the value is not
+      marked loose (L:internal/apijson/decoder.go:617-621@008aeaf).
+    - So in L, a strict decode still tries the alternative layouts. Strict decoding is what union discrimination uses,
+      so this can change which variant a union picks.
+  - L is the only pin without the guard. That is single-source and UNCONFIRMED, so the v1 vintage stays O.
+  - This is the case design decision 3 anticipated: one runtime file to re-diff, and no gate affected.
+
+#### Common and v2: stainlex, H, A and O
+
+**stainlex against H.** Every file of `packages/targets/go/runtime/` is 0 lines from H, except three:
+
+| File | Changed lines | Why |
+|---|---|---|
+| `client.go` | 59 | the `stainlex:slot client` marker in place of H's resource fields and constructor |
+| `internal/requestconfig/requestconfig.go` | 17 | the User-Agent name, and the `config-fields` and `clone-fields` slots in place of H's per-SDK fields |
+| `option/requestoption.go` | 17 | the `client-options` slot in place of H's environment and API-key options: 1 marker line removed and 14 of H's lines added. The other 2 lines are the package name inside a doc comment (line 18) |
+
+The exceptions are the slot templates part 2 describes.
+
+*Fix, 2026-11-13:* the `requestoption.go` count was 19, and is now 17 by a plain line diff. The normalisation renames
+the module path, the `package` line and the `<pkg>.` qualifiers, but not the package name in prose. Normalising the
+prose too gives 15.
+
+**stainlex against O**, for the files the two share: `default_http_client.go` 0 and `option/middleware.go` 0.
+
+**H against O**, for the common files: `default_http_client.go`, `option/middleware.go` and
+`internal/testutil/testutil.go` are all 0. This confirms the design's (a) row for these files.
+
+**H against A** reproduces part 2's counts exactly.
+- `apiform`, `apijson` and `apiquery` encoders: 4 each.
+- `apijson/decoder.go`: 21. `apijson/registry.go`: 8.
+- The `encoding/json` files: `encode` 21, `indent` 17, `stream` 53, `time` 2. `opt.go` is H only.
+- `packages/param/encoder.go`: 4.
+- `field.go`, `packages/param/{null,option,param}.go`, `packages/respjson`, `internal/paramutil/{field,union}.go`,
+  `internal/testutil/testutil.go` and the other `encoding/json` files: 0.
+- `packages/jsonl/jsonl.go`: A only.
+- `packages/ssestream/ssestream.go`: 27 (next section).
+
+The design's v2 rows stand as written.
+
+**A correction to part 1.** Part 1 lists `packages/ssestream` in the unbannered fixed runtime set. In fact
+`packages/ssestream/ssestream.go` carries the Stainless banner in A, H and P (A:packages/ssestream/ssestream.go:1@80df704;
+H:packages/ssestream/ssestream.go:1@8dd4897).
+
+### A's SSE event switch
+
+**`git log -S` was not run: UNCONFIRMED.** The pinned caches hold no `.git`. This task's network allowance covers
+only the fixture fetches and choosing SHAs, not a clone or a walk of the history. So whether the switch arrived in a
+`stainless-app[bot]` codegen commit is not shown.
+
+**What the pins do show.**
+- **A.** `Stream.Next` switches on the event type (A:packages/ssestream/ssestream.go:153-175@80df704):
+  - `completion` and the six `message_*` and `content_block_*` events decode the data;
+  - `ping` is skipped;
+  - `error` stops with an error that carries the raw data;
+  - any other event type falls through and is skipped.
+- **H.** H's `Next` has no switch. Every event's data is decoded (H:packages/ssestream/ssestream.go:152-158@8dd4897).
+  The 27-line A-against-H difference is exactly this switch and its `fmt` import.
+- **P** (not evidence). P has a different, API-specific body: a `[DONE]` sentinel, an `error` field check, and
+  `thread.`-prefixed event synthesis (P:packages/ssestream/ssestream.go:185,201@e75e3aa).
+- **A's Python sibling.** anthropic-sdk-python branches on the same event set: `completion`, the six message events,
+  `ping` and `error` (`src/anthropic/_streaming.py:85-105@40155da`).
+
+**Verdict.**
+- The file is bannered, so it is admitted by banner.
+- The switch's content varies with the API, and it matches the same API's Python SDK. That is consistent with
+  generation from a per-API streaming configuration (F14's `on_event`), but it is not proof. Whether the switch is
+  codegen or hand-written stays **UNCONFIRMED**, and it is single-source.
+- Task 456 writes the event handling fresh to the F14 contract from the fixture's configuration, and does not mirror
+  A's cases.
+
+### The Go licence
+
+- **Go 1.27.3.** The text is at `C:/Program Files/Go/LICENSE`, SHA-256
+  `911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad`. It carries a "Copyright 2009 The Go Authors"
+  notice and three conditions:
+  - keep the notice in source redistributions;
+  - reproduce it in the documentation of binary redistributions;
+  - do not use the name of Google LLC or of the contributors to endorse derived products without permission.
+
+  It then disclaims all warranties and liability. That is the three-clause BSD form. The skeleton's
+  `internal/encoding/json/LICENSE` is byte-identical to it (same MD5).
+- **Go 1.24.0: UNCONFIRMED.** No Go 1.24.0 toolchain is on this machine. The Go module cache holds no
+  `golang.org/toolchain` module, and the seed list (`tools/seeds/go-modules.txt`) has none. So the 1.24.0 text could
+  not be read within this task's network rule.
+  - Whether it is byte-identical to 1.27.3's is not asserted.
+  - Task 447 reads it from task 465's seeded toolchain module, or the controller authorises a pinned fetch.
+
+*Update, 2026-11-14 (task 447):* the user's online `pnpm seed:go` (ON-68) seeded
+`golang.org/toolchain@v0.0.1-go1.24.0.windows-amd64` and `…-go1.22.12.windows-amd64`, which confirms the toolchain
+module name the seed tool uses. The 1.24.0 module's `LICENSE` has SHA-256
+`911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad`, so it is byte-identical to Go 1.27.3's. The
+1.24.0 text is no longer UNCONFIRMED. Whether Stainless ships the text beside its fork stays unobserved.
+
+The same module shows how H's fork relates to the Go 1.24.0 release, by a diff with the module path normalised:
+- `fold.go`, `scanner.go`, `tables.go` and `tags.go` are byte-identical to the release.
+- `decode.go` differs at its `SHIM()` points and its vendoring note, and in one doc paragraph the release lacks. That
+  paragraph says an `Unmarshaler` treats `null` as a no-op by convention
+  (H:internal/encoding/json/decode.go:120-122@8dd4897). H's note calls its base a "pre-release", which fits.
+- `encode.go` writes the `String` case of `isEmptyValue` apart from the array, map and slice case; the release joins
+  them. The behaviour is the same.
+- Of H's `SHIM()` points, only `reflect.Type.OverflowInt` and `OverflowUint` (Go 1.23) stop the release building on
+  Go 1.22.12. `reflect.TypeFor` and `base64.Encoding.AppendEncode` are Go 1.22.
+
+### Verdicts: design §5, the Go list
+
+"Found" means a pinned, admissible source shows the shape. "Not found" keeps the row at "phase 3, re-check on new
+evidence" with its diagnostic.
+
+| # | §5 row | Verdict | Evidence |
+|---|---|---|---|
+| 1 | WebSockets | **Not found** | None in K, O, L, H or A. P has `realtime/`, but P is not admissible |
+| 2 | Webhooks | **v1: found (L, by banner). v2: not found** | See [Webhooks (v1, L)](#webhooks-v1-l). P's `webhooks/` is not admissible, and no v2 pin has webhooks |
+| 3 | Environments beyond `WithEnvironment<Name>` | **Not found. The rule itself is corroborated** | L has `WithEnvironmentProduction` and `WithEnvironmentSandbox`, each a doc comment and a call that sets the default base URL (L:option/requestoption.go:262-274@008aeaf). Production is the default in `DefaultClientOptions`, after the HTTP client (L:client.go:63@008aeaf). Nothing goes beyond the rule |
+| 4 | OAuth shape | **Not found** | None in K, O, L, H or A. P's `auth/` is unbannered and post-switch |
+| 5 | v1 SSE streaming | **Not found** | K, O and L have no `ssestream` and no streaming method. The pinned `anthropic-sdk-go-0.2.0-alpha.5` holds only `api.md`, `.stats.yml` and scripts: its `api.md` lists stream event types but no streaming method. It is also an older vintage than K, so it could show only that a shape existed, and does not admit one. **The Go v1 floor is therefore 87, which needs the controller** (Go plan, correction 3) |
+| 6 | `code_style: v2_migration` | **Not found** | No pin carries its `stainless.yml`, so the option's effect cannot be observed |
+| 7 | The six `NotYetHonoured` options | **Not found, all six** | No pin carries its config, so no option's effect can be told from its default. **(a)** `union_property_getters`: not found. **(b)** `subtle_union_naming`: not found. **(c)** `remove_params_suffix`: not found; L keeps the default `Params` suffix (`CardNewParams`). **(d)** `path_param_encoding`: not found; only its default is observed (row 9). **(e)** `x-stainless-nominal`: not found. **(f)** `x-stainless-go-rename-response-model`: not found |
+| 8 | NDJSON bodies | **Not found** | L has no `jsonl` or `ndjson`. A's `packages/jsonl` is response-side and A-only (§3.0.2 clause (c)). P is not admissible |
+| 9 | Path-parameter escaping | **Found: the default applies no escaping** | See [Path parameters](#path-parameters). This settles part 1's UNCONFIRMED 4 for the default only |
+| 10 | The digit-leading enum rule | **v1: found (L). v2: still single-source (A)** | See [Digit-leading enum values](#digit-leading-enum-values) |
+
+**Counts.**
+- Found: 3 rows wholly or in part. Webhooks and digit-leading enums are found for v1 only; path escaping is found as
+  the default only.
+- Corroborated, nothing new: 1 row (environments).
+- Not found: 6 rows (WebSockets, OAuth, v1 SSE, `v2_migration`, the six options, NDJSON).
+
+#### Webhooks (v1, L)
+
+- **Admitted by banner.** `webhook.go` carries the Stainless banner (L:webhook.go:1@008aeaf). No other admissible
+  SDK has webhooks, so this is one instance. Each line's codegen origin is UNCONFIRMED (no `git log -S`).
+- **The service.** `WebhookService` holds `Options`; `NewWebhookService(opts...)` builds it; the client exposes it as
+  `Webhooks` (L:webhook.go:19-36@008aeaf; L:client.go:56@008aeaf). Its methods:
+  - `VerifySignature(payload []byte, headers http.Header, secret string, now time.Time) error` builds a verifier from
+    the secret and verifies the payload against the headers (L:webhook.go:41-47@008aeaf). The `now` argument is
+    accepted but never used.
+  - `Parse(payload, headers, opts...) (*ParsedWebhookEvent, error)`:
+    1. It merges the service's options with the call's.
+    2. It reads the webhook secret from the resolved request config. If none is set, it returns an error naming the
+       `WebhookSecret` option.
+    3. It verifies the payload with the current time, then unmarshals it (L:webhook.go:49-69@008aeaf).
+  - `ParseUnsafe(payload)` unmarshals without verifying (L:webhook.go:71-78@008aeaf).
+- **The event types.** Each event is `<Name>WebhookEvent`, a v1 response struct with its `xxxJSON` metadata. It
+  implements an unexported `implementsParsedWebhookEvent()`. 66 types do: the 63 `*WebhookEvent` types, plus
+  `ParsedWebhookEventKYBPayload`, `ParsedWebhookEventKYCPayload` and `ParsedWebhookEventLegacyPayload`
+  (L:webhook.go:6363,6628,6806@008aeaf). `ParsedWebhookEvent` is a flattened struct
+  of every variant's properties, with `AsUnion()`. The union interface `ParsedWebhookEventUnion` is registered with an
+  empty discriminator, one `apijson.UnionVariant` per event (L:webhook.go:5052,6043-6050@008aeaf).
+- **Config and environment.**
+  - `option.WithWebhookSecret(value)` is a *pre-request* option that sets `WebhookSecret` on the request config
+    (L:option/requestoption.go:284-290@008aeaf; L:internal/requestconfig/requestconfig.go:226,601@008aeaf).
+  - `DefaultClientOptions` reads `<PREFIX>_WEBHOOK_SECRET` (`LITHIC_WEBHOOK_SECRET`) after the API key
+    (L:client.go:70-72@008aeaf).
+- **A third-party dependency.** Verification comes from the `standard-webhooks` Go library, which `go.mod` requires
+  at v0.0.1 (L:go.mod:6@008aeaf). That module is not in `tools/seeds/go-modules.txt`, so the offline `GOPROXY` would
+  need it before task 459 could build this shape.
+- **Docs.**
+  - The README has a "Webhooks" section with verified and unverified parsing examples
+    (L:README.md:361-395@008aeaf).
+  - `api.md` lists `VerifySignature` under "Webhooks" (L:api.md:630-634@008aeaf).
+  - A second "Webhooks" heading lists the event types (L:api.md:931@008aeaf).
+
+#### Path parameters
+
+The default applies no escaping in any admissible SDK.
+1. A resource method builds the path with `fmt.Sprintf` and the raw argument (L:card.go:70@008aeaf; K, O and H as
+   part 1 records). No `url.PathEscape` appears anywhere in L.
+2. `NewRequestConfig` passes the string to `http.NewRequestWithContext`
+   (O:internal/requestconfig/requestconfig.go:151@f279718; L :151@008aeaf; H :154@8dd4897).
+3. At execution, the request URL is resolved against the base URL with `BaseURL.Parse`, after leading slashes are
+   trimmed (O :393@f279718; L :394@008aeaf; H :389@8dd4897).
+
+These lines are identical in v1 (O, L) and v2 (H). So a path value is never escaped by the SDK: a `/`, `?` or `#` in
+it changes the URL's structure.
+
+How each character fares is then Go's `net/url` behaviour. That is an inference from the standard library, not
+observed in a pin: **UNCONFIRMED**. What `path_param_encoding` changes when it is set stays unobserved (row 7(d)).
+
+#### Digit-leading enum values
+
+L's bannered v1 files name a digit-leading value `<EnumTypeName><PascalValue>`, with **no** property name inserted:
+- `"7D"`, `"30D"`, `"90D"` give `…ParametersInterval7D` and so on (L:authrulev2.go:3005-3007@008aeaf);
+- `"2_DAY"` gives `CardNewParamsShippingMethod2Day` (L:card.go:1436@008aeaf);
+- `"3DS_AUTHENTICATED"` gives `CardholderAuthenticationLiabilityShift3DSAuthenticated` (L:transaction.go:315@008aeaf).
+
+Two things stay open.
+- **Casing.** Whether the casing of a digit-led segment follows a rule is **UNCONFIRMED**: `DAY` becomes `Day`, while
+  `3DS` and `7D` keep their capitals.
+- **v2.** A's `CacheControlEphemeralTTLTTL5m` (part 1, "Naming") is still the only v2 instance, and it does insert the
+  property name. Whether v1 and v2 differ here, or A is customised, is UNCONFIRMED.
+
+**A finding for the controller.** The Go plan's correction 5 (task 442) refuses every digit-leading value, on the
+basis of part 1's UNCONFIRMED 5. For v1, L now shows the name form. The casing of digit-led segments is still open.
+
+### UNCONFIRMED (this page)
+
+1. When openai-go's Go output moved to Castiron. P's tree was already mostly Castiron-bannered on 2026-08-11.
+2. The `/vN` module-path rule (P's `/v3` is not admitted).
+3. Why L drops the strict-mode guard before the time-layout fallback in `apijson/decoder.go`: a vintage change, or
+   L's own edit.
+4. The codegen origin of each line of L's `webhook.go`, and of A's SSE event switch (no `git log -S`).
+5. Go 1.24.0's licence text.
+6. Per-character path behaviour (an inference from `net/url`), and the effect of `path_param_encoding`.
+7. The casing rule for digit-led enum segments, and the v2 digit-leading rule.
+
+### Update, 2026-11-13: the other common files, H against O (task 445)
+
+The re-diff above compared H and O only for `default_http_client.go`, `option/middleware.go` and
+`internal/testutil/testutil.go`. M5 task 445 diffed the rest of the design's common list the same way (module path and
+package name normalised; count is lines removed plus added). Four of them are **not** identical:
+
+| File | H vs O | What differs |
+|---|---|---|
+| `internal/apiform/form.go` | 0 | |
+| `internal/version.go` | 2 | the version number only |
+| `option/requestoption.go` | 18 | the per-SDK environment and auth functions (H :262-275, O :262-281); O spells `interface{}` where H has `any` (O :171) |
+| `internal/requestconfig/requestconfig.go` | 22 | the surface: v2 `URLQuery()` returns an error (H :118-122), v1 does not (O :119); v1 adds `UseDefaultParam` over `param.Field` (O :196-202); `APIKey` is per SDK; `interface{}` against `any` |
+| `internal/apierror/apierror.go` | 23 | the surface: v2 keeps field metadata in `respjson` and has `Error.RawJSON()` (H :17-28); v1 has an `errorJSON` struct with its own `RawJSON()` (O :17-36); the message quotes the URL with `%q` in H and with `"%s"` in O |
+| `aliases.go` | 58 | v2 declares `paramUnion` and `paramObj` (H :11-15); the rest are each SDK's `shared` aliases |
+
+So the retry, header, timeout and error-dump lines of `requestconfig.go` are identical in H and O, which is what the
+common runtime reproduces: retries at H :246-271, :273-326 and :363-378 (O :250-275, :277-330 and :367-382); the
+`"window"` OS comparison at H :41 and O :42. The surface lines are each surface's own. stainlex writes the common files
+to H's v2 shape until the v1 runtime (task 453) adds the v1 lines.
+
+Part 2 left the debug log's header redaction in `option/middleware.go` UNCONFIRMED, because H has it and A does not.
+O has it too (`O option/middleware.go:11-79@f279718`, identical to `H :11-79@8dd4897`), so it is H and O's shared
+vintage, admitted under clause (a), and A's lack of it is the older vintage. Nothing in the file is H's alone.
+
+### Update, 2026-11-13: the v1 runtime's evidence (task 453)
+
+M5 task 453 writes the v1 runtime fresh to O. Its evidence, per file, is the re-diff table above ("v1: K, O and L"):
+- **Clause (a), K = O = L (0 lines):** `field.go`, `internal/param/field.go`, `internal/apijson/{field,port,registry}.go`,
+  `internal/apiquery/query.go`, and `internal/apierror/apierror.go` (K and O 0 lines, L and O 0 lines; checked by
+  task 453 with the same normalisation).
+- **Clause (b), O's codec deltas over K:** `internal/apiform/{encoder,tag}.go`, `internal/apijson/{encoder,tag}.go`,
+  `internal/apiquery/{encoder,tag}.go`, and `internal/apijson/decoder.go`. The `typ` rename and `parseApiStructTag`
+  are also in H and A (`H internal/apijson/tag.go@8dd4897`), so they are a vintage change. L is O in each, except
+  the decoder's strict-mode guard, where the v1 runtime keeps O's.
+
+The common files' v1 lines (`URLQuery` with no error, `UseDefaultParam`, the v1 `aliases.go`) are filled per
+surface. O's `interface{}` spellings are kept as `any`, which is the same type and which O also uses
+(`O field.go:23@f279718`).
+
+**Two deliberate differences from O.** Both are stainlex's own, and are commented in the code.
+1. **Copied index paths.** O builds each embedded field's index path with `append(index, i)`
+   (`O internal/apijson/encoder.go:222@f279718`, and the same in `apiquery` and `apiform`).
+   - Once a path's backing array has spare capacity, a sibling's append overwrites it. That first happens for a
+     field embedded three levels deep, where the path has four elements.
+   - At that depth O encodes one field's value under another's name, in JSON, in every query setting and in the
+     form.
+   - The v1 runtime copies each path, so the field is written under its own name. This is observable only for
+     such a type. No pinned v1 SDK embeds more than one level deep, and none does it in a params type.
+   - The decoder builds one-element paths per level, and does not alias in O either.
+2. **Stable field sort.** O sorts the encoded fields with `sort.Slice` (`O internal/apijson/encoder.go:267@f279718`).
+   The v1 runtime uses `sort.SliceStable`, so two fields with one JSON name keep their declared order.
+   - The difference shows only in a struct of more than 12 encoded fields. Go's `sort.Slice` is an insertion sort,
+     and so stable, up to 12.
+   - A generated schema never declares a duplicate JSON name.
+
+**`gjson` at v1.18.0 on v1.** O requires `github.com/tidwall/gjson` v1.14.4 (`O go.mod:6@f279718`). The v1 `go.mod`
+requires v1.18.0, H's version (`H go.mod@8dd4897`). That is the only `gjson` in `tools/seeds/go-modules.txt`, so the
+offline build resolves it. The local module cache also holds v1.14.2, but it is not in the seed list, so a clean
+seed would not have it. The v1 runtime builds and passes its tests against v1.18.0. A v1-specific requirement set,
+if one is wanted, is task 455's or 465's. The per-file citations are in `go-runtime-provenance.constant.ts`, keyed by surface.
+
+### Related
+
+- [Go output observed (v1)](go-output-observed-v1.md) and [part 2](go-output-observed-v1-2.md).
+- [M5 design](../07-implementation/phase-2/m5-design-v1.md) §3.0.2 and §5, and the
+  [M5 Go plan](../07-implementation/phase-2/m5-go-plan-v1.md) (task 440).
+- [F23](../02-spec/f23-go.md).
+- [Go output observed, part 4](go-output-observed-v1-4.md): the v1 types and params' evidence (task 454).
+
+<!-- source: 03-stainless-reference/go-output-observed-v1-4.md -->
+
+## Go output observed (v1, part 4): the v1 types and params
+
+This page continues [Go output observed (v1)](go-output-observed-v1.md), [part 2](go-output-observed-v1-2.md) and
+[part 3](go-output-observed-v1-3.md). Part 1 holds the keys K and O, part 3 the key L, and part 1 the citation form
+and the provenance rule; they apply unchanged. Every file cited here carries the Stainless banner. Everything is
+paraphrased. Nothing from these repositories was executed.
+
+### The v1 types and params (task 454)
+
+M5 task 454 writes the v1 types and params. Each shape and its pin, read at the pinned SHA:
+
+| Shape | Evidence |
+|---|---|
+| Response struct: `json:"x"` with `api:"required"`, `api:"nullable"` or `api:"required,nullable"`; required fields first, then optional, each in wire-name order; `JSON xxxJSON` tagged `json:"-"` | `O agency.go:94-106@f279718`; `L account.go:131@008aeaf` |
+| `xxxJSON`: one `apijson.Field` per field, then `raw`, then `ExtraFields`; the doc comment "… contains the JSON metadata for the struct [X]"; `UnmarshalJSON` (pointer receiver, named `err`) then `RawJSON` on the metadata | `O agency.go:108-131@f279718` |
+| The metadata name lower-cases a leading initialism but for the capital that starts the next word | `L accountholder.go:878`, `authrulev2.go:255`, `lithic.go:15`, `card.go:641@008aeaf` |
+| Params: every field `param.Field[T]`, `json:"x"` and `api:"required"`, same order; `MarshalJSON` is `apijson.MarshalRoot(r)`; no params field is tagged nullable in L | `L card.go:1181-1329@008aeaf` |
+| String enum: doc, `type T string`, constants in member order, `IsKnown()` with one `case` | `O reportproblemwithstop.go:73-90@f279718`; declared: `L authrulev2.go:4566-4585@008aeaf` |
+| Inline enum and union names: `<Owner><Property>`, a union ending `Union` | `O reportproblemwithstop.go:74@f279718`; `L card.go:971@008aeaf` |
+| Response union: description, blank line, "Union satisfied by [A], [B] or [C]."; exported marker `Implements<Union>()`; `init()` with `apijson.RegisterUnion(..., "", ...)`, one `UnionVariant` per variant | `L card.go:967-988@008aeaf`; `L authrulev2.go:4515-4545@008aeaf` |
+| A model variant's marker after its own methods | `L card.go:913@008aeaf` |
+| `shared.UnionString`/`UnionInt`/`UnionFloat` (`gjson.String`, `gjson.Number`) and `UnionBool` (`gjson.True` and `gjson.False`) | `L shared/union.go:14-28@008aeaf`; `K shared/union.go:14@4b86a0d`, `K recipientpreference.go:140-147@4b86a0d` |
+| Params form of a declared union: "Satisfied by [A], [B]." and `…UnionParam`, no registration; used as `param.Field[XUnionParam]` | `L authrulev2.go:4554-4560, 1186@008aeaf` |
+| Params form of a declared object model, `<Model>Param`: the params struct's shape, under the model's description; after the model's response declarations when it has them, else alone with its inline enums (named for the model) after it; used as `param.Field[XParam]` | `L authrulev2.go:238, 444-457@008aeaf`; `L accountholder.go:679-698, 701-840, 2950@008aeaf` |
+| `format:"uuid"` keeps a `string`; `format:"date-time"` is a `time.Time`; the tag follows `json` and `api` | `L account.go:129-131@008aeaf`; `L card.go:1203@008aeaf`; `L authrulev2backtest.go:206@008aeaf` |
+
+*Fix, 2026-11-13 (task 454 review, I1).* Row 1's order, "required fields first, then optional, each in wire-name
+order", is contradicted by L `account.go:129-137` (and its metadata at `:196-200`), where `token` leads the required
+fields although `created` sorts first, and by O `route.go:95-97`, where `id` leads `agencyId`. The order written is:
+required fields, then optional; in each group `id` and `token` first, then the rest in wire-name order. With those two
+set aside, every response struct's groups in L and O are in wire-name order; params groups lead with `token` too
+(L `hold.go:305-307`). Whether this is a rule of the two names or the specs' own order is **UNCONFIRMED**, as is which
+leads when a struct has both.
+
+**Still refused, UNCONFIRMED beyond the lines above.** A model of the `shared` package (`shared.CarrierParam`,
+L `card.go:1215`), since no `shared/shared.go` is written yet (*dated 2026-11-22, task 451: v2 now writes `shared/shared.go`, [part 7](go-output-observed-v1-7.md); v1 still refuses it; dated 2026-12-05, task 636 B3-v1: v1 writes `shared/shared.go` for a shared response object, [part 15](go-output-observed-v1-15.md), but still refuses a shared params form such as `shared.CarrierParam`*); the formats `date`, `uri` and `byte`; and lists of
+formatted items (`[]string` with `format:"uuid"`). *Dated 2026-12-04, task 636:* v1 now writes `date` (and the
+numeric formats `int64`, `int32`, `double`, `float`), and maps; `uri`, `byte` and formatted list items stay refused
+([part 11](go-output-observed-v1-11.md)).
+
+**Refused, UNCONFIRMED rule.**
+- **Unions of objects only.** L writes them as a flattened struct holding a private `union` field, with `AsUnion()`
+  and an unexported marker (`L card.go:990-1043@008aeaf`). The rule choosing between that and the plain interface is
+  not shown, so only the interface form with a primitive variant is written. That form needs an exported marker,
+  because `shared.Union*` lives in another package.
+- **Inline unions in a method's params.** L names them `…ParamsBodyUnion` or `…ParamsParametersUnion`, with an
+  unexported marker on a flattened params struct (`L authrulev2.go:10597-10611@008aeaf`).
+
+**Unconfirmed orders.**
+- The `shared` type order (`UnionString`, `UnionBool`, `UnionInt`, `UnionFloat`) keeps K's order and L's. No pin has
+  both a bool and a number.
+- The markers follow the SDK model's order, with a union model's params form first, as K and L list it
+  (`K shared/union.go:7-8`, `L shared/union.go:16-17`).
+
+### The v1 services and client (task 455)
+
+M5 task 455 writes the v1 services and the v1 client, in O's vintage (the v1 vintage reproduced), which L shares:
+
+| Shape | Evidence |
+|---|---|
+| Service: the doc paragraph, `type XService struct { Options []option.RequestOption }`, and `NewXService(opts...)` returning `(r *XService)` through `r = &XService{}` and `r.Options = opts` | `O agency.go:18-35@f279718`; `L card.go:28-48@008aeaf` (less its sub-services) |
+| Method: `opts = slices.Concat(r.Options, opts)`; an empty path argument refused with "missing required <wire name> parameter"; the path relative to the base URL through `fmt.Sprintf`; `requestconfig.ExecuteNewRequest`; `return res, err` | `O agency.go:38-47@f279718`; `L card.go:64-73@008aeaf` |
+| A method with body fields takes `body <Prefix><Method>Params` | `L card.go:80@008aeaf` |
+| A method with no response prepends an `Accept` header of any type and returns only `err` | `L authrulev2.go:106-116@008aeaf` |
+| Result types: a response object model (`*Card`), a list of them (`*[]Message`), a string (`*string`) | `L card.go:64@008aeaf`; `K messagebatch.go:41@4b86a0d`; `K audience.go:38@4b86a0d` |
+| `Client` holds `*XService` fields; `NewClient` returns `(r *Client)` through `r = &Client{Options: opts}`; the rest of `client.go` is v2's text | `O client.go:19-108, 115-182@f279718`; `K client.go:17-64@4b86a0d` |
+| A bound bearer option sets `authorization` to `Bearer <key>` | `K option/requestoption.go:269-274@4b86a0d` |
+
+*Fix, 2026-11-13 (task 455).* Part 1's "Idiom" row gave `opts = append(r.Options[:], opts...)` with a bare `return`
+as the v1 form. That is K's alone (`K audience.go:38-47@4b86a0d`). O and L, the vintage reproduced, merge with
+`slices.Concat` and return `res, err` (`O agency.go:39-46`, `L card.go:65-72`), as v2 does. K's form is a vintage
+difference and is not written.
+
+**Not written, by evidence.** O documents each method with its operation's description (`O agency.go:37@f279718`);
+the SDK model carries no operation description, so no method doc is written. No pin shows another primitive, an enum
+or a union as a whole response, so v1 refuses those responses.
+
+**Each side drops what it never carries** (UNCONFIRMED: no pinned spec shows either marker). A response struct leaves
+out write-only properties and a params form read-only ones, as F19 marks them; a property or body field Go skips
+(`x-stainless-skip`) is left out on both surfaces.
+
+### Related
+
+- [Go output observed (v1)](go-output-observed-v1.md), [part 2](go-output-observed-v1-2.md),
+  [part 3](go-output-observed-v1-3.md) and [part 5](go-output-observed-v1-5.md) (the v2 responses).
+- [F23](../02-spec/f23-go.md) and the [M5 Go plan](../07-implementation/phase-2/m5-go-plan-v1.md) (task 454).
+
+<!-- source: 03-stainless-reference/go-output-observed-v1-5.md -->
+
+## Go output observed (v1, part 5): the v2 responses
+
+This page continues [Go output observed (v1)](go-output-observed-v1.md) and parts [2](go-output-observed-v1-2.md),
+[3](go-output-observed-v1-3.md) and [4](go-output-observed-v1-4.md). Part 1 holds the keys H and A, the citation
+form and the provenance rule, and they apply unchanged. Every file cited here carries the Stainless banner.
+Everything is paraphrased, and nothing from these repositories was executed.
+
+H is the reproduced v2 vintage. A is an older vintage with hand edits, and it is the only admitted v2 pin with
+unions and constants. P (openai-go) stays inadmissible, as [part 3](go-output-observed-v1-3.md#p-is-not-admissible-evidence)
+records. Its Castiron-bannered `shared/constant/constants.go` was not used, not even as corroboration.
+
+### The v2 responses (task 448)
+
+M5 task 448 writes the v2 response structs, unions, enums and `shared/constant`. Each shape and its pin, read at the
+pinned SHA:
+
+| Shape | Citation |
+|---|---|
+| Field order: required, then optional; `id` leads its group, the rest in wire-name order | H build.go:112-138; ingress.go:84-104 |
+| A constant field ordered among the required ones, by wire name | A message.go:3341-3433 (`Role` between `Model` and `StopDetails`) |
+| `api:"required"`, else `api:"nullable"`, else no `api` tag | H image.go:82-112 |
+| A required field the spec makes nullable keeps `api:"required"` | A's pinned spec (`anthropic-04225437`, the spec A's `.stats.yml` names) lists `stop_reason`, `stop_sequence`, `stop_details` and `container` in `Message`'s `required`, each `anyOf [..., null]` (anthropic-04225437-openapi.yml:11452-11491); A message.go:3341-3407 tags all four `api:"required"` (corrected 2026-11-14, task 448 review M1) |
+| A constant field: `constant.<Name>`, `default:"<value>"`, no `api` tag | A message.go:5342, 3387, 3417 |
+| An enum field's doc ends `Any of "a", "b".` after a blank comment line | H build.go:114-118; health.go:44 |
+| An enum: its type, its description, a `const` block, no `IsKnown` | H image.go:137-146; build.go:233-243 |
+| An inline enum follows its model's methods and `ToParam` | H instance.go:428-445 |
+| `ToParam` and its doc, through `param.Override` | H ingress.go:139-146 |
+| A params form: description, blank line, "The property X is required." | H ingress.go:148, 206; A betamessage.go:1289, 1681-1682 (`BetaCompactionBlockParam`) |
+| A params struct's optional group: `param.Opt` fields first, then the rest, each in wire order | H instance.go:449-462 (`HealthCheckParam`), and the same in all 11 H params structs that mix optional `param.Opt` fields with other optional fields (task 448 review, I1) |
+| A params struct's required group mixing primitives and models keeps wire order (UNCONFIRMED: H's one such struct, `SetSnapshotScheduleRequestParam`, is in both wire and kind order) | H instance.go:1116-1121 |
+| A model field of a params struct: `json:"x,omitzero"`, plus `api:"required"` when required | H ingress.go:216-217; instance.go:459-461 |
+| The flattened response union's doc, struct, marker, `AsAny`, `As<V>`, `RawJSON`, `UnmarshalJSON` | A message.go:5377-5497 |
+| A response-only union's marker has `impl…Union()` only | A betamessage.go:3953-3959 |
+| `As<V>` is named by the discriminator value | A message.go:5466, 5489 (`AsWebSearchResultLocation` for `CitationsWebSearchResultLocation`) |
+| An inline union follows its model's methods, in field order | A message.go:8811-8946 |
+| `shared/constant/constants.go` ships with no constant | H shared/constant/constants.go:1-32 |
+| Each constant: a type with `// Always "<value>"`, a `Default`, a `MarshalJSON` | A shared/constant/constants.go:34-480 |
+
+**Censuses.** Each one reads the pinned cache's root `*.go` files, leaving out `*_test.go`, at the pinned SHA.
+- A **flattened response union** is a struct whose doc reads "contains all possible properties and values from"
+  and whose variants, the bracketed names in that sentence, are all structs. Its name does not end `ParamUnion`.
+- A field is **declared by one variant** when its wire name (the `json` tag) appears in exactly one variant
+  struct.
+- The **expected order** is each variant struct's fields in declaration order, a wire name kept where it first
+  appears.
+
+The results:
+- **Union field merge.** 37 of A's 38 flattened response unions declare their fields in first-appearance order over
+  the variants' own struct order. The 38th, `ContentBlockUnion`, carries a hand edit ("necessary custom code
+  modification", A message.go:1458).
+- **"This field is from variant [V]."** In 36 of the 38, the comment marks exactly the fields that one variant
+  alone declares. The other two are `ContentBlockUnion` and `BetaIterationsUsageItemUnion` (A betamessage.go:3936).
+  Why the second differs is UNCONFIRMED.
+- **`api:"required,nullable"`.** It appears 0 times in H and 0 times in A. It is v1's form only.
+- **Constant order.** All 135 of A's constants are sorted by value with `_` before every other character. A plain
+  value sort fails (`text_editor_code_execution_view_result` comes before `text/plain`), and so does a sort by name.
+  Whether the rule is exactly that is UNCONFIRMED.
+- **One-line `Default` and `MarshalJSON`.** A writes a function on one line up to 100 characters (`Default`) or 102
+  (`MarshalJSON`) unaligned, and splits it from 105 or 106. The cut lies between 102 and 104. Stainlex writes one
+  line up to 102. The exact value is UNCONFIRMED.
+- **Response-union registration.** Every `apijson.RegisterUnion` in A registers a params union. No response union is
+  registered.
+
+### Corrections to part 1
+
+*Correction, 2026-11-14 (task 448).* Part 1's v2 "Responses" bullet on unions cites `A:message.go:2735-2746` for a
+`RegisterUnion` with `apijson.Discriminator`. That block registers `ContentBlockParamUnion`, a params union.
+Flattened response unions are not registered: they decode as plain structs through `apijson.UnmarshalRoot`.
+
+*Settled, 2026-11-14 (task 448).* Part 1's UNCONFIRMED item 6, H's `shared/constant` against A's: H's file is the
+infrastructure alone (`Constant`, `ValueOf`, the private `constant` interface and `marshalString`), with no constant
+type. It is byte-identical to A's apart from the module path, A's constants and A's hand-edited
+`ModelNonStreamingTokens`.
+
+### What stays refused
+
+Each of these is refused with `Unsupported/NotYetWritten`, owner F23 (M5):
+- **An undiscriminated union.** A has 10, with no `AsAny`. The rule that picks its form is not settled.
+- **A union with a primitive variant.** A shows primitives only beside model variants, and only P shows unions of
+  primitives alone.
+- **A union whose variants disagree on a property's type.** The merge rule for it is not shown.
+- **A union used in requests.** Its `toParamUnion()` and its params form are task 449's. *Update, 2026-11-16:*
+  449 refuses it too ([part 6](go-output-observed-v1-6.md#what-stays-refused)).
+- **A union's own description.** It is not written, because no A union doc carries one.
+- **A params form with anything but primitives and other params forms.** Its enums, unions and constants are
+  task 449's.
+  *Update, 2026-11-16 (task 449):* enums, constants, lists and nullable primitives in params are written now;
+  request unions stay refused ([part 6](go-output-observed-v1-6.md#what-stays-refused)).
+- **A name declared twice in one scope** (task 448 review, I2): one check over every emitted identifier in the
+  root package, the constant package and each type's fields and methods. It covers a discriminator value naming
+  `AsAny`, a constant named `Constant` or `ValueOf`, a params form named like a declared model, two inline names
+  that coincide, and a declared union named like a declared object. How Stainless names a clash apart is
+  UNCONFIRMED, so each is refused, never renamed.
+- **A non-string, nullable or nominal constant, and one whose value has no Go name** (digit-leading, ON-50).
+- **Arrays of enums, and arrays of inline unions.** The doc form and the singular name are not shown.
+  *Update, 2026-12-06 (457-E):* v1 shows both for a list of inline string enums, and v1 writes it now. The type is
+  `[]<Owner><Singular>`, the item named after the field's singular, in a query (`EventTypes
+  param.Field[[]EventListParamsEventType]` tagged `query:"event_types"`, L event.go:776@008aeaf) and in a JSON body
+  (`[]EventSubscriptionNewParamsEventType`, L eventsubscription.go:236@008aeaf). A census of the v1 pins finds 22
+  such params fields (L 11, K 11, O none), all named this way; `status` keeps its form (`MessageListParamsStatus`, K message.go:1389,
+  1454@4b86a0d), and a params form names it under the model (`ScheduleRepeatRuleDay`, K schedule.go:247@4b86a0d).
+  The response side names it the same way (`StatusReasons []AccountHolderStatusReason`, L accountholder.go:287@008aeaf)
+  but stays refused. The field keeps its own description. The enum takes the items' description (L event.go:775,
+  794-922@008aeaf) or has none (K message.go:1388, 1454@4b86a0d). The SDK model carries no items' description, so
+  stainlex writes the enum undocumented, which differs from L's documented items. A query list is sent in the query
+  settings' array format (L event.go:786-792@008aeaf). Still refused: a list of nullable enums (no pin), and a field
+  whose list item takes the name of another inline enum of its struct (`kind` beside `kinds`). On v2, such a list
+  stays `[]string` (part 6).
+  *Fix round 1, 2026-12-06 (457-E):* a model used on both sides with a request-only (`writeOnly`) inline enum, or list
+  of them, is refused (`property <name>: an inline enum only its params form declares`, owner F23). Its `<Model>Param`
+  named an enum only the response struct declares, and the response struct leaves the property out, so `go vet`
+  failed (`undefined`). No v1 pin shows a request-only property on a model of both sides: every `<Model>Param` of L,
+  K and O was compared with its response struct, and none has a field the response lacks.
+  *Open item (owner F7, sdk-model):* the shared singular rule gives `statuses` → `statuse`, while L writes
+  `RuleFeaturePaymentVelocityFeatureFiltersIncludeStatus` (L authrulev2.go:6888@008aeaf). The rule is shared with
+  TypeScript and Python, so it is not changed here.
+- **An enum or union as a whole method response.**
+
+### Related
+
+- [Go output observed (v1)](go-output-observed-v1.md) and parts [2](go-output-observed-v1-2.md),
+  [3](go-output-observed-v1-3.md) and [4](go-output-observed-v1-4.md).
+- [F23](../02-spec/f23-go.md) and the [M5 Go plan](../07-implementation/phase-2/m5-go-plan-v1.md) (task 448).
+
+<!-- source: 03-stainless-reference/go-output-observed-v1-6.md -->
+
+## Go output observed (v1, part 6): the v2 params
+
+This page continues [Go output observed (v1)](go-output-observed-v1.md) and parts [2](go-output-observed-v1-2.md),
+[3](go-output-observed-v1-3.md), [4](go-output-observed-v1-4.md) and [5](go-output-observed-v1-5.md). Part 1 holds
+the keys H and A, the citation form and the provenance rule, and they apply unchanged. Every file cited here carries
+the Stainless banner. Everything is paraphrased, and nothing from these repositories was executed.
+
+H (hypeman-go `8dd4897`) is the reproduced v2 vintage. A (anthropic-sdk-go `80df704`) is an older vintage with hand
+edits; it is cited only where H shows nothing. P (openai-go) stays inadmissible (D103).
+
+### The v2 params (task 449)
+
+M5 task 449 writes the v2 params structs. Each shape and its pin, read at the pinned SHA:
+
+| Shape | Citation |
+|---|---|
+| Required primitive bare, optional `param.Opt[T]` with `,omitzero` | H volume.go:151-161 |
+| A nullable primitive is `param.Opt[T]`, which `param.Null[T]()` sets to null; no `api:"nullable"` tag | A's spec, `Metadata.user_id` is `anyOf [string, null]` (anthropic-04225437-openapi.yml:11763-11766); A message.go:4021 |
+| A required nullable primitive is `param.Opt[T]` with `,omitzero` and `api:"required"` | A's spec, `RequestCharLocationCitation.document_title` is required and `anyOf [string, null]` (anthropic-04225437-openapi.yml:12053-12075); A betamessage.go:606 |
+| `,omitzero` on every field but a bare primitive and a constant, required or not | H census below; H instancesnapshot.go:70, build.go:247, ingress.go:291 |
+| A declared enum is its type; an inline enum of a method's params is `<Params><Field>`, declared after the struct's methods in field order | H instancesnapshot.go:70, 90-136; instance.go:1460, 1571 |
+| A params form of a model responses use too reuses the response's inline enum, `<Model><Field>` | H instance.go:438, 466 |
+| An enum field's doc ends `Any of "a", "b".` | H instance.go:463-466 |
+| A constant: `constant.<Name>`, `json:"x" default:"<value>"`, no `api` tag, documented "This field can be elided, and will marshal its zero value as …" | A message.go:6613-6614 |
+| A described constant: its description, a bare `//`, then the elidable line | A message.go:6504-6509 (`ToolBash20250124Param.Name`) |
+| A list of primitives or params forms: `[]T` with `,omitzero` | H instance.go:1439, 1472; ingress.go:291 |
+| Query fields: `query:"x[,omitzero]"`, then `api:"required"`, then `json:"-"` | H volume.go:187-191; instance.go:1811, 1830 |
+| `URLQuery()` returns `(url.Values, error)` through `apiquery.MarshalWithSettings` with the SDK's query settings | H volume.go:177-182 |
+| A query-only struct has no `MarshalJSON` | H volume.go:171-183 |
+| An optional nullable query or multipart primitive is `param.Opt[T]` with `,omitzero` | A betaskill.go:293 (multipart), 333, 340; betaskillversion.go:348 (query) |
+| A required nullable query or multipart primitive is `param.Opt[T]` too: UNCONFIRMED, A has none | none |
+| A multipart file: `io.Reader`, `json:"x,omitzero" api:"required" format:"binary"` | H build.go:247 |
+| `MarshalMultipart()` through `apiform.MarshalRoot` and `apiform.WriteExtras`; no `MarshalJSON` | H build.go:245-295 |
+| A method's params argument is `query` with only query fields, else `body` | H volume.go:46, 54 |
+
+**Censuses.** Each reads the pinned cache's root `*.go` files, leaving out `*_test.go`, over the fields of every struct
+named `…Param` or `…Params`.
+- **`,omitzero` on required fields.** All 30 of H's `api:"required"` params fields that are not path fields: the 22
+  bare primitives have no `,omitzero`, and the 8 others (enums, params forms, lists and an `io.Reader`) have it.
+- **A required `param.Opt` leads its run.** In all 10 of A's params structs whose required fields mix a `param.Opt`
+  with other kinds, the `param.Opt` comes first (`DocumentTitle` before `CitedText`, A betamessage.go:606-610). H
+  has no required `param.Opt`.
+- **Constants come last.** In all 123 of A's params structs with a constant field, the constants follow every other
+  field, in wire order (`PlainTextSourceParam`, A message.go:4120-4126). `ToolInputSchemaParam`'s trailing
+  `ExtraFields` is its additional properties, not a field.
+- **Elided-constant comments.** 160 of A's 195 "This field can be elided" comments stand alone; the other 35 follow
+  the field's description and a bare `//` (A message.go:6504-6509). *Corrected 2026-11-16 (task 449 review, Q1):*
+  the first version of this page said all 195 stand alone.
+- **Argument names.** All 26 of H's methods with a params argument and no path field in it name it `query` when the
+  struct has only query fields and `body` otherwise. A names it `params` for query plus header fields and
+  `query` for header fields alone (A model.go:47, 65); headers stay refused, so stainlex writes only H's two names.
+- **No query list.** No H or A query field is a list or a struct: H's are primitives, enums and maps, A's
+  primitives.
+- **No body beside a query.** No H or A params struct holds both `json:"x"` and `query:"x"` fields. H's one
+  multipart-and-query struct, `VolumeNewFromArchiveParams`, is a raw body's (H volume.go:76, 185-221).
+- **Headers.** Every header field in A is `Betas []AnthropicBeta`, the method adding `option.WithHeaderAdd` per
+  element (A model.go:47-50, 298-307). H has none.
+
+### The v2 services: headers and member clashes (task 450, dated 2026-11-21)
+
+M5 task 450 writes header params, as a list of a declared open enum (task 450-E), refuses lists of declared closed enums, and checks the members of `Client` and each service for
+clashes. Read at the pinned SHAs:
+
+| Shape | Citation |
+|---|---|
+| Header field `[]<OpenEnum>` (A's `Betas`), tagged `header:"x,omitzero" json:"-"`, optional, last in its struct (26 of 26 A structs, one header each, none with a constant) | A betafile.go:205-219, 229-233 |
+| `for _, v := range <arg>.<Field> { opts = append(opts, option.WithHeaderAdd("x", fmt.Sprintf("%v", v))) }` before `slices.Concat` | A betamessage.go:55-58 |
+| Header beside body or query fields: argument `params`, sent | A betamessage.go:54, betafile.go:48, 122 |
+| Header alone: argument `query` on GET, `body` on DELETE and POST, `nil` sent, no encoding method | A betafile.go:74-85, 90-101, betamessagebatch.go:153 |
+| List of an inline enum: `[]string` with an `Any of` doc line (the items' schema is a component no config declares) | A message.go:1039-1040; spec 3356-3361, 3416-3420 |
+| `Client` methods `Execute`, `Get`, `Post`, `Put`, `Patch`, `Delete` beside its `Options` and resource fields | runtime/common/client.go:49-83; H client.go:19-20 |
+| A service's `Options` field beside its methods | H health.go:23 |
+
+- **The element of A's header list is an open enum.** `type AnthropicBeta = string` (A beta.go:41) over
+  `anyOf [string, enum]` (spec 15163-15166), which the SDK model types as a union. *Dated 2026-11-21 (task 450 fix
+  round 1, reversing the 2026-11-16 ruling):* a list of a declared closed enum, `[]<Enum>`, is **refused**, in a header
+  and in a JSON body: no pin in A@80df704 or H@8dd4897 shows one (the census found 0 of 116 closed enums as list
+  elements), and A's one declared-enum list is this open-enum alias.
+- **Open enums (task 450-E, dated 2026-11-22).** A declared `anyOf [string, enum]` or `anyOf [string, const...]` is
+  written in A's form, an alias, then its constants: `type AnthropicBeta = string`, a blank line, and a `const (`
+  block of `AnthropicBeta<Value> AnthropicBeta = "<value>"` rows (A beta.go:41-62, message.go:4036-4055). Read at A@80df704.
+  The form is A's; the constant *names* come from the enum-constant rule (task 442), which task 450-N (dated 2026-11-22)
+  checked against every enum constant of A and H in the cache: 380 of 384 are written as pinned, and the other 4 are
+  the digit-leading `TTL5m` and `TTL1h` rows, refused on v2 (the form inserts the property name, UNCONFIRMED).
+  Before 450-N two A names differed (`ModelClaude3Haiku20240307` for A's `ModelClaude_3_Haiku_20240307`,
+  message.go:4058; `AnthropicBetaPdfs2024_09_25` for A's `AnthropicBetaPDFs2024_09_25`, beta.go:48).
+  - **The v2 enum-value rule 450-N pins** (census `packages/targets/go/test/go-enum-constant-census.json`). Upper-case
+    words in a value: `jpeg`, `png`, `gif`, `https`, `ttl`; fixed mixed case: `pdfs` is `PDFs`, `webp` is `WebP`; each
+    seen on v2 only and UNCONFIRMED beyond these words (lithic-go, v1, writes `Ttl`). A digit-only segment standing alone
+    between words is set off by `_` (`claude-3-haiku-20240307` gives `Claude_3_Haiku_20240307`) while a run of them is not
+    (`opus-4-6` gives `Opus4_6`); a lone trailing one is set off only after an earlier set-off one
+    (`tool_search_tool_regex_20251119` gives `Regex20251119`, A message.go:7070). The set-off rule rests on that one
+    A constant and is UNCONFIRMED as a rule; v1 shows none of it (`GreaterThan30Days`, `Bulk2Day`).
+  - **No `// Any of` line**, on the alias or on a constant. A has none.
+  - **Doc comment.** The model's description heads the alias (`Model`, message.go:4033-4035; `AnthropicBeta` has none). A
+    constant's description is not written (the spec describes each `Model` constant, 15498-15566; message.go:4038-4053 has no comment on any). A
+    deprecated constant is preceded by `// Deprecated: <message>`, wrapped like any comment, and starts its own run of
+    aligned rows (message.go:4054-4056).
+  - **Refused** (no pin): a `oneOf`, a nominal, nullable, non-string or formatted variant, a union with two string
+    variants or an enum and constants together, a deprecated member of an *enum* variant (A's only deprecation is on a
+    `const`; UNCONFIRMED for an enum member), and a bare `deprecated: true` with no message.
+    A `$shared` open enum is refused too (task 450-N fix round 1, dated 2026-11-22): both of A's open enums are root
+    models, and neither A nor H has one in `shared/` or `aliases.go`.
+  - **As a list element.** `[]<OpenEnum>` is written as a header (`Betas []AnthropicBeta`, A betafile.go:217): optional,
+    last in its struct, and the plumbing in the table above applies. In a JSON body it is **refused**: all 26 `[]AnthropicBeta`
+    in A's Go are headers, and the spec's 39 `AnthropicBeta` array uses sit under its 39 `anthropic-beta` header parameters.
+  - **As a field** (dated 2026-11-22, task 450-E follow-up), written as A writes it: the alias as the type, the model's
+    description as the doc, no `Any of` line, no `param.Opt`. A response field is `` Model Model `json:"model" api:"required"` ``
+    (A message.go:3383, completion.go:94); a params field is `` Model Model `json:"model,omitzero" api:"required"` ``
+    (A message.go:9171, 9427, messagebatch.go:616). All 10 field uses in A are required. An optional or nullable field,
+    and one in the query string or a multipart body, has no pin and stays refused.
+- **Query beside a header** appears only on A's paginated `List` methods; that pagination leaves the argument name
+  `params` (A:betafile.go:48@80df704). *Dated 2026-11-22 (task 452):* confirmed; A's paged `List` with a header and query fields takes `params`.
+
+### What stays refused
+
+Each of these is refused with `Unsupported/NotYetWritten`, owner F23 (M5):
+- **`Of*` request unions.** H has none; A has 50 (structs embedding `paramUnion`), 40 with getters. *Corrected
+  2026-11-16 (task 449 review, Q3):* the first version of this page said `ToolChoiceUnionParam` has no
+  constructor; it has `ToolChoiceParamOfTool` (A message.go:6523). The reviewer's census over the 50:
+  - **Constructors** follow no rule a variant's shape gives: two variants of identical shape get one
+    (`CodeExecutionToolResultBlockParamContentOfRequestCodeExecutionToolResultError`, A message.go:1220) and none
+    (`BashCodeExecutionToolResultBlockParamContentUnion`, A message.go:348), and some names are set by config
+    (`NewTextBlock`, `NewToolUseBlock`).
+  - **Getter order.** Unique properties first, then shared ones by variant count, fits 13 of 40; by first
+    appearance in spec order, 12 of 40. No rule was found.
+  - **Unions without getters** name an array variant irregularly (`OfTextBlockArray`,
+    `OfBetaMCPToolResultBlockContent`).
+
+  So a union in a request stays refused.
+- **Header parameters.** A's only header is a list of one declared open enum, so a scalar header has no pin; the
+  method's `WithHeaderAdd` loop is task 450's. *Dated 2026-11-22 (task 450-E):* an optional list of a declared open
+  enum is written (above); every other header is refused, and so is a list of a closed declared enum and a list of an
+  open enum in a JSON body.
+- **A query parameter beside a body**, a query list or struct, and a query constant the SDK fills in.
+- **A nullable model, enum or list.** Only a doc comment names `param.NullStruct`.
+- **A list of enums or of nullable items**, inline objects, maps, and formats other than a multipart file's
+  `binary`. *Dated 2026-11-21 (task 450):* a JSON body list of an inline string enum is written
+  (above); a list of a declared closed enum is refused (fix round 1, above), and a list of enums stays refused in the
+  query string and a multipart body. *Dated 2026-12-04 (task 636):* v2 params now write maps (JSON body and query
+  string) and the formats `int64`, `double` and a required JSON `byte` string; `time.Time` params, other tagged formats
+  and inline objects stay refused ([part 11](go-output-observed-v1-11.md)).
+  *Dated 2026-12-06 (457-E):* v1 writes a list of inline enums in the query string and a JSON body as
+  `[]<Owner><Singular>` ([part 5](go-output-observed-v1-5.md#what-stays-refused)); v2 is unchanged.
+- **An optional constant** (no pin shows one), and an optional single file (no pin; A's optional list of files,
+  `Files []io.Reader`, A betaskill.go:298, is not written yet).
+- **In a multipart body**, anything but primitives and a required file.
+- **An inline enum of a request-only model's params form.** No v2 pin shows one.
+- **A soft-required or `x-stainless-useDefault` parameter**, and a non-positional path parameter.
+- **A name declared twice**, now including each params struct's `URLQuery` or `MarshalMultipart`, its inline enums,
+  and the `ExtraFields`, `Overrides` and `SetExtraFields` that `paramObj` promotes; and, in each method's body, a
+  path argument named like the params argument (`body`, `query`), the receiver, `ctx`, `opts`, `res`, `err`, `path`
+  or a package the body calls (task 449 review, Q2). *Dated 2026-11-21 (task 450):* also a resource named like a
+  member of `Client` (`get`, `options`, `execute`, `post`, `put`, `patch`, `delete`), and a method named `options`,
+  which clashes with its service's `Options` field.
+
+### Related
+
+- [Go output observed (v1)](go-output-observed-v1.md) and parts [2](go-output-observed-v1-2.md),
+  [3](go-output-observed-v1-3.md), [4](go-output-observed-v1-4.md) and [5](go-output-observed-v1-5.md).
+- [F23](../02-spec/f23-go.md) and the [M5 Go plan](../07-implementation/phase-2/m5-go-plan-v1.md) (tasks 449 and 450).
+
+<!-- source: 03-stainless-reference/go-output-observed-v1-7.md -->
+
+## Go output observed (v1, part 7): the v2 client and `shared`
+
+This page continues [Go output observed (v1)](go-output-observed-v1.md) and parts [2](go-output-observed-v1-2.md),
+[3](go-output-observed-v1-3.md), [4](go-output-observed-v1-4.md), [5](go-output-observed-v1-5.md) and
+[6](go-output-observed-v1-6.md). Part 1 holds the keys H and A, the citation form and the provenance rule, and they
+apply unchanged. L is lithic-go `008aeaf`, an older vintage whose `client.go` and `option/requestoption.go` are the
+same template as H's; it is cited where H shows a single case. Everything is paraphrased, and nothing from these
+repositories was executed.
+
+### The client (task 451)
+
+The client and option code is one writer for both surfaces, so the environment-variable order, one function per
+environment and the option wrappers below change **v1 and v2** output alike (L, a v1 vintage, is the pin for the
+three). `shared/shared.go` is v2 only.
+
+The client files were first written in the walking skeleton (task 326) and on v1 (task 455). Task 451 closes the
+rest of the v2 client. Each rule and its pin:
+
+| Shape | Citation |
+|---|---|
+| `Client` holds `Options` then one service field per resource, by value on v2; `NewClient` prepends `DefaultClientOptions()` to the caller's options and passes them to each service | H client.go:19-73 |
+| `DefaultClientOptions` starts with `WithHTTPClient(defaultHTTPClient())` and the first environment, then reads `<PREFIX>_BASE_URL`, each option's variable in config order, then `<PREFIX>_CUSTOM_HEADERS` | H client.go:34-52; L client.go:63-80 |
+| The doc comments of `DefaultClientOptions` and `NewClient` list each option's variable, then `<PREFIX>_BASE_URL` last: **not alphabetical** (`LITHIC_API_KEY, LITHIC_WEBHOOK_SECRET, LITHIC_BASE_URL`) | L client.go:59-61, 84-86 |
+| One `WithEnvironment<Name>` per environment, each a comment and a `requestconfig.WithDefaultBaseURL` call with the URL's trailing slash; the first is the default `DefaultClientOptions` selects | H option/requestoption.go:262-266; L option/requestoption.go:262-274; L client.go:63 |
+| A bearer option stores its value and sets the lowercase `authorization` header from `Bearer %s` | H option/requestoption.go:270-275; A option/requestoption.go:279-285 |
+| An option with no security scheme only stores its value, as a `requestconfig.PreRequestOptionFunc` | L option/requestoption.go:284-291 |
+| `shared/shared.go`: `package shared`, the `param.APIUnion` and `param.APIObject` private aliases, then each shared model as a response struct, its inline enums, and its params form | H shared/shared.go:1-86 |
+| A root file refers to a shared model as `shared.<Name>` (and `shared.<Name>Param` in a params struct) | H instance.go:1138, 1172, 1287; H instancesnapshot.go:76; H snapshot.go:108 |
+| `aliases.go` aliases each exported shared type, and each enum constant after its type as `// Equals "<value>"` | H aliases.go:19-35; A aliases.go:17-80 |
+| An alias's comment is the type's description, `//`, then `This is an alias to an internal type.`; the generated "The property X is required" sentence of a params struct is left out | H aliases.go:22-26, 34-35 against H shared/shared.go:65 |
+| The shared types follow in name order | A shared/shared.go:20-332 |
+
+#### Corrections and decisions
+
+- **The environment-variable list was sorted** (task 326's `.sort()`), which put `BASE_URL` between a key and a
+  secret. L's two comments end with `BASE_URL`, so the list is the options in config order, then `BASE_URL`. A and H
+  have one or two options each and cannot tell this apart. Whether the options follow config order or sorted order is
+  **UNCONFIRMED**: A's, L's and H's options are in both orders.
+- **Every environment is written**, where the skeleton wrote the first only and warned of the rest. *Fix round 1:* an
+  environment whose URL holds a `{variable}` is **not written** and is warned of (`environment <name> server
+  variable`), as its option is (`option <name> server variable`): no pin shows how the variable is filled, and a
+  function with the literal braces would send requests to a broken URL. A first environment with a variable is still
+  refused as a shape (`a client without a fixed first environment`).
+- **An option with no scheme is a `PreRequestOptionFunc`.** The *cause* of the wrapper is **UNCONFIRMED**. One
+  reading is that the option has no security scheme (L's `webhook_secret`; lithic-python's `auth_headers` sends only
+  `api_key`, lithic-python `_client.py:450-452`). The other is that the option is read outside a request: L reads its
+  options through `PreRequestOptions` (L webhook.go:51), and O's `WithAPIKey`, a query-key scheme, is also a
+  `PreRequestOptionFunc` (O option/requestoption.go:268-280). Task 458 must not build on the first reading alone. The
+  skeleton wrote a plain `RequestOptionFunc` returning nil, for which no pin exists.
+- **A credential of any other scheme kind** (an API key in a header, basic, digest, OAuth) stores its value and sends
+  nothing, and warns (`credential of the <kind> scheme (task 458)`) (*dated 2026-11-22, task 458: written or refused, see [part 8](go-output-observed-v1-8.md)*). A's `WithAPIKey` sends `X-Api-Key`
+  (A option/requestoption.go:271-277) and L's sends `Authorization` (L option/requestoption.go:276-282), but neither
+  spec's scheme is pinned (A's has no `securitySchemes` in the cached spec), so how the header is cased is
+  **UNCONFIRMED** and left to task 458.
+- **`shared/shared.go` is written only when a `$shared` model is.** No pin shows an empty one. Its shared types are
+  in Go-name order in A (the Go name is the model's name verbatim); that the cause is the name and not the spec's
+  order is **UNCONFIRMED**, because A's cached spec lists `components.schemas` alphabetically too
+  (anthropic-04225437-openapi.yml), so A cannot tell the two apart. An object's description
+  kept in its alias is **UNCONFIRMED**: no pinned shared object has one, and the one pinned alias with a description
+  is an enum.
+- **v1 stays as it was.** K's `shared.go` and `shared/union.go` are the v1 shapes; a `$shared` model on v1 is still
+  refused.
+
+### What stays refused
+
+- **A `$shared` model that uses a model of a resource.** Package `shared` cannot import the root package, where the
+  resource's models are written. The refusal names the model (`uses the model <name>, which is not shared`).
+- **A union outside `shared` that has a `$shared` model as a variant** (declared, or a property's inline union).
+  The union writes a marker method on each variant, and Go cannot define a method on a type of another package, so the
+  output would not build. No pin shows the shape (`union variant <name> is a shared model`). *Fix round 1.*
+- **A `$shared` model on v1.**
+- **An environment URL with a server variable, and a server-variable option**, as before.
+
+### How the aliases and the import are found
+
+`aliases.go` takes its aliases from the declarations `shared/shared.go` holds, and a root file finds its `shared`
+import by looking for a `shared.` reference outside comments and strings. Both read the rendered Go. Taking them from
+model data instead needs the type, enum-constant and comment text of every model kind (struct, inline enums and
+unions, params form), which only the writers produce, so it would copy them. It was not done in fix round 1; both
+bind to today's formatting and are covered by the shared snapshot.
+
+### Related
+
+- [Go output observed (v1)](go-output-observed-v1.md) and parts [2](go-output-observed-v1-2.md),
+  [3](go-output-observed-v1-3.md), [4](go-output-observed-v1-4.md), [5](go-output-observed-v1-5.md) and
+  [6](go-output-observed-v1-6.md).
+- [F23](../02-spec/f23-go.md) and the [M5 Go plan](../07-implementation/phase-2/m5-go-plan-v1.md) (task 451).
+
+<!-- source: 03-stainless-reference/go-output-observed-v1-8.md -->
+
+## Go output observed (v1, part 8): authentication, OAuth and idempotency
+
+This page continues [Go output observed (v1)](go-output-observed-v1.md) and parts [2](go-output-observed-v1-2.md),
+[3](go-output-observed-v1-3.md), [4](go-output-observed-v1-4.md), [5](go-output-observed-v1-5.md),
+[6](go-output-observed-v1-6.md) and [7](go-output-observed-v1-7.md). The keys H, A and L, the citation form and the
+provenance rule of part 1 apply. O is OneBusAway go-sdk `f279718`, a v1 SDK. Everything is paraphrased, and nothing
+from these repositories was executed.
+
+Task 458 writes the credential options that task 451 left as "stores its value and sends nothing". The writer sends
+**every supplied credential on every request** (F11 contract 4), so per-endpoint security stays refused.
+
+### What the pins show
+
+| Shape | Citation |
+|---|---|
+| A bearer option stores a `string` and sets the lowercase `authorization` header from `Bearer %s` | H option/requestoption.go:270-275; A option/requestoption.go:279-285 |
+| An API key in a header stores a `string` and sets the header with the value alone, a `RequestOptionFunc`: `Authorization` in L, `X-Api-Key` in A | L option/requestoption.go:276-282; A option/requestoption.go:271-277 |
+| An API key in the query is a `PreRequestOptionFunc` that refuses an empty value, stores a `*string`, returns when the request does not exist yet, and sets the query parameter with `WithQuery` | O option/requestoption.go:269-281 |
+| The `RequestConfig` field of that key is a `*string`; every other option's is a `string` | O internal/requestconfig/requestconfig.go:225; A, H, L requestconfig.go:221-226 |
+| The retry loop reuses one request, so a header set while the options are applied is sent by every attempt | H internal/requestconfig/requestconfig.go:430-444 |
+| No pinned Go SDK declares an idempotency key made by the client: L's `Idempotency-Key` is a header **parameter** of two methods | L card.go:54-55, 1324; L financialaccount.go:58-59, 604 |
+| Neither H nor A nor L nor O has an OAuth2 or a basic option | grep of the five caches, 2026-11-22 |
+
+### What is written, and its basis
+
+- **Bearer, and an OAuth2 scheme with no client-credentials `tokenUrl`:** the pinned shape (`<keyword> %s`; the keyword
+  is `x-stainless-auth`'s `scheme_keyword`).
+- **API key in a header:** the pinned shape, with the header named as the scheme's `name`, verbatim. That the header
+  is spelled as the scheme spells it is **UNCONFIRMED**: neither A's nor L's pinned spec declares the scheme (A's cached
+  spec has no `securitySchemes`), so `Authorization` and `X-Api-Key` cannot be traced to a `name`.
+- **API key in the query:** O's shape, with the name of the parameter. It is a v1 pin; the same shape on v2 is
+  **UNCONFIRMED**. Whether the pointer, the empty-value check and the `PreRequestOptionFunc` come from the query
+  placement or from the option being read outside a request is **UNCONFIRMED** (part 7 names both readings).
+- **Basic** (F11 contract 3): `*string` username and password options; whichever is applied second sends the header.
+  The default word is written by `http.Request.SetBasicAuth`; another `scheme_keyword` replaces `Basic` in what it
+  writes; `disable_base64` sends `<keyword> username:password`. No Go pin: **UNCONFIRMED**, written to the contract.
+  The pointers (O's `*string` pattern) let an empty password be a value.
+- **OAuth2 client credentials** (F11 contract 6): **UNCONFIRMED**, no Go pin, written to the contract.
+  - The client id's option stores the id. The client secret's option stores the secret and adds a middleware
+    (`option.WithMiddleware`) and owns a token manager. Options applied more than once for one call (a variable
+    read from the environment, an explicit option, a per-call option) add a middleware each, but the outermost one
+    serves the call and the others pass it on, so a client has one token cache and one token request however often
+    the option is applied.
+  - The token is fetched on the first request that needs it, shared by concurrent callers (one fetch), kept per
+    credential pair and scope set, and replaced 30 s before `expires_in`. `expires_in` counts only as a JSON number;
+    any other value (or none) keeps the token until the server rejects it.
+  - The token request is a form `POST` of `grant_type=client_credentials` and the root list's scopes (sorted, joined
+    by spaces), with HTTP Basic over the form-encoded id and secret (RFC 6749 §2.3.1). It goes through
+    `requestconfig.ExecuteNewRequest` with the call's HTTP client, retry count and timeout, so the retry policy of F12
+    applies, it carries the idempotency key like any other POST (F12 contract 9), and a failure is the normal
+    `*apierror.Error`. It carries none of the client's other credentials, headers or user middleware
+    (**UNCONFIRMED**). The token request and the call share one per-attempt timeout, because the fetch runs under the
+    attempt's context.
+  - A failed token request ends the call: it has had its own retries, so the call does not retry it again (the
+    request's retry count is set to 0). A 503-forever endpoint gets 3 token requests at the default retry count, a
+    400 gets 1.
+  - A 401 to a call that sent a token discards that token and sends the call again, once, with a fresh one; a second
+    401 is the normal error, and so is a 401 for which no fresh token can be had. A call whose body cannot be read
+    again is not sent again.
+  - A client id or secret that is unset or empty sends nothing.
+  - A `tokenUrl` that is relative is resolved against the base URL (UNCONFIRMED, as in the SDK model).
+- **Idempotency** (F12 contract 7): **UNCONFIRMED**, no pin shows a client-made key in Go. Every request other than a
+  `GET` that does not carry the header gets `stainless-go-retry-<uuid4>`, a UUID v4 from `crypto/rand`, set where the
+  request is built (`NewRequestConfig`), so the key is made once per call, every attempt clones the request, and the
+  OAuth token request gets one too. A key the caller sets with `option.WithHeader` replaces it. The `go` in the prefix
+  is the runtime's own language token (H internal/requestconfig/requestconfig.go:71), the prefix is UNCONFIRMED (F12).
+  No public name is added: the generator is private to `internal/requestconfig`.
+- **Where it is written:** the option functions are in `option/requestoption.go`; the OAuth manager is the generated
+  `option/oauth.go` and the key's generator is `internal/requestconfig/idempotency.go`, called from the
+  `request-defaults` slot of `requestconfig.go`, each file only when the SDK needs it. Both are listed in the runtime
+  provenance under the contract clause.
+
+### What stays refused
+
+- **A digest scheme** and **an API key in a cookie**: no pin, no contract rule beyond TypeScript's.
+- **`scheme_keyword` on an API key** and **`disable_base64` beside anything but basic**: the writer would drop the key.
+- **Two schemes that write the same header (compared case-insensitively) or query parameter**, because the later would
+  replace the earlier (F11 contract 4). Bearer, basic and an OAuth2 token all write `authorization`. TypeScript
+  refuses the same pair under a non-per-endpoint edition.
+- **A scheme that two options of one role supply.** TypeScript sends the first bound option and Go the last applied,
+  which depends on the order and on the environment, and no pin shows either.
+- **Operations whose credentials no option supplies**: an operation that needs authentication and has no alternative
+  whose schemes are all supplied (TypeScript's `missingCredentialOption`).
+- **Per-endpoint security**, as before. (Lifted by task 458-P; see the note below.)
+
+### Note 2026-11-22: per-endpoint security and final token failures (task 458-P)
+
+No pinned Go SDK (H, A, L, O, K) has per-endpoint security, so nothing here is observed: it follows
+[F11](../02-spec/f11-authentication.md) contract 5 and the TypeScript and Python writers, and it is UNCONFIRMED. The
+public surface does not change. Every new name is in `internal/requestconfig`, which Go's `internal/` rule keeps out of
+reach of SDK users.
+
+- **The method.** Under per-endpoint security a method writes one more line after `opts = slices.Concat(r.Options,
+  opts)`: `opts = append(opts, requestconfig.WithSecurity(<alternatives>))`. Each alternative is a
+  `requestconfig.SecurityAlternative{"<Scheme>": <scopes or nil>}`, and an operation with no effective security sends
+  `{}`. The line departs from H's method body.
+- **The selection** (`internal/requestconfig/security.go`, written only under per-endpoint security). `WithSecurity` is
+  the last option, so every credential option has been applied when it runs: the client's, the environment's and the
+  call's. It picks the first alternative whose options are all set: a `string` that is not empty, a `*string` that is
+  not nil, and both of an OAuth2 pair. For every set scheme the alternative does not name, it then removes from that
+  scheme's header or query parameter only the value the scheme's option sent. Each `securitySchemes` row carries that
+  value, written from the same formula as the option's body, so the pinned option bodies stay byte-for-byte. A declared
+  parameter or a caller's `option.WithHeader` of the same name is still sent, as TypeScript (`client-base.ts:919-936`)
+  and Python (`_base_client.py:387-392, 609-617`) send it: they never add an unselected scheme, and remove nothing
+  (fix round 1, review B1). With no alternative set, the call fails before any
+  request with a plain `error`, `no credentials for this request: set option.WithX, or option.WithY and
+  option.WithZ`; the wording is UNCONFIRMED. A request that gives no alternatives, such as `client.Get` or the token
+  request, sends what it did before.
+- **OAuth2.** The token middleware sends a token only when the selection names the scheme, and asks for that
+  alternative's scopes. Without a selection it asks for the root list's scopes. The selected alternative is a
+  `RequestConfig` field, and `Clone` keeps it for the next page.
+- **A same-name query parameter while the query key is set (UNCONFIRMED).** The pinned query-key body sets its
+  parameter with `WithQuery`, which replaces a declared query parameter of that name before `WithSecurity` runs. On an
+  operation that does not select the scheme, the declared value is then lost. While the key is unset, the parameter is
+  sent.
+- **Still refused.** Two schemes that write one header or query parameter stay refused under every edition. Both
+  pinned bodies `Set` the one header, so the earlier option's value is gone before the selection runs. TypeScript lifted
+  this under per-endpoint security.
+- **A failed token request** (review N1). The middleware returns `requestconfig.FinalError`
+  (`internal/requestconfig/finalerror.go`, written with `option/oauth.go`). `send` returns the wrapped error unchanged,
+  without retrying, through the `retry-decision` slot of `requestconfig.go`. It matches with `errors.As`, so a user
+  middleware that wraps the error does not defeat it, and the `retry-imports` slot adds `errors`. Without a token
+  manager both slots hold H's own lines, so the file does not change. This replaces zeroing the call's `MaxRetries`, which did not reach a later
+  auto-paging page.
+
+### Related
+
+- [Go output observed (v1)](go-output-observed-v1.md) and parts [2](go-output-observed-v1-2.md),
+  [3](go-output-observed-v1-3.md), [4](go-output-observed-v1-4.md), [5](go-output-observed-v1-5.md),
+  [6](go-output-observed-v1-6.md) and [7](go-output-observed-v1-7.md).
+- [F11](../02-spec/f11-authentication.md), [F12](../02-spec/f12-retries-timeouts-idempotency.md),
+  [F23](../02-spec/f23-go.md) and the [M5 Go plan](../07-implementation/phase-2/m5-go-plan-v1.md) (task 458).
+
+<!-- source: 03-stainless-reference/go-output-observed-v1-9.md -->
+
+## Go output observed (v1, part 9): raw content, query params and `escape_html_in_json`
+
+This page continues [Go output observed (v1)](go-output-observed-v1.md) and parts [2](go-output-observed-v1-2.md) to
+[8](go-output-observed-v1-8.md). The keys H, A, L and O, the citation form and the provenance rule of part 1 apply.
+Everything is paraphrased, and nothing from these repositories was executed.
+
+Task 457 writes uploads, query and path shapes where a pin shows them, and refuses the rest.
+
+### What the pins show
+
+| Shape | Citation |
+|---|---|
+| A binary response is returned as `(res *http.Response, err error)`, with `Accept: application/binary` prepended after the options merge. The spec's media type is `application/octet-stream` | A betafile.go:90-101; anthropic-04225437-openapi.yml:965 |
+| A raw body is a positional `body io.Reader`, sent with `option.WithRequestBody("<media type>", body)` prepended after the merge. The spec's media type is `application/gzip` | H volume.go:76-82; hypeman-ebac6953-openapi.yml:3656-3662 |
+| A v1 query params struct holds `param.Field[T]` fields tagged `query:"x"` (plus `api:"required"` and `format`), and its `URLQuery()` returns `url.Values` with no error and the SDK's query settings. The method takes it as `query` | O arrivalanddeparture.go:42-49, 756-789 |
+| v1 query field types: `time.Time` (`date-time`), an inline enum, a declared enum, `[]string`, a list of an inline enum | O arrivalanddeparture.go:779; L accountactivity.go:1572; L authrulev2.go:10516; L externalbankaccount.go:1623; L event.go:776 |
+| The fallback JSON encoder of `requestconfig` escapes HTML (`SetEscapeHTML(true)`) | O internal/requestconfig/requestconfig.go:144 |
+| v2's `apiquery` panics when it builds the `indices` array format's encoder | H internal/apiquery/encoder.go:305-306 |
+| No v1 pin returns `*http.Response`, takes a raw body or declares `MarshalMultipart`. L's `UploadEvidence` is hand-written | grep of the K, O and L caches, 2026-11-22; L dispute.go:187 |
+| No v1 pin has a struct-typed query field; no v2 pin (H, A) has a query list, struct or `date-time` | grep of the five caches, 2026-11-22 |
+
+### What is written, and its basis
+
+- **v2 binary and text responses:** `*http.Response`, the caller closes the body. Bytes send A's
+  `application/binary`. A text response is written the same way, with the spec's response media type as its
+  `Accept`: **UNCONFIRMED**, no pin has one.
+- **v2 raw bodies:** a required binary or `text/*` body, on a method whose only other arguments are path arguments,
+  is `body io.Reader` with `WithRequestBody(<spec media type>, body)`. H's one instance also takes query params,
+  so the form without params is H's less the params: **UNCONFIRMED**. A text body as an `io.Reader` (not a
+  `string`) is **UNCONFIRMED**; `WithRequestBody` takes only a reader or bytes.
+- **v1 query params:** the O/L shape above, with comma and brackets when `query_settings` sets none (design §3.0.3)
+  and the configured formats otherwise.
+- **`escape_html_in_json`:** the fallback encoder's `SetEscapeHTML(<value>)`, `true` by default. Params with an
+  encoding of their own (every v2 params struct, every v1 JSON params struct) never reach that encoder, so whether
+  `false` also changes what `apijson` or `param` writes is **UNCONFIRMED**.
+- **The query default and `fmt.Sprintf` paths** were already written (tasks 449, 450 and 455); task 457 adds tests on
+  the `serialisation` and `serialisation-repeat-dots` fixtures.
+
+### What stays refused
+
+- **On v1:** binary and text responses, raw bodies and multipart bodies (no v1 pin); a query object, a nullable
+  query field, a query field the SDK sends a default for, a soft-required one, and a query beside a JSON body.
+- **On v2:** a raw body beside params fields; a query list, struct or `date-time` (no v2 pin); an optional single
+  file, a multipart list and an inline object in a multipart body (as before).
+  - A list of files **is** pinned on v2 (`Files []io.Reader`, optional, `format:"binary"`; A betaskill.go:298,
+    betaskillversion.go:310), and A's `apiform` sends a multipart list by the array format (A
+    internal/apiform/encoder.go:183-205, 402-415). It is pinned but not written yet. Until a multipart list is
+    written, `multipart_settings.array_format` changes no Go output; once one is, it becomes live. A list of
+    strings in a multipart body (the uploads fixtures' `tags`) stays unpinned.
+- **JSON-encoded multipart parts** on both surfaces: no pin's params struct declares one.
+- **The `indices` array format on v2**, as `query_settings.array_format`, because the runtime would panic.
+- **NDJSON request bodies** and **path-parameter escaping** (design §5): a named whole body that is not a raw body
+  is refused, and paths are never escaped (part 3, "Path parameters").
+- **Form-encoded bodies** (`application/x-www-form-urlencoded`): no Go pin.
+
+### Related
+
+- [Go output observed (v1)](go-output-observed-v1.md) and parts [2](go-output-observed-v1-2.md) to
+  [8](go-output-observed-v1-8.md).
+- [F15](../02-spec/f15-file-uploads.md), [F19](../02-spec/f19-serialisation-and-presence.md),
+  [F23](../02-spec/f23-go.md) and the [M5 Go plan, tasks 2](../07-implementation/phase-2/m5-go-plan-tasks-2-v1.md)
+  (task 457).
+
+<!-- source: 03-stainless-reference/go-output-observed-v1.md -->
+
+## Go output observed in public Stainless SDKs (v1)
+
+Stainlex is an open-source SDK generator with the full functionality of Stainless that reads an unchanged
+`stainless.yml`. This page records the Go shapes seen in four public Stainless-generated SDKs, so the Go target
+([F23](../02-spec/f23-go.md)) can match them. It covers **both generated surfaces**: the older `param.Field[T]`
+one (called "v1" here) and the newer `param.Opt[T]` one ("v2"). Everything is paraphrased: it describes the
+generated code and does not copy it. The page is versioned (`-v1`); a later recon adds a `-v2`, never an overwrite.
+
+Source recon: `.superpowers/sdd/m4-recon/r7-go-observed.md`. Nothing from these repositories was executed.
+
+### Sources
+
+Citations are `path:line@sha7`. A line number is the line in the clone at that SHA. Anything not read directly is
+UNCONFIRMED.
+
+| Tag | SDK, ref | Version | Surface | Licence |
+|---|---|---|---|---|
+| A | `anthropics/anthropic-sdk-go` at `80df704` | v1.31.0 | v2 | MIT |
+| H | `kernel/hypeman-go` at `8dd4897` | v0.21.0 | v2 | Apache-2.0 |
+| K | `knocklabs/knock-go` at `4b86a0d` | v1.5.0 | v1 | Apache-2.0 |
+| O | `OneBusAway/go-sdk` at `f279718` | v1.16.0 | v1 | Apache-2.0 |
+
+**Baselines.** H is the cleanest v2 sample: its generated files carry almost no hand edits, and its
+`internal/requestconfig` is the generic v2 template. K and O are the v1 samples, but they are different generator
+vintages (see [Vintages](#vintages-knock-go-against-onebusaway)). A carries many hand edits and is not pure
+generator output.
+
+### Provenance of a file
+
+This page applies the Go rule of the [M4 design](../07-implementation/phase-2/m4-design-v1.md) (§3.4): a Go file
+counts as Stainless evidence when it carries the generated-file banner, or when it belongs to the fixed runtime
+set below and is identical across two independent SDKs of the same vintage.
+
+- **Banner.** The first line is a "File generated from our OpenAPI spec by Stainless" comment, naming
+  `CONTRIBUTING.md`. It is on every root resource file, every `*_test.go`, `client.go`, `option/*.go`,
+  `internal/requestconfig/requestconfig.go`, `internal/version.go`, `internal/apierror`, `packages/pagination` and
+  `shared/*`.
+- **Commit author is not evidence.** HEAD of A and K is `stainless-app[bot]` "release: X"; HEAD of H and O is a
+  human merge of a release PR.
+- **Generator-immune directories.** K's `CONTRIBUTING.md` says the generator never modifies `lib/` or `examples/`
+  (K:CONTRIBUTING.md@4b86a0d). `lib/` holds only `.keep` in A and K. H's `lib/` is hand-written by humans after an
+  initial bot commit (H:lib/cp.go@8dd4897), so it is not evidence.
+
+#### The fixed runtime set
+
+These directories and files have **no banner** but are static copies of a Stainless template. They are the bulk of
+the behavioural surface, and a stainlex Go target must emit them verbatim or reimplement them.
+
+| Files | Surface | Notes |
+|---|---|---|
+| `field.go` | both | v1 `F/Null/Raw` helpers; v2 `String/Int/Bool/Float/Time` returning `param.Opt`. H's `field.go` differs from A's only in package name and import path (diffed 2026-11-10) |
+| `internal/apijson/*`, `internal/apiquery/*`, `internal/apiform/*` | both | JSON, query and multipart codecs |
+| `internal/testutil/*` | both | `CheckTestServer` and friends |
+| `internal/param/field.go` | v1 | holds `Field[T]` |
+| `internal/encoding/json/*` (with `sentinel`, `shims`) | v2 | vendored fork of Go 1.24 `encoding/json` |
+| `internal/paramutil/*` | v2 | |
+| `packages/param`, `respjson`, `ssestream` | v2 | `jsonl` is in A only |
+| `internal/requestconfig/requestconfig_test.go` | both | ships as template |
+
+##### Licence of the vendored `encoding/json` fork
+
+- **What it is.** About 4.4k lines in H (4435 in the top-level files, 4685 with `sentinel/` and `shims/`; `decode.go`, `encode.go`, `fold.go`, `indent.go`, `opt.go`, `scanner.go`,
+  `stream.go`, `tables.go`, `tags.go`, `time.go`, plus `sentinel/` and `shims/`). Its files open with a comment
+  saying it is vendored from a Go 1.24.0 pre-release, and that alterations are found in the `shims` package and in
+  comments marked `SHIM()` (H:internal/encoding/json/decode.go:1-3@8dd4897). Edits to the Go files themselves are
+  fenced with `// EDIT(begin)` (H:internal/encoding/json/opt.go@8dd4897, which adds a skip-compaction option).
+- **Licence.** Each Go source file keeps the original header "Copyright <year> The Go Authors. All rights
+  reserved", under a BSD-style licence that points at a `LICENSE` file (years seen: 2010, 2011, 2013, 2016;
+  H:internal/encoding/json/decode.go:4-6@8dd4897).
+- **No licence file travels with the fork.** The directory holds no `LICENSE`. The repository root `LICENSE` is
+  Apache-2.0 (H, K, O) or MIT (A), and is about the SDK, not the fork. The fork's licence is therefore carried only
+  by the per-file headers.
+- **Consequence for F23.** If stainlex ships the fork in generated SDKs, it must keep the per-file Go Authors
+  headers, and should also ship Go's licence text beside it. Go's own `LICENSE` text is not in the clones, so it is
+  not quoted here, and the licence name beyond "BSD-style" is UNCONFIRMED from these sources.
+
+#### Hand edits inside generated-looking files (A)
+
+A must not be copied as generator output. Observed hand edits: a `// necessary custom code modification` on
+`ContentBlockUnion.Input json.RawMessage` (A:message.go:1457@80df704); `NewTextBlock`-style constructors
+(A:message.go:1756-1910@80df704); `init()` decoders that accept a bare string for `[]ContentBlockParamUnion`
+(A:message.go:2706-2732@80df704); `CalculateNonStreamingTimeout` (A:client.go:132-141@80df704); a `RequestID` on
+`apierror.Error` (the only difference from H); the `anthropic-version` header (A:requestconfig.go:168@80df704); a
+custom README; and the packages `bedrock/`, `vertex/`, `aws/`, `toolrunner/` and files `messageutil.go` and
+`schemautil.go`. The `jsonl` package is A-only and not confirmed as generated.
+
+### What decides v1 against v2
+
+- **No version key.** No `.stats.yml` or README carries an `edition` or `go_edition` key, and the `X-Stainless-*`
+  headers are identical across editions. The only signal is the shape of the output.
+- **The module path has no `/vN`.** None of the four has one, including A at v1.31.0 (A:go.mod:1@80df704). A is the
+  v2 surface at module version v1.31.0. Its changelog calls the move "migrate to v2" and puts it at 0.2.0-beta.1
+  (A:CHANGELOG.md:727@80df704).
+
+| Aspect | v1 (K, O) | v2 (A, H) |
+|---|---|---|
+| Optional field | `param.Field[T]` from the private `internal/param` | `param.Opt[T]` from the public `packages/param` |
+| Required field | `param.Field[T]` too | bare `T`, tag `api:"required"` |
+| Omission | `Field.Present` | `json:",omitzero"`, using Go 1.24 semantics through the vendored `encoding/json` |
+| Response metadata | `apijson.Field` (`IsNull`, `IsMissing`, `IsInvalid`, `Raw`) in a lower-case `xxxJSON` struct | `respjson.Field` (`Valid`, `Raw`) in an anonymous `JSON struct{...}` |
+| Response unions | Go interface, `AsUnion()`, unexported `implementsX()` | one flattened struct, `AsAny()`, `AsVariant()` |
+| Request unions | interface `XUnionParam` with an `ImplementsXUnionParam()` marker | struct of `Of*` pointer fields with `Get*()` getters |
+| Services in `Client` | `*XService` pointers; `NewClient` returns `*Client` | `XService` values; `NewClient` returns `Client` |
+| Constants | plain string constants | typed constants in `shared/constant` (`constant.Text`) |
+| `IsKnown()` on enums | present | absent |
+| `URLQuery()` | returns `(url.Values)` | returns `(url.Values, error)` |
+| Mock server | Prism (K), Steady (O) | Steady (A, H) |
+| Idiom | `opts = append(r.Options[:], opts...)` then bare `return` (K only: O and L write v2's form; *fix, 2026-11-13*, [part 4](go-output-observed-v1-4.md#the-v1-services-and-client-task-455)) | `opts = slices.Concat(r.Options, opts)` then `return res, err` |
+
+### Vintages: knock-go against OneBusAway
+
+v1 is not one frozen shape. K (v1.5.0) and O (v1.16.0) differ, and the differences below come from diffing
+`internal/requestconfig/requestconfig.go` and the root files. Whether each is generator vintage or per-SDK config is
+UNCONFIRMED (item 8). A parity fixture must pin the vintage it was derived from.
+
+| Aspect | K (older) | O (newer) |
+|---|---|---|
+| HTTP client | `http.DefaultClient` | `default_http_client.go` (also in H) |
+| `option/middleware.go` | none | present (also in A, H) |
+| `<PREFIX>_CUSTOM_HEADERS` env | none | present (also in H) |
+| Body encoding | `json.Marshal` | `json.NewEncoder(...).SetEscapeHTML(true)` (O:internal/requestconfig/requestconfig.go:144@f279718) |
+| Query attach | `u + "?" + params` | merges into an existing `RawQuery` |
+| `Retry-After` | honoured only in [0, 1 minute) (K:requestconfig.go:363@4b86a0d), `time.Sleep` | any value, floored at 0 (O:requestconfig.go:369-370@f279718), context-aware sleep, body closed before the retry |
+| `.stats.yml` | endpoints, spec URL, spec hash, config hash | `configured_endpoints` only (O:.stats.yml@f279718) |
+| `release-please` schema | `stainless-api/release-please` | `googleapis/release-please` |
+| `go` directive | 1.21 | 1.22 |
+| Mock server | Prism | Steady |
+| Package base-URL var | `KNOCK_BASE_URL` | `ONEBUSAWAY_SDK_BASE_URL` (the SDK name, not the package name; O:client.go:56@f279718) |
+
+### Repository layout
+
+- **Root, all four.** `client.go`, `field.go`, `aliases.go`, `api.md`, one `<resource>.go` and `<resource>_test.go`
+  per resource, `usage_test.go`, `client_test.go`, `go.mod`, `README.md`, `CHANGELOG.md`, `CONTRIBUTING.md`,
+  `SECURITY.md`, `LICENSE`, `Brewfile`, `.stats.yml`, `.release-please-manifest.json`, `release-please-config.json`,
+  `.devcontainer/`, `.github/`, `.gitignore`.
+- **Resource file names** are the lowercase concatenation of the resource path (`betamessagebatch.go`,
+  `instancesnapshotschedule.go`, `tenantbulk.go`). A sub-resource has its own file and its own `XService`.
+- **`aliases.go`.** v2 declares private aliases `paramUnion = param.APIUnion` and `paramObj = param.APIObject`, for
+  embedding, then `type Error = apierror.Error` and aliases to `shared` types (A:aliases.go:1-30@80df704). v1 holds
+  only `type Error = apierror.Error`.
+- **`shared`.** K has a root `shared.go` and `shared/union.go`. A and H have `shared/shared.go` and
+  `shared/constant/constants.go` (H's constants file exists and differs from A's by content, as the API types
+  differ).
+- **`option/`.** `requestoption.go` everywhere; `middleware.go` in A, H and O. Where K's middleware type lives is
+  UNCONFIRMED.
+- **`internal/`.** v2 (A, H): `apierror apiform apijson apiquery encoding/json paramutil requestconfig testutil`
+  and `version.go`. v1 (K, O): `apierror apiform apijson apiquery param requestconfig testutil` and `version.go`.
+- **`packages/`.** v2: `param`, `respjson`, `ssestream`, and `pagination` when the spec paginates (A; H has none).
+  v1: `pagination` only (K); O has no `packages/` directory.
+- **`scripts/`.** `bootstrap`, `format`, `lint`, `test`, `mock` (A, K, O) and `utils/upload-artifact.sh` (A, H, O).
+  `lint` is `go build ./...`; `format` is `gofmt -s -w .`; no golangci-lint appears in any script or Brewfile. K's
+  `CONTRIBUTING.md` mentions a `./scripts/build` that does not exist.
+- **Module and dependencies.** Module `github.com/<org>/<repo>` with no `/vN`. All four depend on `tidwall/gjson`
+  and `sjson` (gjson 1.14.4 in K and O, 1.18.0 in A and H; sjson 1.2.5). The `go` directive is 1.21 (K), 1.22 (O),
+  1.23.0 with a toolchain line (A) and 1.24.0 (H).
+- **Release config.** `release-please-config.json` is identical in all four apart from `$schema`: `v` in the tag, no
+  component in the tag, prerelease versioning, `bump-minor-pre-major` true, PR title `release: ${version}`. The tail
+  of `changelog-sections` is UNCONFIRMED. The manifest is `{".": "<version>"}`.
+- **CI.** `ci.yml` has `build` (only on `stainless-sdks/*` repos, which uploads a tarball), `lint` and `test`. It uses
+  `actions/setup-go` with `go-version-file: ./go.mod` and no matrix. The newer template pins actions by SHA. The
+  extra workflows in A, H and O are probably customer-added (stlc-* in O are the exception, a sync with a Stainless
+  staging branch); this is UNCONFIRMED. The `build` job's hosted upload is a hosted piece stainlex does not emit (P8).
+
+### Client
+
+- **Constructor.** `NewClient(opts ...option.RequestOption)` returns `*Client` (v1; K:client.go:51@4b86a0d) or
+  `Client` (v2; A:client.go:50@80df704). `Client` holds `Options` then one field per resource. `NewClient` prepends
+  `DefaultClientOptions()` to the caller's options and passes the merged list to every `NewXService`.
+- **`DefaultClientOptions()`.** Order: `WithEnvironmentProduction()`, `<PREFIX>_BASE_URL`, then the auth env vars,
+  all through `os.LookupEnv` (K:client.go:36-47@4b86a0d). The newer template (H, O) also puts
+  `WithHTTPClient(defaultHTTPClient())` first and reads `<PREFIX>_CUSTOM_HEADERS`, newline-separated `Name: value`
+  pairs (H:client.go:34-52@8dd4897).
+- **Environment.** `WithEnvironmentProduction()` sets a default base URL used only when `BaseURL` is unset
+  (K:option/requestoption.go:261-265@4b86a0d). H's "production" is `http://localhost:8080/`, the spec's server.
+- **Auth.** Bearer is `WithHeader("authorization", "Bearer "+v)` (K, H). A uses an `X-Api-Key` header and a separate
+  bearer option. O sends the key as the `key` query parameter and rejects an empty string.
+- **Generic options, identical in all four.** `WithBaseURL` (adds a trailing slash to a non-empty path),
+  `WithHTTPClient` (an interface with `Do`), `WithMiddleware`, `WithMaxRetries` (panics below zero),
+  `WithHeader/HeaderAdd/HeaderDel`, `WithQuery/QueryAdd/QueryDel`, `WithJSONSet/JSONDel` (through `sjson`),
+  `WithResponseBodyInto`, `WithResponseInto`, `WithRequestBody(contentType, body)`, `WithRequestTimeout`.
+  `Client` has `Execute/Get/Post/Put/Patch/Delete(ctx, path, params, res, opts...)`.
+- **Default headers.** `User-Agent: <SdkName>/Go <version>` (K "Knock/Go", H "Hypeman/Go", A "Anthropic/Go", O
+  "OnebusawaySDK/Go"); `Accept: application/json`; `X-Stainless-Retry-Count: 0`, rewritten per attempt unless the
+  caller set it; `X-Stainless-Timeout`, deleted when no timeout is set. The platform headers are `Lang: go`,
+  `Package-Version`, `OS`, `Arch`, `Runtime: go` and `Runtime-Version`.
+- **OS header defect.** The OS switch compares against `"window"`, not `"windows"`, so Windows reports
+  `Other:windows` (A:internal/requestconfig/requestconfig.go:35-50@80df704). A parity fixture should record it
+  as observed behaviour, and F23 decides whether to copy it.
+- **Timeout.** No default request timeout; the README says requests do not time out and tells callers to use a
+  context (K:README.md:226-228@4b86a0d). `WithRequestTimeout` applies per attempt, and only if earlier than the context
+  deadline. The newer template (H, O) installs a client that clones `http.DefaultTransport` and sets a 10-minute
+  `ResponseHeaderTimeout`, but only when the default transport is a stdlib `*http.Transport`; a wrapped transport is
+  kept unchanged (H:default_http_client.go:7-30@8dd4897).
+- **Retries.** Default `MaxRetries` is 2 (K:requestconfig.go:162@4b86a0d). A request is not retried when its body
+  cannot be replayed. It is retried on a transport error, on an `x-should-retry` of true, and on 408, 409, 429 and
+  5xx; `x-should-retry` false stops it (A:requestconfig.go:247-270@80df704). Delay: `Retry-After-Ms`, then
+  `Retry-After` (seconds or an HTTP date), else `0.5s * 2^n` capped at 8s, minus a random jitter of up to a quarter
+  (A:requestconfig.go:364-376@80df704). The honouring cap differs by vintage (see the table above).
+
+### Request parameters
+
+#### v1 (K)
+
+- Every field is `param.Field[T]`, required or not. Tags are `json:"name"` or `json:"name,required"`, and
+  `query:"name"`. `MarshalJSON` is `apijson.MarshalRoot(r)` (K:tenant.go:213-215@4b86a0d). The `required` tag only
+  documents; null is sent with `Null[T]()`.
+- `Field[T]` holds `Value`, `Null`, `Present` and `Raw` (K:internal/param/field.go@4b86a0d). `F(v)` sets `Present`;
+  `Null[T]()` sets `Null` and `Present`; `Raw[T]`, given any value, overrides the value (K:field.go:13-35@4b86a0d). An
+  interface-typed field needs explicit type arguments.
+- `ExtraFields map[string]interface{}` with tag `json:"-,extras"`.
+- Request unions are interfaces with a marker method; primitive variants come through `shared.UnionString`,
+  `UnionBool`, `UnionInt` and `UnionFloat`.
+- Naming: a shared model's param gets a `Param` suffix (`TenantRequestParam`); an endpoint body is
+  `<Resource><Method>Params`; an inline child is `<Parent>Params<Prop>`; a nested shared model is
+  `TenantRequestSettingsParam`.
+- Path parameters are positional. An empty one returns `errors.New("missing required id parameter")` before the
+  request (K:tenant.go:66-69@4b86a0d). A method with an unspecified 200 returns `(res *string, err error)`.
+
+#### v2 (A, H)
+
+- Required primitive: bare `T` with `json:"x" api:"required"`. Optional primitive: `param.Opt[T]` with
+  `json:"x,omitzero"`. Optional struct, map, slice or string enum: `json:"x,omitzero"`. The embedded `paramObj`
+  comes last (H:volume.go:151-161@8dd4897). A required struct-valued field adds a doc line "The property X is
+  required." or "The properties A, B are required." (H:instance.go:1485-1527@8dd4897).
+- `MarshalJSON` goes through `param.MarshalObject(r, (*shadow)(&r))` with `type shadow T`; `UnmarshalJSON` goes
+  through `apijson.UnmarshalRoot` (H:volume.go:163-169@8dd4897).
+- Query-only fields are `query:"x,omitzero" json:"-"`; header fields are `header:"x,omitzero" json:"-"`, with the
+  method adding `option.WithHeaderAdd` per element (A:model.go:307-309@80df704). `URLQuery()` returns an error too.
+  A mixed query plus raw-body call sends an `io.Reader` through `option.WithRequestBody` (H:volume.go:60-110@8dd4897).
+- `param.Opt[T comparable]` is a value plus a status (omitted, null, included). It has `NewOpt`, `Null[T]()`,
+  `Valid()`, `Or(v)`, `String()`; the package also has `NullStruct[T]()`, `Override[T]` (taking any value), `SetJSON`,
+  `IsOmitted`, `IsNull`, `SetExtraFields` and a `param.Omit` sentinel (A:packages/param/option.go:1-80@80df704).
+  Nullable: a primitive uses `Opt[T]` plus `param.Null[T]()`; a struct uses `NullStruct[T]()`; map and slice nulls
+  are named in a doc comment only.
+- Request unions are a struct of `Of<Variant> *T` fields tagged `json:",omitzero,inline"`, with `paramUnion`
+  embedded. `MarshalJSON` goes through `param.MarshalUnion`. `Get<Prop>() *T` getters read through the variants
+  (A:message.go:1950-2090@80df704). Constructors `<Union>ParamOf<Variant>(args...)` use generics for union-typed
+  required arguments (A:message.go:2797-2803@80df704).
+- Constants: `Type constant.Text` with tags `json:"type" default:"text"`, and a comment saying the field can be
+  elided and marshals its zero value as `"text"` (A:message.go:5360-5368@80df704). Each type has `Default()` and a
+  `MarshalJSON` that fills the default when empty, and there is `ValueOf[T]()`
+  (A:shared/constant/constants.go:20-40@80df704).
+- Multipart: `MarshalMultipart()` builds a `multipart.Writer` and calls `apiform.MarshalRoot`. A delete with no body
+  returns only `error` and sets `Accept: */*` (H:volume.go:62-72@8dd4897).
+- Method names: `New`, `Get`, `List`, `Update`, `Delete`, then custom ones (config `retrieve` gives `Get`: O
+  agency.go:37-38@f279718, H device.go:50@8dd4897; *added 2026-11-14*, task 455); a streaming method is
+  `<Method>Streaming`; a paged one has `ListAutoPaging`. Whether the `remove_params_suffix` setting is supported by
+  the Go target is UNCONFIRMED: no instance appears.
+
+### Responses
+
+#### v1 (K)
+
+- A value-typed struct with tags `json:"id,required"`, `json:"name,nullable"`, and untagged optional fields, an
+  optional `ExtraFields`, and `JSON <lcType>JSON` with `json:"-"`. The companion `tenantJSON` holds one
+  `apijson.Field` per property, a `raw` string and `ExtraFields`; `UnmarshalJSON` is `apijson.UnmarshalRoot`
+  (K:tenant.go:121-148@4b86a0d). `IsNull()` is true for null **or** missing; `IsMissing()` and `IsInvalid()` tell
+  them apart (K:internal/apijson/field.go:7-24@4b86a0d).
+- Unions: a struct embeds a private `union XUnion` and exposes `AsUnion()`, with the doc "Possible runtime types of
+  the union are ...". Variants implement an unexported `implementsX()`. An `init()` registers
+  `apijson.RegisterUnion(reflect.TypeOf((*XUnion)(nil)).Elem(), "<discriminator or empty>", apijson.UnionVariant{...})`
+  (K:message.go:562-575, 835-880@4b86a0d).
+- Enums: `type MessageStatus string`, a const block, and an `IsKnown()` switch (K:message.go:459-477@4b86a0d).
+
+#### v2 (A, H)
+
+- Fields tagged `json:"x" api:"required"` or `api:"nullable"`, then a trailing anonymous `JSON struct{...}` of
+  `respjson.Field` per property, `ExtraFields` and `raw`, with the comment "JSON contains metadata for fields,
+  check presence with [respjson.Field.Valid]." `RawJSON()` has a value receiver (H:volume.go:93-126@8dd4897).
+  `respjson.Field.Valid()` is true above the invalid status; `Raw()` is empty when omitted.
+- `ToParam()` on a response object turns it into a request param, with a warning that param-only fields are absent
+  (H:ingress.go:139-150@8dd4897).
+- Unions: one flattened `XUnion` struct holding every variant property ("This field is from variant [V]."), a
+  `Type string` discriminator documented `Any of "text", ...`, `AsAny()` switching on the discriminator, `AsText()`
+  re-unmarshalling the raw JSON, `RawJSON()` and `UnmarshalJSON`. A shared nested object becomes an implicit
+  sub-union. Primitive variants are `OfString string` with tag `json:",inline"`. The registration is
+  `apijson.RegisterUnion` with the discriminator key `"type"` and one `apijson.Discriminator[V]` per variant (A:message.go:1436-1640, 2735-2746@80df704).
+  *Correction, 2026-11-14:* that is a params union; no response union is registered ([part 5](go-output-observed-v1-5.md#corrections-to-part-1)).
+- Enums: the type and a const block, with **no** `IsKnown` (none of the H instance file's enums has one). The
+  property doc ends `Any of "a", "b".` Enum types seen: `InstanceNewParamsHypervisor` with constants such as
+  `InstanceNewParamsHypervisorCloudHypervisor` (H:instance.go:1570-1578@8dd4897).
+- Timestamps are `time.Time` with a `format:"date-time"` tag (H:volume.go:100@8dd4897).
+- A non-JSON content type decodes only into `*string`, `**string` or `*[]byte`, and is otherwise an error
+  (A:requestconfig.go:530-552@80df704).
+
+### Naming
+
+- **Casing.** Exported PascalCase from snake_case: `created_at` gives `CreatedAt`, `size_gb` gives `SizeGB`,
+  `icon_url` gives `IconURL`, `phone_number` gives `PhoneNumber`.
+- **Initialisms observed upper-cased:** `ID`, `URL`, `API`, `HTTP`, `JSON`, `IP`, `GPU`, `CPU`, `SMS`, `PDF`,
+  `HTML`, `GB`, `MCP`.
+- **Observed NOT upper-cased:** `Tcp` (`HealthCheckTcp`), `Io` (`DiskIoBps`), `Ms` (`DurationMs`, `MsTeams`),
+  `Uuid` (`MdevUuid`), `Json` (`JsonContent`). So the rule is a closed list and not "any acronym". The full list
+  is UNCONFIRMED: it comes from a grep over the four repositories only.
+- **Enum constants** are `<EnumTypeName><PascalValue>`. The separators `-_.:/ @` are dropped and the next letter is
+  capitalised: `"message.delivery_attempted"` gives `MessageEventTypeMessageDeliveryAttempted`; `"image/jpeg"`
+  gives `Base64ImageSourceMediaTypeImageJPEG`; digits stay, as in `ModelClaudeOpus4_6` for `"claude-opus-4-6"`
+  (A:message.go:4040, 4051, 128-130@80df704). The value `"5m"` on `CacheControlEphemeralTTL` becomes
+  `CacheControlEphemeralTTLTTL5m`, with the property name inserted; whether that is general is UNCONFIRMED
+  (A:message.go:509-513@80df704).
+- **Services.** `<Resource>Service` and `New<Resource>Service(opts...)`. `Options` comes first, then sub-services
+  as exported fields named by sub-resource. Every service carries a doc paragraph saying it does not read the
+  environment and must not be instantiated directly (K:tenant.go:27-40@4b86a0d; H:instance.go:32-51@8dd4897).
+- **Nested and inline names.** A response child is `<Parent><Prop>`; an inline param is `<Parent>Params<Prop>`;
+  a response union ends `Union`; a v1 request union ends `UnionParam`; a v2 request union ends `Union` or
+  `UnionParam` and both are seen (`ContentBlockParamUnion`, `ToolChoiceUnionParam`). A method-specific response is
+  `<Resource><Method>Response`.
+- **Top-level structs** that embed `paramObj` always end in `Param` or `Params`.
+
+### Query, multipart and path
+
+- **Query settings.** `apiquery.QuerySettings{ArrayFormat, NestedFormat}` is set per params struct and is
+  spec-driven, not one default: K brackets/brackets (33 uses), O repeat/brackets (17), A comma/brackets (7),
+  H comma/brackets (12). Array formats: comma, repeat, indices, brackets; nested formats: brackets, dots
+  (K:internal/apiquery/encoder.go:204-310@4b86a0d).
+- **Path parameters.** Built with `fmt.Sprintf("v1/tenants/%s", id)`. No `url.PathEscape` appears in any root file
+  (zero matches in all four). Whether escaping happens in the URL join is UNCONFIRMED.
+- **Multipart.** Files are `io.Reader`. The default part filename is `anonymous_file` and the content type is
+  `application/octet-stream`; a `Name()` or `ContentType()` method overrides them, and `File(...)` (v2) or
+  `FileParam(...)` (v1) builds one (H:internal/apiform/encoder.go:378-379@8dd4897). Multipart JSON parts are sent as
+  JSON.
+- **Body selection** in `NewRequestConfig`: a `json.Marshaler`, then an `apiform.Marshaler`, then an
+  `apiquery.Queryer`, then `[]byte`, then `io.Reader`, then a default JSON encode (K:requestconfig.go:95-145@4b86a0d).
+
+### Pagination and streaming
+
+- **Pages** live in `packages/pagination` and are named for the spec's pagination scheme (K `EntriesCursor[T]`,
+  `ItemsCursor[T]`; A `Page[T]`, `TokenPage[T]`, `PageCursor[T]`). A page holds the data array, the page-info
+  fields, `JSON`, and private `cfg` and `res`. `GetNextPage()` returns `nil, nil` at the end; `SetPageConfig(cfg,
+  res)` is called by the list method (K:pagination.go:34-90@4b86a0d; A:pagination.go:21-93@80df704). The naming rule
+  is spec-config driven and its rule is UNCONFIRMED.
+- **Auto-pager.** `XAutoPager[T]` with `Next()`, `Current()`, `Err()`, `Index()`. A service's `ListAutoPaging` wraps
+  `List`. An unpaginated list returns `*[]T` (H:volume.go:54@8dd4897).
+- **SSE.** `ssestream.Stream[T]` with `Next`, `Current`, `Err`, `Close`; a `Decoder` interface; `RegisterDecoder` by
+  content type; a default `text/event-stream` decoder (A:packages/ssestream/ssestream.go:15-195@80df704). A
+  streaming method is `<Method>Streaming` and sets `option.WithJSONSet("stream", true)` in A. H streams `string`
+  events. The v1 SDKs have no streaming, so the v1 shape is UNCONFIRMED.
+
+### Errors
+
+- **One type.** `apierror.Error` re-exported as `<pkg>.Error`, with `StatusCode`, `Request`, `Response` and a raw
+  JSON holder, and methods `Error()`, `DumpRequest(bool)`, `DumpResponse(bool)`, `UnmarshalJSON`, `RawJSON`.
+  `Error()` formats as method, URL, status and raw body.
+- **Built** when the status is 400 or above; the body is read and re-attached, then decoded. A transport error is
+  returned unwrapped (A:requestconfig.go:496-512@80df704).
+- **No 409 type and no per-status error types** in any of the four. A's `shared.*Error` types are API body models,
+  not exception types. 409 appears only in the retry list. Callers use `errors.As(err, &apierr)`.
+
+### Tests, README and `api.md`
+
+- **Tests.** One `Test<Resource><Method>[WithOptionalParams]` per endpoint, in package `<pkg>_test`, against a mock
+  server at `http://localhost:4010` (override `TEST_API_BASE_URL`), guarded by `testutil.CheckTestServer` (skips on
+  `SKIP_MOCK_TESTS`). On error they log `DumpRequest(true)` then fail. `client_test.go` has the retry-header, retry
+  delay and context tests, using a closure transport (H:client_test.go:15-60@8dd4897). Param style: v1 `F(...)`, v2
+  `String("x")` and struct literals.
+- **Mock.** Prism (K: `@stainless-api/prism-cli@5.8.5`, run by `scripts/mock`; the `@stoplight/prism-cli@~5.3.2` in K's `scripts/test:46` is only a help-text hint naming a different package) or Steady (`@stdy/cli`, 0.20.2 in A, 0.22.1 in O, both from `scripts/mock`), reading the spec URL from
+  `.stats.yml`. Steady is a hosted-vendor tool name; stainlex does not emit it (P8) and F23 decides the mock story.
+- **README** (H, K, O template): sections Installation, Requirements, Usage, Request fields, (v2) Request unions,
+  Response objects, (v2) Response Unions, RequestOptions, Pagination, Errors, Timeouts, File uploads, Retries, raw
+  response data, custom requests, Middleware, Semantic versioning, Contributing. A's README is customised.
+- **`api.md`** lists, per resource, Params Types, Response Types and Methods, each with a hyperlinked signature
+  (H:api.md:1-50@8dd4897).
+
+### UNCONFIRMED
+
+Each item follows the D38 rule: stainlex does not guess it, and F23 either settles it from a new sample or labels it.
+
+1. The full initialism list (only observed instances above).
+2. Whether `remove_params_suffix` affects the Go target.
+3. The v1 SSE streaming shape (K and O have none).
+4. Path-parameter escaping beyond `fmt.Sprintf` (the URL join was not traced).
+5. Whether the digit-leading enum rule (`...TTLTTL5m`) is general.
+6. H's `shared/constant` contents against A's. (H's `field.go` is now confirmed as A's modulo package.)
+7. The tail of `changelog-sections` in the release-please config.
+8. Which K-against-O differences are generator vintage and which are per-SDK config.
+9. Which of A's edits are Stainless "custom code" patches and which are hand edits (treated as hand edits).
+10. The pagination type naming rule.
+11. Where K's middleware type lives.
+12. The licence name of the vendored `encoding/json` fork beyond "BSD-style", and the text to ship beside it.
+13. Whether the v1 runtime files are admissible under the M4 design's §3.4 rule. The rule needs identity across two independent SDKs of the same vintage, and K and O are different vintages. Diffed K against O (2026-11-10): `internal/param` is identical; root `field.go`, `internal/apijson`, `apiquery`, `apiform` and `testutil` differ (70, 29, 40 and 4 changed lines in the last four). So only `internal/param` is shown identical, and the rest of the v1 runtime is not yet admissible.
+
+### Related
+
+- [Go output observed, continued](go-output-observed-v1-2.md): the skeleton's runtime files and their evidence (2026-11-12).
+- [Go output observed, part 3](go-output-observed-v1-3.md): the M5b evidence and the design §5 verdicts (2026-11-13).
+- [Go output observed, part 5](go-output-observed-v1-5.md) and [part 6](go-output-observed-v1-6.md): the v2 responses (2026-11-14) and params (2026-11-16). It corrects this page's v2 union registration and settles UNCONFIRMED item 6.
+- [Go target](targets/go.md) and [F23](../02-spec/f23-go.md): the target's keys and the feature that builds this.
+- [TypeScript output observed](typescript-output-observed.md): the style model for this page.
+- [M4 design](../07-implementation/phase-2/m4-design-v1.md): the provenance rule and the fixed runtime set.
+
 <!-- source: 03-stainless-reference/openapi-extensions.md -->
 
 ## OpenAPI extensions — the `x-stainless-*` catalogue
@@ -1980,6 +4753,35 @@ exist on npm.
 the guess and are not read again afterwards (config reference example). Stainlex's equivalent is
 [F9](../02-spec/f09-config-bootstrap.md).
 
+**`guess_config` input (pinned read, 2026-12-06).** Read from the `build` sub-action's `action.yml`, file `build/action.yml` of
+`stainless-api/upload-openapi-spec-action` at commit `60a7f887b8f4e4259edaa829551975a9f8ba217b` (SHA-256
+`31845ec8285ffc31d1ab29066ee2f7a4ca0a79d7b7285c26d5768cc37c36fe54`), pinned in
+`test/reference/upload-openapi-spec-action-60a7f887/reference.json` and fetched by `pnpm reference:fetch` into
+`test/reference/.cache/upload-openapi-spec-action-60a7f887-source/build/action.yml` (git-ignored). The input is
+`required: false`, `default: false`. Its description says it updates the existing Stainless config file from the
+spec and cannot be combined with `config_path`. The README does not mention the input (it points to `action.yml`),
+and the README summary [A] lists it under `build` only, so whether the other sub-actions take it is UNCONFIRMED.
+Upstream's wording says it updates an existing config, which differs from
+[F40](../02-spec/f40-preview-builds-and-ci.md)'s fallback to `stainlex init`; what upstream does when no config
+exists is UNCONFIRMED. An earlier draft of this paragraph quoted the file from a direct page fetch; on 2026-12-06 that
+read was replaced by the pinned fetch above, and the bytes matched.
+
+**`branch` and `merge_branch` inputs (pinned read, 2026-12-08).** From the same commit and pin, which now also
+includes `merge/action.yml` (SHA-256 `ffc3d68a20d454df24996b7ee04c52473e10eaf4a94d6f906a25926962a09b0d`) and
+`src/merge.run.ts` (SHA-256 `e8827a66182887035ec25ccfb52a81f6584efb41a7ab08bcfb6c203f76ab1252`), fetched into
+`test/reference/.cache/upload-openapi-spec-action-60a7f887-source/`:
+- `build/action.yml` lines 69 to 72: `branch` is the Stainless branch the build is created on, `required: false`,
+  `default: main`.
+- `merge/action.yml` lines 88 to 93: `merge_branch` is the Stainless branch name that was merged, described as
+  matching the preview action's `branch` input, `required: false`, defaulting to `preview/` followed by the pull
+  request's head ref.
+- `src/merge.run.ts` lines 142 to 144: the merge always builds on the Stainless `main` branch (a code comment says
+  so, and the call passes `branch: "main"`) together with `mergeBranch`.
+
+What Stainless does to the SDK repository's branches on that merge is not in these files. Stainlex's reading of
+`branch` as a config branch and of `merge_branch` as the branch copied into the parent is
+[F40](../02-spec/f40-preview-builds-and-ci.md)'s, UNCONFIRMED.
+
 ### Organisation management
 
 - **GitHub member sync.** Full-org sync is a paid feature. Members gain access within about a minute, and
@@ -2076,6 +4878,2157 @@ In the tier column, "Paid" means the docs say "a paid feature" without naming th
   accept all of these keys ([P1](../01-principles/principles.md)).
 - **Exact Starter and Pro prices are still UNCONFIRMED.** The static page does not render them. Wayback
   copies of `/pricing` from before 2026-05-18 may resolve this.
+
+<!-- source: 03-stainless-reference/python-output-observed-v1-2.md -->
+
+## Python output observed (v1, continued)
+
+This page continues [Python output observed (v1)](python-output-observed-v1.md), which holds the sources (keys A, I and
+O), the citation form, the banner rule, the drift table and the UNCONFIRMED list. Topics here are 6 to 14. The same
+conventions apply: behaviour is paraphrased, short identifiers are quoted, and a path that does not start with
+`scripts/`, `tests/`, `.github/` or `bin/` is under `src/<pkg>/`. Files with no banner are tier 2 (fixed runtime) or tier 3
+(customer code), as defined in part 1.
+
+### 6. Resources
+
+**Class names.** Each resource has a sync class and an async twin. Whether the class name carries a `Resource` suffix
+is per SDK. The newer stock output (I, O) uses `EmbeddingsResource` and `AsyncEmbeddingsResource`
+(`I resources/embeddings.py:27,120@12b6674`) and four wrapper classes with the suffix kept
+(`EmbeddingsResourceWithRawResponse` and so on). A's older naming has `Completions`, `CompletionsWithRawResponse` and
+`CompletionsWithStreamingResponse` (`A resources/completions.py:28,812-845@40155da`). The module's `__all__` lists the
+sync and async class.
+
+**Class body.**
+
+- `with_raw_response` and `with_streaming_response` are cached properties with docstrings that point at README
+  anchors (`I resources/embeddings.py:29@12b6674`). Sub-resources are cached properties that build the child from the client
+  (`A resources/messages/messages.py:79-81@40155da`).
+- A method takes positional path params first (typed `str`), then a bare `*`, then body and query params as keyword-only
+  arguments. An optional param is `T | Omit = omit`, and a nullable optional is `Optional[T] | Omit = omit`. The fixed tail
+  is `extra_headers`, `extra_query`, `extra_body` and `timeout` (default `not_given`), after a comment saying they are for
+  extra parameters (`I resources/embeddings.py:57@12b6674`). The docstring has a summary, the spec description, an `Args:`
+  entry per parameter (spec descriptions re-indented) and a fixed line for each tail argument (`:93`).
+- Path params are guarded by a non-empty check that raises `ValueError` with a fixed message, then passed to
+  `path_template("/v1/models/{model_id}", model_id=model_id)` (`A resources/models.py:82@40155da`,
+  `O resources/agency.py:67-69@b90fe1f`). The Python argument is the snake case of the path name (`{agencyID}` becomes
+  `agency_id`), and the generated test asserts the exact message (`O tests/api_resources/test_agency.py:52-56@b90fe1f`).
+  I, from the earlier vintage, has no `path_template` (part 1, drift row 3).
+- A call is `self._post(path, body=maybe_transform({...}, ParamsType), options=make_request_options(...), cast_to=Model)`.
+  A GET with query params passes `query=maybe_transform(...)` inside `make_request_options`. The verbs are bound in the
+  resource base class (`A _resource.py:17@40155da`), and the async base adds `_sleep` through `anyio`.
+- A overrides methods with extra headers (`anthropic-beta`, `Accept`) and a longer non-streaming timeout when the client
+  still has the default (`A resources/completions.py:387@40155da`). These are customer settings.
+
+**Wrapper classes.** Each wrapper stores the resource and assigns every method through `to_raw_response_wrapper(...)` or
+`to_streamed_response_wrapper(...)` (async: `async_to_*`). The evidence for stock output is I and O: their wrappers come from
+`_response`, return `APIResponse` and set the raw header to `raw` (`I _response.py:735-743@12b6674`, `O _response.py:740-748@b90fe1f`). A
+instead uses `_legacy_response.to_raw_response_wrapper` (`A _legacy_response.py:378-386@40155da`), which returns
+`LegacyAPIResponse` and sets `true`. `_legacy_response` exists only in A, so it is A-only and custom, not output to copy. The streamed form sets the header
+to `stream` (`I _response.py:653@12b6674`, `O _response.py:658@b90fe1f`, `A _response.py:698@40155da`) and the binary forms also set the cast-override header
+(`I :699`, `O :704`, `A :744`). `APIResponse` (`I :270`, `O :275`, `A :301`) has `parse(to=...)`, `read`, `text`, `json`, `iter_bytes`,
+`iter_text`, `iter_lines` and `request_id` (that method list was read in A only).
+`StreamedBinaryAPIResponse` (`I :523`, `O :528`) and `ResponseContextManager` (`I :597`, `O :602`) back `with_streaming_response`. Tests rely on
+the raw object having `.is_closed`, `.http_request.headers` and `.parse()`.
+
+### 7. Streaming (settled)
+
+**Question.** Does `stream=True` get its own method or an overload? **Answer: one method with three `@overload`
+signatures and an implementation, in the sync class and again in the async class. There is no separate method.**
+This is read in A's `resources/completions.py`:
+
+| Piece | Lines (`@40155da`) |
+|---|---|
+| Overload 1, `stream: Literal[False] \| Omit = omit`, returns `Completion` | 48 |
+| Overload 2, `stream: Literal[True]` with no default, placed after the required params, returns `Stream[Completion]` | 154 |
+| Overload 3, `stream: bool`, returns the union of both | 260 |
+| Implementation, decorated `@required_args` with two accepted argument sets (the second adds `stream`) | 366 |
+| Async twin, with `AsyncStream` | 440, 546, 652, 758 |
+
+The implementation picks the params type at run time (the streaming type when `stream` is true, else the
+non-streaming one) and passes `stream_cls=Stream[Completion]` to `_post`. The same shape is at
+`A resources/messages/messages.py:103,385,667,949@40155da`. A's `messages.stream()` (`:1031`) is a hand-written helper
+over `lib/streaming/_messages.py`, so it is tier 3 and not how generated `stream=True` works.
+
+**`_streaming.py`** (tier 2, 448 lines in A). `Stream[_T]` and `AsyncStream[_T]` are generic classes. The constructor takes
+the cast type, the response and the client. Both the sync and the async class also take an optional `options` in A and O
+(`A _streaming.py:52-58,171-177@40155da`, `O _streaming.py:29-35,94-100@b90fe1f`), and neither does in I (`I _streaming.py:28,91@12b6674`). The class has `__iter__`, `__next__`, `__enter__`, `__exit__` and
+`close()` (async: `__aiter__`, `__anext__`, `await close()`). The `__stream__` generator closes the response in a `finally`
+block. A wraps both classes in a metaclass (`A _streaming.py:24,45@40155da`), which is customer code. `ServerSentEvent` has
+`event`, `id`, `retry`, `data` and `json()`. `SSEDecoder` splits chunks on blank lines, handles `data`, `event`, `id` and
+`retry`, and ignores unknown fields. The file's first line says it was initially copied from `httpx-sse` (`A _streaming.py:1@40155da`).
+
+**What the stock loop does.** It yields `process_data(data=sse.json(), ...)` for each event, and nothing else: it does
+not special-case a `[DONE]` marker or event names (`I _streaming.py:50-62@12b6674`). A's loop is different: it parses a
+`completion` event as is, adds a `type` from the event name for the message and content-block events when the data lacks
+one (`A _streaming.py:89-100@40155da`), skips `ping` (`:102`), and raises through `_make_status_error` on `error`
+(`:105-114`). Whether that dispatch is generator configuration or a retained patch is UNCONFIRMED.
+
+**JSONL.** `_decoders/jsonl.py` (A only, 123 lines, no banner) has `JSONLDecoder[_T]` and `AsyncJSONLDecoder[_T]`
+(`A _decoders/jsonl.py:13,70@40155da`), which read lines and call `json.loads` (`:50`). A method uses it as
+`cast_to=JSONLDecoder[Model]` with streaming on (`A resources/beta/messages/batches.py:363,413@40155da`). Because the file has no banner and exists in one SDK, what
+triggers it is UNCONFIRMED. *Task 437: stainlex keys it on `jsonl` streaming ([F22](../02-spec/f22-python-status.md)).*
+
+### 8. Pagination
+
+Only A has `pagination.py` (200 lines, bannered). Page classes come in sync and async pairs, named by scheme:
+`SyncPage`, `SyncTokenPage` and `SyncPageCursor`, and their `Async` twins (`A pagination.py:13,50,87,116,145,174@40155da`).
+
+| Scheme | Fields besides `data` | Next-page params |
+|---|---|---|
+| Id-based (`SyncPage`) | `has_more`, `first_id`, `last_id` | `after_id=last_id`, or `before_id=first_id` when the request had `before_id` (`:35-47`) |
+| Token (`SyncTokenPage`) | `has_more`, `next_page` | `page_token` (`:108-113`) |
+| Cursor (`SyncPageCursor`) | `has_more`, `next_page` | `page` (`:166`) |
+
+Each class extends `BaseSyncPage[_T]`, `BasePage[_T]` and `Generic[_T]`, and overrides `_get_page_items`, `has_next_page`
+(false when `has_more` is false) and `next_page_info`, which returns a `PageInfo`. The base classes live in
+`_base_client.py`: `BaseSyncPage.__iter__` walks all items through `iter_pages()`, and `get_next_page()` raises
+`RuntimeError` when there is none. A list method returns `SyncPage[Model]` and calls `self._get_api_list(path,
+page=SyncPage[Model], options=..., model=Model)` (`A resources/models.py:89,134@40155da`).
+
+**The async signature is now read.** The async list method is a plain `def`, not `async def`, and returns
+`AsyncPaginator[ModelInfo, AsyncPage[ModelInfo]]` (`A resources/models.py:220-233@40155da`). `AsyncPaginator`
+(`A _base_client.py:284@40155da`) is awaitable (`__await__`, `:297`) and its page classes iterate with `async for` (`:313,339`). The class names follow the configured
+scheme name. Offset and limit pages are not observed, so they are UNCONFIRMED.
+
+### 9. Errors
+
+**Hierarchy** (`_exceptions.py`, bannered, 140 lines in A). `<Pkg>Error(Exception)` is the root
+(`I _exceptions.py:21@12b6674`). Under it, `APIError` (`message`, `request`, `body`) has `APIResponseValidationError`
+(`response`, `status_code`), `APIStatusError` (`response`, `status_code`) and `APIConnectionError` (default message
+`"Connection error."`), and `APITimeoutError` extends the connection error. The status subclasses are `BadRequestError` (400),
+`AuthenticationError` (401), `PermissionDeniedError` (403), `NotFoundError` (404), `ConflictError` (409),
+`UnprocessableEntityError` (422), `RateLimitError` (429) and `InternalServerError` (no fixed code)
+(`I _exceptions.py:79-107@12b6674`). Each fixes `status_code` as a `Literal` with a pyright ignore comment
+(`A _exceptions.py:96@40155da`).
+
+**Mapper.** The stock mapper covers 400, 401, 403, 404, 409, 422, 429 and 500 or more, and falls through to
+`APIStatusError` (`I _client.py:209-237@12b6674`). A adds customer subclasses `RequestTooLargeError`,
+`ServiceUnavailableError`, `OverloadedError` and `DeadlineExceededError` (`A _exceptions.py:115-135@40155da`). Its mapper
+selects 413 and 529 but sends 503 and 504 to `InternalServerError` (`A _client.py:276-288@40155da`), so two of the four
+classes are never chosen. Whether that is intended is UNCONFIRMED.
+
+**Message.** The body is parsed as JSON when possible. The message is `Error code: <status> - <body>`, or the text, or just
+`Error code: <status>` (`A _base_client.py:418-427@40155da`).
+
+**Exports.** All of these are re-exported from the package `__init__`, whose last loop rewrites `__module__` to the package
+name (`I __init__.py:81-89@12b6674`).
+
+### 10. Uploads, webhooks, websockets
+
+**Uploads.** `_files.py` (tier 2, 123 lines in A) has the file-input checks, `to_httpx_files` and `async_to_httpx_files`
+(a `PathLike` is read into bytes, async through `anyio.Path`), and `read_file_content`. O adds `deepcopy_with_paths`
+(`O _files.py:128@b90fe1f`). `_utils/_utils.py` has `extract_files` (`:37`), `deepcopy_minimal` (`:179`) and `file_from_path`
+(`:366`, all `@40155da`), where `<array>` marks list traversal in a path.
+
+A generated upload method copies the body, extracts files by path, sets `Content-Type` to a multipart placeholder (httpx
+writes the real boundary), and posts with `files=` (`A resources/beta/files.py:324-328@40155da`). The params type has
+`file: Required[FileTypes]`. Multipart arrays use the client's query formatter (`A _base_client.py:598@40155da`). A raw
+binary body is sent as `content=` with `BinaryTypes`.
+
+**Webhooks.** None of the three repositories has webhook code or a `standardwebhooks` dependency. UNCONFIRMED in full: a
+fourth reference is needed.
+
+**Websockets.** None of the three has websocket code (a case-insensitive search found nothing). UNCONFIRMED.
+
+### 11. Query serialisation (`_qs.py`, tier 2)
+
+`Querystring` defaults to `array_format="repeat"` and `nested_format="brackets"` (`A _qs.py:23-31@40155da`). The array
+formats are `comma`, `repeat`, `indices` and `brackets`, and the nested formats are `dots` and `brackets`. A mapping becomes
+`key[sub]` or `key.sub`. A list becomes `k=a,b` (comma, `None` dropped), `k=a&k=b` (repeat), `k[0]=a` (indices) or
+`k[]=a` (brackets). Booleans are `true` and `false`, and `None` and empty strings give no pair. `stringify`,
+`stringify_items` and `parse` exist (`I _qs.py:36,55@12b6674`), and a call can override both formats. **Drift:** I raises
+`NotImplementedError` for `indices` (`I _qs.py:103-104@12b6674`), while A and O implement it, so `indices` belongs to the newer vintage.
+
+The choice is per API and is mirrored into the mock script. A uses `comma` for arrays (`A _client.py:152-153@40155da`)
+and starts Steady with matching validator flags for comma arrays and bracket objects (`A scripts/mock:27@40155da`). O
+uses `repeat` arrays (`O scripts/mock:35@b90fe1f`). This contradicts the docs' stated comma default, as the design noted,
+so the default needs a per-language ruling in W3.
+
+### 12. Tests
+
+**Style.** pytest with pytest-asyncio (`asyncio_mode=auto`), respx for transport tests, `dirty-equals`, `time-machine` and
+xdist. A collection hook adds the asyncio marker. `conftest.py` reads `TEST_API_BASE_URL` (default
+`http://127.0.0.1:4010`), uses a fixed fake key, and gives a session-scoped `client` fixture with a `strict` flag and an
+`async_client` fixture parametrised by a flag or `{"http_client": "aiohttp"}` (`I tests/conftest.py:46-76@12b6674`). It skips
+aiohttp with respx (`:32-43`). A's conftest adds `inline_snapshot` and `http_snapshot` fixtures (`A tests/conftest.py:11-14@40155da`),
+which are customer code.
+
+**Resource tests** (bannered, `tests/api_resources/`). A class `Test<Resource>` uses `parametrize` over strict and loose
+clients (`I tests/api_resources/test_embeddings.py:18@12b6674`). Each method gets four tests: `test_method_<m>`,
+`test_method_<m>_with_all_params`, `test_raw_response_<m>` (asserts `is_closed`, the `X-Stainless-Lang: python` header and
+a typed `parse()`, `:49-50`) and `test_streaming_response_<m>` (a context manager, not closed inside and closed after). A
+`test_path_params_<m>` is added when there are path params. The async class adds an `aiohttp` id. Example values come from
+the spec's examples. I's tests carry a skip marker saying Prism tests are disabled (`:20`), and O and A omit it. Why the marker is
+emitted for I is UNCONFIRMED (I's mock was Prism). `assert_matches_type` is in `tests/utils.py` (`I tests/utils.py:49@12b6674`).
+
+**`test_client.py`** (no banner) is large boilerplate. The size (roughly 1000 lines per class) was carried from the recon and not re-read: unverified. It covers copy
+semantics, default headers and query, timeouts, retries (`test_retries_taken` at `I tests/test_client.py:878@12b6674`, then
+`test_omit_retry_count_header` and `test_overwrite_retry_count_header`), retry-after parsing, base URL slashes, extra
+JSON, headers and query, multipart arrays, binary upload, union responses, proxy environment, redirects and the context
+manager.
+
+**Mock server.** Prism in I, Steady in A and O. Steady is launched on `127.0.0.1:4010`, its health path is
+`/_x-steady/health`, and the daemon waits up to 30 s (`A scripts/mock:32@40155da`). The spec URL comes from `.stats.yml`.
+`scripts/test` starts the mock unless `TEST_API_BASE_URL` is set or one is already running.
+
+### 13. Scripts and CI
+
+- `scripts/bootstrap`: an optional `brew bundle` on macOS (the Brewfile has one line, for `uv` or `rye`). Then `uv python
+  install` and `uv sync --all-extras` plus an `uv export` of `requirements-dev.lock` (A, `A scripts/bootstrap:23@40155da`), or
+  `rye config --set-bool behavior.use-uv=true` and `rye sync --all-features` (`I scripts/bootstrap:25-27@12b6674`).
+- `scripts/format`: `ruff format`, `ruff check --fix .`, `ruff format` again, then a docs formatter over `README.md` and
+  every `api.md` (`A scripts/format:8-14@40155da`).
+- `scripts/lint`: ruff, then pyright, then mypy, then an import check of the package. Both type checkers run.
+- `scripts/test`: sets `DEFER_PYDANTIC_BUILD=false` (`A scripts/test:55@40155da`). In A, when `UV_PYTHON` is unset it
+  runs the suite for the minimum and maximum Python (`:59-60`), each under Pydantic v2 and v1, and skips v1 on the
+  maximum (`:67-69`). The Rye repos run pytest, then the nox Pydantic v1 session.
+- CI (`ci.yml`): runs on push to all branches except the generated-branch patterns, and on pull requests. Jobs are
+  `lint`, `build` and `test`, each with a 10 minute timeout (`A .github/workflows/ci.yml:19,39,79@40155da`). The runner is a
+  `depot` machine for the Stainless-owned mirror repository and `ubuntu-latest` otherwise (`:21`). The build job uploads an
+  artifact only on that mirror (`:76`). **There is no Python-version matrix in CI**: version and Pydantic coverage live in
+  `scripts/test`. The mirror and upload steps are hosted-Stainless plumbing and must not be emitted by stainlex (P8).
+- Release: A's `create-releases.yml` triggers release-please daily at 05:00 UTC and on push (`:4,19`), then runs
+  `bin/publish-pypi`. I has no such workflow. O has its own `release-please` workflow. `release-doctor.yml` runs
+  `bin/check-release-environment`, which requires a Stainless key and a PyPI token secret (`A bin/check-release-environment:5-9@40155da`).
+  The Stainless key is hosted-service plumbing, to be dropped. A alone has `detect-breaking-changes` and `claude.yml`.
+
+### 14. README and api.md
+
+**`api.md`** (bannered, generated). A `# Shared Types` block first, then one `# <Resource>` heading per top-level
+resource and `##` for nested ones (`O api.md:1-27@b90fe1f`). Under each: `Types:` with a fenced Python import of the
+models, then `Methods:` with a raw HTML `<code>` line per method that links the method source and the return type. Path
+placeholders keep the spec's names (`{agencyID}`) while the Python argument is `agency_id`. Paginated returns show the
+page class. How a streaming method is rendered was not inspected, so it is UNCONFIRMED.
+
+**README, stock form** (`O README.md` headings, `@b90fe1f`; O's heading lines were re-read, the claims about I's and A's READMEs were carried from the recon and are unverified). Title, badges, Documentation (line 14), Installation, Usage,
+Async usage (45), With aiohttp (68), Using types (99), Handling errors (108), Retries (149), Timeouts (170), Advanced (197:
+Logging, how to tell `None` from missing, raw response data, custom requests, HTTP client configuration, managing HTTP
+resources), Versioning (334), Determining the installed version, Requirements (357) and Contributing (361). Pagination and
+file-upload sections appear only when the API has them (I has no pagination section), and a nested-params section
+appears in I. A's README is a short customer page (installation, getting started, requirements, contributing, licence),
+since A's docs live elsewhere. The stock timeout text says one minute, and A's constant is ten, so the template reads the
+constant (`A _constants.py:8@40155da`).
+
+---
+
+### 15. Addendum, 2026-11-10: webhooks, WebSockets and environments from openai-python (task 311)
+
+Topic 10 says none of A, I and O has webhook or WebSocket code, and topic 3 says no `environments` mapping exists. This
+section adds a fourth, **surface-only** reference, openai-python (key **P**), per
+[D103](../06-decisions/decision-log-phase-2.md) item 1 and the [reference SDK list](reference-sdks-v1.md). It claims no
+output parity. P is heavily customised, so each construct below is admitted only through the provenance rule (M4 design
+§3.4 and its 2026-11-10 note). Short identifiers are quoted and behaviour is paraphrased. Cites are `path:line@sha7` under
+`src/openai/`. Reads were pinned, read-only, over the GitHub contents API.
+
+**Pins.** `03b3ec4` is v2.54.0 (2026-08-11). `5e36cd3` is v2.53.0 (2026-08-03). `a825874` is v1.99.1.
+
+#### 15.1 Why two release pins: the banner change
+
+Every generated file this section needs carries, in v2.54.0, a banner naming **Castiron**, not Stainless
+(`resources/webhooks/webhooks.py:1@03b3ec4`, `_client.py:1@03b3ec4`, `types/webhooks/__init__.py:1@03b3ec4`). Read
+literally, the rule rejects them. A human PR dated 2026-08-10 (`ea17fda`, "update generated-file header attribution to
+Castiron") rewrote the header line only. A diff of `webhooks.py`, `_client.py` and `types/webhooks/unwrap_webhook_event.py`
+between `5e36cd3` and `03b3ec4` shows line 1 as the **only** difference. v2.53.0 is a release before the 2026-08-12 switch
+and its files carry the Stainless banner (`resources/webhooks/webhooks.py:1@5e36cd3`). So:
+
+- Webhook and client constructs are cited at **`5e36cd3`**, where banner and release both pass. The webhook module body is
+  also identical, apart from relative import depth, in v1.99.1 (`resources/webhooks.py@a825874`, Stainless banner), so it has
+  been stable since the feature arrived.
+- The WebSocket file is cited at **`5e36cd3`** too: its banner is Stainless at both pins
+  (`resources/beta/realtime/realtime.py:1@5e36cd3`), and the whole file is identical at `03b3ec4` (ON-66 sweep, task 439).
+- **UNCONFIRMED:** whether Castiron emits the same output as Stainless for new input. Nothing here is evidence about
+  Castiron.
+
+#### 15.2 Webhooks (`unwrap` and `verify_signature`)
+
+Provenance: `resources/webhooks/webhooks.py` is bannered. The history of both its old path (`resources/webhooks.py`) and its
+new one lists only `stainless-app[bot]` commits (`156d518`, `18e0b36`) apart from the header PR. The path moved in `156d518`,
+so the listing may stop short of the file's first commit. **Counts as evidence, with that caveat.** `get_required_header` is
+a bannerless tier 2 helper whose body is **identical** in isaacus (`_utils/_utils.py:372@12b6674`), OneBusAway (`:384@b90fe1f`)
+and P (`_utils/_utils.py:388@5e36cd3`), so it counts under the carry-over rule.
+
+**Surface** (`resources/webhooks/webhooks.py@5e36cd3`):
+
+- `Webhooks(SyncAPIResource)` and `AsyncWebhooks(AsyncAPIResource)` hold two methods each, `unwrap` (`:23`, `:119`) and
+  `verify_signature` (`:44`, `:141`). The client exposes them as a cached property `webhooks` that imports the resource
+  inside the method (`_client.py:365-368@5e36cd3`, async `:971`). Every method is a plain `def`, even on the async class,
+  because nothing does I/O.
+- `unwrap(payload, headers, *, secret=None)` takes `str | bytes` and `HeadersLike`. It falls back to the client's
+  `webhook_secret`, calls `verify_signature`, then builds the event with `construct_type` (no validation) from
+  `json.loads` and returns the `UnwrapWebhookEvent` alias (`:23-42`). The async twin decodes bytes first (`:132`).
+- `verify_signature(payload, headers, *, secret=None, tolerance=300)` returns `None` and raises on failure (`:44-115`).
+  Order of checks: secret fallback; a plain `ValueError` naming the env var, the client argument and the call argument when
+  no secret exists (`:63-67`); three required headers `webhook-signature`, `webhook-timestamp` and `webhook-id` (`:69-71`);
+  an integer timestamp; a replay window in both directions, "too old" and "too new" (`:79-85`); the signature header split
+  on spaces with a leading `v1,` stripped and unprefixed values kept (`:90-95`); a secret starting `whsec_` is
+  base64-decoded and any other secret is used as UTF-8 bytes (`:98-101`); the signed text is `<id>.<timestamp>.<body>`;
+  HMAC-SHA256, base64, compared with `hmac.compare_digest` against **any** listed signature (`:106-115`).
+- The failure type is `InvalidWebhookSignatureError(ValueError)` (`_exceptions.py:190@5e36cd3`, bannered). It is not a
+  subclass of the package's API error. A bad timestamp, a stale timestamp and a mismatch all raise it. Messages are fixed
+  strings.
+- **Config.** `webhook_secret` defaults to `None`, then reads `OPENAI_WEBHOOK_SECRET` (`_client.py:136,243-245@5e36cd3`), and
+  `copy()` carries it (`:663`). The same lines exist, bannered, in v1.99.1 (`_client.py:98,143-145@a825874`). The name
+  follows the `<PKG>_API_KEY` pattern of topic 3. Whether the variable name is configurable is UNCONFIRMED.
+- **Event type** (`types/webhooks/unwrap_webhook_event.py@5e36cd3`, bannered): `Annotated[Union[...],
+  PropertyInfo(discriminator="type")]` over 16 per-event models, one file each under `types/webhooks/`, re-exported from
+  the package `__init__`. Union members are in alphabetical order.
+- **No extra.** The signature check is hand-written with the standard library, and `pyproject.toml` has no
+  `standardwebhooks` dependency or extra. Its only extra is `realtime` (`pyproject.toml:54@5e36cd3`). F22 describes a webhooks
+  extra seen in lithic-python, so a stock SDK may or may not carry one: UNCONFIRMED, and P is evidence for "no extra".
+
+**No evidence** for: the config keys that name the unwrap and verify methods; the output when the spec declares no
+webhooks; header names other than the trio above, which are OpenAI's and not necessarily Stainless's default; a verify-only
+method without `unwrap`.
+
+#### 15.3 WebSockets (the Realtime connection)
+
+Provenance: `resources/beta/realtime/realtime.py` has the Stainless banner at v2.54.0. Line-level check (R4): the file's
+first commit is `5fdba48` (2024-12-17, `stainless-app[bot]`, "add Realtime API support"). Three later edits are **human**
+and do not count: the Azure branch (`5481c2e`, `c98d740`), the callable `api_key` refresh (`25d16be`) and the HTTPX2 URL
+helper (`e1925e9`, 2026-07-21). A diff of the file at `0843a11` (bot) against `5e36cd3` (identical to `03b3ec4`) shows only the two
+`_refresh_api_key` calls and `normalize_httpx_url` in place of `httpx.URL`, so everything below is bot-era output.
+`resources/realtime/realtime.py` (the GA file) is Castiron-bannered at v2.54.0 and was not read at a pre-switch pin, so it
+is not used. `lib/_realtime.py` has no banner and exists only in P: **no evidence**. The connection-options TypedDict is
+also Castiron-bannered, so only the option names that the bannered file passes through are noted.
+
+**Shape** (`resources/beta/realtime/realtime.py@5e36cd3`). Line cites for entering, URL and headers are the async manager;
+the sync manager mirrors it from `:526`.
+
+- **Entry point.** `Realtime.connect(*, model, extra_query={}, extra_headers={}, websocket_connection_options={})`
+  (`:94-120`) is a plain `def` that returns a **connection manager** and does not connect. Async twin at `:150`. `connect`
+  belongs to a resource class, not to the client.
+- **Manager** (`RealtimeConnectionManager` `:490`, `AsyncRealtimeConnectionManager` `:307`): holds the client, the three
+  arguments and the model. It is a context manager (`__enter__`/`__exit__`, async `__aenter__`/`__aexit__`), and
+  `enter = __enter__` (`:578`) is the form without `with`. The docstring warns the caller to call `.close()` in that form.
+  Entering imports the third-party `websockets` library lazily and, when the import fails, raises the package's base error
+  telling the user to install the `realtime` extra (`:343-358`).
+- **URL.** Base is the client's `websocket_base_url` when set, otherwise the HTTP base URL with its scheme changed to `wss`.
+  `/realtime` is then appended to the trimmed path (`_prepare_url`, `:397-404`). The query is the base URL's own query, then
+  `model`, then `extra_query` (`:365-373`).
+- **Headers.** The client's auth headers plus a fixed beta header (`OpenAI-Beta: realtime=v1`), merged under the caller's
+  `extra_headers`, and the client's user agent as `user_agent_header`. `websocket_connection_options` is spread last into
+  the `connect` call (`:381-391`). No 401 replay or retry appears, which matches the design's "no source" for it.
+- **Connection** (`RealtimeConnection` `:413`, async `:230`): iteration loops `recv` until a clean close (`:252-263`).
+  `recv()` parses and `recv_bytes()` returns raw bytes (`:265-283`). `send(event)` takes a model or a TypedDict: a model
+  goes through `to_json` with API names and without defaults, a TypedDict through the transform helper and `json.dumps`
+  (`:285-291`). `close(*, code=1000, reason="")` (`:293`). `parse_event(data)` builds the event union with
+  `construct_type_unchecked`, so nothing is validated (`:296-305`).
+- **Event helpers.** The connection carries one attribute per client-event family (`session`, `response`,
+  `input_audio_buffer`, `conversation` with an `item` sub-resource, `output_audio_buffer`, `transcription_session`). Each
+  is a small class whose methods wrap `send` with a typed event (`:601-843`), and an optional `event_id` is
+  `str | NotGiven`. Sync and async variants are separate classes. Event types are `RealtimeClientEvent` and
+  `RealtimeServerEvent` plus `Param` forms under `types/beta/realtime/`.
+- **Extra.** `realtime = ["websockets >= 13, < 16"]` (`pyproject.toml:54@5e36cd3`), named after the feature.
+- **Model is a query parameter**, not a path parameter, so this gives no evidence for `webSocketPathParameter` (design §3.4
+  keeps that row re-owned).
+
+**No evidence** for: how a WebSocket method is named when it is generated from a spec outside this one `beta` resource;
+reconnect, ping or backoff (the file has none); how several WebSocket endpoints in one SDK are named; what the
+`websockets_extra_name` option changes beyond the extra's name (UNCONFIRMED).
+
+#### 15.4 Multiple environments
+
+P has **no `environments` mapping and no `environment=` constructor argument**. `OpenAI.__init__` takes `base_url` and
+`websocket_base_url`. The base URL resolves from a provider-runtime override (a customer feature), then `base_url`, then
+`OPENAI_BASE_URL`, then the literal production URL (`_client.py:249-254@5e36cd3`). `websocket_base_url` is stored as given
+(`:247`), and `copy()` takes both (`:660-664`). The same three-step fallback, without the provider branch, is bannered in
+v1.99.1 (`_client.py:149-152@a825874`). This is the single-environment shape already seen in A, I and O (topic 3). One
+addition: a WebSocket base URL is a **second, independent override** beside the HTTP one, and only the WebSocket manager
+reads it.
+
+**No evidence** for named environments: an `environments:` setting, an `environment=` argument, a per-environment env
+var, a default environment, or an error for an unknown environment name. Topic 3's "no `environments` mapping appears in any
+repo" now holds for four repositories.
+
+#### 15.5 What this settles
+
+| Item | After this addendum |
+|---|---|
+| Webhook `unwrap` and `verify_signature` | Found in P (surface only): hand-written HMAC check, `ValueError` subclass, no extra. Config keys and naming: no evidence |
+| WebSocket client | Found in P at the Stainless-bannered beta file, bot-era lines: manager, connection, per-family event helpers |
+| Named environments | No evidence in four repositories |
+| Castiron-era output | Not read. UNCONFIRMED |
+
+UNCONFIRMED item 4 (topics 3 and 10) is narrowed: webhooks and WebSockets now have one surface reference each, and named
+`environments` still has none.
+
+### Update, 2026-11-10: runtime lines read for the Python skeleton (task 325)
+
+These lines were read at the pinned SHAs for the M4 walking skeleton. Each is bannerless runtime (tier 2), so it counts
+only because I and O agree.
+
+- **Default `Accept` header.** The base client's default headers send `Accept: application/json`, beside a JSON
+  content type (`I _base_client.py:670@12b6674`, `O _base_client.py:674@b90fe1f`).
+- **Redirects followed.** The default httpx clients set `follow_redirects` to true unless the caller does
+  (`I _base_client.py:814@12b6674`, `O _base_client.py:818@b90fe1f`). This corrects topic 4, which cited A alone.
+- **Status error message.** Built from the response text (`I _base_client.py:413-422@12b6674`, the same lines in O):
+  `Error code: <status> - <parsed body>` when the text parses as JSON, else the text, else `Error code: <status>`. The
+  error's body is the parsed JSON or the text. This refines topic 9, which cited A alone.
+- **Connection error messages.** `APIConnectionError` defaults to `Connection error.`, and `APITimeoutError` passes
+  `Request timed out.` (`I _exceptions.py:70,76@12b6674`, `O _exceptions.py:70,76@b90fe1f`; bannered).
+- **Runtime text reused as it is (2026-11-11).** The `NotGiven` and `Omit` docstrings (`I _types.py:128-145,161-175@12b6674`,
+  `O _types.py:131-148,164-178@b90fe1f`), the `make_request_options` docstring (`I _base_client.py:1956`, `O :1960`) and the
+  `could not resolve response (should never happen)` assert (`I :1071`, `O :1075`) are identical in I and O.
+
+<!-- source: 03-stainless-reference/python-output-observed-v1-3.md -->
+
+## Python output observed (v1, part 3: M5 evidence)
+
+This page continues [part 1](python-output-observed-v1.md) and [part 2](python-output-observed-v1-2.md). It is the
+evidence of M5 task 400 for the Python target ([F22](../02-spec/f22-python.md)). It covers environments, webhooks,
+WebSockets and OAuth client credentials, plus the two provenance questions the M5 design leaves to this task. Stainlex
+is an open-source SDK generator with the full functionality of Stainless that reads an unchanged `stainless.yml`.
+
+The conventions of part 1 apply:
+- behaviour is paraphrased and only short identifiers are quoted;
+- a cite is `key path:line@sha7`;
+- a path that does not start with `tests/`, `.github/` or a root file name is under `src/<pkg>/`.
+
+Nothing fetched was run.
+
+### Sources
+
+| Key | Repository | Pin | Use |
+|---|---|---|---|
+| L | lithic-com/lithic-python | `a345491`, v0.130.0, released 2026-08-03 | **New, surface only.** Fixture `test/reference/lithic-python-0.130.0/reference.json`, 91 files, hash-pinned (D97) |
+| P | openai/openai-python | `5e36cd3` (v2.53.0) and `03b3ec4` (v2.54.0) | The read of M4 task 311 ([part 2 §15](python-output-observed-v1-2.md)); cited at `5e36cd3` per ON-10 |
+| A, I, O | as in part 1 | `40155da`, `12b6674`, `b90fe1f` | Comparison only |
+
+**Why this L pin.** The release list of lithic-com/lithic-python puts v0.130.0 on 2026-08-03 and v0.131.0 on
+2026-08-31, so v0.130.0 is the last release before 2026-08-12. The tag `v0.130.0` resolves to `a345491` (a lightweight
+tag, so the SHA is the commit). It passes both halves of the rule:
+- **Bannered.** Line 1 of `_client.py`, `_exceptions.py`, `__init__.py`, `pagination.py`, `resources/webhooks.py` and
+  every `types/*webhook*` file read is the Stainless banner (`L _client.py:1@a345491`).
+- **Pre-stlc.** `.stats.yml` still has four lines, including the spec URL and hashes (`L .stats.yml:1-4@a345491`). The
+  stlc migration shrinks it to one line ([reference SDKs v1](reference-sdks-v1.md)). The workflows are only `ci`,
+  `publish-pypi` and `release-doctor`, with no `stlc-*` workflow. `lib/` holds only `.keep`.
+
+L is the same runtime vintage as O. `_streaming.py` and `_utils/_utils.py` are identical in L and O after the package
+name is normalised (0 changed lines).
+
+### 1. Environments (`environment=` and `ENVIRONMENTS`)
+
+P has neither ([part 2 §15.4](python-output-observed-v1-2.md)). A, I and O have neither (topic 3). **L has both**, in
+its bannered `_client.py`, so L is the only observed instance.
+
+- **The map.** `ENVIRONMENTS` is a module-level `Dict[str, str]` from environment name to base URL, with two entries,
+  `production` then `sandbox` (`L _client.py:129-132@a345491`). It is listed in the module's `__all__` (`:118`) and
+  re-exported from the package `__init__` (`L __init__.py:9,79@a345491`). The URLs are literal strings with no `{var}`
+  placeholder.
+- **The argument.** Both clients take `environment`, typed as a `Literal` of the environment names (or `NotGiven`) and
+  defaulting to `not_given`. It comes after `api_key` and `webhook_secret` and before `base_url`, which widens to
+  `str | httpx.URL | None | NotGiven` (`L _client.py:145-148@a345491`, async `:581-584`). The client stores the choice
+  on a private `_environment` attribute (`:140`, `:185`).
+- **Resolution order** (`L _client.py:187-209@a345491`, async `:623-645`):
+  1. A given, non-`None` `base_url` wins.
+  2. Otherwise a given `environment` is used. If the `LITHIC_BASE_URL` variable is also set and `base_url` was not
+     passed as `None`, construction fails with a `ValueError` that starts "Ambiguous URL" and tells the caller to pass
+     `base_url=None` (`:192-195`). An unknown name raises a `ValueError` naming it (`:197-200`).
+  3. Otherwise `LITHIC_BASE_URL` is used.
+  4. Otherwise the environment becomes `production`, the map's first entry, and is stored (`:203-209`).
+- **Copy.** `copy()` takes `environment` and passes both `base_url or self.base_url` and `environment or
+  self._environment` to the new client, so the copied base URL wins (`L _client.py:468,504-505@a345491`).
+- **README.** The usage example passes `environment="sandbox"`, with a comment that it defaults to `production`
+  (`L README.md:38-42@a345491`).
+
+These match the docs. The first `environments` entry is the default
+([client and runtime](config-reference-client-and-runtime.md)), and lithic-node's "Ambiguous URL" error is already on
+[F10](../02-spec/f10-client-and-environments.md) (S24).
+
+**No evidence** for:
+- `{var}` server variables in an environment URL;
+- a per-environment variable name;
+- whether the `LITHIC_BASE_URL` name is configurable beyond `default_env_prefix`;
+- the `Literal` order when the config's order differs from the spec's order.
+
+### 2. Webhooks
+
+Both L and P have a bannered `resources/webhooks.py`. They agree on the outer shape and disagree on how verification
+works.
+
+| Construct | L (`resources/webhooks.py@a345491`) | P (`resources/webhooks/webhooks.py@5e36cd3`, part 2 §15.2) |
+|---|---|---|
+| Classes | `Webhooks(SyncAPIResource)`, `AsyncWebhooks(AsyncAPIResource)` (`:22`, `:88`) | Same |
+| Async methods | Plain `def` (`:89-151`) | Same |
+| Client property | Cached `webhooks`, imported inside the method (`L _client.py:430-433@a345491`) | Same |
+| Secret option | `webhook_secret: str \| None`, read from `LITHIC_WEBHOOK_SECRET` when not given; listed in the constructor docstring; `copy()` carries it (`L _client.py:146,169-171,181-183,467,503@a345491`) | Same pattern with `OPENAI_WEBHOOK_SECRET` |
+| `unwrap` | `(payload: str \| bytes, headers: HeadersLike, *, secret: str \| None = None)`. Verifies, then returns `json.loads` of the payload, typed `object` (`:23-32`) | Same signature. Returns the typed event union through `construct_type` |
+| `verify_signature` | Same three parameters and no `tolerance` (`:34-59`) | Adds `tolerance=300` |
+| No secret | `ValueError` naming the client's `webhook_secret` and the argument (`:47-52`) | `ValueError`, also naming the env var |
+| Headers | `webhook-id`, `webhook-timestamp`, `webhook-signature`, each through `get_required_header` (`:54-58`) | Same trio, same helper |
+| Check | Delegates to `standardwebhooks.Webhook(secret).verify(...)` (`:59`). The import is lazy. A missing package raises the package's base error, saying to install `lithic[webhooks]` (`:42-45`) | Hand-written HMAC-SHA256 on the standard library |
+| Failure type | Whatever the library raises; the pinned files read do not wrap it. `APIWebhookValidationError(APIError)` is declared and exported but not raised there (`L _exceptions.py:57@a345491`, `__init__.py:38,62`) | `InvalidWebhookSignatureError(ValueError)` |
+| Extra | `webhooks = ["standardwebhooks >= 1.0.1, < 2"]` (`L pyproject.toml:45@a345491`), also a dev dependency (`:63`) | None; the only extra is `realtime` |
+| Typed parse | `parse(payload: str, *, headers: Mapping[str, str], secret: str \| bytes \| None = None)` verifies and builds `ParsedWebhookEvent` with `construct_type`. A bytes secret is decoded as UTF-8 first. `parse_unsafe(payload)` skips verification (`:61-85`) | No such methods |
+| Event type | `ParsedWebhookEvent: TypeAlias = Union[...]`, a plain union with no discriminator annotation (`L types/parsed_webhook_event.py:435@a345491`). There is one file per event type, `types/<event>_webhook_event.py` | `Annotated[Union[...], PropertyInfo(discriminator="type")]` |
+
+`api.md` lists all four methods, and `unwrap` and `verify_signature` are shown with `(*args)`
+(`L api.md:642-649@a345491`). The README documents `parse`, `parse_unsafe`, `verify_signature` and the `webhooks` extra
+(`L README.md:212-252@a345491`). It does not mention `unwrap`.
+
+**Reading.**
+- What the two agree on is the class pair, `unwrap` and `verify_signature` with one signature, the secret option and
+  its variable, the header trio and the `ValueError` for a missing secret.
+- How verification works differs. L's `standardwebhooks` extra matches the documented
+  `standardwebhooks_extra_name` option ([targets](config-reference-targets.md)) and lithic-node's delegation
+  ([F17](../02-spec/f17-webhooks.md), S27). P's hand-written check matches no documented option.
+- `parse`/`parse_unsafe` are the verified and unverified pair that F17 says customers name. L's README calls them the
+  primary API.
+
+**UNCONFIRMED:**
+- Which config decides between the library delegation and a hand-written check.
+- Whether the default extra name is `webhooks`.
+- Whether `unwrap` and `verify_signature` are emitted whatever the method config is.
+- Why L's `unwrap` is untyped.
+- Line-level authorship inside either file. The cache has no history, so it could not be checked.
+
+### 3. WebSockets
+
+L has no WebSocket code, extra or README section. A search of the 91 pinned files for `websocket` finds nothing, and
+the extras are only `aiohttp` and `webhooks` (`L pyproject.toml:43-45@a345491`). The only Python evidence is still P's
+bannered beta Realtime file, at bot-era lines ([part 2 §15.3](python-output-observed-v1-2.md)). That is **one
+instance**.
+
+**No evidence**, from L or P, for:
+- the default WebSocket extra name, since P's `realtime` may be a rename through `websockets_extra_name`;
+- naming for a method generated from `type: websocket`;
+- reconnect, ping or backoff;
+- more than one WebSocket endpoint in an SDK.
+
+### 4. OAuth client credentials
+
+- **L.** `auth_headers` sends the API key as the raw `Authorization` value (`L _client.py:450-452@a345491`). There is
+  no token endpoint, no client ID or client secret, and no OAuth text in the pinned files.
+- **P.** P has OAuth code, but it is not client credentials:
+  - `auth/_workload.py` has no banner and exists only in P. It exchanges a workload-identity token using the
+    `token-exchange` grant type (`P auth/_workload.py:15-16@5e36cd3`). That makes it tier 3 customer code, which is never
+    evidence.
+  - The bannered `_exceptions.py` declares `OAuthError(AuthenticationError)`, which reads `error` and
+    `error_description` from the body (`P _exceptions.py:125-139@5e36cd3`). That file is Stainless-bannered at
+    v2.53.0, so it passes the rule. Whether this class is generated or retained is UNCONFIRMED. It sits beside the
+    customer workload-identity code.
+- **Verdict.** There is no evidence for the shape of client credentials in Python. Task 414 writes OAuth to the F11
+  contract (design decision 1). Nothing here changes that.
+
+### 5. `git log -S` checks on A (`40155da`)
+
+The pinned caches are file trees with no `.git`, and this task allows no network beyond the pinned fetch. No local
+clone of anthropic-sdk-python exists in the workspace. **Both checks are UNCONFIRMED**, for that reason. No authorship
+is inferred. Part 1 point 4 also warns that the bot re-commits retained human patches, so authorship would only
+corroborate.
+
+| Item | What the trees show | Verdict |
+|---|---|---|
+| `_streaming.py` event dispatch (`A _streaming.py:89-114@40155da`) | The stock loop has no dispatch in I (`:50-62`), O, or L (`L _streaming.py:54-62@a345491`, identical to O). P has its own, different dispatch in the same slot: a `[DONE]` stop, `thread.` events and an `error` check (`P _streaming.py:63-84@5e36cd3`, bannerless). So two customised SDKs each carry an SDK-specific dispatch in this loop | Codegen or hand-written: **UNCONFIRMED**. The `streaming.on_event` config would explain it, but no source ties it to these lines |
+| `_decoders/jsonl.py` (`A`, 123 lines, no banner) | Absent from I, O, P and L. A's changelog names JSONL commits but not who wrote them: a `.close()` method and a smaller chunk size in 0.46.0 (`A CHANGELOG.md:1034,1042@40155da`, `137335c`, `38fb720`), and the raw JSONL results method in 0.84.0 (`:139`, `1009d4a`) | **UNCONFIRMED**. These SHAs are leads for a later history read |
+
+Neither verdict changes a build. The design writes the `_streaming.py` slot to the F14 contract either way, and it
+admits the JSONL names by rule (c).
+
+### 6. Provenance per file
+
+The banner rule is D103 item 2: a Stainless banner plus a release before the switch. Clauses (a), (b) and (c) are from
+design §3.0.2 and apply only to bannerless runtime files.
+
+| File | Admitted by | Admits |
+|---|---|---|
+| `L _client.py`, `__init__.py`, `_exceptions.py` | Banner rule (bannered, release 2026-08-03, pre-stlc) | §1 entirely; the `webhook_secret` option; the exception names |
+| `L resources/webhooks.py`, `types/parsed_webhook_event.py`, `types/*_webhook_event.py` | Banner rule | §2's L column. Line-level authorship UNCONFIRMED |
+| `L _utils/_utils.py` (`get_required_header`, `:384-400`) | **(a)**: identical in L and O, and also identical to I and P (part 2 §15.2). **(c)**: called from bannered `resources/webhooks.py` | The helper's name, signature and behaviour |
+| `L _streaming.py` | **(a)**: identical in L and O | The stock loop (no dispatch) |
+| `L pyproject.toml` (the `webhooks` extra) | None of the four. A package file seen in L only; P has no extra | Single-source. Corroborated by the documented `standardwebhooks_extra_name` key, but the default name is UNCONFIRMED |
+| `L README.md`, `api.md` | Not runtime; corroboration only | — |
+| `P resources/webhooks/webhooks.py`, `_client.py` at `5e36cd3` | Banner rule (part 2 §15.1, ON-10) | §2's P column |
+| `P resources/beta/realtime/realtime.py` at `5e36cd3` | Banner rule plus the bot-era line check (part 2 §15.3) | §3, one instance |
+| `P _exceptions.py` at `5e36cd3` | Banner rule (Stainless-bannered, release 2026-08-03) | The `OAuthError` name only. Line-level authorship UNCONFIRMED |
+| `P auth/_workload.py` | Nothing: bannerless and P-only (tier 3) | No evidence |
+| `A _streaming.py:89-114`, `A _decoders/jsonl.py` | Dispatch: nothing (A-only). JSONL: **(c)** from `A resources/beta/messages/batches.py:363@40155da`, names only | See §5 |
+
+### 7. UNCONFIRMED (new on this page)
+
+1. Which config selects `standardwebhooks` delegation (L) over a hand-written HMAC check (P), and the default
+   webhooks extra name.
+2. Whether `unwrap`/`verify_signature` are fixed output or come from method config, and why L's `unwrap` is untyped.
+3. The default WebSocket extra name, and the naming of a WebSocket method generated from the spec.
+4. Named-environment details beyond L's literal map, listed under "No evidence" in §1.
+5. The shape of OAuth client credentials in Python.
+6. Who wrote A's `_streaming.py` dispatch and `_decoders/jsonl.py`. Settling it needs a clone with history.
+
+### Update, 2026-11-13: the runtime 1 files compared across A, I and O (task 405)
+
+Each file was compared after the package name (`anthropic`, `isaacus`, `onebusaway`) and the environment variable
+prefix (`ANTHROPIC`, `ISAACUS`, `ONEBUSAWAY_SDK`) were normalised. The table gives changed lines, counting
+removed and added.
+
+| File | A–I | I–O | A–O | What differs |
+|---|---|---|---|---|
+| `_types.py` | 2 | 3 | 5 | O declares `ArrayFormat`/`NestedFormat` here; A and I declare them in `_qs.py`. A adds `HttpxBinaryResponseContent` |
+| `_compat.py` | 17 | 11 | 6 | I lacks the `by_alias` pass-through; A adds `model_parse_json` |
+| `_qs.py` | 5 | 13 | 8 | where `ArrayFormat` lives; I raises `NotImplementedError` for `indices` |
+| `_files.py` | 2 | 58 | 60 | O adds `deepcopy_with_paths` (`O _files.py:128-173@b90fe1f`) and the missing `f` at `:102`; A's error names its repository |
+| `_utils/__init__.py` | 2 | 2 | 2 | `path_template` (A, O); `deepcopy_minimal` (A, I); A's `assert_overloads_in_sync` |
+| `_utils/_utils.py` | 0 | 62 | 62 | O only: `extract_files(array_format=...)` (`O _utils/_utils.py:37-153@b90fe1f`) and no `deepcopy_minimal` |
+| `_utils/_reflection.py` | 38 | 0 | 38 | A adds `assert_overloads_in_sync` |
+| `_utils/_transform.py` | 4 | 0 | 4 | A also passes `__api_exclude__` to `model_dump` |
+| `_utils/_typing.py`, `_utils/_compat.py` | 2 | 0–2 | 0–2 | one type-ignore comment |
+| `_utils/_path.py` | — | — | 0 | I has none |
+| `_datetime_parse`, `_json`, `_logs`, `_proxy`, `_resources_proxy`, `_streams`, `_sync` | 0 | 0 | 0 | identical |
+
+The log variable is `<prefix>_LOG` in all three (`O _utils/_logs.py:17@b90fe1f`), so it follows the environment
+variable prefix.
+
+Three behaviours were found that a reader would not expect. Each is the same in A, I and O. The first two are kept, and the third changes nothing a caller sees:
+- `_transform_file` passes a tuple on unread. `is_file_content` counts a tuple as file content
+  (`O _files.py:29-32,66-71@b90fe1f`), so the tuple branch after it never runs.
+- `removesuffix(s, "")` returns `""` (`O _utils/_utils.py:368-375@b90fe1f`).
+- The async transform walks a `dict[str, T]` value with the sync transform (`O _utils/_transform.py:348-350@b90fe1f`).
+  stainlex walks it with the async transform. The output is the same.
+
+Importing `_files` before `_utils` fails, because each imports the other. O's package `__init__.py` imports
+`_utils` first (`O __init__.py:7@b90fe1f`).
+
+---
+
+### Update, 2026-11-13: models and params read for the writer (task 409)
+
+Read while building the `types/` writer (M5a task 409). Each item is new evidence for topic 2 or topic 5 of
+[part 1](python-output-observed-v1.md); citations use part 1's form.
+
+1. **isort keys (topic 2).** Besides `length-sort`, all three SDKs set `length-sort-straight = true`,
+   `combine-as-imports = true` and `extra-standard-library = ["typing_extensions"]` (`A pyproject.toml:272-275@40155da`,
+   `I pyproject.toml:259-262@12b6674`, `O pyproject.toml:259-262@b90fe1f`, the same four lines). That is why
+   `typing_extensions` sorts with `typing`, and why `X as X, Y as Y` imports of one module stay on one line
+   (`I __init__.py:9@12b6674`, `O types/__init__.py:5@b90fe1f`).
+2. **A dot or a hyphen in a wire name becomes `_`** in the Python field name, with the wire name kept as the alias
+   (`git_commit_id_describe_short … alias="git.commit.id.describe-short"`,
+   `O types/config_retrieve_response.py:20,42@b90fe1f`).
+3. **The params twin follows which side of the wire uses a model.** A model a request sends gets
+   `<name>_param.py` with `<Name>Param` (`A types/text_block_param.py:14@40155da`); a model only requests use has the
+   twin alone (`A types/metadata_param.py@40155da`, with no `metadata.py`); a model only responses use has no twin. A
+   model that is not an object has a `TypeAlias` twin (`A types/model_param.py:10@40155da`). No pinned SDK has a
+   shared request model, so where a `$shared` model's twin goes is UNCONFIRMED.
+4. **The streaming union is left out of `__all__`.** `<Name> = Union[<Name>NonStreaming, <Name>Streaming]` closes the
+   params module, but `__all__` lists only the base, the nested names and the two variants
+   (`A types/completion_create_params.py:14-23,136@40155da`, `A types/message_create_params.py:22-31,333@40155da`).
+   `types/__init__.py` still re-exports the union (`A types/__init__.py:90,112@40155da`).
+5. **A nullable model field defaults to `None` even when it is required** (`A types/message.py:24,78,81,99@40155da`
+   against `Message.required` in A's spec; `I types/ilgs/v1/segment.py:137@12b6674` against I's hash-matched spec).
+   A params field that is required and nullable is `Required[Optional[T]]` (A `*_param.py`).
+6. **Lists in params.** A list of a model that aliases scalars or literals is `List[…]`
+   (`A types/completion_create_params.py:100@40155da` with `A types/anthropic_beta_param.py:10@40155da`); a list of
+   object models, or of a union of object models, is `Iterable[…]` (`A types/message_create_params.py:45,200@40155da`).
+7. **Field order conflicts across the SDKs.** Required fields come first in all three
+   (`O types/agency_retrieve_response.py:15-33@b90fe1f` against its spec's alphabetical `Agency`;
+   `A types/completion_create_params.py:26-101@40155da`). Within each group, I keeps spec order
+   (`I types/reranking_create_params.py:13-60@12b6674`, `I types/ilgs/v1/segment.py@12b6674`; I's spec md5 matches its
+   `.stats.yml` `openapi_spec_hash`), while A and O read alphabetical, with `id` first in A (`A types/message.py`,
+   `A types/model_info.py@40155da`), against specs that cannot be tied to their SHAs. Which is Stainless's rule is
+   UNCONFIRMED; the writer keeps spec order and labels it.
+
+### Update, 2026-11-13: the base client compared across I and O (task 406)
+
+After the package name is normalised, `_base_client.py` differs between I (`12b6674`, 2127 lines) and O (`b90fe1f`,
+2131 lines) in one place. O alone moves a query written into the call's URL into the request's params, where the
+call's own params win (`O _base_client.py:543-546@b90fe1f`). `GenericModel`, `FinalRequestOptionsInput` and
+`FinalRequestOptions` in `_models.py` are identical in both (`I _models.py:748-756,794-872@12b6674`,
+`O _models.py:828-836,874-952@b90fe1f`). Topic 4 of [part 1](python-output-observed-v1.md) holds for both. These
+details were read alongside it:
+- The backoff exponent is the number of retries already taken, measured against the call's own `max_retries` when it
+  set one, and capped at 1000 (`O _base_client.py:757-765@b90fe1f`). The result is never negative (`:773`).
+- An unreadable `retry-after-ms` falls through to `retry-after` (`:728-741`), and a wait of exactly 60 s is honoured
+  (`:761`).
+- Any exception from `send` is retried, not only httpx's transport errors. A timeout becomes `APITimeoutError` and
+  anything else `APIConnectionError` (`:1012-1039`).
+- `x-stainless-retry-count` and `x-stainless-read-timeout` are skipped only when the call's own headers name them,
+  case-insensitively and `Omit` included. A client's default headers do not suppress them (`:447-457`).
+- The read-timeout header is `str()` of the read timeout. O's `_constants.py` writes `timeout=60`, so O sends `60`
+  (`O _constants.py:9@b90fe1f`); a constant written `60.0` sends `60.0`.
+- The idempotency key is made once per non-GET call, before the first attempt, and reused on every retry (`:979-982`).
+- `DEFAULT_CONNECTION_LIMITS` is 100 connections with 20 kept alive in both (`I _constants.py:11@12b6674`,
+  `O _constants.py:11@b90fe1f`). Both declare `distro>=1.7.0, <2` and an `aiohttp` extra of `aiohttp` and
+  `httpx_aiohttp>=0.1.9` (`I pyproject.toml:16,43-44@12b6674`, `O pyproject.toml:16,43-44@b90fe1f`).
+
+### Update, 2026-11-13: pagination.py across A and L (task 412)
+
+Of the three SDKs the task named, only A has a `pagination.py`; O and I have none (their `src/<pkg>/` has no such file), so the
+cursor and id pages come from A and L. Both are bannered, and both extend the base client's pages with the same four members:
+`data`, `_get_page_items` (returns `[]` when empty), `has_next_page` and `next_page_info` (`A pagination.py:13-47@40155da`,
+`L pagination.py:18-55@a345491`). They differ in two places that stainlex maps to the config:
+- **Where the cursor is read.** A's id page reads `last_id` and `first_id` from the page, sending `after_id` and, when the request
+  sent `before_id`, `before_id` (`A pagination.py:35-47@40155da`): the `cursor` kind with a previous pair. L's page reads the last
+  or first item's `token` through a `runtime_checkable` Protocol, sending `starting_after` or, when the request sent
+  `ending_before`, `ending_before` (`L pagination.py:14-16,38-55@a345491`): the `cursor_id` kind.
+- **Whether `has_more` is required.** A declares `Optional[bool] = None` and stops only on `False`
+  (`A pagination.py:26-31@40155da`); L declares `bool` and returns `has_more and super().has_next_page()`
+  (`L pagination.py:34-36@a345491`). Mapping the choice to a field's `required` flag is UNCONFIRMED.
+
+L also has `SyncSinglePage`, whose `next_page_info` returns `None` with a docstring (`L pagination.py:98-120@a345491`), the page for
+`fake_page`. No observed page serves `offset`, `page_number` or `cursor_url`.
+---
+
+### Update, 2026-11-13: resource modules read for the writer (task 410)
+
+Read while building the `resources/` writer (M5a task 410). Each item is new evidence for topic 6 or topic 7 of
+[part 2](python-output-observed-v1-2.md); citations use part 1's form.
+
+1. **The path guard's message** is the same in A and O and is asserted by the generated tests:
+   ``Expected a non-empty value for `<arg>` but received {<arg>!r}`` (`O resources/agency.py:66-67@b90fe1f`,
+   `A resources/models.py:76@40155da`, `O tests/api_resources/test_agency.py:52-56@b90fe1f`). It is caller-visible,
+   so it is kept verbatim (ON-27). This settles part 2's "a fixed message", which the skeleton had worded itself.
+2. **The keyword tail** is typed `Headers | None = None` (and `Query`, `Body`), not `Optional[...]`
+   (`O resources/agency.py:49-52@b90fe1f`, `I resources/embeddings.py:57-60@12b6674`).
+3. **An argument is typed as its params field**, the required ones first (`I resources/rerankings.py:50-56@12b6674`),
+   with two differences: a date-time argument is `Union[str, datetime]` with no `PropertyInfo`
+   (`O resources/arrival_and_departure.py:105@b90fe1f`), and an inline object is its params module's class, the
+   module imported by name (`Optional[reranking_create_params.ChunkingOptions]`, `I resources/rerankings.py:10,56@12b6674`).
+4. **The params dict** sent through `maybe_transform` is keyed by the Python names in argument order, and the
+   formatter collapses it when it fits (`A resources/beta/messages/batches.py:98@40155da`); a method with no path
+   parameters passes its path as a plain string (`I resources/embeddings.py:102@12b6674`).
+5. **A wrapper's argument list ends with a comma**, which keeps `resource.method,` on its own line
+   (`O resources/agency.py:135-137@b90fe1f`).
+6. **`resources/__init__.py`** imports the six classes of each module without `as` and lists them in `__all__` in
+   resource order; the import statements are sorted by the formatter (`I resources/__init__.py:3-75@12b6674`).
+7. **The streaming overloads** carry docstrings in A, so how an overload without one is laid out is not observed.
+   The writer leaves its body `...`, which the formatter puts on the signature's last line (UNCONFIRMED).
+
+
+### Update, 2026-11-13: models, responses and streams compared across A, I and O (task 407)
+
+After the package and client names are normalised, I and O differ in these files only by vintage:
+- `_models.py` (I 872 lines, O 952): O alone has `EagerIterable` (`O _models.py:409-476@b90fe1f`), 80 lines that
+  nothing in O calls.
+- `_response.py` (7 lines) and `_streaming.py` (11 lines): O passes the call's options to a stream
+  (`O _response.py:155,166,180@b90fe1f`, `O _streaming.py:26,35,40@b90fe1f`); I does not.
+
+These details were read alongside topic 5 of [part 1](python-output-observed-v1.md) and topic 7 of
+[part 2](python-output-observed-v1-2.md):
+- `construct` keys each field by its alias, else its name, and stores every key the model does not declare as
+  an extra field. An aliased key is therefore also kept as an extra, so `to_dict(use_api_names=False)` still
+  holds it (`O _models.py:224-246@b90fe1f`).
+- A `None` value takes the field's default (`:480-481`). A union is validated first, then built as the variant
+  its discriminator names, then as the first variant that builds (`:593-628`). An int read as a float stays an
+  int when the float would change it (`:658-665`).
+- The non-JSON body path: a model `cast_to` still tries the body as JSON; under strict validation a non-JSON body
+  raises `APIResponseValidationError` naming the content type; otherwise the text is returned
+  (`O _response.py:240-264@b90fe1f`).
+- A raw or streamed wrapper marks the call with `X-Stainless-Raw-Response` (`raw` or `stream`) and, for a custom
+  response class, `____stainless_override_cast_to` (`O _response.py:650-817@b90fe1f`, `O _constants.py:5-6@b90fe1f`).
+  The next page of a raw call drops the marker (`O _models.py:920-926@b90fe1f`, `O _base_client.py:201@b90fe1f`).
+- A JSON Lines body is read 64 bytes at a time, one value per line, and the last line need not end in a line
+  break (`A _response.py:142-161@40155da`, `A _decoders/jsonl.py:43-60@40155da`). A blank line fails `json.loads`
+  in A.
+- openai-python's dispatch raises `APIError(message, request, body=error)`, the message being the error's
+  `message` or `An error occurred during streaming` (`P _streaming.py:63-84@5e36cd3`); A's raises
+  `_make_status_error` with the event data (`A _streaming.py:105-114@40155da`). Both are customised; neither is the
+  stock loop.
+
+### Update, 2026-11-14: repository tooling files (task 419)
+
+Read from the pinned cache (`pnpm reference:fetch`, which now includes these three paths for I, O, A and openai-python).
+- `Brewfile` is one formula and a blank line: `brew "rye"` in I and O (`I Brewfile:1@12b6674`, `O Brewfile:1@b90fe1f`),
+  `brew "uv"` in A (`A Brewfile:1@40155da`).
+- `.python-version` is one line: `3.9.18` in I, O and A (`:1` of each), `3.10.16` in openai-python 2.53.0
+  (`P .python-version:1@5e36cd3`), whose `requires-python` is `>= 3.10` (`P pyproject.toml:22@5e36cd3`). The pin tracks the lowest
+  supported minor in both cases seen; the pin for any other minor is UNCONFIRMED.
+- `noxfile.py` exists only in the Rye repos (I, O, openai-python), 9 lines and identical: one session,
+  `test-pydantic-v1`, that installs from `requirements-dev.lock`, then `pydantic<2`, and runs pytest with
+  `--showlocals` and `--ignore=tests/functional` (`I noxfile.py:1-9@12b6674`). A has none.
+- openai-python narrows the classifiers, pyright `pythonVersion` and ruff `target-version` to its floor
+  (`P pyproject.toml:26-30,173,257@5e36cd3`: 3.10 to 3.14, `"3.10"`, `py310`); I, O and A write `py38` under a 3.9 floor.
+
+### Update, 2026-11-14: paginated methods and a page_number page (task 434)
+
+- **H, honcho-python-core** (`9be4f05`, tier A with a fetch-only config pin, ON-26) has a bannered `pagination.py`, and its
+  `.stats.yml` is the four-line pre-stlc form.
+- Its one scheme, `page` (`page_number`), is paired with the config at `honcho-stainless-config@d0fe5dad`. The
+  `SyncPage`/`AsyncPage` fields are `total`, `items`, `page`, `size` and `pages`, in config order and each `Optional` except
+  the items (`H pagination.py:13-18@9be4f05`).
+- H has no `has_next_page` override. Its `next_page_info` reads `self.page`, treats `None` as 1, returns `None` once
+  `self.pages` is reached, and otherwise asks for `PageInfo(params={"page": current_page + 1})` (`:27-37`). Its list methods
+  POST with `body=` and `query=` both, then `method="post"` (`H resources/workspaces/peers/peers.py:154-173@9be4f05`).
+- P has a `pagination.py` (`P pagination.py@5e36cd3`, Stainless-bannered, identical at 2.54.0) with four
+  schemes:
+  - `SyncPage`, a page with no next page and an extra `object` field;
+  - `SyncCursorPage`, which reads the last item's `id` into `after`;
+  - `SyncConversationCursorPage`, which reads `last_id`;
+  - `SyncNextCursorPage`, which reads `next`.
+
+  None of them is an offset, `cursor_url`, top-level-array or `continue_on_empty_items` page.
+- The paginated method shape is the same in A and H: the async twin is a plain `def` that returns an `AsyncPaginator` and
+  calls the sync `maybe_transform` (`A resources/models.py:220-283@40155da`; `H resources/workspaces/peers/peers.py:524,537,570-576@9be4f05`).
+  A POST passes `model=` and then `method="post"` (`H peers.py:171-172`).
+
+<!-- source: 03-stainless-reference/python-output-observed-v1-4.md -->
+
+## Python output observed (v1, part 4: M5 evidence)
+
+This page continues [part 3](python-output-observed-v1-3.md), whose conventions and evidence letters apply (A =
+anthropic-sdk-python `@40155da`, P = openai-python v2.53.0 `@5e36cd3`). It records the forms M5 task 480 writes, the docstring layout of task 432, and the method docstrings of task 432-M.
+
+### An alias with classes, and an object with properties and a map (task 480, 2026-11-22)
+
+Read from the pinned cache. The two P files are newly pinned in `test/reference/openai-python-2.53.0/reference.json`;
+their content at `5e36cd3` matches the 2.54.0 copies line for line below the banner.
+
+- A model whose union holds inline objects puts the objects' classes in its own module, before the alias. `__all__`
+  lists the alias first, then the classes. The model side keeps the discriminated form
+  (`P types/realtime/realtime_audio_formats.py:9-36@5e36cd3`). The params twin is the same, with `TypedDict` classes and
+  a plain `Union` (`P types/realtime/realtime_audio_formats_param.py:8-35@5e36cd3`). A aliases declared models only
+  (`A types/content_block.py:20-38@40155da`).
+- In a params twin, an object with properties and extra keys is three statements before the class that holds it:
+  - a `<Name>Typed` `TypedDict`;
+  - `set_pydantic_config(<Name>Typed, {"extra": "allow"})`;
+  - `<Name>: TypeAlias = Union[<Name>Typed, Dict[str, object]]`.
+
+  The field names the alias. `__all__` lists the alias and leaves out the `Typed` class
+  (`A types/tool_param.py:9,12-34@40155da`). `A types/beta/beta_tool_param.py:11-30@40155da` shows the `Typed` class,
+  the alias and `__all__` the same way, but has no `set_pydantic_config` line, though the pinned spec gives both the
+  same schema. When Stainless writes that line is therefore UNCONFIRMED. No pinned SDK has a `Typed` model class.
+
+### The model and params docstring layout (task 432, 2026-11-28)
+
+Read from the pinned caches (A, I = isaacus-python `@12b6674`, O = OneBusAway python-sdk `@b90fe1f`). Every docstring
+below sits at four spaces, in a `types/` module. The text is the schema's `description`; what is recorded is the layout.
+Checked by rendering each spec description with the rules and comparing the result with the cache: all 178 class and
+field docstrings of I's `types/` from I's hash-verified spec, all 476 of O's from its cached spec, and 779 of A's 796
+from A's cached spec. The other 17 of A's hold text the cached spec does not, most of them JSON that A reformats inside a
+fence (`A types/beta/beta_message.py:39-63`). O's and A's specs cannot be tied to their SHAs, so their agreement
+corroborates the rules and does not pin them.
+
+**Where.**
+- A field's docstring is on the lines after the field (`O types/vehicles_for_agency_list_response.py:31-35`).
+- A class's docstring is its first statement, followed by a blank line (`:28-31`). That holds for a model, an inline
+  object's class, the `…Typed` class of an object with a map (`A types/tool_param.py:15-19`) and a model's params twin
+  (`A types/direct_caller.py:11`, `direct_caller_param.py:11`).
+- A method's params class has none (`I types/reranking_create_params.py:13`), and neither has a page's field
+  (`A pagination.py:13-17`).
+- A streaming split's discriminator field carries its docstring in both classes (`A types/message_create_params.py:317-330`).
+- A `TypeAlias` model has none, though its schema has a description (`A types/model.py:8`, `types/tool_choice_param.py:15`).
+- A field typed by a reference to a schema that is not a declared model carries the referenced schema's description, as
+  does that schema's class (`O types/vehicles_for_agency_list_response.py:49,172`).
+
+**One line or three.** A single paragraph of up to 79 characters is `"""…"""` (`A types/model_capabilities.py:37`,
+`I types/embedding_response.py:22`). At 80 characters it takes three lines: `"""`, the text and `"""`
+(`I types/extractions/qa/answer_extraction_response.py:30-32`).
+
+**Field docstrings.**
+- **Paragraphs.** Blocks are split at blank lines and written one blank line apart. Inside a paragraph every run of
+  whitespace becomes one space, and a table is reflowed as prose with the rest (`I types/ilgs/v1/person.py:102-103`).
+- **Wrapping.** Lines are filled greedily to 80 characters after the indent (`O types/vehicles_for_agency_list_response.py:63-67`).
+  A word longer than that overflows its own line (`A types/thinking_config_enabled_param.py:20-22`). A Markdown link is
+  never split (`I types/reranking_create_params.py:42-44`). A word such as `2.` never starts a line: the word before it
+  moves down with it (`I types/ilgs/v1/segment.py:87-88`).
+- **The opening line.** The first paragraph sits on the opening `"""` line when it is at most 81 characters and more
+  blocks follow (`I types/reranking_create_params.py:21-27`; 81 at `O types/trip_for_vehicle_retrieve_params.py:26`).
+  Otherwise the opening `"""` stands alone (82 at `I types/ilgs/v1/document.py:113-119`). The closing `"""` always has a line
+  of its own.
+- **The summary.** A first paragraph of more than 79 characters has its first sentence (up to `. `) split off as a
+  paragraph of its own when the sentence is at most 81 characters (`O types/trip_for_vehicle_retrieve_params.py:26-30`,
+  `A types/messages/message_batch.py:65-71`). O splits every such sentence of 81 characters or fewer and none of 83 or
+  more (`O :20-23`, 88 characters). I's spec has no case either way, so the rule rests on O and A only.
+- **Lists.** A `- ` item starts its own line, wrapped under a two-space hanging indent, with no blank line between items
+  (`A types/message_create_params.py:216-220`).
+- **Fences.** A fenced block keeps its lines (`A types/completion_create_params.py:47-49`), but A reformats JSON inside
+  one (`A types/beta/beta_message.py:39-63`).
+- **Escapes.** A backslash is written as the text has it: A writes `\n` (`A types/beta/beta_message.py:74`).
+
+**Class docstrings** keep each paragraph line for line and never wrap (`I types/extractions/qa/answer_extraction_response.py:60-62`,
+92 characters; `A types/beta/beta_container_upload_block_param.py:14-17`). They use the same one-line and opening-line rules:
+the first paragraph is on the opening line at 77 characters (`I types/ilgs/v1/span.py:9`) and alone at 175
+(`I types/ilgs/v1/date.py:13`). No class splits off a summary.
+
+**UNCONFIRMED.**
+- The class opening-line threshold between 78 and 174 characters; stainlex uses the field's 81.
+- What ends a sentence other than `. `.
+- List markers other than `- `, numbered lists, headings and block quotes.
+- The code formatting A applies inside a fence; stainlex keeps the fence as written.
+- How `"""`, a text ending in `"`, or a backslash that starts no Python escape (`\d`, a Windows path, `\x` without
+  two hex digits) is written: no pinned docstring holds one. stainlex escapes every `"` another `"` follows (and, on one
+  line, a last `"`), and doubles such a backslash and every `\N`, so the module loads under `-W error`; a backslash
+  that starts an escape is kept, as A keeps `\n`.
+- A class with a docstring and no field.
+
+### The method and wrapper-property docstrings (task 432-M, 2026-11-28)
+
+Read from the pinned caches (A, I, O; P at `5e36cd3`). Each sits at eight spaces, in a `resources/` module. What stainlex
+writes from these, and what stays UNCONFIRMED, is on the [F22 notes](../02-spec/f22-python-m5a.md#432-m-the-method-and-wrapper-property-docstrings-2026-11-28).
+
+- **Text.** The operation's `description` when it has one, else its `summary`: O writes the description where the
+  spec gives both (`O resources/agency.py:54-55`) and the summary where it gives only that (`O resources/block.py:54-55`).
+- **Forms.** `"""config"""` on one line for a method with no argument besides the request options
+  (`O resources/config.py:52`); a longer text wrapped at 80 under an opening `"""` of its own, with no `Args:`
+  (`O resources/agencies_with_coverage.py:52-55`). A first paragraph whose wrapped line holds a sentence end with more
+  text after it on that line goes on the opening line up to that sentence end, cut from the paragraph as already
+  wrapped (`A resources/messages/batches.py:100-108,143-149`; `P resources/files.py:73-77`, `resources/images.py:66-68`).
+  One whose first sentence ends a wrapped line is not cut (`P resources/images.py:619-621`, and `:745`, `:871`,
+  `:1624`, `:1750`, `:1876`). The rule is UNCONFIRMED: A's spec is not tied to its SHA and P's is not pinned.
+- **`Args:`.** Present for any argument besides the request options, even an undocumented path argument
+  (`O resources/agency.py:57-64`). One entry per documented argument in signature order, so a stream overload in its
+  own (`A resources/completions.py:111,209`), a header argument included (`A resources/models.py:65`), an undocumented
+  one left out (`O resources/routes_for_location.py:60-75`). An entry wraps at 80 not counting `name: `, later lines at
+  four more spaces (`I resources/embeddings.py:65-91`), with no summary split
+  (`O resources/arrivals_and_departures_for_location.py:80-81`, whose field docstring splits it,
+  `O types/arrivals_and_departures_for_location_list_params.py:29-32`). Four fixed request-option entries end it
+  (`O resources/agency.py:58-64`, `I resources/embeddings.py:93-99`).
+- **Overloads.** Every stream overload carries the docstring before `...`; the `@required_args` implementation has none
+  (`A resources/completions.py:69-152,367-386`).
+- **Path arguments.** A lists one (`A resources/models.py:63`); O lists none (`O resources/agency.py:57-64`) although its
+  cached spec describes the parameter. A's spec repeats the description on the parameter's schema and O's does not.
+  Neither spec is tied to its SHA, so the rule is UNCONFIRMED.
+- **Wrapper properties.** Fixed text with a README link on the SDK's own repository
+  (`I resources/embeddings.py:30-35,40-44`, `O resources/agency.py:26-31,36-40`, `A resources/models.py:27-32,37-41`).
+  The client's wrapper properties and the sub-resource accessors have none (`I _client.py:128-134`,
+  `I resources/classifications/classifications.py:20-22,73-75`).
+- **Unexplained.** A and P put a short one-sentence text on the opening line in some methods and not others of the same
+  file (`A resources/beta/files.py:80` against `:148`; `P resources/files.py:205` against `:165`).
+
+<!-- source: 03-stainless-reference/python-output-observed-v1-5.md -->
+
+## Python output observed (v1, part 5: query and body together, header parameters)
+
+This page continues [part 4](python-output-observed-v1-4.md). The conventions and evidence letters of
+[part 3](python-output-observed-v1-3.md) apply:
+- A = anthropic-sdk-python v0.90.0 `@40155da`;
+- I = isaacus-python `@12b6674`;
+- O = OneBusAway python-sdk v1.31.0 `@b90fe1f`;
+- H = honcho-python-core `@9be4f05`;
+- L = lumaai-python `@6360134`;
+- lithic = lithic-python v0.130.0 `@a345491`.
+
+lithic is pinned for its surface only: its cache holds one `resources/` file. openai-python v2.54.0 `@03b3ec4` carries
+the Castiron banner, so it never counts as evidence ([breaking changes observed](breaking-change-observed-v1.md) §1).
+It is named below as a lead only.
+
+Everything here was read from the pinned caches in `test/reference/.cache` (task py-writer-gaps, 2026-12-06). The
+search was mechanical:
+- every method of every pinned `resources/` module was scanned for a `query=` and a `body=` transform in one body;
+- every `extra_headers` merge was scanned for `strip_not_given`.
+
+### 1. Query and body parameters on one method
+
+**Where it is shown.** Among the Stainless pins, only H shows it. H has five methods, all paginated `POST` lists:
+- `workspaces.list` (`H resources/workspaces/workspaces.py:135-185`);
+- `workspaces.peers.list` (`resources/workspaces/peers/peers.py:120`);
+- `workspaces.peers.sessions.list` (`resources/workspaces/peers/sessions.py:47-105`);
+- `workspaces.sessions.messages.list` (`resources/workspaces/sessions/messages.py:185-246`);
+- `workspaces.sessions.list` (`resources/workspaces/sessions/sessions.py:131`);
+- the async twins of all five.
+
+A, I, O, L and the cached lithic file show none.
+
+**The rules H shows.**
+- **Signature.** Every argument is keyword-only, after `*`.
+  - A required keyword path parameter comes first.
+  - Then come the query arguments, alphabetical: `page, reverse, size`.
+  - Then come the body arguments: `filters`.
+  - Each optional argument is `T | Omit = omit` (`H resources/workspaces/sessions/messages.py:189-193`,
+    `resources/workspaces/peers/sessions.py:51-54`).
+  - Sorted as one list, `filters` would come first: `workspaces.list` writes `page, size, filters`
+    (`H resources/workspaces/workspaces.py:138-140`).
+- **One params type.** One `TypedDict` holds the keyword path field, then the query fields, then the body field, in
+  the signature's order (`H types/workspaces/sessions/message_list_params.py:11-23`,
+  `types/workspaces/peers/session_list_params.py:11-21`).
+- **The call.**
+  - The body fields go in a dict passed as the call's `body=maybe_transform({...}, x_params.XParams)`, after `page=`.
+  - The query fields go in their own dict, passed as `query=maybe_transform({...}, x_params.XParams)`. That is the last
+    argument of `make_request_options(...)`, after `timeout=timeout`.
+  - Both use the same params type (`H resources/workspaces/sessions/messages.py:229-243`,
+    `resources/workspaces/peers/sessions.py:88-101`).
+  - A keyword path parameter goes in neither dict.
+- **The async twin.** Being paginated, it is a plain `def` that returns its `AsyncPaginator` unawaited. Both transforms
+  are the plain `maybe_transform` (`H resources/workspaces/sessions/messages.py:453-461,495-511`,
+  `resources/workspaces/peers/sessions.py:128-135,167-182`). The module then imports `maybe_transform` alone
+  (`resources/workspaces/peers/sessions.py:10`).
+- **The docstring.** `Args:` follows the signature's order and leaves out the undocumented `filters`
+  (`H resources/workspaces/sessions/messages.py:203-213`), as for any other undocumented argument
+  ([part 2](python-output-observed-v1-2.md)).
+
+**What stainlex writes from this (task py-writer-gaps).**
+- `orderRequestFields` puts the body fields after the others in each group (required, then optional). It does so only
+  when the fields hold both query and body params, so every other method keeps its order.
+- `renderParamsTransforms` writes one transform per location.
+- Both go through the one params type.
+
+**UNCONFIRMED.**
+- **A call that is not paginated.** No Stainless pin shows one. Stainless writes `self._post(path, body=...,
+  options=make_request_options(..., query=...), cast_to=...)`, with `await async_maybe_transform` in the awaited async
+  twin. That is H's pairing composed with the single-location forms already cited
+  (`O resources/arrival_and_departure.py:78-97`, `I resources/embeddings.py:101-117,194-196`).
+- **A required body field beside a required query field.** H's methods have neither, only a required keyword path
+  parameter. The body-last split is therefore applied within each group.
+- **Still refused.** Query and body together beside a stream, or beside a body that is not JSON. No pin shows either
+  (`Unsupported/NotYetWritten`, `query and body parameters together`).
+- **H's own five methods are still refused by stainlex, for another reason.** Their body schema is a union of a model
+  and `null`, which the SDK model sends whole (`a body sent whole`). H writes that body's one property, `filters`, as
+  an argument. The writer rules above are tested on `test/fixtures/target-python/query-and-body`, an operation shaped
+  like `messages.list`, and on the conformance scenario `f19-query-and-body`.
+
+### 2. Header parameters
+
+**The one shown form is a list.** A's methods with a header parameter all take `betas`:
+- the argument is a list, `betas: List[AnthropicBetaParam] | Omit = omit` (`A resources/models.py:48`);
+- it is merged as `extra_headers = {**strip_not_given({"anthropic-beta": ",".join(str(e) for e in betas) if
+  is_given(betas) else not_given}), **(extra_headers or {})}` (`A resources/models.py:77-80`).
+
+Every A method with a header merge has this shape, across `resources/models.py`, `completions.py`, `beta/files.py`, `beta/models.py`,
+`beta/messages/batches.py`, `beta/messages/messages.py` and `beta/skills/*.py`. The beta files also add a fixed beta
+value to the join. The stainlex writer already writes this form (task 478).
+
+**No scalar header parameter is shown.**
+- I, O, H and L have no `strip_not_given` header merge at all. Their only `extra_headers` lines set a fixed `Accept` or
+  `Content-Type`, for example `L resources/generations/generations.py:231` and
+  `H resources/workspaces/sessions/messages.py:291`.
+- The cached lithic file has none.
+- openai-python v2.54.0 merges only the `openai-beta` list, in A's form (`resources/beta/responses/input_items.py:88-91`),
+  and is Castiron in any case.
+- No pinned SDK's generated tests pass a header keyword argument.
+
+So a scalar header parameter, such as lumaai's synthetic regeneration patch 07 (`X-Adoption-Trace`, an optional
+string) or the conformance fixture's `x-trace-id`, stays refused as `a header parameter` (UNCONFIRMED, owner F22). That
+covers how its value is converted, its merge form, its argument name and its place in the signature. The list form
+must not be extended to a scalar without a pin that shows one.
+
+### `id` words in type names (follow-up 481-T, 2026-12-06)
+
+Read from the pinned caches. The writer's rule is in the [F22 surface notes](../02-spec/f22-python-surface-2.md).
+
+| Observation | Evidence |
+|---|---|
+| A plural `ids` word after another word is written `IDs`, in the resource classes, the response type and its nested class | O `resources/route_ids_for_agency.py:23`, `types/route_ids_for_agency_list_response.py:11,14,22`, `resources/stop_ids_for_agency.py:23`@b90fe1f |
+| The same in `types/__init__`, the `api.md` headings, the client imports and the generated test classes | O `types/__init__.py:36,38`, `api.md:115,151`, `_client.py:90,92`, `tests/api_resources/test_route_ids_for_agency.py:17,59`@b90fe1f |
+| The singular in a camelCase wire word is `ID`: the item of `nearbyStopIds` is `…DataEntryNearbyStopID` | O `types/arrivals_and_departures_for_location_list_response.py:277`@b90fe1f |
+| The module keeps `ids` as one snake_case word | O `types/route_ids_for_agency_list_response.py`@b90fe1f |
+| No class name has an `Id` or `Ids` word after another word, and none has another plural initialism (`Urls`, `URLs`, `Apis`) | A, I, O, L, lithic and H, their whole `src/` trees |
+
+Go writes the same words the same way ([Go part 16](go-output-observed-v1-16.md)). A leading or bare `ids`, and any
+other plural initialism, are shown by no pin (UNCONFIRMED).
+
+<!-- source: 03-stainless-reference/python-output-observed-v1.md -->
+
+## Python output observed in public Stainless SDKs (v1)
+
+Stainlex is an open-source SDK generator with the full functionality of Stainless that reads an unchanged
+`stainless.yml`. This page records the shape of the Python SDKs that Stainless generated, as seen in three
+public repositories. It is the evidence base for the Python target ([F22](../02-spec/index.md)). Everything is
+paraphrased: it describes the code and does not copy it. Short identifiers are quoted.
+
+It is one of two pages. This one holds the sources, the banner rule, the drift table, topics 1 to 5 and the
+UNCONFIRMED list. [Part 2](python-output-observed-v1-2.md) holds topics 6 to 14. The method is read-only: the
+sources were read from shallow checkouts at pinned SHAs and nothing from them was run.
+
+### Sources and citation form
+
+| Key | Repository | Pinned ref | Generator vintage |
+|---|---|---|---|
+| A | anthropics/anthropic-sdk-python | `40155da`, v0.90.0, 2026-04-07 | uv, heavily customised. The primary source |
+| I | isaacus-dev/isaacus-python | `12b6674`, v0.16.0, 2026-02-05 | Rye, Prism, a small API with no streaming or pagination. Closest to a stock SDK |
+| O | OneBusAway/python-sdk | `b90fe1f`, v1.31.0, 2026-08-23 | Rye, Steady, 30 endpoints, no streaming. The newest edition |
+
+A citation is `key path:line@sha7`. A path that starts with `scripts/`, `tests/`, `.github/` or `bin/`, or that is a
+root file, is relative to the repository root. Any other path is under `src/<pkg>/`, where `<pkg>` is
+`anthropic`, `isaacus` or `onebusaway`. Line numbers were re-read against the pinned SHAs for this page. They
+are not copied from the recon draft, which was off in several places (see "Corrections to the recon" below).
+
+Retrieved 2026-11-10.
+
+### What counts as generated: the banner rule
+
+The Stainless banner is a first line saying the file was generated from the OpenAPI spec (the exact line is in
+`I _client.py:1@12b6674`). Under the provenance rule
+([design §3.4](../07-implementation/phase-2/m4-design-v1.md), D103 item 2) a Python file counts as Stainless
+evidence only when it carries the banner. Checking every `.py` file in the three repositories gives three tiers,
+not two.
+
+| Tier | Files | Evidence status |
+|---|---|---|
+| 1. Banner present | Root modules `__init__`, `_client`, `_constants`, `_exceptions`, `_resource`, `_version` (and `pagination` in A). Every file under `resources/` and `types/`. `tests/api_resources/**`. A few `examples/` files | Counts as generator output |
+| 2. No banner, fixed runtime | `_base_client`, `_models`, `_types`, `_streaming`, `_response`, `_qs`, `_files`, `_compat`, `_utils/*` (and A's `_legacy_response`, `_decoders/jsonl`). Also the generic `tests/test_*.py` | Fails the literal rule. See below |
+| 3. No banner, customer code | A: `lib/**` (apart from banner-bearing `lib/bedrock` and `lib/vertex` files), `tools/`, `types/parsed_message.py`, `types/beta/parsed_beta_message.py`, `helpers.md`, `tools.md`, `tests/lib/**`, `tests/decoders/` | Never evidence |
+
+Four points follow.
+
+1. **The runtime core has no banner, in any repository.** A scan of `src/<pkg>/*.py` in I and O (both stock,
+   with an empty `lib/`) shows that `_base_client.py`, `_models.py`, `_streaming.py` and the rest start with no
+   banner. The recon draft said the opposite. Taken literally, the §3.4 rule would exclude the most important
+   Python evidence (retries, headers, models, streaming).
+2. **The Go clause fits tier 2 and should be applied to it.** §3.4 admits Go runtime files that are identical
+   across two independent SDKs of the same vintage. The tier-2 files are the same kind of file. After
+   normalising the package name, `_utils/_json`, `_sync`, `_proxy` and `_logs` are byte-identical across A, I and O,
+   `_utils/_transform` and `_typing` are identical in I and O, and `_path` in A and O. Larger files (`_base_client`,
+   `_models`) differ by 4 to 80 lines between I and O, so they are the drift table's subject, not a byte contract.
+   This page therefore treats tier 2 as evidence **when I and O agree** and labels any A-only line as customised.
+   The rule needs a ruling: see the concerns in the task report.
+3. **A banner does not make every line generated.** A's `_constants.py` carries the banner but holds customer
+   constants (the two legacy prompt strings and a per-model token map, `A _constants.py:16-29@40155da`). This
+   matches the third bullet of §3.4 (a line counts only if a codegen commit introduced it, which this recon
+   could not check, so such lines are labelled custom here).
+4. **Commit author is not a signal.** Stainless re-commits preserved human patches under the bot's name, so the
+   bot dominates even customised files. The banner is the discriminator and authorship is only corroboration.
+
+All three pinned releases come from before any generator switch, so the "release before a switch" clause is met.
+
+### Drift across the three repositories
+
+Ordered oldest to newest by evidence. "Absent" means the grep found nothing in that repository.
+
+| # | Difference | A (Apr 2026) | I (Feb 2026) | O (Aug 2026) |
+|---|---|---|---|---|
+| 1 | Mock server | Steady `0.20.2` (`A scripts/mock:25@40155da`) | Prism `5.15.0` (`I scripts/mock:24@12b6674`) | Steady `0.22.1` (`O scripts/mock:8@b90fe1f`) |
+| 2 | Package manager | uv, switched at 0.52.2 (`A CHANGELOG.md:829@40155da`) | Rye | Rye |
+| 3 | `path_template()` percent-encoding helper | present (`A _utils/_path.py`) | absent | present (`O _utils/_path.py:78@b90fe1f`) |
+| 4 | `EagerIterable`, `deepcopy_with_paths` | absent | absent | present, emitted though unused (`O _models.py:476`, `O _files.py:128@b90fe1f`) |
+| 5 | `<PKG>_CUSTOM_HEADERS` env var | absent | absent | present (`O _client.py:158-166@b90fe1f`) |
+| 6 | Query kept from a hard-coded URL | present (`A _base_client.py:558@40155da`) | absent | present (`O _base_client.py:545@b90fe1f`) |
+| 7 | TCP keep-alive transport, `x-stainless-timeout` header | present (`A _base_client.py:851`, `:444@40155da`) | absent | absent |
+| 8 | `.stats.yml` keys | four | four | one (`configured_endpoints` only, `O .stats.yml:1@b90fe1f`) |
+| 9 | Release plumbing | Stainless trigger action | none in repo | own workflow plus staging sync |
+| 10 | `Querystring` `indices` array format | implemented, `k[0]=a` (`A _qs.py:103-107@40155da`) | raises `NotImplementedError` (`I _qs.py:103-104@12b6674`) | implemented (`O _qs.py:99-103@b90fe1f`) |
+| 11 | `Stream` and `AsyncStream` constructors take `options` | yes (`A _streaming.py:58,177@40155da`) | no (`I _streaming.py:28,91@12b6674`) | yes (`O _streaming.py:35,100@b90fe1f`) |
+| 12 | Module holding the raw-response wrapper | `_legacy_response` (A only, `A _legacy_response.py:378@40155da`) | `_response` (`I _response.py:735@12b6674`) | `_response` (`O _response.py:740@b90fe1f`) |
+
+Rows 1 and 2 are the switch points: O's changelog records the move from Prism to Steady (`O CHANGELOG.md:164@b90fe1f`).
+Row 4 means a newer generator emits helpers before any resource uses them, so stainlex should emit them with
+the runtime, not on demand. Rows 10 to 12 are tier-2 differences: where I differs from A and O, the older vintage lacks a feature, and the newest
+vintage (O) is the target. `openapi_dumps` (`_utils/_json.py`) exists in all three, so it is not drift.
+
+Under D103 item 7, stainlex reproduces the newest vintage (O) and lists A-only items as divergences or custom code.
+
+### Corrections to the recon
+
+The R6 recon draft was checked against the pinned sources while writing this page. Four claims did not hold and are
+corrected here, and several line references were moved:
+
+- "Every generated file starts with the banner": false for tier 2 (above).
+- `src/open_transit/lib/` in O is not custom helper code. It holds only a `.keep` file, as O's `src/onebusaway/lib/`
+  does. The name is the SDK's earlier project name (`O .github/workflows/ci.yml:67@b90fe1f` still names an
+  `open-transit-python` mirror), so it is most likely a rename leftover. UNCONFIRMED.
+- "I has an f-string bug in `_files.py` that O fixed": false. Both have the `f` prefix (`I _files.py:58@12b6674`,
+  `O _files.py:60@b90fe1f`). The row is dropped.
+- The async list method's signature was UNCONFIRMED in the recon. It is now read (topic 8, in part 2).
+
+---
+
+### 1. Repo layout
+
+Top level in A: `.devcontainer .github .inline-snapshot .vscode bin examples scripts src tests`, then
+`.python-version`, `.release-please-manifest.json`, `.stats.yml`, `Brewfile`, `CHANGELOG.md`, `CONTRIBUTING.md`,
+`api.md`, `pyproject.toml`, `release-please-config.json`, the lock files, and the docs `README.md`, `SECURITY.md`,
+`helpers.md`, `tools.md`. The Rye repos (I, O) have `noxfile.py`, `requirements.lock` and `requirements-dev.lock`
+instead of `uv.lock`. `helpers.md`, `tools.md` and `.inline-snapshot/` exist only in A and are customer files.
+
+`src/<pkg>/` modules common to all three: `__init__ _base_client _client _compat _constants _exceptions _files _models
+_qs _resource _response _streaming _types _version`, `py.typed`, and the directories `_utils`, `lib`, `resources`,
+`types`.
+
+- A only: `_legacy_response.py`, `_decoders/jsonl.py`, `pagination.py`, `tools/`, `_utils/_httpx.py`. These appear
+  only when the API needs them (pagination and JSONL) or when the customer wrote them.
+- `_utils/` holds `_compat _datetime_parse _json _logs _proxy _reflection _resources_proxy _streams _sync _transform
+  _typing _utils` everywhere, plus `_path` in A and O.
+- `lib/` is an empty directory with a `.keep` file on a stock SDK (`I lib/.keep@12b6674`).
+- `_version.py` is two lines: the package title, and a version string with a release-please marker comment
+  (`I _version.py:3-4@12b6674`).
+- None of the three has a module-level singleton client or a `_module_client.py`.
+
+`types/` holds one file per model or params type, in snake case. `types/__init__.py` re-exports every public name
+with the `X as X` form. Models shared across resources go in `types/shared/`. Namespaced resources get nested
+directories. `resources/` holds one module per resource, a directory per resource that has sub-resources, and
+`resources/__init__.py` re-exports six names per resource (sync, async and four wrapper classes).
+
+`tests/`: `api_resources/` mirrors `resources/`, then `conftest.py`, `utils.py` and one test file per core module
+(`test_client test_models test_qs test_files test_response test_streaming test_transform test_utils/` and others).
+A adds `lib/` and `decoders/`. I and O lack `test_legacy_response.py`.
+
+`scripts/`: `bootstrap format lint mock test` and `utils/ruffen-docs.py`. A adds `detect-breaking-changes` and
+`utils/upload-artifact.sh`. `bin/` holds `check-release-environment` and `publish-pypi`.
+
+`.github/workflows/`:
+
+| Repo | Workflows |
+|---|---|
+| A | `ci claude create-releases detect-breaking-changes publish-pypi release-doctor` |
+| I | `ci publish-pypi release-doctor` |
+| O | `ci publish-pypi release-doctor release-please stlc-promote stlc-sync` |
+
+O's last three belong to a staging and production repository pair. They are gated on the `-python-staging` repo
+name (`O .github/workflows/stlc-sync.yml:91@b90fe1f`) and keep the two trunks in step. They are plumbing for the
+hosted workflow, not SDK output.
+
+`release-please-config.json` is the same in all three except the `extra-files` path and the schema host (A and I use
+`stainless-api/release-please`, O uses `googleapis/release-please`, `A release-please-config.json:5@40155da`).
+Settings: release type `python`, a `v` tag prefix, no component in the tag, `prerelease` versioning,
+`bump-minor-pre-major`, and the PR title `release: ${version}` (lines 6 to 13 and 62). Changelog sections
+feat, fix, perf, revert, chore, docs, style, refactor and build are visible, and test and ci are hidden.
+
+`.stats.yml` (A, I): `configured_endpoints`, `openapi_spec_url`, `openapi_spec_hash`, `config_hash`
+(`A .stats.yml:1-4@40155da`). O has only the endpoint count. `scripts/mock` reads the spec URL from this file.
+
+### 2. pyproject.toml
+
+Build backend: `hatchling==1.26.3` plus `hatch-fancy-pypi-readme` (`A pyproject.toml:96-97@40155da`, same in I, O).
+The readme is dynamic: fragments rewrite relative links to absolute GitHub links. The wheel packages
+`src/<pkg>`, and the sdist adds config files, `bin`, `examples`, `src` and `tests`.
+
+| Dependency | A | I | O |
+|---|---|---|---|
+| httpx | `>=0.25.0, <1` | `>=0.23.0, <1` | `>=0.23.0, <1` |
+| pydantic | `>=1.9.0, <3` | same | same |
+| typing-extensions | `>=4.14, <5` | `>=4.10, <5` | `>=4.14, <5` |
+| anyio, distro | `>=3.5.0, <5`, `>=1.7.0, <2` | same | same |
+| sniffio | unpinned | unpinned | unpinned |
+
+A adds `jiter` and `docstring-parser` for its helpers (`A pyproject.toml:18-19@40155da`). `requires-python` is `>= 3.9`
+in all three, classifiers run 3.9 to 3.14, and the package is marked `Typing :: Typed`. The licence differs per
+customer. Extras: `aiohttp = ["aiohttp", "httpx_aiohttp>=0.1.9"]` is generated everywhere (`A pyproject.toml:42@40155da`).
+A also has customer extras (`vertex`, `aws`, `bedrock`, `mcp`). No `websockets` or `standardwebhooks` extra
+exists in any repo.
+
+Tool settings are the same text in all three apart from the package name:
+
+- pytest: `testpaths=["tests"]`, `--tb=short -n auto`, `xfail_strict`, `asyncio_mode="auto"`, a session-scoped loop,
+  and `filterwarnings=["error"]` (`A pyproject.toml:136-139@40155da`).
+- pyright: `strict`, Python 3.9, `reportImplicitOverride`, with private-usage and import-cycle checks off. Pinned to
+  `1.1.399`. mypy is pinned to `1.17` with strict-style flags, and it skips `_files.py`, `_dev` and `tests`.
+- ruff: line length 120, `target-version="py38"` although the package needs 3.9 (`A pyproject.toml:227-229@40155da`),
+  grouped output, docstring code formatting. It lints `I, B, F401, FA102, E722, ARG, T201, T203, TC004, TID251`,
+  ignores `B006`, bans `functools.lru_cache` (use `_utils.lru_cache`, `A _utils/_utils.py:398@40155da`), and sorts
+  imports by length (`length-sort`, lines 272-273), with three more isort keys on lines 274-275 (see the
+  2026-11-13 update in [part 3](python-output-observed-v1-3.md)).
+- Dev dependencies: pyright, mypy, respx, pytest, pytest-asyncio, ruff, time-machine, dirty-equals, rich,
+  pytest-xdist, importlib-metadata. Rye adds `nox`. A adds `boto3-stubs`, `inline-snapshot`, `griffe` and
+  `http-snapshot` for its custom tests.
+
+**Rye form (I, O).** A `[tool.rye]` table with `managed=true` and a `dev-dependencies` list (`I pyproject.toml:46@12b6674`),
+a `[tool.rye.scripts]` table (line 64), and `requirements.lock` plus `requirements-dev.lock`. The Pydantic v1 run is a
+nox session that installs `pydantic<2` (`I noxfile.py:1-9@12b6674`).
+
+**uv form (A).** `[tool.uv]` with `managed=true` and `required-version=">=0.9"` (`A pyproject.toml:54@40155da`), a
+`conflicts` block between the `pydantic-v1` and `pydantic-v2` groups and the `mcp` extra (line 57), dependency groups for
+dev and the two Pydantic majors, a committed `uv.lock`, and a `requirements-dev.lock` exported by `scripts/bootstrap`.
+
+What picks Rye or uv is not decidable from the pins: A moved in mid-2025 and O, the newest edition, is still on Rye.
+For stainlex the safe reading is that uv is the current direction and Rye is legacy that is still emitted.
+UNCONFIRMED whether it is a config option.
+
+### 3. Client (`_client.py`)
+
+**Classes.** A sync class and an async class (`Anthropic(SyncAPIClient)`, `AsyncAnthropic(AsyncAPIClient)`), then the
+aliases `Client` and `AsyncClient` at the end of the file (`A _client.py:657-659@40155da`, `I _client.py:588-590@12b6674`).
+The names come from the customer's configured client name (`Isaacus`, `OnebusawaySDK`).
+
+**Resources.** Each resource is a `@cached_property` that imports its class inside the property body, with
+`TYPE_CHECKING` imports at the top. The client also has `with_raw_response` and `with_streaming_response` properties
+(`A _client.py:143@40155da`) that return aggregate wrapper classes (`:533` and `:595`), which build each resource's wrappers.
+
+**Constructor.** All arguments are keyword-only: the auth option or options (A has two schemes, so it has `api_key` and
+`auth_token`), `base_url`, `timeout` (default `not_given`), `max_retries` (default `DEFAULT_MAX_RETRIES`),
+`default_headers`, `default_query`, `http_client`, and `_strict_response_validation` (`A _client.py:62@40155da`). The
+docstring says which environment variables are read.
+
+**Environment variables.** The key variable is `<PKG>_API_KEY` and the URL variable is `<PKG>_BASE_URL`. O differs:
+`ONEBUSAWAY_API_KEY` for the key (`O _client.py:146@b90fe1f`) but `ONEBUSAWAY_SDK_*` for the URL and the custom headers
+(`:158`), so the key variable is configured separately. The log level is `<PKG>_LOG` (`I _utils/_logs.py:17@12b6674`).
+
+**Missing credentials.** A required key raises the package's own error at construction (`I _client.py:76-80@12b6674`,
+`O _client.py:146-150@b90fe1f`). When credentials are optional (A has two optional schemes), `_validate_headers` raises a
+`TypeError` unless a credential or an explicit `Omit()` for that header is present (`A _client.py:185@40155da`).
+
+**Base URL.** A hard-coded fallback string in the constructor (`A _client.py:103@40155da`, `I _client.py:86@12b6674`,
+`O _client.py:156@b90fe1f`). No `environments` mapping appears in any repo. A trailing slash is always enforced
+(`A _base_client.py:404@40155da`).
+
+**Auth headers.** The `auth_headers` property merges one dict per scheme (`A _client.py:157-168@40155da`). A bearer
+scheme gives `Authorization: Bearer <key>` (`I _client.py:146@12b6674`) and an API-key header scheme gives `X-Api-Key`
+(A). O sends its key as a query parameter by overriding `default_query` (`O _client.py:378-386@b90fe1f`), with a
+`_get_api_key_query_param` hook (`:439`).
+
+**Default headers.** The base defaults, then `X-Stainless-Async` (`"false"` for sync, `async:<library>` from sniffio
+for async, `A _client.py:179,419@40155da`), then fixed customer headers (A adds `anthropic-version`, line 180), then
+the custom headers.
+
+**`copy` and `with_options`.** `with_options = copy` (`A _client.py:251@40155da`). The signature repeats the
+constructor options plus `set_default_headers` and `set_default_query`. The `set_*` forms are mutually exclusive with
+their `default_*` partners and raise `ValueError`. Values fall back with `x or self.x`, and the `http_client` is reused
+so copies share one pool.
+
+**Query format.** The base client returns a default `Querystring()`. A overrides it with `array_format="comma"`
+(`A _client.py:152-153,392-393@40155da`). The choice is per API, see topic 11 in part 2.
+
+**Status errors.** `_make_status_error` maps a code to a class, ending in `APIStatusError` (see topic 9). The stock mapper
+is at `I _client.py:209-237@12b6674`.
+
+A-only on the class: the legacy prompt constants (`A _client.py:59@40155da`), which are customer config.
+
+### 4. The base client (`_base_client.py`, tier 2)
+
+**Structure (A).** `PageInfo` (123), `BasePage` (174), `BaseSyncPage` (235), `AsyncPaginator` (284), `BaseAsyncPage` (323),
+`BaseClient` (368), `_DefaultHttpxClient` (842), `SyncAPIClient` (914), `AsyncAPIClient` (1552), `make_request_options`
+(2090), `ForceMultipartDict` (2127) and `get_platform` (2156). All `@40155da`. The file is not bannered, so these are
+quoted as the shared runtime, with I and O as corroboration.
+
+**Constants** (`_constants.py`, bannered): the raw-response header name, the cast-override header name, 2 retries, a
+0.5 s first delay and an 8 s cap. The timeout and pool size are customer-tunable. Stock output has a 60 s timeout
+with a 5 s connect, and 100 connections with 20 kept alive (`I _constants.py:6-11@12b6674`). A has 600 s and 1000 with
+100 (`A _constants.py:8-11@40155da`). The retry constants (2 retries, 0.5 s, 8 s) are the same in A and I (`A _constants.py:10,13-14@40155da`). The README template reads the same constant, so its "1 minute" text follows it.
+
+**Retries** (`A _base_client.py:745-840@40155da`). I and O have the same logic at `_should_retry` (`I _base_client.py:771@12b6674`, `O _base_client.py:775@b90fe1f`), the `retry-after-ms` read (`I :725`, `O :729`), the jitter line (`I :767`, `O :771`) and the loop (`I :984`, `O :988`).
+
+- A request is retried on a timeout, on any other transport error, and when `_should_retry` (`:803`) says so. An
+  `x-should-retry` header forces the answer. Otherwise 408, 409, 429 and any status of 500 or more retry.
+- The delay reads `retry-after-ms` first (`:757`), then `retry-after` in seconds, then an HTTP date. A value in the range
+  above 0 and up to 60 is used as is. Otherwise the delay is `min(0.5 * 2**n, 8.0)` times a jitter of `1 - 0.25 * random()`
+  (`:799`), so jitter only shortens it, and the code comment about plus or minus does not match the code.
+- The loop is `range(max_retries + 1)` (`:1057` sync, `:1697` async). A `None` for `max_retries` raises `TypeError` in the
+  constructor (`:399`). On exhaustion the error is `APITimeoutError`, `APIConnectionError` or the status error.
+
+**Request building.** `_build_request` (`:490`) merges `extra_json` into a mapping body (anything else raises
+`RuntimeError`), merges default and per-call query, drops `Content-Type` for GET, and serialises JSON with
+`openapi_dumps` (`:578`). It supports a raw `content=` body that excludes `json_data` and `files`. For multipart it drops
+the JSON content type so httpx writes the boundary, and `ForceMultipartDict` forces multipart when there are no
+files. Underscores in a host name are replaced for SNI (`:562`).
+
+**Headers** (`_build_headers`, `:440`).
+
+- Platform headers, cached: `X-Stainless-Lang: python`, package version, OS, architecture, runtime, runtime version
+  (`A :724,2199@40155da`; I and O build the same six headers, `I _base_client.py:2055-2062@12b6674`, `O _base_client.py:2059-2066@b90fe1f`). The async client resolves them off the event loop because it can do blocking IO.
+- `User-Agent` is `<Client>/Python <version>`.
+- `x-stainless-retry-count` is the retry number, unless the caller set or omitted it (`A :463-464@40155da`, `I :450-451@12b6674`, `O :450-451@b90fe1f`), and
+  `x-stainless-read-timeout` is the effective read timeout when it is not None (`A :465-470`, `I :452-457`, `O :452-457`). `x-stainless-timeout` is A only.
+- A key `stainless-python-retry-<uuid>` is generated once per non-GET request (`:839`) but is sent only when
+  `_idempotency_header` is set (`:456`), and in all three repos it is `None` (`:396`, `I _base_client.py:391@12b6674`).
+  So no idempotency header is ever sent. How the header name is configured is UNCONFIRMED.
+
+**Timeouts.** The constructor takes a float, an `httpx.Timeout` or `None`. When none is given and a custom
+`http_client` carries a non-default timeout, that one is adopted.
+
+**HTTP clients.** `DefaultHttpxClient` and `DefaultAsyncHttpxClient` (`:842`, `:1457`) set timeout, limits and
+`follow_redirects=True`. A also builds a transport with TCP keep-alive options (`:851-860`) and proxy mounts from the
+environment. `DefaultAioHttpClient` wraps `httpx_aiohttp` and raises `RuntimeError` naming the `aiohttp` extra when it is
+missing. The sync wrapper closes the client in `__del__`, and the async wrapper schedules `aclose`.
+
+### 5. Models and params
+
+**Models** (`_models.py`, tier 2, 918 lines in A). `BaseModel` has `extra="allow"` and `defer_build` driven by the
+`DEFER_PYDANTIC_BUILD` env var, default true (`A _models.py:97-110@40155da`, `I _models.py:97-110@12b6674`, `O _models.py:107-120@b90fe1f`). `scripts/test` sets it false. The Pydantic
+v1 and v2 split is `PYDANTIC_V1 = pydantic.VERSION.startswith("1.")` (line 20 of `_compat.py` in all three) with shims for
+`model_copy`, `model_dump` and `model_parse` (`A _compat.py:122-175@40155da`, `I _compat.py:122-162@12b6674`, `O _compat.py:122-169@b90fe1f`). `construct()` (`A :211`, `I :195`, `O :205`) builds nested models
+without validation, and that is the default response path. `validate_type` runs only under strict validation. Public
+helpers are `to_dict` (`A :129`, `I :113`, `O :123`) and `to_json` (`A :167`, `I :151`, `O :161`), whose flags default to `use_api_names` and `exclude_unset`.
+Aliased fields read as `snake_case: T = FieldInfo(alias="camelCase", default=None)`
+(`O types/agency_retrieve_response.py:27@b90fe1f`). Discriminated unions use `Annotated[Union[...],
+PropertyInfo(discriminator="...")]` built through `DiscriminatorDetails` (`A _models.py:626@40155da`, `I :610`, `O :690`). `_request_id` on
+top-level models is A's own addition (A-only, custom).
+
+`FinalRequestOptions` is a Pydantic model with the fields `method url params headers max_retries timeout files
+idempotency_key post_parser follow_redirects content json_data extra_json` (`A _models.py:856@40155da`). I and O have the matching input type (`I :794`, `O :874`), but the field list was read in A only. The public
+per-call subset is the `RequestOptions` TypedDict (`A _types.py:117`, `I _types.py:116`, `O _types.py:119`).
+
+**Types** (`_types.py`). `NotGiven` with the `not_given` instance and the legacy `NOT_GIVEN` alias (`A _types.py:128,158@40155da`, `I :127,157`, `O :130,160`),
+`Omit` with `omit` (`A :161`, `I :160`, `O :163`), both falsy. `Headers = Mapping[str, str | Omit]` (`A :196`, `I :195`, `O :198`). File types are `FileTypes`, a
+content value or a tuple of name, content, type and headers (`A :69`, `I :68`, `O :71`). Raw uploads use `BinaryTypes` (`A :66`, `I :65`, `O :68`). `NoneType`
+is exposed for `cast_to=NoneType` (`I _types.py:104-105@12b6674`). `SequenceNotStr` stops a bare `str` being accepted where
+a list of strings is wanted.
+
+**Params.** `TypedDict(total=False)` with `Required[...]` for required keys. A wire name that differs is expressed
+as `Annotated[T, PropertyInfo(alias="wireName")]` (`O types/arrival_and_departure_retrieve_params.py:13@b90fe1f`).
+`PropertyInfo` takes `alias`, `format`, `format_template` and `discriminator`, and `PropertyFormat` is `iso8601`,
+`base64` or `custom` (`A _utils/_transform.py:41-44@40155da`). `maybe_transform` (`:78`) and `async_maybe_transform` (`:284`)
+walk the TypedDict to rename keys and format dates and base64. A header can be declared as a param and sent as a
+header: A's `betas` param is joined by commas into `anthropic-beta` (`A resources/models.py:48,78@40155da`).
+
+**Enums.** An inline `Literal[...]`. A named enum is a `TypeAlias` module (`A types/model.py:8@40155da`), and an
+extensible one is `Union[Literal[...], str]`. A nullable optional field is `Optional[T] = None`, and an open object is
+`Dict[str, object]`.
+
+**File naming under `types/`.**
+
+| Kind | File | Class |
+|---|---|---|
+| Response model | `<snake>.py` | `<Pascal>` (`A types/text_block.py:12@40155da`) |
+| Per-endpoint response | `<resource>_<method>_response.py` | `<Resource><Method>Response` (`O types/agency_retrieve_response.py`) |
+| Nested inline object | same file | the path concatenated (`...ResponseData`, `...ResponseDataEntry`), all in `__all__` |
+| Method params | `<resource>_<method>_params.py` | `<Resource><Method>Params` |
+| Reused schema as request body | `<name>_param.py` | `<Name>Param` (`A types/text_block_param.py:14@40155da`), beside the response model |
+| Streaming split | the params file | `...Base`, `...NonStreaming`, `...Streaming`, and a `Union` of the last two (`A types/completion_create_params.py:26-136@40155da`) |
+| Shared across resources | `types/shared/` | for example `References`, `ResponseWrapper` in O |
+
+Method names in file names come from the Stainless method name (`create`, `retrieve`, `list`), not the HTTP verb.
+Deprecated aliases stay as `TypeAlias` lines with a docstring string (`A types/completion_create_params.py:104-133@40155da`).
+
+---
+
+### UNCONFIRMED list
+
+Each item says what is unknown and where it came from. Topics 6 to 14 are in [part 2](python-output-observed-v1-2.md).
+
+1. What decides Rye over uv for a new SDK (topic 2). A 2026-created SDK would settle it.
+2. How the idempotency header name is set (topic 4). `_idempotency_header` is `None` in all three.
+3. Whether A's SSE event dispatch is generator output or a retained patch, and whether the JSONL decoder is emitted
+   automatically (topics 7 and 14). The banner is not conclusive for a file that was edited afterwards.
+4. The shape of generated `environments`, webhooks and websockets (topics 3 and 10). No pinned repo has any of them.
+5. Offset and limit page classes (topic 8). Only A has pagination, and only token, cursor and id-based pages.
+6. Why O has `src/open_transit/` and why its `.stats.yml` lacks a spec URL (topic 1). A rename leftover is likely.
+7. Which config option controls the `Resource` class suffix (topic 6). I and O have it and A does not.
+8. Whether A's unmapped 503 and 504 error classes are intended (topic 9).
+9. Where the environment variable prefix comes from (topic 3). O mixes `ONEBUSAWAY_API_KEY` and `ONEBUSAWAY_SDK_*`.
+10. Whether the tier-2 runtime files, which have no banner, may count as evidence. This is a rule question for the
+    user, not an observation. See "What counts as generated" above.
+
+<!-- source: 03-stainless-reference/reference-sdks-v1.md -->
+
+## Phase 2 reference SDKs
+
+Stainlex is an open-source SDK generator that rebuilds the full functionality of Stainless. Phase 2 adds Python and
+Go output, and it needs real Stainless-generated SDKs to compare against. This page records which public SDKs were
+chosen as reference fixtures, which were rejected and why, what the `.stats.yml` file proves, and what is still
+unconfirmed.
+
+**Sources.** Everything comes from recon R1 (read-only, decision D97), run on 2026-11-10 with the GitHub API,
+HTTP HEAD requests and the Wayback CDX index. The repositories above were read at the pinned commits below. All were
+retrieved 2026-11-10. Nothing cloned during the recon was executed. The choice is
+[D103](../06-decisions/decision-log-phase-2.md) item 1 (design §3.2 of the M4 design). Anything not directly
+observed is marked **UNCONFIRMED**.
+
+**Pins.** The `reference.json` files that record these pins land with task 303, at
+`test/reference/<fixture>/reference.json`. They do not exist yet, so the path is plain text here, not a link. Until
+then this page is the only record, and it is taken from R1's SHAs.
+
+### 1. The fixture table
+
+Eight fixtures: three Python, four Go, and one surface-only reference. Go **v1** and **v2** name the generated
+surface, not the module path. v1 is `field.go` with `param.Field[T]` and the `F`, `Null` and `Raw` helpers, and no
+`packages/param`. v2 is `packages/param` and `packages/respjson` with `param.Opt[T]`. The `/vN` module suffix does
+not predict the surface: anthropic-sdk-go at the pin is module v1.x yet already v2-surface.
+
+| Fixture | Language and surface | Pin | Role | Spec | Config pairing evidence |
+|---|---|---|---|---|---|
+| anthropic-sdk-python | Python, uv | v0.90.0 `40155dac9afd9a8ae5d2bb70e1269a2c2671026e` | Parity | Archived on Wayback, SHA-256 verified | No public config; derived. Same `config_hash` as anthropic-sdk-typescript 0.85.0 |
+| isaacus-python | Python, Rye | `12b6674c5e050a83614c4f50fd0a6f848747aa94` (2026-02-05, between tags) | Adoption | `isaacus-dev/openapi@7055efce`: MD5 `8343f878...` equals `openapi_spec_hash`; SHA-256 `a9cacf65...` equals the URL hash | MD5 of `config/stainless.yaml@4d7631bd25f78e3cec9c9fcb73731ed8f4129206` (`9040e735...`) equals `config_hash`; byte-identical to the already pinned config. The only fully verified triple |
+| OneBusAway python-sdk | Python, Rye | v1.31.0 `b90fe1f15304f94c8af9ef80c489d118039b48c4` (2026-08-23) | Adoption | `OneBusAway/sdk-config` `stainless/openapi.yml` | Date only: `sdk-config@c42d3d0a` (2026-08-23 07:01 UTC) precedes the SDK commit at 07:12. The SDK `.stats.yml` has no hashes. UNCONFIRMED |
+| anthropic-sdk-go | Go v2 | v1.31.0 `80df704eaf3b37a240e52bd22a46096637c6e2d7` | Parity | The same archived spec | Derived; same `config_hash` as the Python pin |
+| hypeman-go | Go v2 | v0.21.0 `8dd4897f39b16acbdbbfe1d72bfcd15a467719c8` (2026-07-28) | Adoption, with real hand-written `lib/` | `kernel/hypeman@ebac6953`: `openapi.yaml` MD5 equals `openapi_spec_hash` | MD5 `6c3d12df...` of `stainless.yaml@ebac695358a148ecf83102e35a4311b9a358f33e` equals `config_hash`. Exact. The already pinned `kernel/hypeman` revision `8e3604ed` is later and matches no SDK, so `ebac6953` is a new fixture revision |
+| OneBusAway go-sdk | Go v1 | v1.16.0 `f279718bf2808d8b49ca2d25869fc4aa97094c5a` (2026-08-23) | Adoption | As the Python row | Date only (go-sdk commit 07:11 follows the config at 07:01). UNCONFIRMED |
+| knock-go | Go v1 | v1.5.0 `4b86a0d68f0ac65c1b1ccca2cca5b4893ee572ac` (2025-06-06) | Surface reference | Spec UNCONFIRMED | `knocklabs/docs@7f0146cf` (2025-05-15) MD5 `2ae8965d...` equals `config_hash` for knock-go v1.1.0 to v1.5.0 |
+| openai-python | Python | v2.54.0 `03b3ec474241fe3a73c4818dc6b886da28faaf91` (2026-08-11) | Surface only, no parity claim | Not reproducible | None |
+
+#### Facts that shaped the choices
+
+- **One spec serves three languages.** The Anthropic spec hash `04225437...c83cc9` appears in the `.stats.yml` of
+  both anthropic-sdk-python (commit `c78eef7e`, first tagged in v0.90.0) and anthropic-sdk-go (commit `7c42ca9b`,
+  first tagged in v1.31.0). Both also carry the same `configured_endpoints` (34), `openapi_spec_hash`
+  (`cae9199a...`) and `config_hash` (`fcc34074...`) as anthropic-sdk-typescript. So one spec plus one derived config
+  gives parity in TypeScript, Python and Go.
+- **The next releases are not usable.** Python v0.91.0 and Go v1.32.0 keep the spec hash but add hand-written Bedrock
+  code. The releases before (0.89.0 and 1.30.0) and after (0.92.0 and 1.33.0) carry other specs.
+- **The Wayback copy is gzip-compressed.** The capture `20261016214042` is a 70,813-byte gzip body that decodes to
+  730,666 bytes, and its SHA-256 equals the hash above. The live bucket returns 404. The fetcher must therefore
+  decode content-encoding.
+- **The openai-python row exists because of D103 item 1.** It is the last Stainless-era release (the repository moved
+  to Castiron on 2026-08-12). It is read for webhooks, WebSockets and multiple environments, and every file read
+  must pass the design's provenance rule.
+
+### 2. Rejected or deferred
+
+| Candidate | Reason |
+|---|---|
+| lithic-python, lithic-go | Spec not recoverable (0 of 12 sampled spec URLs on Wayback, bucket 404) and no config. They stay read-only surface references (lithic-go has the clearest Go v1 surface) |
+| openai-go, and openai-python beyond v2.54.0 | Generated by Castiron since 2026-08-12. The Stainless-era spec (`31fcc3c9...`) was not found in public `openai-openapi` history (9 commits checked), the bucket returns 404 and Wayback has no capture |
+| kernel-python-sdk, kernel-go-sdk | No public spec or config for the main API |
+| hypeman-python | Three `.stats.yml` commits and no hashes |
+| lightspark grid | Only Kotlin and JS SDKs exist |
+| scale-agentex-python | The config (changed 2026-09-25) is newer than the SDK's last `.stats.yml` (2026-09-21); hand-edited tree; Python 3.11 or later |
+| sdk-python-apollo | One endpoint, hand edits after generation, and the config MD5 differs from `config_hash`. Useful only as a negative adoption test |
+| stainless-v0, pet-store and other pinned configs | No Python or Go SDK repositories found. Not exhaustively searched for the configs not listed |
+
+R1 also listed knock-python v1.5.0 and openmrp-go v0.36.0 as optional extras. They are not in the fixture set:
+knock-python duplicates knock-go, and openmrp's spec is not public.
+
+### 3. What `.stats.yml` proves
+
+- **`config_hash` is the MD5 of the raw Stainless config bytes.** Checked against the isaacus config (equals
+  `config_hash` at `12b6674c`), 28 revisions of the kernel/hypeman config, and a knocklabs/docs revision.
+- **`openapi_spec_hash` is the MD5 of the source spec file.** Checked for isaacus and kernel/hypeman.
+- **The hash inside `openapi_spec_url` is the SHA-256 of the transformed spec.** It equals the raw in-repo SHA-256
+  for isaacus and Anthropic. It does not for kernel/hypeman (raw `869867b6...` against URL `eb4f6a68...`), so
+  hypeman's spec identity rests on the MD5 alone.
+- **The stlc migration thins the file.** After a repo moves to the newer stlc workspace layout (OneBusAway
+  2026-08-11, isaacus 2026-08-23, agentex 2026-09-21, lithic and kernel in 2026-10), `.stats.yml` is the single line
+  `configured_endpoints: N`. There is no spec URL and no `config_hash`, so pairing is by date and commit proximity
+  only. Commits before the migration keep the hash keys.
+- **Public stlc workspace layouts exist.** scaleapi/scale-agentex keeps `stainless/` with the config, a
+  `workspace.json` (keys `openapi_spec`, `stainless_config`, `output_path`) and `custom-code/<lang>/`.
+  OneBusAway/sdk-config keeps the spec, config and per-language `custom-code` JSON snapshots in one repo. Lithic has
+  a public commit recording an unresolved custom-code conflict (2026-10-20), so conflict states occur in real repos.
+  This matters for `adopt`.
+
+### 4. UNCONFIRMED
+
+- Lithic latest-release SHAs, and the custom code and config of kernel-python and kernel-go.
+- Byte equivalence of the OneBusAway (Python and Go) spec and config with the SDK commit: the stlc-era stats carry
+  no hashes. The same holds for open-mrp, and for the knock spec, whose hash was not reproduced in the docs repo.
+- Wayback coverage of any non-Anthropic spec (sampled: hypeman 0 of 8, lithic 0 of 12, isaacus, knock and openai
+  0 of 1 each).
+- Whether an OpenAI spec exists publicly (9 commits checked).
+- Whether hypeman-go's `lib/` is tracked by stlc as custom code or is plain hand-written code (only file names were
+  inspected).
+
+### 5. Appended 2026-11-10: second-tag pins (M6 task 531)
+
+Four more fixtures, each a second tag of a reference SDK whose method list differs from the main pin by removed
+methods, are pinned for the surface-diff tests: `anthropic-sdk-typescript-0.32.1`, `anthropic-sdk-python-0.40.0`,
+`anthropic-sdk-go-0.2.0-alpha.5` and `openai-python-1.65.0`, each under `test/reference/`. They hold `api.md`,
+`.stats.yml` where present and `scripts/` only. The breaks and their evidence are in
+[breaking-change workflows observed](breaking-change-observed-v1.md), section 6.
+
+---
+
+### Dated append, 2026-11-10 (M7 task 600)
+
+This page is superseded by [reference SDKs v2](reference-sdks-v2.md), which adds three TypeScript pins, the
+public-branch check and the real hypeman revisions. Shortfall recorded under controller ruling ON-12: after the task
+600 search, tier A (both hashes verified) stands at TypeScript 3, Python 1 (isaacus-python) and Go 1 (hypeman-go).
+The Anthropic fixtures are tier B and not counted. The candidates rejected, and why, are in v2 §3.
+
+<!-- source: 03-stainless-reference/reference-sdks-v2.md -->
+
+## Phase 2 reference SDKs (v2)
+
+This page carries every row of [v1](reference-sdks-v1.md) and adds what M7 task 600 found: the TypeScript pins, the
+public-branch check for every adoption fixture, the real `kernel/hypeman` revisions after `ebac6953`, one stlc
+snapshot, the rejections, and the qualifying count per language. v1 is superseded by this page and its text is
+unchanged. Where v1 and v2 disagree, v2 holds.
+
+**Sources.** Pinned, read-only reads (decision D97) on 2026-11-10: the GitHub REST API, `raw.githubusercontent.com`
+at pinned SHAs, and GitHub code search to find public configs. Nothing downloaded was executed. A hash is called
+**verified** only where this task computed it from the bytes and compared it with the SDK's `.stats.yml`. Anything
+not observed is **UNCONFIRMED**.
+
+### 1. Qualifying fixtures per language
+
+A fixture **qualifies** when both hashes hold: the MD5 of the config equals `.stats.yml` `config_hash`, and the spec
+hash is verified (the MD5 of the source spec equals `openapi_spec_hash`; the fetcher also pins its SHA-256). That is
+tier A. The two Anthropic rows are tier B (derived config) and are counted for check 1 only.
+
+| Language | Qualifying fixtures (tier A) | Count | Tier B, not counted |
+|---|---|---|---|
+| TypeScript | isaacus-typescript `3c85fd30`, hypeman-ts `22f83f9d`, grid-js-sdk `f876a478` | **3** | anthropic-sdk-typescript 0.85.0 |
+| Python | isaacus-python `12b6674c` | **1 (shortfall of 2)** | anthropic-sdk-python v0.90.0 |
+| Go | hypeman-go v0.21.0 | **1 (shortfall of 2)** | anthropic-sdk-go v1.31.0 |
+
+**Shortfall (controller ruling ON-12).** After the search in sections 3 and 6, Python and Go each stay at 1. The
+candidates rejected, and why, are in section 6. Two Python SDKs would qualify on both hashes
+(honcho-python-core and lumaai-python) but their config repositories declare no licence, and a config is committed
+only under a redistributable licence ([M1a plan](../07-implementation/phase-1/m1a-config-plan-v1.md)). They would
+bring Python to 3 if the controller approves a fetch-only config pin (nothing committed). No Go SDK reaches both
+hashes besides hypeman-go.
+
+### 2. The fixture table
+
+v1 rows first (v1 text is the source for them; v2 adds the tier and branch columns), then the new rows.
+
+| Fixture | Language, surface | Pin | Tier | Branches public at the pin | Role |
+|---|---|---|---|---|---|
+| anthropic-sdk-typescript | TS | 0.85.0 (`43686025`) | B | not checked: parity fixture, not adoption | Parity (M4) |
+| anthropic-sdk-python | Python, uv | v0.90.0 `40155dac9afd9a8ae5d2bb70e1269a2c2671026e` | B | not checked: parity fixture | Parity |
+| isaacus-python | Python, Rye | `12b6674c5e050a83614c4f50fd0a6f848747aa94` | A | yes (§4) | Adoption |
+| OneBusAway python-sdk | Python, Rye | v1.31.0 `b90fe1f15304f94c8af9ef80c489d118039b48c4` | C | no, layout constructed (§4) | Adoption |
+| openai-python | Python | v2.54.0 `03b3ec474241fe3a73c4818dc6b886da28faaf91` | surface only | not checked | Surface only |
+| anthropic-sdk-go | Go v2 | v1.31.0 `80df704eaf3b37a240e52bd22a46096637c6e2d7` | B | not checked: parity fixture | Parity |
+| hypeman-go | Go v2 | v0.21.0 `8dd4897f39b16acbdbbfe1d72bfcd15a467719c8` | A | yes (§4) | Adoption, real `lib/` |
+| OneBusAway go-sdk | Go v1 | v1.16.0 `f279718bf2808d8b49ca2d25869fc4aa97094c5a` | C | no, layout constructed (§4) | Adoption |
+| knock-go | Go v1 | v1.5.0 `4b86a0d68f0ac65c1b1ccca2cca5b4893ee572ac` | D (spec not reproduced) | yes (§4) | Surface reference |
+| **isaacus-typescript** | TS | `3c85fd30eb6909ad0a123dbf2276191e25c9cdaf` (2026-02-05) | **A** | yes (§4) | Adoption |
+| **hypeman-ts** | TS | `22f83f9dc277e42fbe309c3672d4c621ec8bc069` (2026-04-08) | **A** | yes (§4) | Adoption |
+| **grid-js-sdk** | TS | `f876a47852a0fdfba0aee529c19a928edc37f01f` (2026-02-05) | **A** | yes (§4) | Adoption |
+
+v1 §5 (appended by M6 task 531) adds four second-tag pins (`anthropic-sdk-typescript-0.32.1`, `anthropic-sdk-python-0.40.0`,
+`anthropic-sdk-go-0.2.0-alpha.5`, `openai-python-1.65.0`). They serve the surface-diff tests only, carry no spec or config
+pairing, and are not counted in section 1.
+
+New fixtures sit at `test/reference/isaacus-typescript-3c85fd30/`, `hypeman-ts-22f83f9d/` and
+`grid-js-sdk-f876a478/`, each with a `reference.json` the fetcher verifies. All three SDKs are Apache-2.0 or MIT
+licensed repositories whose configs and specs are also under MIT or Apache-2.0.
+
+#### The new pins and the hashes they carry
+
+Each row compares bytes computed here with the SDK commit's `.stats.yml` (`configured_endpoints` in brackets).
+
+| SDK commit | `config_hash` (MD5 of config) | Config source | `openapi_spec_hash` (MD5 of spec) | Spec source |
+|---|---|---|---|---|
+| isaacus-typescript `3c85fd30` [5] | `9040e7359f066240ad536041fb2c5185` | `isaacus-dev/openapi@4d7631bd`, byte-identical to the pinned `isaacus-dev-openapi` fixture; nothing added | `8343f878342e9d128695b85fecb93dc5` | `isaacus-dev/openapi@7055efce` `openapi.yaml`, SHA-256 `a9cacf65...` (the same spec as isaacus-python `12b6674c`) |
+| hypeman-ts `22f83f9d` [52] | `d81afc6f4fabf65fc9291db9ddd79f87` | `kernel/hypeman@9f6b1712` `stainless.yaml`: new fixture `kernel-hypeman-9f6b1712` | `647ddb91aa6aca7034f2015071c30ce6` | `kernel/hypeman@9f6b1712` `openapi.yaml`, SHA-256 `52bc64e8...` (same commit as the config) |
+| grid-js-sdk `f876a478` [43] | `c90ff9ebd07b8929e3dd398202a41333` | `lightsparkdev/grid-api@30fbd622` `.stainless/stainless.yml`: new fixture `lightsparkdev-grid-api-30fbd622` | `7a612504fbf15851804e7d1395a59cde` | `lightsparkdev/grid-api@30fbd622` `mintlify/openapi.yaml` (the `workspace.json` of the grid-api commit `e8dea1c4` names `../mintlify/openapi.yaml`), SHA-256 `9e0fa174...` (same commit as the config) |
+
+Facts found on the way:
+
+- **The URL hash of a hypeman spec is not usable** (v1 §3), so hypeman-ts rests on the MD5.
+- **hypeman-ts has 36 more `.stats.yml` commits whose config and spec hashes both match a `kernel/hypeman`
+  revision.** Their committer dates are mostly 2026-03-28 (a history rewrite), so the SDK date does not order them.
+  After 2026-04-17 the file is hash-free, so the pin cannot be advanced to the `ebac6953` config era.
+- **grid-js-sdk spec lives in `mintlify/openapi.yaml`**, not the repository root `openapi.yaml`; the root file
+  matches no hash.
+- **Two config fixtures were added, not four.** The isaacus config is byte-identical to the existing fixture, and
+  the `ebac6953` and `7f0146cf` configs were already pinned by M4.
+
+### 3. Evidence that rejects or limits a candidate
+
+Task step 1 (TypeScript) and step 2 (Python and Go). "Matches" means the MD5 of some revision of the config's own
+path equals the `config_hash` of an SDK commit.
+
+| Candidate | Finding | Result |
+|---|---|---|
+| knock-node (TS) | `config_hash 2ae8965d...` matches the pinned `knocklabs-docs-7f0146cf` on all 37 inspected commits. The six spec hashes of v1.1 to v1.5 (`3740dc4d`, `ff864d7f`, `e0f6dd3a`, `e0fe11d0`, `f4c27128`, `1406cf9a`) appear in none of the 93 revisions of `data/specs/api/openapi.yml` | Tier D. Spec not reproducible, so it does not qualify. Same cause as knock-go |
+| inbound-typescript-sdk (TS) | Its four `config_hash` values match none of the 8 revisions of `inboundemail/inbound` `stainless.yml` (the earliest is 2025-12-09; the SDK hashes start 2025-12-04 and one is 2026-01-10) | Rejected: no config revision matches |
+| tambo typescript-sdk (TS) | Four `config_hash` values; the config path `stainless/openapi.stainless.yml` has one revision (`612a19eb`) that matches none | Rejected: no config revision matches |
+| lightswitch (TS) | `.stats.yml` carries only `configured_endpoints` (7, Feb 2025), no hashes | Rejected: nothing to verify |
+| inbound-python, inbound-golang-sdk | Hand-written: no `.stats.yml` anywhere in their history, and `inbound-python` is a TypeScript package | Rejected: not Stainless output |
+| Hexlet (three configs) | The organisation has Ruby SDKs only (`amocrm-ruby`, `docker-ruby`, `yoomoney-ruby`), no Python, Go or TS | Rejected: no SDK in a phase 2 language |
+| tambo (Python, Go) | No Python or Go SDK repository found in the organisation | Rejected |
+| OneBusAway python-sdk, go-sdk | 19 pre-migration commits each carry hashes (`c28ddf5b...`, `ff7ff57d...`), but `OneBusAway/sdk-config` begins 2026-08-11 with two config revisions (`86da42c8`, `c42d3d0a`), none of which match | Stay tier C |
+| kernel/hypeman-python, hypeman-ts after 2026-04-17 | No hash keys (v1 §2 for Python) | Rejected |
+| scale-agentex-python | `config_hash 593e89b2...` at its last hashed commit matches neither of the 2 revisions of the config path | Rejected |
+| sdk-python-apollo | Four hashed commits; the three config revisions match none | Rejected, as v1 (negative adoption test only) |
+| open-mrp openmrp-go | Spec not public (v1 §4) | Rejected: spec unverified |
+| opencode-sdk-go (MIT) | `config_hash 026ef000...` equals `anomalyco/opencode` `packages/sdk/stainless/stainless.yml@f993541e` for 13 commits. The spec is produced by running the server (`generate.ts`) and was not committed in that period (first spec commit 2025-12) | Config verified, spec not: does not qualify |
+| honcho-python-core (Python, Apache-2.0), `9be4f056dd866fde6102220904de433b65211370` | Both hashes verified, config and spec at one `plastic-labs/honcho-stainless-config` commit `d0fe5dad` (`config_hash 33cde6f3...`, `openapi_spec_hash 905416e1...`) | Would qualify; **config repository declares no licence**, so no config fixture is committed |
+| lumaai-python (Python, Apache-2.0), `6360134afa6bd6b2255006eada63cec14a31c83f` | Both hashes verified: config `lumalabs/lumaai-api@5b1e6b17` (`8017bd14...`), spec `@5834633b` (`0d7c51a7...`); a second hashed commit `575ffcfc` also pairs | Would qualify; **config repository declares no licence** |
+| chamelaion-go, terminal-sdk-go, terminal-sdk-python | `chamelaion-go`: 12 distinct `config_hash` values, config history begins 2026-10, none match. `terminal-sdk-go` and `terminal-sdk-python`: the only config is `fwang/terminal` (one revision from 2024, no licence) | Rejected |
+
+### 4. Are the `generated` and `next` branches public at the pin?
+
+For each adoption fixture: whether both branches exist, how many commits each has within three days of the pin, and
+whether a commit on `next` or `generated` has the pin's tree. The branch lineages are separate: `generated` shares
+no recent history with `main`, so only tree equality and date proximity are evidence.
+
+| Fixture | `generated` | `next` | Result |
+|---|---|---|---|
+| isaacus-python `12b6674c` | 46 commits within 3 days; no commit with the pin's tree | pin is itself a `next` commit | **Public pair** |
+| isaacus-typescript `3c85fd30` | 49; none with the pin's tree | pin is a `next` commit | **Public pair** |
+| hypeman-go `8dd4897f` | 3; none | pin is a `next` commit | **Public pair** |
+| hypeman-ts `22f83f9d` | 3; none | pin is a `next` commit | **Public pair** |
+| grid-js-sdk `f876a478` | 21; `ee95a3d3` has the pin's tree (one second before) | pin is a `next` commit | **Public pair**, and a generated commit equals the pin tree |
+| knock-go `4b86a0d6` | 5 within 3 days; no common ancestor with the pin | pin is a `next` commit | Public pair, but `generated` is unrelated history |
+| OneBusAway python-sdk `b90fe1f1` | branch exists, 0 commits within 3 days | exists, 0 within 3 days | **Not public at the pin**: layout constructed (ON-13 item 3) |
+| OneBusAway go-sdk `f279718b` | exists, 0 within 3 days | 9 within 3 days; none with the pin's tree; pin is 3 commits ahead of `next` | **Not public at the pin**: layout constructed |
+| lumaai-python `6360134a` (added 2026-12-06) | public, head `0fbb20a3` | public, head `23f1a89b` | **Public pair**; whether the pin lies on either branch is UNCONFIRMED: layout constructed (ON-13 item 3) |
+
+The Anthropic parity fixtures were not checked: they are not adoption fixtures.
+
+*Note (2026-12-06, task py-adopt fix round 1).* The lumaai row comes from one read-only `git ls-remote` of
+`lumalabs/lumaai-python`, approved by the user and run by the controller (retrieved 2026-12-06T01:52:36Z). It lists the
+branches `generated` (`0fbb20a3`), `next` (`23f1a89b`), `main` (`a58d384e`, also tag `v1.21.0`) and
+`release-please--branches--main--changes--next` (`937bd8eb`), and the tag `v1.18.2` at `899e6f9c`. The pin `6360134a`
+is no branch head. Whether it is an ancestor of `next` or `generated`, and how it relates to `v1.18.2`, was not checked,
+because that needs a fetch, which was not approved. Unlike the rows above, no commit counts within three days were read.
+
+### 5. The real `kernel/hypeman` revisions after `ebac6953`
+
+`test/reference/hypeman-go/regenerations.json` lists **22 revisions**, oldest first (task 641 replays the first ten as
+real). It is every `kernel/hypeman` commit after `ebac6953` (2026-07-28T19:43:32Z) that changed `stainless.yaml` or
+`openapi.yaml`, with the MD5 and SHA-256 of both files at that commit (`IReferenceRegeneration`). The first ten:
+
+| # | Commit | Committed | Config | Spec |
+|---|---|---|---|---|
+| 1 | `3d55a71b` | 2026-07-29 | same as `ebac6953` | changed |
+| 2 | `af39e062` | 2026-08-05 | changed | changed |
+| 3 | `c0236222` | 2026-08-05 | same | changed |
+| 4 | `5668edbc` | 2026-08-05 | changed | changed |
+| 5 | `07d2c6aa` | 2026-08-06 | changed | same |
+| 6 | `6f580018` | 2026-08-10 | same | changed |
+| 7 | `b7c500bc` | 2026-08-10 | same | changed |
+| 8 | `784e4129` | 2026-08-11 | changed | changed |
+| 9 | `a93bcbca` | 2026-08-13 | same | changed |
+| 10 | `de955268` | 2026-08-17 | changed | same |
+
+Revisions 11 to 22 run to 2026-10-21. The last config change is `f39c2325` (2026-09-01, MD5 `659c3687...`, the
+config already pinned as `kernel-hypeman`). The listed revisions carry no SDK-side hash check: hypeman-go's
+`.stats.yml` after v0.21.0 was not read, so a regeneration is real input, not a proven SDK match.
+
+### 6. The stlc snapshot
+
+OneBusAway/sdk-config keeps `stainless/custom-code/<lang>/<timestamp>-custom-code.json` for `go`, `java`, `kotlin`,
+`node`, `python` and `ruby`: one 196-byte file per language, whose name never changes.
+
+- **What it holds** is four keys and no code: `base` (a commit SHA), `integrated` (a commit SHA), `filename` (its own
+  name) and `branch` (`main`). The go file at `5ff50227` (2026-08-24) is `base f12ab52b...`,
+  `integrated f279718b...`, and `integrated` equals the pinned OneBusAway go-sdk commit. At `c1c9930b`
+  (2026-08-23 07:13, two minutes after the SDK's `aef4cc0d`) `integrated` was `aef4cc0d`, the go-sdk's own commit.
+  `integrated` therefore tracks the public `main` tip, and every seal commit moves it.
+- **`base` is not in the public SDK repository.** `f12ab52b`, `1de9d97a`, `766075b5` and similar resolve to no commit
+  in `OneBusAway/go-sdk`, so they name a private commit (the upstream generated build).
+- **What it settles:** it ties an SDK commit to a config revision by SHA rather than by date, which tightens the
+  OneBusAway pairing (the config at `c42d3d0a` was current at both seals). It does not carry hashes, so the pairing
+  stays tier C, and it does not say where the custom-code delta itself is stored.
+- **Owner.** The snapshot does not settle the meaning of the custom-code tracking for the 1021 M3 rows: the delta is
+  not in the file and `base` is private. The owner stays **phase 3, re-check on new evidence**.
+
+### 7. What is still UNCONFIRMED
+
+- v1 §4 stands, except that the knock spec is now also unreproduced for knock-node (six hashes against 93 docs
+  revisions) and the isaacus, hypeman and grid specs are verified on the TypeScript side.
+- Whether the hypeman-go commits after v0.21.0 record hashes: not read.
+- Whether honcho-stainless-config and lumaai-api carry an unstated licence beyond the missing `LICENSE` file: the
+  GitHub licence API returns nothing for either.
+- Python and Go candidates beyond the public configs GitHub code search returned (about 90 repositories): a private
+  or differently named config would not appear.
+
+### 8. Append 2026-11-10: fetch-only config pins (task 600b, ON-26)
+
+Python now has **3 tier-A fixtures** (isaacus-python, honcho-python-core, lumaai-python). Go stays at **1** (the ON-12
+shortfall stands); TypeScript stays at 3.
+
+**The mechanism.** `reference.json` may carry a `config` record (`IReferenceConfigPin`): the raw URL at a config-repo
+commit, that commit, the SHA-256, the MD5 (the SDK's `config_hash`) and a cache file name. `pnpm reference:fetch`
+downloads it through the same `fetchPinnedFile` as the spec, refuses a SHA-256 or MD5 mismatch, and writes only into
+the git-ignored `test/reference/.cache/`. The two fixtures commit no config or spec byte, only the record and the SDK
+file hashes. This is how a licence-undeclared config serves as a reference without being redistributed.
+
+| Fixture | SDK commit | Config repository pin | Config MD5 = `config_hash` | Spec MD5 = `openapi_spec_hash` | SDK licence |
+|---|---|---|---|---|---|
+| `honcho-python-core-9be4f056` | `9be4f056dd866fde6102220904de433b65211370` | `plastic-labs/honcho-stainless-config@d0fe5dad` | `33cde6f3...` | `905416e1...` | Apache-2.0 |
+| `lumaai-python-6360134a` | `6360134afa6bd6b2255006eada63cec14a31c83f` | `lumalabs/lumaai-api@5834633b` | `8017bd14...` | `0d7c51a7...` | Apache-2.0 |
+
+Both hashes were computed here from the fetched bytes and equal the values in the cached SDK `.stats.yml`. The honcho
+spec's SHA-256 also equals the hash in the `openapi_spec_url` file name. The `storage.googleapis.com` spec URLs in the
+`.stats.yml` files now answer 404, so the specs are pinned at the config-repository commit instead. For lumaai the
+config bytes are identical at `5b1e6b17` (task 600's pairing) and `5834633b`; the pin uses `5834633b`, where config and
+spec are at one commit. The SDK repositories are Apache-2.0 (GitHub licence API), which permits pinning their files
+(hashes of them) and reading them as data; the config repositories stay licence-undeclared, which is why their bytes
+are fetch-only. The unconfirmed item in §7 about an unstated licence is unchanged.
+
+### 9. Append 2026-12-06: lumaai-python as an adoption fixture (M7, task py-adopt)
+
+**The inputs are the pinned SDK commit's.** All read from the pinned caches, no network beyond `pnpm reference:fetch`:
+
+| Evidence | Value | Equals |
+|---|---|---|
+| MD5 of the pinned spec `lumaai-api@5834633b` `openapi.yaml` | `0d7c51a7879bd64af744873592265d4b` | `openapi_spec_hash` in `.stats.yml@6360134a` |
+| MD5 of the pinned config `lumaai-api@5834633b` `openapi.stainless.yml` | `8017bd140eecc6eedb1d788d7b0edb3b` | `config_hash` in `.stats.yml@6360134a` |
+| SHA-256 of the pinned spec | `d1f79351570e22aabbc239b2ae4a855aef2695fdeae5c07275219399d28e446f` | the hash in `.stats.yml@6360134a`'s `openapi_spec_url` file name |
+| stainlex's own build of the two (`StatsFileService`) | `.stats.yml` with `configured_endpoints: 13`, the same two hashes | `.stats.yml@6360134a` line for line |
+| `stainlex adopt` of the pinned tree with the pinned config's own bytes, rungs 1 to 3 | rung 2 `pinned` (both MD5s equal, and the `openapi_spec_url` SHA-256 matches), rung 3 `passed` (13 endpoints) | — |
+
+The matrix row is set `adopt: true`, on the hash pairing above and the public pair of §4 (the lumaai row, filled by
+fix round 1). Whether the pin lies on `generated` or `next` is UNCONFIRMED, so the adoption layout is constructed
+(ON-13 item 3).
+
+**Release files re-pinned at the same commit.** `reference.json` now includes `.release-please-manifest.json` (root
+package `1.18.2`), `release-please-config.json` (`release-type: python`, `extra-files: ["src/lumaai/_version.py"]`)
+and `CHANGELOG.md` (newest entry `1.18.2 (2025-12-19)`). The re-pin listed the commit's tree afresh: the 90 earlier
+SHA-256s did not move, and 3 files were added (93 in all).
+
+<!-- source: 03-stainless-reference/release-please-implicit-version-files-v1.md -->
+
+## release-please implicit version files (task 597-Q, 2026-12-05)
+
+Sibling of [release workflow observed](release-workflow-observed-v1.md), §9 (note).
+
+`strategies/python.ts`, `strategies/node.ts` and the updaters they call are now pinned at `ea20bc26` (the
+`release-please-ea20bc26` fixture's include list, fetched with `pnpm reference:fetch`; no earlier pin moved).
+Citations are `src/<file>:<line>@ea20bc26`.
+
+| `release-type` | Files bumped without an `extra-files` entry | Source |
+|---|---|---|
+| `node` | `package-lock.json` and `npm-shrinkwrap.json`: top-level `version`, plus `packages[""].version` when `lockfileVersion` is 2 or 3 | `strategies/node.ts:36-46`; `updaters/node/package-lock-json.ts:39-50` |
+| `node` | `samples/package.json`: `dependencies[<name in package.json>]` becomes `^<version>`, only when it is present | `strategies/node.ts:48-55`; `updaters/node/samples-package-json.ts:44-55` |
+| `node` | `package.json`: `version` set to the new version | `strategies/node.ts:67-74`; `updaters/node/package-json.ts:51-54` |
+| `python` | `setup.cfg`: first `version = X.Y.Z[-word]` | `strategies/python.ts:68-74`; `updaters/python/setup-cfg.ts:27-30` |
+| `python` | `setup.py`: first quoted `version = "X.Y.Z[-word]"` | `strategies/python.ts:76-82`; `updaters/python/setup-py.ts:27-30` |
+| `python` | `pyproject.toml`: `version` of the `[project]` table, else `[tool.poetry]`; a `dynamic` version is skipped with a warning | `strategies/python.ts:84-104`; `updaters/python/pyproject-toml.ts:51-73` |
+| `python` | `<name>/__init__.py` and `src/<name>/__init__.py` for the project name and its `-` to `_` spelling: `__version__ = "X.Y.Z[-word]"` | `strategies/python.ts:106-121`; `updaters/python/python-file-with-version.ts:26-31` |
+| `python` | every `version.py` found in the repository, same pattern | `strategies/python.ts:123-138` |
+
+Not settled by the pin, so not written: `replaceTomlValue` (`util/toml-edit`, how the TOML edit keeps its layout),
+`ChangelogJson` (the machine-readable `changelog.json`, `python.ts:140-154`, `node.ts:76-89`), the Python
+`component` that names the project when `pyproject.toml` has none (`python.ts:88`), and the `go` strategy.
+Version dependency updates in `package.json` and the lock files read a `versionsMap`, which is empty for one
+package (`strategies/base.ts:576-580`). Every cached Python SDK carries the released version in `pyproject.toml` (the F38 page's 597-P note), which the `python` strategy's unconditional `pyproject.toml` update explains.
+
+<!-- source: 03-stainless-reference/release-workflow-observed-v1.md -->
+
+## Release and publish workflows observed in public Stainless SDKs (v1)
+
+Stainlex is an open-source SDK generator with the full functionality of Stainless. A Stainless-generated repository
+carries release-please state, a release-doctor job, publish scripts and, in some repos, a release-creating
+workflow. This page records what those files say in eight public SDKs, so the release and publish work of M6b
+([F38](../02-spec/f38-versioning-and-release.md), [F39](../02-spec/f39-publishing.md),
+[repo adoption](../04-migration/repo-adoption.md) section 5) is written against evidence. Everything is
+paraphrased. Short identifiers (file names, keys, step names, commands) are quoted as they appear. Nothing read
+was executed.
+
+Read under decision D97 (pinned, read-only `gh api` reads by commit SHA) on 2026-11-11. This is task 551 of the
+[M6 repo plan](../07-implementation/phase-2/m6-repo-plan-v1.md). The page is versioned (`-v1`); a later recon adds
+a `-v2`, never an overwrite.
+
+**Citation form.** `repo path:line@sha7`: the repository short name, the path, the line, and the first seven
+characters of the commit read. History and API claims name the commit or pull request instead of a line.
+
+| Short name | Repository and tag | Commit read | Cached fixture |
+|---|---|---|---|
+| `an-py` | anthropic-sdk-python `v0.90.0` | `40155da` | `anthropic-sdk-python-0.90.0` |
+| `an-ts` | anthropic-sdk-typescript `sdk-v0.85.0` | `4368602` | none (see section 9) |
+| `an-go` | anthropic-sdk-go `v1.31.0` | `80df704` | `anthropic-sdk-go-1.31.0` |
+| `is-py` | isaacus-python, between tags (manifest `0.16.0`) | `12b6674` | `isaacus-python-12b6674c` |
+| `is-ts` | isaacus-typescript, manifest `0.17.0` | `3c85fd3` | `isaacus-typescript-3c85fd30` |
+| `kn-go` | knock-go `v1.5.0` | `4b86a0d` | `knock-go-1.5.0` |
+| `hy-go` | hypeman-go `v0.21.0` | `8dd4897` | `hypeman-go-0.21.0` |
+| `hy-ts` | hypeman-ts, manifest `0.2.2` | `22f83f9` | `hypeman-ts-22f83f9d` |
+
+The task named five SDKs (an-ts, an-py, isaacus, an-go, knock-go). `is-ts`, `hy-ts` and `hy-go` are added because
+they are already in the reference manifest and they fill gaps the five leave: a single-package TypeScript release,
+the OIDC npm publish, and a second Go config.
+
+The release files of seven fixtures are now pinned: each fixture's `reference.json` `include` list gained the
+release workflows, `bin/` scripts, `.release-please-manifest.json`, `release-please-config.json` and `CHANGELOG.md`,
+with their SHA-256 in `files`. `pnpm reference:fetch <fixture>` stores them in the git-ignored cache, so oracle inputs
+are read from the hash-checked cache and never copied into the repo.
+
+### 1. Provenance of each file
+
+The rule is Appendix A of the [phase 2 plan](../07-implementation/phase-2-plan-v1.md). Workflow, shell and JSON files
+carry no generated-file banner, so provenance rests on history: the commits touching each path up to the pin, read
+with the commits API. A commit author alone is weak, because Stainless re-commits human patches as the bot, and a
+release squash (`release: X (#N)`, committer GitHub) can carry unrelated lines. Castiron never counts, and none of
+these releases is from after a generator switch.
+
+| File | Pin | History up to the pin | Verdict |
+|---|---|---|---|
+| `an-py bin/check-release-environment`, `bin/publish-pypi`, `release-please-config.json` | `40155da` | Bot-authored only (for example `2970763`, `df679ca`, `8c4527b`). | Stainless evidence |
+| `an-py .github/workflows/create-releases.yml`, `release-doctor.yml` | `40155da` | Added and reshaped by bot commits `d0ea8cb`, `70f9dd9`, `b1b347c`, `7f623eb`, `02c3030`. Re-added by `40b39a9` (author a person, committer the bot app, "add back release workflow"). | Stainless evidence; the `40b39a9` re-add is a caveat |
+| `an-py .github/workflows/publish-pypi.yml` | `40155da` | As above, plus human PR `e8bd777` (RobertCraigie, #710) which added the `environment` line (`:11`). The same line is bot-origin in the other two workflows (`b1b347c`). | Stainless evidence, except `:11`: UNCONFIRMED |
+| checkout line `@v6` in every `an-py` and `an-ts` workflow | `40155da`, `4368602` | Arrived in release squashes `9c485f6` and `7b4849b`. | UNCONFIRMED |
+| `is-ts .github/workflows/publish-npm.yml`, `scripts/publish-packages.ts`, `release-please-config.json` | `3c85fd3` | Bot-authored only: `130248c` to `2d6f927` (workflow), `efe94d9` (script, "added npm MCP server"; also the multi-entry `extra-files`), `71f6b36` (config). | Stainless evidence: the `path` input, the `paths_released` flow and the object-form `extra-files` entry are the same kinds of shape the `an-ts` rows below carry |
+| `an-ts bin/check-release-environment`, `bin/publish-npm` | `4368602` | Bot-authored only (`5fa2ebf`, `5c1689e`, origin `1d5f87d`). | Stainless evidence |
+| `an-ts .github/workflows/create-releases.yml`, `publish-npm.yml`, `scripts/publish-packages.ts`, `bin/replace-internal-symlinks`, `release-please-config.json` | `4368602` | Many human-authored commits (RobertCraigie, dtmeadows, meorphis: for example `23431f1`, `c25200c`, `f09faae`). The switch from `bin/publish-npm` to `scripts/publish-packages.ts` arrived in the release squash `7b4849b`. | The an-ts specifics (five-package map, component tags, `DATA`, `replace-internal-symlinks`, the `chore: release main` title) are UNCONFIRMED (section 8). The `scripts/publish-packages.ts` flow and the `path` input are the same kind of shape as `is-ts`, whose copies are bot-only (next row): evidence through `is-ts`, not `an-ts`. The bot origin, `bin/publish-npm`, is the single-package evidence |
+| `an-go .github/workflows/create-releases.yml`, `release-please-config.json` | `80df704` | Five and three commits, all bot (`5ff0ff8`, `8473bdd`, `c93b7cd`). | Stainless evidence |
+| `kn-go`, `hy-go` `release-please-config.json` | `4b86a0d`, `8dd4897` | One commit each: `7ba2603` (bot, the squash of release PR #44) and `66c7ac5` (bot, "update SDK settings"). | Stainless evidence; `kn-go` carries the squash caveat |
+| `is-py` and `is-ts` workflows, `bin/` scripts, config | `12b6674`, `3c85fd3` | Bot-authored only (`eb4057b`, `3cb8672`, `ff4ced3`, `2d6f927`, `02f5170`, `3f2772e`, `efe94d9`). | Stainless evidence |
+| `hy-ts` workflows, `bin/` scripts, config | `22f83f9` | Bot-authored only, newest `31bca82` ("Use OIDC for Stainless npm publishing", 2026-03-28). | Stainless evidence |
+| `.release-please-manifest.json` and `CHANGELOG.md`, all | each pin | Written by the release pull requests, bot-authored (for example `an-py` `40155da`, "release: 0.90.0"). | Stainless evidence |
+| Release PR title, header, branch, labels, GitHub release author and flags | the release commit | Read from the GitHub API for the pull request that produced each release commit (`/commits/<sha>/pulls`). They are API data, not files, so they carry no line number. | Stainless evidence (author `stainless-app[bot]`) |
+
+
+**Caveat (controller, 2026-11-11).** "Bot-only" for an `is-ts` file means its commit authors at the pinned commit are the Stainless bot. Author history is a weak signal for TypeScript files under the provenance rule (phase-2 plan, Appendix A), and it cannot be re-checked offline, so these rows are evidence with that caveat, not proof.
+
+### 2. The release-please state
+
+Every repo has a manifest and a config at the root.
+
+**Manifest.** A JSON object mapping a package path to its current version. A single-package repo has one entry,
+`".": "<version>"` (`an-py .release-please-manifest.json:2@40155da` = `0.90.0`; `an-go` `1.31.0`; `kn-go` `1.5.0`;
+`hy-go` `0.21.0`; `is-py` `0.16.0`; `is-ts` `0.17.0`; `hy-ts` `0.2.2`). The files have no trailing newline in
+most repos. `an-ts` is multi-package (section 8).
+
+**Config, field by field.** The eight configs differ only in the rows marked "varies". Every `an-ts` cite below was read through `gh api` and is not hash-checked (section 9). Line numbers are those of
+`an-py` and equal `an-go`, `kn-go`, `hy-go`, `is-py`, `is-ts` and `hy-ts` for lines 5 to 13 (checked with a diff);
+`an-ts` is the same shifted by four (`:9-17`).
+
+| Field | Observed value | Where | Repo adoption §5 group |
+|---|---|---|---|
+| `packages` | `{ ".": {} }`, one root package | `an-py release-please-config.json:2-4@40155da` | not listed in §5 (structure) |
+| `$schema` | A URL in the `stainless-api/release-please` fork's `schemas/config.json`, `main` branch. Identical in all eight. Not fetched | `an-py ...:5@40155da` | not listed in §5 |
+| `include-v-in-tag` | `true` | `an-py ...:6@40155da` | tag shape |
+| `include-component-in-tag` | `false`; `true` only in `an-ts` | `an-py ...:7@40155da`, `an-ts ...:11@4368602, not hash-checked` | tag shape |
+| `versioning` | `"prerelease"` | `an-py ...:8@40155da` | prerelease versioning |
+| `prerelease` | `true` | `an-py ...:9@40155da` | prerelease versioning |
+| `bump-minor-pre-major` | `true` | `an-py ...:10@40155da` | pre-1.0 bump rules |
+| `bump-patch-for-minor-pre-major` | `false` | `an-py ...:11@40155da` | pre-1.0 bump rules |
+| `pull-request-header` | `"Automated Release PR"` | `an-py ...:12@40155da` | PR presentation |
+| `pull-request-title-pattern` | `"release: ${version}"` | `an-py ...:13@40155da` | PR presentation |
+| `changelog-sections` | Eleven `{type, section}` entries, in this order: `feat` Features, `fix` Bug Fixes, `perf` Performance Improvements, `revert` Reverts, `chore` Chores, `docs` Documentation, `style` Styles, `refactor` Refactors, `test` Tests, `build` Build System, `ci` Continuous Integration. Only `test` and `ci` carry `"hidden": true`. Identical in all eight | `an-py ...:14-61@40155da`, hidden at `:50` and `:59` | changelog sections |
+| `release-type` | varies: `python` (`an-py`, `is-py`), `node` (`an-ts`, `is-ts`, `hy-ts`), `go` (`an-go`, `kn-go`, `hy-go`) | `an-py ...:62@40155da`, `an-go ...:62@80df704`, `an-ts ...:66@4368602, not hash-checked` | not listed in §5 |
+| `extra-files` | varies, see below | `an-py ...:63-65@40155da` | `extra-files` |
+
+`extra-files` per repo (the files whose embedded version release-please rewrites):
+
+| Repo | Entries | Cite |
+|---|---|---|
+| `an-py` | `src/anthropic/_version.py` | `an-py ...:63-65@40155da` |
+| `is-py` | `src/isaacus/_version.py` | `is-py release-please-config.json:63-65@12b6674` |
+| `an-go` | `internal/version.go`, `README.md`, `.github/workflows/create-releases.yml` | `an-go ...:63-67@80df704` |
+| `kn-go`, `hy-go` | `internal/version.go`, `README.md` | `kn-go ...:63-66@4b86a0d` |
+| `hy-ts` | `src/version.ts`, `README.md` (one line) | `hy-ts ...:63@22f83f9` |
+| `is-ts` | `src/version.ts`, `README.md`, `packages/mcp-server/yarn.lock`, and an object `{type: "json", path: "packages/mcp-server/package.json", jsonpath: "$.version"}` | `is-ts ...:63-72@3c85fd3`, the object form at `:67-71` |
+| `an-ts` | `src/version.ts`, `README.md` and four `packages/*/yarn.lock` | `an-ts ...:67-74@4368602, not hash-checked` |
+
+Two things stand out. The Go repos list a workflow file as an extra file in one repo only (`an-go`), because that
+file holds a version string inside a `x-release-please-start-version` block (`an-go
+.github/workflows/create-releases.yml:28-31@80df704`). And the object form of an `extra-files` entry exists
+(`is-ts`), so a reader of this field must accept both a string and an object with `type`, `path` and `jsonpath`.
+`type: "json"` is the only object type seen.
+
+**History of three fields.** All from bot commits before the pin, so they show the field was once set differently.
+`bump-patch-for-minor-pre-major` was `true` until a later change (`an-py` `1681862` shows it `true`, 2023-09-15; it is
+`false` at the pin). `pull-request-title-pattern` was added by `1681862`. `versioning: "prerelease"` and `prerelease`
+came with `9723a89` ("support pre-release versioning", 2024-01-30). A `reviewers` key (a list of GitHub handles) was
+added by `029a9e1` (2023-08-14) and removed by `8c4527b` (2024-08-15), which replaced it with a `.github/CODEOWNERS`
+file (`* @anthropics/sdk`, read through `gh api` at `an-py` `40155da`, line 4, not hash-checked, since `.github/CODEOWNERS` is not in the include list; the same file exists in `an-go` and `an-ts`). So at
+the pins, review assignment is by CODEOWNERS and the config has no reviewers field. That bears on
+`codeflow.reviewers` (F38) and `code_owners` (F34); the mapping from the `stainless.yml` key to either file is
+UNCONFIRMED, because no public `stainless.yml` for these SDKs exists.
+
+### 3. The release pull request
+
+Read from the pull request behind each release commit (API data, section 1).
+
+| Item | Observed | Cite |
+|---|---|---|
+| Head branch | `release-please--branches--main--changes--next`, in all seven single-package repos | PRs `an-py` #1344, `an-go` #310, `is-py` #74, `kn-go` #49, `hy-go` #40, `an-ts` #978 |
+| Base branch | `main` | same pull requests |
+| Author | `stainless-app[bot]` | same |
+| Title | `release: <version>` (for example `release: 0.90.0`), matching `pull-request-title-pattern`. `an-ts` is the exception: `chore: release main` | `an-py` #1344, `an-ts` #978 |
+| Body | Starts with the header text, then `---`, then the changelog section for the version (`## 0.90.0 (2026-04-07)`, a `Full Changelog` compare link, then `###` groups). It ends with a rule and a footer: managed by Stainless's GitHub App; the version follows the commit messages; an owner can instead set a version by editing the title; rebase-merge or squash-merge is recommended; links to Stainless's site and docs. The footer's wording and URLs are Stainless's and are not reproduced here | `an-py` #1344 |
+| Label after merge | `autorelease: tagged` | all seven |
+| Merge | One merge commit per release PR. Squash: subject `release: <version>` (or `release: <version> (#N)`), `an-py` `40155da`, `an-go` `80df704`, `kn-go` `4b86a0d`. Merge commit: subject `Merge pull request #N from <owner>/release-please--branches--main--changes--next`, `is-py` `948c291`, `hy-go` `8dd4897`. Both occur, so stainlex cannot assume either | commits above |
+
+The head-branch name has the base branch (`main`) and the source branch (`next`, which F38's design already uses)
+in it. Only one base was seen; the pattern for another base is UNCONFIRMED. `release-doctor.yml` tests for a head
+branch starting with `release-please` or equal to `next` (section 5), which agrees with the name.
+
+Whether the label before merge is something other than `autorelease: tagged` is UNCONFIRMED: only closed PRs were read.
+
+**Multi-package title (`an-ts`).** At `an-ts` PR #978 the title is `chore: release main` although the config sets
+`release: ${version}` (`an-ts release-please-config.json:17@4368602, not hash-checked`), and the body wraps each package in a
+`<details>` block headed `<package>: <version>`, opened with a sparkles line in place of the plain header. The file
+history is human-touched (section 1), so this is the multi-package shape and is UNCONFIRMED as Stainless behaviour.
+
+### 4. Tags, GitHub releases and the changelog
+
+**Tags.** `v<version>` with the `v` (`v0.90.0`, `v1.31.0`, `v1.5.0`), matching `include-v-in-tag: true`. Versions
+of the form `0.1.0-alpha.1` exist as tags: `v0.1.0-alpha.1` in `an-go` and `is-py` (tag list read through the API).
+`an-ts` tags carry a component prefix, `sdk-v0.85.0`, with sibling components `vertex-sdk-`, `bedrock-sdk-`,
+`foundry-sdk-`, `aws-sdk-` and `google-cloud-sdk-`, and 43 older tags with no prefix (`v0.x`). That matches
+`include-component-in-tag: true`; how the name `sdk` is derived is UNCONFIRMED. The tags `an-py` `v0.90.0`, `an-ts`
+`sdk-v0.85.0` and `an-go` `v1.31.0` all point at the release commit read (API: `git/ref/tags`, `object.sha`).
+
+**GitHub releases.** One per tag, authored by `stainless-app[bot]`, targeting the release commit, with the changelog
+section as its body. The name is the tag (`v0.90.0`), or `sdk: v0.85.0` for the `an-ts` component. The pre-release
+flag is `true` on `-alpha.N` versions (`an-go` `v0.2.0-alpha.1`, `is-py` `v0.1.0-alpha.1`) and `false` on stable
+and `0.x` releases (`an-py` `v0.90.0`, `kn-go` `v1.5.0`). What sets the flag is UNCONFIRMED; it is not the config's
+`prerelease: true`, which is on in every repo including those with a `false` release.
+
+**Release creator and the CI-identity question.** All releases and tags were authored by the hosted app, and the
+repos hold no token for creating them: `an-py create-releases.yml` passes a `STAINLESS_API_KEY` secret to a
+Stainless-owned action (section 5), and `kn-go`, `hy-go`, `is-py`, `is-ts` and `hy-ts` have no release-creating
+workflow at all yet have bot-authored tags and releases. How the app creates them is UNCONFIRMED. Nothing here
+shows the `GITHUB_TOKEN` problem F38 describes (that evidence is the customer pipeline in raw 06 section 20).
+
+**Changelog.** `CHANGELOG.md` starts `# Changelog`, then one block per release, newest first
+(`an-py CHANGELOG.md:1-14@40155da`; the other repos start the same way):
+
+- a level-2 heading `## <version> (<YYYY-MM-DD>)`;
+- a line `Full Changelog:` followed by a markdown link whose text is `v<prev>...v<this>` and whose target is the repo's `/compare/v<prev>...v<this>` URL (with the component prefix in
+  `an-ts`: `sdk-v0.84.0...sdk-v0.85.0`);
+- level-3 groups named by `changelog-sections` (Features, Bug Fixes, and so on), in config order, each a bulleted
+  list;
+- an entry is `* **<scope>:** <text> (` plus a link with the 7-character SHA as text and the repo's `/commit/<full sha>` URL as target `)`, with a pull-request link such as `#810`
+  before the commit link when the commit carries one (`an-ts CHANGELOG.md:9@4368602, not hash-checked`);
+- two blank lines between groups in the same release, one blank line between releases.
+
+The `test` and `ci` types are hidden, as the config says; no `Tests` or `Continuous Integration` group occurs in the
+heads read (each fixture's first 60 lines). Entry text of generated changes is the commit subject, for example `api update` in `kn-go` (`4b86a0d`).
+
+### 5. The workflows
+
+Five file names appear. Which repos have which:
+
+| Workflow | an-py | an-ts | an-go | is-py | is-ts | kn-go | hy-go | hy-ts |
+|---|---|---|---|---|---|---|---|---|
+| `create-releases.yml` | yes | yes | yes | no | no | no | no | no |
+| `publish-pypi.yml` | yes | - | - | yes | - | - | - | - |
+| `publish-npm.yml` | - | yes | - | - | yes | - | - | yes |
+| `release-doctor.yml` | yes | yes | no | yes | yes | no | no | yes |
+
+Go has no publish workflow and no doctor in any of the three repos (the tag is the publication, as F39 says).
+Only the three Anthropic repos have `create-releases.yml`.
+
+#### 5.1 `create-releases.yml` (an-py, an-ts, an-go)
+
+Workflow name `Create releases` (`an-py ...:1@40155da`).
+
+- **Triggers.** A push to `main` and a daily schedule at 05:00 UTC (`:2-7`). No manual trigger. The cron was added by
+  bot commit `7f623eb` (2023-12-17, "run release workflow once per day").
+- **Job.** `release`, `ubuntu-latest`, gated on the ref `refs/heads/main` and a repository-name check so forks do not
+  run it (`:12`), with `environment: production-release` (`:14`).
+- **Steps.** (1) checkout (`:17`). (2) A Stainless-owned action, `stainless-api/trigger-release-please@v1`, id
+  `release`, given the repo's full name and the `STAINLESS_API_KEY` secret (`:19-23`). It creates or updates the release
+  PR and, on a merge, the tag and release; the workflow reads its output `releases_created` as a gate. (3) Language
+  setup and a publish step, each guarded by that output (`:25-36`).
+- **Publish step per language.** Python: install `uv` (version `0.9.13`), then `bash ./bin/publish-pypi` with
+  `PYPI_TOKEN` from `ANTHROPIC_PYPI_TOKEN`, else `PYPI_TOKEN` (`an-py ...:25-36@40155da`). TypeScript: set up Node 20,
+  `yarn install`, replace internal symlinks, then `yarn tsn scripts/publish-packages.ts` with `NPM_TOKEN`. The script call is the shape `is-ts` has in its own publish workflow (`is-ts publish-npm.yml:34-43@3c85fd3`, bot-only); passing the action's whole output as `DATA` is `an-ts` only (`an-ts ...:42-45@4368602, not hash-checked`: UNCONFIRMED, section 8). Go: no publish, only a call to
+  the Go package index to fetch the new tag, with the version read from the manifest inside an
+  `x-release-please-start-version` block (`an-go ...:25-31@80df704`).
+- **What the action does inside.** UNCONFIRMED. Its `action.yml` was not read (outside the pinned reads). What the
+  workflow shows: it needs a Stainless API key, so it is a hosted piece (P8).
+
+#### 5.2 `publish-pypi.yml` and `publish-npm.yml`
+
+The two shapes in the file headers:
+
+- **Manual only.** `an-py`, `an-ts`: trigger is `workflow_dispatch` alone, with a comment saying the workflow exists
+  to re-run a failed publish (`an-py publish-pypi.yml:1-5@40155da`). The `an-ts` and `is-ts` ones take a `path` input
+  (`is-ts publish-npm.yml:6-10@3c85fd3`, bot-only, so evidence; `an-ts publish-npm.yml:5-9@4368602, not hash-checked`, same shape).
+- **Release-triggered and manual.** `is-py`, `is-ts`, `hy-ts`: triggers are `workflow_dispatch` and `release` with
+  type `published` (`is-py publish-pypi.yml:5-9@12b6674`, `hy-ts publish-npm.yml:5-9@22f83f9`). The comment says it
+  runs when a release is created and can be re-run by hand. This is the shape F39's "runs when a release is
+  published and can be run by hand" describes.
+
+Common job: name `publish`, `ubuntu-latest`. Steps: checkout, language setup, a dependency install for npm, then one
+publish step. Environment `production-release` only in `an-py` and `an-ts` (`:11`, `:15`).
+
+| Repo | Setup | Publish step | Secret | Cite |
+|---|---|---|---|---|
+| `an-py` | `uv` 0.9.13 | `bash ./bin/publish-pypi` | `PYPI_TOKEN` from `ANTHROPIC_PYPI_TOKEN`, else `PYPI_TOKEN` | `an-py publish-pypi.yml:16-25@40155da` |
+| `is-py` | Rye 0.44.0, installed by `curl` of the Rye site (`is-py:19-25`) | `bash ./bin/publish-pypi` | `PYPI_TOKEN` from `ISAACUS_PYPI_TOKEN`, else `PYPI_TOKEN` | `is-py publish-pypi.yml:19-31@12b6674` |
+| `is-ts` | Node 20, `yarn install`; `permissions: contents: write` | `yarn tsn scripts/publish-packages.ts` with a `paths_released` JSON; then `gh release upload` of the MCP server's `.mcpb` bundle | `NPM_TOKEN` from `ISAACUS_NPM_TOKEN`, else `NPM_TOKEN`; `GH_TOKEN` from `GITHUB_TOKEN` | `is-ts publish-npm.yml:19-50@3c85fd3` |
+| `hy-ts` | Node 20, `pnpm` via `pnpm/action-setup`, `pnpm install`; `permissions: contents: read, id-token: write` | `bash ./bin/publish-npm` | none | `hy-ts publish-npm.yml:15-36@22f83f9` |
+
+The secret name pattern is `<ORG>_<REGISTRY>_TOKEN || <REGISTRY>_TOKEN`: the organisation-specific secret wins over
+a generic one.
+
+#### 5.3 `bin/publish-pypi`
+
+Python, three lines of action: make a `dist` folder, build, publish with the token. Two toolchains:
+`uv build` then `uv publish --token=$PYPI_TOKEN`, with `rm -rf dist` first (`an-py bin/publish-pypi:3-7@40155da`);
+`rye build --clean` then `rye publish --yes --token=$PYPI_TOKEN` (`is-py bin/publish-pypi:3-6@12b6674`). Strict
+mode `set -eux`. The toolchain follows the repo's package manager (`uv` since `df679ca`, 2025-06-02, a refactor from
+Rye in `an-py`), consistent with F39's "edition or `use_uv`" note.
+
+#### 5.4 `bin/publish-npm`
+
+Identical in `an-ts` and `is-ts` (diff clean), with a pnpm and OIDC variant in `hy-ts`.
+
+1. Token. Writes the registry auth token from `NPM_TOKEN` (`an-ts bin/publish-npm:5@4368602, not hash-checked`).
+2. Build, then work inside `dist` (`:7-8`).
+3. Read the package name and version from `dist/package.json` with `jq` (`:11-12`).
+4. Ask the registry for the latest version (`npm view`), tolerating an E404 (a package that does not exist yet, so
+   no last version) and failing on any other error payload (`:24-38`).
+5. **Dist-tag.** The tag is `latest`, unless the version being published is a pre-release (a `-<word>` suffix) and the
+   last published version is stable; then the tag is that word (`:41-58`). So `1.2.0-beta.1` over a stable
+   `1.1.0` is published as `beta`, and `1.2.0` as `latest`. This is the evidence for F39 acceptance 3. When there is no
+   published version the tag is `latest` even for a pre-release (`:49-51,56-58`).
+6. `yarn publish --tag "$TAG"` (`:61`).
+
+The `hy-ts` variant (`hy-ts bin/publish-npm:5-10,12,65-69@22f83f9`): the token is optional; with none set and
+no `ACTIONS_ID_TOKEN_REQUEST_TOKEN` in the environment (no OIDC permission) the script exits with an error naming
+`NPM_TOKEN`. It builds with `pnpm`, installs `npm@11.6.2` into a side folder (`../oidc/`) and runs
+`pnpm publish --npm-path <that npm> --no-git-checks --tag "$TAG"`. The version `11.6.2` is the value seen; whether it
+is generated from a fixed pin is UNCONFIRMED. Origin: bot commit `31bca82` ("Use OIDC for Stainless npm publishing",
+2026-03-28), so OIDC publishing is Stainless evidence for npm and the first such commit is that one.
+
+None of the scripts checks whether the version is already on the registry before publishing; F39's
+"idempotent publishing" is not observed (UNCONFIRMED as a Stainless behaviour).
+
+#### 5.5 `release-doctor.yml` and `bin/check-release-environment`
+
+Workflow name `Release Doctor`, job `release_doctor`, `ubuntu-latest`. Two trigger shapes:
+
+- **Push shape** (`an-py`, `an-ts`): `push` to `main` and `workflow_dispatch` (`an-py release-doctor.yml:2-6@40155da`).
+  Runs in `environment: production-release` (`:12`).
+- **Pull-request shape** (`is-py`, `is-ts`, `hy-ts`): `pull_request` into `main` and `workflow_dispatch`
+  (`is-py release-doctor.yml:2-6@12b6674`). No `environment`.
+
+Both carry the same job condition: the repository name, and (a push, a manual run, a head branch starting with
+`release-please`, or a head branch named `next`) (`an-py ...:13@40155da`). With the pull-request trigger, only the
+last two can be true, so the job runs for the release PR and for a PR from `next`. The two shapes are not
+dated by the files; the non-Anthropic repos (`is-py`, `is-ts`, `hy-ts`) use the pull-request shape and the
+Anthropic repos the push shape. Whether Stainless switched shapes is UNCONFIRMED.
+
+The single step runs `bash ./bin/check-release-environment`, passing the secrets it checks as environment variables
+(`an-py ...:18-23@40155da`). The script collects an error string per unset variable, prints a heading and the list,
+and exits 1; with none it prints a ready message (`an-py bin/check-release-environment:3-25@40155da`).
+
+| Repo | Variables checked | Cite |
+|---|---|---|
+| `an-py` | `STAINLESS_API_KEY`, `PYPI_TOKEN` | `an-py bin/check-release-environment:5-11@40155da` |
+| `an-ts` | `STAINLESS_API_KEY`, `NPM_TOKEN` | `an-ts bin/check-release-environment:5-11@4368602, not hash-checked` |
+| `is-py` | `PYPI_TOKEN` | `is-py bin/check-release-environment:5-7@12b6674` |
+| `is-ts` | `NPM_TOKEN` | `is-ts bin/check-release-environment:5-7@3c85fd3` |
+| `hy-ts` | none: the error list is declared empty and never filled (OIDC publish, no token) | `hy-ts bin/check-release-environment:3-5@22f83f9` |
+
+So the one-check-per-token-registry rule that F39 marks UNCONFIRMED is supported by what is seen in `is-py`, `is-ts` and the
+Anthropic repos: the doctor checks exactly the variables the publish step uses, plus `STAINLESS_API_KEY` where the
+repo calls the hosted release action. Where publishing is by OIDC the script exists and checks nothing, so "no
+npm check" (F39 acceptance 1) is the empty list, not a missing file. The message wording differs per repo only in
+the variable name and a trailing full stop; a fix commit "report correct token name" (`2970763` in `an-py`,
+`3cb8672` in `is-py`, `5fa2ebf`, `02f5170`) shows the name in the message follows the variable. The Stainless-owned
+check on `STAINLESS_API_KEY` is hosted (P8).
+
+### 6. Action references
+
+Each `uses:` in the release and publish workflows. All are floating tags in the files. The SHAs are what each tag
+resolves to on the retrieval date, 2026-11-11, from `gh api repos/<owner>/<repo>/commits/<ref>`; they are not what the
+tag pointed to when the SDK was released, so they identify a version stainlex may pin, not the one Stainless used.
+
+| Action | Tag in the file | Where | Commit on 2026-11-11 | Commit date |
+|---|---|---|---|---|
+| `actions/checkout` | `v6` | every workflow here | `d23441a48e516b6c34aea4fa41551a30e30af803` | 2026-07-16 |
+| `actions/checkout` | `v4` (old, in history only, `an-ts` squash `7b4849b`) | history | `11d5960a326750d5838078e36cf38b85af677262` | 2026-07-16 |
+| `actions/setup-node` | `v3` | `an-ts create-releases.yml:27@4368602, not hash-checked`, `is-ts publish-npm.yml:26@3c85fd3`, `hy-ts publish-npm.yml:23@22f83f9` | `3235b876344d2a9aa001b8d1453c930bba69e610` | 2025-04-17 |
+| `actions/setup-node` | `v4` | `an-ts publish-npm.yml:21@4368602, not hash-checked` | `49933ea5288caeca8642d1e84afbd3f7d6820020` | 2025-04-02 |
+| `astral-sh/setup-uv` | `v5`, with `version: '0.9.13'` | `an-py create-releases.yml:27-29@40155da`, `publish-pypi.yml:17-19` | `d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86` | 2025-04-16 |
+| `pnpm/action-setup` | `v4` | `hy-ts publish-npm.yml:28@22f83f9` | `b906affcce14559ad1aafd4ab0e942779e9f58b1` | 2026-03-11 |
+| `stainless-api/trigger-release-please` | `v1` | `an-py create-releases.yml:19@40155da`, same line in `an-ts`, `an-go` | `bb6677c5a04578eec1ccfd9e1913b5b78ed64c61` | 2024-01-22 |
+
+Not pinned in the files: none is referenced by SHA in a Stainless-origin file (the SHA-pinned checkout in
+OneBusAway's repo was added by its owner and is not used here). `stainless-api/trigger-release-please` is a hosted
+Stainless piece; stainlex does not use it. Rye (`is-py`) is installed by a download from the Rye site, not by an
+action. `actions/checkout@v6` is itself UNCONFIRMED as Stainless-origin (section 1).
+
+### 7. What this means for stainlex (input to M6b)
+
+Observed and usable as Stainless evidence:
+
+- release-please config with the field set in section 2, and a manifest of the shape in section 2, read as the repo's
+  release state (adoption §5);
+- a release PR from `release-please--branches--main--changes--next` into `main`, titled `release: <version>`, with the
+  header, a changelog body and a footer; merged by squash or by merge commit;
+- tags `v<version>`, one GitHub release per tag with the changelog section, pre-release flagged on `-alpha.N`;
+- a `CHANGELOG.md` with the heading, compare-link, group and entry shapes in section 4;
+- `release-doctor.yml` running `bin/check-release-environment` on the release PR or pushes, which checks exactly the
+  token variables the publish step uses and is an empty list for OIDC;
+- `publish-<registry>.yml` triggered by a published release and by hand, with `bin/publish-<registry>` doing build then
+  publish, and for npm the dist-tag rule of section 5.4;
+- OIDC npm publishing (`id-token: write`, no token, `npm@11.6.2` beside `pnpm publish`) from March 2026;
+- no publish step for Go, only a tag.
+
+Hosted and not to be reproduced (P8): `STAINLESS_API_KEY`, `stainless-api/trigger-release-please`, the app footer
+text, the `$schema` URL.
+
+### 8. UNCONFIRMED: no Stainless-origin evidence
+
+| Item | Reason |
+|---|---|
+| Fields of the §5 subset or of release-please configs not in the table of section 2: UNCONFIRMED, not present in any pinned SDK. Any such field keeps `Release/UnsupportedOption` until evidence arrives. This includes any value of `bump-patch-for-minor-pre-major` other than `false` at a pin, any `extra-files` object type other than `json`, `packages` with more than one entry in a Stainless-origin file, and `release-type` values other than `python`, `node`, `go` | Eight configs read; none uses them. The `an-ts` four-extra-package `packages` map is human-touched |
+| The `an-ts` multi-package shape: `packages` with five entries, `include-component-in-tag: true`, `scripts/publish-packages.ts`, `bin/replace-internal-symlinks`, the `path` input of `publish-npm.yml`, the `DATA` environment variable, the `chore: release main` title and `<details>` body | Customer-owned or release-squash lines (`23431f1`, `c25200c`, `f09faae`, `7b4849b`). Not Stainless evidence. Applied alike to `is-ts`: its `path` input, `scripts/publish-packages.ts` call and multi-entry `extra-files` are bot-only, so they count; only what is specific to `an-ts` is excluded |
+| `actions/checkout@v6` in every workflow of `an-py` and `an-ts` | Arrived in release squashes `9c485f6`, `7b4849b`; the bot-authored earlier shape is `@v4` |
+| `an-py publish-pypi.yml:11` (`environment: production-release`) | Added by human PR `e8bd777` (#710); the same line in the other two `an-py` workflows is bot-origin |
+| `an-py create-releases.yml` as re-added by `40b39a9` | Author a person, committer the bot app; the content matches the bot-authored earlier shape (`02c3030`, `7f623eb`) apart from the later `uv` lines (`df679ca`, `8871657`, `a627e88`, all bot) |
+| What `stainless-api/trigger-release-please` does and how it creates PRs, tags and releases | Action source not read; the repos without `create-releases.yml` (`kn-go`, `hy-go`, `is-py`, `is-ts`, `hy-ts`) still have bot-authored tags and releases |
+| What sets the GitHub release pre-release flag, and the effect of `publish.release.prerelease`, `codeflow.release_environment` and `codeflow.publish_packages` on any file here | No `stainless.yml` is public for these SDKs. `production-release` is present in `an-*` and absent in `is-*`, `hy-*`, with no observed link to a key |
+| Which of `chore: release main` and the plain header applies to a repo with more than one package | One multi-package repo, human-touched |
+| The head-branch pattern for a base other than `main` | One base seen |
+| The label of an open release PR | Only closed PRs read |
+| How the component name `sdk` in `sdk-v0.85.0` is derived | Not in the config |
+| Whether the Python publish via OIDC exists | Both Python publish scripts use a token; no pinned Python fixture has `id-token` |
+| Any workflow or script for Maven, NuGet, RubyGems, Packagist, JSR, Terraform, Homebrew, Docker or PGXN | No pinned SDK for these targets; F39's table for them stays at the docs level |
+| That publishing is idempotent for a version already on the registry | No script checks for it (section 5.4) |
+| Which of the two `release-doctor.yml` trigger shapes is current | Both occur; the files are undated |
+| That the `$schema` URL resolves or what it holds | Not fetched |
+
+### 9. Gaps in the pin
+
+- **`an-ts` has no fixture.** The only cached TypeScript Anthropic fixture is `anthropic-sdk-typescript-0.32.1`
+  (`52bed05`); the 0.85.0 pin (`4368602`) is named in the [reference SDKs](reference-sdks-v2.md) page but has no
+  `reference.json`. The `an-ts` rows above were read through `gh api` at the pinned commit and are not hash-checked.
+  Adding a fixture is outside this task (D97 allows fetching only fixtures already in the manifest); a later task can
+  add `anthropic-sdk-typescript-0.85.0` with the same include list.
+- **`is-py` is pinned between tags** (`12b6674`, 2026-02-05). Its release pull request, `v0.16.0`, is the commit
+  `948c291`, one commit earlier.
+- **OneBusAway** (`oba-py`, `oba-go`) is not used: its release files carry owner edits (SHA-pinned checkout,
+  an upstream `$schema`), so it fails the provenance rule for these files.
+
+**Note, 2026-12-05 (task 597-Q).** `strategies/python.ts` and `node.ts` are pinned at `ea20bc26`: see [implicit version files](release-please-implicit-version-files-v1.md).
 
 <!-- source: 03-stainless-reference/repo-and-release.md -->
 
@@ -2554,6 +7507,102 @@ Stainlex's runtime re-implements rows 1 to 6 and 8 to 9 typed, with no `any` and
 parameters: switching them to `path` would change request bytes, so it is owned by F21 (phase 2), ruling
 OM-12. Following row 7, the writer now always writes `resources/top-level.ts`, as an empty module
 (`export {};`) when no client method has types of its own; that it always does so is UNCONFIRMED.
+
+### Runtime internals the baselines' tests pin (2026-12-05, M7 task 636)
+
+Read in the installed AN 0.85.0 `src/` and in hypeman-ts `22f83f9d` (`test/reference/.cache`), with no
+network, while classifying parity rows H1 (hypeman) and A3 (anthropic). Both pins carry every row, so these
+were a divergence of stainlex's runtime from its own cited edition, not a version difference. Paraphrased.
+
+| Row | Observed behaviour | Location (AN 0.85.0; hypeman has the same) |
+|---|---|---|
+| AN-M7 1 | `toBase64` takes text, bytes, `null` or `undefined` (the last two give `''`); `fromBase64` decodes to bytes | `internal/utils/base64.ts:6`, `:24` |
+| AN-M7 2 | `findDoubleNewlineIndex` gives the index after the first `\n\n`, `\r\r` or `\r\n\r\n`, else -1. The line decoder holds a line ended by `\r` until a later `\r` or `\n` arrives | `internal/decoders/line.ts:106`, `:20-75` |
+| AN-M7 3 | `ReadableStreamFrom` streams an iterable or async iterable; the client sends an async iterable, or an iterator with its own `next`, through it, with no body headers | `internal/shims.ts:38`; `client.ts:1028-1034` |
+| AN-M7 4 | `ResponseLike` is `{ url, blob() }`. `toFile` checks `File` first, reads a string as contents, and for anything else says `Unexpected data type: <type>; constructor: <name>; props: [...]` | `internal/to-file.ts:57`, `:83-160` (`:146`) |
+| AN-M7 5 | `createForm(body, fetch)` and `multipartFormRequestOptions(opts, fetch)` take the client or a `fetch`; a missing `File` says `` `File` is not defined as a global, which is required for file uploads. `` | `internal/uploads.ts:83-126`, `:14-25` |
+| AN-M7 6 | `stringifyQuery(query)` takes one argument | `internal/utils/query.ts:8` |
+| AN-M7 7 | A bad log level warns `<source> was set to "<value>", expected one of [...]`; a parsed body logs the debug line `[<id>] response parsed` | `internal/utils/log.ts:36`; `internal/parse.ts:63-72` |
+| AN-M7 8 | The SSE decoder dispatches an event that has data **or** a non-empty `event:` line, so `event: ping` with no data is dispatched with empty data | `core/streaming.ts:304` |
+
+Stainlex follows each row in its own idiom (task 636). Where it keeps its own behaviour: the parsed-body
+debug line prints neither the body nor the URL, a data-less event still reaches no `Stream` handler, and
+the `File` message adds an upgrade hint only on Node.js older than 20. **Not followed:** hypeman also vendors
+neoqs as `internal/qs` (`src/internal/qs/README.md`), which AN does not; M2-Q38 chose not to vendor it, and
+what makes Stainless vendor it is UNCONFIRMED (hypeman has deepObject query parameters, AN and believe have
+only primitive ones).
+
+**Note, 2026-12-05 (M7 parity round 2).** qs is now followed for an SDK with a non-primitive query parameter, on
+the trigger above (still UNCONFIRMED): hypeman-ts `22f83f9d` `src/internal/qs/` and `src/internal/utils/query.ts`
+(`qs.stringify(query, { arrayFormat: 'comma' })`); believe-typescript `e335bef3` `src/internal/utils/query.ts` (a
+primitive-only encoder, no qs). See [F19, 2026-12-05](../02-spec/f19-serialisation-and-presence.md).
+
+### Public surface the hypeman baseline pins (2026-12-05, M7 task 639)
+
+Read from the hash-checked reference cache, no network, while working hypeman-ts check 2 (rows H4 and H5).
+"H" is hypeman-ts `22f83f9d`; AN is anthropic-sdk-typescript 0.85.0 `43686025`; G is grid-js-sdk `f876a478`; I is
+isaacus-typescript `3c85fd30`; B is believe-typescript (`253f2634` before, `e335bef3` after its "enable tree
+shaking" commit); K, C and F are keycard-ts `85b7fd2e`, chunkify-typescript `79c40f39` and finch-api-node
+`12469f56`; CF is cloudflare-typescript `6dbe1fc4`. Paraphrased.
+
+| Row | Observed behaviour | Location |
+|---|---|---|
+| H-M7 1 | The client's hooks name their parameters `buildRequest(inputOptions, { retryCount = 0 })`, `prepareOptions(options)`, `prepareRequest(request, { url, options })` and `validateHeaders({ values, nulls })`, in H and AN alike | H `src/client.ts:295,351,359,673`; AN `src/client.ts:453,558,566,928` |
+| H-M7 2 | A positional path argument is the wire name camelCased with its initialisms upper-cased, a camelCase wire name included: `{snapshotId}` is `snapshotID`, `{volumeId}` is `volumeID` | H `src/resources/snapshots.ts:35,52`, `src/resources/instances/volumes.ts:22,42` |
+| H-M7 3 | `static toFile = Uploads.toFile;` carries no type annotation. Reading the source, that types the static as the function; the published declarations (the M2 parity check's reference) say `typeof toFile`, as stainlex's annotated static does. The two are the same type, so it is a difference of the surface readers, not of the API; stainlex keeps its annotation, which the M2 check pins (task 639) | H `src/client.ts:805` |
+| H-M7 4 | A raw `application/gzip` request body (`type: string`) is typed `string \| ArrayBuffer \| ArrayBufferView \| Blob \| DataView` (the `BlobPart` union), not `Uploadable`, and is sent as is; the method's own example passes `fs.createReadStream(...)`, which that type does not accept | H `src/resources/volumes.ts:61-79`, `src/internal/uploads.ts:6` |
+| H-M7 5 | A `text/event-stream` success response with no `streaming` block is still a stream: `APIPromise<Stream<BuildEvent>>`, `Accept: text/event-stream`, `stream: true`, and the query argument `\| undefined = {}` (no `\| null`). An event schema of `type: string` is declared as `InstanceLogsResponse = string`. Hypeman-go streams the same two methods | H `src/resources/builds.ts:50-61`, `src/resources/instances/instances.ts:128-139,790`; hypeman-go `build.go:89`, `instance.go:135` |
+| H-M7 6 | An inline object held as a map's values in a params type is declared in the params namespace under the property's name, with its own nested objects under it: `credentials?: { [key: string]: InstanceCreateParams.Credentials }`, then `Credentials.Inject`, `Inject.As`, `Credentials.Source` | H `src/resources/instances/instances.ts:822,915-960` |
+| H-M7 7 | A model named like a resource class keeps its name. In the resource's own file the class and the interface share it (`class Resources` and `interface Resources`, declaration merging), and the namespace re-exports the type. A model named like a sub-resource class of its resource (`SnapshotSchedule` beside `instances.snapshot_schedule`) keeps the name in the parent's namespace; the sub-resource class is then neither assigned (`Instances.X = X`) nor exported there, and its file reaches the model as `InstancesAPI.SnapshotSchedule` | H `src/resources/resources.ts:7,281,316-330`; `src/resources/instances/instances.ts:7-8,23,670,1136-1195`; `src/resources/instances/snapshot-schedule.ts:4,36`; `src/resources/instances/index.ts` |
+| H-M7 8 | A declared model used in both a request and a response is one type: `AutoStandbyPolicy` types `Instance.auto_standby` and `InstanceCreateParams.auto_standby` alike. No `…Param` type is declared in H, G, I, B, K, C or F; only CF declares pairs from one schema (`CORSHeaders`/`CORSHeadersParam`) | H `src/resources/instances/instances.ts:245,388,808`; CF `src/resources/zero-trust/access/applications/applications.ts:2574,2617` |
+| H-M7 9 | With one security scheme, `authHeaders` returns its header inline and there is no per-scheme helper (H, I, B); with two or more, each scheme has a protected helper (AN, G, K, C, F) | H `src/client.ts:299-301`; I `src/client.ts:213-215`; B `src/client.ts:359-361@e335bef`; G `src/client.ts:355-373` |
+| H-M7 10 | A config with one environment writes no `environment` option and no `environments` map; `#baseURLOverridden` compares with the one URL (H, I, G) | H `src/client.ts:287-289`; I `src/client.ts:202`; G `src/client.ts:343` |
+| H-M7 11 | `getAPIList` and `requestAPIList` are written only beside pagination: H and I (no `pagination.ts`) have neither; AN, G, B, C and F have both | G `src/client.ts:652`; B `src/client.ts:623@e335bef` |
+| H-M7 12 | `_options` is `private` in H, G, I, B (both pins), K, C and F; AN has it `protected`, and so does OA `cf810ed5` (H-M7 16), which this row first missed | G `src/client.ts:255`; I `src/client.ts:129`; OA `src/client.ts:395` |
+| H-M7 13 | No `Base<Client>` class: the client class holds the request loop itself in H, I, G, K, C, F and B before tree shaking; `BaseBelieve` appears with tree shaking (`src/tree-shakable.ts`), and AN has `BaseAnthropic` with no `tree-shakable.ts`. What makes AN split is UNCONFIRMED | AN `src/client.ts:352,1072`; B `src/client.ts:247@253f263` |
+| H-M7 14 | Errors carry no `requestID` and `APIPromise` resolves to `T`, not `WithRequestID<T>`, in H, I, G and B; AN has both, and so does OA `cf810ed5` (H-M7 16), which this row first missed; no spec of these declares a `request-id` header, so the trigger is UNCONFIRMED | AN `src/core/error.ts`; OA `src/core/error.ts:24,30` |
+
+### The conflict rows against editions and dates (2026-12-05, M7 task 639, round 4b)
+
+Read from the hash-checked caches, no network but `pnpm reference:fetch openai-node-7.0.0`. OA is openai-node 7.0.0
+`cf810ed5` (its `client.ts`, `core/` and `internal/` only, as its pin includes). Generation dates are the pins'
+`CHANGELOG.md` heads or the dates recorded in [reference SDKs v2](reference-sdks-v2.md) and
+[typescript-output-observed](typescript-output-observed.md): I `3c85fd30` 2026-02-04, G `f876a478` 2026-02-05, AN
+`43686025` 2026-04-07, H `22f83f9d` 2026-04-08, OA `cf810ed5` 2026-07-27, CF `6dbe1fc4` 2026-10-03. Paraphrased.
+
+| Row | Observed behaviour | Location |
+|---|---|---|
+| H-M7 15 | The conflict rows (H-M7 8, 12, 13, 14) do not follow the config `edition`. Only three TS pins have a public config: H and G name `edition: 2025-10-10` with `typescript.2025-10-10`, and I names none (so `2025-10-08`). All three agree on all four rows across those two editions, and no top-level or TypeScript edition in [editions](editions.md) touches the client class, `_options`, `requestID` or the `…Param` types. AN's config is derived by stainlex and OA's and CF's are not public, so their editions are unknown | `test/fixtures/config/real/kernel-hypeman-9f6b1712/stainless.yml:6,28`; `lightsparkdev-grid-api-30fbd622/stainless.yml:6,24`; `isaacus-dev-openapi/stainless.yml` |
+| H-M7 16 | OA, the newest TS pin that carries `client.ts` and `core/`, writes `export class OpenAI` with no base class and no `tree-shakable.ts`, `protected _options`, errors with a `requestID` read from `x-request-id`, and `APIPromise<T> extends Promise<WithRequestID<T>>`. The files carry the Stainless banner, but the `_options`, `requestID` and `WithRequestID` lines' authorship was not checked line by line (no git history offline; f11 already refused one human-patched line of this `client.ts`), so those three are UNCONFIRMED as generator output; AN agrees on all three | OA `src/client.ts:378,395`, `src/core/error.ts:24,30`, `src/core/api-promise.ts:17` |
+| H-M7 17 | An SDK with no pagination ships neither `src/core/pagination.ts` nor `src/pagination.ts`, and its client has no `getAPIList` or `requestAPIList` (H-M7 11) | H and I `src/core/` (`api-promise.ts`, `error.ts`, `resource.ts`, `streaming.ts` in H, `uploads.ts`) |
+
+Stainlex follows these, by controller ruling 3 of task 639 round 4b (newest pin for the latest edition, the older forms
+recorded as measured version differences): no `Base<Client>` without `enable_treeshaking` (OA, H, I, G, K, C, F; B
+splits only with tree shaking, AN is the older form); `protected _options` and `requestID` stay (OA, AN, UNCONFIRMED per H-M7 16; H, I, G and B
+are the older form); the `…Param` pairs stay (CF, the newest pin with resource files; H, G, I, B, K, C and F are the
+older form). The dates do not order these forms either (AN and H are a day apart), so whether Stainless decided them
+per customer rather than per generator version is UNCONFIRMED; no pinned file says.
+
+### Nullable components and the anthropic check 1 rows (2026-12-06, M7 parity round 5)
+
+Read from the hash-checked caches with no network: AN is the installed `@anthropic-ai/sdk` 0.85.0 `src/` (tests
+pinned at `43686025`), H is hypeman-ts `22f83f9d`, PY is anthropic-sdk-python `40155dac`, HG is hypeman-go
+`8dd4897f`. Paraphrased.
+
+| Row | Observed behaviour | Location |
+|---|---|---|
+| AN-M7 9 | A component that is itself nullable is declared without `null`, and each object property that `$ref`s it takes `null`. AN's only nullable component, `BetaIterationsUsage` (`anyOf` of an array and `type: null`), is `type BetaIterationsUsage = Array<…>`, and both uses read `iterations: BetaIterationsUsage \| null`. H's `GPUResourceStatus` (an object with `nullable: true`) is an `interface`, and its use reads `gpu?: GPUResourceStatus \| null`. PY and HG put the null at the use too (`Optional[BetaIterationsUsage]` over a non-optional alias; `api:"nullable"` on `GPU`). Every pin's nullable component is used only as object properties. Stainlex follows the rule in the shared model for exactly that case (parity round 5, its fix rounds 1 and 2). A nullable component with any other use (a method response, a request body, a union variant, an array item) keeps the form before round 5: the declaration carries the `null` and no use doubles it. That mixed-use form is kept because no pin shows one (UNCONFIRMED). The same holds for a declared model that also covers `deduplicate` entries, and for any use the spec walk cannot place by position (fix round 3) | AN `src/resources/beta/messages/messages.ts:1163,1572,3027`; H `src/resources/resources.ts:88,299@22f83f9d`, spec `hypeman-9f6b1712-openapi.yaml:1306-1309,1677`; PY `src/anthropic/types/beta/beta_iterations_usage.py:16`, `beta_usage.py:30`, `beta_message_delta_usage.py:22@40155dac`; HG `resource.go:357-358@8dd4897f` |
+| AN-M7 10 | AN's `src/tools/memory/node.ts` carries no generated-file banner, so it is custom code (D103 item 2), beside `src/lib`, `src/helpers` and `src/_vendor`. Every other banner-less AN file is one of the runtime files stainlex already writes | AN `src/tools/memory/node.ts:1` |
+| AN-M7 11 | AN's `tsconfig.json` compiles with `module: commonjs` and `moduleResolution: node`, as the TypeScript writer's own tsconfig does. Under it a subpath import of a package with a catch-all `typesVersions` (`@modelcontextprotocol/sdk` 1.24.2 maps `*` to `./dist/esm/*`) resolves through that map on a `node_modules` lookup; a `paths` mapping to the same directory does not apply it | AN `tsconfig.json:7-8@43686025`; `packages/targets/typescript/src/constants/sdk-compiler-options.constant.ts:17` |
+| AN-M7 12 | Members that AN adds by hand inside banner-carrying generated files: `messages.stream` and `.parse`, `beta.messages.stream`, `.parse` and `.toolRunner` with the `BetaToolRunner` and `ToolError` re-exports, and `APIError#type` (typed by the shared `ErrorType`). The baseline's tests use them, so check 1 fails without them; stainlex writes none (M3 rules `hand-written-methods` and `error-type-field`, phase 2) | AN `src/resources/messages/messages.ts:124,154`; `src/resources/beta/messages/messages.ts:19-23,163,183,226-236,4118`; `src/core/error.ts:22-23` |
+
+### An unconfigured event stream in `api.md` (2026-12-06, H5)
+
+Read from the hash-checked reference cache, no network. H is hypeman-ts `22f83f9d`. Paraphrased.
+
+| Row | Observed behaviour | Location |
+|---|---|---|
+| H-M7 18 | `api.md` lists the plain-`string` event type of an unconfigured event stream (H-M7 5) under its resource's Types, `InstanceLogsResponse`, after `InstanceListResponse`. The method line shows the event's own type, not `Stream<…>` and not the alias: `logs(id, { ...params }) -> string` and `events(id, { ...params }) -> BuildEvent`. The TypeScript writer follows both, and H-M7 5's source form, for such a method. How Stainless shows a *configured* always-streaming method in `api.md` stays UNCONFIRMED (no pin has one); stainlex keeps `Stream<Event>` there | H `api.md:48,58,197`; `src/resources/instances/instances.ts:128-139,790`; `src/resources/builds.ts:50-61`; config `test/fixtures/config/real/kernel-hypeman-9f6b1712/stainless.yml:98` (no `streaming` block) |
 
 ### Related
 
@@ -4179,8 +9228,11 @@ Archive copies are at `https://web.archive.org/web/2026*/<url>`.
   `httpx.Timeout`; per-call overrides via `with_options()` [LP].
 - **Pagination.** List methods auto-iterate; manual control through `has_next_page()`,
   `next_page_info()`, `get_next_page()` [LP].
-- **Streaming.** Separate streaming methods (not a `stream=True` overload alone): the docs show a
-  `.stream(...)` context manager for sync and async iteration [S], [raw 02].
+- **Streaming.** `stream=True` on the same method, as three `@overload` signatures plus one implementation, in
+  both the sync and the async class; the docs show a `.stream(...)` context manager for sync and async iteration
+  [S], [raw 02]. Corrected 2026-11-10: this page said "separate streaming methods". The generated code is
+  overloads, and the `.stream()` helper seen in anthropic-sdk-python is hand-written
+  ([Python output observed, part 2](../python-output-observed-v1-2.md), topic 7).
 - **WebSockets** (early access, TypeScript and Python only): `connect()` returns a sync or async context
   manager supporting pull iteration or `@connection.on(...)` handlers with `dispatch_events()`; with
   `event_name_separator` set, nested helpers such as `connection.room.send_message(...)` are generated.
@@ -4799,6 +9851,9 @@ Archive copies are at `https://web.archive.org/web/2026*/<url>`.
 - **Tree shaking** (`options.enable_treeshaking: true`): the package ships both ESM (`.mjs`) and CJS
   output, a lightweight base class per resource, and a `tree-shakable` entry point exporting
   `createClient(...).withResources({...})` so bundlers can drop unused resources [TS].
+  **Correction, 2026-11-12 (M5c task 507):** the pinned believe-typescript SDK has no `withResources`; the call is
+  `createClient({ resources: [Characters, BaseLogo] })` (believe-typescript `src/tree-shakable.ts:29-31@e335bef`,
+  [F21 status note](../../02-spec/f21-typescript-status.md)).
 - **MCP server.** `options.mcp_server` adds a `packages/mcp-server` subpackage; see [MCP server](mcp.md) [R].
 - Shared behaviour (retries, timeouts, errors, pagination, headers) is documented once in
   [SDK runtime features](../sdk-runtime-features.md).

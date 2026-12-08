@@ -6,6 +6,13 @@ area: runtime
 phase: 1
 depends_on: [F6, F8, F12, F19]
 stainless_keys: []
+open_in_later_phase:
+  - criterion: A file inside a declared model: no source, the refusal stays
+    owner: phase 3
+    reason: re-check on new evidence (the M4 task 308 note, 2026-11-10)
+  - criterion: Go NDJSON request bodies: Go sends multipart, which is UNCONFIRMED as intended
+    owner: phase 3
+    reason: re-check on new evidence (the M4 task 308 note, 2026-11-10)
 ---
 
 # F15 — File uploads, multipart and binary responses
@@ -178,6 +185,14 @@ behaves the same way (`AN-M2b 8`).
   global `FormData` before it builds a form (`AN-M2b 1`). The stainlex runtime does not, so a custom
   `fetch` that cannot (node-fetch v2, for example) sends a form it cannot encode. This is out of scope
   for M2b; whether Stainless needs the check is UNCONFIRMED.
+- **Note, 2026-12-05 (M7 task 636).** Following the reference
+  ([observed, AN-M7 3 to 5](../03-stainless-reference/typescript-output-observed-2.md)):
+  `createForm(body, fetch)` and `multipartFormRequestOptions(opts, fetch)` take the client or a `fetch`
+  (still unread, so the bullet above stands); `toFile` checks `File` first, with the reference message,
+  reads a string as contents, and names an unreadable value's type, constructor and properties. An
+  iterator or async iterable body given straight to `buildRequest` is streamed with
+  `ReadableStreamFrom`; the request path still buffers an async iterable first, as contract 5's
+  amendment says.
 
 **Writer status** (2026-11-07, M2b task 69). The TypeScript writer now writes F15's bodies and responses.
 These are the task 69 pins (AN-M2b rows 1 and 9; MB-3):
@@ -215,6 +230,12 @@ UNCONFIRMED). The upload walk now also walks the keywords written beside a `$ref
 - **Streaming and binary responses (MB-2).** A `text/event-stream` response with no `streaming` block
   is still a binary response, written as `APIPromise<Response>`. One with a block is a streaming
   method; task 71 refuses it as `streamingMethod`, and `nonJsonResponse` refuses it too, until task 73.
+  *2026-12-06 (H5):* TypeScript no longer writes such a response as binary when its event is a declared model or a
+  plain `string`. It writes an always-streaming method, `APIPromise<Stream<E>>` with `stream: true` and an optional
+  query argument without `| null`, as hypeman-ts does for `instances.logs` and `builds.events`, which have no block
+  (`src/resources/instances/instances.ts:128-139,790`, `src/resources/builds.ts:50-61@22f83f9d`;
+  [observed H-M7 5](../03-stainless-reference/typescript-output-observed-2.md)). A plain `string` event is declared
+  under the inferred response name (`InstanceLogsResponse = string`). Python still writes MB-2's binary response.
 
 **2026-11-07 (M2b task 70): conformance status.** The `uploads` row has thirteen scenarios over two
 fixtures: `uploads`, with `multipart_settings` unset, and `uploads-repeat`, with `array_format: repeat`.
@@ -286,3 +307,28 @@ which cover acceptance 1 to 5. Still owed:
 **Depends on:** [F6](f06-resources-and-methods.md), [F8](f08-openapi-extensions.md),
 [F12](f12-retries-timeouts-idempotency.md), [F19](f19-serialisation-and-presence.md)
 **Applies:** [P2, P4, P7](../01-principles/principles.md) · **Catalogue:** [all features](index.md)
+
+**2026-11-10 (M4 task 308, D103): carry-over evidence verdicts.** Sources: recon R4 and R5 (pinned SHAs, retrieved 2026-11-10) and the [M4 design](../07-implementation/phase-2/m4-design-v1.md) §3.4 and §5. A file counts only under the provenance rule (design §3.4, D103 item 2: Stainless banner on a release before the generator switch; a bannerless runtime file only when identical across two independent same-vintage SDKs). "Phase 3" below means owner "phase 3, re-check on new evidence" (D103 item 4); the diagnostic or refusal stays. No status change.
+
+- NDJSON request bodies: EVIDENCE FOUND for TS and Python, PARTIAL for Go (R5 §1; CF-TS `vectorize/indexes/indexes.ts:210-223`, CF-PY `indexes.py:416-470`, CF-GO `vectorize/index.go:209-226`). TS sends the raw body with `Content-Type: application/x-ndjson`; Python sends raw bytes and sets no content type (a stainlex choice there is UNCONFIRMED); Go sends multipart, which is UNCONFIRMED as intended. Owner: M5c (TS), M5a (Python), Go phase 3.
+- Multipart `encoding.<part>.contentType`: EVIDENCE FOUND (R5 §2c; CF-PY `scripts.py:268,629` with `multipart_syntax="json"`, CF-GO `internal/apiform/encoder.go:32-35,178-230`). Python and Go send an `application/json` part as one JSON part; TS has no JSON option at that SHA and keeps the bracketed form. Owner: M5a (Python), M5b (Go).
+- `paginatedMultipartBody`: PARTIAL (R5 §2a; OA-TS `client.ts:2034-2045`, AN-TS `client.ts:771-781`). The published runtime `getAPIList` takes a promise of options; no endpoint shows the case. Owner: M5c (runtime change; whether Stainless emits such a method stays UNCONFIRMED).
+- A file inside a declared model: NO SOURCE (R5 §2b). The refusal stays. Owner: phase 3.
+
+**2026-11-11 (M5c task 497): NDJSON request bodies written for TypeScript; the multipart-page runtime.**
+- `application/x-ndjson` request bodies are written by the TypeScript target. The SDK model gives such a method one required positional `body` file parameter (the `binary` shape), the writer sends it untouched with the operation's media type as `Content-Type` (caller headers merge after it), and the other fields stay in the path and the query. Source: CF-TS `vectorize/indexes/indexes.ts:210-223` at `0eb9ef0e` (pinned SHA 0eb9ef0ea40c1fe38e4b19be92f41bd7466bc1d6), read through R5 §1 (the source file itself is not in this checkout; stainlex's tests pin the shape, not the file). Only a required NDJSON body is written: the four Cloudflare ones are required, and no source shows an optional one, so an optional NDJSON body keeps the `nonJsonRequestBody` refusal, with the reason in its message (fix round 1, ruling I1). The runtime already sends a `Blob`, buffer or one-shot stream verbatim and re-sends it on retry, as for `binary`; a native `ReadableStream` body is not re-sendable on retry (known, shared with binary, `bufferBinaryBody` in `client-base.ts`).
+- The brief's "5 NDJSON methods" is 4 NDJSON (`application/x-ndjson`: vectorize insert and upsert, v1 and v2) plus 1 JSON Lines (`application/jsonl`: `pay-per-use.submitUsageReport`). Four build; the JSONL one stays refused.
+- `application/jsonl` and `application/x-jsonl` request bodies keep the `nonJsonRequestBody` refusal (owner F15, M3): no source shows how Stainless sends them. The SDK model separates them as `RequestEncoding.jsonl`.
+- Python (raw bytes, 413 on a content type) and Go (refused, §5) are not changed.
+- `paginatedMultipartBody`: the runtime `getAPIList` already takes `PromiseOrValue<RequestOptions>` (OA-TS `client.ts:2034-2045`, AN-TS `client.ts:771-781`); task 497 pins it with a runtime test (`tests/pagination.test.ts`). The writer still refuses `paginatedMultipartBody`, because whether Stainless emits such a method stays UNCONFIRMED.
+
+**2026-11-11 (M5c task 495).** A paginated list is requested through `getAPIList` with a `method` entry, not `requestAPIList` (OA `cf810ed5` `vector-stores.ts:113-118`), still with plain options: the `paginatedMultipartBody` refusal above holds, because `multipartFormRequestOptions` still cannot wrap them.
+
+**2026-11-14 (M5a task 413): the Python target writes uploads and request bodies.** Sources: `P` is openai-python 2.53.0 at `5e36cd3`, the newer vintage the Python runtime follows; `A` is the Anthropic SDK at `40155da`.
+- **Multipart:** the body is copied along the file paths (`deepcopy_with_paths`), `extract_files` takes the files out, and the copy goes through the params transform with `files=`; `Content-Type: multipart/form-data` is set ahead of the caller's headers (`P resources/files.py:127-136`, `A resources/beta/files.py:324-338`). A list of files is the path `[name, "<array>"]` (`A resources/beta/skills/skills.py:132`); a union of file and list gives both paths in annotation order (`P resources/images.py:563,565`). A file is `FileTypes`, a list `SequenceNotStr[FileTypes]`.
+- **Divergence from P:** P sets the header only `if files:` when every file field is optional (`P resources/skills/skills.py:105-112`). Stainlex sets it always, because the conformance scenario `uploads/f15-nested-object` (`divergences: []`) sends no file and expects a multipart request. Whether Stainless guards for another reason is UNCONFIRMED.
+- **Raw bodies:** binary and NDJSON are a positional `body: FileContent` sent as `content=read_file_content(body)`; binary sets the spec media type as `Content-Type`, NDJSON sets none (CF-PY, see the carry-over verdicts above). **Divergence from CF-PY** `vectorize/indexes/indexes.py` `insert` at `f9186cff`, which takes `body: FileTypes` and sends `body=maybe_transform(...)`: that form would JSON-dump a path or tuple file, so stainlex sends the raw bytes as `content=`. A text body is `body: str` sent as `content=body.encode()`; it and the binary `Content-Type` are UNCONFIRMED (no pinned SDK shows them).
+- **Responses:** binary is the concrete response class (`BinaryAPIResponse`, async `AsyncBinaryAPIResponse`) with `Accept` set to the spec media type, and the four wrappers use the custom forms (`A resources/beta/files.py:215,232,646-715`, `P resources/audio/speech.py:106`); text is `cast_to=str` with `Accept` (UNCONFIRMED, the runtime reads `str` at `_response.py:54`).
+- **`multipart_settings.array_format`:** no pinned Python SDK sets it (`P _base_client.py:633` fixes `brackets`). A value other than `brackets` is passed to `extract_files(array_format=)` (`P _utils/_utils.py:41-47`, sourced) and, for the text fields, written as a `_serialize_multipartform` override in the generated `_client.py` of such an SDK only (UNCONFIRMED); the runtime keeps its observed shape.
+- **Still refused:** form-urlencoded and JSON Lines bodies, an optional NDJSON body, a multipart body with no file or a file inside an object, a multipart field named `body`, and an upload beside a stream. A multipart part sent as JSON (`encoding.<part>.contentType`, `IMethodModel.jsonEncodedParts`) is refused for now; CF-PY `workers/scripts/scripts.py` `update` at `f9186cff` shows it (`multipart_syntax="json"`).
+

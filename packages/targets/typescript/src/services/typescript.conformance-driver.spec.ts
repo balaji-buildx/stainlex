@@ -17,6 +17,7 @@ import {
   ConformanceCallShape,
   type IConformanceMethodName,
   type IConformanceNameMap,
+  ToolchainKind,
 } from '@stainlex/writer-kit';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -330,15 +331,33 @@ describe('TypeScriptConformanceDriver', () => {
     });
   });
 
-  it('compileCommand and runCommand are as pinned', () => {
+  it('prepareCommands, runCommand and the variants are as pinned', () => {
     const directory = join('fixtures-root', 'basic');
 
-    expect(typeScriptConformanceDriver.compileCommand).toEqual({
-      command: 'typescript/bin/tsc',
-      args: ['-p', 'conformance/tsconfig.json'],
-    });
+    const resolveInstalledPath = (specifier: string): string => join('installed', specifier);
+
+    expect(typeScriptConformanceDriver.sdkDirectoryName).toBe('sdk');
+    expect(typeScriptConformanceDriver.runVariants).toEqual(['default']);
+    expect(typeScriptConformanceDriver.buildVariants).toEqual([
+      { name: 'default', targetOptions: {} },
+    ]);
+    expect(typeScriptConformanceDriver.prepareCommands(resolveInstalledPath)).toEqual([
+      {
+        command: 'typescript/bin/tsc',
+        toolchain: ToolchainKind.nodePackage,
+        args: [
+          '-p',
+          'conformance/tsconfig.json',
+          '--typeRoots',
+          join('installed', '@types'),
+          '--types',
+          'node',
+        ],
+      },
+    ]);
     expect(typeScriptConformanceDriver.runCommand(directory)).toEqual({
       command: join(directory, 'build', 'conformance', 'src', 'driver.js'),
+      toolchain: ToolchainKind.nodePackage,
       args: [],
     });
   });

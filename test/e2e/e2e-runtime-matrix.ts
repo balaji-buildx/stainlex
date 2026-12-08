@@ -1,7 +1,7 @@
 import { existsSync, readdirSync } from 'node:fs';
 import { delimiter, join } from 'node:path';
 
-import { EnvService, type IChildProcessOutcome } from '@stainlex/core';
+import { EnvService, type IChildProcessOutcome, ScenarioOutcomeKind } from '@stainlex/core';
 import { Ajv } from 'ajv';
 
 import { conformanceResultSchema } from '../../apps/cli/src/schemas/conformance-result.schema.js';
@@ -79,7 +79,7 @@ const validateConformanceResult = ajv.compile(conformanceResultSchema);
  * @param name - the variable's upper-case name.
  * @returns its value, or an empty string when unset.
  */
-function readEnvironmentVariable(name: string): string {
+export function readEnvironmentVariable(name: string): string {
   const environment = new EnvService().resolveChildEnvironment({});
   const key = Object.keys(environment).find((candidate) => candidate.toUpperCase() === name);
   return (key === undefined ? undefined : environment[key]) ?? '';
@@ -235,7 +235,7 @@ async function attemptConformance(
     total: report.results.length,
     isFailing: report.isFailing,
     failedScenarios: report.results
-      .filter(({ isPassed }) => !isPassed)
+      .filter(({ outcome }) => outcome === ScenarioOutcomeKind.fail)
       .map(({ id, failures }) => ({ id, failures })),
     error: '',
   };

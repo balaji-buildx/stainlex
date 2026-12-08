@@ -198,6 +198,7 @@ export class ObjectConstraintService {
       unmergedTypes: [],
       objectConstraints: { ...noObjectConstraints, composedRequired: names },
       isNullable: type.isNullable,
+      description: null,
       isEmptyObject: false,
       nestedName: null,
       namingOverrides: [],
