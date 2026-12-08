@@ -1,0 +1,147 @@
+---
+title: Decision log — phase 2, close
+count: 10
+date: 2026-12-08
+---
+
+# Decision log — phase 2, close
+
+These are the decisions about **stainlex**, the open-source SDK generator with the full functionality of
+Stainless and native `stainless.yml` migration, taken to close phase 2: the user's rulings on the
+`python tools/check-phase-gate.py --closing 2` triage. They continue the numbering of
+[decision log — phase 2](decision-log-phase-2.md), which ends at D113 and is at its page budget.
+
+The triage labels (B-1 to B-9) are the M7 close ledger's. Each entry names its label, so the ledger and the
+pages can be read against each other.
+
+- **D114** re-owns the second half of F20 acceptance 4 to phase 3 (B-1, 2026-12-06).
+- **D115** accepts task 499's local run as F21's Node 20 and Deno matrix run, with the Deno reconnect row in phase 3
+  (B-2, 2026-12-06).
+- **D116** moves F22's and F23's writer gaps with no evidence to phase 3 and flips both pages to `built` (B-3,
+  2026-12-06).
+- **D117** accepts success criterion 7, the lumaai release and the Python preview pack as F37, F38 and F40's Python and
+  Go evidence (B-4, 2026-12-06).
+- **D118** closes F46 acceptance 4 on hypeman-ts, lumaai and hypeman-go (B-5, 2026-12-06), and **D119** settles the
+  Python and Go regenerations on a pinned-shape patch 07 (B-6, 2026-12-06).
+- **D120** accepts onebusaway-go's 7 check 2 rows as a measured runtime-generation difference (B-7, 2026-12-06).
+- **D121** records success metric M4 as not met at phase 2 (B-8, 2026-12-06).
+- **D122** judges the 1021 config-input rows only on the rules a real config can trigger (B-9, 2026-12-06).
+- **D123** keeps the config-branch build's no-push rule and moves the fresh-runner merge to phase 3 (2026-12-08).
+
+---
+
+### D114 — F20 acceptance 4, second half: phase 3
+
+The user's decision (2026-12-06), on M7 close triage B-1.
+- The second half of [F20](../02-spec/f20-target-contract.md) acceptance 4, "only the stainlex-defined Go edition
+  introduces the 60 s default", is re-owned to **phase 3**.
+- It is the half that M5 design decision 5 left open
+  ([M5 design](../07-implementation/phase-2/m5-design-v1.md)): no stainlex edition naming scheme exists, and minting
+  one is an F3 design.
+- The first half is met (M5b task 470): no Go edition writes a default timeout.
+
+### D115 — F21 acceptance 1: task 499's run is the matrix run
+
+The user's decision (2026-12-06), on M7 close triage B-2.
+- The local run of M5c task 499 (2026-11-10, Windows) is accepted as the matrix run for the Node 20 and Deno part of
+  [F21](../02-spec/f21-typescript.md) acceptance 1 ([F21 status](../02-spec/f21-typescript-status.md)).
+- **Node 20, 118 of 120.** The 2 failing rows, `f14-websocket-browser-exchange` and `-reconnect`, are the floor:
+  Node 20 has no global `WebSocket` (it arrives in Node 22), and Node 20 is the D96 floor.
+- **Deno, 119 of 120.** The one failing row, `f14-websocket-browser-reconnect`, goes to **phase 3**. Its cause is not
+  found (UNCONFIRMED).
+- **Not covered by the ruling: Bun.** Task 499 did not run Bun (not installed). Bun's record is still CI run 4,
+  120 of 120 on Bun 1.4.4 under the old Node 18 floor. No Bun run on the Node 20 floor is recorded.
+
+### D116 — F22 and F23: gaps with no evidence go to phase 3; both are `built`
+
+The user's decision (2026-12-06), on M7 close triage B-3.
+- A writer gap that no pinned Stainless SDK shows is re-owned to **phase 3** on [F22](../02-spec/f22-python.md) and
+  [F23](../02-spec/f23-go.md), with its refusal or diagnostic kept ([P1](../01-principles/principles.md)).
+- **F22 moves to `built`.** **F23 moves to `built`** once task 520-G shipped the Go writer, which it has
+  (2026-12-06; 457-E and Go round 4d are merged too, `1ac6430b` and `4f41c32c`).
+- Two owners the regenerations surfaced:
+  - **`deprecated: true` on an operation.** Python writes nothing for it, and Go writes no method deprecation (it raises
+    `Unsupported/BehaviourNotWritten`, a Warning). No pinned Python or Go SDK shows a deprecated operation's marker.
+    Owner: **phase 3**.
+  - **A scalar header parameter.** Python and Go refuse it (`Unsupported/NotYetWritten`). No pin shows one, so the
+    refusal stays. Owner: **phase 3**.
+
+### D117 — F37, F38 and F40 on Python and Go: the evidence accepted
+
+The user's decision (2026-12-06), on M7 close triage B-4.
+- For [F37](../02-spec/f37-custom-code-preservation.md), [F38](../02-spec/f38-versioning-and-release.md) and
+  [F40](../02-spec/f40-preview-builds-and-ci.md) on Python and Go, three things are accepted as the evidence:
+  - success criterion 7 (`m6-success-criterion-7.e2e.spec.ts`, and `m7-releases-flow.e2e.spec.ts` on the adopted
+    fixtures, its Go leg on the full path);
+  - the lumaai-python release continuation from 1.18.2 (task luma-release);
+  - the Python preview pack (`m6-action-preview-python-pack.e2e.spec.ts`).
+- The per-acceptance Python and Go matrix (acceptance 1 to 5 of each page, run per target) goes to **phase 3**.
+
+### D118 — F46 acceptance 4 closes on three fixtures
+
+The user's decision (2026-12-06), on M7 close triage B-5.
+- [F46](../02-spec/f46-stainless-migration.md) acceptance 4 (the next release PR continues from the manifest version)
+  closes on **hypeman-ts** (task 642), **lumaai-python** from 1.18.2, and **hypeman-go** from 0.21.0 (task go-regens).
+- **onebusaway-python is not applicable**: its pinned tree holds no release-please files, so there is no manifest to
+  continue from.
+
+### D119 — The regenerations: a pinned-shape patch 07, and hypeman-go for Go
+
+The user's decision (2026-12-06), on M7 close triage B-6.
+- Python's regenerations take a patch 07 variant with a shape a pin shows: an optional boolean query parameter
+  (`spec-patches/python/07-add-optional-query-flag.yml`) in place of the shared scalar header. The header refusal
+  stays, owned by phase 3 (D116).
+- Go's regenerations run on **hypeman-go**, with the same variant.
+- **Result** (tasks patch07 and go-regens round 2): hypeman-ts, lumaai-python and hypeman-go each build **10 of 10**
+  with **0 custom lines lost**. Patch 09's conflict opens one pull request on all three, merged keeping the custom side
+  and landed by the next build ([F46](../02-spec/f46-stainless-migration.md),
+  [parity report v2](../07-implementation/phase-2/parity-report-v2.md) section 4).
+
+### D120 — onebusaway-go's 7 rows: a measured runtime-generation difference
+
+The user's decision (2026-12-06), on M7 close triage B-7.
+- onebusaway-go 1.16.0 (tier C) is `[0, 7, 0]`. Its 7 check 2 rows are accepted as a **measured
+  runtime-generation difference**.
+- They are one cause: every pinned v1 runtime spells the empty interface `interface{}` in the client's request
+  methods and `option.WithJSONSet`, and every v2 runtime spells it `any`. The split follows the runtime generation,
+  not the release date ([parity report v2](../07-implementation/phase-2/parity-report-v2.md) section 3;
+  citations in `go-parity-expectations.ts`).
+- **Owner:** a phase 3 re-check.
+
+### D121 — Success metric M4 is not met at phase 2
+
+The user's decision (2026-12-06), on M7 close triage B-8.
+- [Success metric](../00-orientation/success-metric.md) M4 (0 public-API test failures for at least three reference
+  SDKs per v1 language) is recorded **not met at phase 2**, and re-owned to **phase 3**.
+- **The counts** (tier A fixtures, from the `*-parity-expectations.ts` files at `566c6af6`; qualifying means zero
+  failures on all three checks, [parity report v2](../07-implementation/phase-2/parity-report-v2.md) section 4):
+
+  | Language | Tier A present | Qualifying | Why short |
+  |---|---|---|---|
+  | TypeScript | 3: hypeman-ts, isaacus, grid | 0 | isaacus and grid are refused by later-phase keys (D107); hypeman-ts is `[0, 73, 1]`, its check 3 row phase 3 (D108) |
+  | Python | 3: lumaai, isaacus, honcho | 0 | isaacus and honcho are D107; lumaai `[0, 10, 0]` closes F22 acceptance 3 by D109's ruling, not by zero |
+  | Go | 1: hypeman-go | 0 | no other Go SDK reaches both hashes (ON-12); hypeman-go is `[0, 0, 1]`, its check 3 row phase 3 (D108) |
+
+- **The anthropic baselines do not count toward M4.** anthropic-sdk-typescript and anthropic-sdk-go are tier B
+  (derived config), which counts on check 1 only. They are phase 3 by D111 and D112, but tier A would be short
+  without them too.
+
+### D122 — The 1021 config-input rows: judged on the real-config rules
+
+The user's decision (2026-12-06), on M7 close triage B-9.
+- The pass condition of the 1021 config-input rows (each rule at 0) is judged only on the rules a real config can
+  trigger. Task 640 ran the 13 rules on hypeman-ts's real config
+  ([M3 parity report](../07-implementation/phase-1/m3-parity-report-v1.md) section 10).
+- The **7 rules** that name something only Anthropic's private config has go to **phase 3**
+  (`notApplicableConfigInputRules` in `test/parity/config-input-rules.ts`).
+- With the H5 fix (2026-12-06) the last fix row is cleared and `config-input-fix-rows.ts` is empty, so the condition is
+  met on the other 6 ([output parity, 2](../04-migration/output-parity-2.md)).
+
+### D123 — The config-branch build pushes nothing: the fresh-runner merge goes to phase 3
+
+The user's decision (2026-12-08).
+- The action's `build` mode on a config branch pushes nothing (the 569-W refusal). So a later `merge` run on a fresh
+  runner is refused, because the branches it needs exist only on the runner that built them.
+- The **no-push rule stays**. The fresh-runner merge goes to **phase 3**, on
+  [F37](../02-spec/f37-custom-code-preservation.md) and [F40](../02-spec/f40-preview-builds-and-ci.md). Until then the
+  branches are pushed by hand.

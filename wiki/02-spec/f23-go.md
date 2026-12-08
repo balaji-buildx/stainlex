@@ -1,7 +1,7 @@
 ---
 id: F23
 title: Go target
-status: specified
+status: built
 area: target
 phase: 2
 depends_on: [F3, F10, F11, F12, F13, F14, F15, F16, F17, F18, F19, F20, F34, F35]
@@ -18,10 +18,13 @@ open_in_later_phase:
     reason: re-check on new evidence (the F23 status note, 2026-11-28)
   - criterion: A scalar header parameter (refused, `Unsupported/NotYetWritten`)
     owner: phase 3
-    reason: no pinned Go SDK shows one; the refusal stays by the user decision of 2026-12-06 (M7 close triage B-6), and hypeman-go's regeneration 7 takes an optional query flag in its place (F46, 2026-12-08)
+    reason: no pinned Go SDK shows one; the refusal stays by the user decision of 2026-12-06 (M7 close triage B-6, D116 and D119), and hypeman-go's regeneration 7 takes an optional query flag in its place (F46, 2026-12-08)
   - criterion: Acceptance 3, the wire-equality part on hypeman (check 3)
     owner: phase 3
     reason: re-check on new evidence (D108, 2026-12-06)
+  - criterion: An operation's `deprecated: true` writes no method deprecation (`Unsupported/BehaviourNotWritten`, a Warning)
+    owner: phase 3
+    reason: D116 (the user, 2026-12-06); no pinned Go SDK shows a deprecated operation's marker
 ---
 
 # F23 — Go target
@@ -368,3 +371,5 @@ Later dated notes: [Go target v2 runtime notes](f23-go-v2-runtime.md).
 [F20](f20-target-contract.md), [F34](f34-readme-and-repo-scaffolding.md),
 [F35](f35-tests-and-mock-server.md)
 **Applies:** [P1, P2, P4, P7, P9](../01-principles/principles.md) · **Catalogue:** [all features](index.md)
+
+**Status note (2026-12-08, M7 close, [D116](../06-decisions/decision-log-phase-2-close.md)): `built`.** By the user's decision of 2026-12-06 (triage B-3), the writer gaps no pinned Go SDK shows are owned by phase 3, and task 520-G has shipped the Go writer, so F23 is `built`. Two owners from the regenerations: an operation's `deprecated: true` writes no method deprecation (`Unsupported/BehaviourNotWritten`), and the scalar header parameter stays refused. Both are entries under `open_in_later_phase`. Owners for the 520-G items are in [F23 notes](f23-go-notes.md).

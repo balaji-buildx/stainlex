@@ -8,8 +8,8 @@ depends_on: [F4, F37, F41, F42]
 stainless_keys: [codeflow, codeflow.reviewers, "targets.*.publish.release.branch", "targets.*.publish.release.prerelease"]
 open_in_later_phase:
   - criterion: Acceptance 1 to 5 on Python and Go histories
-    owner: Python, a follow-up task after 520-P; Go, a follow-up task after 520-G (both writers are shipped; the success criterion 7 Python and Go cases each run one spec-change history)
-    reason: the e2e runs TypeScript histories
+    owner: phase 3
+    reason: D117 (the user, 2026-12-06) accepts success criterion 7 (one spec-change history each on Python and Go), the lumaai release from 1.18.2 and the Python preview pack as the evidence; the per-acceptance e2e runs TypeScript histories
 ---
 
 # F38 — Versioning, changelog and release PRs
@@ -255,3 +255,5 @@ Task 644's review (finding 3) found that the action's `build` mode committed eve
 - **Not changed.** The CLI's `build --integrate` still writes the fixed text: it has no base revision. Messages edited in the preview comment still reach `generated` and `next` through `merge` ([F40](f40-preview-builds-and-ci.md) acceptance 5).
 - **Effect on release numbers.** In task 644's flow (one spec change that adds an endpoint, through `build`), the release after the spec change is `release: 0.3.0` from hypeman-ts's `0.2.2` and `release: 1.19.0` from lumaai-python's `1.18.2`, tagged `v0.3.0` and `v1.19.0`, where the fixed `chore` gave `0.2.3` and `1.18.3`. `test/e2e/m7-releases-flow.e2e.spec.ts` asserts them since the merge of the integration tip `218362f5`. Task 642's release continuation is unaffected: its commits are written to `next` directly, not through `build`.
 - **Tests.** `apps/action/src/services/build-mode.service.spec.ts` (the message per diff, the base, the shared message, the shallow refusal, the first-commit and failed-diff Notes, and no diff when nothing was built) and `build-mode.acceptance.spec.ts` (a real push that adds `accounts.delete` commits `feat(api): api update` onto `generated`, which the release rules plan as `0.3.0` from `0.2.2`).
+
+**Note (2026-12-08, M7 close, [D117](../06-decisions/decision-log-phase-2-close.md)).** By the user's decision of 2026-12-06 (triage B-4), success criterion 7, the lumaai release from 1.18.2 and the Python preview pack are accepted as the Python and Go evidence. The per-acceptance Python and Go histories are owned by phase 3. The page stays `in-progress`.

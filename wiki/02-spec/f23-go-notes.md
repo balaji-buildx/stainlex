@@ -117,4 +117,22 @@ This collects what the build changed against the main page and the plan. The tex
   | The 41 pagination, serialisation and uploads scenarios on v2 | `notWritten` (D105, task 463 above) | Phase 3 (D107) |
 
   v1 enum lists (task 457-E) and Go round 4d (D113, unreached declared models omitted, in the phase 2 decision log) are
-  in progress on other branches and are not claimed here.
+  merged (`1ac6430b` and `4f41c32c`; updated 2026-12-08, as written they were in progress on other branches).
+
+## Update, 2026-12-08: owners after the M7 close decisions
+
+F23 is `built` by the user's decision of 2026-12-06 ([D116](../06-decisions/decision-log-phase-2-close.md), triage B-3). The 520-G items that had no owner:
+- **`init` writes TypeScript only.** Go (and Python) stay off `initTargets` because the Petstore meets shapes no pinned
+  SDK shows (15 Errors on v1, 21 on v2; [F9](f09-config-bootstrap.md) note of 2026-12-06). Those are writer gaps with no
+  evidence, so under D116 the owner is **phase 3**, for F23 and F22 alike.
+- **The F41 baseline compile check on Go is skipped** (`m6-f41-readers.e2e.spec.ts`, skip owner "Go module cache, M5b
+  seed"). The Go seed (`tools/seed-go-modules.mjs`) does not hold the modules of `hypeman-go-0.21.0-source`, and CI does
+  not set `STAINLEX_E2E_TOOLCHAINS=1`, so the case skips there too. Seeding them would need an online seed like D106's,
+  which the user has not approved. Proposed owner: **phase 3**. This is the controller's to settle, not a user ruling.
+- **`test/e2e/m4-go-skeleton.e2e.spec.ts`: keep (recommended; the controller's to settle).** It runs only
+  `client/f10-acceptance-1` on both surfaces, which `m5-go-conformance.e2e.spec.ts` also runs (that spec fails on any
+  failing scenario, and the row is not among its re-owned or phase 3 ids), so retiring it loses no coverage. It is kept
+  because it is the cheap one-scenario smoke check that the
+  [code conventions amendments](../07-implementation/conventions/code-conventions-amendments-v1.md) name as Go's one
+  version in `pnpm check`, it mirrors `m4-python-skeleton`, and the ubuntu CI toolchain job lists it. Retiring it would
+  mean editing that page and `.github/workflows/ci.yml` too.

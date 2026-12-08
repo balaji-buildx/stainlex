@@ -13,15 +13,9 @@ open_in_later_phase:
   - criterion: Fixtures refused by later-phase keys (isaacus TypeScript and Python, honcho, grid)
     owner: phase 3
     reason: D107; the refusals are kept (P1) and acceptance closes on the fixtures that build
-  - criterion: Release continuation (acceptance 4) on onebusaway-python
-    owner: a re-pin of its release files (M7)
-    reason: its pinned tree holds no release-please files; lumaai's continuation from 1.18.2 is done (2026-12-06)
-  - criterion: build --integrate needs a mapped clone for every enabled target
-    owner: M7 close, product decision pending with the user (F46 open row dated 2026-12-06)
-    reason: a config driving two repositories cannot integrate either alone; the regeneration spec works around it with targets.node.skip true
-  - criterion: Acceptance 3 on the Go fixtures and on the tier B TypeScript baseline
-    owner: task 639 (M7 parity fix rounds), in-progress (Go round 4d on hypeman-go's 11 check 2 rows; the anthropic-ts round); anthropic-go refuses 91
-    reason: check 2 differences remain on each; see output parity section 8 continuation
+  - criterion: Acceptance 3 on the Go fixtures and on the tier B baselines
+    owner: phase 3
+    reason: hypeman-go is [0, 0, 1], its check 3 row phase 3 (D108); onebusaway-go's 7 check 2 rows are a measured runtime-generation difference (D120); anthropic-ts check 1 (D111) and anthropic-go (D112)
 ---
 
 # F46 — Stainless migration
@@ -227,3 +221,10 @@ Until 628-W lands, the runbook's step 15 append keeps its UNCONFIRMED text.
 - The pinned tree as G0 refuses with 47 `Adoption/PublicSurfaceDrift`. 45 of them are `lib`'s items: the pin carries the custom `lib/`, which T1 lacks. The other 2 are check 1's missing `go.sum` entries.
 - Release continuation from the manifest's 0.21.0 (acceptance 4): a lone adoption commit and a `fix` give 0.21.1, a `feat` and a `feat!` give 0.22.0, the merge tags v0.22.0, the next fix gives 0.22.1, and a person's 1.0.0 gives 1.0.1, 1.1.0 and 2.0.0. `PackageVersion` moves with the PR at every stage.
 - Success criterion 7's Go leg (task 644) now runs the adopted-fixture flow: the spec change, the `build` mode, `release: 0.22.0` (a minor, since build mode commits the spec change as `feat`), the merge and the tag, then the released clone's tag in M6's Go proxy fake, resolved by the real `go mod download` as `github.com/kernel/hypeman-go@v0.22.0`. The stand-in, its constructed tag `v0.21.1` and its labels are gone.
+
+**Status note (2026-12-08, M7 close, [D118 to D122](../06-decisions/decision-log-phase-2-close.md)).** The user's decisions of 2026-12-06 (triage B-5 to B-9):
+- **Acceptance 4 closes** on hypeman-ts, lumaai-python and hypeman-go (D118). onebusaway-python is not applicable: its pin holds no release-please files. Its entry is removed, and so is the mapped-clone entry, which [D110](../06-decisions/decision-log-phase-2.md) closed.
+- **The regenerations** (D119): hypeman-ts, lumaai and hypeman-go each build 10 of 10 with 0 custom lines lost, and patch 09's conflict opens one PR on all three.
+- **Acceptance 3** on the Go fixtures and the tier B baselines is owned by phase 3: hypeman-go is `[0, 0, 1]`, its check 3 row under D108; onebusaway-go's 7 rows are a measured runtime-generation difference (D120); anthropic-ts under D111 and anthropic-go under D112.
+- **The 1021 config-input rows** (D122): the pass condition is judged only on the rules a real config can trigger. The 7 Anthropic-only rules are owned by phase 3, and the other 6 are at 0 on hypeman-ts since H5 ([output parity, 2](../04-migration/output-parity-2.md)).
+- Success metric M4 is not met at phase 2 (D121). The page stays `in-progress`, with every open entry owned by phase 3.
