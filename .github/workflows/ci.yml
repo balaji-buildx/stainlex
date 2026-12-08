@@ -60,7 +60,11 @@ jobs:
       - uses: ./.github/actions/setup-workspace
       # `pnpm lint` re-runs the harness before ESLint. The few seconds of overlap with `precheck` are
       # worth more than a CI-only command that could drift from the one people run locally.
+      # Type-aware ESLint over the whole tree outgrew Node's default heap on the runner (run 48091521680,
+      # 2026-12-08: heap out of memory), so the step sets the limit explicitly.
       - run: pnpm lint
+        env:
+          NODE_OPTIONS: --max-old-space-size=4096
 
   typecheck:
     name: Typecheck

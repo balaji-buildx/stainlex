@@ -28,9 +28,7 @@ const hashedStats: ReadonlyArray<readonly [string, string]> = [
  * adds on the integrated branch. A layout is a set of repository files, so no signal the detector
  * reads is faked.
  */
-export const stainlessLayoutFiles: Readonly<
-  Record<StainlessTestLayout, IStainlessLayoutFiles>
-> = {
+export const stainlessLayoutFiles: Readonly<Record<StainlessTestLayout, IStainlessLayoutFiles>> = {
   plain: { generatedFiles: oneLineStats, customerFiles: [], integratedBranch: null },
   hashesPresent: { generatedFiles: hashedStats, customerFiles: [], integratedBranch: null },
   partlyMigrated: {
