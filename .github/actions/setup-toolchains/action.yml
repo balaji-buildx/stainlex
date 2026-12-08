@@ -65,9 +65,9 @@ runs:
         import { computePythonCacheKey } from './tools/seed-python-wheelhouse.mjs';
         import { planGoSeed } from './tools/seed-go-modules.mjs';
         import { planPyrightSeed } from './tools/seed-pyright.mjs';
-        import { computeBaselineSeedKey } from './tools/seed-baseline-tests.mjs';
+        import { buildBaselineSeedKey } from './tools/seed-baseline-tests.mjs';
         console.log('python=' + computePythonCacheKey(process.cwd()));
-        console.log('baseline-tests=' + computeBaselineSeedKey(process.cwd()));
+        console.log('baseline-tests=' + buildBaselineSeedKey(process.cwd()));
         console.log('pyright=' + planPyrightSeed(process.cwd()).cacheKey);
         const goPlan = planGoSeed(process.cwd());
         console.log('go=' + goPlan.cacheKey);
@@ -157,7 +157,7 @@ runs:
 
     # The TypeScript parity baselines' test toolchains (D106, task seed-baseline review finding 3): pnpm's
     # store and metadata cache, holding exactly the versions each baseline's pinned lockfile resolves. The
-    # key is `computeBaselineSeedKey`, read through the tool: the manifest, each seeded baseline's pinned
+    # key is `buildBaselineSeedKey`, read through the tool: the manifest, each seeded baseline's pinned
     # lockfile and `package.json` hashes, the OS and the CPU. A miss runs the seed once, online, after the
     # pinned trees are fetched above; the parity specs then install from it offline, and a store that lacks
     # a package fails naming `pnpm seed:baseline-tests` (`baselineMissHint`).

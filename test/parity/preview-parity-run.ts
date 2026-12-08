@@ -146,7 +146,7 @@ export class PreviewParityRun {
 
   /**
    * Lays the baseline's custom code (`customCodeDirectories`) over the new SDK, as `adopt` keeps it
-   * (P5), carries the baseline manifest lines it builds with (`carryCustomCodeRequirements`), and
+   * (P5), carries the baseline manifest lines it builds with (`listCustomCodeRequirements`), and
    * lists both in `custom-code.json`; a target that names no directory lays nothing, carries nothing
    * and writes no list.
    *
@@ -160,7 +160,7 @@ export class PreviewParityRun {
     }
     const overlay = overlayCustomCode(repositoryPath, headDirectory, customCodeDirectories);
     const carriedRequirements =
-      (await this.target.carryCustomCodeRequirements?.(repositoryPath, headDirectory)) ?? [];
+      (await this.target.listCustomCodeRequirements?.(repositoryPath, headDirectory)) ?? [];
     const laidCustomCode: ILaidCustomCode = { ...overlay, carriedRequirements };
     writeResultFile(join(this.resultsDirectory, 'custom-code.json'), laidCustomCode);
   }

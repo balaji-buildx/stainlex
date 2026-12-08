@@ -213,7 +213,7 @@ export class BuildModeService implements IActionModeRunner {
     notes: IDiagnostic[],
   ): Promise<ReadonlyMap<string, string>> {
     try {
-      return await this.parts.computedCommitMessageService.writeMessages(basis);
+      return await this.parts.commitMessageFromDiffService.writeMessages(basis);
     } catch (error) {
       if (error instanceof RevisionNotFoundException && error.revision === basis.base) {
         return this.resolveMissingBase(basis.base, notes);

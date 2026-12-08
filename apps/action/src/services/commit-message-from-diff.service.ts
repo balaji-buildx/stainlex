@@ -17,7 +17,7 @@ import type { PreviewCommentService } from './preview-comment.service.js';
  * - Which header a diff gives (`feat` for an added method or an empty diff, else `fix`, `!` for an
  *   acknowledged break) is `CommitMessageService`'s rule, not this service's.
  */
-export class ComputedCommitMessageService {
+export class CommitMessageFromDiffService {
   /**
    * @param stainlexCore - the pipeline; only its `diff` is used.
    * @param previewCommentService - writes a target's message from the diff (574).

@@ -8,7 +8,7 @@ import type { ICustomCodeOverlay } from './i-custom-code-overlay.js';
 export interface ILaidCustomCode extends ICustomCodeOverlay {
   /**
    * The baseline manifest lines carried into the new SDK's manifest for the custom code, in the
-   * baseline's order, as the target's `carryCustomCodeRequirements` returns them; empty for none.
+   * baseline's order, as the target's `listCustomCodeRequirements` returns them; empty for none.
    */
   carriedRequirements: readonly string[];
 }

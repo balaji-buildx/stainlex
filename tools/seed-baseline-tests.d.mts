@@ -16,7 +16,7 @@ export const manifestFile: string;
 /** Reads the seed manifest. */
 export function loadBaselineManifest(repositoryRoot: string): IBaselineTestsManifest;
 
-/** Lists the baselines the seed installs: every one the manifest names, except one it marks `unseeded`. */
+/** Lists the baselines the seed installs: every one the manifest names, except one it marks `unseededBaselines`. */
 export function listSeededBaselines(manifest: IBaselineTestsManifest): IBaselineTestsEntry[];
 
 /** The message a baseline seed or install fails with, naming the fetch and seed commands. */
@@ -53,7 +53,7 @@ export function planBaselineTestInstall(
 ): IBaselineTestInstallPlan;
 
 /** The seed's cache key: the manifest, the pinned lockfile and manifest hashes, and the machine. */
-export function computeBaselineSeedKey(repositoryRoot: string, host?: ISeedHost): string;
+export function buildBaselineSeedKey(repositoryRoot: string, host?: ISeedHost): string;
 
 /** Fetches each baseline's pinned files, then installs its test toolchain online into pnpm's store. */
 export function seedBaselineTests(repositoryRoot: string): void;

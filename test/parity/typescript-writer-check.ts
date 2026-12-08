@@ -191,7 +191,7 @@ function listInstalledPackages(baselineModules: string): string[] {
  * `node_modules` lookup resolves to `dist/esm/types.d.ts` (parity round 5, task ants5). Only the
  * `*` range is read: no package the baselines install declares another.
  */
-function mapTypesVersions(baselineModules: string): Record<string, string[]> {
+function buildTypesVersionsPaths(baselineModules: string): Record<string, string[]> {
   return Object.fromEntries(
     listInstalledPackages(baselineModules).flatMap((name) => {
       const manifestPath = join(baselineModules, name, 'package.json');
@@ -261,7 +261,7 @@ export function mapBaselinePackages(
     }
     const checkTsconfig = readTsconfig(file.bytes.toString('utf8'));
     const paths = {
-      ...mapTypesVersions(baselineModules),
+      ...buildTypesVersionsPaths(baselineModules),
       // The SDK's own mappings win over a toolchain package's.
       ...readPathMappings(checkTsconfig, sdkPath),
       '*': [join(baselineModules, '*'), join(baselineModules, '@types', '*')],

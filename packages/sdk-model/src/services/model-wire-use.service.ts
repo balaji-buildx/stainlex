@@ -54,14 +54,14 @@ export class ModelWireUseService {
    * - Every method counts, whatever targets it is excluded from, because the SDK model is
    *   target-neutral. UNCONFIRMED: whether Stainless leaves out a method a target skips.
    * - Pagination sets only each method's page, so the tree before paging gives the same uses.
-   * - `isMethodReached` is either use, plus a model a request names before its `param_model` swap,
+   * - `isReachedByMethod` is either use, plus a model a request names before its `param_model` swap,
    *   so a model whose twin is sent stays reached, and a method's body model, flattened or not (H
    *   writes `StandbyInstanceRequestParam` for one, H:instance.go:1281@8dd4897), and the event of a
    *   `text/event-stream` response no `streaming` block configures (H streams `BuildEvent`,
    *   H:build.go:83, 165@8dd4897), neither of which changes `wireUse`. An alias is reached when
    *   its target is (UNCONFIRMED: no pin shows an unreached alias, D113). A model already
    *   recorded as reached stays reached (`recordSpecReach`, or a target's second pass).
-   * - `isForcedReached` is the same closure from each `force_generation` model, so a forced model's
+   * - `isReachedByForcedModel` is the same closure from each `force_generation` model, so a forced model's
    *   references are written with it (D113, fix round 2).
    *
    * @param tree - every built method: the client's and each resource's, at any depth.
@@ -69,8 +69,8 @@ export class ModelWireUseService {
    * @param wholeBodyModelNames - the models a target sends whole where the SDK model flattens the
    *   body into params fields (`IMethodModel.bodyModelName`), each then request-used too; none for
    *   the SDK model itself. The Go writer names them (task 639).
-   * @returns the definitions, in the same order, each with its `wireUse`, `isMethodReached` and
-   *   `isForcedReached`.
+   * @returns the definitions, in the same order, each with its `wireUse`, `isReachedByMethod` and
+   *   `isReachedByForcedModel`.
    */
   recordWireUse(
     tree: IResourceTree,
@@ -109,8 +109,8 @@ export class ModelWireUseService {
     return models.map((model) => ({
       ...model,
       wireUse: this.decideWireUse(requestNames.has(model.name), responseNames.has(model.name)),
-      isMethodReached: reachedNames.has(model.aliasOf ?? model.name),
-      isForcedReached: model.isForced || forcedNames.has(model.aliasOf ?? model.name),
+      isReachedByMethod: reachedNames.has(model.aliasOf ?? model.name),
+      isReachedByForcedModel: model.isForced || forcedNames.has(model.aliasOf ?? model.name),
     }));
   }
 
@@ -125,7 +125,7 @@ export class ModelWireUseService {
    * @param models - the declared model definitions.
    * @param context - the schema context: the spec the operations are bound in, and the model-name
    *   lookups by reference and by copied schema's pointer.
-   * @returns the definitions, in the same order, each `isMethodReached` when an operation names it;
+   * @returns the definitions, in the same order, each `isReachedByMethod` when an operation names it;
    *   `recordWireUse` keeps that and adds what the types reach.
    */
   recordSpecReach(
@@ -143,8 +143,8 @@ export class ModelWireUseService {
     );
     return models.map((model) => ({
       ...model,
-      isMethodReached:
-        model.isMethodReached ||
+      isReachedByMethod:
+        model.isReachedByMethod ||
         reach.names.has(model.name) ||
         (model.specPointer !== null && reach.references.has(`#${model.specPointer}`)),
     }));
@@ -165,7 +165,7 @@ export class ModelWireUseService {
       ...this.listUnconfiguredStreamTypes(tree, resources).flatMap((type) =>
         this.listNamedModels(type),
       ),
-      ...models.filter(({ isMethodReached }) => isMethodReached).map(({ name }) => name),
+      ...models.filter(({ isReachedByMethod }) => isReachedByMethod).map(({ name }) => name),
     ];
   }
 

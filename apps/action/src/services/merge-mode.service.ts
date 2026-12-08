@@ -221,7 +221,7 @@ export class MergeModeService implements IActionModeRunner, IMergedPullRequestRu
   ): Promise<ReadonlyMap<string, string>> {
     const base = `${basis.mergeCommit}${firstParentSuffix}`;
     try {
-      return await this.parts.computedCommitMessageService.writeMessages({
+      return await this.parts.commitMessageFromDiffService.writeMessages({
         request: basis.request,
         targets,
         base,

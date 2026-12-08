@@ -123,12 +123,12 @@ const runtimeSpellingReason =
  * H's `SnapshotSchedule` (instance.go:1184@8dd4897) and K's `ChannelData`
  * (recipientchanneldata.go:34@4b86a0d) show beside their `…Service` (controller ruling; TypeScript
  * keeps its rename). The Go target writes each model under `nameBeforeClassRename`
- * (`GoNamingService.restoreClassClashNames`), so hypeman-go loses `SnapshotSchedule2` and the two
+ * (`GoNamingService.toModelWithDeclaredClassNames`), so hypeman-go loses `SnapshotSchedule2` and the two
  * `InstanceSnapshotScheduleService` signatures (check 2, 11 to 8). The 8 left are the declared models
  * no method reaches (go-output-observed-v1-23 section 2).
  *
  * Fix round 4d, fix round 1 (task 639, 2026-12-06): the user's D113 has Go leave out a declared
- * model no method reaches unless `force_generation` keeps it (`IModelDefinition.isMethodReached`,
+ * model no method reaches unless `force_generation` keeps it (`IModelDefinition.isReachedByMethod`,
  * `isWrittenModel`), as H leaves out `BuildPolicy` and `PortMapping` (H stainless.yml:90,
  * 196@ebac695). Check 2 loses their 8 rows (8 to 0) and passes, so only check 3's D108 row is left.
  * anthropic's refusals fall from 91 to 81: its derived config links no `stream_event_model`, so the
@@ -145,7 +145,7 @@ export const goParityExpectations: readonly IParityExpectation[] = [
     differenceCounts: [],
     owner: phase3Owner,
     ownerReason: anthropicGoReownedReason,
-    checkOwners: [],
+    ownersByCheck: [],
   },
   {
     fixtureId: 'hypeman-go-0.21.0',
@@ -157,7 +157,7 @@ export const goParityExpectations: readonly IParityExpectation[] = [
     differenceCounts: [0, 0, 1],
     owner: null,
     ownerReason: null,
-    checkOwners: [
+    ownersByCheck: [
       { check: ParityCheckKind.wire, owner: phase3Owner, ownerReason: wireReownedReason },
     ],
   },
@@ -171,6 +171,6 @@ export const goParityExpectations: readonly IParityExpectation[] = [
     differenceCounts: [0, 7, 0],
     owner: phase3Owner,
     ownerReason: runtimeSpellingReason,
-    checkOwners: [],
+    ownersByCheck: [],
   },
 ];

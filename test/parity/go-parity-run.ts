@@ -206,6 +206,6 @@ export const goParityTarget: IPreviewParityTarget = {
   scratchRoot: join(repositoryRoot, 'test/parity/.tmp/m7-go'),
   excludedBaselineNames: [],
   customCodeDirectories: ['lib'],
-  carryCustomCodeRequirements: carryGoModuleRequirements,
+  listCustomCodeRequirements: carryGoModuleRequirements,
   createParityRunner: (): Promise<ParityRunnerService> => Promise.resolve(goParityRunner),
 };

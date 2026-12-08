@@ -15,11 +15,11 @@ These notes continue the [F23 status page](f23-go-status.md), which is at its pa
 ## 2026-12-06: Go keeps a declared model's name, and leaves out one no method reaches (task 639 Go 4d)
 
 - **Class-clash names.** The Go target writes a declared model under the name it had before the SDK model's class-clash
-  rename (`IModelDefinition.nameBeforeClassRename`, `GoNamingService.restoreClassClashNames`), as H's
+  rename (`IModelDefinition.nameBeforeClassRename`, `GoNamingService.toModelWithDeclaredClassNames`), as H's
   `SnapshotSchedule` and K's `ChannelData` are written beside their `…Service`. TypeScript keeps its rename (controller
   ruling; [Go output observed, part 23](../03-stainless-reference/go-output-observed-v1-23.md), section 1).
 - **Unreached declared models (D113, UNCONFIRMED).** Go leaves out a declared model no method reaches unless
-  `force_generation: true` keeps it (`IModelDefinition.isMethodReached`, `isWrittenModel`), as H leaves out
+  `force_generation: true` keeps it (`IModelDefinition.isReachedByMethod`, `isWrittenModel`), as H leaves out
   `BuildPolicy` and `PortMapping`. TypeScript and Python still write every model (part 23, section 2).
 - **Forced closure and conservative reach (fix round 2).** A model a `force_generation` model names is written with it,
   and a model a bound operation names anywhere in the spec (an error response, an unwrapped envelope) counts as reached.

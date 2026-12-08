@@ -93,8 +93,8 @@ export class ModelDefinitionService {
           ...this.readCarriedExtensions(declaredModel, context),
           // Placeholders until `ModelWireUseService.recordWireUse` walks the built methods.
           wireUse: ModelWireUse.response,
-          isMethodReached: false,
-          isForcedReached: false,
+          isReachedByMethod: false,
+          isReachedByForcedModel: false,
         },
       ];
     });

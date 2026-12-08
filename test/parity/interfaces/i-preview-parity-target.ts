@@ -29,7 +29,7 @@ export interface IPreviewParityTarget {
    * @returns the lines carried, in the baseline's order; empty when it carries none. Absent for a
    *   target that lays no custom code (`customCodeDirectories` empty), which carries nothing.
    */
-  carryCustomCodeRequirements?(
+  listCustomCodeRequirements?(
     baselineDirectory: string,
     headDirectory: string,
   ): Promise<readonly string[]>;

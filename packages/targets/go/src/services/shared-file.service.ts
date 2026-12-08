@@ -188,12 +188,12 @@ export class SharedFileService {
     const imports = this.goSourceService.renderImports([
       ...new Set([
         ...(isV2 ? [`${context.modulePath}/packages/param`] : []),
-        ...this.selectModelWriter(context).listModelFileImports(models, sharedContext),
+        ...this.resolveModelWriter(context).listModelFileImports(models, sharedContext),
       ]),
     ]);
     const body = [
       ...(isV2 ? embedAliasDeclarations : []),
-      ...this.selectModelWriter(context).renderModels(models, sharedContext),
+      ...this.resolveModelWriter(context).renderModels(models, sharedContext),
     ].join('\n\n');
     return {
       path: `${sharedPackageName}/${sharedPackageName}.go`,
@@ -209,7 +209,7 @@ export class SharedFileService {
    * @returns the declarations, none when no `$shared` model is written.
    */
   listAliasDeclarations(context: IGoSdkContext): string[] {
-    const source = this.selectModelWriter(context)
+    const source = this.resolveModelWriter(context)
       .renderModels(this.listModels(context), this.toSharedContext(context))
       .join('\n\n');
     const aliases: string[] = [];
@@ -234,7 +234,9 @@ export class SharedFileService {
   }
 
   /** The resource file writer of the SDK's surface, which writes the models' declarations. */
-  private selectModelWriter(context: IGoSdkContext): GoResourceFileService | V1ResourceFileService {
+  private resolveModelWriter(
+    context: IGoSdkContext,
+  ): GoResourceFileService | V1ResourceFileService {
     return context.namingContext.surface === GoSurface.v2
       ? this.goResourceFileService
       : this.v1ResourceFileService;

@@ -391,7 +391,7 @@ Decided by the user on 2026-12-06.
   models ([Go output observed, part 23](../03-stainless-reference/go-output-observed-v1-23.md), section 2).
 - TypeScript keeps writing such models, as hypeman-ts does (src/resources/builds.ts:157@22f83f9). Python is unchanged.
 - The SDK model records the fact as `IModelDefinition.isMethodReached`, beside `wireUse`, and the closure of the forced
-  models as `isForcedReached`: Go writes every model either reaches, so a forced model's references are written with it.
+  models as `isForcedReached`: Go writes every model either reaches, so a forced model's references are written with it. *(Note 2026-12-08: now `isReachedByMethod` and `isReachedByForcedModel`.)*
 - **Conservative scope (fix round 2 ruling, 2026-12-06).** A model a bound operation names anywhere in the spec, an error
   response or an envelope `unwrap_response_fields` removes included, counts as reached, so Go writes it as before D113.
   D113 removes only what the pin shows removed.
