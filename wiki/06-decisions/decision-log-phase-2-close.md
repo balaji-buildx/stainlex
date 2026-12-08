@@ -28,6 +28,7 @@ pages can be read against each other.
 - **D122** judges the 1021 config-input rows only on the rules a real config can trigger (B-9, 2026-12-06).
 - **D123** keeps the config-branch build's no-push rule and moves the fresh-runner merge to phase 3 (2026-12-08).
 - **D124** re-owns hypeman-ts's 73 check 2 rows to phase 3 (2026-12-08).
+- **D125** keeps the G2 already-failing rule for a parent that fails only on environment errors; the fix is phase 3 (2026-12-08).
 
 ---
 
@@ -152,3 +153,15 @@ The user's decision (2026-12-08).
 - hypeman-ts (tier A) is `[0, 73, 1]`. Its 73 check 2 (public surface) rows had no owner: [D121](#d121--success-metric-m4-is-not-met-at-phase-2)
   names them only as a reason M4 is not met.
 - They stay **open**, unclassified, and are re-owned to a **phase 3** re-check. Its check 3 row is phase 3 by D108.
+
+### D125 — A parent failing only on environment errors stays "already failing": phase 3
+
+The user's decision (2026-12-08).
+- After the go-vet-next fix (`87354f02`), hypeman-go's `next` prints no code error under `go vet ./...`; it fails only on
+  offline-environment errors (the constructed N0 has no `go.sum` and does not require the custom `lib/`'s modules).
+  hypeman-ts's `next` behaves the same way under its checker.
+- The **G2 rule stays**: such a parent counts as already failing, so the picks land unvetted as
+  `Repo/MergeVetAlreadyFailing` (`merge-chain.vetting.spec.ts`). Regenerations are unaffected (10 of 10, 0 custom
+  lines lost; [F37 notes](../02-spec/f37-custom-code-notes.md), 2026-12-08).
+- **Owner: phase 3**, to choose between giving N0 the pinned `go.sum` and `lib/`'s requires (vetting against the seeded
+  module cache) and changing the G2 rule for environment-only parents.

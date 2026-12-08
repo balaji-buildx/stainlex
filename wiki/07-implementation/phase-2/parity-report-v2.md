@@ -173,7 +173,8 @@ patch07) and hypeman-go (task go-regens round 2) take an optional boolean query 
 scalar header, which no Python or Go pin shows; that refusal stays, owned by phase 3. Each now builds 10 of 10 with 0
 custom lines lost, and patch 09's conflict opens one PR that is merged and landed (D15 `thin` on all three fixtures).
 After the Go merge-vet fix (`530de485`), hypeman-go's picks raise `Repo/MergeVetEnvironment`
-(missing `go.sum` entries for tidwall/gjson and sjson) but still land unvetted as `Repo/MergeVetAlreadyFailing`, as hypeman-ts's do.
+(missing `go.sum` entries for tidwall/gjson and sjson) but still land unvetted as `Repo/MergeVetAlreadyFailing`, as hypeman-ts's do. After the go-vet-next fix (2026-12-08) `next` fails only on
+offline-environment errors, which the G2 rule counts as already failing; that is phase 3 (D125).
 The criterion is met on one fixture per language; the rows above are left as measured.
 
 **The release continuation.**
