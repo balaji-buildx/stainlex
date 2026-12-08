@@ -546,7 +546,9 @@ describe('uploads, binary and text bodies and responses (F15, M2b task 69)', () 
     });
   });
 
-  it('writes an event stream without a streaming block as a binary response (MB-2), and one with a block as a Stream (F14)', async () => {
+  it('writes an event stream without a streaming block as an always-streaming method of its event type (H5, against MB-2), and one with a block as a Stream (F14)', async () => {
+    // hypeman-ts `instances.logs` has no block: `APIPromise<Stream<InstanceLogsResponse>>`,
+    // `stream: true`, and `InstanceLogsResponse = string` (src/resources/instances/instances.ts:128-139,790@22f83f9d).
     const plain = await buildModel(['      events: get /events']);
     const streamed = await buildModel([
       '      events: { endpoint: get /events, streaming: { param_discriminator: null } }',
@@ -556,10 +558,13 @@ describe('uploads, binary and text bodies and responses (F15, M2b task 69)', () 
     );
 
     expect(typeScriptWriter.findUnwritableShapes(plain)).toEqual([]);
-    expect(resource).toContain('events(options?: RequestOptions): APIPromise<Response> {');
     expect(resource).toContain(
-      "{ ...options, headers: buildHeaders([{ Accept: 'text/event-stream' }, options?.headers]), __binaryResponse: true }",
+      'events(options?: RequestOptions): APIPromise<Stream<FileEventsResponse>> {',
     );
+    expect(resource).toContain(
+      "{ ...options, headers: buildHeaders([{ Accept: 'text/event-stream' }, options?.headers]), stream: true }",
+    );
+    expect(resource).toContain('export type FileEventsResponse = string;');
     expect(typeScriptWriter.findUnwritableShapes(streamed)).toEqual([]);
     expect(
       squash(contentOf(await typeScriptWriter.write(streamed, context), 'src/resources/files.ts')),

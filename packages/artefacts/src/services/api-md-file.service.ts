@@ -274,14 +274,18 @@ export class ApiMdFileService {
 
   /**
    * Names a method's response-side types: its inferred response type unless it is read as a stream,
-   * then its stream event type.
+   * then its stream event type: its `streaming` block's, else that of the stream the target writes
+   * for a method with no block (`ILanguageProfile.findWrittenStreaming`), as hypeman-ts lists
+   * `InstanceLogsResponse`, the event type of `instances.logs`, whose config has no block
+   * (`api.md:48@22f83f9d`; H5).
    *
    * @param method - a method that declares its types.
    * @returns the names, in declaration order.
    */
   private listResponseTypeNames(method: IMethodModel): string[] {
     const isDeclared = !this.languageProfile.isStreamedResponseKind(method.responseKind);
-    const eventTypeName = method.streaming?.eventTypeName ?? null;
+    const streaming = method.streaming ?? this.languageProfile.findWrittenStreaming(method);
+    const eventTypeName = streaming?.eventTypeName ?? null;
     return [
       ...(isDeclared &&
       method.responseTypeName !== null &&

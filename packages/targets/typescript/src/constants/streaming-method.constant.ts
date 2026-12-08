@@ -15,12 +15,33 @@ import { typescriptTarget } from './typescript-target.constant.js';
  * Finds how the TypeScript SDK streams one method (F14).
  *
  * @param method - a method the SDK writes.
- * @returns its streaming model, or `null` when it does not stream or its `skip` leaves TypeScript
- *   out, in which case an event-stream or JSON Lines response is read as an unread binary
- *   `Response`, as one without a block is (MB-2; UNCONFIRMED for `skip`).
+ * @returns its streaming model; else its `text/event-stream` response with no `streaming` block
+ *   (`IMethodModel.unconfiguredEventStream`), which always streams, as hypeman-ts writes
+ *   `APIPromise<Stream<InstanceLogsResponse>>` with `stream: true` for `instances.logs`, whose
+ *   config has no block (`src/resources/instances/instances.ts:128-139@22f83f9d`; H5, against
+ *   MB-2); `null` when it does not stream or its `skip` leaves TypeScript out, in which case an
+ *   event-stream or JSON Lines response is read as an unread binary `Response` (MB-2; UNCONFIRMED
+ *   for `skip`).
  */
-export const findWrittenStreaming = ({ streaming }: IMethodModel): IMethodStreamingModel | null =>
-  streaming === null || streaming.excludedTargets.includes(typescriptTarget) ? null : streaming;
+export const findWrittenStreaming = ({
+  streaming,
+  unconfiguredEventStream,
+}: IMethodModel): IMethodStreamingModel | null => {
+  if (streaming === null) {
+    return unconfiguredEventStream;
+  }
+  return streaming.excludedTargets.includes(typescriptTarget) ? null : streaming;
+};
+
+/**
+ * Whether TypeScript writes a method as the stream of a `text/event-stream` response that has no
+ * `streaming` block (`IMethodModel.unconfiguredEventStream`, H5).
+ *
+ * @param method - a method the SDK writes.
+ * @returns `true` for such a method.
+ */
+export const isUnconfiguredEventStream = (method: IMethodModel): boolean =>
+  method.streaming === null && method.unconfiguredEventStream !== null;
 
 /**
  * Whether a method's success response is read through `JSONLDecoder` (MB-1): a JSON Lines response

@@ -8,6 +8,8 @@ import {
   listConfigInputRules,
   measureConfigInputRules,
   notApplicableConfigInputRules,
+  notApplicableConfigInputRulesOwner,
+  notApplicableConfigInputRulesReason,
   typescriptClientNamespaces,
 } from './config-input-rules.js';
 import { FixtureLanguage } from './enums/fixture-language.enum.js';
@@ -139,7 +141,7 @@ describe('The config-input rules on real configs (task 640)', () => {
         if (fixRow !== undefined) {
           title = `matches only its recorded fix rows for ${ruleId} on ${input.fixtureId}`;
         } else if (notApplicableReason !== undefined) {
-          title = `is not applicable for ${ruleId} on ${input.fixtureId} (${notApplicableReason}), and matches no row`;
+          title = `is not applicable for ${ruleId} on ${input.fixtureId} (${notApplicableReason}; owner ${notApplicableConfigInputRulesOwner}: ${notApplicableConfigInputRulesReason}), and matches no row`;
         }
         it(title, () => {
           const rows = measurement.matchedRowsByRule.get(ruleId) ?? [];

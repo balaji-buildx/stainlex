@@ -39,7 +39,10 @@ export interface IMethodStreamingModel {
    * The name of an event type that is not a declared model, `<Resource><Method>StreamEvent`
    * (UNCONFIRMED: Stainless's name for an inline event schema is not documented), claimed like an
    * inferred response type name, so a writer declares it once and names its nested objects under
-   * it. `null` for a declared model, and for `unknown` when there is no schema.
+   * it. `null` for a declared model, and for `unknown` when there is no schema. An unconfigured
+   * `text/event-stream` whose event is a plain `string` (`IMethodModel.unconfiguredEventStream`)
+   * takes the inferred response name `<Resource><Method>Response` instead, as hypeman-ts declares
+   * `InstanceLogsResponse = string` (`src/resources/instances/instances.ts:790@22f83f9d`).
    */
   eventTypeName: string | null;
   /**
