@@ -19,7 +19,7 @@ the numbering of [decision log — phase 1, M2](decision-log-phase-1-m2.md), whi
 - **D110** adds `build --integrate --target` selection; with no `--target` every enabled target still needs a mapped clone (2026-12-06).
 - **D111** re-owns anthropic-ts's check 1 to phase 3 and leaves `nock` unseeded, and **D112** re-owns anthropic-go to phase 3 (2026-12-06).
 - **D113** has Go leave out a declared model no method reaches, unless `force_generation` keeps it (2026-12-06, UNCONFIRMED).
-- **D114–D123**, the phase 2 close rulings (2026-12-06 and 2026-12-08), are in [decision log — phase 2, close](decision-log-phase-2-close.md).
+- **D114–D124**, the phase 2 close rulings (2026-12-06 and 2026-12-08), are in [decision log — phase 2, close](decision-log-phase-2-close.md).
 
 ---
 
