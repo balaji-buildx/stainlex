@@ -151,9 +151,12 @@ export const adoptionRegenerationFixtures: IAdoptionRegenerationFixture[] = [
     expectedCustomPaths: ['README.md', 'lib/cp.go', 'lib/push.go', 'lib/adoption_greeting.go'],
     // Observed 2026-12-08 (task go-regens round 2, after the Go merge-vet fix 530de485): every vetted
     // pick raises Repo/MergeVetEnvironment, naming go's offline "missing go.sum entry for module
-    // providing package" for these two (G0's go.sum lacks them). Before the fix it raised none. Each
-    // pick still lands unvetted as Repo/MergeVetAlreadyFailing, as on hypeman-ts: `go vet ./...`
-    // on next still fails once those errors are left out.
+    // providing package" for these two (G0's go.sum lacks them). Before the fix it raised none.
+    // Re-measured 2026-12-08 (task go-vet-next, 87354f02): lib/'s six "github.com/tidwall/gjson@
+    // v1.18.0: missing go.sum entry for go.mod file" lines are set apart too, so next prints no error
+    // of its own: it fails go vet only on the machine (the constructed N0 has no go.sum). Each pick
+    // still lands as Repo/MergeVetAlreadyFailing, as on hypeman-ts, because a parent that fails only
+    // on unresolved modules is "already failing" under the G2 rule (merge-chain.vetting.spec.ts).
     unresolvedPackages: ['github.com/tidwall/gjson', 'github.com/tidwall/sjson'],
     checkerPythonMinor: null,
     // Observed 2026-12-08 (task go-regens round 2): patch 08 changes no .go file. The Go writer
