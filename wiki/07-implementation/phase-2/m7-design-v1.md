@@ -388,7 +388,7 @@ agent-hours** at S ≈ 0.3 h, M ≈ 0.75 h and L ≈ 2 h, calibrated on M4. The 
 
 ## Related
 
-- [M7 design notes v1](m7-design-notes-v1.md): dated results, including the runtime matrix (task 651)
+- [M7 design notes v1](m7-design-notes-v1.md): dated results, including the runtime matrix (task 651), two-OS determinism (task 653) and the proof (task 657, 2026-12-08)
 - [Phase 2 plan v1](../phase-2-plan-v1.md), [M4 design](m4-design-v1.md),
   [phase 2 decision log](../../06-decisions/decision-log-phase-2.md)
 - [Repo adoption](../../04-migration/repo-adoption.md), [output parity](../../04-migration/output-parity.md),

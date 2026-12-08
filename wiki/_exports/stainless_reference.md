@@ -2317,6 +2317,12 @@ stream beside the binary response (`IMethodModel.unconfiguredEventStream`), only
 a plain `string`, and only the Go writer reads it. A plain `string` event is written as `Stream[string]`. Whether the
 other targets should follow hypeman-ts is a question for MB-2, not answered here.
 
+*2026-12-06 (H5).* The TypeScript writer now reads it too and follows hypeman-ts: the method always streams, and a
+plain `string` event is declared under the inferred response name, `InstanceLogsResponse = string`, which `api.md`
+lists (hypeman-ts `src/resources/instances/instances.ts:128-139,790`, `api.md:48,58@22f83f9d`). The SDK model claims
+that name in `IMethodStreamingModel.eventTypeName`; Go does not read it, so Go's `Stream[string]` is unchanged. Python
+still writes the binary response.
+
 ### 4. The custom code in `lib/`
 
 H's `lib/` is hand-written (part 1, "Generator-immune directories"). The Go parity route now lays the baseline's
@@ -4746,6 +4752,35 @@ exist on npm.
 `configs.guess` and as the Action's `guess_config` input [L][A]. The spec's `info.contact` and `servers` feed
 the guess and are not read again afterwards (config reference example). Stainlex's equivalent is
 [F9](../02-spec/f09-config-bootstrap.md).
+
+**`guess_config` input (pinned read, 2026-12-06).** Read from the `build` sub-action's `action.yml`, file `build/action.yml` of
+`stainless-api/upload-openapi-spec-action` at commit `60a7f887b8f4e4259edaa829551975a9f8ba217b` (SHA-256
+`31845ec8285ffc31d1ab29066ee2f7a4ca0a79d7b7285c26d5768cc37c36fe54`), pinned in
+`test/reference/upload-openapi-spec-action-60a7f887/reference.json` and fetched by `pnpm reference:fetch` into
+`test/reference/.cache/upload-openapi-spec-action-60a7f887-source/build/action.yml` (git-ignored). The input is
+`required: false`, `default: false`. Its description says it updates the existing Stainless config file from the
+spec and cannot be combined with `config_path`. The README does not mention the input (it points to `action.yml`),
+and the README summary [A] lists it under `build` only, so whether the other sub-actions take it is UNCONFIRMED.
+Upstream's wording says it updates an existing config, which differs from
+[F40](../02-spec/f40-preview-builds-and-ci.md)'s fallback to `stainlex init`; what upstream does when no config
+exists is UNCONFIRMED. An earlier draft of this paragraph quoted the file from a direct page fetch; on 2026-12-06 that
+read was replaced by the pinned fetch above, and the bytes matched.
+
+**`branch` and `merge_branch` inputs (pinned read, 2026-12-08).** From the same commit and pin, which now also
+includes `merge/action.yml` (SHA-256 `ffc3d68a20d454df24996b7ee04c52473e10eaf4a94d6f906a25926962a09b0d`) and
+`src/merge.run.ts` (SHA-256 `e8827a66182887035ec25ccfb52a81f6584efb41a7ab08bcfb6c203f76ab1252`), fetched into
+`test/reference/.cache/upload-openapi-spec-action-60a7f887-source/`:
+- `build/action.yml` lines 69 to 72: `branch` is the Stainless branch the build is created on, `required: false`,
+  `default: main`.
+- `merge/action.yml` lines 88 to 93: `merge_branch` is the Stainless branch name that was merged, described as
+  matching the preview action's `branch` input, `required: false`, defaulting to `preview/` followed by the pull
+  request's head ref.
+- `src/merge.run.ts` lines 142 to 144: the merge always builds on the Stainless `main` branch (a code comment says
+  so, and the call passes `branch: "main"`) together with `mergeBranch`.
+
+What Stainless does to the SDK repository's branches on that merge is not in these files. Stainlex's reading of
+`branch` as a config branch and of `merge_branch` as the branch copied into the parent is
+[F40](../02-spec/f40-preview-builds-and-ci.md)'s, UNCONFIRMED.
 
 ### Organisation management
 
@@ -7560,6 +7595,14 @@ pinned at `43686025`), H is hypeman-ts `22f83f9d`, PY is anthropic-sdk-python `4
 | AN-M7 10 | AN's `src/tools/memory/node.ts` carries no generated-file banner, so it is custom code (D103 item 2), beside `src/lib`, `src/helpers` and `src/_vendor`. Every other banner-less AN file is one of the runtime files stainlex already writes | AN `src/tools/memory/node.ts:1` |
 | AN-M7 11 | AN's `tsconfig.json` compiles with `module: commonjs` and `moduleResolution: node`, as the TypeScript writer's own tsconfig does. Under it a subpath import of a package with a catch-all `typesVersions` (`@modelcontextprotocol/sdk` 1.24.2 maps `*` to `./dist/esm/*`) resolves through that map on a `node_modules` lookup; a `paths` mapping to the same directory does not apply it | AN `tsconfig.json:7-8@43686025`; `packages/targets/typescript/src/constants/sdk-compiler-options.constant.ts:17` |
 | AN-M7 12 | Members that AN adds by hand inside banner-carrying generated files: `messages.stream` and `.parse`, `beta.messages.stream`, `.parse` and `.toolRunner` with the `BetaToolRunner` and `ToolError` re-exports, and `APIError#type` (typed by the shared `ErrorType`). The baseline's tests use them, so check 1 fails without them; stainlex writes none (M3 rules `hand-written-methods` and `error-type-field`, phase 2) | AN `src/resources/messages/messages.ts:124,154`; `src/resources/beta/messages/messages.ts:19-23,163,183,226-236,4118`; `src/core/error.ts:22-23` |
+
+### An unconfigured event stream in `api.md` (2026-12-06, H5)
+
+Read from the hash-checked reference cache, no network. H is hypeman-ts `22f83f9d`. Paraphrased.
+
+| Row | Observed behaviour | Location |
+|---|---|---|
+| H-M7 18 | `api.md` lists the plain-`string` event type of an unconfigured event stream (H-M7 5) under its resource's Types, `InstanceLogsResponse`, after `InstanceListResponse`. The method line shows the event's own type, not `Stream<…>` and not the alias: `logs(id, { ...params }) -> string` and `events(id, { ...params }) -> BuildEvent`. The TypeScript writer follows both, and H-M7 5's source form, for such a method. How Stainless shows a *configured* always-streaming method in `api.md` stays UNCONFIRMED (no pin has one); stainlex keeps `Stream<Event>` there | H `api.md:48,58,197`; `src/resources/instances/instances.ts:128-139,790`; `src/resources/builds.ts:50-61`; config `test/fixtures/config/real/kernel-hypeman-9f6b1712/stainless.yml:98` (no `streaming` block) |
 
 ### Related
 

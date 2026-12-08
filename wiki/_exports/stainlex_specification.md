@@ -554,8 +554,8 @@ documented key at exactly one owning feature.
 | **F19** | [Serialisation and field presence (query, multipart, nullable vs omitted)](f19-serialisation-and-presence.md) | runtime | 1 | built |
 | **F20** | [Target contract and conformance suite](f20-target-contract.md) | target | 1 | in-progress |
 | **F21** | [TypeScript target](f21-typescript.md) | target | 1 | in-progress |
-| **F22** | [Python target](f22-python.md) | target | 2 | specified |
-| **F23** | [Go target](f23-go.md) | target | 2 | specified |
+| **F22** | [Python target](f22-python.md) | target | 2 | built |
+| **F23** | [Go target](f23-go.md) | target | 2 | built |
 | **F24** | [Java target](f24-java.md) | target | 4 | specified |
 | **F25** | [Kotlin target](f25-kotlin.md) | target | 4 | specified |
 | **F26** | [Ruby target](f26-ruby.md) | target | 4 | specified |
@@ -596,7 +596,7 @@ The sequencing rationale is in [build order](../05-roadmap/build-order.md).
 [F34](f34-readme-and-repo-scaffolding.md) [F35](f35-tests-and-mock-server.md) [F42](f42-stainlex-cli.md)
 
 Status-note companion pages (dated notes split from the feature page, no status of their own): 
-[F14](f14-streaming-and-websockets-status.md) [F21](f21-typescript-status.md) [F23](f23-go-status.md) [F23 dated notes](f23-go-notes.md) [F23 v2 runtime](f23-go-v2-runtime.md) [F7 dated notes](f07-models-and-naming-notes.md) [F11 dated notes](f11-authentication-notes.md) [F22 webhooks](f22-python-webhooks.md) [F22 headers and logging](f22-python-status.md) [F22 scripts and CI](f22-python-scripts.md) [F22 client-core](f22-python-client-core.md) [F22 responses](f22-python-responses.md) [F22 conformance gate](f22-python-conformance.md) [F22 type-check gate](f22-python-typecheck.md) [F22 structural checklist](f22-python-surface.md) [F22 structural checklist, part 2](f22-python-surface-2.md) [F22 after M5a](f22-python-m5a.md) [F22 dated notes](f22-python-notes.md) [F20 dated notes](f20-target-contract-notes.md) [F35](f35-tests-and-mock-server-status.md)
+[F14](f14-streaming-and-websockets-status.md) [F21](f21-typescript-status.md) [F23](f23-go-status.md) [F23 dated notes](f23-go-notes.md) [F37 dated notes](f37-custom-code-notes.md) [F23 v2 runtime](f23-go-v2-runtime.md) [F7 dated notes](f07-models-and-naming-notes.md) [F11 dated notes](f11-authentication-notes.md) [F22 webhooks](f22-python-webhooks.md) [F22 headers and logging](f22-python-status.md) [F22 scripts and CI](f22-python-scripts.md) [F22 client-core](f22-python-client-core.md) [F22 responses](f22-python-responses.md) [F22 conformance gate](f22-python-conformance.md) [F22 type-check gate](f22-python-typecheck.md) [F22 structural checklist](f22-python-surface.md) [F22 structural checklist, part 2](f22-python-surface-2.md) [F22 after M5a](f22-python-m5a.md) [F22 dated notes](f22-python-notes.md) [F20 dated notes](f20-target-contract-notes.md) [F35](f35-tests-and-mock-server-status.md)
 
 **Phase 2 — Python, Go and migration** (9 features)
 [F9](f09-config-bootstrap.md) [F22](f22-python.md) [F23](f23-go.md) [F37](f37-custom-code-preservation.md)
@@ -638,6 +638,8 @@ Status-note companion pages (dated notes split from the feature page, no status 
 **M4 note (2026-11-10, task 329).** No status flips. The task 308 evidence verdicts are recorded as dated notes on F7, F8, F11, F13, F14, F15, F19, F21 and F37, and the M5 build rows, the M4 ticks and the items owned by "phase 3, re-check on new evidence" are on [pending work: phase 2](../05-roadmap/pending-work-phase-2.md). F22 and F23 stay as they are, as `python tools/check-phase-gate.py` requires.
 
 **M6b note (2026-11-28, task 598).** F37, F38, F39 and F40 move from `specified` to `in-progress`, as F41 did after M6a (task 549, 2026-11-12). Each page ends with a dated note naming the acceptance rows that pass (all on TypeScript; F37 acceptance 4 is phase 3, ON-59) and an `open_in_later_phase` list: config branches reachable from no command (569-W), the Python release version bump (597-P), `release status` and detected breaks (577-B), the `stainlex init` fallback (M7), and Python and Go end to end (task 520). None is `built`. F41 keeps `in-progress`, with two entries closed (see its note of 2026-11-28). F42 stays `built`; its command table and a dated note now match the built commands. The open work is in [pending work: phase 2](../05-roadmap/pending-work-phase-2.md).
+
+**M7 close, status flips (2026-12-08, the user's decisions D114–D123 in [decision log — phase 2, close](../06-decisions/decision-log-phase-2-close.md)).** F22 and F23 are `built` (D116): their writer gaps with no pinned evidence, an operation's `deprecated: true` and the scalar header refusal included, are owned by phase 3. Every other entry this triage touched now names phase 3: F20 acceptance 4's second half (D114), F21's Deno reconnect row (D115; Node 20's two WebSocket rows are the floor, and NDJSON request bodies are written for TypeScript, F15 task 497), the Python and Go matrix of F37, F38 and F40 (D117), F37 and F40's config-branch push gap (D123), and F46 acceptance 3 on the Go fixtures and tier B baselines (D108, D111, D112, D120). F46 acceptance 4 closes on hypeman-ts, lumaai and hypeman-go (D118), and its mapped-clone row was closed by D110. F20, F21, F37, F38, F40 and F46 stay `in-progress`.
 
 <!-- source: 02-spec/f01-openapi-ingestion.md -->
 
@@ -1289,8 +1291,9 @@ code, except at Fatal severity.
 | `Publish/OidcRequiresUv` | Error | PyPI OIDC is asked for on an SDK that does not use uv. Stainlex-only (M6 task 550, 2026-11-11) | [F39](f39-publishing.md) |
 | `Action/ForkPreviewReadOnly` | Note | A fork PR's preview ran without write tokens, so it produced artefacts only and no branches. Stainlex-only (M6 task 550, 2026-11-11) | [F40](f40-preview-builds-and-ci.md) |
 | `Action/CommitMessageUnreadable` | Warning | `merge` cannot parse an edited commit-message block, or finds two blocks for one SDK, so the computed message is used for every SDK; names the block's line and the fault. Stainlex-only (M6 task 550, 2026-11-11; widened by M6b task 590, 2026-11-15) | [F40](f40-preview-builds-and-ci.md) |
-| `Action/GuessConfigWithoutAssist` | Note | `guess_config` is set and the assist plugin is off, so `stainlex init` drafted the config. Stainlex-only (M6 task 550, 2026-11-11) | [F40](f40-preview-builds-and-ci.md) |
+| `Action/GuessConfigWithoutAssist` | Note | `guess_config` is set and the assist plugin is off: in `build` mode `stainlex init` drafted the config when none existed (TypeScript target only), else the existing config is used and `init` did not run; other modes use the existing config. Stainlex-only (M6 task 550, 2026-11-11; wired 2026-12-06) | [F40](f40-preview-builds-and-ci.md) |
 | `Action/InputNotUsed` | Note | An action input is set but the mode that ran does not use it, so it had no effect; names the input. `github_token` is named too in `build` mode, which pushes with the checkout's own git credentials. Stainlex-only (M6 task 586, 2026-11-14) | [F40](f40-preview-builds-and-ci.md) |
+| `Action/ConfigBranchNotMerged` | Note | `merge` ran with `merge_branch` unset, so the merged build was integrated and no config branch's custom code was copied onto the integrated branch. Stainlex-only (M7 close, task C-branch-merge fix round 1, 2026-12-08) | [F40](f40-preview-builds-and-ci.md) |
 | `Action/SyncBranchStale` | Note | `sync` mode fetched a spec equal to the base branch's while the spec-sync branch still holds a different one, so it committed nothing and left the branch and its pull request as they are; names the branch. Stainlex-only (M6b task 592, 2026-11-15) | [F40](f40-preview-builds-and-ci.md) |
 | `Action/ArtefactPackFailed` | Error | `preview` could not package one target's artefact (the npm tarball, the Python wheel and sdist, or the Go module commit), so that target has no install from the CI artefacts. Stainlex-only (M6 task 587, 2026-11-14) | [F40](f40-preview-builds-and-ci.md) |
 | `Action/PushMergesRefused` | Note | `push` mode cannot integrate the push's merges one by one: a merged pull request with the action's own preview comment came with any other merged pull request, previewed or not, or its merge is not the pushed tip (names every one in commit order, marking those not previewed); or the push event lists 2048 or more commits, so it may be truncated. The run fails and neither `merge` nor `build` runs. Stainlex-only (M6b task 589, 2026-11-16; widened 2026-11-21) | [F40](f40-preview-builds-and-ci.md) |
@@ -4365,6 +4368,12 @@ UNCONFIRMED). The upload walk now also walks the keywords written beside a `$ref
 - **Streaming and binary responses (MB-2).** A `text/event-stream` response with no `streaming` block
   is still a binary response, written as `APIPromise<Response>`. One with a block is a streaming
   method; task 71 refuses it as `streamingMethod`, and `nonJsonResponse` refuses it too, until task 73.
+  *2026-12-06 (H5):* TypeScript no longer writes such a response as binary when its event is a declared model or a
+  plain `string`. It writes an always-streaming method, `APIPromise<Stream<E>>` with `stream: true` and an optional
+  query argument without `| null`, as hypeman-ts does for `instances.logs` and `builds.events`, which have no block
+  (`src/resources/instances/instances.ts:128-139,790`, `src/resources/builds.ts:50-61@22f83f9d`;
+  [observed H-M7 5](../03-stainless-reference/typescript-output-observed-2.md)). A plain `string` event is declared
+  under the inferred response name (`InstanceLogsResponse = string`). Python still writes MB-2's binary response.
 
 **2026-11-07 (M2b task 70): conformance status.** The `uploads` row has thirteen scenarios over two
 fixtures: `uploads`, with `multipart_settings` unset, and `uploads-repeat`, with `array_format: repeat`.
@@ -5836,6 +5845,8 @@ in [M2b close: pending work](../05-roadmap/pending-work-m2b-close.md).
 - **Not claimed:** that only a stainlex-defined Go edition introduces the 60 s default. That needs the stainlex edition
   that F3 owns (M5 design, decision 5).
 
+**Status note, 2026-12-08 (M7 close, [D114](../06-decisions/decision-log-phase-2-close.md)).** By the user's decision of 2026-12-06 (triage B-1), acceptance 4's second half, that only the stainlex-defined Go edition introduces the 60 s default, is owned by phase 3, as M5 design decision 5 proposed. The first half stays met. The page stays `in-progress`, with every open entry owned by phase 3.
+
 <!-- source: 02-spec/f21-typescript-status.md -->
 
 ## TypeScript target status notes
@@ -6156,6 +6167,10 @@ This is a **type-only break for an SDK generated at M2 when it is regenerated**:
 
 **Ruling, 2026-11-13 (M5c task 507, fix round 1): `hasOwn` stays in the runtime `values.ts` unconditionally.** Stainless ships it with the option off too (`values.ts:32-34@e335bef`, also in `253f2634`), and the runtime follows the published shape, so no template slot guards it. The TypeScript determinism manifest (`tools/hash-build-output.mjs`, 24 fixtures) was regenerated: against the manifest before the task, `src/internal/utils/values.ts` is the only file that changes, in all 24 fixtures, and a second run is byte-identical. The repository commits no manifest (CI uploads `determinism-<os>.json`), so there is no file to update.
 
+**Dated note, 2026-12-08.** The open criteria above are settled at the phase 2 close by
+[D115](../06-decisions/decision-log-phase-2-close.md) (task 499's run is the Node 20 and Deno matrix run; the Deno
+reconnect row is phase 3); see the [main page](f21-typescript.md).
+
 <!-- source: 02-spec/f21-typescript.md -->
 
 ## F21 — TypeScript target
@@ -6303,7 +6318,7 @@ implementation of the [target contract](f20-target-contract.md).
 - `nullable-model-alias` (3): PARTIAL, one instance (R4 §6; AN `beta/messages/messages.ts:1163,1572,3027`). Owner: phase 3. **2026-12-06 (M7 parity round 5): EVIDENCE FOUND for property uses, fixed there.** Four pins agree: a component that is itself nullable is declared without `null` and each object property that `$ref`s it takes it (AN; hypeman-ts `resources.ts:88,299@22f83f9d`; anthropic-sdk-python `beta_iterations_usage.py:16`, `beta_usage.py:30@40155dac`; hypeman-go `resource.go:358@8dd4897f`). The shared model now writes it ([typescript output observed 2](../03-stainless-reference/typescript-output-observed-2.md) AN-M7 9); the rule and its 3 rows leave the M3 list. Only a component used solely as properties takes the rule. One with any other use (response, request body, union variant, array item) keeps the pre-round-5 form, its declaration nullable, because no pin shows a mixed use (fix round 2; UNCONFIRMED, owner phase 3).
 - `resource-namespace-omits-model` (2): PARTIAL, observed with no rule (R4 §6; AN `messages/messages.ts:2640`). Owner: phase 3.
 - `error-type-field` (21) and `InputSchema#required` (1): hand-written (R4 §6; AN `core/error.ts:22-37` from human commit 4bf637d9, `beta/messages/messages.ts:2350` from human commit 2768590e). Moved to [F37](f37-custom-code-preservation.md); dropped from F21.
-- NDJSON request bodies (the `open_in_later_phase` entry): owner M5c (TS); see [F15](f15-file-uploads.md).
+- NDJSON request bodies (the `open_in_later_phase` entry): owner M5c (TS); see [F15](f15-file-uploads.md). *Done 2026-11-11 (M5c task 497): the TypeScript target writes `application/x-ndjson` request bodies (F15 note of that date); the entry is removed (2026-12-08). JSON Lines bodies and an optional NDJSON body stay refused, F15's.*
 
 **2026-11-10 (M5c task 490, evidence triage).** Rule: [provenance appendix](../07-implementation/phase-2-plan-v1.md) (banner before any generator switch; a line in a generated file from a bot codegen commit; identical across independent SDKs). "Phase 3" means owner "phase 3, re-check on new evidence". Pins and citations: [M5 TypeScript pool](../07-implementation/phase-2/m5-typescript-pool-v1.md). 
 - `enable_treeshaking`: **ADMITTED, M5c task 507.** `src/tree-shakable.ts` is the same 102 lines in five independent bannered SDKs (cloudflare, together, beeper, hubspot, believe); the believe commit `e335bef3` (bot) is a clean before/after of the whole option (Base resource classes with `_key`, `BaseX` index exports, `tsc-multi.json` `pureClassAssignment`, README section, doubled generated tests).
@@ -6334,6 +6349,8 @@ does (observed H-M7 1).
   class (narrows D62's output; OA `cf810ed5`). `protected _options` and `requestID` stay (OA, AN; UNCONFIRMED, as OA's lines were not checked line by line), and so do the
   `…Param` pairs (CF). AN's split is a measured version difference in the re-pinned M3 list; hypeman's older forms
   are recorded with its verdict.
+
+**Status note, 2026-12-08 (M7 close, [D115](../06-decisions/decision-log-phase-2-close.md)).** By the user's decision of 2026-12-06 (triage B-2), task 499's local run is the matrix run for acceptance 1's Node 20 and Deno part ([F21 status](f21-typescript-status.md)). Node 20's 118 of 120 is the floor: its two failing rows are the browser WebSocket scenarios, and Node 20 has no global `WebSocket`. Deno's one failing row, `f14-websocket-browser-reconnect`, is owned by phase 3. Bun is not covered by the ruling: its only record is CI run 4 (120 of 120, Bun 1.4.4). The NDJSON entry is removed, done by M5c task 497. The page stays `in-progress`, with every open entry owned by phase 3.
 
 <!-- source: 02-spec/f22-python-client-core.md -->
 
@@ -6873,7 +6890,10 @@ Specs: `model-file.service.spec.ts`, `resource-file.service.spec.ts`, the finder
     `serialisation/f19-query-and-body`, on `serialisation-plain`'s new `items.tag`.
 - **A scalar header parameter: still refused** (`a header parameter`, UNCONFIRMED). No pin shows one. A's joined
   `betas` list is the only header form, and it is already written. Lumaai's patch 07 header therefore stops
-  regenerations 7 to 10.
+  regenerations 7 to 10. *Update 2026-12-06 (task patch07, user decision on M7 close triage B-6 (a)):* lumaai now
+  takes a Python variant of patch 07, an optional boolean query parameter beside the body (`H resources/workspaces/workspaces.py:138-140`,
+  `resources/workspaces/sessions/messages.py:189-193@9be4f05`), so all 10 build; the header refusal stays, owned by
+  phase 3 ([F46](f46-stainless-migration.md)).
 
 <!-- source: 02-spec/f22-python-scripts.md -->
 
@@ -8142,6 +8162,8 @@ from lithic-python 0.130.0 (ON-49) and refuses every WebSocket method and an uns
 **Task 520-P-init note** (2026-12-05): a camelCase body field is cased and sent under its wire name through `PropertyInfo(alias=...)` (O's query rule composed with the body's `maybe_transform`, UNCONFIRMED; a multipart file field casing renames stays refused, since `extract_files` names the part by its Python key), and a map response of a plain scalar is a `Dict[str, <scalar>]` alias (H's map alias composed with the scalar annotation, UNCONFIRMED). Still refused for want of a pin, owner F22: an integer positional path parameter, a `$shared` params twin, an alias on a formatted value and a path parameter named like a body field; see the [F9](f09-config-bootstrap.md) note of the same date.
 **Task py-adopt note** (2026-12-06, F22 acceptance 3): closed on adopted lumaai-python `6360134a` by **[D109](../06-decisions/decision-log-phase-2.md)** (user, 2026-12-06), on a constructed layout ([F46 note](f46-stainless-migration.md)). Checks 1 and 3 pass. Check 2's 10 rows are accepted by D109 as a measured runtime-version difference, owner a phase 3 re-check; acceptance 3's zero-failure bar is not met without that decision. The rows: the pin (release `1.18.2`, 2025-12-19) has no `content` argument on the client's `post`/`put`/`patch`/`delete` (8 rows) and no `options` on the `Stream` constructors (2 rows), all additive optional keyword arguments; the runtime's cited edition, OneBusAway python-sdk `@b90fe1f` (2026-08), has both. The pinned changelogs date both members after the pin: anthropic-sdk-python 0.76.0 (2026-01-13) "add support for binary request streaming" and 0.84.0 (2026-02-25) "add request options to SSE classes"; isaacus-python (2026-02-04) has `content` only, and every later pin has both. A real adoption of the pinned tree itself still refuses on those 10 rows (`Adoption/PublicSurfaceDrift`). lumaai's `generated`/`next` branches are public ([reference SDKs v2 §4](../03-stainless-reference/reference-sdks-v2.md)); whether the pin lies on them is UNCONFIRMED.
 
+**Status note (2026-12-08, M7 close, [D116](../06-decisions/decision-log-phase-2-close.md)): `built`.** By the user's decision of 2026-12-06 (triage B-3), the writer gaps no pinned Python SDK shows are owned by phase 3, so F22 is `built`. The regenerations surfaced two: an operation's `deprecated: true` writes nothing, and a scalar header parameter is refused (the patch 07 variant, [D119](../06-decisions/decision-log-phase-2-close.md), takes its place). Both are entries under `open_in_later_phase`.
+
 <!-- source: 02-spec/f23-go-notes.md -->
 
 ## Go target: dated update notes (2026-12-06)
@@ -8168,6 +8190,110 @@ These notes continue the [F23 status page](f23-go-status.md), which is at its pa
 **Acceptance 3, dated note (2026-12-06).** Acceptance 3 is closed under D108 and D113: hypeman-go, the migrated Go SDK
 the parity check runs against, passes checks 1 and 2 with 0 differences, and its wire-equality part is phase 3's
 (D108). The check-2 result rests on D113, an UNCONFIRMED one-pin rule that phase 3 re-checks against more Go pins.
+
+### Update, 2026-12-06: the Go writer is shipped (task 520-G)
+
+`GoWriter.releaseState` is `shipped`, so `stainlex build`, `lint`, `watch` and the action write an enabled `targets.go`
+(before, only `stainlex conformance --target go` built it). `init` still writes TypeScript only; see the
+[F9](f09-config-bootstrap.md) note of this date. The page's status is the controller's to move.
+
+### Update, 2026-12-06: corrections after the M5b build (M5b task 471)
+
+This collects what the build changed against the main page and the plan. The text above and on the
+[main page](f23-go.md) is left as written; where a line there is out of date, this section says which.
+- **Surface selection is a rule, and both surfaces are written.** The main page's "exact interaction is not documented;
+  the mapping is inferred" is settled by task 444: `enable_v2: true` selects v2 and anything else selects v1, and
+  `code_style` selects nothing (main page, "Written (M5b task 444)"). The line "the v1 surface until its writer lands" is
+  out of date: v1 is written (tasks 453-455, 464-P above).
+- **The 1.22 default holds.** The v2 default `go` directive stays `1.22`. Task 468 showed that v2 builds on Go 1.22.12 and
+  that acceptance 1 gives the same counts there as on 1.27.3, so design decision 7's fallback was not needed.
+  This supersedes "a run on a real Go 1.22 toolchain waits for task 465's toolchain seed" in the task 453 update. That
+  Stainless has no documented default stays UNCONFIRMED.
+- **`Retry-After` is uncapped, and that is a declared divergence.** H and O honour any value floored at 0; K caps it
+  below one minute (main page, "Retry values"; `H requestconfig.go:273-326, :363-366@8dd4897`, `O :369-370@f279718`,
+  `K :363@4b86a0d`). Task 462 pins it in `retries/f12-acceptance-3`: a `go` divergence under all four Go editions whose
+  second 429 carries `retry-after: 61`, with a directed gap of 61 000 ms (band 60 975 to 61 250) and `timeoutMs`
+  90 000 (`scenario-go-divergences.spec.ts`). The row is on [F20](f20-target-contract.md).
+- **The 14 v2 divergences, by scenario** (each a `go` entry under all four editions, pinned in its scenario file under
+  `packages/conformance/scenarios/`; sources are the file's own comments):
+  1. `retries/f12-acceptance-3`: uncapped `Retry-After` (task 462; `H requestconfig.go:273-326, :363-366@8dd4897`).
+  2. `escapeHatches/f18-acceptance-4`: no logger (task 462; F20).
+  3. `escapeHatches/f18-log-query-api-key`: no logger (task 462; `O option/middleware.go:21@f279718`).
+  4. `escapeHatches/f18-log-oauth-token-request`: no logger (task 462; `O option/middleware.go:21@f279718`).
+  5. `escapeHatches/f18-acceptance-5-a`: `x-stainless-lang` is `go` (`H requestconfig.go:71@8dd4897`).
+  6. `client/f10-acceptance-2`: `NewClient` validates nothing (`H client.go:34-61@8dd4897`).
+  7. `client/f10-acceptance-4`: a base-URL variable becomes `WithBaseURL` (`H client.go:34-61@8dd4897`, `H option/requestoption.go:28-40`).
+  8. `errors/f16-acceptance-1`: one `apierror.Error` type (`H apierror.go:17-37@8dd4897`).
+  9. `errors/f16-acceptance-2`: the status error's message form (`H apierror.go:17-37@8dd4897`).
+  10. `errors/f16-last-attempt`: the last attempt's one error type (`H apierror.go:17-37@8dd4897`).
+  11. `errors/f16-message-forms`: the message with a JSON body (`H apierror.go:34-37@8dd4897`).
+  12. `idempotency/f12-acceptance-5`: the retry key prefix `stainless-go-retry-` (`H requestconfig.go:71@8dd4897`; the prefix is UNCONFIRMED, F12).
+  13. `streaming/f14-acceptance-2`: a stream error is a plain client error (`A packages/ssestream/ssestream.go:172-174@80df704`).
+  14. `streaming/f14-acceptance-4`: `New` sends the body without `stream` (`A message.go:55-91@80df704`).
+- **Go has no logger.** The observed output has no `logLevel` or `logger` option (observed absence), so the three F18
+  logging scenarios (`f18-acceptance-4`, `f18-log-query-api-key`, `f18-log-oauth-token-request`) are `go` divergences
+  under all four editions with `absent` log expectations only, and the conformance driver drops `log_level` (plan
+  correction 6). The row is on [F20](f20-target-contract.md).
+- **The `"window"` OS comparison stays as observed.** On Windows `X-Stainless-OS` is `Other:windows`, as in A, H and O
+  (main page, task 445 update). Nothing here changes it.
+- **The checklist targets are the pinned SDKs that build.** Acceptance 2 runs on hypeman-go (H) and anthropic-go (A) for
+  v2 and OneBusAway (O) and knock (K) for v1, not lithic-go and openai-go, which pin no spec and config (task 469 above).
+  Five of six items hold on H and O. `ListAutoPaging` is met through synthetic APIs in A's shape (`A model.go:89`) and
+  K's (`K user.go:81`), not on a built pinned SDK: neither H nor O has a paged method.
+  - **A** is refused at 39 shapes (at `ffb2ba51`) and is owned by phase 3 (D112, in the [phase 2 decision log](../06-decisions/decision-log-phase-2.md)).
+  - **K** is not built, because no spec revision reproduces its `openapi_spec_hash`. Owner: phase 3, re-check on new evidence.
+  - **The runtime packages' own `_test.go` files** (11 in H, 5 in O) are not written. Owner: phase 3.
+- **The scenario count is 122 (2026-12-06, task 520-G).** `f19-query-and-body` joined on its fixture's refusal, so each
+  surface now has 122 results: v2 44 pass, 14 divergence, 4 notApplicable, 60 notWritten; v1 31 pass, 11 divergence,
+  4 notApplicable, 76 notWritten (the constants of `test/e2e/m5-go-conformance.e2e.spec.ts`). The task 464 table above
+  (121 results, 30 pass) and the task 464-P line (75 notWritten) are as written at their dates.
+- **The v1 floor is the evidence ceiling, not 87.** Plan correction 3 held 87 only once the controller confirmed it, and
+  D105's task 464 amendment replaced it. On Go 1.27.3 acceptance 1 on v1 is 31 pass and 11 divergence (`pass +
+  divergence` = 42); Go 1.22.12 gives the same counts (task 468).
+- **Eight catalogued `Go/*` codes are not raised.** The Go writer raises `Go/NameNotAllowed` (a Note),
+  `Go/ModulePathConflict` and `Go/ConflictingSurfaceOptions` and no other (as of `41a53f72`). Each of the eight stays in
+  the catalogue, is catalogued with no trigger in phase 2, and has an owner of phase 3 or the feature that would raise it:
+  - `Go/AddedParamsSuffix`: owner F23 (phase 3), with `remove_params_suffix` (task 460 above).
+  - `Go/SchemaVariantTypeNotSupported`: owner F23 (phase 3); the catalogue names no variant type Go refuses (task 460 above).
+  - `Go/DuplicateVariantNameForUnion`, `Go/SchemaVariantRequiresDiscriminator`, `Go/MultipleFormatsInUnion`,
+    `Go/DuplicateVariantDeserializationConditions` and `Go/SchemaUnionDiscriminatorMissing`: owner F23 (phase 3), as the
+    catalogue has it. No trigger is recorded for them.
+  - `Go/SnippetNotValid`: owner F23 (phase 3), as the catalogue has it. No trigger is recorded.
+  Raising any now would invent its trigger.
+- **Design §5, where each Go item stands:**
+
+  | Item | Now | Owner |
+  |---|---|---|
+  | Webhooks and WebSockets | 11 + 4 `notWritten` scenarios (task 463 above) | Phase 3 |
+  | A client option's `default` or `server_variable`, `omit_stainless_headers` | Refused `Unsupported/NotYetWritten` (task 463 above) | Phase 3 |
+  | v1 SSE and JSON Lines | Refused on v1; 14 scenarios `notWritten` (task 456 above) | Phase 3 |
+  | `code_style: v2_migration` | Selects nothing, `Unsupported/NotYetWritten` (main page) | Phase 3 (design §5) |
+  | The six `NotYetHonoured` options | `code_style`, `option_package_name`, `back_compat_options_field_name`, `nullable_map_items` re-owned (460-K above); the two spec extensions refused per the 460 rule | Phase 3, re-check on new evidence; F23 (M5) where a refusal names an M5 cause |
+  | `escape_html_in_json` | Task 457's slot ([part 9](../03-stainless-reference/go-output-observed-v1-9.md)) | F23 (M5) |
+  | NDJSON bodies, path-parameter escaping | No page here records a change; `path_param_encoding` reports once set off `true` (460 above) | Phase 3 (design §5) |
+  | Digit-leading enum values | `Go/NameNotAllowed` Note and the shape refused (plan correction 5; 450-N, 460 above) | Phase 3 |
+  | The 41 pagination, serialisation and uploads scenarios on v2 | `notWritten` (D105, task 463 above) | Phase 3 (D107) |
+
+  v1 enum lists (task 457-E) and Go round 4d (D113, unreached declared models omitted, in the phase 2 decision log) are
+  merged (`1ac6430b` and `4f41c32c`; updated 2026-12-08, as written they were in progress on other branches).
+
+### Update, 2026-12-08: owners after the M7 close decisions
+
+F23 is `built` by the user's decision of 2026-12-06 ([D116](../06-decisions/decision-log-phase-2-close.md), triage B-3). The 520-G items that had no owner:
+- **`init` writes TypeScript only.** Go (and Python) stay off `initTargets` because the Petstore meets shapes no pinned
+  SDK shows (15 Errors on v1, 21 on v2; [F9](f09-config-bootstrap.md) note of 2026-12-06). Those are writer gaps with no
+  evidence, so under D116 the owner is **phase 3**, for F23 and F22 alike.
+- **The F41 baseline compile check on Go is skipped** (`m6-f41-readers.e2e.spec.ts`, skip owner "Go module cache, M5b
+  seed"). The Go seed (`tools/seed-go-modules.mjs`) does not hold the modules of `hypeman-go-0.21.0-source`, and CI does
+  not set `STAINLEX_E2E_TOOLCHAINS=1`, so the case skips there too. Seeding them would need an online seed like D106's,
+  which the user has not approved. Proposed owner: **phase 3**. This is the controller's to settle, not a user ruling.
+- **`test/e2e/m4-go-skeleton.e2e.spec.ts`: keep (recommended; the controller's to settle).** It runs only
+  `client/f10-acceptance-1` on both surfaces, which `m5-go-conformance.e2e.spec.ts` also runs (that spec fails on any
+  failing scenario, and the row is not among its re-owned or phase 3 ids), so retiring it loses no coverage. It is kept
+  because it is the cheap one-scenario smoke check that the
+  [code conventions amendments](../07-implementation/conventions/code-conventions-amendments-v1.md) name as Go's one
+  version in `pnpm check`, it mirrors `m4-python-skeleton`, and the ubuntu CI toolchain job lists it. Retiring it would
+  mean editing that page and `.github/workflows/ci.yml` too.
 
 <!-- source: 02-spec/f23-go-status.md -->
 
@@ -8482,84 +8608,11 @@ against the pin.
 
 ### Update, 2026-12-06: corrections after the M5b build (M5b task 471)
 
-This collects what the build changed against the main page and the plan. The text above and on the
-[main page](f23-go.md) is left as written; where a line there is out of date, this section says which.
-- **Surface selection is a rule, and both surfaces are written.** The main page's "exact interaction is not documented;
-  the mapping is inferred" is settled by task 444: `enable_v2: true` selects v2 and anything else selects v1, and
-  `code_style` selects nothing (main page, "Written (M5b task 444)"). The line "the v1 surface until its writer lands" is
-  out of date: v1 is written (tasks 453-455, 464-P above).
-- **The 1.22 default holds.** The v2 default `go` directive stays `1.22`. Task 468 showed that v2 builds on Go 1.22.12 and
-  that acceptance 1 gives the same counts there as on 1.27.3, so design decision 7's fallback was not needed.
-  This supersedes "a run on a real Go 1.22 toolchain waits for task 465's toolchain seed" in the task 453 update. That
-  Stainless has no documented default stays UNCONFIRMED.
-- **`Retry-After` is uncapped, and that is a declared divergence.** H and O honour any value floored at 0; K caps it
-  below one minute (main page, "Retry values"; `H requestconfig.go:273-326, :363-366@8dd4897`, `O :369-370@f279718`,
-  `K :363@4b86a0d`). Task 462 pins it in `retries/f12-acceptance-3`: a `go` divergence under all four Go editions whose
-  second 429 carries `retry-after: 61`, with a directed gap of 61 000 ms (band 60 975 to 61 250) and `timeoutMs`
-  90 000 (`scenario-go-divergences.spec.ts`). The row is on [F20](f20-target-contract.md).
-- **The 14 v2 divergences, by scenario** (each a `go` entry under all four editions, pinned in its scenario file under
-  `packages/conformance/scenarios/`; sources are the file's own comments):
-  1. `retries/f12-acceptance-3`: uncapped `Retry-After` (task 462; `H requestconfig.go:273-326, :363-366@8dd4897`).
-  2. `escapeHatches/f18-acceptance-4`: no logger (task 462; F20).
-  3. `escapeHatches/f18-log-query-api-key`: no logger (task 462; `O option/middleware.go:21@f279718`).
-  4. `escapeHatches/f18-log-oauth-token-request`: no logger (task 462; `O option/middleware.go:21@f279718`).
-  5. `escapeHatches/f18-acceptance-5-a`: `x-stainless-lang` is `go` (`H requestconfig.go:71@8dd4897`).
-  6. `client/f10-acceptance-2`: `NewClient` validates nothing (`H client.go:34-61@8dd4897`).
-  7. `client/f10-acceptance-4`: a base-URL variable becomes `WithBaseURL` (`H client.go:34-61@8dd4897`, `H option/requestoption.go:28-40`).
-  8. `errors/f16-acceptance-1`: one `apierror.Error` type (`H apierror.go:17-37@8dd4897`).
-  9. `errors/f16-acceptance-2`: the status error's message form (`H apierror.go:17-37@8dd4897`).
-  10. `errors/f16-last-attempt`: the last attempt's one error type (`H apierror.go:17-37@8dd4897`).
-  11. `errors/f16-message-forms`: the message with a JSON body (`H apierror.go:34-37@8dd4897`).
-  12. `idempotency/f12-acceptance-5`: the retry key prefix `stainless-go-retry-` (`H requestconfig.go:71@8dd4897`; the prefix is UNCONFIRMED, F12).
-  13. `streaming/f14-acceptance-2`: a stream error is a plain client error (`A packages/ssestream/ssestream.go:172-174@80df704`).
-  14. `streaming/f14-acceptance-4`: `New` sends the body without `stream` (`A message.go:55-91@80df704`).
-- **Go has no logger.** The observed output has no `logLevel` or `logger` option (observed absence), so the three F18
-  logging scenarios (`f18-acceptance-4`, `f18-log-query-api-key`, `f18-log-oauth-token-request`) are `go` divergences
-  under all four editions with `absent` log expectations only, and the conformance driver drops `log_level` (plan
-  correction 6). The row is on [F20](f20-target-contract.md).
-- **The `"window"` OS comparison stays as observed.** On Windows `X-Stainless-OS` is `Other:windows`, as in A, H and O
-  (main page, task 445 update). Nothing here changes it.
-- **The checklist targets are the pinned SDKs that build.** Acceptance 2 runs on hypeman-go (H) and anthropic-go (A) for
-  v2 and OneBusAway (O) and knock (K) for v1, not lithic-go and openai-go, which pin no spec and config (task 469 above).
-  Five of six items hold on H and O. `ListAutoPaging` is met through synthetic APIs in A's shape (`A model.go:89`) and
-  K's (`K user.go:81`), not on a built pinned SDK: neither H nor O has a paged method.
-  - **A** is refused at 39 shapes (at `ffb2ba51`) and is owned by phase 3 (D112, in the [phase 2 decision log](../06-decisions/decision-log-phase-2.md)).
-  - **K** is not built, because no spec revision reproduces its `openapi_spec_hash`. Owner: phase 3, re-check on new evidence.
-  - **The runtime packages' own `_test.go` files** (11 in H, 5 in O) are not written. Owner: phase 3.
-- **The scenario count is 122 (2026-12-06, task 520-G).** `f19-query-and-body` joined on its fixture's refusal, so each surface now has 122 results: v2 44 pass, 14 divergence, 4 notApplicable, 60 notWritten; v1 31 pass, 11 divergence, 4 notApplicable, 76 notWritten (the constants of `test/e2e/m5-go-conformance.e2e.spec.ts`). The task 464 table above (121 results, 30 pass) and the task 464-P line (75 notWritten) are as written at their dates.
-- **The v1 floor is the evidence ceiling, not 87.** Plan correction 3 held 87 only once the controller confirmed it, and
-  D105's task 464 amendment replaced it. On Go 1.27.3 acceptance 1 on v1 is 31 pass and 11 divergence (`pass +
-  divergence` = 42); Go 1.22.12 gives the same counts (task 468).
-- **Eight catalogued `Go/*` codes are not raised.** The Go writer raises `Go/NameNotAllowed` (a Note),
-  `Go/ModulePathConflict` and `Go/ConflictingSurfaceOptions` and no other (as of `41a53f72`). Each of the eight stays in
-  the catalogue, is catalogued with no trigger in phase 2, and has an owner of phase 3 or the feature that would raise it:
-  - `Go/AddedParamsSuffix`: owner F23 (phase 3), with `remove_params_suffix` (task 460 above).
-  - `Go/SchemaVariantTypeNotSupported`: owner F23 (phase 3); the catalogue names no variant type Go refuses (task 460 above).
-  - `Go/DuplicateVariantNameForUnion`, `Go/SchemaVariantRequiresDiscriminator`, `Go/MultipleFormatsInUnion`,
-    `Go/DuplicateVariantDeserializationConditions` and `Go/SchemaUnionDiscriminatorMissing`: owner F23 (phase 3), as the
-    catalogue has it. No trigger is recorded for them.
-  - `Go/SnippetNotValid`: owner F23 (phase 3), as the catalogue has it. No trigger is recorded.
-  Raising any now would invent its trigger.
-- **Design §5, where each Go item stands:**
-
-  | Item | Now | Owner |
-  |---|---|---|
-  | Webhooks and WebSockets | 11 + 4 `notWritten` scenarios (task 463 above) | Phase 3 |
-  | A client option's `default` or `server_variable`, `omit_stainless_headers` | Refused `Unsupported/NotYetWritten` (task 463 above) | Phase 3 |
-  | v1 SSE and JSON Lines | Refused on v1; 14 scenarios `notWritten` (task 456 above) | Phase 3 |
-  | `code_style: v2_migration` | Selects nothing, `Unsupported/NotYetWritten` (main page) | Phase 3 (design §5) |
-  | The six `NotYetHonoured` options | `code_style`, `option_package_name`, `back_compat_options_field_name`, `nullable_map_items` re-owned (460-K above); the two spec extensions refused per the 460 rule | Phase 3, re-check on new evidence; F23 (M5) where a refusal names an M5 cause |
-  | `escape_html_in_json` | Task 457's slot ([part 9](../03-stainless-reference/go-output-observed-v1-9.md)) | F23 (M5) |
-  | NDJSON bodies, path-parameter escaping | No page here records a change; `path_param_encoding` reports once set off `true` (460 above) | Phase 3 (design §5) |
-  | Digit-leading enum values | `Go/NameNotAllowed` Note and the shape refused (plan correction 5; 450-N, 460 above) | Phase 3 |
-  | The 41 pagination, serialisation and uploads scenarios on v2 | `notWritten` (D105, task 463 above) | Phase 3 (D107) |
-
-  v1 enum lists (task 457-E) and Go round 4d (D113, unreached declared models omitted, in the phase 2 decision log) are
-  in progress on other branches and are not claimed here.
+Moved to [F23 notes](f23-go-notes.md#update-2026-12-06-corrections-after-the-m5b-build-m5b-task-471) to keep this page under its budget.
 
 ### Update, 2026-12-06: the Go writer is shipped (task 520-G)
 
-`GoWriter.releaseState` is `shipped`, so `stainlex build`, `lint`, `watch` and the action write an enabled `targets.go` (before, only `stainlex conformance --target go` built it). `init` still writes TypeScript only; see the [F9](f09-config-bootstrap.md) note of this date. The page's status is the controller's to move.
+Moved to [F23 notes](f23-go-notes.md#update-2026-12-06-the-go-writer-is-shipped-task-520-g) to keep this page under its budget.
 
 <!-- source: 02-spec/f23-go-v2-runtime.md -->
 
@@ -8960,6 +9013,8 @@ Later dated notes: [Go target v2 runtime notes](f23-go-v2-runtime.md).
 [F20](f20-target-contract.md), [F34](f34-readme-and-repo-scaffolding.md),
 [F35](f35-tests-and-mock-server.md)
 **Applies:** [P1, P2, P4, P7, P9](../01-principles/principles.md) · **Catalogue:** [all features](index.md)
+
+**Status note (2026-12-08, M7 close, [D116](../06-decisions/decision-log-phase-2-close.md)): `built`.** By the user's decision of 2026-12-06 (triage B-3), the writer gaps no pinned Go SDK shows are owned by phase 3, and task 520-G has shipped the Go writer, so F23 is `built`. Two owners from the regenerations: an operation's `deprecated: true` writes no method deprecation (`Unsupported/BehaviourNotWritten`), and the scalar header parameter stays refused. Both are entries under `open_in_later_phase`. Owners for the 520-G items are in [F23 notes](f23-go-notes.md).
 
 <!-- source: 02-spec/f24-java.md -->
 
@@ -10725,6 +10780,23 @@ endpoint page without writing them.
 [F28](f28-csharp.md), [F34](f34-readme-and-repo-scaffolding.md)
 **Applies:** [P1, P3, P8](../01-principles/principles.md) · **Catalogue:** [all features](index.md)
 
+<!-- source: 02-spec/f37-custom-code-notes.md -->
+
+## Repo model and custom-code preservation: dated update notes (2026-12-08)
+
+These notes continue the [F37 page](f37-custom-code-preservation.md), which is at its page budget.
+
+**2026-12-06 (M7 closing task C-branch-merge, F37 open items 2 and 3 closed): config branches in the action, and the merge into the parent.** This supersedes the "The CLI and the F40 action do not call it yet" of the 2026-11-13 note, the "`ConfigBranchService` is not called by the CLI or the action yet" of the 2026-11-16 note, and the "Not vetted yet" and "Still open" bullets of the 2026-11-28 note, which are left as written. Stainlex-own, UNCONFIRMED against Stainless, except where a source is named. **The source:** the upstream action's `build/action.yml`, `merge/action.yml` and `src/merge.run.ts` at `60a7f887`, pinned in `test/reference/upload-openapi-spec-action-60a7f887` (pinned read of 2026-12-08 in [platform workflow](../03-stainless-reference/platform-workflow.md)): `branch` defaults to `main`, `merge_branch` defaults to `preview/<head ref>`, and the upstream merge always builds on Stainless `main`. **The action's `build` mode builds a config branch.** A `branch` input other than `main` runs `build --integrate --config-branch <branch>` (the 2026-11-28 note): the build lands on `codegen/<B>` → `integrated/<B>` → `<B>`, and `generated` and the integrated branch do not move. As the CLI flag, it pushes nothing (569-W refuses a pushing config-branch build), so a config-branch build stays in the runner's clone. `branch` unset or `main` builds and pushes as before. `branch` is a build-mode input now, so it no longer raises `Action/InputNotUsed`. Reading `branch` as the config branch, and `main` as the integrated branch's own project branch, are stainlex's UNCONFIRMED readings of the upstream inputs.
+
+- **The action's `merge` mode merges a config branch into its parent.** A `merge_branch` input names `<B>`. Core's `IBuildRequest.mergedConfigBranch` carries it: once each target's build has been integrated onto the integrated branch (and pushed under `--push`), `ConfigBranchService.mergeIntoParent` copies `<B>`'s own custom code onto that branch, as the 2026-11-13 and 2026-11-14 notes say, and pushes it fast-forward under `--push`. Under `--push` the integrated branch is therefore pushed twice per target, after the integration and after the copy, and both pushes are fast-forward only. Copying after the integration means the custom code meets the generated code it was written against. Unset, nothing is merged; stainlex does not take the upstream `preview/<head ref>` default, because its preview builds no config branch and every merge would then be refused (UNCONFIRMED). No CLI flag sets it.
+- **Post-merge vetting of the copy.** The copy passes the target's type check before the parent moves, through the cherry-pick's vetter, with the verdict order of the integrated branch's picks (570-V, the G2 error comparison and its narrowed Python rule): the tree it was made on is the parent's tip, and the generated tree is the generated commit the parent carries. A copy that fails does not land, raises `Repo/MergeVetFailed` worded for a copy, and stops with `configBranchConflict` (exit 1) naming the flagged files, with the copy's `git apply --3way` hand route worded "fix the flagged files, custom code included". **It opens no review (ON-61).** A copy that lands on a parent that already fails raises `Repo/MergeVetAlreadyFailing`, an inconclusive one `Repo/MergeVetInconclusive`, and an environment gap the usual `Repo/MergeVetEnvironment`. The run's integration has landed by then; the error names what did not. **Tested.** `config-branch.merge-vetting.spec.ts`: a copy that breaks the check leaves `next` and `origin/next` unchanged, raises `configBranchConflict` and `Repo/MergeVetFailed`, and opens no `*--merge-conflict` branch; a passing copy lands and is pushed; nothing is pushed without `isPushing`; an already failing parent lands with one Warning; a copy that adds an error to a failing parent is refused. `build-integrate.merge-config-branch.acceptance.spec.ts` (core with the production `tsc`): `mergedConfigBranch` copies `feature-x`'s file onto `next` with its `Stainlex-Config-Branch-Commit` record and pushes it, and a copy with a type error is refused with `configBranchConflict`. `build-mode.service.spec.ts` and `merge-mode.service.spec.ts` pin the `branch` and `merge_branch` mappings. **Still open:** a config-branch build in CI pushes nothing, so a `merge` on another runner finds `<B>` and `integrated/<B>` only where they were pushed by hand (open item, owner phase 3, user decision 2026-12-08). Acceptance 1 to 5 on Python and Go stay open. No status change.
+
+**2026-12-08 (G2, Go merge vet): go's missing-package messages are recognised.** The first Go regeneration on a real adopted SDK (hypeman-go) landed every pick as `Repo/MergeVetAlreadyFailing`: its custom `lib/` imports modules the generated `go.mod` does not require, and offline go reports them in wording the unresolved-module pattern missed. The pattern now matches go 1.27's `no required module provides package <path>`, `cannot find module providing package <path>: module lookup disabled by GOPROXY=off` (under `-mod=mod`) and `missing go.sum entry for module providing package <path>`, so they are set apart as `Repo/MergeVetEnvironment`. go prints no follow-on errors (it stops at the package, reproduced with a used and an undefined symbol), so the Python-only follow-on rule is unchanged. A package under the tree's own `go.mod` module path is local, so a missing one the merge removed or renamed stays an error and fails the vet. Stainlex's own reading, UNCONFIRMED against go's documentation. Tested: `integrated-tree-check.go.spec.ts` (real `go vet`) and `integrated-tree-check.service.spec.ts`. No status change.
+
+**2026-12-08 (M7 close, [D117 and D123](../06-decisions/decision-log-phase-2-close.md)): the open entries are owned by phase 3.** By the user's decision of 2026-12-06 (triage B-4), success criterion 7, the lumaai release and the Python preview pack are accepted as the Python and Go evidence, and acceptance 1 to 5 run per target on Python and Go is owned by phase 3. By the user's decision of 2026-12-08, a config-branch build keeps pushing nothing (the 569-W refusal), and the merge on a fresh runner is owned by phase 3. The page stays `in-progress`.
+
+**2026-12-08 (G2, Go merge vet, task go-vet-next): go's missing `go.mod` hash is recognised, and hypeman-go's `next` prints no error of its own.** After the note above, hypeman-go's picks still landed as `Repo/MergeVetAlreadyFailing`. **The cause:** `go vet ./...` on `next` also printed, six times in the custom `lib/` (`cp.go` once, `push.go` five times), `github.com/tidwall/gjson@v1.18.0: missing go.sum entry for go.mod file; to add it:`. The constructed `next` has no `go.sum` (the Go writer writes none, M5 plan decision 10, and N0 carries G0's `go.mod`, which does not require `lib/`'s go-containerregistry and gorilla/websocket), so go cannot load the module graph to resolve those imports, and reports it at each import. The pattern did not hold this wording, so the lines were compared as code errors. **The fix:** the unresolved-module pattern now matches `missing go.sum entry for go.mod file`. The message names a required module, not the package that needed it, so the import path is read from the source line go names; a package under the tree's own module path stays an error (go prints the same message for a missing local package, reproduced). Stainlex's own reading, UNCONFIRMED against go's documentation. Tested: `integrated-tree-check.go.spec.ts` (real `go vet`, third-party and local) and `integrated-tree-check.service.spec.ts`. **Re-measured:** hypeman-go 10 of 10, 0 custom lines lost, patch 09's conflict PR merged and landed; every vetted pick's `Repo/MergeVetEnvironment` now lists `lib/cp.go` and `lib/push.go` too, and `next` prints no error of its own. **Still `Repo/MergeVetAlreadyFailing`:** a parent that fails only on unresolved modules is "already failing" under the G2 rule (`merge-chain.vetting.spec.ts`, "landing an environment failure as already failing"), as on hypeman-ts. Clearing it needs a ruling (a layout change giving N0 a `go.sum` and `lib/`'s requires, or a G2 rule change), not a classifier fix. No status change.
+
 <!-- source: 02-spec/f37-custom-code-preservation.md -->
 
 ## F37 — Repo model and custom-code preservation
@@ -11103,6 +11175,8 @@ No status change.
 
 **2026-12-05 (M7 task 641): the success metric on an adopted real fixture.** On hypeman-ts, adopted by the real `stainlex adopt --push`, 10 regenerations through the `build --integrate --push` chain (run by the action's `build` mode) lose 0 custom-code lines (real `src/lib/` plus a synthetic overlay), and the one conflict (synthetic patch 09 against the overlay's edited generated line) becomes a pull request on the scripted GitHub API that lands after a human merges it; nothing is force-pushed. Through the CLI alone the review is the branch pair on `LocalGitHost`, with no forge PR. Details and the fixtures not adopted are in the [F46](f46-stainless-migration.md) note of the same date. No status change.
 
+**2026-12-06 and 2026-12-08:** the config-branch notes (task C-branch-merge) and the Go merge-vet note (G2) are on [F37 dated notes](f37-custom-code-notes.md), for the page budget.
+
 <!-- source: 02-spec/f38-versioning-and-release.md -->
 
 ## F38 — Versioning, changelog and release PRs
@@ -11348,6 +11422,8 @@ Task 644's review (finding 3) found that the action's `build` mode committed eve
 - **Not changed.** The CLI's `build --integrate` still writes the fixed text: it has no base revision. Messages edited in the preview comment still reach `generated` and `next` through `merge` ([F40](f40-preview-builds-and-ci.md) acceptance 5).
 - **Effect on release numbers.** In task 644's flow (one spec change that adds an endpoint, through `build`), the release after the spec change is `release: 0.3.0` from hypeman-ts's `0.2.2` and `release: 1.19.0` from lumaai-python's `1.18.2`, tagged `v0.3.0` and `v1.19.0`, where the fixed `chore` gave `0.2.3` and `1.18.3`. `test/e2e/m7-releases-flow.e2e.spec.ts` asserts them since the merge of the integration tip `218362f5`. Task 642's release continuation is unaffected: its commits are written to `next` directly, not through `build`.
 - **Tests.** `apps/action/src/services/build-mode.service.spec.ts` (the message per diff, the base, the shared message, the shallow refusal, the first-commit and failed-diff Notes, and no diff when nothing was built) and `build-mode.acceptance.spec.ts` (a real push that adds `accounts.delete` commits `feat(api): api update` onto `generated`, which the release rules plan as `0.3.0` from `0.2.2`).
+
+**Note (2026-12-08, M7 close, [D117](../06-decisions/decision-log-phase-2-close.md)).** By the user's decision of 2026-12-06 (triage B-4), success criterion 7, the lumaai release from 1.18.2 and the Python preview pack are accepted as the Python and Go evidence. The per-acceptance Python and Go histories are owned by phase 3. The page stays `in-progress`.
 
 <!-- source: 02-spec/f39-publishing.md -->
 
@@ -11707,12 +11783,22 @@ GitHub's activity types, `push.branches`, `concurrency`, step outputs and `actio
 - **Build and merge differ on purpose (owner: coordinator ruling, M7 follow-up fix round 1).** `merge` still fails on a diff that does not build. `build` is unattended: failing it would block every push until the spec changes, and an understated release is caught by F41's break detection and the release PR's title (F38 acceptance 2). `merge` runs after a person reviewed the preview and its proposed message, so a message it cannot compute is better surfaced to that person as a failure. Stainlex choices, UNCONFIRMED.
 - Acceptance 5 is unchanged: the messages people edit in the preview comment reach `generated` and `next` through `merge`. `build` has no comment to read.
 
+**Note (2026-12-06, M7 closing task C-branch-merge, F40 open items 2 and 3 closed): config branches in the action.** This supersedes "config branches (569-W)" in the "Open" bullet of the as-built note, which is left as written. Details in the [F37](f37-custom-code-preservation.md) note of the same date.
+- `build` reads `branch` (upstream `build/action.yml`, default `main`; pinned read of 2026-12-08 in [platform workflow](../03-stainless-reference/platform-workflow.md)). A value other than `main` builds that config branch onto `codegen/<B>` → `integrated/<B>` → `<B>` with `build --integrate --config-branch`, and pushes nothing. Stainlex's reading, UNCONFIRMED.
+- `merge` reads `merge_branch` (upstream `merge/action.yml`, the merged Stainless branch, matching the preview's `branch`; same pinned read). Once the merged build is integrated, the config branch's own custom code is copied onto each integrated branch with `ConfigBranchService.mergeIntoParent`, vetted with the target's type check before the branch moves, and pushed with it. A copy that conflicts or fails the check stops with `configBranchConflict` and opens no review (ON-61). Unset, nothing is merged and `Action/ConfigBranchNotMerged` (Note) says so (P1); the upstream default `preview/<head ref>` is not taken, because stainlex's preview builds no config branch (UNCONFIRMED). Under `--push` the integrated branch is pushed twice, after the integration and after the copy, both fast-forward only. Under GitLab CI the template still declares no `merge_branch`, since `merge` is GitHub-only.
+- Tested: `build-mode.service.spec.ts` (`branch` other than `main` → `configBranch`, no push, no `Action/InputNotUsed`; `main` → unchanged), `merge-mode.service.spec.ts` (`merge_branch` → `mergedConfigBranch`; unset → none), and the F37 specs named in its note.
+- Still open: a config-branch build in CI pushes nothing, so `merge` on another runner needs `<B>` and `integrated/<B>` pushed by hand (open item, owner phase 3, user decision 2026-12-08); acceptance 1 to 5 on Python and Go.
+
 ---
 
 **Depends on:** [F4](f04-diagnostics.md), [F37](f37-custom-code-preservation.md),
 [F38](f38-versioning-and-release.md), [F41](f41-breaking-change-detection.md),
 [F42](f42-stainlex-cli.md)
 **Applies:** [P6, P8, P10](../01-principles/principles.md) · **Catalogue:** [all features](index.md)
+
+**Note (2026-12-06, M7 close, `p2-c-init-fallback`): the `guess_config` fallback to `init` is wired in `build` mode.** The first entry of `open_in_later_phase` is removed: it waited for `init` to leave its later-phase stubs, and [F9](f09-config-bootstrap.md) is `built`. With `guess_config` set, `build` mode now runs `stainlex init` in the checkout when no config exists (neither `config_path` nor discovery finds one), then builds the drafted `stainlex.yml`. It raises `Action/GuessConfigWithoutAssist` naming the drafted file and saying `init` drafts the TypeScript target only (`initTargets`), and the file exists in that run's checkout only, so the Note asks for it to be committed. Where a config exists, `init` does not run, because it never replaces a config (F9 acceptance 4) and would write `stainlex.init.yml` beside it; the Note says the existing config is used. A run whose `init` wrote nothing (an invalid spec) returns `init`'s diagnostics and builds nothing. The other modes keep the existing-config Note. This matches the [F04](f04-diagnostics.md) row. Stainlex's choices, UNCONFIRMED against Stainless: running the fallback in `build` mode only, and treating `config_path` as an existing config. Upstream's `guess_config` is described as updating an existing config and as excluded with `config_path`; see [platform workflow](../03-stainless-reference/platform-workflow.md). The test is in `apps/action/src/services/build-mode.service.spec.ts` (`BuildModeService guess_config`).
+
+**Note (2026-12-08, M7 close, [D117 and D123](../06-decisions/decision-log-phase-2-close.md)).** By the user's decision of 2026-12-06 (triage B-4), success criterion 7, the lumaai release and the Python preview pack are accepted as the Python and Go evidence, and the per-acceptance Python and Go matrix is owned by phase 3. By the user's decision of 2026-12-08, a config-branch build keeps pushing nothing, and the merge on a fresh runner is owned by phase 3. The page stays `in-progress`.
 
 <!-- source: 02-spec/f41-breaking-change-detection.md -->
 
@@ -12282,6 +12368,8 @@ Acceptance 1 is **already amended** to keep D36: the note of 2026-11-10 (task 50
 
 **Note, 2026-12-06 (M7, [D110](../06-decisions/decision-log-phase-2.md)): `build --target`.** `build` gains `--target <target>`, repeatable as `--spec` is (`--target python --target typescript`; a comma is part of the name). It is honoured with or without `--integrate`: a plain build writes only the named targets (plain `build` honouring `--target` is the implementer's call, D110), and `build --integrate` builds, commits and integrates only them, so only their output paths need to be clones of their `production_repo`. With no `--target`, the rule of the 2026-11-12 note stands: every enabled target needs a mapped clone. A name the config's `targets` does not list or lists with `skip: true` (the user's decision), or that stainlex has no writer for (the implementer's call, D110), is refused with `targetSelectionInvalid` (exit `2`), naming the target and listing the ones `--target` can name, before anything is built. `--target node` is refused with the reason that `targets.node` is built as the typescript target and the hint to pass `--target typescript`; there is no alias. The SDK model is still built from every enabled target, so a selected target's files are what a build of every target writes for it. `lint` takes no `--target`. The result document echoes no options, so the schema and `cliResultSchemaVersion` are unchanged. Stainlex's own rule, UNCONFIRMED.
 
+**Note, 2026-12-08 (M7 close, after task 520-G): an enabled `go` target needs an output path.** With the Go writer shipped, `build` selects an enabled `targets.go` like any shipped target, so a workspace file with no `targets.go.output_path` stops the whole build with `missingOutputPath` (exit `2`) before anything is written (`TargetBuildService.selectTargets`, `packages/core/src/services/target-build.service.ts`). This is D36's rule, unchanged; what is new is that it now reaches a config that enables Go. F42 stays `built`.
+
 <!-- source: 02-spec/f43-studio.md -->
 
 ## F43 — Studio (self-hosted)
@@ -12712,6 +12800,7 @@ Until 628-W lands, the runbook's step 15 append keeps its UNCONFIRMED text.
 - **A real adoption of the pinned tree** (the pinned config's own bytes) pins the inputs (rung 2: both MD5s and the spec SHA-256 match) and refuses with 10 `Adoption/PublicSurfaceDrift`: exactly check 2's 10 runtime vintage rows, accepted for F22 acceptance 3 by [D109](../06-decisions/decision-log-phase-2.md) but still refusing this migration.
 - **Regenerations: 1 of 10 builds.** Regeneration 1 lands with 0 custom lines lost and passes the merge vet. From patch 02 the Python writer refuses the anchor operation (`generations.create`, `generations.video.create`): 2 `Unsupported/NotYetWritten` per build, "query and body parameters together" for 02 to 06 and "a header parameter" from 07, both owned by F22 (M5). The patches are cumulative, so 2 to 10 build nothing, neither branch moves, the custom code still equals C0, and patch 09's conflict is never reached: "every conflict a PR" is not exercised on lumaai. The spec records the refusal per fixture (`regenerationRefusal`), and fails when the writer closes the gap.
   *Update 2026-12-06 (task py-writer-gaps):* query and body parameters together are now written, so **6 of 10 build**: regenerations 1 to 6 land with 0 custom lines lost. From patch 07 the scalar header `X-Adoption-Trace` is still refused ("a header parameter", 2 `Unsupported/NotYetWritten` per build, UNCONFIRMED: no pinned SDK shows a scalar header, [observed, part 5](../03-stainless-reference/python-output-observed-v1-5.md)), so 7 to 10 build nothing and patch 09's conflict is still not reached (0 conflicts, 0 PRs). The 04/08/10 test stays skipped (08 and 10 are not built).
+  *Update 2026-12-06 (task patch07, user decision of 2026-12-06 on M7 close triage B-6, option (a)):* **10 of 10 build.** lumaai takes its own patch 07, `test/fixtures/adoption/spec-patches/python/07-add-optional-query-flag.yml`, in place of the shared `07-add-optional-header.yml` (the fixture's `specPatchVariants`, which records this reason). The shared patch adds a scalar header parameter, which no pinned Stainless Python SDK shows, so the Python writer refuses it ("a header parameter", F22, UNCONFIRMED). That refusal stays, owned by phase 3, and hypeman-ts's ten patches are unchanged. The variant makes a change of the same kind, a request-side addition on the anchor operation, in a shape a pin shows: an optional boolean query parameter beside the body. honcho-python shows query arguments beside a body (`H resources/workspaces/workspaces.py:138-140@9be4f05`) and an optional boolean query argument, `reverse`, beside a body (`H resources/workspaces/sessions/messages.py:189-193@9be4f05`). Results: regenerations 1 to 10 land with 0 custom lines lost and none added. Patch 09 conflicts and opens one pull request on the scripted GitHub API, which is merged keeping the custom side and landed by the next build, so "every conflict a PR" now holds on lumaai too (D15 verdict `thin`, as on hypeman-ts). Patches 04, 08 and 10 merge cleanly. Two facts surfaced once 07 to 10 first built: (1) the Python overlay edited the wrong line, because lumaai's spec gives the anchor description "The ID of the generation" to seven properties and the anchor `Generation.id` is not first in path order. The overlay's `generatedLine.after` now starts the search at `class Generation(BaseModel):`, so the edit sits on the line patch 09 changes, as the overlay intends. (2) The Python writer writes nothing for an operation's `deprecated: true`, so patch 10 changes no SDK source file (`isOperationDeprecationWritten: false`). That is F22's existing UNCONFIRMED "deprecation line, not written": no pinned Python SDK shows a deprecated operation's marker, and A's `count_tokens` has none. Patch 08 changes the anchor methods' docstrings (`isOperationDescriptionWritten: true`).
 - **Merge vet environment (found, not fixed).** Without the SDK's dependencies, pyright cannot resolve `pytest`, `respx`, `nox` or `httpx_aiohttp`. The errors that follow from those imports in a regeneration's new tests are not unresolved-module errors, so the G2 multiset rule counts them as merge-induced; the review's resolution fails the same way and integration stalls (observed: next 334 errors, generated and merged 340). `Repo/MergeVetFailed` then states that the code before it and the generated code pass, which is false on that path. The spec puts an offline venv of the seeded wheelhouse first on `PATH` (pyright reads the `python` there), as `Repo/MergeVetEnvironment`'s fix asks; with it all three trees report 0 errors. Owner: G2 round 2 (lane-g, `2838dfb4`), which fixes the vet; the venv workaround is dropped once it merges.
 - **Built (2026-12-06, [D110](../06-decisions/decision-log-phase-2.md)): `build --integrate --target` selection.** Was open (owner M7): with no target selection, a customer whose one `stainless.yml` drives a node and a python repository (lumaai's own case) could integrate neither repository on its own, because the build refuses the target with no `output_path` ([F42](f42-stainlex-cli.md)). The user chose a target selection: `build --integrate --target python` integrates the named targets only, with no `--target` every enabled target still needs a mapped clone, and an unknown or disabled name is a usage error. Two extensions are the implementer's calls (D110): plain `build` honours `--target` too, and a target stainlex has no writer for is refused. The regeneration spec now reads lumaai's pinned config as its own bytes, for G0, adopt and every regeneration, and builds G0 and integrates with `--target python` (the fixture's `selectedTargets`) in place of the `targets.node.skip: true` workaround.
 
@@ -12719,7 +12808,7 @@ Until 628-W lands, the runbook's step 15 append keeps its UNCONFIRMED text.
 
 **Status note (2026-12-06, M7 task 646): where the page stands at e05a2e37.** The page is `in-progress`, not `built`: the entries under `open_in_later_phase` are the open work, each with an owner. Per acceptance criterion:
 1. **Acceptance 1.** `migrate` and the discovery rules are built ([compatibility mode §1](../04-migration/compatibility-mode.md) lists the steps as built). The `build --integrate` mapped-clone item is open and bears on it.
-2. **Acceptance 2.** Held by the adopt acceptance spec on scripted Go repositories (task 628), on hypeman-ts's constructed layout with 0 custom lines lost over 10 regenerations (task 641), and on lumaai's constructed layout for the one regeneration that builds. A real adoption of hypeman-ts's pinned tree still refuses (`Adoption/PublicSurfaceDrift`), so those layouts are constructed and labelled.
+2. **Acceptance 2.** Held by the adopt acceptance spec on scripted Go repositories (task 628), on hypeman-ts's constructed layout with 0 custom lines lost over 10 regenerations (task 641), and on lumaai's constructed layout with 0 custom lines lost over 10 regenerations (task patch07, 2026-12-06; until then only the regenerations that built), and on hypeman-go's over all 10 (task go-regens round 2, 2026-12-08). A real adoption of hypeman-ts's pinned tree still refuses (`Adoption/PublicSurfaceDrift`), so those layouts are constructed and labelled.
 3. **Acceptance 3.** Closed for F22 on lumaai-python (D109, checks 1 and 3 pass, check 2's 10 rows a measured runtime-version difference). hypeman's wire equality is phase 3 (D108). Not closed for Go, and not closed on the tier B baselines; [output parity, 2](../04-migration/output-parity-2.md) has the numbers.
 4. **Acceptance 4.** Held on hypeman-ts (task 642) and on lumaai from 1.18.2 (release continuation, 2026-12-06).
 5. **Acceptance 5.** The hosted-reference check runs over N1 in the adopt acceptance spec (tasks 625 and 628).
@@ -12732,10 +12821,18 @@ Until 628-W lands, the runbook's step 15 append keeps its UNCONFIRMED text.
 - `adopt --push` exits 0 with the invariant held, and an unchanged rebuild commits nothing.
 - Regenerations 1 to 6 build with 0 custom lines lost and 0 added, every move a fast-forward.
 - From patch 07 the Go writer refuses `health.check`'s header parameter `X-Adoption-Trace` (1 `Unsupported/NotYetWritten`, F23), so regenerations 7 to 10 build nothing. The Go overlay's patch 09 edit, on the `Image` description line in `image.go`, is laid but never reached, so no conflict is observed (D15: `noConflicts`). Patch 04 changes `image.go` beside that edit and merges cleanly.
+  *Update 2026-12-08 (task go-regens round 2, the user decision of 2026-12-06 on M7 close triage B-6, extended to Go):* **10 of 10 build.** hypeman-go takes lumaai's patch 07 variant, `test/fixtures/adoption/spec-patches/python/07-add-optional-query-flag.yml`, in place of the shared `07-add-optional-header.yml` (the fixture's `specPatchVariants`, which records this reason). No pinned Stainless Go SDK shows a scalar header parameter, so the Go writer's refusal stays, owned by phase 3 ([F23](f23-go.md)). The variant, an optional boolean query parameter on the anchor operation, is a shape a Go pin shows and the Go writer writes (hypeman-go's `BuildEventsParams.Follow`, `build.go:311-314@8dd4897f`). Results: regenerations 1 to 10 land with 0 custom lines lost and none added. Patch 09 conflicts on the overlay's `Image` description line in `image.go` and opens one pull request on the scripted GitHub API, which is merged keeping the custom side and landed by the next build (D15 verdict `thin`, as on hypeman-ts and lumaai). Patches 04, 08 and 10 merge cleanly. Patch 08 changes no `.go` file: the Go writer writes no method doc from an operation's description, as the TypeScript writer does not (`isOperationDescriptionWritten: false`). Patch 10 changes no `.go` file: the Go writer writes no method deprecation and raises `Unsupported/BehaviourNotWritten` (a Warning, F23's M5 work), so `isOperationDeprecationWritten` is `false`. No pick raises `Repo/MergeVetFailed`. *Re-measured 2026-12-08 after the Go merge-vet fix (`530de485`):* every vetted pick now raises `Repo/MergeVetEnvironment` (go's offline "missing go.sum entry for module providing package" for `github.com/tidwall/gjson` and `github.com/tidwall/sjson`, the fixture's `unresolvedPackages`), but still lands unvetted as `Repo/MergeVetAlreadyFailing`, as hypeman-ts's picks do. After the go-vet-next fix (2026-12-08) `next` prints no error of its own; it fails only on offline-environment errors, which the G2 rule counts as already failing (D125, phase 3; [F37 notes](f37-custom-code-notes.md)).
 - **Found:** every vetted Go pick lands `Repo/MergeVetAlreadyFailing`, so it lands unvetted. The real `lib/` imports gorilla/websocket and go-containerregistry, which G0's `go.mod` does not require. Offline, go prints "cannot find module providing package …: module lookup disabled by GOPROXY=off", which the integrated-tree check's unresolved-module pattern (`packages/core/src/services/integrated-tree-check.service.ts`) does not match, so the message is not raised as `Repo/MergeVetEnvironment`. Owner: F37.
 - The pinned tree as G0 refuses with 47 `Adoption/PublicSurfaceDrift`. 45 of them are `lib`'s items: the pin carries the custom `lib/`, which T1 lacks. The other 2 are check 1's missing `go.sum` entries.
 - Release continuation from the manifest's 0.21.0 (acceptance 4): a lone adoption commit and a `fix` give 0.21.1, a `feat` and a `feat!` give 0.22.0, the merge tags v0.22.0, the next fix gives 0.22.1, and a person's 1.0.0 gives 1.0.1, 1.1.0 and 2.0.0. `PackageVersion` moves with the PR at every stage.
 - Success criterion 7's Go leg (task 644) now runs the adopted-fixture flow: the spec change, the `build` mode, `release: 0.22.0` (a minor, since build mode commits the spec change as `feat`), the merge and the tag, then the released clone's tag in M6's Go proxy fake, resolved by the real `go mod download` as `github.com/kernel/hypeman-go@v0.22.0`. The stand-in, its constructed tag `v0.21.1` and its labels are gone.
+
+**Status note (2026-12-08, M7 close, [D118 to D122](../06-decisions/decision-log-phase-2-close.md)).** The user's decisions of 2026-12-06 (triage B-5 to B-9):
+- **Acceptance 4 closes** on hypeman-ts, lumaai-python and hypeman-go (D118). onebusaway-python is not applicable: its pin holds no release-please files. Its entry is removed, and so is the mapped-clone entry, which [D110](../06-decisions/decision-log-phase-2.md) closed.
+- **The regenerations** (D119): hypeman-ts, lumaai and hypeman-go each build 10 of 10 with 0 custom lines lost, and patch 09's conflict opens one PR on all three.
+- **Acceptance 3** on the Go fixtures and the tier B baselines is owned by phase 3: hypeman-go is `[0, 0, 1]`, its check 3 row under D108; onebusaway-go's 7 rows are a measured runtime-generation difference (D120); anthropic-ts under D111 and anthropic-go under D112.
+- **The 1021 config-input rows** (D122): the pass condition is judged only on the rules a real config can trigger. The 7 Anthropic-only rules are owned by phase 3, and the other 6 are at 0 on hypeman-ts since H5 ([output parity, 2](../04-migration/output-parity-2.md)).
+- Success metric M4 is not met at phase 2 (D121). The page stays `in-progress`, with every open entry owned by phase 3.
 
 
 

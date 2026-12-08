@@ -1,7 +1,7 @@
 ---
 title: Phase 2 implementation plan (v1)
 version: 1
-status: approved 2026-11-10 (D101)
+status: approved 2026-11-10 (D101); built, sign-off pending (2026-12-08, D127 draft)
 phase: 2
 ---
 
