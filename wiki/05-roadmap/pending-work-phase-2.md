@@ -161,7 +161,7 @@ at the start of phase 3, together with build vs buy.
 - [F34](../02-spec/f34-readme-and-repo-scaffolding.md): `readme.example_types`.
 - [F37](../02-spec/f37-custom-code-preservation.md): acceptance 4, a resolution on a config branch not reopened (ON-59).
 - [F46](../02-spec/f46-stainless-migration.md): D107 fixtures (isaacus, honcho, grid) and D108 hypeman wire equality.
-- Not yet entered, because they land on merge: D111, D112 and D113 (anthropic-ts round 5, Go round 4d), and any re-owning of the stlc snapshot meaning on F46 (task 600).
+- *Updated 2026-12-08:* D111, D112 and D113 are entered (in the [phase 2 decision log](../06-decisions/decision-log-phase-2.md)), and the close rulings D114–D127 are in [decision log — phase 2, close](../06-decisions/decision-log-phase-2-close.md); M4 is D121 and the 1021 config-input rows D122. Any re-owning of the stlc snapshot meaning on F46 (task 600) is not yet entered.
 
 Moved to [F37](../02-spec/f37-custom-code-preservation.md) as `adopt` fixtures, not generator output:
 `nested-deprecated-model-alias`, `error-type-field` and `InputSchema#required`.
