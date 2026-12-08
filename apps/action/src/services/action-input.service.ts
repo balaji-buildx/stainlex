@@ -99,13 +99,18 @@ export class ActionInputService {
    * The Notes the inputs alone raise.
    *
    * @param inputs - the inputs read by {@link readInputs}.
+   * @param mode - the mode that runs.
    * @returns one `Migration/HostedServiceKey` Note per hosted-service input that was set, then
-   *   `Action/GuessConfigWithoutAssist` when `guess_config` is set.
+   *   `Action/GuessConfigWithoutAssist` when `guess_config` is set and the mode is not `build`.
    * @remarks
-   * The action registers no assist plugin (stainlex ships none, D13), so `guess_config` always
-   * builds from the existing config. Falling back to `stainlex init` is wired by M7.
+   * The action registers no assist plugin (stainlex ships none, D13), so `guess_config` never drafts
+   * with a model. Only `build` mode falls back to `stainlex init` (F40, wiki/03-stainless-reference
+   * platform workflow lists `guess_config` under the `build` sub-action only), and it raises its own
+   * Note through {@link toGuessConfigNote}; every other mode builds from the existing config. That
+   * the other modes' upstream sub-actions lack the input is UNCONFIRMED: the reference read the
+   * README summary, not their `action.yml`.
    */
-  toInputNotes(inputs: IActionInputs): IDiagnostic[] {
+  toInputNotes(inputs: IActionInputs, mode: ActionMode): IDiagnostic[] {
     const notes = inputs.ignoredInputs.map((name) =>
       this.toNote(
         'Migration/HostedServiceKey',
@@ -113,7 +118,7 @@ export class ActionInputService {
         `Remove \`${name}\` from the workflow.`,
       ),
     );
-    if (inputs.guessConfig) {
+    if (inputs.guessConfig && mode !== ActionMode.build) {
       notes.push(
         this.toNote(
           'Action/GuessConfigWithoutAssist',
@@ -123,6 +128,34 @@ export class ActionInputService {
       );
     }
     return notes;
+  }
+
+  /**
+   * The `Action/GuessConfigWithoutAssist` Note `build` mode raises when `guess_config` is set.
+   *
+   * @param draftedConfigPath - the config `stainlex init` wrote, relative to the checkout, or
+   *   `null` when a config already existed and `init` did not run.
+   * @returns the Note.
+   * @remarks
+   * Where a config exists `init` is not run: it never replaces a config (F9 acceptance 4) and would
+   * write `stainlex.init.yml` beside it. `init` drafts the TypeScript target only (F9, `initTargets`).
+   * Upstream's description of the input ("update the existing Stainless config file based on the
+   * OpenAPI spec") differs from F40's fallback; F40's is followed, upstream's behaviour is
+   * UNCONFIRMED.
+   */
+  toGuessConfigNote(draftedConfigPath: string | null): IDiagnostic {
+    if (draftedConfigPath === null) {
+      return this.toNote(
+        'Action/GuessConfigWithoutAssist',
+        '`guess_config` is set and the assist plugin is off, but a config exists, so it is used and `stainlex init` did not run: `init` never replaces a config.',
+        'Remove `guess_config`, or run `stainlex init` to write `stainlex.init.yml` beside the config.',
+      );
+    }
+    return this.toNote(
+      'Action/GuessConfigWithoutAssist',
+      `\`guess_config\` is set, the assist plugin is off and there was no config, so \`stainlex init\` drafted \`${draftedConfigPath}\` from the spec. It drafts the TypeScript target only.`,
+      `Commit \`${draftedConfigPath}\` and remove \`guess_config\`: the draft exists in this run's checkout only.`,
+    );
   }
 
   /**

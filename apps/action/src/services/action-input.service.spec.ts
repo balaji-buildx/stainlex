@@ -120,7 +120,7 @@ describe('ActionInputService', () => {
       hostedServiceActionInputs.map((name) => [toInputVariable(name), 'set']),
     );
 
-    const notes = service.toInputNotes(service.readInputs(environment));
+    const notes = service.toInputNotes(service.readInputs(environment), ActionMode.build);
 
     expect(notes.map((note) => [note.code, note.severity])).toEqual(
       hostedServiceActionInputs.map(() => ['Migration/HostedServiceKey', DiagnosticSeverity.note]),
@@ -128,10 +128,23 @@ describe('ActionInputService', () => {
     expect(notes.map((note) => note.message.split('`')[1])).toEqual(hostedServiceActionInputs);
   });
 
-  it('guess_config with no assist plugin raises Action/GuessConfigWithoutAssist', () => {
-    const notes = service.toInputNotes(service.readInputs({ INPUT_GUESS_CONFIG: 'true' }));
+  it('guess_config with no assist plugin raises Action/GuessConfigWithoutAssist outside build mode', () => {
+    const inputs = service.readInputs({ INPUT_GUESS_CONFIG: 'true' });
 
-    expect(notes.map((note) => note.code)).toEqual(['Action/GuessConfigWithoutAssist']);
+    expect(service.toInputNotes(inputs, ActionMode.preview).map((note) => note.code)).toEqual([
+      'Action/GuessConfigWithoutAssist',
+    ]);
+  });
+
+  it('leaves the guess_config Note to build mode, which knows whether init ran', () => {
+    const inputs = service.readInputs({ INPUT_GUESS_CONFIG: 'true' });
+
+    expect(service.toInputNotes(inputs, ActionMode.build)).toEqual([]);
+  });
+
+  it('names the drafted config in the build-mode Note, or says the existing one is used', () => {
+    expect(service.toGuessConfigNote('stainlex.yml').message).toContain('drafted `stainlex.yml`');
+    expect(service.toGuessConfigNote(null).message).toContain('a config exists');
   });
 
   describe('under GitLab CI, where an input is the STAINLEX_-prefixed upper-case variable of its name', () => {
@@ -189,7 +202,7 @@ describe('ActionInputService', () => {
 
       expect(inputs.values.size).toBe(0);
       expect(inputs.ignoredInputs).toEqual([]);
-      expect(service.toInputNotes(inputs)).toEqual([]);
+      expect(service.toInputNotes(inputs, ActionMode.build)).toEqual([]);
       expect(inputs.failOn).toBe(FailOnThreshold.error);
     });
   });

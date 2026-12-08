@@ -10,15 +10,23 @@ import {
   type IBuildRequest,
   type IDiffOutcome,
   type IDiffRequest,
+  type IInitOutcome,
+  type IInitRequest,
   type ISdkModelDiff,
   type ITargetOutputPath,
 } from '@stainlex/core';
+import {
+  ConfigDiscoveryStep,
+  ConfigFileNotFoundException,
+  type IWorkspace,
+} from '@stainlex/config';
 import {
   createDiagnosticsModule,
   DiagnosticSeverity,
   DomainException,
   FailOnThreshold,
   type IDiagnostic,
+  PipelineStoppedException,
 } from '@stainlex/diagnostics';
 import { CommitMessageService } from '@stainlex/release';
 import {
@@ -86,6 +94,21 @@ class RecordingCore {
   /** What the diff throws, when set. */
   diffFailure: DomainException | null = null;
 
+  readonly initRequests: IInitRequest[] = [];
+
+  /** What `init` answers with: a config written at `stainlex.yml`. */
+  initOutcome: IInitOutcome = {
+    ...emptyOutcome,
+    configPath: 'stainlex.yml',
+    workspaceFilePath: '.stainless/workspace.json',
+    diff: null,
+  };
+
+  init(request: IInitRequest): Promise<IInitOutcome> {
+    this.initRequests.push(request);
+    return Promise.resolve(this.initOutcome);
+  }
+
   async build(request: IBuildRequest): Promise<IBuildOutcome> {
     this.requests.push(request);
     try {
@@ -145,7 +168,30 @@ class StubGitRepository {
   }
 }
 
+/** A discovery that finds a config unless told what to throw. */
+class StubDiscovery {
+  failure: Error | null = null;
+
+  discover(): IWorkspace {
+    if (this.failure !== null) {
+      throw this.failure;
+    }
+    return {
+      rootDirectory: '/checkout',
+      workspaceFilePath: null,
+      projectName: null,
+      specPaths: [],
+      configPath: '/checkout/stainless.yml',
+      discoveryStep: ConfigDiscoveryStep.currentDirectoryStainlessYml,
+      targetOutputPaths: [],
+      generatorVersion: null,
+      generatorVersionLocation: null,
+    };
+  }
+}
+
 let previewCommentService: RecordingPreviewCommentService;
+let discovery: StubDiscovery;
 let gitRepository: StubGitRepository;
 
 /** Builds the mode over a core, with the real 574 message writer. */
@@ -157,8 +203,11 @@ function createService(core: RecordingCore): BuildModeService {
     new CommitMessageService(),
   );
   gitRepository = new StubGitRepository();
+  discovery = new StubDiscovery();
   return new BuildModeService({
     stainlexCore: core,
+    workspaceDiscoveryService: discovery,
+    diagnosticsModule: createDiagnosticsModule(),
     actionInputService: new ActionInputService(),
     computedCommitMessageService: new ComputedCommitMessageService(core, previewCommentService),
     gitRepositoryService: gitRepository,
@@ -595,5 +644,106 @@ describe('BuildModeService: the commit message (F38)', () => {
     core.diffFailure = failure;
 
     expect((await service.run(createInputs(), {})).error).toBe(failure);
+  });
+});
+
+describe('BuildModeService guess_config', () => {
+  let core: RecordingCore;
+  let service: BuildModeService;
+
+  beforeEach(() => {
+    core = new RecordingCore();
+    service = createService(core);
+  });
+
+  const guessInputs = (values: Record<string, string> = {}): IActionInputs => ({
+    ...createInputs(values),
+    guessConfig: true,
+  });
+
+  it('runs init, then builds, when no config exists', async () => {
+    discovery.failure = new ConfigFileNotFoundException('/checkout');
+
+    const outcome = await service.run(guessInputs({ oas_path: 'api/openapi.yml' }), {});
+
+    expect(core.initRequests).toEqual([
+      expect.objectContaining({
+        startDirectory: '/checkout',
+        specOverrides: ['api/openapi.yml'],
+        org: null,
+        isIntegrating: false,
+        isPushing: false,
+      }),
+    ]);
+    expect(core.requests).toHaveLength(1);
+    const [note] = outcome.diagnostics;
+    expect(note?.code).toBe('Action/GuessConfigWithoutAssist');
+    expect(note?.severity).toBe(DiagnosticSeverity.note);
+    expect(note?.message).toContain('`stainlex init` drafted `stainlex.yml`');
+    expect(note?.message).toContain('TypeScript target only');
+  });
+
+  it('keeps the existing config, with a Note, and does not run init', async () => {
+    const outcome = await service.run(guessInputs(), {});
+
+    expect(core.initRequests).toEqual([]);
+    expect(core.requests).toHaveLength(1);
+    expect(outcome.diagnostics.map(({ code }) => code)).toEqual([
+      'Action/GuessConfigWithoutAssist',
+    ]);
+    expect(outcome.diagnostics[0]?.message).toContain('a config exists');
+  });
+
+  it('treats config_path as an existing config without discovering', async () => {
+    discovery.failure = new ConfigFileNotFoundException('/checkout');
+
+    await service.run(guessInputs({ config_path: 'sdk/stainless.yml' }), {});
+
+    expect(core.initRequests).toEqual([]);
+    expect(core.requests).toHaveLength(1);
+  });
+
+  it('treats a directory the discovery stops on, such as one with several configs, as having one', async () => {
+    discovery.failure = new PipelineStoppedException({
+      code: 'Migration/AmbiguousConfigFile',
+      severity: DiagnosticSeverity.fatal,
+      message: 'several configs',
+      location: { spec: null, config: null, surface: null },
+      target: null,
+      fix: null,
+    });
+
+    await service.run(guessInputs(), {});
+
+    expect(core.initRequests).toEqual([]);
+    expect(core.requests).toHaveLength(1);
+  });
+
+  it('returns init’s diagnostics and builds nothing when init wrote no config', async () => {
+    discovery.failure = new ConfigFileNotFoundException('/checkout');
+    core.initOutcome = {
+      ...core.initOutcome,
+      configPath: null,
+      workspaceFilePath: null,
+      isFailing: true,
+      diagnostics: [{ ...noteOfBuild, code: 'OAS/Invalid', severity: DiagnosticSeverity.fatal }],
+    };
+
+    const outcome = await service.run(guessInputs(), {});
+
+    expect(core.requests).toEqual([]);
+    expect(outcome).toEqual({
+      diagnostics: [expect.objectContaining({ code: 'OAS/Invalid' })],
+      error: null,
+    });
+  });
+
+  it('does not discover or run init when guess_config is unset', async () => {
+    discovery.failure = new ConfigFileNotFoundException('/checkout');
+
+    const outcome = await service.run(createInputs(), {});
+
+    expect(core.initRequests).toEqual([]);
+    expect(outcome.diagnostics).toEqual([]);
   });
 });
