@@ -172,7 +172,8 @@ one fixture, Go 6 of 10 on one fixture (updated 2026-12-06, task go-regens; both
 patch07) and hypeman-go (task go-regens round 2) take an optional boolean query flag in place of the shared patch 07's
 scalar header, which no Python or Go pin shows; that refusal stays, owned by phase 3. Each now builds 10 of 10 with 0
 custom lines lost, and patch 09's conflict opens one PR that is merged and landed (D15 `thin` on all three fixtures).
-hypeman-go's merge-vet gap (picks landing unvetted, above) was not re-measured; its fix is on branch `p2-go-vet-env`.
+After the Go merge-vet fix (`530de485`), hypeman-go's picks raise `Repo/MergeVetEnvironment`
+(missing `go.sum` entries for tidwall/gjson and sjson) but still land unvetted as `Repo/MergeVetAlreadyFailing`, as hypeman-ts's do.
 The criterion is met on one fixture per language; the rows above are left as measured.
 
 **The release continuation.**

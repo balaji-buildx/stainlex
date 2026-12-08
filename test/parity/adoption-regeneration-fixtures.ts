@@ -149,13 +149,12 @@ export const adoptionRegenerationFixtures: IAdoptionRegenerationFixture[] = [
     ],
     releaseFiles: ['.release-please-manifest.json', 'release-please-config.json', 'CHANGELOG.md'],
     expectedCustomPaths: ['README.md', 'lib/cp.go', 'lib/push.go', 'lib/adoption_greeting.go'],
-    // Observed 2026-12-06 (task go-regens): the merge vet raises no Repo/MergeVetEnvironment. Every
-    // vetted pick (regenerations 1 to 6) is Repo/MergeVetAlreadyFailing instead: the real lib/
-    // imports gorilla/websocket and go-containerregistry, which G0's go.mod does not require, so
-    // `go vet ./...` on next fails before each pick with go's offline "cannot find module providing
-    // package …: module lookup disabled by GOPROXY=off", a message the integrated-tree check's
-    // unresolved-module list does not hold; the picks land unvetted.
-    unresolvedPackages: [],
+    // Observed 2026-12-08 (task go-regens round 2, after the Go merge-vet fix 530de485): every vetted
+    // pick raises Repo/MergeVetEnvironment, naming go's offline "missing go.sum entry for module
+    // providing package" for these two (G0's go.sum lacks them). Before the fix it raised none. Each
+    // pick still lands unvetted as Repo/MergeVetAlreadyFailing, as on hypeman-ts: `go vet ./...`
+    // on next still fails once those errors are left out.
+    unresolvedPackages: ['github.com/tidwall/gjson', 'github.com/tidwall/sjson'],
     checkerPythonMinor: null,
     // Observed 2026-12-08 (task go-regens round 2): patch 08 changes no .go file. The Go writer
     // writes no method doc from an operation's description (the SDK model carries none, as
