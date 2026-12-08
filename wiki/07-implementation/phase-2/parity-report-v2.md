@@ -104,12 +104,16 @@ lumaai 1.18.2. D109 limits itself to the parity verdict: a real adoption of the 
 **Per fixture and per check: tier, result, label.** Sections 1 to 3. The per-difference detail is in
 `test/parity/results/<language>/<fixture>/`.
 
-**Demotions from the tier C probe: none.** `probePairing` (task 632) compares the endpoint count and the
-`resource.method` set of stainlex's `api.md` with R0's and demotes a mismatch before any check runs. No caller has
-read the two `api.md` files into its input yet, so the probe has never run on a real fixture (tasks 634 and 635
-record "the pairing probe did not run"). onebusaway-python and onebusaway-go both build now and reach checks 1 and 2,
-so no demotion is recorded and none is claimed. The date pairing of both stays UNCONFIRMED. Wiring the probe is an
-open item for task 657 to carry, not a result.
+**Demotions from the tier C probe: none (probe run 2026-12-06).** `probePairing` (task 632) compares the endpoint
+count and the `resource.method` set of stainlex's `api.md` with R0's and demotes a mismatch before any check runs.
+Until 2026-12-06 no caller read the two `api.md` files into its input, so the probe had never run on a real fixture
+(tasks 634 and 635 record "the pairing probe did not run"). It runs now: `PreviewParityRun` reads the baseline's
+`api.md` and the one the writer wrote, through `readPairingSurface`, and writes `pairing-probe.json` beside the
+parity result. Both tier C fixtures pair: onebusaway-python-1.31.0 and onebusaway-go-1.16.0 each have 30 endpoints
+in each `api.md`, and the `resource.method` sets are equal (Python `agencies_with_coverage.list` form, Go
+`AgenciesWithCoverage.List` form). Neither is demoted, so both keep tier C and their checks 1 and 2, and the tier
+column is unchanged. What the probe does not show: the date pairing of both stays UNCONFIRMED, as the endpoint count
+and method set equal at the pin say nothing about which commit the config was written against.
 
 **Qualifying counts against "at least 3" (tier A rows that reach zero failures on all three checks).** Tier B counts
 on check 1 only, and only at zero (M7 design §3.4).

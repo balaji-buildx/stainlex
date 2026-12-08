@@ -4,6 +4,10 @@ import type { FixtureCheck } from '../enums/fixture-check.enum.js';
 export interface IPairingProbeOutcome {
   /** The probed fixture. */
   fixtureId: string;
+  /** The endpoints stainlex's `api.md` lists. */
+  stainlexEndpointCount: number;
+  /** The endpoints R0's `api.md` lists. */
+  r0EndpointCount: number;
   /** `true` when stainlex's surface equals R0's. */
   paired: boolean;
   /** Why the fixture was demoted, or `null` when it was not. */

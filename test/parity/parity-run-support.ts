@@ -27,6 +27,7 @@ import type { ICliDiagnostic } from './interfaces/i-cli-diagnostic.js';
 import type { IConflictMeasurement } from './interfaces/i-conflict-measurement.js';
 import type { ICustomCodeOverlay } from './interfaces/i-custom-code-overlay.js';
 import type { INotedParityResult } from './interfaces/i-noted-parity-result.js';
+import type { IPairingProbeOutcome } from './interfaces/i-pairing-probe-outcome.js';
 import type { IPinnedSpecReference } from './interfaces/i-pinned-spec-reference.js';
 import { childOutputLimitChars } from './parity-workspace.js';
 
@@ -235,7 +236,12 @@ export function listRefusingCodes(diagnostics: readonly ICliDiagnostic[]): IRefu
  */
 export function writeResultFile(
   path: string,
-  value: IBuildRefusal | INotedParityResult | ICustomCodeOverlay | IConflictMeasurement,
+  value:
+    | IBuildRefusal
+    | INotedParityResult
+    | ICustomCodeOverlay
+    | IConflictMeasurement
+    | IPairingProbeOutcome,
 ): void {
   writeFileSync(path, `${JSON.stringify(value, null, 2)}\n`, 'utf8');
 }

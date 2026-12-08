@@ -63,5 +63,6 @@ export function restrictToFixtureChecks(
       hasParity: restrictedChecks.every(({ status }) => status === ParityCheckStatus.passed),
     },
     parityCodes: keptCodes,
+    pairingProbe: null,
   };
 }
