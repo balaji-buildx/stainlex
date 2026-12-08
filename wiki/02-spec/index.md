@@ -121,8 +121,8 @@ documented key at exactly one owning feature.
 | **F19** | [Serialisation and field presence (query, multipart, nullable vs omitted)](f19-serialisation-and-presence.md) | runtime | 1 | built |
 | **F20** | [Target contract and conformance suite](f20-target-contract.md) | target | 1 | in-progress |
 | **F21** | [TypeScript target](f21-typescript.md) | target | 1 | in-progress |
-| **F22** | [Python target](f22-python.md) | target | 2 | specified |
-| **F23** | [Go target](f23-go.md) | target | 2 | specified |
+| **F22** | [Python target](f22-python.md) | target | 2 | built |
+| **F23** | [Go target](f23-go.md) | target | 2 | built |
 | **F24** | [Java target](f24-java.md) | target | 4 | specified |
 | **F25** | [Kotlin target](f25-kotlin.md) | target | 4 | specified |
 | **F26** | [Ruby target](f26-ruby.md) | target | 4 | specified |
@@ -205,3 +205,5 @@ Status-note companion pages (dated notes split from the feature page, no status 
 **M4 note (2026-11-10, task 329).** No status flips. The task 308 evidence verdicts are recorded as dated notes on F7, F8, F11, F13, F14, F15, F19, F21 and F37, and the M5 build rows, the M4 ticks and the items owned by "phase 3, re-check on new evidence" are on [pending work: phase 2](../05-roadmap/pending-work-phase-2.md). F22 and F23 stay as they are, as `python tools/check-phase-gate.py` requires.
 
 **M6b note (2026-11-28, task 598).** F37, F38, F39 and F40 move from `specified` to `in-progress`, as F41 did after M6a (task 549, 2026-11-12). Each page ends with a dated note naming the acceptance rows that pass (all on TypeScript; F37 acceptance 4 is phase 3, ON-59) and an `open_in_later_phase` list: config branches reachable from no command (569-W), the Python release version bump (597-P), `release status` and detected breaks (577-B), the `stainlex init` fallback (M7), and Python and Go end to end (task 520). None is `built`. F41 keeps `in-progress`, with two entries closed (see its note of 2026-11-28). F42 stays `built`; its command table and a dated note now match the built commands. The open work is in [pending work: phase 2](../05-roadmap/pending-work-phase-2.md).
+
+**M7 close, status flips (2026-12-08, the user's decisions D114–D123 in [decision log — phase 2, close](../06-decisions/decision-log-phase-2-close.md)).** F22 and F23 are `built` (D116): their writer gaps with no pinned evidence, an operation's `deprecated: true` and the scalar header refusal included, are owned by phase 3. Every other entry this triage touched now names phase 3: F20 acceptance 4's second half (D114), F21's Deno reconnect row (D115; Node 20's two WebSocket rows are the floor, and NDJSON request bodies are written for TypeScript, F15 task 497), the Python and Go matrix of F37, F38 and F40 (D117), F37 and F40's config-branch push gap (D123), and F46 acceptance 3 on the Go fixtures and tier B baselines (D108, D111, D112, D120). F46 acceptance 4 closes on hypeman-ts, lumaai and hypeman-go (D118), and its mapped-clone row was closed by D110. F20, F21, F37, F38, F40 and F46 stay `in-progress`.

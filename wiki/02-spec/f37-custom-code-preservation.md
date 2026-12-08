@@ -12,10 +12,10 @@ open_in_later_phase:
     reason: automatic rerere replay was descoped by ON-59; the e2e holds an `it.todo`
   - criterion: A config branch built by the action's `build` mode reaches a later `merge` run
     owner: phase 3
-    reason: a config-branch build pushes nothing (569-W refusal kept), so merge on a fresh runner needs the branches pushed by hand; user decision 2026-12-08
+    reason: a config-branch build pushes nothing (569-W refusal kept), so merge on a fresh runner needs the branches pushed by hand; D123, the user's decision of 2026-12-08
   - criterion: Acceptance 1 to 5 on the Python and Go targets
-    owner: Python, a follow-up task after 520-P; Go, a follow-up task after 520-G (both writers are shipped; no Python or Go scenario is written yet)
-    reason: the scenarios run on TypeScript
+    owner: phase 3
+    reason: D117 (the user, 2026-12-06) accepts success criterion 7, the lumaai release and the Python preview pack as the Python and Go evidence; the per-acceptance matrix runs on TypeScript only
 ---
 
 # F37 — Repo model and custom-code preservation

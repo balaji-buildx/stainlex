@@ -7,15 +7,12 @@ phase: 1
 depends_on: [F3, F10, F11, F12, F13, F14, F15, F16, F17, F18, F19, F20]
 stainless_keys: [targets.typescript, targets.typescript.package_name, targets.typescript.options.browser, targets.typescript.options.browser.state, targets.typescript.options.browser.message, targets.typescript.options.browser.headers, targets.typescript.options.node_migration, targets.typescript.options.node_migration.previous_version, targets.typescript.options.node_migration.migrated_version, targets.typescript.options.enable_treeshaking, targets.typescript.options.package_manager, targets.node, targets.node.package_name, targets.node.options.browser.state, x-stainless-typescript-use-array-suffix]
 open_in_later_phase:
-  - criterion: Acceptance 1, the F20 suite on Node 20, Node 22, Deno and Bun (the Node 20 and Deno part)
-    owner: phase 2
-    reason: Node 20 runs 118 of 120 and Deno 119 of 120 (2026-11-10, M5c task 499; the Deno driver now starts: it was a missing permission, not module resolution). The gaps are the two browser WebSocket scenarios on Node 20 (no global WebSocket before Node 22) and `f14-websocket-browser-reconnect` on Deno (cause not found, UNCONFIRMED); Bun was not installed locally and is recorded only from CI run 4 (120 of 120); D72, D96
+  - criterion: Acceptance 1, the Deno row `f14-websocket-browser-reconnect`
+    owner: phase 3
+    reason: D115 (the user, 2026-12-06) accepts task 499's local run as the Node 20 and Deno matrix run; Deno runs 119 of 120 and this row's cause is not found (UNCONFIRMED); Node 20's two browser WebSocket rows are the D96 floor (no global WebSocket before Node 22)
   - criterion: Acceptance 4, output parity against the last Stainless build of a migrated SDK
     owner: phase 3
     reason: re-check on new evidence (D108, 2026-12-06; task 633 found no adopted tier A TypeScript fixture)
-  - criterion: Must-do, NDJSON request bodies
-    owner: phase 2
-    reason: re-owned to phase 2 by D86 (F15 nonJsonRequestBody); evidence found (R5 §1), so it is the M5c TypeScript build row (M4 task 308)
   - criterion: `nullable-model-alias` (3): one instance, no rule
     owner: phase 3
     reason: re-check on new evidence (the M4 task 308 note, 2026-11-10)
@@ -169,7 +166,7 @@ implementation of the [target contract](f20-target-contract.md).
 - `nullable-model-alias` (3): PARTIAL, one instance (R4 §6; AN `beta/messages/messages.ts:1163,1572,3027`). Owner: phase 3. **2026-12-06 (M7 parity round 5): EVIDENCE FOUND for property uses, fixed there.** Four pins agree: a component that is itself nullable is declared without `null` and each object property that `$ref`s it takes it (AN; hypeman-ts `resources.ts:88,299@22f83f9d`; anthropic-sdk-python `beta_iterations_usage.py:16`, `beta_usage.py:30@40155dac`; hypeman-go `resource.go:358@8dd4897f`). The shared model now writes it ([typescript output observed 2](../03-stainless-reference/typescript-output-observed-2.md) AN-M7 9); the rule and its 3 rows leave the M3 list. Only a component used solely as properties takes the rule. One with any other use (response, request body, union variant, array item) keeps the pre-round-5 form, its declaration nullable, because no pin shows a mixed use (fix round 2; UNCONFIRMED, owner phase 3).
 - `resource-namespace-omits-model` (2): PARTIAL, observed with no rule (R4 §6; AN `messages/messages.ts:2640`). Owner: phase 3.
 - `error-type-field` (21) and `InputSchema#required` (1): hand-written (R4 §6; AN `core/error.ts:22-37` from human commit 4bf637d9, `beta/messages/messages.ts:2350` from human commit 2768590e). Moved to [F37](f37-custom-code-preservation.md); dropped from F21.
-- NDJSON request bodies (the `open_in_later_phase` entry): owner M5c (TS); see [F15](f15-file-uploads.md).
+- NDJSON request bodies (the `open_in_later_phase` entry): owner M5c (TS); see [F15](f15-file-uploads.md). *Done 2026-11-11 (M5c task 497): the TypeScript target writes `application/x-ndjson` request bodies (F15 note of that date); the entry is removed (2026-12-08). JSON Lines bodies and an optional NDJSON body stay refused, F15's.*
 
 **2026-11-10 (M5c task 490, evidence triage).** Rule: [provenance appendix](../07-implementation/phase-2-plan-v1.md) (banner before any generator switch; a line in a generated file from a bot codegen commit; identical across independent SDKs). "Phase 3" means owner "phase 3, re-check on new evidence". Pins and citations: [M5 TypeScript pool](../07-implementation/phase-2/m5-typescript-pool-v1.md). 
 - `enable_treeshaking`: **ADMITTED, M5c task 507.** `src/tree-shakable.ts` is the same 102 lines in five independent bannered SDKs (cloudflare, together, beeper, hubspot, believe); the believe commit `e335bef3` (bot) is a clean before/after of the whole option (Base resource classes with `_key`, `BaseX` index exports, `tsc-multi.json` `pureClassAssignment`, README section, doubled generated tests).
@@ -200,3 +197,5 @@ does (observed H-M7 1).
   class (narrows D62's output; OA `cf810ed5`). `protected _options` and `requestID` stay (OA, AN; UNCONFIRMED, as OA's lines were not checked line by line), and so do the
   `…Param` pairs (CF). AN's split is a measured version difference in the re-pinned M3 list; hypeman's older forms
   are recorded with its verdict.
+
+**Status note, 2026-12-08 (M7 close, [D115](../06-decisions/decision-log-phase-2-close.md)).** By the user's decision of 2026-12-06 (triage B-2), task 499's local run is the matrix run for acceptance 1's Node 20 and Deno part ([F21 status](f21-typescript-status.md)). Node 20's 118 of 120 is the floor: its two failing rows are the browser WebSocket scenarios, and Node 20 has no global `WebSocket`. Deno's one failing row, `f14-websocket-browser-reconnect`, is owned by phase 3. Bun is not covered by the ruling: its only record is CI run 4 (120 of 120, Bun 1.4.4). The NDJSON entry is removed, done by M5c task 497. The page stays `in-progress`, with every open entry owned by phase 3.

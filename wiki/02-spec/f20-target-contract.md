@@ -7,9 +7,9 @@ phase: 1
 depends_on: [F3, F4, F10, F11, F12, F13, F14, F15, F16, F17, F18, F19]
 stainless_keys: [targets, "targets.*.skip"]
 open_in_later_phase:
-  - criterion: Acceptance 4, a Go SDK pinned to go.2026-04-15 keeps having no default timeout
-    owner: F23
-    reason: it needs the Go writer, which is phase 2; re-owned by D86 (task 230)
+  - criterion: Acceptance 4, second half, only the stainlex-defined Go edition introduces the 60 s default
+    owner: phase 3
+    reason: D114 (the user, 2026-12-06); no stainlex edition naming scheme exists and minting one is an F3 design (M5 design decision 5); the first half is met (M5b task 470)
 ---
 
 # F20 — Target contract and conformance suite
@@ -313,3 +313,4 @@ in [M2b close: pending work](../05-roadmap/pending-work-m2b-close.md).
 - **Not claimed:** that only a stainlex-defined Go edition introduces the 60 s default. That needs the stainlex edition
   that F3 owns (M5 design, decision 5).
 
+**Status note, 2026-12-08 (M7 close, [D114](../06-decisions/decision-log-phase-2-close.md)).** By the user's decision of 2026-12-06 (triage B-1), acceptance 4's second half, that only the stainlex-defined Go edition introduces the 60 s default, is owned by phase 3, as M5 design decision 5 proposed. The first half stays met. The page stays `in-progress`, with every open entry owned by phase 3.
