@@ -269,6 +269,40 @@ describe('IntegratedTreeCheckService (task 570-V)', () => {
     ]);
   });
 
+  it("sets go's unresolved third-party packages apart and keeps a missing package of the tree's own module (G2)", async () => {
+    writeFileSync(join(treeDirectory, 'go.mod'), 'module example.com/sdk\n\ngo 1.22\n');
+    children.ending = {
+      exitCode: 1,
+      output: [
+        'a.go:4:3: no required module provides package example.com/sdk/lib/gone; to add it:',
+        '\tgo get example.com/sdk/lib/gone',
+        'a.go:3:3: no required module provides package github.com/tidwall/gjson; to add it:',
+        '\tgo get github.com/tidwall/gjson',
+        'lib/b.go:5:2: cannot find module providing package github.com/gorilla/websocket: module lookup disabled by GOPROXY=off',
+        'lib/b.go:6:2: cannot find module providing package example.com/sdk/internal/gone: module lookup disabled by GOPROXY=off',
+        'lib/c.go:7:2: missing go.sum entry for module providing package github.com/google/go-containerregistry/pkg/name (imported by example.com/sdk/lib); to add:',
+        'lib/d.go:8:2: no required module provides package example.com/sdkextra/pkg; to add it:',
+      ].join('\n'),
+    };
+
+    const outcome = await createService(toolchainWithout()).check(model, {
+      target: 'go',
+      treeDirectory,
+    });
+
+    expect(outcome.isUnresolvedImportCascading).toBe(false);
+    expect(outcome.errors).toEqual([
+      'a.go: no required module provides package example.com/sdk/lib/gone; to add it:',
+      'lib/b.go: cannot find module providing package example.com/sdk/internal/gone: module lookup disabled by GOPROXY=off',
+    ]);
+    expect(outcome.unresolvedModuleErrors).toEqual([
+      'a.go: no required module provides package github.com/tidwall/gjson; to add it:',
+      'lib/b.go: cannot find module providing package github.com/gorilla/websocket: module lookup disabled by GOPROXY=off',
+      'lib/c.go: missing go.sum entry for module providing package github.com/google/go-containerregistry/pkg/name (imported by example.com/sdk/lib); to add:',
+      'lib/d.go: no required module provides package example.com/sdkextra/pkg; to add it:',
+    ]);
+  });
+
   it('reads a coloured path without its escape codes', async () => {
     const escape = String.fromCharCode(27);
     children.ending = {

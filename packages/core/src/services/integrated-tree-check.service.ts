@@ -1,4 +1,4 @@
-import { mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { isAbsolute, join, relative, resolve } from 'node:path';
 
@@ -48,11 +48,20 @@ const notErrorMessagePattern = /^(?:warning|note|information|hint)\b/iu;
 /**
  * An error that says a package cannot be found on this machine, so it belongs to the environment,
  * not the code: tsc TS2307 and TS7016, pyright `reportMissingImports` and `reportMissingModuleSource`, mypy
- * `import-not-found`, `import-untyped` and `import`, and go's missing-package messages. Stainlex's
- * own list, UNCONFIRMED against the checkers' documentation.
+ * `import-not-found`, `import-untyped` and `import`, and go's missing-package messages (go 1.27,
+ * offline, reproduced for G2): `no required module provides package <path>` (go.mod lacks the
+ * module), `cannot find module providing package <path>: module lookup disabled by GOPROXY=off`
+ * (a lookup go.mod does not settle, as under `-mod=mod`) and `missing go.sum entry for module
+ * providing package <path>`. Stainlex's own list, UNCONFIRMED against the checkers' documentation.
  */
 const unresolvedModulePattern =
-  /error TS(?:2307|7016)\b|reportMissingImports|reportMissingModuleSource|\[import(?:-not-found|-untyped)?\]|cannot find package|no required module provides package|could not import \S+ \((?:no required module|cannot find|no Go files)/u;
+  /error TS(?:2307|7016)\b|reportMissingImports|reportMissingModuleSource|\[import(?:-not-found|-untyped)?\]|cannot find package|no required module provides package|cannot find module providing package|missing go\.sum entry for module providing package|could not import \S+ \((?:no required module|cannot find|no Go files)/u;
+
+/** The import path a go missing-package message names: what follows `providing package` or `provides package`. */
+const goMissingPackagePattern = /\bprovid(?:es|ing) package ([^\s:;]+)/u;
+
+/** The module path a `go.mod` declares, with or without quotes. */
+const goModulePathPattern = /^module\s+"?([^\s"]+)"?/mu;
 
 /**
  * The toolchains whose checker prints follow-on errors for an unresolved import (G2 round 2):
@@ -84,6 +93,8 @@ const importCascadingToolchains: readonly ToolchainKind[] = [
  *   review can fix that, so the run fails before anything is pushed.
  * - The files the output names inside the tree are its flagged paths, read from everything the
  *   check printed: only the excerpt in the diagnostic is cut for display.
+ * - A go missing-package error naming a package under the tree's own `go.mod` module path is an
+ *   error of the code, not an unresolved module: only a third-party one is the machine's (G2).
  * - Each positioned error line is also read as `path: message` without its position, sorted with
  *   repeats kept, and split into unresolved-module errors and the rest (G2): vetting compares the
  *   rest between a merged tree and its parent.
@@ -147,20 +158,60 @@ export class IntegratedTreeCheckService {
         { target, step: TargetCheckStep.lint, workingDirectory, environment: {} },
         command,
       );
-      const errorLines = this.listErrorLines(outcome.output, workingDirectory, treeDirectory);
+      const { errors, unresolvedModuleErrors } = await this.splitErrors(
+        outcome.output,
+        command,
+        workingDirectory,
+        treeDirectory,
+      );
       return {
         isPassed: outcome.succeeded,
         command: [command.command, ...command.args].join(' '),
         outputExcerpt: outcome.outputExcerpt,
         flaggedPaths: this.listFlaggedPaths(outcome.output, workingDirectory, treeDirectory),
-        errors: errorLines.filter((line) => !unresolvedModulePattern.test(line)),
-        unresolvedModuleErrors: errorLines.filter((line) => unresolvedModulePattern.test(line)),
+        errors,
+        unresolvedModuleErrors,
         isUnresolvedImportCascading: importCascadingToolchains.includes(command.toolchain),
         treeModuleNames: await this.listTreeModuleNames(command, treeDirectory),
       };
     } finally {
       await rm(configDirectory, { recursive: true, force: true }).catch(() => undefined);
     }
+  }
+
+  /**
+   * Lists a check's errors and splits them into the code's own and the unresolved-module ones, the
+   * machine's. A go missing-package error naming a package under the tree's own `go.mod` module path
+   * is the code's: the merge removed or renamed that package, and go names only the import path (G2).
+   *
+   * @param output - what the check printed.
+   * @param command - the check, whose toolchain says whether the tree is Go.
+   * @param workingDirectory - where it ran, which a relative path is relative to.
+   * @param treeDirectory - the tree, whose `go.mod` names the module for a Go check.
+   * @returns the errors and the unresolved-module errors, each sorted as listed.
+   */
+  private async splitErrors(
+    output: string,
+    command: IToolCommand,
+    workingDirectory: string,
+    treeDirectory: string,
+  ): Promise<Pick<IIntegratedTreeCheckOutcome, 'errors' | 'unresolvedModuleErrors'>> {
+    const goMod =
+      command.toolchain === ToolchainKind.go
+        ? await readFile(join(treeDirectory, 'go.mod'), 'utf8').catch(() => '')
+        : '';
+    const [, modulePath = ''] = goModulePathPattern.exec(goMod) ?? [];
+    const isUnresolved = (error: string): boolean => {
+      const [, importPath = ''] = goMissingPackagePattern.exec(error) ?? [];
+      const isLocal =
+        modulePath !== '' && (importPath === modulePath || importPath.startsWith(`${modulePath}/`));
+      return unresolvedModulePattern.test(error) && !isLocal;
+    };
+    const errorLines = this.listErrorLines(output, workingDirectory, treeDirectory);
+    return {
+      errors: errorLines.filter((line) => !isUnresolved(line)),
+      unresolvedModuleErrors: errorLines.filter(isUnresolved),
+    };
   }
 
   /**
