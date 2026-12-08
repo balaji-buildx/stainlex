@@ -110,7 +110,9 @@ describe.each(adoptionRegenerationFixtures)('$fixtureId: adopt and 10 regenerati
     await adopt();
     await rebuildUnchanged();
     for (let index = 1; index <= listSpecPatchFiles().length; index += 1) {
-      regenerations.push(await regenerate(index, applySpecPatches(pinned, index)));
+      regenerations.push(
+        await regenerate(index, applySpecPatches(pinned, index, fixture.specPatchVariants)),
+      );
       if (index === 1) {
         // Go writes the path without its leading `/`, so the path text is matched without it.
         pingFiles = repository
@@ -261,8 +263,15 @@ describe.each(adoptionRegenerationFixtures)('$fixtureId: adopt and 10 regenerati
       }
       // 04 (a response field) and 10 (a deprecation) change a file that carries a custom edit, away
       // from the edited line; the pick merges and the custom line survives (the invariant above).
+      // Where the writer writes no operation deprecation (Python, observed), 10 changes no source file.
       expect(patch04?.changedPaths.filter((path) => editedFiles.includes(path))).not.toEqual([]);
-      expect(patch10?.changedPaths.filter((path) => editedFiles.includes(path))).not.toEqual([]);
+      if (fixture.isOperationDeprecationWritten === true) {
+        expect(patch10?.changedPaths.filter((path) => editedFiles.includes(path))).not.toEqual([]);
+      } else {
+        expect(
+          patch10?.changedPaths.filter((path) => fixture.sourcePathPattern.test(path)),
+        ).toEqual([]);
+      }
       // 08 changes the anchor operation's description: where the writer writes it, a source file
       // changes and still merges; where it does not (TypeScript, observed), no source file changes.
       expect(patch08?.changedPaths.some((path) => fixture.sourcePathPattern.test(path))).toBe(

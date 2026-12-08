@@ -43,6 +43,7 @@ export const adoptionRegenerationFixtures: IAdoptionRegenerationFixture[] = [
     // Its config also has a `go` target (kernel/hypeman-go), which this repository does not hold and
     // which `build --integrate` builds since the Go writer shipped (520-G).
     selectedTargets: ['typescript'],
+    specPatchVariants: [],
     releaseFiles: ['.release-please-manifest.json', 'release-please-config.json', 'CHANGELOG.md'],
     expectedCustomPaths: [
       'README.md',
@@ -55,6 +56,8 @@ export const adoptionRegenerationFixtures: IAdoptionRegenerationFixture[] = [
     checkerPythonMinor: null,
     // Observed: no SDK source file changes when the anchor operation's description changes.
     isOperationDescriptionWritten: false,
+    // Observed: patch 10 marks the anchor operation deprecated in its resource file.
+    isOperationDeprecationWritten: true,
     regenerationRefusal: null,
     // Patch 09 changes the line the overlay edited, by design.
     conflictedRegenerations: [9],
@@ -77,6 +80,15 @@ export const adoptionRegenerationFixtures: IAdoptionRegenerationFixture[] = [
     sourcePathPattern: /^src\//u,
     // Its config also has a `node` target (lumalabs/lumaai-node), which this repository does not hold.
     selectedTargets: ['python'],
+    // User decision 2026-12-06 (M7 close triage B-6 (a)): patch 07 is the Python variant.
+    specPatchVariants: [
+      {
+        replacedFile: '07-add-optional-header.yml',
+        variantFile: 'python/07-add-optional-query-flag.yml',
+        reason:
+          'The shared patch 07 adds a scalar header parameter, which no pinned Stainless Python SDK shows, so the Python writer refuses it ("a header parameter", F22, UNCONFIRMED); that refusal stays, owned by phase 3. By the user decision of 2026-12-06 (M7 close triage B-6 (a)), lumaai takes a comparable request-side addition in a shape a pin shows: an optional boolean query parameter beside the body, as honcho-python shows (H resources/workspaces/workspaces.py:138-140@9be4f05).',
+      },
+    ],
     releaseFiles: ['.release-please-manifest.json', 'release-please-config.json', 'CHANGELOG.md'],
     expectedCustomPaths: [
       'README.md',
@@ -89,19 +101,23 @@ export const adoptionRegenerationFixtures: IAdoptionRegenerationFixture[] = [
     // respx, nox or httpx_aiohttp, and a regeneration that adds a test opens a review whose
     // resolution can never land (observed 2026-12-06).
     checkerPythonMinor: '3.9',
-    isOperationDescriptionWritten: null,
+    // Observed 2026-12-06 (task patch07): the Python writer writes the anchor operation's
+    // description into its method docstring, so patch 08 changes a source file.
+    isOperationDescriptionWritten: true,
+    // Observed 2026-12-06 (task patch07): patch 10 changes no SDK source file; the Python writer
+    // writes no deprecation for an operation (F22, "a deprecation line", UNCONFIRMED, not written).
+    isOperationDeprecationWritten: false,
     // Observed 2026-12-06 (task py-adopt): from patch 02 the Python writer refused the anchor
     // operation (generations.create and generations.video.create, both POST /generations/video),
     // "query and body parameters together". Task py-writer-gaps (2026-12-06) writes that shape, so
-    // regenerations 1 to 6 build; from patch 07 the scalar header X-Adoption-Trace is still refused
-    // ("a header parameter", F22, UNCONFIRMED: no pin shows one). The patches are cumulative, so
-    // regenerations 7 to 10 build nothing and patch 09's conflict is still never reached.
-    regenerationRefusal: {
-      fromRegeneration: 7,
-      codes: [{ code: 'Unsupported/NotYetWritten', count: 2 }],
-    },
-    conflictedRegenerations: [],
-    conflictVerdict: ConflictMeasurementVerdict.noConflicts,
+    // regenerations 1 to 6 built; the shared patch 07's scalar header X-Adoption-Trace stayed refused
+    // ("a header parameter", F22, UNCONFIRMED: no pin shows one), and 7 to 10 built nothing. Since
+    // task patch07 (2026-12-06) lumaai takes the Python variant of patch 07 (specPatchVariants above),
+    // so all 10 build and patch 09 conflicts on the overlay's edited line (Generation.id, located
+    // by the Python overlay's `after`), as on hypeman-ts.
+    regenerationRefusal: null,
+    conflictedRegenerations: [9],
+    conflictVerdict: ConflictMeasurementVerdict.thin,
     // Observed 2026-12-06 with the checker venv: exactly check 2's 10 runtime vintage rows.
     pinnedTreeRefusals: [{ code: 'Adoption/PublicSurfaceDrift', count: 10 }],
     layoutNote:
@@ -121,6 +137,7 @@ export const adoptionRegenerationFixtures: IAdoptionRegenerationFixture[] = [
     sourcePathPattern: /\.go$/u,
     // Its config also has a `typescript` target (kernel/hypeman-ts), which this workspace does not map.
     selectedTargets: ['go'],
+    specPatchVariants: [],
     releaseFiles: ['.release-please-manifest.json', 'release-please-config.json', 'CHANGELOG.md'],
     expectedCustomPaths: ['README.md', 'lib/cp.go', 'lib/push.go', 'lib/adoption_greeting.go'],
     // Observed 2026-12-06 (task go-regens): the merge vet raises no Repo/MergeVetEnvironment. Every
@@ -133,6 +150,8 @@ export const adoptionRegenerationFixtures: IAdoptionRegenerationFixture[] = [
     checkerPythonMinor: null,
     // Patch 08 never lands (regeneration 8 is refused), so it is unobserved.
     isOperationDescriptionWritten: null,
+    // Patch 10 never lands either.
+    isOperationDeprecationWritten: null,
     // Observed 2026-12-06 (task go-regens): from patch 07 the Go writer refuses the anchor operation
     // health.check, "header parameter X-Adoption-Trace" (F23), as lumaai's Python writer does. The
     // patches are cumulative, so regenerations 7 to 10 build nothing and the overlay's patch 09 edit

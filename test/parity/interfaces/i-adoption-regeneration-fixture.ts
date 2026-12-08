@@ -1,6 +1,7 @@
 import type { ConflictMeasurementVerdict } from '../enums/conflict-measurement-verdict.enum.js';
 import type { IExpectedRefusingCode } from './i-expected-refusing-code.js';
 import type { IRegenerationRefusal } from './i-regeneration-refusal.js';
+import type { ISpecPatchVariant } from './i-spec-patch-variant.js';
 
 /**
  * One adoption fixture of the fixture matrix as task 641 adopts and regenerates it: where its pinned
@@ -31,6 +32,11 @@ export interface IAdoptionRegenerationFixture {
    * (F42). Absent, every enabled target is built. The config is always read as its own bytes.
    */
   selectedTargets?: string[];
+  /**
+   * The fixture's own versions of shared synthetic spec patches, each with its reason; empty when the
+   * fixture takes the shared ten as they are.
+   */
+  specPatchVariants: ISpecPatchVariant[];
   /** The release files the pinned tree holds, which N0 carries as the customer's release state. */
   releaseFiles: string[];
   /** Paths C0 must hold after the layout is laid: the real custom code and the overlay's files. */
@@ -50,6 +56,11 @@ export interface IAdoptionRegenerationFixture {
    * `null` when patch 08 never lands, so it is unobserved.
    */
   isOperationDescriptionWritten: boolean | null;
+  /**
+   * Whether the target writes an operation's deprecation into the SDK's source (spec patch 10);
+   * `null` when patch 10 never lands, so it is unobserved.
+   */
+  isOperationDeprecationWritten: boolean | null;
   /** Where the regenerations stop building, or `null` when all 10 build. */
   regenerationRefusal: IRegenerationRefusal | null;
   /** The regenerations that conflict and open a review, in order. */
