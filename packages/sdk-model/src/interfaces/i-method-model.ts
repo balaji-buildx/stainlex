@@ -184,10 +184,14 @@ export interface IMethodModel {
    *
    * @remarks
    * Recorded beside the binary response MB-2 writes ({@link responseKind} stays `binary` and
-   * {@link streaming} `null`), so no writer's output changes for it. The Go writer streams it, as H
+   * {@link streaming} `null`), so a writer streams it only by reading this field. The Go writer streams it, as H
    * writes `InstanceService.LogsStreaming` and `BuildService.EventsStreaming` for such responses
    * (H:instance.go:129, build.go:83@8dd4897; hypeman's config gives neither a `streaming` block, and
-   * hypeman-ts streams both too). Task 639.
+   * hypeman-ts streams both too). Task 639. The TypeScript writer streams it too, as hypeman-ts
+   * writes `APIPromise<Stream<InstanceLogsResponse>>` and `APIPromise<Stream<BuildEvent>>`
+   * (`src/resources/instances/instances.ts:132`, `src/resources/builds.ts:54@22f83f9d`; H5). A plain
+   * `string` event takes the inferred response name as its `eventTypeName`
+   * (`InstanceLogsResponse = string`, `instances.ts:790`).
    */
   unconfiguredEventStream: IMethodStreamingModel | null;
   /**

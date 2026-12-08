@@ -7,6 +7,7 @@ import {
   type ISdkModel,
   type IWebhookUnwrapMethodModel,
   ModelNamingService,
+  PrimitiveKind,
   ResponseKind,
   StreamFormat,
   TypeReferenceKind,
@@ -199,6 +200,37 @@ describe('ApiMdFileService', () => {
 
     expect(content).toContain('create</a>(accountID) -> Account</code>');
     expect(content).toContain('watch</a>(accountID) -> Stream<AccountEvent></code>');
+  });
+
+  it('an event stream with no streaming block lists its string event type and shows `string` (H5, hypeman-ts api.md:48,58@22f83f9d)', () => {
+    const logs: IMethodModel = {
+      ...acmeRetrieve,
+      name: 'logs',
+      responseKind: ResponseKind.binary,
+      responseType: null,
+      responseTypeName: null,
+      streaming: null,
+      unconfiguredEventStream: {
+        isConfigured: false,
+        format: StreamFormat.sse,
+        paramDiscriminator: null,
+        paramsBaseName: null,
+        eventType: {
+          kind: TypeReferenceKind.primitive,
+          primitive: PrimitiveKind.string,
+          format: null,
+          constraints: null,
+          isNullable: false,
+          isRecursionCut: false,
+        },
+        eventTypeName: 'ModelLogsResponse',
+        excludedTargets: [],
+      },
+    };
+    const { content } = apiMdFileService.build(modelWith({ ...modelsResource, methods: [logs] }));
+
+    expect(content).toContain('>ModelLogsResponse</a></code>');
+    expect(content).toContain('logs</a>(accountID) -> string</code>');
   });
 
   it('a paginated method shows its page alias', () => {

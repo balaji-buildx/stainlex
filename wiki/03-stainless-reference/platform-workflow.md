@@ -242,6 +242,35 @@ exist on npm.
 the guess and are not read again afterwards (config reference example). Stainlex's equivalent is
 [F9](../02-spec/f09-config-bootstrap.md).
 
+**`guess_config` input (pinned read, 2026-12-06).** Read from the `build` sub-action's `action.yml`, file `build/action.yml` of
+`stainless-api/upload-openapi-spec-action` at commit `60a7f887b8f4e4259edaa829551975a9f8ba217b` (SHA-256
+`31845ec8285ffc31d1ab29066ee2f7a4ca0a79d7b7285c26d5768cc37c36fe54`), pinned in
+`test/reference/upload-openapi-spec-action-60a7f887/reference.json` and fetched by `pnpm reference:fetch` into
+`test/reference/.cache/upload-openapi-spec-action-60a7f887-source/build/action.yml` (git-ignored). The input is
+`required: false`, `default: false`. Its description says it updates the existing Stainless config file from the
+spec and cannot be combined with `config_path`. The README does not mention the input (it points to `action.yml`),
+and the README summary [A] lists it under `build` only, so whether the other sub-actions take it is UNCONFIRMED.
+Upstream's wording says it updates an existing config, which differs from
+[F40](../02-spec/f40-preview-builds-and-ci.md)'s fallback to `stainlex init`; what upstream does when no config
+exists is UNCONFIRMED. An earlier draft of this paragraph quoted the file from a direct page fetch; on 2026-12-06 that
+read was replaced by the pinned fetch above, and the bytes matched.
+
+**`branch` and `merge_branch` inputs (pinned read, 2026-12-08).** From the same commit and pin, which now also
+includes `merge/action.yml` (SHA-256 `ffc3d68a20d454df24996b7ee04c52473e10eaf4a94d6f906a25926962a09b0d`) and
+`src/merge.run.ts` (SHA-256 `e8827a66182887035ec25ccfb52a81f6584efb41a7ab08bcfb6c203f76ab1252`), fetched into
+`test/reference/.cache/upload-openapi-spec-action-60a7f887-source/`:
+- `build/action.yml` lines 69 to 72: `branch` is the Stainless branch the build is created on, `required: false`,
+  `default: main`.
+- `merge/action.yml` lines 88 to 93: `merge_branch` is the Stainless branch name that was merged, described as
+  matching the preview action's `branch` input, `required: false`, defaulting to `preview/` followed by the pull
+  request's head ref.
+- `src/merge.run.ts` lines 142 to 144: the merge always builds on the Stainless `main` branch (a code comment says
+  so, and the call passes `branch: "main"`) together with `mergeBranch`.
+
+What Stainless does to the SDK repository's branches on that merge is not in these files. Stainlex's reading of
+`branch` as a config branch and of `merge_branch` as the branch copied into the parent is
+[F40](../02-spec/f40-preview-builds-and-ci.md)'s, UNCONFIRMED.
+
 ## Organisation management
 
 - **GitHub member sync.** Full-org sync is a paid feature. Members gain access within about a minute, and

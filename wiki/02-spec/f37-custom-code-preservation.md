@@ -10,12 +10,9 @@ open_in_later_phase:
   - criterion: Acceptance 4, a resolution on a config branch is not reopened on `next`
     owner: phase 3
     reason: automatic rerere replay was descoped by ON-59; the e2e holds an `it.todo`
-  - criterion: Config branches in the action's `build` mode
-    owner: 569-W
-    reason: `build --integrate --config-branch` reaches `ConfigBranchService` since 569-W; no action mode passes a config branch yet
-  - criterion: A config branch's merge into its parent
-    owner: 569-W
-    reason: `ConfigBranchService.mergeIntoParent` copies with no post-merge vetting, and no command or action mode calls it
+  - criterion: A config branch built by the action's `build` mode reaches a later `merge` run
+    owner: phase 3
+    reason: a config-branch build pushes nothing (569-W refusal kept), so merge on a fresh runner needs the branches pushed by hand; user decision 2026-12-08
   - criterion: Acceptance 1 to 5 on the Python and Go targets
     owner: Python, a follow-up task after 520-P; Go, a follow-up task after 520-G (both writers are shipped; no Python or Go scenario is written yet)
     reason: the scenarios run on TypeScript
@@ -396,3 +393,5 @@ No status change.
 No status change.
 
 **2026-12-05 (M7 task 641): the success metric on an adopted real fixture.** On hypeman-ts, adopted by the real `stainlex adopt --push`, 10 regenerations through the `build --integrate --push` chain (run by the action's `build` mode) lose 0 custom-code lines (real `src/lib/` plus a synthetic overlay), and the one conflict (synthetic patch 09 against the overlay's edited generated line) becomes a pull request on the scripted GitHub API that lands after a human merges it; nothing is force-pushed. Through the CLI alone the review is the branch pair on `LocalGitHost`, with no forge PR. Details and the fixtures not adopted are in the [F46](f46-stainless-migration.md) note of the same date. No status change.
+
+**2026-12-06 and 2026-12-08:** the config-branch notes (task C-branch-merge) and the Go merge-vet note (G2) are on [F37 dated notes](f37-custom-code-notes.md), for the page budget.

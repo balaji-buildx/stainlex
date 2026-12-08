@@ -6,7 +6,11 @@ import { GithubGitHost, RevisionNotFoundException } from '@stainlex/repo';
 
 import { eventPathVariable } from '../constants/build-mode.constant.js';
 import { repositoryVariable } from '../constants/sync-mode.constant.js';
-import { firstParentSuffix, mergeModeInputs } from '../constants/merge-mode.constant.js';
+import {
+  configBranchNotMergedNote,
+  firstParentSuffix,
+  mergeModeInputs,
+} from '../constants/merge-mode.constant.js';
 import { previewCommentMarker } from '../constants/preview-comment-markdown.constant.js';
 import { ActionMode } from '../enums/action-mode.enum.js';
 import { MergeBaseMissingException } from '../exceptions/merge-base-missing.exception.js';
@@ -45,6 +49,15 @@ import type {
  *   are written by the pipeline and the merge chain adds `Stainlex-Generated-Commit`; a trailer line
  *   a person typed is dropped and one they deleted changes nothing.
  * - Nothing is forced (P5): the push is the pipeline's fast-forward-only push.
+ * - A `merge_branch` input names a config branch `<B>`: once each target's build is integrated, its
+ *   own custom code is copied onto the integrated branch and vetted with the target's type check
+ *   before that branch moves (F37, F40). A copy that conflicts or fails the check fails the run
+ *   with `configBranchConflict` and opens no review (ON-61). The upstream `merge/action.yml`
+ *   (stainless-api/upload-openapi-spec-action@60a7f887, pinned in
+ *   `test/reference/upload-openapi-spec-action-60a7f887`) defaults `merge_branch` to
+ *   `preview/<head ref>`, "the same as the preview action's `branch` input"; stainlex's preview
+ *   builds no config branch, so it reads only a set input and merges no branch without one
+ *   (UNCONFIRMED); an unset `merge_branch` raises the `Action/ConfigBranchNotMerged` Note (P1).
  * - It has two entries. The generated push workflow's `push` mode hands it the merged pull request
  *   it found from the pushed commit ({@link runMerged}, task 589), which merge takes as given. The
  *   standalone `merge` sub-action ({@link run}) reads it from a `pull_request` event with the
@@ -155,7 +168,11 @@ export class MergeModeService implements IActionModeRunner, IMergedPullRequestRu
       ...request,
       commitMessageSource: { resolveMessages: (targets) => this.resolveMessages(targets, basis) },
     });
-    return { diagnostics: [...edited.diagnostics, ...outcome.diagnostics], error: outcome.error };
+    const mergeNotes = inputs.values.has('merge_branch') ? [] : [configBranchNotMergedNote];
+    return {
+      diagnostics: [...edited.diagnostics, ...mergeNotes, ...outcome.diagnostics],
+      error: outcome.error,
+    };
   }
 
   /**
@@ -314,12 +331,14 @@ export class MergeModeService implements IActionModeRunner, IMergedPullRequestRu
   }
 
   /**
-   * The request every pipeline call of the run shares: `build --integrate --push` from the checkout.
+   * The request every pipeline call of the run shares: `build --integrate --push` from the checkout,
+   * merging the `merge_branch` config branch, when set, into each integrated branch.
    *
    * @returns the request, with no commit messages yet.
    */
   private createRequest(inputs: IActionInputs): IBuildRequest {
     const specPath = inputs.values.get('oas_path');
+    const mergedConfigBranch = inputs.values.get('merge_branch');
     return {
       startDirectory: this.parts.startDirectory,
       configOverride: inputs.values.get('config_path') ?? null,
@@ -331,6 +350,7 @@ export class MergeModeService implements IActionModeRunner, IMergedPullRequestRu
       isIntegrating: true,
       isPushing: true,
       isResuming: false,
+      ...(mergedConfigBranch === undefined ? {} : { mergedConfigBranch }),
     };
   }
 }

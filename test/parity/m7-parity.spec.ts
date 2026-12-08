@@ -2,6 +2,7 @@ import { ParityCheckKind } from '@stainlex/migrate';
 import { describe, expect, it } from 'vitest';
 
 import { FixtureLanguage } from './enums/fixture-language.enum.js';
+import { FixtureTier } from './enums/fixture-tier.enum.js';
 import { fixtureMatrix } from './fixture-matrix.js';
 import { goParityExpectations } from './go-parity-expectations.js';
 import { goParityInputs } from './go-parity-inputs.js';
@@ -83,6 +84,20 @@ function expectRecordedVerdict(outcome: IParityRunOutcome, expectation: IParityE
   );
   expect(countDifferences(outcome)).toEqual(expectation.differenceCounts);
   expect(outcome.parityCodes.length).toBe(outcome.result?.differences.length ?? 0);
+}
+
+/**
+ * Holds a run's tier C pairing probe to its recorded outcome (2026-12-06: both OneBusAway rows pair on
+ * the endpoint count and the `resource.method` set of `api.md`): a tier C row was probed and paired, any
+ * other row was not probed.
+ *
+ * @param outcome - the run's outcome.
+ * @param fixtureId - the fixture.
+ */
+function expectRecordedPairing(outcome: IParityRunOutcome, fixtureId: string): void {
+  const isTierC = fixtureMatrix.some((row) => row.id === fixtureId && row.tier === FixtureTier.c);
+  expect(outcome.pairingProbe?.paired ?? null).toBe(isTierC ? true : null);
+  expect(outcome.pairingProbe?.demotionReason ?? null).toBeNull();
 }
 
 /**
@@ -190,6 +205,7 @@ describe('M7 parity proof: Python (task 634)', () => {
         const outcome = await new PreviewParityRun(input, pythonParityTarget).run();
 
         expectRecordedVerdict(outcome, expectation);
+        expectRecordedPairing(outcome, input.fixtureId);
       },
       fixtureTimeoutMs,
     );
@@ -240,6 +256,7 @@ describe('M7 parity proof: Go (task 635)', () => {
         const outcome = await new PreviewParityRun(input, goParityTarget).run();
 
         expectRecordedVerdict(outcome, expectation);
+        expectRecordedPairing(outcome, input.fixtureId);
         expect(outcome.refusal?.refusingCodes.flatMap(({ messages }) => messages) ?? []).toEqual(
           goParityRefusals.get(input.fixtureId) ?? [],
         );

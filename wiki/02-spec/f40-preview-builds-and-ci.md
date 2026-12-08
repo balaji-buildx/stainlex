@@ -7,15 +7,9 @@ phase: 2
 depends_on: [F4, F37, F38, F41, F42]
 stainless_keys: []
 open_in_later_phase:
-  - criterion: The `stainlex init` fallback for `guess_config` with no assist plugin
-    owner: M7
-    reason: task 585 builds from the existing config and raises `Action/GuessConfigWithoutAssist`; the bootstrap fallback is wired when `init` leaves its later-phase stubs
-  - criterion: Config branches in the action
-    owner: 569-W
-    reason: `build --integrate --config-branch` reaches `ConfigBranchService` since 569-W, but no action mode passes a config branch
-  - criterion: A config branch's merge into its parent
-    owner: 569-W
-    reason: `ConfigBranchService.mergeIntoParent` copies with no post-merge vetting, and no command or action mode calls it
+  - criterion: A config branch built by the action's `build` mode reaches a later `merge` run
+    owner: phase 3
+    reason: a config-branch build pushes nothing (569-W refusal kept), so merge on a fresh runner needs the branches pushed by hand; user decision 2026-12-08
   - criterion: Acceptance 1 to 5 on Python and Go
     owner: Python, a follow-up task after 520-P; Go, a follow-up task after 520-G (both writers are shipped, and `build` and `preview` write them)
     reason: the e2e runs TypeScript
@@ -191,9 +185,17 @@ GitHub's activity types, `push.branches`, `concurrency`, step outputs and `actio
 - **Build and merge differ on purpose (owner: coordinator ruling, M7 follow-up fix round 1).** `merge` still fails on a diff that does not build. `build` is unattended: failing it would block every push until the spec changes, and an understated release is caught by F41's break detection and the release PR's title (F38 acceptance 2). `merge` runs after a person reviewed the preview and its proposed message, so a message it cannot compute is better surfaced to that person as a failure. Stainlex choices, UNCONFIRMED.
 - Acceptance 5 is unchanged: the messages people edit in the preview comment reach `generated` and `next` through `merge`. `build` has no comment to read.
 
+**Note (2026-12-06, M7 closing task C-branch-merge, F40 open items 2 and 3 closed): config branches in the action.** This supersedes "config branches (569-W)" in the "Open" bullet of the as-built note, which is left as written. Details in the [F37](f37-custom-code-preservation.md) note of the same date.
+- `build` reads `branch` (upstream `build/action.yml`, default `main`; pinned read of 2026-12-08 in [platform workflow](../03-stainless-reference/platform-workflow.md)). A value other than `main` builds that config branch onto `codegen/<B>` → `integrated/<B>` → `<B>` with `build --integrate --config-branch`, and pushes nothing. Stainlex's reading, UNCONFIRMED.
+- `merge` reads `merge_branch` (upstream `merge/action.yml`, the merged Stainless branch, matching the preview's `branch`; same pinned read). Once the merged build is integrated, the config branch's own custom code is copied onto each integrated branch with `ConfigBranchService.mergeIntoParent`, vetted with the target's type check before the branch moves, and pushed with it. A copy that conflicts or fails the check stops with `configBranchConflict` and opens no review (ON-61). Unset, nothing is merged and `Action/ConfigBranchNotMerged` (Note) says so (P1); the upstream default `preview/<head ref>` is not taken, because stainlex's preview builds no config branch (UNCONFIRMED). Under `--push` the integrated branch is pushed twice, after the integration and after the copy, both fast-forward only. Under GitLab CI the template still declares no `merge_branch`, since `merge` is GitHub-only.
+- Tested: `build-mode.service.spec.ts` (`branch` other than `main` → `configBranch`, no push, no `Action/InputNotUsed`; `main` → unchanged), `merge-mode.service.spec.ts` (`merge_branch` → `mergedConfigBranch`; unset → none), and the F37 specs named in its note.
+- Still open: a config-branch build in CI pushes nothing, so `merge` on another runner needs `<B>` and `integrated/<B>` pushed by hand (open item, owner phase 3, user decision 2026-12-08); acceptance 1 to 5 on Python and Go.
+
 ---
 
 **Depends on:** [F4](f04-diagnostics.md), [F37](f37-custom-code-preservation.md),
 [F38](f38-versioning-and-release.md), [F41](f41-breaking-change-detection.md),
 [F42](f42-stainlex-cli.md)
 **Applies:** [P6, P8, P10](../01-principles/principles.md) · **Catalogue:** [all features](index.md)
+
+**Note (2026-12-06, M7 close, `p2-c-init-fallback`): the `guess_config` fallback to `init` is wired in `build` mode.** The first entry of `open_in_later_phase` is removed: it waited for `init` to leave its later-phase stubs, and [F9](f09-config-bootstrap.md) is `built`. With `guess_config` set, `build` mode now runs `stainlex init` in the checkout when no config exists (neither `config_path` nor discovery finds one), then builds the drafted `stainlex.yml`. It raises `Action/GuessConfigWithoutAssist` naming the drafted file and saying `init` drafts the TypeScript target only (`initTargets`), and the file exists in that run's checkout only, so the Note asks for it to be committed. Where a config exists, `init` does not run, because it never replaces a config (F9 acceptance 4) and would write `stainlex.init.yml` beside it; the Note says the existing config is used. A run whose `init` wrote nothing (an invalid spec) returns `init`'s diagnostics and builds nothing. The other modes keep the existing-config Note. This matches the [F04](f04-diagnostics.md) row. Stainlex's choices, UNCONFIRMED against Stainless: running the fallback in `build` mode only, and treating `config_path` as an existing config. Upstream's `guess_config` is described as updating an existing config and as excluded with `config_path`; see [platform workflow](../03-stainless-reference/platform-workflow.md). The test is in `apps/action/src/services/build-mode.service.spec.ts` (`BuildModeService guess_config`).

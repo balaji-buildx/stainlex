@@ -29,17 +29,30 @@ export const commitMessageNotComputedFix =
   'The commit message could not be derived from the SDK model diff, so the release type may be understated: a feature or a breaking change can be released as a patch. Turn on `codeflow.detect_breaking_changes` (F41) so the release pull request detects breaking changes, and check its title before merging it.';
 
 /**
+ * The Stainless project branch a build integrates onto the SDK's integrated branch: `branch`'s
+ * default in the upstream `build/action.yml` ("Stainless branch to create the build on", default
+ * `main`), and the branch the upstream `merge` hard-codes (`src/merge.run.ts`, `branch: "main"`),
+ * both at stainless-api/upload-openapi-spec-action@60a7f887, pinned in
+ * `test/reference/upload-openapi-spec-action-60a7f887` (platform workflow, pinned read). Any other `branch` names a config
+ * branch, built onto `codegen/<B>` → `integrated/<B>` → `<B>` (F37, F40); that reading of
+ * `branch` is stainlex's own, UNCONFIRMED.
+ */
+export const mainProjectBranch = 'main';
+
+/**
  * The inputs build mode uses beyond `sharedModeInputs`; every other honoured input that is set
  * raises `Action/InputNotUsed` (L1, P1). `github_token` opens the conflict review's pull request
  * (task 586-F); the push itself uses the checkout's own git credentials.
  * `multiple_commit_messages` says whether a computed message is the target's own or the one every
- * SDK shares, as it does for `merge`.
+ * SDK shares, as it does for `merge`. `branch` names the config branch to build when it is not
+ * `mainProjectBranch`.
  */
 export const buildModeInputs: readonly string[] = [
   'config_path',
   'oas_path',
   'github_token',
   'multiple_commit_messages',
+  'branch',
 ];
 
 /**

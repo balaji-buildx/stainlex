@@ -75,10 +75,10 @@ describe('the D15 conflict measurement', () => {
   it('labels a single conflict thin, no conflict as none, and an unadopted fixture as not measured', () => {
     const thin = measureFixtureConflicts('thin', [regeneration(9, ['src/resources/a.ts'])]);
     const none = measureFixtureConflicts('none', [regeneration(1, null)]);
-    const table = buildConflictMeasurement(
+    const { table, conclusion } = buildConflictMeasurement(
       [thin, none],
       [{ fixtureId: 'unadopted', reason: 'preview writer', owner: 'task 520' }],
-    ).table;
+    );
 
     expect(thin.verdict).toBe(ConflictMeasurementVerdict.thin);
     expect(thin.note).toContain('inconclusive');
@@ -89,5 +89,7 @@ describe('the D15 conflict measurement', () => {
       ['unadopted', ConflictMeasurementVerdict.notMeasured],
     ]);
     expect(table[2]?.countsByClass).toBeNull();
+    // The conclusion names the regenerated fixtures from the data, never a hard-coded list.
+    expect(conclusion).toContain('Only none, thin were adopted and regenerated 10 times');
   });
 });

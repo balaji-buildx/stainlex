@@ -12,7 +12,7 @@ import type { ITypescriptParityInput } from './interfaces/i-typescript-parity-in
 import { surfaceClassificationRules } from './anthropic-0.85.0/surface-classification.js';
 import { retargetClientNamespace } from './retarget-surface-rules.js';
 import { overlayCustomCode } from './typescript-parity-run.js';
-import { repositoryRoot } from './parity-run-support.js';
+import { phase3Owner, repositoryRoot } from './parity-run-support.js';
 import { extractWithLayout } from './surface-diff-runner.js';
 import {
   classifySurfaceDifferences,
@@ -53,11 +53,24 @@ export const typescriptClientNamespaces: ReadonlyMap<string, string> = new Map([
   ['hypeman-ts-22f83f9d', 'Hypeman'],
 ]);
 
+/** The owner of the not-applicable config-input rules (`notApplicableConfigInputRules`). */
+export const notApplicableConfigInputRulesOwner = phase3Owner;
+
+/**
+ * Why phase 3 owns the not-applicable config-input rules: by user decision (2026-12-06, closing
+ * triage B-9a), the 1021-row pass condition is judged only on the rules a real config can trigger.
+ */
+export const notApplicableConfigInputRulesReason =
+  "Only Anthropic's private config can trigger them; re-owned to phase 3 by user decision (2026-12-06, closing triage B-9a), which judges the 1021 config-input rows' pass condition only on the rules a real config can trigger.";
+
 /**
  * The rules that name something only the Anthropic SDK has, so no other SDK's surface can give them a
- * row even with the client namespace retargeted: each is reported "not applicable", not "0". The
- * others take a cause-based condition (the real config's names, the undeclared-component copies and
- * holders, the path reading) or a name no SDK owns, so they apply to any pin.
+ * row even with the client namespace retargeted: each is reported "not applicable", not "0", and is
+ * owned by phase 3 (`notApplicableConfigInputRulesOwner`, `notApplicableConfigInputRulesReason`).
+ * The others take a cause-based condition (the real config's names, the undeclared-component copies
+ * and holders, the path reading) or a name no SDK owns, so they apply to any pin; on every
+ * TypeScript tier A pin they match no row (task 640, and H5 on 2026-12-06), so the pass condition is
+ * met on them.
  */
 export const notApplicableConfigInputRules: ReadonlyMap<string, string> = new Map([
   [

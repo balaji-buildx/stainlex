@@ -132,6 +132,14 @@ pinned at `43686025`), H is hypeman-ts `22f83f9d`, PY is anthropic-sdk-python `4
 | AN-M7 11 | AN's `tsconfig.json` compiles with `module: commonjs` and `moduleResolution: node`, as the TypeScript writer's own tsconfig does. Under it a subpath import of a package with a catch-all `typesVersions` (`@modelcontextprotocol/sdk` 1.24.2 maps `*` to `./dist/esm/*`) resolves through that map on a `node_modules` lookup; a `paths` mapping to the same directory does not apply it | AN `tsconfig.json:7-8@43686025`; `packages/targets/typescript/src/constants/sdk-compiler-options.constant.ts:17` |
 | AN-M7 12 | Members that AN adds by hand inside banner-carrying generated files: `messages.stream` and `.parse`, `beta.messages.stream`, `.parse` and `.toolRunner` with the `BetaToolRunner` and `ToolError` re-exports, and `APIError#type` (typed by the shared `ErrorType`). The baseline's tests use them, so check 1 fails without them; stainlex writes none (M3 rules `hand-written-methods` and `error-type-field`, phase 2) | AN `src/resources/messages/messages.ts:124,154`; `src/resources/beta/messages/messages.ts:19-23,163,183,226-236,4118`; `src/core/error.ts:22-23` |
 
+## An unconfigured event stream in `api.md` (2026-12-06, H5)
+
+Read from the hash-checked reference cache, no network. H is hypeman-ts `22f83f9d`. Paraphrased.
+
+| Row | Observed behaviour | Location |
+|---|---|---|
+| H-M7 18 | `api.md` lists the plain-`string` event type of an unconfigured event stream (H-M7 5) under its resource's Types, `InstanceLogsResponse`, after `InstanceListResponse`. The method line shows the event's own type, not `Stream<…>` and not the alias: `logs(id, { ...params }) -> string` and `events(id, { ...params }) -> BuildEvent`. The TypeScript writer follows both, and H-M7 5's source form, for such a method. How Stainless shows a *configured* always-streaming method in `api.md` stays UNCONFIRMED (no pin has one); stainlex keeps `Stream<Event>` there | H `api.md:48,58,197`; `src/resources/instances/instances.ts:128-139,790`; `src/resources/builds.ts:50-61`; config `test/fixtures/config/real/kernel-hypeman-9f6b1712/stainless.yml:98` (no `streaming` block) |
+
 ## Related
 
 - [TypeScript output observed](typescript-output-observed.md): AN-M2c rows 1 to 10 and every earlier row.

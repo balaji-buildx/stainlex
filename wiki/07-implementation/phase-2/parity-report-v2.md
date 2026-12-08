@@ -104,12 +104,16 @@ lumaai 1.18.2. D109 limits itself to the parity verdict: a real adoption of the 
 **Per fixture and per check: tier, result, label.** Sections 1 to 3. The per-difference detail is in
 `test/parity/results/<language>/<fixture>/`.
 
-**Demotions from the tier C probe: none.** `probePairing` (task 632) compares the endpoint count and the
-`resource.method` set of stainlex's `api.md` with R0's and demotes a mismatch before any check runs. No caller has
-read the two `api.md` files into its input yet, so the probe has never run on a real fixture (tasks 634 and 635
-record "the pairing probe did not run"). onebusaway-python and onebusaway-go both build now and reach checks 1 and 2,
-so no demotion is recorded and none is claimed. The date pairing of both stays UNCONFIRMED. Wiring the probe is an
-open item for task 657 to carry, not a result.
+**Demotions from the tier C probe: none (probe run 2026-12-06).** `probePairing` (task 632) compares the endpoint
+count and the `resource.method` set of stainlex's `api.md` with R0's and demotes a mismatch before any check runs.
+Until 2026-12-06 no caller read the two `api.md` files into its input, so the probe had never run on a real fixture
+(tasks 634 and 635 record "the pairing probe did not run"). It runs now: `PreviewParityRun` reads the baseline's
+`api.md` and the one the writer wrote, through `readPairingSurface`, and writes `pairing-probe.json` beside the
+parity result. Both tier C fixtures pair: onebusaway-python-1.31.0 and onebusaway-go-1.16.0 each have 30 endpoints
+in each `api.md`, and the `resource.method` sets are equal (Python `agencies_with_coverage.list` form, Go
+`AgenciesWithCoverage.List` form). Neither is demoted, so both keep tier C and their checks 1 and 2, and the tier
+column is unchanged. What the probe does not show: the date pairing of both stays UNCONFIRMED, as the endpoint count
+and method set equal at the pin say nothing about which commit the config was written against.
 
 **Qualifying counts against "at least 3" (tier A rows that reach zero failures on all three checks).** Tier B counts
 on check 1 only, and only at zero (M7 design §3.4).
@@ -130,6 +134,18 @@ config-input rules ran per rule on hypeman-ts's real config
 `config-input-fix-rows.ts`; seven rules name something only Anthropic has and are not applicable, so they stay
 owned by phase 3 as a re-check. The pass condition (each rule at 0) is **not met**. The Anthropic Python (1102) and Go
 (refused) rows are counted, not claimed.
+
+*Note (2026-12-06, H5): the pass condition is met on the rules a real config can trigger.* By user decision of
+2026-12-06 (closing triage B-9a), the condition is judged only on the rules a real config can trigger. The seven rules
+that name what only Anthropic has are re-owned to phase 3, because only Anthropic's private config can trigger them
+(`notApplicableConfigInputRules` in `test/parity/config-input-rules.ts`). The `auth-headers` and
+`derived-environments` fix rows were already cleared by the fix rounds. H5 clears the last fix row,
+`api-md-name-without-component` on hypeman-ts (`InstanceLogsResponse`): the TypeScript writer now streams a
+`text/event-stream` response with no `streaming` block, as hypeman-ts does (`src/resources/instances/instances.ts:128-139,790`,
+`api.md:48,58@22f83f9d`; [observed H-M7 5 and 18](../../03-stainless-reference/typescript-output-observed-2.md)).
+`config-input-fix-rows.ts` is now empty, and `config-input-rules.spec.ts` holds every other rule at 0 rows on
+hypeman-ts. hypeman-ts moves from `[0, 79, 1]` to `[0, 73, 1]`, and its pinned-tree adoption refusal from 81 to 75
+`Adoption/PublicSurfaceDrift`; anthropic-ts and every Python and Go verdict do not move.
 
 **The D15 table (task 643): inconclusive.** (2026-12-06: hypeman-go and lumaai regenerate 6 times each with no
 conflict; the table below is unchanged.) Only hypeman-ts conflicts, in 1 of 10 regenerations,

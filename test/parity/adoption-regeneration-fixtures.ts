@@ -63,8 +63,9 @@ export const adoptionRegenerationFixtures: IAdoptionRegenerationFixture[] = [
     conflictedRegenerations: [9],
     conflictVerdict: ConflictMeasurementVerdict.thin,
     // 126 → 82 after merging TypeScript round 4b (observed 2026-12-06, task py-adopt fix round 1); 82 → 81
-    // (parity round 5, `Resources#gpu`).
-    pinnedTreeRefusals: [{ code: 'Adoption/PublicSurfaceDrift', count: 81 }],
+    // (parity round 5, `Resources#gpu`); 81 → 75 (H5, 2026-12-06: `instances.logs` and `builds.events` stream, and
+    // `InstanceLogsResponse` is exported, as the pinned tree has them).
+    pinnedTreeRefusals: [{ code: 'Adoption/PublicSurfaceDrift', count: 75 }],
     layoutNote:
       "constructed: G0 is stainlex's own build of the pinned spec and config at the manifest version 0.2.2; N0 is G0 plus the real src/lib and the synthetic TypeScript overlay, then the pinned release files, tagged v0.2.2. G0's build and every regeneration take --target typescript (D110; since 520-G, 2026-12-06)",
   },
@@ -86,7 +87,7 @@ export const adoptionRegenerationFixtures: IAdoptionRegenerationFixture[] = [
         replacedFile: '07-add-optional-header.yml',
         variantFile: 'python/07-add-optional-query-flag.yml',
         reason:
-          'The shared patch 07 adds a scalar header parameter, which no pinned Stainless Python SDK shows, so the Python writer refuses it ("a header parameter", F22, UNCONFIRMED); that refusal stays, owned by phase 3. By the user decision of 2026-12-06 (M7 close triage B-6 (a)), lumaai takes a comparable request-side addition in a shape a pin shows: an optional boolean query parameter beside the body, as honcho-python shows (H resources/workspaces/workspaces.py:138-140@9be4f05).',
+          'The shared patch 07 adds a scalar header parameter, which no pinned Stainless Python SDK shows, so the Python writer refuses it ("a header parameter", F22, UNCONFIRMED); that refusal stays, owned by phase 3. By the user decision of 2026-12-06 (M7 close triage B-6 (a)), lumaai takes a comparable request-side addition in a shape a pin shows: an optional boolean query parameter beside the body. honcho-python shows query arguments beside a body (H resources/workspaces/workspaces.py:138-140@9be4f05) and an optional boolean query argument, reverse, beside a body (H resources/workspaces/sessions/messages.py:189-193@9be4f05).',
       },
     ],
     releaseFiles: ['.release-please-manifest.json', 'release-please-config.json', 'CHANGELOG.md'],

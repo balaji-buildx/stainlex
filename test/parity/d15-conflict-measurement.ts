@@ -177,5 +177,6 @@ function summarise(fixtures: readonly IFixtureConflictMeasurement[]): string {
   if (fixtures.every(({ verdict }) => verdict === ConflictMeasurementVerdict.measured)) {
     return `${String(total)} conflicted path(s) over ${String(fixtures.length)} fixture(s); observational (ON-13 item 8).`;
   }
-  return `Thin or inconclusive: ${String(total)} conflicted path(s) over ${String(fixtures.length)} regenerated fixture(s). Only hypeman-ts and lumaai-python were adopted and regenerated 10 times (lumaai with its Python variant of patch 07, user decision 2026-12-06; the Go writer is preview), and their conflicts come from a synthetic custom-code overlay laid on purpose to cause one, so they say nothing about where real customers' edits fall. Whether matching the structure of commonly edited files reduces conflict PRs cannot be read from this; observational only (ON-13 item 8).`;
+  const regenerated = fixtures.map(({ fixtureId }) => fixtureId).join(', ');
+  return `Thin or inconclusive: ${String(total)} conflicted path(s) over ${String(fixtures.length)} regenerated fixture(s). Only ${regenerated} ${fixtures.length === 1 ? 'was' : 'were'} adopted and regenerated 10 times, and their conflicts come from a synthetic custom-code overlay laid on purpose to cause one, so they say nothing about where real customers' edits fall. Whether matching the structure of commonly edited files reduces conflict PRs cannot be read from this; observational only (ON-13 item 8).`;
 }
