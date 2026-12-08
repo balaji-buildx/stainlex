@@ -303,6 +303,37 @@ describe('IntegratedTreeCheckService (task 570-V)', () => {
     ]);
   });
 
+  it("sets go's missing go.sum entry for a dependency's go.mod apart by the import it stops at, keeping the tree's own (G2)", async () => {
+    writeFileSync(join(treeDirectory, 'go.mod'), 'module example.com/sdk\n\ngo 1.22\n');
+    mkdirSync(join(treeDirectory, 'lib'), { recursive: true });
+    writeFileSync(
+      join(treeDirectory, 'lib', 'b.go'),
+      'package lib\n\nimport (\n\t"github.com/gorilla/websocket"\n\tv1 "github.com/google/go-containerregistry/pkg/v1"\n\t"example.com/sdk/internal/gone"\n)\n',
+    );
+    const message =
+      'github.com/tidwall/gjson@v1.18.0: missing go.sum entry for go.mod file; to add it:';
+    children.ending = {
+      exitCode: 1,
+      output: [
+        `lib/b.go:4:2: ${message}`,
+        '\tgo mod download github.com/tidwall/gjson',
+        `lib/b.go:5:2: ${message}`,
+        `lib/b.go:6:2: ${message}`,
+      ].join('\n'),
+    };
+
+    const outcome = await createService(toolchainWithout()).check(model, {
+      target: 'go',
+      treeDirectory,
+    });
+
+    expect(outcome.errors).toEqual([`lib/b.go: ${message}`]);
+    expect(outcome.unresolvedModuleErrors).toEqual([
+      `lib/b.go: ${message}`,
+      `lib/b.go: ${message}`,
+    ]);
+  });
+
   it('reads a coloured path without its escape codes', async () => {
     const escape = String.fromCharCode(27);
     children.ending = {

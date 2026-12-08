@@ -88,4 +88,41 @@ describe.skipIf(!isGoOnPath)('IntegratedTreeCheckService on the real go vet (G2)
     ]);
     expect(outcome.unresolvedModuleErrors).toEqual([]);
   });
+
+  describe("with a required module whose go.mod hash go.sum lacks (hypeman-go's next, G2)", () => {
+    const message =
+      'github.com/tidwall/gjson@v1.18.0: missing go.sum entry for go.mod file; to add it:';
+
+    beforeEach(() => {
+      writeFileSync(
+        join(treeDirectory, 'go.mod'),
+        'module example.com/sdk\n\ngo 1.22\n\nrequire github.com/tidwall/gjson v1.18.0\n',
+      );
+    });
+
+    it('sets the error apart where it stops at a third-party import', async () => {
+      writeFileSync(
+        join(treeDirectory, 'a.go'),
+        'package sdk\n\nimport "github.com/gorilla/websocket"\n\nvar _ = websocket.Upgrader{}\n',
+      );
+
+      const outcome = await vetTree();
+
+      expect(outcome.isPassed).toBe(false);
+      expect(outcome.errors).toEqual([]);
+      expect(outcome.unresolvedModuleErrors).toEqual([`a.go: ${message}`]);
+    });
+
+    it("keeps the error where it stops at a missing package of the tree's own module", async () => {
+      writeFileSync(
+        join(treeDirectory, 'a.go'),
+        'package sdk\n\nimport "example.com/sdk/lib/gone"\n\nvar _ = gone.G\n',
+      );
+
+      const outcome = await vetTree();
+
+      expect(outcome.errors).toEqual([`a.go: ${message}`]);
+      expect(outcome.unresolvedModuleErrors).toEqual([]);
+    });
+  });
 });

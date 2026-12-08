@@ -19,6 +19,7 @@ import {
 import { integratedTreeCheckCommands } from '../constants/integrated-tree-check-commands.constant.js';
 import { MissingTargetWriterException } from '../exceptions/missing-target-writer.exception.js';
 import { ToolchainNotFoundException } from '../exceptions/toolchain-not-found.exception.js';
+import type { ITreeErrorLine } from '../interfaces/i-tree-error-line.js';
 import type { CheckCommandRunnerService } from './check-command-runner.service.js';
 
 /** The name prefix of the directory a vetting check's check-only configs are written to. */
@@ -40,7 +41,7 @@ const flaggedFilePattern = /((?:[A-Za-z]:)?[^\s'"():]+\.(?:ts|tsx|mts|cts|py|pyi
  * the checkers print, UNCONFIRMED against their documentation.
  */
 const errorLinePattern =
-  /^(?:vet: )?((?:[A-Za-z]:)?[^\s'"():]+\.(?:ts|tsx|mts|cts|py|pyi|go))(?:\(\d+,\d+\)|:\d+(?::\d+)?)\s*(?:-\s*)?:?\s*(.*)$/u;
+  /^(?:vet: )?((?:[A-Za-z]:)?[^\s'"():]+\.(?:ts|tsx|mts|cts|py|pyi|go))(?:\((\d+),\d+\)|:(\d+)(?::\d+)?)\s*(?:-\s*)?:?\s*(.*)$/u;
 
 /** A positioned line that is not an error: the checkers' warnings, notes and hints. */
 const notErrorMessagePattern = /^(?:warning|note|information|hint)\b/iu;
@@ -52,13 +53,22 @@ const notErrorMessagePattern = /^(?:warning|note|information|hint)\b/iu;
  * offline, reproduced for G2): `no required module provides package <path>` (go.mod lacks the
  * module), `cannot find module providing package <path>: module lookup disabled by GOPROXY=off`
  * (a lookup go.mod does not settle, as under `-mod=mod`) and `missing go.sum entry for module
- * providing package <path>`. Stainlex's own list, UNCONFIRMED against the checkers' documentation.
+ * providing package <path>`, and `<module>@<version>: missing go.sum entry for go.mod file` (go.sum
+ * lacks a required module's `go.mod` hash, so go cannot load the module graph to resolve an import
+ * go.mod does not settle; the message names no package, so the import it stops at is read from the
+ * source). Stainlex's own list, UNCONFIRMED against the checkers' documentation.
  */
 const unresolvedModulePattern =
-  /error TS(?:2307|7016)\b|reportMissingImports|reportMissingModuleSource|\[import(?:-not-found|-untyped)?\]|cannot find package|no required module provides package|cannot find module providing package|missing go\.sum entry for module providing package|could not import \S+ \((?:no required module|cannot find|no Go files)/u;
+  /error TS(?:2307|7016)\b|reportMissingImports|reportMissingModuleSource|\[import(?:-not-found|-untyped)?\]|cannot find package|no required module provides package|cannot find module providing package|missing go\.sum entry for (?:module providing package|go\.mod file)|could not import \S+ \((?:no required module|cannot find|no Go files)/u;
 
 /** The import path a go missing-package message names: what follows `providing package` or `provides package`. */
 const goMissingPackagePattern = /\bprovid(?:es|ing) package ([^\s:;]+)/u;
+
+/** go's missing `go.mod` hash, which names a required module, not the package that needed it. */
+const goModFileSumMessage = 'missing go.sum entry for go.mod file';
+
+/** The import path a Go import spec's line quotes, with or without a name before it. */
+const goImportSpecPattern = /^\s*(?:import\s+)?(?:[\w.]+\s+)?"([^"]+)"/u;
 
 /** The module path a `go.mod` declares, with or without quotes. */
 const goModulePathPattern = /^module\s+"?([^\s"]+)"?/mu;
@@ -201,17 +211,38 @@ export class IntegratedTreeCheckService {
         ? await readFile(join(treeDirectory, 'go.mod'), 'utf8').catch(() => '')
         : '';
     const [, modulePath = ''] = goModulePathPattern.exec(goMod) ?? [];
-    const isUnresolved = (error: string): boolean => {
-      const [, importPath = ''] = goMissingPackagePattern.exec(error) ?? [];
-      const isLocal =
-        modulePath !== '' && (importPath === modulePath || importPath.startsWith(`${modulePath}/`));
-      return unresolvedModulePattern.test(error) && !isLocal;
-    };
+    const isLocal = (importPath: string): boolean =>
+      modulePath !== '' && (importPath === modulePath || importPath.startsWith(`${modulePath}/`));
     const errorLines = this.listErrorLines(output, workingDirectory, treeDirectory);
-    return {
-      errors: errorLines.filter((line) => !isUnresolved(line)),
-      unresolvedModuleErrors: errorLines.filter(isUnresolved),
-    };
+    const importPaths = await Promise.all(
+      errorLines.map((error) => this.readImportPath(error, treeDirectory)),
+    );
+    const isUnresolved = errorLines.map(
+      ({ text }, index) => unresolvedModulePattern.test(text) && !isLocal(importPaths[index] ?? ''),
+    );
+    const listTexts = (isWanted: boolean): string[] =>
+      errorLines.filter((_, index) => isUnresolved[index] === isWanted).map(({ text }) => text);
+    return { errors: listTexts(false), unresolvedModuleErrors: listTexts(true) };
+  }
+
+  /**
+   * Reads the import path a go missing-package error is about: the package it names, else, for a
+   * missing `go.mod` hash, which names a required module instead, the import spec on the line go
+   * stopped at (G2), so a missing package of the tree's own module stays the code's error.
+   *
+   * @param error - the error, with its file and line.
+   * @param treeDirectory - the tree the file is in.
+   * @returns the import path, or `''` when the error names none and its line quotes none.
+   */
+  private async readImportPath(error: ITreeErrorLine, treeDirectory: string): Promise<string> {
+    const [, namedPath] = goMissingPackagePattern.exec(error.text) ?? [];
+    if (namedPath !== undefined || !error.text.includes(goModFileSumMessage)) {
+      return namedPath ?? '';
+    }
+    const source = await readFile(join(treeDirectory, error.treePath), 'utf8').catch(() => '');
+    const sourceLine = source.split('\n')[error.line - 1] ?? '';
+    const [, importPath = ''] = goImportSpecPattern.exec(sourceLine) ?? [];
+    return importPath;
   }
 
   /**
@@ -272,24 +303,45 @@ export class IntegratedTreeCheckService {
    * @param output - what the check printed.
    * @param workingDirectory - where it ran, which a relative path is relative to.
    * @param treeDirectory - the tree.
-   * @returns the errors, sorted, a repeated error as many times as it is printed; warnings, notes and files outside the tree are left
-   *   out.
+   * @returns the errors, each with its file and the line the checker named, sorted by text, a
+   *   repeated error as many times as it is printed; warnings, notes and files outside the tree are
+   *   left out.
    */
   private listErrorLines(
     output: string,
     workingDirectory: string,
     treeDirectory: string,
-  ): readonly string[] {
+  ): readonly ITreeErrorLine[] {
     const lines = output.replace(colourEscapePattern, '').split('\n');
-    const errors = lines.flatMap((line) => {
-      const [, path = '', message = ''] = errorLinePattern.exec(line.trim()) ?? [];
-      const treePath = relative(treeDirectory, resolve(workingDirectory, path));
-      const isInTree = path !== '' && !treePath.startsWith('..') && !isAbsolute(treePath);
-      return isInTree && !notErrorMessagePattern.test(message)
-        ? [`${treePath.replaceAll('\\', '/')}: ${message}`]
+    const errors = lines.flatMap((line): ITreeErrorLine[] => {
+      const [, path = '', tscLine, otherLine, message = ''] =
+        errorLinePattern.exec(line.trim()) ?? [];
+      const treePath = this.resolveTreePath(path, workingDirectory, treeDirectory);
+      return treePath !== null && !notErrorMessagePattern.test(message)
+        ? [{ text: `${treePath}: ${message}`, treePath, line: Number(tscLine ?? otherLine) }]
         : [];
     });
-    return errors.sort();
+    return errors.sort((left, right) =>
+      left.text < right.text ? -1 : Number(left.text > right.text),
+    );
+  }
+
+  /**
+   * Resolves a path a checker printed to the tree file it names.
+   *
+   * @param path - the path as printed, `''` when the line named none.
+   * @param workingDirectory - where the check ran, which a relative path is relative to.
+   * @param treeDirectory - the tree.
+   * @returns the file, repo-relative with `/`, or `null` for no path or one outside the tree.
+   */
+  private resolveTreePath(
+    path: string,
+    workingDirectory: string,
+    treeDirectory: string,
+  ): string | null {
+    const relativePath = relative(treeDirectory, resolve(workingDirectory, path));
+    const isInTree = path !== '' && !relativePath.startsWith('..') && !isAbsolute(relativePath);
+    return isInTree ? relativePath.replaceAll('\\', '/') : null;
   }
 
   /**
