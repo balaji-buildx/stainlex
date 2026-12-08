@@ -3,7 +3,7 @@
 **Open-source SDK generator, compatible with Stainless. Point it at your OpenAPI spec and your existing
 `stainless.yml`, unchanged, and get idiomatic, publish-ready SDKs.**
 
-[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](package.json)
+[![License: AGPL-3.0-or-later](https://img.shields.io/badge/license-AGPL--3.0--or--later-blue.svg)](LICENSE)
 ![Node 24](https://img.shields.io/badge/node-24-339933.svg)
 ![pnpm 11](https://img.shields.io/badge/pnpm-11-F69220.svg)
 ![Status: phase 2 built](https://img.shields.io/badge/status-phase%202%20built-orange.svg)
@@ -192,7 +192,12 @@ material, the decisions, and the implementation plans. Read these first:
 
 ## Licence
 
-[Apache-2.0](package.json).
+Stainlex is licensed under the [GNU Affero General Public License v3.0 or later](LICENSE).
+
+**The SDKs it generates are yours.** Under the [generated-output exception](LICENSE-EXCEPTION), every file
+stainlex writes into an SDK, including the runtime files it copies in, is licensed under the licence your
+config names, or Apache-2.0 if it names none. The AGPL covers stainlex itself, not the SDKs you generate
+with it or the programs that use them.
 
 *Stainlex is an independent project. It is not affiliated with Stainless or Anthropic. "Stainless" is used
 only to describe compatibility.*

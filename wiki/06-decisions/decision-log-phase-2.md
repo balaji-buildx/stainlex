@@ -19,7 +19,7 @@ the numbering of [decision log — phase 1, M2](decision-log-phase-1-m2.md), whi
 - **D110** adds `build --integrate --target` selection; with no `--target` every enabled target still needs a mapped clone (2026-12-06).
 - **D111** re-owns anthropic-ts's check 1 to phase 3 and leaves `nock` unseeded, and **D112** re-owns anthropic-go to phase 3 (2026-12-06).
 - **D113** has Go leave out a declared model no method reaches, unless `force_generation` keeps it (2026-12-06, UNCONFIRMED).
-- **D114–D127**, the phase 2 close rulings (2026-12-06 and 2026-12-08) and the sign-off draft (D127), are in [decision log — phase 2, close](decision-log-phase-2-close.md).
+- **D114–D128**, the phase 2 close rulings (2026-12-06 and 2026-12-08) and the sign-off draft (D127), are in [decision log — phase 2, close](decision-log-phase-2-close.md).
 
 ---
 
@@ -391,7 +391,7 @@ Decided by the user on 2026-12-06.
   models ([Go output observed, part 23](../03-stainless-reference/go-output-observed-v1-23.md), section 2).
 - TypeScript keeps writing such models, as hypeman-ts does (src/resources/builds.ts:157@22f83f9). Python is unchanged.
 - The SDK model records the fact as `IModelDefinition.isMethodReached`, beside `wireUse`, and the closure of the forced
-  models as `isForcedReached`: Go writes every model either reaches, so a forced model's references are written with it.
+  models as `isForcedReached`: Go writes every model either reaches, so a forced model's references are written with it. *(Note 2026-12-08: now `isReachedByMethod` and `isReachedByForcedModel`.)*
 - **Conservative scope (fix round 2 ruling, 2026-12-06).** A model a bound operation names anywhere in the spec, an error
   response or an envelope `unwrap_response_fields` removes included, counts as reached, so Go writes it as before D113.
   D113 removes only what the pin shows removed.

@@ -321,7 +321,7 @@ describe('ModelWireUseService', () => {
   it('D113: records whether a method reaches each model: a body model and a param_model source count, an alias follows its target', async () => {
     const { model } = await wireUseBuild;
     const reached = (name: string): boolean | undefined =>
-      model.models.find((candidate) => candidate.name === name)?.isMethodReached;
+      model.models.find((candidate) => candidate.name === name)?.isReachedByMethod;
 
     expect(['Unreached', 'StreamPrompt', 'Token', 'BaseAlias', 'Both'].map(reached)).toEqual([
       false,
@@ -332,10 +332,10 @@ describe('ModelWireUseService', () => {
     ]);
   });
 
-  it('D113: a forced alias keeps its target, as isMethodReached follows an alias to its target', async () => {
+  it('D113: a forced alias keeps its target, as isReachedByMethod follows an alias to its target', async () => {
     const { model } = await buildInlineSdkModel(reachSpecYaml, reachConfigYaml);
     const forcedReached = (name: string): boolean | undefined =>
-      model.models.find((candidate) => candidate.name === name)?.isForcedReached;
+      model.models.find((candidate) => candidate.name === name)?.isReachedByForcedModel;
 
     expect(['ForcedAlias', 'AliasedTarget'].map(forcedReached)).toEqual([true, true]);
   });
@@ -343,7 +343,7 @@ describe('ModelWireUseService', () => {
   it('D113 fix round 3: a path-item parameter and a deduplicated copy an operation names reach their models', async () => {
     const { model } = await buildInlineSdkModel(reachSpecYaml, reachConfigYaml);
     const reached = (name: string): boolean | undefined =>
-      model.models.find((candidate) => candidate.name === name)?.isMethodReached;
+      model.models.find((candidate) => candidate.name === name)?.isReachedByMethod;
 
     expect(['TraceMode', 'Conflict'].map(reached)).toEqual([true, true]);
   });
@@ -352,7 +352,7 @@ describe('ModelWireUseService', () => {
     const { model } = await buildInlineSdkModel(reachSpecYaml, reachConfigYaml);
     const facts = ['Thing', 'ThingEnvelope', 'Problem', 'Orphan', 'Forced', 'Leaf'].map((name) => {
       const definition = model.models.find((candidate) => candidate.name === name);
-      return [name, definition?.isMethodReached, definition?.isForcedReached];
+      return [name, definition?.isReachedByMethod, definition?.isReachedByForcedModel];
     });
 
     expect(facts).toEqual([

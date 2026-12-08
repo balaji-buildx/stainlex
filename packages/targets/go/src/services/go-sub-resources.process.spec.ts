@@ -634,8 +634,8 @@ describe('sub-resources on the Go surfaces (M7 task 636 B2, GH1, GA1)', () => {
 
       expect(model.models.find(({ name: modelName }) => modelName === 'PortMapping')).toMatchObject(
         {
-          isMethodReached: false,
-          isForcedReached: isWritten,
+          isReachedByMethod: false,
+          isReachedByForcedModel: isWritten,
           isForced: isWritten,
         },
       );
@@ -669,8 +669,8 @@ describe('sub-resources on the Go surfaces (M7 task 636 B2, GH1, GA1)', () => {
       const files = await writeAndRun(model, 'forced-closure', unreachedGoTest);
 
       expect(model.models.find(({ name }) => name === 'Protocol')).toMatchObject({
-        isMethodReached: false,
-        isForcedReached: true,
+        isReachedByMethod: false,
+        isReachedByForcedModel: true,
         isForced: false,
       });
       const sources = files.map(({ content }) => content).join('\n');

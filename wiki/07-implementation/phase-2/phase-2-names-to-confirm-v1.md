@@ -45,19 +45,19 @@ hold. Several delta names share a table row, so rows are fewer than names.
 The brief asks that a name that breaks a convention says so and that its alternative is the fix. These do. The
 row on the page it lives on has the detail; the pick in each row is the alternative.
 
-| Name | Rule broken | Fix |
-|---|---|---|
-| `mapTypesVersions` | `build…` constructs from parts; a bare `map…` is not in the verb table | `buildTypesVersionsPaths` |
-| `restoreClassClashNames` | Returns a new model and mutates nothing, so `restore…` reads as `apply…` | `toModelWithDeclaredClassNames` |
-| `carryCustomCodeRequirements` | Returns the lines and writes nothing, so `carry…` hides that it only reads | `listCustomCodeRequirements` |
-| `checkOwners` | A field that reads as a verb call, and `check` is already the parity check | `ownersByCheck` |
-| `IModelDefinition.isMethodReached` | The `owner.field` test: `model.isMethodReached` reads as a method being reached | `isReachedByMethod` |
-| `isForcedReached` | Same as `isMethodReached` | `isReachedByForcedModel` |
-| `usesFieldPackage` (and `usesTimePackage`) | A boolean must start `is` or `has` | `hasFieldPackageUse` |
-| `errorsOnlyWithFile` | A field named for its shape, not verb first | `keepErrorsWithFile` |
-| `selectModelWriter`, `computeBaselineSeedKey` | `select…` and `compute…` are not in the verb table | `resolveModelWriter`, `buildBaselineSeedKey` |
-| manifest field `unseeded` | A bare adjective is not a name | `unseededBaselines` |
-| `ComputedCommitMessageService` | Sits beside `CommitMessageService`, and the two read as one concept | `CommitMessageFromDiffService` |
+| Name | Rule broken | Fix | Status |
+|---|---|---|---|
+| `mapTypesVersions` | `build…` constructs from parts; a bare `map…` is not in the verb table | `buildTypesVersionsPaths` | Applied 2026-12-08 |
+| `restoreClassClashNames` | Returns a new model and mutates nothing, so `restore…` reads as `apply…` | `toModelWithDeclaredClassNames` | Applied 2026-12-08 |
+| `carryCustomCodeRequirements` | Returns the lines and writes nothing, so `carry…` hides that it only reads | `listCustomCodeRequirements` | Applied 2026-12-08 |
+| `checkOwners` | A field that reads as a verb call, and `check` is already the parity check | `ownersByCheck` | Applied 2026-12-08 |
+| `IModelDefinition.isMethodReached` | The `owner.field` test: `model.isMethodReached` reads as a method being reached | `isReachedByMethod` | Applied 2026-12-08 |
+| `isForcedReached` | Same as `isMethodReached` | `isReachedByForcedModel` | Applied 2026-12-08 |
+| `usesFieldPackage` (and `usesTimePackage`) | A boolean must start `is` or `has` | `hasFieldPackageUse` | Applied 2026-12-08 |
+| `errorsOnlyWithFile` | A field named for its shape, not verb first | `keepErrorsWithFile` | Applied 2026-12-08 |
+| `selectModelWriter`, `computeBaselineSeedKey` | `select…` and `compute…` are not in the verb table | `resolveModelWriter`, `buildBaselineSeedKey` | Applied 2026-12-08 |
+| manifest field `unseeded` | A bare adjective is not a name | `unseededBaselines` | Applied 2026-12-08 |
+| `ComputedCommitMessageService` | Sits beside `CommitMessageService`, and the two read as one concept | `CommitMessageFromDiffService` | Applied 2026-12-08 |
 
 Nothing else on these pages breaks a convention. Where a name only has a tradeoff, the row says so.
 

@@ -127,10 +127,12 @@ export class GoResourceFileService {
     return [
       ...new Set([
         ...models.flatMap((definition) => this.listModelImports(definition, context)),
-        ...(models.some((definition) => this.usesFieldPackage(definition, context, constantPrefix))
+        ...(models.some((definition) =>
+          this.hasFieldPackageUse(definition, context, constantPrefix),
+        )
           ? [`${context.modulePath}/shared/constant`]
           : []),
-        ...(models.some((definition) => this.usesFieldPackage(definition, context, timePrefix))
+        ...(models.some((definition) => this.hasFieldPackageUse(definition, context, timePrefix))
           ? ['time']
           : []),
         ...paramForms.flatMap((struct) =>
@@ -143,7 +145,7 @@ export class GoResourceFileService {
   /**
    * The packages methods' own response structs use: `apijson` and `respjson`, `encoding/json` for an
    * inline union, and `shared/constant` and `time` by their fields, as a model's struct
-   * (`listModelImports`, `usesFieldPackage`).
+   * (`listModelImports`, `hasFieldPackageUse`).
    */
   private listMethodResponseImports(
     responses: readonly IGoMethodResponse[],
@@ -174,7 +176,7 @@ export class GoResourceFileService {
    * union it writes, its own or inline, whose Go type starts with the package's prefix
    * (`constant.Text`, A:message.go:5342@80df704; `time.Time`, H:build.go:115@8dd4897).
    */
-  private usesFieldPackage(
+  private hasFieldPackageUse(
     definition: IModelDefinition,
     context: IGoSdkContext,
     typePrefix: string,

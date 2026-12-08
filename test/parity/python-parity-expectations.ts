@@ -40,7 +40,7 @@ export const pythonParityExpectations: readonly IParityExpectation[] = [
     differenceCounts: [48, 1102, 0],
     owner: null,
     ownerReason: null,
-    checkOwners: [],
+    ownersByCheck: [],
   },
   {
     fixtureId: 'isaacus-python-12b6674c',
@@ -49,7 +49,7 @@ export const pythonParityExpectations: readonly IParityExpectation[] = [
     differenceCounts: [],
     owner: phase3Owner,
     ownerReason: phase3Reason,
-    checkOwners: [],
+    ownersByCheck: [],
   },
   {
     fixtureId: 'onebusaway-python-1.31.0',
@@ -65,7 +65,7 @@ export const pythonParityExpectations: readonly IParityExpectation[] = [
     differenceCounts: [0, 0, 0],
     owner: null,
     ownerReason: null,
-    checkOwners: [],
+    ownersByCheck: [],
   },
   {
     fixtureId: 'honcho-python-core-9be4f056',
@@ -82,7 +82,7 @@ export const pythonParityExpectations: readonly IParityExpectation[] = [
     differenceCounts: [],
     owner: phase3Owner,
     ownerReason: phase3Reason,
-    checkOwners: [],
+    ownersByCheck: [],
   },
   {
     fixtureId: 'lumaai-python-6360134a',
@@ -98,6 +98,6 @@ export const pythonParityExpectations: readonly IParityExpectation[] = [
     owner: phase3Owner,
     ownerReason:
       "D109 (user, 2026-12-06): check 2's 10 rows are a measured runtime-version difference, additive optional keyword arguments (client post/put/patch/delete `content`, Stream `options`) that the pinned anthropic-sdk-python changelog dates to 0.76.0 (2026-01-13) and 0.84.0 (2026-02-25), after lumaai 1.18.2 (2025-12-19); F22 acceptance 3 closes on lumaai, with a phase 3 re-check.",
-    checkOwners: [],
+    ownersByCheck: [],
   },
 ];

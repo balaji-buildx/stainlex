@@ -107,7 +107,7 @@ export class GoNamingService {
    * @param model - the SDK model.
    * @returns the model as Go names it: the same model when nothing was renamed.
    */
-  restoreClassClashNames(model: ISdkModel): ISdkModel {
+  toModelWithDeclaredClassNames(model: ISdkModel): ISdkModel {
     return this.modelRenameService.renameModels(
       model,
       new Map(

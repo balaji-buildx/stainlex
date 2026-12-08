@@ -31,6 +31,7 @@ pages can be read against each other.
 - **D125** keeps the G2 already-failing rule for a parent that fails only on environment errors; the fix is phase 3 (2026-12-08).
 - **D126** accepts the local parity run as the parity check when CI cannot fetch the archived Anthropic spec (2026-12-08).
 - **D127** is the phase 2 sign-off, a **draft** awaiting the user's signature (2026-12-08).
+- **D128** relicenses stainlex under AGPL-3.0-or-later, with a generated-output exception (2026-12-08).
 
 ---
 
@@ -234,3 +235,17 @@ build-and-unit and e2e finished.
 - **The names**: the 11 convention renames the user chose (2026-12-06) are applied in a separate merge (2026-12-08). The
   other proposed names stay on the [phase 2 names page](../07-implementation/phase-2/phase-2-names-to-confirm-v1.md).
 - **Not run, awaiting the next CI run**: the two-OS comparison and a full ubuntu run.
+
+### D128 — Stainlex is licensed under AGPL-3.0-or-later, with a generated-output exception
+
+The user's decision (2026-12-08).
+- Stainlex moves from Apache-2.0 (the root `package.json`'s declaration; the repository had no `LICENSE` file) to the
+  **GNU Affero General Public License, version 3 or later**. `LICENSE` holds the text as published at
+  https://www.gnu.org/licenses/agpl-3.0.txt (retrieved 2026-12-08), and `package.json` declares `AGPL-3.0-or-later`.
+- **Generated output is excepted** ([`LICENSE-EXCEPTION`](../../LICENSE-EXCEPTION), an additional permission
+  under AGPL section 7). Every file stainlex writes into an SDK, including the runtime files copied from
+  `packages/targets/*/runtime/`, is licensed under the licence the customer's config names, or Apache-2.0 if it
+  names none. The user chose this so that an adopted Stainless SDK, which ships under Apache-2.0 or MIT, keeps its
+  licence and its users take on no AGPL duty ([P5](../01-principles/principles.md), F46).
+- Unchanged: the licence a generated SDK carries is still read from its config, and `LicenseFileService` still writes
+  it.

@@ -59,13 +59,13 @@ export function loadBaselineManifest(repositoryRoot) {
 }
 
 /**
- * Lists the baselines the seed installs: every one the manifest names, except one it marks `unseeded`.
+ * Lists the baselines the seed installs: every one the manifest names, except one it marks `unseededBaselines`.
  *
  * @param {import('./interfaces/seed-plan.interface.ts').IBaselineTestsManifest} manifest - the seed manifest.
  * @returns {import('./interfaces/seed-plan.interface.ts').IBaselineTestsEntry[]} the seeded baselines, in order.
  */
 export function listSeededBaselines(manifest) {
-  return manifest.baselines.filter((baseline) => baseline.unseeded === undefined);
+  return manifest.baselines.filter((baseline) => baseline.unseededBaselines === undefined);
 }
 
 /**
@@ -242,7 +242,7 @@ export function planBaselineTestInstall(repositoryRoot, baseline, scratchDirecto
  * @param {import('./interfaces/seed-plan.interface.ts').ISeedHost} host - the machine.
  * @returns {string} the key.
  */
-export function computeBaselineSeedKey(repositoryRoot, host = process) {
+export function buildBaselineSeedKey(repositoryRoot, host = process) {
   const manifestText = readFileSync(join(repositoryRoot, manifestFile), 'utf8');
   const pins = listSeededBaselines(loadBaselineManifest(repositoryRoot)).flatMap((baseline) => {
     const reference = JSON.parse(
@@ -304,7 +304,7 @@ export function assertPinnedVersions(baseline, source, resolvedLockfile) {
 
 /**
  * Fetches each seeded baseline's pinned files, then installs its test toolchain online into pnpm's store. A
- * baseline the manifest marks `unseeded` is skipped, so the seed exits 0 and CI keeps what it seeded.
+ * baseline the manifest marks `unseededBaselines` is skipped, so the seed exits 0 and CI keeps what it seeded.
  *
  * @param {string} repositoryRoot - the stainlex checkout.
  */

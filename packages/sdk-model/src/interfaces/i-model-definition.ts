@@ -117,11 +117,11 @@ export interface IModelDefinition {
    * (`ModelWireUseService.recordWireUse`). Read by a target that leaves out a declared model no
    * method reaches unless `force_generation` keeps it (Go, D113); the others write every model.
    */
-  isMethodReached: boolean;
+  isReachedByMethod: boolean;
   /**
    * Whether a `force_generation` model reaches it: it is forced, or a forced model names it at any
-   * depth, or, for an alias, its target is so reached. Recorded with `isMethodReached`; Go writes a
+   * depth, or, for an alias, its target is so reached. Recorded with `isReachedByMethod`; Go writes a
    * model either reaches (D113, fix round 2).
    */
-  isForcedReached: boolean;
+  isReachedByForcedModel: boolean;
 }

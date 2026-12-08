@@ -1,0 +1,30 @@
+# Stainlex generated-output exception
+
+Stainlex is licensed under the GNU Affero General Public License, version 3 or (at your option) any later
+version ([`LICENSE`](LICENSE)). This exception is an additional permission under section 7 of that licence.
+
+## The exception
+
+**Generated output is not covered by the AGPL.** "Generated output" means every file stainlex writes into
+an SDK, artefact or repository it builds or integrates. That includes:
+
+- the SDK runtime files stainlex copies from `packages/targets/*/runtime/`;
+- the code, tests, READMEs, changelogs, workflows and other files its target writers produce;
+- the config `stainlex init` writes.
+
+You may use, modify and distribute generated output under the licence your configuration names for the
+SDK, or, if it names none, under the Apache License, Version 2.0. You may do this even where generated
+output contains material copied from stainlex's own source, such as the runtime files. Using stainlex to
+generate an SDK does not make that SDK, or any program that uses it, subject to the AGPL.
+
+## What stays under the AGPL
+
+Stainlex itself: the generator, the CLI, the GitHub Action, the Studio and language server, and every
+other part of this repository when used, modified or distributed as a program, or offered to users over a
+network. If you modify stainlex and let others use the modified version, including over a network, the
+AGPL's terms apply to that version.
+
+## Removing the exception
+
+If you modify stainlex, you may extend this exception to your version, or remove it from your version. You
+may not remove it from generated output already distributed under it.

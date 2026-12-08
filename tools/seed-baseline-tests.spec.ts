@@ -14,7 +14,7 @@ import type {
 } from './interfaces/seed-plan.interface.ts';
 import {
   assertPinnedVersions,
-  computeBaselineSeedKey,
+  buildBaselineSeedKey,
   listLockedPackages,
   listSeededBaselines,
   loadBaselineManifest,
@@ -143,7 +143,8 @@ describe('listSeededBaselines', () => {
       'hypeman-ts-22f83f9d',
     ]);
     expect(
-      manifest.baselines.find(({ fixture }) => fixture === 'grid-js-sdk-f876a478')?.unseeded,
+      manifest.baselines.find(({ fixture }) => fixture === 'grid-js-sdk-f876a478')
+        ?.unseededBaselines,
     ).toContain('D107');
   });
 });
@@ -335,9 +336,9 @@ describe('planBaselineTestInstall', () => {
 
   it('keys the seed by the manifest, the lockfile pin and the machine', () => {
     writeBaseline('pnpm-lock.yaml', pnpmLockfile);
-    const linuxKey = computeBaselineSeedKey(root, { platform: 'linux', arch: 'x64' });
+    const linuxKey = buildBaselineSeedKey(root, { platform: 'linux', arch: 'x64' });
 
-    expect(computeBaselineSeedKey(root, { platform: 'win32', arch: 'x64' })).not.toBe(linuxKey);
+    expect(buildBaselineSeedKey(root, { platform: 'win32', arch: 'x64' })).not.toBe(linuxKey);
     writeFileSync(
       join(root, 'test/reference/acme-ts/reference.json'),
       JSON.stringify({
@@ -347,6 +348,6 @@ describe('planBaselineTestInstall', () => {
         },
       }),
     );
-    expect(computeBaselineSeedKey(root, { platform: 'linux', arch: 'x64' })).not.toBe(linuxKey);
+    expect(buildBaselineSeedKey(root, { platform: 'linux', arch: 'x64' })).not.toBe(linuxKey);
   });
 });
