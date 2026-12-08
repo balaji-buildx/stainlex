@@ -14,6 +14,7 @@ users.
 | [What we are building](what-we-are-building.md) | The whole idea on one page: the problem, the pipeline, what "full functionality" means, and what is already decided. **Read this first.** |
 | [Why now](why-now.md) | The 2026-05-18 Stainless wind-down, what customers are left holding, why switching generators breaks users, and the gap stainlex fills. |
 | [How stainlex works](how-stainlex-works.md) | One generation run end to end, from ingest to publish, with the feature that owns each stage, and where a migrating Stainless customer enters. |
+| [Where stainlex excels](where-stainlex-excels.md) | Completion at the phase 2 close (52% of features built, 70% working), the six strengths with their evidence and limits, the competitor comparison, and where competitors lead today. |
 | [Success metric](success-metric.md) | Zero breaking changes for migrated users, plus eight supporting metrics (config acceptance, runtime conformance, determinism…) with v1.0 targets. |
 | [Glossary](glossary.md) | Every term used across the wiki, defined once. |
 | [How to use this wiki](how-to-use-this-wiki.md) | Reading orders for people and LLMs, conventions, what lives where, and the feature-page template. |
