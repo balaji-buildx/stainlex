@@ -7,9 +7,6 @@ phase: 2
 depends_on: [F4, F37, F38, F41, F42]
 stainless_keys: []
 open_in_later_phase:
-  - criterion: The `stainlex init` fallback for `guess_config` with no assist plugin
-    owner: M7
-    reason: task 585 builds from the existing config and raises `Action/GuessConfigWithoutAssist`; the bootstrap fallback is wired when `init` leaves its later-phase stubs
   - criterion: Config branches in the action
     owner: 569-W
     reason: `build --integrate --config-branch` reaches `ConfigBranchService` since 569-W, but no action mode passes a config branch
@@ -197,3 +194,5 @@ GitHub's activity types, `push.branches`, `concurrency`, step outputs and `actio
 [F38](f38-versioning-and-release.md), [F41](f41-breaking-change-detection.md),
 [F42](f42-stainlex-cli.md)
 **Applies:** [P6, P8, P10](../01-principles/principles.md) · **Catalogue:** [all features](index.md)
+
+**Note (2026-12-06, M7 close, `p2-c-init-fallback`): the `guess_config` fallback to `init` is wired in `build` mode.** The first entry of `open_in_later_phase` is removed: it waited for `init` to leave its later-phase stubs, and [F9](f09-config-bootstrap.md) is `built`. With `guess_config` set, `build` mode now runs `stainlex init` in the checkout when no config exists (neither `config_path` nor discovery finds one), then builds the drafted `stainlex.yml`. It raises `Action/GuessConfigWithoutAssist` naming the drafted file and saying `init` drafts the TypeScript target only (`initTargets`), and the file exists in that run's checkout only, so the Note asks for it to be committed. Where a config exists, `init` does not run, because it never replaces a config (F9 acceptance 4) and would write `stainlex.init.yml` beside it; the Note says the existing config is used. A run whose `init` wrote nothing (an invalid spec) returns `init`'s diagnostics and builds nothing. The other modes keep the existing-config Note. This matches the [F04](f04-diagnostics.md) row. Stainlex's choices, UNCONFIRMED against Stainless: running the fallback in `build` mode only, and treating `config_path` as an existing config. Upstream's `guess_config` is described as updating an existing config and as excluded with `config_path`; see [platform workflow](../03-stainless-reference/platform-workflow.md). The test is in `apps/action/src/services/build-mode.service.spec.ts` (`BuildModeService guess_config`).

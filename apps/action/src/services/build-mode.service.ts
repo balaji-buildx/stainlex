@@ -1,7 +1,12 @@
 import { readFile } from 'node:fs/promises';
 
+import { ConfigFileNotFoundException } from '@stainlex/config';
 import { DiffBuildFailedException, type IBuildRequest } from '@stainlex/core';
-import { DiagnosticSeverity, type IDiagnostic } from '@stainlex/diagnostics';
+import {
+  DiagnosticSeverity,
+  type IDiagnostic,
+  PipelineStoppedException,
+} from '@stainlex/diagnostics';
 import {
   configHashTrailerKey,
   GithubGitHost,
@@ -61,13 +66,18 @@ export class BuildModeService implements IActionModeRunner {
   /**
    * Builds, unless the push is the generator's own commit.
    *
-   * @param inputs - the action's inputs; `config_path`, `oas_path`, `fail_on` and
+   * @param inputs - the action's inputs; `config_path`, `oas_path`, `fail_on`, `guess_config` and
    *   `multiple_commit_messages` are used.
    * @param environment - the process environment, which names the event file.
    * @returns the build's diagnostics, with one `Action/InputNotUsed` Note per set input the build
-   *   does not use, the `Action/CommitMessageNotComputed` Note on a first commit, and the build's own
-   *   failure when it stopped on one. A run the loop guard skipped has neither.
+   *   does not use, the `Action/GuessConfigWithoutAssist` Note when `guess_config` is set, the
+   *   `Action/CommitMessageNotComputed` Note on a first commit, and the build's own failure when it
+   *   stopped on one. A run the loop guard skipped has none of them. A run whose `init` fallback
+   *   wrote no config (an invalid spec) returns `init`'s diagnostics and builds nothing.
    * @remarks
+   * `guess_config` with no config runs `stainlex init` in the checkout first, so the build uses the
+   * drafted config (F40 entry 1, F9); where a config exists, or `config_path` names one, `init` does
+   * not run and the existing config is built.
    * The loop guard: a push whose head commit message carries the `Stainlex-Generator`,
    * `Stainlex-Spec-Hash` and `Stainlex-Config-Hash` trailers is skipped, because the action's own
    * push of `generated` would otherwise start the action again. All three are needed, so a person's
@@ -85,6 +95,12 @@ export class BuildModeService implements IActionModeRunner {
     const isPerTarget = inputs.multipleCommitMessages ?? true;
     const base = `${checkoutRevision}${firstParentSuffix}`;
     const notes: IDiagnostic[] = [];
+    if (!(await this.draftConfigIfRequested(inputs, request, notes))) {
+      return {
+        diagnostics: [...this.toUnusedInputNotes(inputs, environment), ...notes],
+        error: null,
+      };
+    }
     const outcome = await this.parts.stainlexCore.build({
       ...request,
       ...(reviewHost === undefined ? {} : { reviewHost }),
@@ -101,6 +117,68 @@ export class BuildModeService implements IActionModeRunner {
       ],
       error: outcome.error,
     };
+  }
+
+  /**
+   * Runs `stainlex init` when `guess_config` is set and the checkout has no config.
+   *
+   * @param inputs - the action's inputs.
+   * @param request - the build request, whose start directory and spec `init` shares.
+   * @param notes - where the `Action/GuessConfigWithoutAssist` Note, or `init`'s diagnostics when it
+   *   wrote nothing, go.
+   * @returns `false` when `init` wrote no config, so there is nothing to build; else `true`.
+   */
+  private async draftConfigIfRequested(
+    inputs: IActionInputs,
+    request: IBuildRequest,
+    notes: IDiagnostic[],
+  ): Promise<boolean> {
+    if (!inputs.guessConfig) {
+      return true;
+    }
+    if (this.isConfigPresent(request)) {
+      notes.push(this.parts.actionInputService.toGuessConfigNote(null));
+      return true;
+    }
+    const initOutcome = await this.parts.stainlexCore.init({
+      ...request,
+      org: null,
+      isIntegrating: false,
+      isPushing: false,
+    });
+    if (initOutcome.configPath === null) {
+      notes.push(...initOutcome.diagnostics);
+      return false;
+    }
+    notes.push(this.parts.actionInputService.toGuessConfigNote(initOutcome.configPath));
+    return true;
+  }
+
+  /**
+   * Whether the build would find a config: `config_path` names one, or discovery finds one.
+   *
+   * @remarks A directory holding several configs counts as present: the build then refuses it with
+   *   `Migration/AmbiguousConfigFile`, which `init` must not hide by writing another.
+   */
+  private isConfigPresent(request: IBuildRequest): boolean {
+    if (request.configOverride !== null) {
+      return true;
+    }
+    try {
+      this.parts.workspaceDiscoveryService.discover(
+        request,
+        this.parts.diagnosticsModule.createCollector(),
+      );
+      return true;
+    } catch (error) {
+      if (error instanceof ConfigFileNotFoundException) {
+        return false;
+      }
+      if (error instanceof PipelineStoppedException) {
+        return true;
+      }
+      throw error;
+    }
   }
 
   /**

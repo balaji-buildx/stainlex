@@ -131,7 +131,7 @@ export class AdoptionRegenerationRunner {
       clock: { now: () => new Date(0) },
       random: { nextFloat: () => 0.5 },
     });
-    const testsSkipped: Pick<IStainlexCore, 'build' | 'diff'> = {
+    const testsSkipped: Pick<IStainlexCore, 'build' | 'diff' | 'init'> = {
       build: (request) =>
         core.build({
           ...request,
@@ -139,6 +139,7 @@ export class AdoptionRegenerationRunner {
           selectedTargets: fixture.selectedTargets,
         }),
       diff: (request) => core.diff({ ...request, selectedTargets: fixture.selectedTargets }),
+      init: (request) => core.init(request),
     };
     const buildMode = createBuildModeRunner(
       testsSkipped,

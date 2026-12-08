@@ -160,15 +160,15 @@ function createComputedCommitMessageService(
  * Wires the `build` mode (F40; M6 design §3.2.9), whose generated commit carries the message computed
  * from the SDK-model diff.
  *
- * @param stainlexCore - the pipeline, which builds with `--integrate --push` and diffs for the
- *   commit message.
+ * @param stainlexCore - the pipeline, which builds with `--integrate --push`, diffs for the
+ *   commit message and drafts a config with `init` for `guess_config`.
  * @param actionInputService - raises the Notes for set inputs the mode does not use.
  * @param startDirectory - the checkout the run starts in.
  * @param childProcessService - runs git, for the shallow-checkout check.
  * @returns the mode, which runs standalone and as push mode's fallback.
  */
 export function createBuildModeRunner(
-  stainlexCore: Pick<IStainlexCore, 'build' | 'diff'>,
+  stainlexCore: Pick<IStainlexCore, 'build' | 'diff' | 'init'>,
   actionInputService: ActionInputService,
   startDirectory: string,
   childProcessService: ChildProcessService,
@@ -176,6 +176,9 @@ export function createBuildModeRunner(
   const gitRepositoryService = new GitRepositoryService(childProcessService, gitExecutable);
   return new BuildModeService({
     stainlexCore,
+    workspaceDiscoveryService: createConfigModule(new YamlSourceService())
+      .workspaceDiscoveryService,
+    diagnosticsModule: createDiagnosticsModule(),
     actionInputService,
     computedCommitMessageService: createComputedCommitMessageService(stainlexCore),
     gitRepositoryService,
