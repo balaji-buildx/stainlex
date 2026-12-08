@@ -1,6 +1,6 @@
 ---
 title: Decision log — phase 2, close
-count: 10
+count: 14
 date: 2026-12-08
 ---
 
@@ -30,6 +30,7 @@ pages can be read against each other.
 - **D124** re-owns hypeman-ts's 73 check 2 rows to phase 3 (2026-12-08).
 - **D125** keeps the G2 already-failing rule for a parent that fails only on environment errors; the fix is phase 3 (2026-12-08).
 - **D126** accepts the local parity run as the parity check when CI cannot fetch the archived Anthropic spec (2026-12-08).
+- **D127** is the phase 2 sign-off, a **draft** awaiting the user's signature (2026-12-08).
 
 ---
 
@@ -179,3 +180,57 @@ The user's decision (2026-12-08).
   1 skipped, reading the copy cached locally with the pinned SHA-256.
 - **Owner: phase 3**, to re-pin the spec to a source CI can fetch (or a re-captured archive copy) so the CI Parity job
   runs again. The CI run's other jobs stand on their own results.
+
+### D127 — Phase 2 closed (draft, awaiting the user's signature)
+
+**DRAFT, 2026-12-08. Not signed.** The user signs this entry; the controller never marks it signed. Until then phase 2
+is built, with its sign-off pending.
+
+**What it would decide.** Phase 2 (M4 to M7, [phase 2 plan](../07-implementation/phase-2-plan-v1.md)) is closed, with
+every item below either met, ruled, or owned by phase 3. `python tools/check-phase-gate.py --closing 2` passes
+(2026-12-08).
+
+**The proofs it rests on.**
+- **M4: no proof page.** Task 330 (the M4 proof) was never written: it waited on the paid CI run
+  ([ON-47](overnight-decisions-2026-11-11.md), [ON-68](overnight-decisions-2026-11-13.md)), which the user stopped on
+  2026-12-08. When M5 started, M4's local gates were green except one test that needed the user's online seed (ON-47). The user decides whether this entry also closes M4,
+  and so whether D104, reserved for the M4 sign-off, stays free.
+- **M5:** [M5a](../07-implementation/phase-2/m5a-proof-v1.md), [M5b](../07-implementation/phase-2/m5b-proof-v1.md),
+  [M5c](../07-implementation/phase-2/m5c-proof-v1.md) and the [M5 close](../07-implementation/phase-2/m5-proof-v1.md).
+- **M6:** [M6a](../07-implementation/phase-2/m6a-proof-v1.md) only. **No M6 close proof** (task 599) was written; M6b's
+  evidence is on the F37 to F40 pages and in D117.
+- **M7:** the [M7 proof](../07-implementation/phase-2/m7-design-notes-v1.md) (task 657), with
+  [parity report v2](../07-implementation/phase-2/parity-report-v2.md).
+
+**Local gates, not CI.** The user decided on 2026-12-08 to stop CI and rely on local gates. The local full gate at
+`566c6af6` passed (typecheck, lint, `verify-wiki`, build; unit 7456 passed and 3 skipped; parity 206 passed and 1
+skipped); `87354f02` and task 652 were checked on their affected specs. CI run 48092809076 passed lint, formatting,
+typecheck and the runtime matrix; its Parity job failed before any test ran (D126); the user cancelled it before
+build-and-unit and e2e finished.
+
+**Unmet, or not run, at phase 2.**
+- Success metric M4 is not met ([D121](#d121--success-metric-m4-is-not-met-at-phase-2)): no language has a qualifying
+  tier A fixture at zero (0 of 3 needed in each); Go also has only one tier A fixture (ON-12).
+- F21 acceptance 4 and F23 acceptance 3: the wire-equality parts are phase 3 (D108). F21 acceptance 4 is open; F23
+  acceptance 3 closes on checks 1 and 2.
+- hypeman-ts's 73 check 2 rows ([D124](#d124--hypeman-tss-73-check-2-rows-go-to-phase-3)).
+- The G2 environment-only parent ([D125](#d125--a-parent-failing-only-on-environment-errors-stays-already-failing-phase-3)).
+- CI's parity spec fetch ([D126](#d126--parity-passes-on-the-local-run-cis-spec-fetch-goes-to-phase-3)).
+- The two-OS byte identity run: **not run** (CI stopped by the user). Windows only: 36 fixtures identical over two
+  runs, SHA-256 `35b34f2550db3a9790c353dd46397ceb5b7253239ce6819724d09731672d6984`. So success metric M6 is shown on
+  one OS. Owner: the next CI run.
+- The one green ubuntu CI run of the M7b close: not met, for the same reason.
+- Success metric M5 is met on one fixture per language (D119), not on three.
+- Every other phase 3 entry the gate reads, listed by F-page in the M7 proof's "Re-owned to phase 3" (D107, D111,
+  D112, D114 to D117, D120, D122, D123 among them).
+
+**For the user to confirm or overturn.**
+- **The overnight rulings**, none confirmed yet: ON-1 to ON-32 and ON-34
+  ([part 1](overnight-decisions-2026-11-10.md)), ON-35 to ON-58 ([part 2](overnight-decisions-2026-11-11.md)), ON-59 to
+  ON-67 and ON-70 ([part 3](overnight-decisions-2026-11-13.md)); the [digest](overnight-rulings-digest-v1.md) covers
+  ON-1 to ON-66. ON-33 has no section. ON-68 and ON-69 record the user's own approvals and need no ruling. Each moves
+  into a decision log only once the user confirms it.
+- **Bun's owner**: proposed phase 3 on the M7 design notes' runtime matrix; D115 does not cover Bun.
+- **The names**: the 11 convention renames the user chose (2026-12-06) are applied in a separate merge (2026-12-08). The
+  other proposed names stay on the [phase 2 names page](../07-implementation/phase-2/phase-2-names-to-confirm-v1.md).
+- **Not run, awaiting the next CI run**: the two-OS comparison and a full ubuntu run.
