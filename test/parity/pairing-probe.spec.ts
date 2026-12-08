@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { FixtureTier } from './enums/fixture-tier.enum.js';
 import { fixtureMatrix } from './fixture-matrix.js';
-import { probePairing, readPairingSurface } from './pairing-probe.js';
+import { probeApiMdPairing, probePairing, readPairingSurface } from './pairing-probe.js';
 
 /** A Python `api.md` with a type block, a heading and two method lines, as the Python writer lays it. */
 const pythonApiMd = [
@@ -93,5 +93,40 @@ describe('the tier C pairing probe over two api.md files', () => {
     expect(outcome.demotionReason).toBe(
       'endpoint count 1 differs from R0 2; missing from stainlex: stops.list',
     );
+  });
+
+  it('records both endpoint counts in the outcome', () => {
+    const outcome = probePairing(
+      tierCRow,
+      readPairingSurface(pythonApiMd),
+      readPairingSurface(pythonApiMd),
+    );
+    expect(outcome.stainlexEndpointCount).toBe(2);
+    expect(outcome.r0EndpointCount).toBe(2);
+  });
+
+  it('demotes two api.md files that list no endpoints, so nothing is paired on an empty read', () => {
+    const outcome = probePairing(
+      tierCRow,
+      readPairingSurface('# Shared Types\n'),
+      readPairingSurface('# Shared Types\n'),
+    );
+    expect(outcome.paired).toBe(false);
+    expect(outcome.demotionReason).toBe(
+      'an api.md lists no endpoints (stainlex 0, R0 0), so nothing was compared',
+    );
+    expect(outcome.checksToRun).toEqual([]);
+  });
+
+  it('runs no check for an unpaired tier C row read from its two api.md texts', () => {
+    const stainlexApiMd = pythonApiMd
+      .split('\n')
+      .filter((line) => !line.includes('>list<'))
+      .join('\n');
+    for (const row of tierCRows) {
+      const outcome = probeApiMdPairing(row, stainlexApiMd, pythonApiMd);
+      expect(outcome.paired).toBe(false);
+      expect(outcome.checksToRun).toEqual([]);
+    }
   });
 });

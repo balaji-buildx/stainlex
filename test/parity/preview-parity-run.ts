@@ -1,19 +1,21 @@
-import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, join, relative } from 'node:path';
 
 import { DiagnosticCollector, diagnosticCatalogue, FailOnThreshold } from '@stainlex/diagnostics';
 
 import type { BuildService } from '../../packages/core/src/services/build.service.js';
 import { FixtureTier } from './enums/fixture-tier.enum.js';
+import { ApiMdMissingException } from './exceptions/api-md-missing.exception.js';
 import { restrictToFixtureChecks } from './fixture-check-scope.js';
 import { fixtureMatrix } from './fixture-matrix.js';
 import type { IBuildRefusal } from './interfaces/i-build-refusal.js';
+import type { ILaidCustomCode } from './interfaces/i-laid-custom-code.js';
 import type { IPairingProbeOutcome } from './interfaces/i-pairing-probe-outcome.js';
 import type { IParityFixture } from './interfaces/i-parity-fixture.js';
-import type { ILaidCustomCode } from './interfaces/i-laid-custom-code.js';
 import type { IParityRunOutcome } from './interfaces/i-parity-run-outcome.js';
 import type { IPreviewParityInput } from './interfaces/i-preview-parity-input.js';
 import type { IPreviewParityTarget } from './interfaces/i-preview-parity-target.js';
+import { probeApiMdPairing } from './pairing-probe.js';
 import {
   commitBaselineRepository,
   listRefusingCodes,
@@ -26,7 +28,6 @@ import {
   toSingleTargetConfig,
   writeResultFile,
 } from './parity-run-support.js';
-import { probePairing, readPairingSurface } from './pairing-probe.js';
 import { createPreviewBuildService } from './preview-build-pipeline.js';
 import { overlayCustomCode } from './typescript-parity-run.js';
 
@@ -90,6 +91,9 @@ export class PreviewParityRun {
     const repositoryPath = this.writeBaselineRepository();
     const headDirectory = join(this.projectDirectory, 'out');
     const pairingProbe = this.probeTierCPairing(repositoryPath, headDirectory);
+    if (pairingProbe !== null && pairingProbe.checksToRun.length === 0) {
+      return { refusal: null, result: null, parityCodes: [], pairingProbe };
+    }
     await this.layCustomCode(repositoryPath, headDirectory);
     const result = await parityRunner.run({
       fixture: this.input.fixtureId,
@@ -115,11 +119,13 @@ export class PreviewParityRun {
 
   /**
    * Runs the tier C pairing probe (M7 design section 3.4) on a tier C row, reading the `api.md` of the
-   * baseline (R0) and the one the writer wrote, and records the outcome in `pairing-probe.json`.
+   * baseline (R0) and the one the writer wrote, and records the outcome in `pairing-probe.json`. A
+   * demoted row runs no check (its `checksToRun` is empty).
    *
    * @param repositoryPath - the baseline repository.
    * @param headDirectory - the new SDK.
    * @returns the probe's outcome, or `null` when the row is not tier C.
+   * @throws ApiMdMissingException when a tier C row's baseline or written SDK has no `api.md`.
    */
   private probeTierCPairing(
     repositoryPath: string,
@@ -129,10 +135,10 @@ export class PreviewParityRun {
     if (row.tier !== FixtureTier.c) {
       return null;
     }
-    const pairingProbe = probePairing(
+    const pairingProbe = probeApiMdPairing(
       row,
-      readPairingSurface(readFileSync(join(headDirectory, 'api.md'), 'utf8')),
-      readPairingSurface(readFileSync(join(repositoryPath, 'api.md'), 'utf8')),
+      this.readApiMd('stainlex', headDirectory),
+      this.readApiMd('R0', repositoryPath),
     );
     writeResultFile(join(this.resultsDirectory, 'pairing-probe.json'), pairingProbe);
     return pairingProbe;
@@ -157,6 +163,22 @@ export class PreviewParityRun {
       (await this.target.carryCustomCodeRequirements?.(repositoryPath, headDirectory)) ?? [];
     const laidCustomCode: ILaidCustomCode = { ...overlay, carriedRequirements };
     writeResultFile(join(this.resultsDirectory, 'custom-code.json'), laidCustomCode);
+  }
+
+  /**
+   * Reads one side's `api.md` for the pairing probe.
+   *
+   * @param side - whose `api.md` it is (`stainlex` or `R0`).
+   * @param directory - the SDK or baseline repository holding it.
+   * @returns its text.
+   * @throws ApiMdMissingException when the directory has no `api.md`.
+   */
+  private readApiMd(side: string, directory: string): string {
+    const path = join(directory, 'api.md');
+    if (!existsSync(path)) {
+      throw new ApiMdMissingException(this.input.fixtureId, side, path);
+    }
+    return readFileSync(path, 'utf8');
   }
 
   /**
