@@ -1,0 +1,20 @@
+# Synthetic regeneration 7 of 10, the Python variant (user decision 2026-12-06, M7 close triage B-6 (a)):
+# lumaai-python takes this patch in place of 07-add-optional-header.yml. The shared patch adds a scalar
+# header parameter, which no pinned Stainless Python SDK shows, so the Python writer refuses it
+# ("a header parameter", F22, UNCONFIRMED); that refusal stays, owned by phase 3. This variant is the
+# same kind of change, a request-side addition on the anchor operation, in a shape a pin shows: an
+# optional boolean query parameter beside the body. H shows query arguments beside a body
+# (H resources/workspaces/workspaces.py:138-140@9be4f05: `page`, `size`, then the body's `filters`) and an
+# optional boolean query argument beside a body (H resources/workspaces/sessions/messages.py:189-193@9be4f05:
+# `reverse: Optional[bool]` beside `filters`); python output observed, part 5.
+summary: add an optional query flag
+edits:
+  - target: anchorOperation
+    merge:
+      parameters:
+        - name: adoption_trace
+          in: query
+          required: false
+          description: Whether the server traces this adoption request.
+          schema:
+            type: boolean

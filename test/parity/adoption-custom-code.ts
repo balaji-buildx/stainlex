@@ -35,7 +35,13 @@ export function layCustomCode(workingPath: string, source: ICustomCodeSource): v
   const overlay = parseDocument(readFileSync(join(overlayDirectory, overlayFile), 'utf8'));
   const directory = String(overlay.getIn(['generatedLine', 'directory']));
   const suffix = String(overlay.getIn(['generatedLine', 'suffix']));
-  editGeneratedLine(join(workingPath, directory), source.anchorDescription, suffix);
+  const after = overlay.getIn(['generatedLine', 'after']);
+  editGeneratedLine(
+    join(workingPath, directory),
+    source.anchorDescription,
+    suffix,
+    typeof after === 'string' ? after : null,
+  );
   const operationDirectory = String(overlay.getIn(['operationFileLine', 'directory']));
   const pathText = String(overlay.getIn(['operationFileLine', 'pathPattern'])).replace(
     '{path}',
@@ -52,16 +58,28 @@ export function layCustomCode(workingPath: string, source: ICustomCodeSource): v
 }
 
 /**
- * Appends a suffix to the first line, in sorted path order under a directory, that holds a text.
+ * Appends a suffix to the first line, in sorted path order under a directory, that holds a text;
+ * with `after`, to the first such line after the first line holding `after`, in the first file
+ * holding `after`.
  *
  * @param directory - where to look.
  * @param text - the text the line holds.
  * @param suffix - what to append.
- * @throws Error when no line holds the text.
+ * @param after - the text of a line the edited line must follow, or `null` for none.
+ * @throws Error when no line holds the text, or none after `after`.
  */
-function editGeneratedLine(directory: string, text: string, suffix: string): void {
-  const [path, lines] = findFileHolding(directory, text);
-  const index = lines.findIndex((line) => line.includes(text));
+function editGeneratedLine(
+  directory: string,
+  text: string,
+  suffix: string,
+  after: string | null,
+): void {
+  const [path, lines] = findFileHolding(directory, after ?? text);
+  const start = after === null ? 0 : lines.findIndex((line) => line.includes(after));
+  const index = lines.findIndex((line, position) => position >= start && line.includes(text));
+  if (index === -1) {
+    throw new Error(`no line of ${path} after "${after ?? ''}" holds "${text}"`);
+  }
   lines[index] = `${lines[index] ?? ''}${suffix}`;
   writeFileSync(path, lines.join('\n'));
 }

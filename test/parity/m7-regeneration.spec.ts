@@ -27,6 +27,7 @@ import type { IFixtureConflictMeasurement } from './interfaces/i-fixture-conflic
 import type { IAdoptionRegeneration } from './interfaces/i-adoption-regeneration.js';
 import type { ICustomCodeDiff } from './interfaces/i-custom-code-diff.js';
 import type { IExpectedRefusingCode } from './interfaces/i-expected-refusing-code.js';
+import type { ISpecPatchVariant } from './interfaces/i-spec-patch-variant.js';
 import { repositoryRoot, writeResultFile } from './parity-run-support.js';
 
 /**
@@ -108,7 +109,9 @@ describe.each(adoptionRegenerationFixtures)('$fixtureId: adopt and 10 regenerati
     await adopt();
     await rebuildUnchanged();
     for (let index = 1; index <= listSpecPatchFiles().length; index += 1) {
-      regenerations.push(await regenerate(index, applySpecPatches(pinned, index)));
+      regenerations.push(
+        await regenerate(index, applySpecPatches(pinned, index, fixture.specPatchVariants)),
+      );
       if (index === 1) {
         pingFiles = repository.gitMirror([
           'grep',
@@ -255,8 +258,13 @@ describe.each(adoptionRegenerationFixtures)('$fixtureId: adopt and 10 regenerati
       }
       // 04 (a response field) and 10 (a deprecation) change a file that carries a custom edit, away
       // from the edited line; the pick merges and the custom line survives (the invariant above).
+      // Where the writer writes no operation deprecation (Python, observed), 10 changes no source file.
       expect(patch04?.changedPaths.filter((path) => editedFiles.includes(path))).not.toEqual([]);
-      expect(patch10?.changedPaths.filter((path) => editedFiles.includes(path))).not.toEqual([]);
+      if (fixture.isOperationDeprecationWritten === true) {
+        expect(patch10?.changedPaths.filter((path) => editedFiles.includes(path))).not.toEqual([]);
+      } else {
+        expect(patch10?.changedPaths.filter((path) => path.startsWith('src/'))).toEqual([]);
+      }
       // 08 changes the anchor operation's description: where the writer writes it, a source file
       // changes and still merges; where it does not (TypeScript, observed), no source file changes.
       expect(patch08?.changedPaths.some((path) => path.startsWith('src/'))).toBe(
@@ -495,6 +503,17 @@ describe('the adoption fixtures', () => {
     expect(listed).toEqual(expected);
     expect(unadoptedFixtures.every(({ reason, owner }) => reason !== '' && owner !== '')).toBe(
       true,
+    );
+  });
+
+  it('refuses a spec patch variant that replaces no shared patch', () => {
+    const variant: ISpecPatchVariant = {
+      replacedFile: '07-missing.yml',
+      variantFile: 'python/07-x.yml',
+      reason: 'x',
+    };
+    expect(() => applySpecPatches({ specText: '', configText: '' }, 0, [variant])).toThrow(
+      'replaces no shared patch',
     );
   });
 });
