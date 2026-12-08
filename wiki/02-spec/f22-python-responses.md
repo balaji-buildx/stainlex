@@ -96,5 +96,6 @@ Specs: `model-file.service.spec.ts`, `resource-file.service.spec.ts`, the finder
 - **A scalar header parameter: still refused** (`a header parameter`, UNCONFIRMED). No pin shows one. A's joined
   `betas` list is the only header form, and it is already written. Lumaai's patch 07 header therefore stops
   regenerations 7 to 10. *Update 2026-12-06 (task patch07, user decision on M7 close triage B-6 (a)):* lumaai now
-  takes a Python variant of patch 07 (an optional query flag), so all 10 build; the header refusal stays, owned by
+  takes a Python variant of patch 07, an optional boolean query parameter beside the body (`H resources/workspaces/workspaces.py:138-140`,
+  `resources/workspaces/sessions/messages.py:189-193@9be4f05`), so all 10 build; the header refusal stays, owned by
   phase 3 ([F46](f46-stainless-migration.md)).

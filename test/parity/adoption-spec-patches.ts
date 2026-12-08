@@ -37,20 +37,25 @@ export function listSpecPatchFiles(): string[] {
  * @param variants - the fixture's own versions of shared patches, each read in place of the file it
  *   replaces (none by default).
  * @returns the patched texts; the pinned texts themselves when `count` is 0.
- * @throws Error when an anchor or a patch's shape is missing.
+ * @throws Error when an anchor or a patch's shape is missing, or a variant names no shared patch.
  */
 export function applySpecPatches(
   inputs: IAdoptionInputs,
   count: number,
   variants: readonly ISpecPatchVariant[] = [],
 ): IAdoptionInputs {
+  const sharedFiles = listSpecPatchFiles();
+  const unmatched = variants.find(({ replacedFile }) => !sharedFiles.includes(replacedFile));
+  if (unmatched !== undefined) {
+    throw new Error(`the spec patch variant ${unmatched.variantFile} replaces no shared patch`);
+  }
   if (count === 0) {
     return inputs;
   }
   const spec = parseDocument(inputs.specText);
   const config = parseDocument(inputs.configText);
   const anchors = resolveAnchors(spec, config);
-  for (const shared of listSpecPatchFiles().slice(0, count)) {
+  for (const shared of sharedFiles.slice(0, count)) {
     const file =
       variants.find(({ replacedFile }) => replacedFile === shared)?.variantFile ?? shared;
     const patch = parseDocument(readFileSync(join(specPatchDirectory, file), 'utf8'));

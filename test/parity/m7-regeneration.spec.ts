@@ -29,6 +29,7 @@ import type { IFixtureConflictMeasurement } from './interfaces/i-fixture-conflic
 import type { IAdoptionRegeneration } from './interfaces/i-adoption-regeneration.js';
 import type { ICustomCodeDiff } from './interfaces/i-custom-code-diff.js';
 import type { IExpectedRefusingCode } from './interfaces/i-expected-refusing-code.js';
+import type { ISpecPatchVariant } from './interfaces/i-spec-patch-variant.js';
 import { repositoryRoot, writeResultFile } from './parity-run-support.js';
 
 /**
@@ -504,6 +505,17 @@ describe('the adoption fixtures', () => {
     expect(listed).toEqual(expected);
     expect(unadoptedFixtures.every(({ reason, owner }) => reason !== '' && owner !== '')).toBe(
       true,
+    );
+  });
+
+  it('refuses a spec patch variant that replaces no shared patch', () => {
+    const variant: ISpecPatchVariant = {
+      replacedFile: '07-missing.yml',
+      variantFile: 'python/07-x.yml',
+      reason: 'x',
+    };
+    expect(() => applySpecPatches({ specText: '', configText: '' }, 0, [variant])).toThrow(
+      'replaces no shared patch',
     );
   });
 });

@@ -88,7 +88,7 @@ export const adoptionRegenerationFixtures: IAdoptionRegenerationFixture[] = [
         replacedFile: '07-add-optional-header.yml',
         variantFile: 'python/07-add-optional-query-flag.yml',
         reason:
-          'The shared patch 07 adds a scalar header parameter, which no pinned Stainless Python SDK shows, so the Python writer refuses it ("a header parameter", F22, UNCONFIRMED); that refusal stays, owned by phase 3. By the user decision of 2026-12-06 (M7 close triage B-6 (a)), lumaai takes a comparable request-side addition in a shape a pin shows: an optional boolean query parameter beside the body, as honcho-python shows (H resources/workspaces/workspaces.py:138-140@9be4f05).',
+          'The shared patch 07 adds a scalar header parameter, which no pinned Stainless Python SDK shows, so the Python writer refuses it ("a header parameter", F22, UNCONFIRMED); that refusal stays, owned by phase 3. By the user decision of 2026-12-06 (M7 close triage B-6 (a)), lumaai takes a comparable request-side addition in a shape a pin shows: an optional boolean query parameter beside the body. honcho-python shows query arguments beside a body (H resources/workspaces/workspaces.py:138-140@9be4f05) and an optional boolean query argument, reverse, beside a body (H resources/workspaces/sessions/messages.py:189-193@9be4f05).',
       },
     ],
     releaseFiles: ['.release-please-manifest.json', 'release-please-config.json', 'CHANGELOG.md'],
