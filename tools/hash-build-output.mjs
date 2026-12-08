@@ -20,11 +20,12 @@
 //   --os   the label in the file name (default: `process.platform`)
 
 import { spawnSync } from 'node:child_process';
-import { cpSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
+import { listDeterminismFixtures } from '../test/support/determinism-fixtures.mts';
 import {
   requireExpectedFixtures,
   requireWrittenOutputPath,
@@ -33,29 +34,9 @@ import { buildTreeManifest } from '../test/support/tree-manifest.mts';
 
 const repositoryRoot = fileURLToPath(new URL('..', import.meta.url));
 const cliPath = join(repositoryRoot, 'apps/cli/dist/main.js');
-const conformanceFixtures = join(repositoryRoot, 'packages/conformance/fixtures');
 /** The CLI's JSON document for a fixture is a few KB; this is generous, never silently truncating. */
 const cliOutputLimitBytes = 64 * 1024 * 1024;
 const cliTimeoutMs = 240_000;
-
-/**
- * The fixtures whose built SDK is hashed, in a fixed order.
- * `test/fixtures/openapi/remote*` is left out on purpose: it reads the network.
- *
- * @returns {IFixtureSource[]} each fixture's manifest key and source directory
- */
-function listFixtures() {
-  const fixed = ['acme/m0', 'acme/m1', 'readme', 'endpoints-30'].map((name) => ({
-    name,
-    directory: join(repositoryRoot, 'test/fixtures', name),
-  }));
-  const conformance = readdirSync(conformanceFixtures, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory())
-    .map((entry) => entry.name)
-    .sort()
-    .map((name) => ({ name: `conformance/${name}`, directory: join(conformanceFixtures, name) }));
-  return [...fixed, ...conformance];
-}
 
 /**
  * Reads one `--flag value` pair from the command line.
@@ -78,6 +59,22 @@ function readFlag(flag, fallback) {
 }
 
 /**
+ * Runs the CLI in a fixture's scratch directory.
+ *
+ * @param {string[]} cliArguments the arguments after `main.js`
+ * @param {string} workingDirectory the directory to run in
+ * @returns {import('node:child_process').SpawnSyncReturns<string>} the finished process
+ */
+function runCli(cliArguments, workingDirectory) {
+  return spawnSync(process.execPath, [cliPath, ...cliArguments], {
+    cwd: workingDirectory,
+    encoding: 'utf8',
+    maxBuffer: cliOutputLimitBytes,
+    timeout: cliTimeoutMs,
+  });
+}
+
+/**
  * Builds one fixture in a scratch copy and hashes the SDK the CLI reports writing.
  *
  * @param {IFixtureSource} fixture the fixture
@@ -88,14 +85,28 @@ function buildFixture(fixture, scratchRoot) {
   const slug = fixture.name.replaceAll('/', '-');
   const workingDirectory = join(scratchRoot, slug, 'fixtures', slug);
   mkdirSync(workingDirectory, { recursive: true });
-  cpSync(fixture.directory, workingDirectory, { recursive: true });
+  if (fixture.initSpecFileName === null) {
+    cpSync(fixture.directory, workingDirectory, { recursive: true });
+  } else {
+    // The `init` fixture is the spec alone: `stainlex init` writes the config and the workspace file.
+    copyFileSync(
+      join(fixture.directory, fixture.initSpecFileName),
+      join(workingDirectory, fixture.initSpecFileName),
+    );
+    const init = runCli(
+      ['--spec', fixture.initSpecFileName, 'init', '--format', 'json'],
+      workingDirectory,
+    );
+    if (init.status !== 0) {
+      throw new Error(`${fixture.name}: stainlex init exited ${init.status}.
+${init.stdout}${init.stderr}`);
+    }
+  }
 
-  const run = spawnSync(process.execPath, [cliPath, 'build', '--skip-tests', '--format', 'json'], {
-    cwd: workingDirectory,
-    encoding: 'utf8',
-    maxBuffer: cliOutputLimitBytes,
-    timeout: cliTimeoutMs,
-  });
+  const run = runCli(
+    ['build', '--target', fixture.target, '--skip-tests', '--format', 'json'],
+    workingDirectory,
+  );
   const outputPath = requireWrittenOutputPath(fixture.name, {
     status: run.status,
     signal: run.signal,
@@ -113,7 +124,7 @@ const scratchRoot = mkdtempSync(join(tmpdir(), 'stainlex-determinism-'));
 try {
   /** @type {IFixtureManifests} */
   const fixtures = {};
-  const sources = listFixtures();
+  const sources = listDeterminismFixtures(repositoryRoot);
   requireExpectedFixtures(sources.map((source) => source.name));
   for (const fixture of sources) {
     fixtures[fixture.name] = buildFixture(fixture, scratchRoot);

@@ -6,6 +6,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { listDeterminismFixtures } from '../test/support/determinism-fixtures.mts';
 import { replaceOnce } from '../test/support/replace-once.mjs';
 import type { IPackageManifest } from './interfaces/package-manifest.interface.ts';
 
@@ -718,5 +719,59 @@ describe('fixture third-party dependencies (D78)', () => {
 
   it.each(fixtureDependencies)('declares %s only where D78 and OD-28 allow', async (dependency) => {
     expect(await listDeclaringPackages(dependency)).toEqual(allowedDeclarers.get(dependency));
+  });
+});
+
+describe('the determinism fixture list', () => {
+  const fixtures = listDeterminismFixtures(repositoryRoot);
+
+  it('lists a TypeScript, a Python, a Go and the init fixture in a fixed order', () => {
+    const names = fixtures.map(({ name }) => name);
+
+    expect(names.filter((name) => !name.startsWith('conformance/'))).toEqual([
+      'acme/m0',
+      'acme/m1',
+      'readme',
+      'endpoints-30',
+      'determinism/python',
+      'determinism/go',
+      'init/petstore-swagger2',
+    ]);
+    expect(names.filter((name) => name.startsWith('conformance/'))).toEqual(
+      names.filter((name) => name.startsWith('conformance/')).sort(),
+    );
+    expect(names).toEqual(listDeterminismFixtures(repositoryRoot).map(({ name }) => name));
+  });
+
+  it('builds one target per fixture: the Python and Go fixtures their own, the rest TypeScript', () => {
+    const targetsByName = new Map(fixtures.map(({ name, target }) => [name, target]));
+
+    expect(targetsByName.get('determinism/python')).toBe('python');
+    expect(targetsByName.get('determinism/go')).toBe('go');
+    expect(
+      fixtures
+        .filter(({ name }) => !['determinism/python', 'determinism/go'].includes(name))
+        .map(({ target }) => target),
+    ).toEqual(
+      fixtures
+        .filter(({ name }) => !['determinism/python', 'determinism/go'].includes(name))
+        .map(() => 'typescript'),
+    );
+  });
+
+  it('sources the init fixture from the petstore spec, which `stainlex init` turns into a config', () => {
+    const init = fixtures.find(({ name }) => name === 'init/petstore-swagger2');
+
+    expect(init?.initSpecFileName).toBe('openapi3.yaml');
+    expect(existsSync(join(init?.directory ?? '', 'openapi3.yaml'))).toBe(true);
+  });
+
+  it('gives every other fixture a config of its own, so none runs `init`', () => {
+    const others = fixtures.filter(({ name }) => name !== 'init/petstore-swagger2');
+
+    expect(others.filter(({ initSpecFileName }) => initSpecFileName !== null)).toEqual([]);
+    expect(others.filter(({ directory }) => !existsSync(join(directory, 'stainless.yml')))).toEqual(
+      [],
+    );
   });
 });

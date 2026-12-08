@@ -45,6 +45,16 @@ export interface IFixtureSource {
   readonly name: string;
   /** The absolute source directory. */
   readonly directory: string;
+  /**
+   * The one target built (`build --target`), so a fixture that enables other targets, such as a
+   * conformance fixture's `go`, still writes exactly one SDK to hash.
+   */
+  readonly target: string;
+  /**
+   * For the `init` fixture, the one spec file in `directory` that is copied and given to `stainlex init`
+   * before the build; null for a fixture that carries its own config.
+   */
+  readonly initSpecFileName: string | null;
 }
 
 /** What a finished child process left behind, reduced to what the build check reads. */

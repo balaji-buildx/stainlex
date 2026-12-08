@@ -13,6 +13,9 @@ export const requiredFixtureNames: readonly string[] = [
   'acme/m1',
   'readme',
   'endpoints-30',
+  'determinism/python',
+  'determinism/go',
+  'init/petstore-swagger2',
 ];
 
 /** The prefix of every conformance fixture's manifest key. */
@@ -77,7 +80,7 @@ export function requireWrittenOutputPath(fixture: string, run: IChildOutcome): s
 }
 
 /**
- * Checks the fixture list is the expected one: the fixed four, plus at least one conformance fixture.
+ * Checks the fixture list is the expected one: the fixed list (the TypeScript, Python, Go and `init` fixtures), plus at least one conformance fixture.
  *
  * @param names - the manifest keys about to be built.
  * @throws Error naming what is missing.
