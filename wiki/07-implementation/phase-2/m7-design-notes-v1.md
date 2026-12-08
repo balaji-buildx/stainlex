@@ -27,8 +27,10 @@ yet, so the table is recorded here for it to take.
   scenarios per runtime, where task 499 ran 120.
 - The raw output of both runs is in `.superpowers/sdd/m7/runtime-matrix.txt`, which is git-ignored.
 
-**Tool versions.** uv 0.10.2. Python 3.9.23 and 3.14.0rc1, as `uv python find` resolved them. Pydantic 2.12.5
-(with pydantic-core 2.41.5) and 1.10.26, from the seeded wheelhouse. Go 1.27.3 on `PATH`, and Go 1.22.12 through its
+**Tool versions.** uv 0.10.2. Python 3.9.25 and 3.14.3: the conformance driver's venv is made with
+`UV_PYTHON_INSTALL_DIR=.cache/uv-python` and `UV_PYTHON_PREFERENCE=only-managed`, and those are the only 3.9 and 3.14
+seeded there. Pydantic 2.12.5 (with pydantic-core 2.41.5) and 1.10.26, the only version of each major in the seeded
+`.cache/wheelhouse`. Go 1.27.3 on `PATH`, and Go 1.22.12 through its
 seeded `golang.org/toolchain` module (`v0.0.1-go1.22.12.windows-amd64`). Node 24.22.2 ran the TypeScript matrix
 and was its gating runtime; Node 22.23.4 and 20.19.5 came from nvm-windows.
 
@@ -39,9 +41,9 @@ and was its gating runtime; Node 22.23.4 and 20.19.5 came from nvm-windows.
 | TypeScript | Node 20 (the D96 floor) | Node 20.19.5 | 120 of 122 | The 2 failing rows are `f14-websocket-browser-exchange` and `-reconnect`. Node 20 has no global `WebSocket`. They are the floor ([D115](../../06-decisions/decision-log-phase-2-close.md)) |
 | TypeScript | Deno | not installed | not run | Owned gap. [D115](../../06-decisions/decision-log-phase-2-close.md) accepts task 499's local run, Deno 2.9.8 at 119 of 120, as the Deno matrix run. Its `f14-websocket-browser-reconnect` row is owned by **phase 3** |
 | TypeScript | Bun | not installed | not run | Owned gap. Proposed owner: **phase 3**, for the user to confirm (D115 does not cover Bun). Bun has only ever run in CI run 4: Bun 1.4.4, 120 of 120, under the old Node 18 floor (D115). No Bun run on the Node 20 floor is recorded |
-| Python | 3.9 × Pydantic v2 | Python 3.9.23, Pydantic 2.12.5 | **pass**, `f22-acceptance-1`, 3 of 3 tests | none |
-| Python | 3.9 × Pydantic v1 | Python 3.9.23, Pydantic 1.10.26 | **pass**, 3 of 3 tests | none |
-| Python | 3.14 × Pydantic v2 | Python 3.14.0rc1, Pydantic 2.12.5 | **pass**, 3 of 3 tests | none |
+| Python | 3.9 × Pydantic v2 | Python 3.9.25, Pydantic 2.12.5 | **pass**, `f22-acceptance-1`, 3 of 3 tests | none |
+| Python | 3.9 × Pydantic v1 | Python 3.9.25, Pydantic 1.10.26 | **pass**, 3 of 3 tests | none |
+| Python | 3.14 × Pydantic v2 | Python 3.14.3, Pydantic 2.12.5 | **pass**, 3 of 3 tests | none |
 | Python | 3.14 × Pydantic v1 | — | skip | The cell is declared skipped: Pydantic v1 does not support Python 3.14, and the reference SDK's `scripts/test` skips it too ([M5 design](m5-design-v1.md) §3.0.4, item 4) |
 | Go | 1.22.12 × v1 | Go 1.22.12 | **pass**, `f23-acceptance-1` v1 gate, 2 of 2 tests | none |
 | Go | 1.22.12 × v2 | Go 1.22.12 | **pass**, v2 gate, 2 of 2 tests | none |
@@ -49,8 +51,6 @@ and was its gating runtime; Node 22.23.4 and 20.19.5 came from nvm-windows.
 | Go | 1.27.3 × v2 | Go 1.27.3 | **pass**, v2 gate, 2 of 2 tests | none |
 
 - **No fix rows.** No cell failed apart from the ones these rulings already settle, so no code changed.
-- **Python 3.14 is a release candidate.** The highest cell ran on 3.14.0rc1, the newest 3.14 installed locally. A
-  3.14 final run is not recorded; installing 3.14 final needs the user's say-so.
 - **Bun's owner is proposed, not ruled.** D115 does not cover Bun. Phase 3 is proposed as its owner, because the cell
   needs a Bun install, which needs the user's say-so. Bun on the Node 20 floor is also the open item in the
   [F21 status](../../02-spec/f21-typescript-status.md) note of task 499.
