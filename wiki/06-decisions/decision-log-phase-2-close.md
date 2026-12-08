@@ -29,6 +29,7 @@ pages can be read against each other.
 - **D123** keeps the config-branch build's no-push rule and moves the fresh-runner merge to phase 3 (2026-12-08).
 - **D124** re-owns hypeman-ts's 73 check 2 rows to phase 3 (2026-12-08).
 - **D125** keeps the G2 already-failing rule for a parent that fails only on environment errors; the fix is phase 3 (2026-12-08).
+- **D126** accepts the local parity run as the parity check when CI cannot fetch the archived Anthropic spec (2026-12-08).
 
 ---
 
@@ -165,3 +166,16 @@ The user's decision (2026-12-08).
   lines lost; [F37 notes](../02-spec/f37-custom-code-notes.md), 2026-12-08).
 - **Owner: phase 3**, to choose between giving N0 the pinned `go.sum` and `lib/`'s requires (vetting against the seeded
   module cache) and changing the G2 rule for environment-only parents.
+
+### D126 — Parity passes on the local run; CI's spec fetch goes to phase 3
+
+The user's decision (2026-12-08).
+- CI run 48092809076 (`c60e7b67`) failed its Parity job before any test ran. Its parity cache had expired, and
+  `pnpm parity:fetch` could not download the pinned Anthropic spec (`test/parity/anthropic-0.85.0/reference.json`,
+  `specUrl`). The spec has gone from its origin. archive.org's capture index lists one capture, `20261016214042`, as a
+  200, yet its replay answers "The Wayback Machine has not archived that URL" for that exact capture (checked once,
+  with the user's approval, 2026-12-08).
+- **The parity check counts as passed on the local run**: `pnpm test:parity` at `566c6af6`, 22 files, 206 passed and
+  1 skipped, reading the copy cached locally with the pinned SHA-256.
+- **Owner: phase 3**, to re-pin the spec to a source CI can fetch (or a re-captured archive copy) so the CI Parity job
+  runs again. The CI run's other jobs stand on their own results.
