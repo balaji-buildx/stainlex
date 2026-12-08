@@ -32,7 +32,8 @@ export const commitMessageNotComputedFix =
  * The Stainless project branch a build integrates onto the SDK's integrated branch: `branch`'s
  * default in the upstream `build/action.yml` ("Stainless branch to create the build on", default
  * `main`), and the branch the upstream `merge` hard-codes (`src/merge.run.ts`, `branch: "main"`),
- * both at stainless-api/upload-openapi-spec-action@60a7f887. Any other `branch` names a config
+ * both at stainless-api/upload-openapi-spec-action@60a7f887, pinned in
+ * `test/reference/upload-openapi-spec-action-60a7f887` (platform workflow, pinned read). Any other `branch` names a config
  * branch, built onto `codegen/<B>` → `integrated/<B>` → `<B>` (F37, F40); that reading of
  * `branch` is stainlex's own, UNCONFIRMED.
  */

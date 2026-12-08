@@ -8,8 +8,8 @@ depends_on: [F4, F37, F38, F41, F42]
 stainless_keys: []
 open_in_later_phase:
   - criterion: A config branch built by the action's `build` mode reaches a later `merge` run
-    owner: M7 close, decision pending with the user (2026-12-06)
-    reason: a config-branch build pushes nothing (569-W refuses a pushing config-branch build), so `codegen/<B>`, `integrated/<B>` and `<B>` stay in that runner's clone and `merge` on a fresh runner refuses `merge_branch` as not built; what a config-branch build pushes is not specified
+    owner: phase 3
+    reason: a config-branch build pushes nothing (569-W refusal kept), so merge on a fresh runner needs the branches pushed by hand; user decision 2026-12-08
   - criterion: Acceptance 1 to 5 on Python and Go
     owner: Python, a follow-up task after 520-P (the writer is shipped and `preview` writes it); Go, task 472 then 520
     reason: the e2e runs TypeScript; the Go writer is `releaseState` preview, so `build` and `preview` do not write Go
@@ -186,10 +186,10 @@ GitHub's activity types, `push.branches`, `concurrency`, step outputs and `actio
 - Acceptance 5 is unchanged: the messages people edit in the preview comment reach `generated` and `next` through `merge`. `build` has no comment to read.
 
 **Note (2026-12-06, M7 closing task C-branch-merge, F40 open items 2 and 3 closed): config branches in the action.** This supersedes "config branches (569-W)" in the "Open" bullet of the as-built note, which is left as written. Details in the [F37](f37-custom-code-preservation.md) note of the same date.
-- `build` reads `branch` (upstream `build/action.yml`: "Stainless branch to create the build on", default `main`; stainless-api/upload-openapi-spec-action at `60a7f887`). A value other than `main` builds that config branch onto `codegen/<B>` → `integrated/<B>` → `<B>` with `build --integrate --config-branch`, and pushes nothing. Stainlex's reading, UNCONFIRMED.
-- `merge` reads `merge_branch` (upstream `merge/action.yml`: the merged Stainless branch, "the same as the preview action's `branch` input"). Once the merged build is integrated, the config branch's own custom code is copied onto each integrated branch with `ConfigBranchService.mergeIntoParent`, vetted with the target's type check before the branch moves, and pushed with it. A copy that conflicts or fails the check stops with `configBranchConflict` and opens no review (ON-61). Unset, nothing is merged; the upstream default `preview/<head ref>` is not taken, because stainlex's preview builds no config branch (UNCONFIRMED). Under GitLab CI the template still declares no `merge_branch`, since `merge` is GitHub-only.
+- `build` reads `branch` (upstream `build/action.yml`, default `main`; pinned read of 2026-12-08 in [platform workflow](../03-stainless-reference/platform-workflow.md)). A value other than `main` builds that config branch onto `codegen/<B>` → `integrated/<B>` → `<B>` with `build --integrate --config-branch`, and pushes nothing. Stainlex's reading, UNCONFIRMED.
+- `merge` reads `merge_branch` (upstream `merge/action.yml`, the merged Stainless branch, matching the preview's `branch`; same pinned read). Once the merged build is integrated, the config branch's own custom code is copied onto each integrated branch with `ConfigBranchService.mergeIntoParent`, vetted with the target's type check before the branch moves, and pushed with it. A copy that conflicts or fails the check stops with `configBranchConflict` and opens no review (ON-61). Unset, nothing is merged and `Action/ConfigBranchNotMerged` (Note) says so (P1); the upstream default `preview/<head ref>` is not taken, because stainlex's preview builds no config branch (UNCONFIRMED). Under `--push` the integrated branch is pushed twice, after the integration and after the copy, both fast-forward only. Under GitLab CI the template still declares no `merge_branch`, since `merge` is GitHub-only.
 - Tested: `build-mode.service.spec.ts` (`branch` other than `main` → `configBranch`, no push, no `Action/InputNotUsed`; `main` → unchanged), `merge-mode.service.spec.ts` (`merge_branch` → `mergedConfigBranch`; unset → none), and the F37 specs named in its note.
-- Still open: a config-branch build in CI pushes nothing, so `merge` on another runner needs `<B>` and `integrated/<B>` pushed by hand (F37 note); acceptance 1 to 5 on Python and Go.
+- Still open: a config-branch build in CI pushes nothing, so `merge` on another runner needs `<B>` and `integrated/<B>` pushed by hand (open item, owner phase 3, user decision 2026-12-08); acceptance 1 to 5 on Python and Go.
 
 ---
 

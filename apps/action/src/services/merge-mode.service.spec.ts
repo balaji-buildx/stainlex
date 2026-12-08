@@ -30,6 +30,7 @@ import {
 } from '../../../../test/support/scripted-github-api.mjs';
 import { eventPathVariable } from '../constants/build-mode.constant.js';
 import { previewCommentAuthor } from '../constants/comment-mode.constant.js';
+import { configBranchNotMergedNote } from '../constants/merge-mode.constant.js';
 import { apiUrlVariable, repositoryVariable } from '../constants/sync-mode.constant.js';
 import { previewCommentMarker } from '../constants/preview-comment-markdown.constant.js';
 import { MergeBaseMissingException } from '../exceptions/merge-base-missing.exception.js';
@@ -224,7 +225,7 @@ describe('MergeModeService: the edited messages', () => {
     const outcome = await runMerge();
     const messages = readBuiltMessages();
 
-    expect(outcome).toEqual({ diagnostics: [], error: null });
+    expect(outcome).toEqual({ diagnostics: [configBranchNotMergedNote], error: null });
     expect(messages).toEqual({
       typescript: 'feat(typescript): edited',
       python: 'fix(python): edited too',
@@ -256,7 +257,7 @@ describe('MergeModeService: the edited messages', () => {
     const outcome = await runMerge();
     const messages = readBuiltMessages();
 
-    expect(outcome.diagnostics).toEqual([]);
+    expect(outcome.diagnostics).toEqual([configBranchNotMergedNote]);
     expect(messages).toEqual({ typescript: computedMessage, python: 'fix: kept' });
     expect(core.diffRequests).toHaveLength(1);
     expect(core.diffRequests[0]).toMatchObject({
@@ -273,7 +274,7 @@ describe('MergeModeService: the edited messages', () => {
     const outcome = await runMerge();
     const messages = readBuiltMessages();
 
-    expect(outcome).toEqual({ diagnostics: [], error: null });
+    expect(outcome).toEqual({ diagnostics: [configBranchNotMergedNote], error: null });
     expect(messages).toEqual({ typescript: computedMessage, python: computedMessage });
     expect(previewCommentService.messageTargets).toEqual(['typescript', 'python']);
   });
@@ -308,6 +309,7 @@ describe('MergeModeService: an unreadable block', () => {
             `The commit-message block at line ${String(line)} of the preview comment`,
           ) as string,
         }),
+        configBranchNotMergedNote,
       ]);
       expect(messages).toEqual({ typescript: computedMessage, python: computedMessage });
     },
@@ -325,7 +327,7 @@ describe("MergeModeService: push mode's hand-off", () => {
       { id: '7', mergeCommit },
     );
 
-    expect(outcome).toEqual({ diagnostics: [], error: null });
+    expect(outcome).toEqual({ diagnostics: [configBranchNotMergedNote], error: null });
     expect(readBuiltMessages()).toEqual({
       typescript: 'feat(typescript): edited',
       python: computedMessage,
@@ -343,7 +345,7 @@ describe("MergeModeService: push mode's hand-off", () => {
       mergeCommit,
     });
 
-    expect(outcome).toEqual({ diagnostics: [], error: null });
+    expect(outcome).toEqual({ diagnostics: [configBranchNotMergedNote], error: null });
     expect(readBuiltMessages()).toEqual({
       typescript: computedMessage,
       python: computedMessage,
@@ -380,11 +382,15 @@ describe('MergeModeService: the run', () => {
     expect(outcome.diagnostics).toEqual([]);
   });
 
-  it('merges no config branch when merge_branch is unset', async () => {
-    await runMerge();
+  it('merges no config branch when merge_branch is unset, and says so with the ConfigBranchNotMerged Note (P1)', async () => {
+    const outcome = await runMerge();
 
     expect(core.buildRequests).toHaveLength(1);
     expect(core.buildRequests[0]).not.toHaveProperty('mergedConfigBranch');
+    expect(outcome.diagnostics.map(({ code, severity }) => [code, severity])).toEqual([
+      ['Action/ConfigBranchNotMerged', DiagnosticSeverity.note],
+    ]);
+    expect(outcome.diagnostics[0]?.message).toContain('`merge_branch` is not set');
   });
 
   it('refuses a run that no pull_request event started, building nothing', async () => {
@@ -444,7 +450,7 @@ describe('MergeModeService: the targets asked about', () => {
 
     const outcome = await runMerge();
 
-    expect(outcome).toEqual({ diagnostics: [], error: null });
+    expect(outcome).toEqual({ diagnostics: [configBranchNotMergedNote], error: null });
     expect(readBuiltMessages()).toEqual({ typescript: 'feat: edited' });
     expect(core.diffRequests).toEqual([]);
   });

@@ -1,3 +1,5 @@
+import { DiagnosticSeverity, type IDiagnostic } from '@stainlex/diagnostics';
+
 /**
  * The inputs merge mode uses beyond `sharedModeInputs`; every other honoured input that is set
  * raises `Action/InputNotUsed` (P1). `github_token` reads the preview comment, `preview_comment_author`
@@ -20,3 +22,19 @@ export const mergeModeInputs: readonly string[] = [
  * parent is the base branch before the merge, the side the computed message is diffed from.
  */
 export const firstParentSuffix = '^1';
+
+/**
+ * The Note a merge raises when `merge_branch` is unset (P1: nothing is silently skipped): the merged
+ * build was integrated, but no config branch's custom code was merged into the integrated branch.
+ * The upstream `merge/action.yml` defaults `merge_branch` to `preview/<head ref>` (pinned read,
+ * platform workflow); stainlex takes no default, because its preview builds no config branch.
+ */
+export const configBranchNotMergedNote: IDiagnostic = {
+  code: 'Action/ConfigBranchNotMerged',
+  severity: DiagnosticSeverity.note,
+  message:
+    '`merge_branch` is not set, so merge mode merged no config branch: the merged build was integrated, and no config branch custom code was copied onto the integrated branch.',
+  location: { spec: null, config: null, surface: null },
+  target: null,
+  fix: "Set `merge_branch` to the config branch whose custom code should reach the integrated branch, built with build mode's `branch` input and pushed; leave it unset when there is none.",
+};
