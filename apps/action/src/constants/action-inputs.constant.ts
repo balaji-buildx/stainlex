@@ -59,8 +59,18 @@ export const honouredActionInputs: readonly IActionInputDefinition[] = [
       'Login the preview comment is written as, github-actions[bot] when unset: the comment, push and merge modes trust only a marked comment this login wrote. Set it to the same login in both generated workflows when github_token is not the workflow token. Stainlex-only: the upload action has no such input.',
     defaultValue: null,
   },
-  { name: 'branch', description: 'Branch the build runs for.', defaultValue: 'main' },
-  { name: 'merge_branch', description: 'Branch a preview is merged from.', defaultValue: null },
+  {
+    name: 'branch',
+    description:
+      'Branch the build runs for: main integrates onto the SDK integrated branch; any other name is built as that config branch, which build mode does not push.',
+    defaultValue: 'main',
+  },
+  {
+    name: 'merge_branch',
+    description:
+      "Config branch whose own custom code merge mode copies onto each SDK integrated branch after the merged build is integrated, vetted with the target's type check.",
+    defaultValue: null,
+  },
   {
     name: 'base_revision',
     description: 'Revision a preview compares against.',

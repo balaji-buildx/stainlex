@@ -345,7 +345,7 @@ describe('BuildModeService', () => {
       createInputs({
         config_path: 'stainless.yml',
         commit_message: 'chore: x',
-        branch: 'main',
+        merge_branch: 'preview/feature-x',
         fail_on: 'error',
       }),
       {},
@@ -359,8 +359,33 @@ describe('BuildModeService', () => {
     );
     expect(outcome.diagnostics.map((diagnostic) => diagnostic.message)).toEqual([
       expect.stringContaining('`commit_message`'),
-      expect.stringContaining('`branch`'),
+      expect.stringContaining('`merge_branch`'),
     ]);
+  });
+
+  it('builds a branch other than main as that config branch, --integrate --config-branch with no push, and raises no Note for branch', async () => {
+    const outcome = await service.run(
+      createInputs({ branch: 'preview/feature-x' }),
+      pushEnvironment('feat: add an endpoint'),
+    );
+
+    expect(core.requests).toEqual([
+      expect.objectContaining({
+        isIntegrating: true,
+        isPushing: false,
+        isResuming: false,
+        configBranch: 'preview/feature-x',
+      }),
+    ]);
+    expect(outcome.diagnostics).toEqual([]);
+  });
+
+  it('builds branch main, the upstream default, onto the integrated branch with --push and no config branch', async () => {
+    await service.run(createInputs({ branch: 'main' }), {});
+
+    expect(core.requests).toHaveLength(1);
+    expect(core.requests[0]).toEqual(expect.objectContaining({ isPushing: true }));
+    expect(core.requests[0]).not.toHaveProperty('configBranch');
   });
 
   it('raises a Note for spec_url, the sync mode input that every sub-action declares', async () => {

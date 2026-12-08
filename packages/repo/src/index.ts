@@ -39,6 +39,7 @@ export { ReviewRequestNotFoundException } from './exceptions/review-request-not-
 export type { IAstMergeOutcome } from './interfaces/i-ast-merge-outcome.js';
 export type { IAstMergeRequest } from './interfaces/i-ast-merge-request.js';
 export type { IConfigBranchConflict } from './interfaces/i-config-branch-conflict.js';
+export type { IConfigBranchMergeOptions } from './interfaces/i-config-branch-merge-options.js';
 export type { IConfigBranchNames } from './interfaces/i-config-branch-names.js';
 export type { IConfigBranchRequest } from './interfaces/i-config-branch-request.js';
 export type { ICherryPickOutcome } from './interfaces/i-cherry-pick-outcome.js';

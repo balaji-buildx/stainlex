@@ -15,6 +15,7 @@ import { ConfigBranchStep } from '../enums/config-branch-step.enum.js';
 import { ConfigBranchConflictException } from '../exceptions/config-branch-conflict.exception.js';
 import { ConfigBranchRefusedException } from '../exceptions/config-branch-refused.exception.js';
 import type { IBranchUpdate } from '../interfaces/i-branch-update.js';
+import type { IConfigBranchMergeOptions } from '../interfaces/i-config-branch-merge-options.js';
 import type { IConfigBranchNames } from '../interfaces/i-config-branch-names.js';
 import type { IConfigBranchRequest } from '../interfaces/i-config-branch-request.js';
 import type { IConfigBranchTips } from '../interfaces/i-config-branch-tips.js';
@@ -165,24 +166,42 @@ export class ConfigBranchService {
    * `diff(integrated/<B>, <B>)`, onto the parent as one commit carrying
    * `Stainlex-Config-Branch-Commit: <B> <B's tip>`, then checks that exactly that code arrived.
    *
+   * The copy passes post-merge vetting before the parent moves to it (the G2 verdict order of the
+   * integrated branch's picks, F37 task 569-W follow-up): a copy that breaks the type check does not
+   * land and, as a conflict does, stops with `configBranchConflict` and opens no review (ON-61).
+   * Under `isPushing` the parent is then pushed, fast-forward only.
+   *
    * @param request - the clone, the config branch and its parent.
-   * @param collector - receives `Repo/ConfigBranchRecordUnreadable` and `Repo/CustomCodeChanged`.
-   * @returns `false` when the copy changed anything else (the parent reset to its previous tip),
-   *   else `true`, including when there was nothing to copy (no commit is made then).
+   * @param options - the target's type check, and whether the parent is pushed afterwards.
+   * @param collector - receives `Repo/ConfigBranchRecordUnreadable`, `Repo/CustomCodeChanged`, and
+   *   post-merge vetting's `Repo/MergeVetFailed`, `Repo/MergeVetAlreadyFailing`,
+   *   `Repo/MergeVetInconclusive` and `Repo/MergeVetEnvironment`.
+   * @returns `false` when the copy changed anything else (the parent reset to its previous tip,
+   *   nothing pushed), else `true`, including when there was nothing to copy (no commit is made then).
    * @throws ConfigBranchRefusedException, checked in this order: when git refuses the name, while
    *   a conflict review is open, when `<B>` or `integrated/<B>` is missing, when it was merged
    *   before (ON-64), when `<B>` lacks `integrated/<B>`'s tip, or when `<B>` holds a merge from
    *   another branch (ON-63).
-   * @throws ConfigBranchConflictException when the copy conflicts; the parent has not moved.
+   * @throws ConfigBranchConflictException when the copy conflicts or fails post-merge vetting; the
+   *   parent has not moved.
+   * @throws DomainException when the type check cannot run at all; the parent has not moved.
    * @throws GitCommandFailedException when git cannot run, or the parent is checked out or moved.
+   * @throws PushRejectedException when `origin` rejects every push attempt.
    */
   async mergeIntoParent(
     request: IConfigBranchRequest,
+    options: IConfigBranchMergeOptions,
     collector: DiagnosticCollector,
   ): Promise<boolean> {
     const names = await this.resolveNames(request);
     const tips = await this.requireMergeable(request, names, collector);
-    return this.copying.copy(request, tips, collector);
+    const isHeld = await this.copying.copy(request, tips, options.treeCheck, collector);
+    if (isHeld && options.isPushing) {
+      await this.parts.git.pushFastForward(request.repositoryPath, productionRemote, [
+        request.parentBranch,
+      ]);
+    }
+    return isHeld;
   }
 
   /**

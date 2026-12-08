@@ -24,6 +24,7 @@ import {
   eventPathVariable,
   gitlabBuildModeInputs,
   gitlabBuildUnusedInputReasons,
+  mainProjectBranch,
 } from '../constants/build-mode.constant.js';
 import {
   gitlabCommitMessageVariable,
@@ -48,6 +49,12 @@ const generatedCommitTrailerKeys = [generatorTrailerKey, specHashTrailerKey, con
  * The action's `build` mode (F40; M6 design §3.2.9): on a push, runs `stainlex build --integrate
  * --push`, so the build is committed onto `generated`, integrated and pushed. A conflict opens its
  * review request on the forge the job runs in: GitHub, or GitLab under GitLab CI (task 586-F).
+ *
+ * A `branch` input other than `main` (the upstream build's own default, "Stainless branch to create
+ * the build on") runs `stainlex build --integrate --config-branch <branch>` instead: the build lands
+ * on `codegen/<B>` → `integrated/<B>` → `<B>` (F37, F40) and, as the CLI flag does, pushes nothing,
+ * because a config branch build neither pushes nor resumes (569-W). Reading `branch` as the config
+ * branch is stainlex's own, UNCONFIRMED.
  *
  * @remarks
  * Each generated commit carries the message computed from the SDK-model diff between the checkout's
@@ -294,10 +301,14 @@ export class BuildModeService implements IActionModeRunner {
   /**
    * The request the build and its diff share: `build --integrate --push` from the checkout.
    *
-   * @param inputs - the action's inputs; `config_path`, `oas_path` and `fail_on` are read.
-   * @returns the request, with no review host and no commit messages yet.
+   * @param inputs - the action's inputs; `config_path`, `oas_path`, `fail_on` and `branch` are
+   *   read.
+   * @returns the request, with no review host and no commit messages yet: on a config branch,
+   *   `build --integrate --config-branch <branch>`, which does not push.
    */
   private createRequest(inputs: IActionInputs): IBuildRequest {
+    const branch = inputs.values.get('branch') ?? mainProjectBranch;
+    const isConfigBranch = branch !== mainProjectBranch;
     return {
       startDirectory: this.parts.startDirectory,
       configOverride: inputs.values.get('config_path') ?? null,
@@ -307,8 +318,9 @@ export class BuildModeService implements IActionModeRunner {
       failOn: inputs.failOn,
       isTestStepSkipped: false,
       isIntegrating: true,
-      isPushing: true,
+      isPushing: !isConfigBranch,
       isResuming: false,
+      ...(isConfigBranch ? { configBranch: branch } : {}),
     };
   }
 

@@ -255,6 +255,22 @@ Upstream's wording says it updates an existing config, which differs from
 exists is UNCONFIRMED. An earlier draft of this paragraph quoted the file from a direct page fetch; on 2026-12-06 that
 read was replaced by the pinned fetch above, and the bytes matched.
 
+**`branch` and `merge_branch` inputs (pinned read, 2026-12-08).** From the same commit and pin, which now also
+includes `merge/action.yml` (SHA-256 `ffc3d68a20d454df24996b7ee04c52473e10eaf4a94d6f906a25926962a09b0d`) and
+`src/merge.run.ts` (SHA-256 `e8827a66182887035ec25ccfb52a81f6584efb41a7ab08bcfb6c203f76ab1252`), fetched into
+`test/reference/.cache/upload-openapi-spec-action-60a7f887-source/`:
+- `build/action.yml` lines 69 to 72: `branch` is the Stainless branch the build is created on, `required: false`,
+  `default: main`.
+- `merge/action.yml` lines 88 to 93: `merge_branch` is the Stainless branch name that was merged, described as
+  matching the preview action's `branch` input, `required: false`, defaulting to `preview/` followed by the pull
+  request's head ref.
+- `src/merge.run.ts` lines 142 to 144: the merge always builds on the Stainless `main` branch (a code comment says
+  so, and the call passes `branch: "main"`) together with `mergeBranch`.
+
+What Stainless does to the SDK repository's branches on that merge is not in these files. Stainlex's reading of
+`branch` as a config branch and of `merge_branch` as the branch copied into the parent is
+[F40](../02-spec/f40-preview-builds-and-ci.md)'s, UNCONFIRMED.
+
 ## Organisation management
 
 - **GitHub member sync.** Full-org sync is a paid feature. Members gain access within about a minute, and

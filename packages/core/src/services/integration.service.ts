@@ -63,7 +63,8 @@ export class IntegrationService {
    *   fast-forward only; `--resume`: a conflict review still open fails the run; `reviewHost`: the
    *   forge that holds the conflict review, else the local host; and what supplies the text each
    *   target's generated commit carries, asked once the targets are built; `configBranch`: the
-   *   config branch to build onto instead of the integrated branch (569-W).
+   *   config branch to build onto instead of the integrated branch (569-W); `mergedConfigBranch`:
+   *   the config branch merged into each integrated branch once it is integrated (F37, F40).
    * @param collector - receives the build's findings, one `Repo/KeepFileKept` note per kept path,
    *   and the merge chain's `Repo/*` diagnostics.
    * @returns the targets committed, reported at their clone's path; the targets not written; and the
@@ -76,7 +77,12 @@ export class IntegrationService {
     inputs: ITargetBuildInputs,
     flags: Pick<
       IBuildRequest,
-      'isPushing' | 'isResuming' | 'reviewHost' | 'commitMessageSource' | 'configBranch'
+      | 'isPushing'
+      | 'isResuming'
+      | 'reviewHost'
+      | 'commitMessageSource'
+      | 'configBranch'
+      | 'mergedConfigBranch'
     >,
     collector: DiagnosticCollector,
   ): Promise<ITargetsOutcome> {
@@ -337,12 +343,17 @@ export class IntegrationService {
 
   /**
    * Commits one built target onto `generated` (or `codegen/<B>`), then runs the merge chain onto
-   * its integrated branch (or `integrated/<B>`), which also pushes under `--push`.
+   * its integrated branch (or `integrated/<B>`), which also pushes under `--push`, then merges the
+   * run's `mergedConfigBranch`, if any, into that integrated branch.
    *
    * @param clone - the target, its clone, its scratch directory and its integrated branch.
-   * @param run - the model's hashes, `--push`, `--resume` and the collector.
+   * @param run - the model's hashes, `--push`, `--resume`, the config branch to merge and the
+   *   collector.
    * @returns whether the custom code held; when not, the clone's branches were reset and the
    *   target is reported as not written, so the run fails whatever `--fail-on` says (P5).
+   * @throws ConfigBranchConflictException when the merged config branch's copy conflicts or fails
+   *   post-merge vetting; the integrated branch keeps the integration and the copy did not land.
+   * @throws ConfigBranchRefusedException when the merged config branch cannot be merged.
    */
   private async commitOne(clone: IIntegrationClone, run: IIntegrationRun): Promise<boolean> {
     const committedGenerated = await this.parts.generatedCommitService.commit(
@@ -362,7 +373,8 @@ export class IntegrationService {
     if (clone.configBranch !== null) {
       return this.integrateConfigBranch(clone, clone.configBranch, committedGenerated, run);
     }
-    return run.integrationChainService.integrate(
+    const treeCheck = this.parts.integratedTreeCheckService.bindModel(run.inputs.model);
+    const isHeld = await run.integrationChainService.integrate(
       {
         repositoryPath: clone.outputPath,
         target: clone.target,
@@ -370,8 +382,21 @@ export class IntegrationService {
         committedGenerated,
         isPushing: run.isPushing,
         isResuming: run.isResuming,
-        treeCheck: this.parts.integratedTreeCheckService.bindModel(run.inputs.model),
+        treeCheck,
       },
+      run.collector,
+    );
+    if (!isHeld || run.mergedConfigBranch === undefined) {
+      return isHeld;
+    }
+    return this.parts.configBranchService.mergeIntoParent(
+      {
+        repositoryPath: clone.outputPath,
+        target: clone.target,
+        configBranch: run.mergedConfigBranch,
+        parentBranch: clone.integratedBranch,
+      },
+      { treeCheck, isPushing: run.isPushing },
       run.collector,
     );
   }

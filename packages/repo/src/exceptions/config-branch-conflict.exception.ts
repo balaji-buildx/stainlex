@@ -46,10 +46,13 @@ function describePickConflict(conflict: IConfigBranchConflict): string {
  */
 function describeCopyConflict(conflict: IConfigBranchConflict): string {
   const { configBranch, destination, conflictingCommit, copyBase } = conflict;
+  const fix = conflict.isMergeVetFailure
+    ? 'fix the flagged files, custom code included'
+    : 'resolve';
   return (
     `'${destination}' has not moved. Phase 2 opens no conflict review for a config branch ` +
     `(ON-61). To copy the code by hand, run 'git diff --binary ${copyBase ?? ''} ` +
-    `${conflictingCommit} | git apply --3way' on a branch made from '${destination}', resolve, ` +
+    `${conflictingCommit} | git apply --3way' on a branch made from '${destination}', ${fix}, ` +
     `commit with --trailer '${configBranchTrailerKey}: ${configBranch} ${conflictingCommit}', ` +
     `and fast-forward '${destination}' to it. ` +
     `Never merge '${configBranch}' itself: that brings '${codegenBranchPrefix}${configBranch}' ` +
