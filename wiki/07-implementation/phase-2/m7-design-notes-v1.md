@@ -57,6 +57,35 @@ and was its gating runtime; Node 22.23.4 and 20.19.5 came from nvm-windows.
 
 ---
 
+## Two-OS byte identity (task 653), 2026-12-08
+
+Task 653 of the [M7 close plan](m7-close-plan-v1.md) compares the Windows manifest with the ubuntu CI artefact through
+`tools/compare-determinism.mjs`. Its pass is "are identical" over TypeScript, Python, Go and the `init` output.
+
+**Two-OS comparison: not run (CI stopped by the user, 2026-12-08).** No Linux manifest exists. The CI run that would
+have uploaded `determinism-Linux` (run 48092809076 on `c60e7b67`) was cancelled by the user before its build-and-unit
+and e2e stages, and so before the `determinism` job, finished. The user decided to stop CI and rely on the local
+gates. This is recorded as not run, never as passed.
+
+**What did run: the Windows manifest, twice.**
+- Task 652 (`0fffc45d`, merged `19e6a54f`) wrote `determinism/determinism-Windows.json` with
+  `node tools/hash-build-output.mjs --out determinism --os Windows` in worktree lane-i. It is generated, so it is not
+  committed.
+- It holds **36 fixtures**, in the order `listDeterminismFixtures` (`test/support/determinism-fixtures.mts`) gives:
+  `acme/m0`, `acme/m1`, `readme`, `endpoints-30` and 29 `conformance/*` fixtures (TypeScript), `determinism/python`,
+  `determinism/go`, and `init/petstore-swagger2` (the F9 output: `stainlex init` on the Petstore `openapi3.yaml`, then
+  a build).
+- Two local runs compared identical through `compare-determinism.mjs`. SHA-256 of the manifest:
+  `35b34f2550db3a9790c353dd46397ceb5b7253239ce6819724d09731672d6984` (re-read 2026-12-08).
+- Python and Go are each hashed from one small fixture, not from the conformance fixtures (task 652's note).
+
+**Owner of the two-OS run:** the next CI run, in phase 3 or whenever the user runs CI. It downloads
+`determinism-Linux` (`gh run download <run-id> -n determinism-Linux`) and runs
+`node tools/compare-determinism.mjs determinism-Linux.json determinism/determinism-Windows.json`. A divergence is a
+writer bug, fixed in the writer, never by leaving a file out.
+
+---
+
 ## Related
 
 - [M7 design v1](m7-design-v1.md), [M7 close plan v1](m7-close-plan-v1.md)
