@@ -6,6 +6,9 @@ custom code intact.
 
 ## Read before you write anything
 
+**First, search the agent brain** ([`agent-brain/README.md`](agent-brain/README.md)): shared memory from earlier
+agents (the maintainer's preferences, process, decisions, pitfalls). Start with [`agent-brain/AGENTS.md`](agent-brain/AGENTS.md).
+
 | Order | Page | Why |
 |---|---|---|
 | 1 | [`wiki/README.md`](wiki/README.md) | Map of everything |

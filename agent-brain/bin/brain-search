@@ -1,0 +1,22 @@
+#!/usr/bin/env sh
+# brain-search: zero-install fallback search over agent-brain/memories.
+#   agent-brain/bin/brain-search <word> [<word> ...]
+# Ranks memory files by how many query words they contain (title and tag hits count double), then prints the
+# best matches with their title and first matching lines. Prefers ripgrep (rg), falls back to grep.
+set -eu
+dir="$(cd "$(dirname "$0")/.." && pwd)/memories"
+[ "$#" -gt 0 ] || { echo "usage: brain-search <word> [<word> ...]" >&2; exit 2; }
+if command -v rg >/dev/null 2>&1; then search() { rg -il -- "$1" "$dir" || true; }; else search() { grep -ril -- "$1" "$dir" || true; }; fi
+tmp="$(mktemp)"
+for word in "$@"; do
+  search "$word" >> "$tmp"
+  if command -v rg >/dev/null 2>&1; then rg -il -- "^(title|tags):.*$word" "$dir" >> "$tmp" || true
+  else grep -ril -E -- "^(title|tags):.*$word" "$dir" >> "$tmp" || true; fi
+done
+sort "$tmp" | uniq -c | sort -rn | head -n "${BRAIN_SEARCH_LIMIT:-8}" | while read -r score file; do
+  title="$(sed -n 's/^title: //p' "$file" | head -n 1)"
+  echo "[$score] ${file#"$dir"/}  -  $title"
+  first="$1"
+  grep -in -m 2 -- "$first" "$file" | sed -n '/^[0-9]*:---/!p' | sed 's/^/      /' | head -n 2
+done
+rm -f "$tmp"
