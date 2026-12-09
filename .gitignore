@@ -20,3 +20,7 @@ __pycache__/
 
 # The offline seeds for Python wheels and Go modules (pnpm seed:python, pnpm seed:go).
 .cache/
+
+# agent brain: local search index and private scan terms
+agent-brain/.qmd/
+agent-brain/.private-terms

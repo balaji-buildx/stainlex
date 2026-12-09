@@ -21,14 +21,16 @@ function classify(paths: readonly string[]): string[] {
   return outcome.stdout.split(/\r?\n/).filter((line) => line !== '');
 }
 
-/** Lists the tracked markdown files outside `test/`. */
+/** Lists the tracked markdown files outside `test/` and `agent-brain/`. */
 function listTrackedMarkdown(): string[] {
   const outcome = spawnSync('git', ['ls-files', '*.md'], {
     cwd: repositoryRoot,
     encoding: 'utf8',
     windowsHide: true,
   });
-  return outcome.stdout.split(/\r?\n/).filter((path) => path !== '' && !path.startsWith('test/'));
+  return outcome.stdout
+    .split(/\r?\n/)
+    .filter((path) => path !== '' && !path.startsWith('test/') && !path.startsWith('agent-brain/'));
 }
 
 describe('verify-wiki: which markdown is a wiki page', () => {
@@ -40,8 +42,9 @@ describe('verify-wiki: which markdown is a wiki page', () => {
         'apps/action/dist/tree/packages/targets/typescript/runtime/src/internal/qs/README.md',
         'node_modules/some-package/README.md',
         'test/parity/derivation-log.md',
+        'agent-brain/memories/process/push-policy.md',
       ]),
-    ).toEqual(['skipped', 'skipped', 'skipped', 'skipped', 'skipped']);
+    ).toEqual(['skipped', 'skipped', 'skipped', 'skipped', 'skipped', 'skipped']);
   });
 
   it('checks markdown under any other dist/ or runtime/ directory: only the runtime trees and the action bundle are skipped', () => {

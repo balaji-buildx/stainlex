@@ -15,12 +15,13 @@ def is_checked_markdown(path):
     a wiki page, so it is not held to the wiki's link, index and front-matter rules. Nor is markdown in
     an SDK runtime tree (packages/targets/*/runtime/), which ships into SDKs as written (the vendored
     qs's LICENSE.md and README.md), or in the action bundle's copy of that tree (apps/action/dist/), or
-    in node_modules.
+    in node_modules. Nor is the agent brain (agent-brain/), a memory store for coding agents with its own
+    front-matter and index rules, checked by agent-brain/bin/brain-index.
     """
     parts = path.split("/")
     in_runtime_tree = len(parts) > 3 and parts[:2] == ["packages", "targets"] and parts[3] == "runtime"
     in_action_dist = parts[:3] == ["apps", "action", "dist"]
-    return ("node_modules" not in parts and parts[0] != "test"
+    return ("node_modules" not in parts and parts[0] not in ("test", "agent-brain")
             and not in_runtime_tree and not in_action_dist)
 
 
