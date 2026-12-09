@@ -1,3 +1,10 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme-banner-dark.png">
+    <img alt="stainlex: every SDK, from one spec. TypeScript, Python and Go, open source." src="docs/assets/readme-banner-light.png" width="100%">
+  </picture>
+</p>
+
 # stainlex: the open-source Stainless alternative
 
 **An open-source SDK generator, compatible with Stainless. Point it at your OpenAPI spec and your existing
