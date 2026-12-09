@@ -1,0 +1,23 @@
+---
+title: Phase 3 milestone pages
+---
+
+# Phase 3 milestone pages
+
+This folder holds the milestone designs and task plans for phase 3 of **stainlex**, the open-source SDK
+generator with the full functionality of Stainless and native `stainless.yml` migration. Phase 3 is MCP servers and
+the generated CLI. The phase-level plan is [phase 3 plan v1](../phase-3-plan-v1.md). Each milestone gets a design for
+the user's approval, then its task plans.
+
+| Page | What it covers |
+|---|---|
+| [M8 design v1](m8-design-v1.md) | M8, evidence and seams: build vs buy, the pinned MCP and CLI references, the two observed-output pages, the seams (SDK model, the standalone MCP subpackage, Deno and seeds, docs index, CLI placement, hosted-name guard), the phase renumber, the walking skeletons, and the gate. Draft. |
+| [M8 design appendix v1](m8-design-appendix-v1.md) | The M8 overflow: the observed-page checklists (§A), the seam signatures every lane consumes (§B), and the renumber's file list (§C). Draft. |
+| [M8 evidence plan v1](m8-evidence-plan-v1.md) | Tasks 700–739: global constraints, review focus, the task index, and the evidence lane. Draft. |
+| [M8 evidence plan, tasks 2 v1](m8-evidence-plan-tasks-2-v1.md) | Tasks 700–739 continued: the seams lane, the skeletons and the close, with the self-review. Draft. |
+| [M9 MCP server design v1](m9-mcp-design-v1.md) | M9, F31: the generated `packages/mcp-server` (docs tool, local Deno code tool, transports, OAuth, Worker, MCPB, Docker), the MCP conformance driver, the evidence-dependent items M8 settles, and tasks 740–789 outlined. Draft. |
+| [M9 MCP server design, tasks v1](m9-mcp-design-tasks-v1.md) | Tasks 740–789 for F31 with sizes and dependencies, the order and the estimate, and the self-review. Draft. |
+| [M10 CLI target design v1](m10-cli-design-v1.md) | M10, F30: the generated Go CLI (command tree, input, output formats, pager, explorer, completion and man pages, goreleaser and cask), the CLI conformance driver, the evidence-dependent items, and tasks 790–839 outlined. Draft. |
+| [M10 CLI target design, tasks v1](m10-cli-design-tasks-v1.md) | Tasks 790–839 for F30 with sizes and dependencies, the order and the estimate. Draft. |
+| [M11 stainlex MCP design v1](m11-stainlex-mcp-design-v1.md) | M11, F47: `stainlex mcp`, its tools and resources, the write rules, and the tests. Draft. |
+| [M11 stainlex MCP plan v1](m11-stainlex-mcp-plan-v1.md) | Tasks 840–869 for F47. Draft. |

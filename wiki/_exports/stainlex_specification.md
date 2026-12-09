@@ -436,7 +436,7 @@ Stainless's tiering, which capped the free plan at 25 endpoints and limited cust
 
 <!-- source: 02-spec/index.md -->
 
-## Stainlex specification — all 46 features
+## Stainlex specification — all 47 features
 
 Stainlex is an open-source SDK generator with the full functionality of Stainless and native
 `stainless.yml` migration. Each feature below has its own self-contained page. Every page lists:
@@ -579,12 +579,19 @@ documented key at exactly one owning feature.
 | **F44** | [Language server](f44-language-server.md) | platform | 3 | specified |
 | **F45** | [Docs site and API reference](f45-docs-site.md) | platform | 5 | specified |
 | **F46** | [Stainless migration](f46-stainless-migration.md) | platform | 2 | in-progress |
+| **F47** | [stainlex MCP server](f47-stainlex-mcp.md) | platform | 3 | specified |
 
 ---
 
 ### By build phase
 
 The sequencing rationale is in [build order](../05-roadmap/build-order.md).
+
+**D129 note (2026-12-09).** The user moved the MCP server and the CLI ahead of the Studio: phase 3 becomes F30, F31 and
+[F47](f47-stainlex-mcp.md) (new, D130), the Studio and language server phase 4, the remaining languages phase 5, and
+F29, F33 and F45 phase 6 ([decision log — phase 3](../06-decisions/decision-log-phase-3.md)). The F-pages' `phase:`
+front-matter, the table above and the groups below change together in M8, with the generated key-ownership constant
+([phase 3 plan](../07-implementation/phase-3-plan-v1.md)). F47 already carries phase 3.
 
 **Phase 1 — Foundation and TypeScript** (23 features)
 [F1](f01-openapi-ingestion.md) [F2](f02-config-file.md) [F3](f03-editions.md) [F4](f04-diagnostics.md)
@@ -625,7 +632,7 @@ Status-note companion pages (dated notes split from the feature page, no status 
 | target | F20–F33 |
 | artefact | F34–F36 |
 | workflow | F37–F41 |
-| platform | F42–F46 |
+| platform | F42–F47 |
 
 **M3 close, status flips round 3 (2026-11-10, task 240, D86).** F8, F11 and F14 are `built` under ruling M74: every acceptance criterion passes and what each still lists is owned by phase 2 (F8: carried-only output on Go, Terraform, snippets and examples, `x-stainless-param`; F11: OD-43 `duplicateAuthHeader` lift; F14: `streamingMethodShape`, WebSocket kinds, the 401 replay, and `stream_event_model` as a config input for `stainlex adopt`). F15, F20 and F21 still wait on the CI runtime-matrix record.
 
@@ -8173,11 +8180,11 @@ These notes continue the [F23 status page](f23-go-status.md), which is at its pa
 ### 2026-12-06: Go keeps a declared model's name, and leaves out one no method reaches (task 639 Go 4d)
 
 - **Class-clash names.** The Go target writes a declared model under the name it had before the SDK model's class-clash
-  rename (`IModelDefinition.nameBeforeClassRename`, `GoNamingService.restoreClassClashNames`), as H's
+  rename (`IModelDefinition.nameBeforeClassRename`, `GoNamingService.toModelWithDeclaredClassNames`), as H's
   `SnapshotSchedule` and K's `ChannelData` are written beside their `…Service`. TypeScript keeps its rename (controller
   ruling; [Go output observed, part 23](../03-stainless-reference/go-output-observed-v1-23.md), section 1).
 - **Unreached declared models (D113, UNCONFIRMED).** Go leaves out a declared model no method reaches unless
-  `force_generation: true` keeps it (`IModelDefinition.isMethodReached`, `isWrittenModel`), as H leaves out
+  `force_generation: true` keeps it (`IModelDefinition.isReachedByMethod`, `isWrittenModel`), as H leaves out
   `BuildPolicy` and `PortMapping`. TypeScript and Python still write every model (part 23, section 2).
 - **Forced closure and conservative reach (fix round 2).** A model a `force_generation` model names is written with it,
   and a model a bound operation names anywhere in the spec (an error response, an unwrapped envelope) counts as reached.
@@ -9806,6 +9813,11 @@ next to the SDK at the same version.
    returns the configured metadata.
 5. No generated file references `stainless.com`, `stlmcp.com` or `api.stainless.com`.
 
+**2026-12-09 (phase 3 planning, [M9 design](../07-implementation/phase-3/m9-mcp-design-v1.md)): conflicts found.** Recorded for the user's rulings; the text above is unchanged until they rule.
+- **Deprecated keys.** This page says `enable_get_agentic_help_tool` and `host.stainless` "raise a Warning". The diagnostic catalogue allows only Note for `Config/Deprecated` (`stainless-diagnostics.constant.ts:26`) and for `Migration/HostedServiceKey` (`stainlex-diagnostics.constant.ts:24`), which the migrate key mapping already raises for `host.stainless`. M9 recommends Note for both (M9 design decision 6, pending).
+- **`mcp_server.publish.release`.** The MCP package ships as an `extra-files` entry of the SDK's single release-please package (the user's publish ruling, as isaacus does), so `publish.release.{branch, prerelease}` cannot differ from the SDK's values. A differing value raises the existing `Config/KeyNotApplicable` (Warning) naming the SDK's value; an equal one is honoured (M8 task 724, M9 decision 7).
+- **The docs dependency on F45.** "Built from the SDK's SDKJSON" is replaced by the minimal local docs index F31 owns ([D131](../06-decisions/decision-log-phase-3.md), proposed): `packages/docs-index` builds it from the SDK model, core writes it into the package, and F45 later builds SDKJSON on the same records. The `depends_on` change is made by the phase renumber (M8 task 713).
+
 ---
 
 **Depends on:** [F6](f06-resources-and-methods.md), [F20](f20-target-contract.md), [F21](f21-typescript.md),
@@ -11415,7 +11427,7 @@ Acceptance 3 is checked on hypeman-ts after a real `stainlex adopt --push` (cons
 
 Task 644's review (finding 3) found that the action's `build` mode committed every generated change with the fixed `chore: update generated SDK`. A `chore` bumps patch (note of 2026-11-13: every type other than `feat` and a break bumps patch, `versioning-strategies/default.ts:70-105@ea20bc26`), so a spec change that adds an endpoint released a patch where the "Commit messages for generated changes" bullet above, which derives the message from the SDK model diff, gives a `feat` and a minor. Only `merge` supplied that message. The text above is left as written; this note records how `build` now honours it.
 
-- **The message.** Each generated commit carries the message task 574's `CommitMessageService` writes from the SDK-model diff between the checkout's first parent and the checkout. `build` and `merge` share one `ComputedCommitMessageService`, which `merge` uses for a target with no edited block. An added method gives `feat(api): api update`, a minor; removed or changed methods or defaults give `fix(api): api update`, a patch; an acknowledged break adds the `!` and its `BREAKING CHANGE` footer. The body lists the methods. `multiple_commit_messages` decides, as for `merge`, whether each SDK gets its own message.
+- **The message.** Each generated commit carries the message task 574's `CommitMessageService` writes from the SDK-model diff between the checkout's first parent and the checkout. `build` and `merge` share one `CommitMessageFromDiffService`, which `merge` uses for a target with no edited block. An added method gives `feat(api): api update`, a minor; removed or changed methods or defaults give `fix(api): api update`, a patch; an acknowledged break adds the `!` and its `BREAKING CHANGE` footer. The body lists the methods. `multiple_commit_messages` decides, as for `merge`, whether each SDK gets its own message.
 - **Which default string (fix round 1).** The sources disagree on Stainless's default. [Platform and workflow](../03-stainless-reference/platform-workflow.md) line 232 [AI] and [raw 06](../99-method/raw/06-spec-targets-workflow-research.md) lines 439-440 [AIC] give `feat(api): api update`, the fallback when AI commit messages are off; raw 06 lines 432-433 [AUTO] give push builds' default as `feat(api): update api`. Stainlex writes `feat(api): api update` because the pinned changelogs' entries read `**api:** api update`, which matches it. Both strings are `feat`, so the version bump is the same. The choice is UNCONFIRMED.
 - **An empty diff is a `feat`.** A spec change with no effect on the SDK model, such as a description, gives `feat(api): api update` (574's rule), so it plans a minor. The pinned changelogs (`test/reference/.cache/*/CHANGELOG.md`) mostly agree that a release whose only feature is `**api:** api update` is a minor: lumaai-python 1.2.0, 1.3.0, 1.6.0 to 1.12.0 and 1.16.0, and knock-go 1.2.0 to 1.5.0. lumaai-python 1.8.1 and 1.8.2 are patches holding only that entry. The changelogs cannot show whether those commits had an empty model diff, so the empty-diff case stays UNCONFIRMED.
 - **The base.** The checkout's first parent. On a merge commit that is the base branch before the merge, so the whole pull request is described; on a direct push of several commits only the tip's change is (a known limitation, a stainlex choice, UNCONFIRMED). A shallow checkout without the parent fails before anything is committed with `buildBaseMissing` (exit 2), naming `fetch-depth: 2`: the generated push workflow already fetches two commits and the GitLab template the whole history. A full checkout of the repository's first commit, which has no parent, keeps the fixed text and raises the `Action/CommitMessageNotComputed` Note ([F4](f04-diagnostics.md)). A diff whose parent side does not build (a target either side refuses fails the whole diff, as on a push that fixes a broken config) keeps the fixed text too, so the generated commit still lands, and raises the same code as a located Warning naming F41's break detection as the guard ([F40](f40-preview-builds-and-ci.md), note of 2026-12-06, fix round 1). Both are stainlex choices, UNCONFIRMED. A run that builds no target computes nothing.
@@ -11776,7 +11788,7 @@ GitHub's activity types, `push.branches`, `concurrency`, step outputs and `actio
 
 **Note (2026-12-06, M7 task 644 review): the `build` mode commits an endpoint addition as `chore`.** Recorded only, not fixed here. On hypeman-ts and lumaai, success criterion 7's spec change (one new endpoint) through the action's `build` mode lands on `generated` and `next` as `chore: update generated SDK`, the fixed text of `i-build-request.ts`. The release PR then plans a patch (0.2.3, 1.18.3), not the `feat` minor the change calls for. This goes against [F38](f38-versioning-and-release.md)'s rule that commit messages are derived from the SDK-model diff (F38 lines 57 and 69, task 574's `CommitMessageService`) and its bump rules (lines 116 and 117). The cause is that only the `merge` mode wires a `commitMessageSource`: `build --integrate`, which the `push` flow runs when no pull request was previewed, does not. **Open (owner: M7 follow-up: F40 build-mode CommitMessageService wiring).**
 
-**Note (2026-12-06, M7 follow-up: F40 build-mode CommitMessageService wiring).** Task 644's review (finding 3) recorded that `build` committed every generated change as the fixed `chore: update generated SDK`, so a push with no previewed pull request (the `push` flow's `build` path) released a patch for an added endpoint ([F38](f38-versioning-and-release.md), note of 2026-12-06). `build` now computes each generated commit's message from the SDK-model diff between the checkout's first parent and the checkout, with the same `ComputedCommitMessageService` `merge` uses for a target with no edited block.
+**Note (2026-12-06, M7 follow-up: F40 build-mode CommitMessageService wiring).** Task 644's review (finding 3) recorded that `build` committed every generated change as the fixed `chore: update generated SDK`, so a push with no previewed pull request (the `push` flow's `build` path) released a patch for an added endpoint ([F38](f38-versioning-and-release.md), note of 2026-12-06). `build` now computes each generated commit's message from the SDK-model diff between the checkout's first parent and the checkout, with the same `CommitMessageFromDiffService` `merge` uses for a target with no edited block.
 - `build` reads `multiple_commit_messages`, as `merge` does; it no longer raises `Action/InputNotUsed` for it.
 - The checkout must hold the first parent. The generated push workflow's `fetch-depth: 2` and the GitLab template's `GIT_DEPTH: "0"` already do; a hand-written `build` workflow on a depth-1 checkout fails with `buildBaseMissing` (exit 2) naming `fetch-depth: 2`. A full checkout of the repository's first commit commits with the fixed text and the `Action/CommitMessageNotComputed` Note.
 - **Fix round 1 (coordinator rulings): a diff that does not build.** When the parent side does not build, as on a push that fixes a broken config, `build` keeps the fixed text and raises `Action/CommitMessageNotComputed` as a Warning, located at the parent build's first failure (a position in `HEAD^1`) and for its target, whose fix says the message could not be derived, that the release type may be understated, and that `codeflow.detect_breaking_changes` ([F41](f41-breaking-change-detection.md)) is the guard. When the checkout side does not build, the build fails anyway, and the Note stays. The Warning sits in the mode's diagnostics, so under `fail_on: warning` the generated commit has already landed when the job exits 1.
@@ -12370,6 +12382,8 @@ Acceptance 1 is **already amended** to keep D36: the note of 2026-11-10 (task 50
 
 **Note, 2026-12-08 (M7 close, after task 520-G): an enabled `go` target needs an output path.** With the Go writer shipped, `build` selects an enabled `targets.go` like any shipped target, so a workspace file with no `targets.go.output_path` stops the whole build with `missingOutputPath` (exit `2`) before anything is written (`TargetBuildService.selectTargets`, `packages/core/src/services/target-build.service.ts`). This is D36's rule, unchanged; what is new is that it now reaches a config that enables Go. F42 stays `built`.
 
+**Note, 2026-12-09 (phase 3 planning, [D130](../06-decisions/decision-log-phase-3.md), proposed): `mcp`.** The table above maps Stainless's own `stl mcp` to "not applicable", because that command reached a hosted service. That stays true of the hosted command, but stainlex now has a local `mcp` command of its own: [F47](f47-stainlex-mcp.md) provides `stainlex mcp [--cwd <dir>]`, an MCP server over stdio that drives the same core as this CLI, with no account and no network. It is planned in phase 3, M11; its command row is added when it is built (M11 task 855).
+
 <!-- source: 02-spec/f43-studio.md -->
 
 ## F43 — Studio (self-hosted)
@@ -12833,6 +12847,53 @@ Until 628-W lands, the runbook's step 15 append keeps its UNCONFIRMED text.
 - **Acceptance 3** on the Go fixtures and the tier B baselines is owned by phase 3: hypeman-go is `[0, 0, 1]`, its check 3 row under D108; onebusaway-go's 7 rows are a measured runtime-generation difference (D120); anthropic-ts under D111 and anthropic-go under D112.
 - **The 1021 config-input rows** (D122): the pass condition is judged only on the rules a real config can trigger. The 7 Anthropic-only rules are owned by phase 3, and the other 6 are at 0 on hypeman-ts since H5 ([output parity, 2](../04-migration/output-parity-2.md)).
 - Success metric M4 is not met at phase 2 (D121). The page stays `in-progress`, with every open entry owned by phase 3.
+
+<!-- source: 02-spec/f47-stainlex-mcp.md -->
+
+## F47 — stainlex MCP server
+
+**Area: platform · Phase 3 (D129) · Stainless parity: none (Stainless had no MCP server for its generator)**
+
+Stainlex is an open-source SDK generator that rebuilds Stainless and reads an unchanged `stainless.yml`
+natively. This feature is an **MCP server for the generator itself**: `stainlex mcp` lets a coding agent lint a
+config, explain a diagnostic, look up a `stainless.yml` key, check a migration and build an SDK through the same
+pipeline the [`stainlex` CLI](f42-stainlex-cli.md) calls. It is distinct from the MCP server stainlex generates
+for an API ([F31](f31-mcp-server.md)). Added by [D130](../06-decisions/decision-log-phase-3.md) (proposed).
+
+**Must do**
+- **Command.** `stainlex mcp [--cwd <dir>]` serves MCP over stdio. It needs no account and no network
+  ([P8](../01-principles/principles.md)).
+- **Read-only tools.** Each returns JSON and calls the existing core service, adding no behaviour of its own:
+
+| Tool | What it returns | Feature |
+|---|---|---|
+| `lint` | The diagnostics for a config and spec, as `stainlex lint --format json` prints them | [F4](f04-diagnostics.md) |
+| `explain_diagnostic` | A diagnostic code's severity, meaning, owner and fix, from the catalogue | [F4](f04-diagnostics.md) |
+| `lookup_config_key` | A `stainless.yml` key's meaning, owning feature, phase and honoured state | [F2](f02-config-file.md) |
+| `schema` | The bundled JSON schema, or one key's subtree | [F2](f02-config-file.md) |
+| `migrate_check` | The `stainlex migrate` report, without `--write` | [F46](f46-stainless-migration.md) |
+| `diff` | The public-surface diff and breaking changes between two builds | [F41](f41-breaking-change-detection.md) |
+| `release_status` | The pending release version and changelog | [F38](f38-versioning-and-release.md) |
+
+- **Write tools.** `build` writes to an explicit `outputPath` only. `init` and `migrate` with `write` are dry-run
+  unless the call sets `write: true`. None writes the integrated branch ([P5](../01-principles/principles.md)).
+- **Resources.** The principles, the key mapping and the diagnostics catalogue, as read-only MCP resources.
+- **Errors.** A pipeline Fatal returns as a tool error carrying the diagnostic code; it never crashes the server.
+- **Determinism.** The same inputs give the same tool output ([P3](../01-principles/principles.md)).
+
+**Acceptance**
+1. An MCP client over stdio lists every tool above, and each returns the same result as its CLI command on the
+   fixture workspace.
+2. `lint` on a config with an unknown key returns `Config/UndocumentedKey` with its location.
+3. `build` without `outputPath` is refused; with one, it writes only under that path.
+4. `migrate` without `write: true` writes nothing.
+5. With networking disabled, every tool succeeds on the fixture workspace.
+
+---
+
+**Depends on:** [F4](f04-diagnostics.md), [F9](f09-config-bootstrap.md), [F20](f20-target-contract.md),
+[F41](f41-breaking-change-detection.md), [F42](f42-stainlex-cli.md), [F46](f46-stainless-migration.md)
+**Applies:** [P3, P5, P8](../01-principles/principles.md) · **Catalogue:** [all features](index.md)
 
 
 
