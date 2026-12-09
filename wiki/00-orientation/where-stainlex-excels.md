@@ -25,7 +25,7 @@ that page marks UNCONFIRMED or competitor-sourced keeps that label here.
 | Features working | **70%** (32 of 46) | the 24, plus 8 `in-progress` pages (F20, F21, F37, F38, F39, F40, F41, F46) whose leftovers are all owned by phase 3 or by a later target |
 | SDK languages | **3 of 8** | TypeScript (F21), Python (F22), Go (F23); Java, Kotlin, Ruby, PHP and C# are phase 4 |
 | Other targets | **0 of 5** | Terraform, CLI, MCP server and SQL (phase 5), OpenAPI target (phase 4) |
-| Roadmap phases | **2 of 5** | phase 1 signed off (D96); phase 2 built, sign-off pending (D127 draft) |
+| Roadmap phases | **2 of 5** | phase 1 signed off (D96); phase 2 closed (D127, signed 2026-12-09) |
 
 ## The six strengths
 

@@ -140,7 +140,7 @@ only (two-OS section above).
 | `check:matrix` records the runtime matrices | [Runtime matrix](#runtime-matrix-task-651-2026-12-08) above (task 651 `f33c197e`, `7e83cb19`, merged `b5882dea`) | **Recorded.** Deno and Bun not installed locally: Deno by D115; Bun's owner is *proposed* phase 3, not ruled. **CI runtime-matrix job: success (run 48092809076)** |
 | One manual ubuntu CI run, green | Run 48091521680 failed in stage 1 (lint out of memory, one formatting slip), fixed in `c60e7b67`. Run 48092809076 (`c60e7b67`) passed lint, formatting, typecheck and the runtime matrix; its Parity job failed before any test ran (D126); the user cancelled it before build-and-unit and e2e finished | **Not met.** CI stopped by the user (2026-12-08), who relies on the local gates. Parity counts as passed on the local run (D126) |
 | Two-OS byte identity, three targets and the F9 output | Two-OS section above (task 652 `0fffc45d`) | **Not run (CI stopped by the user, 2026-12-08).** Windows: 36 fixtures identical over two runs, SHA-256 `35b34f25…6984`. Owner: the next CI run |
-| Parity report v2, names page, proof, sign-off D-number | [Parity report v2](parity-report-v2.md) (`5198331e`, merged `278ca72b`); [names page](phase-2-names-to-confirm-v1.md) (`6de0b052`, merged `5b273813`); this section; D127 draft | **Written.** The sign-off is a draft for the user |
+| Parity report v2, names page, proof, sign-off D-number | [Parity report v2](parity-report-v2.md) (`5198331e`, merged `278ca72b`); [names page](phase-2-names-to-confirm-v1.md) (`6de0b052`, merged `5b273813`); this section; D127 | **Signed** by the user, 2026-12-09 |
 
 ### Re-owned to phase 3
 
