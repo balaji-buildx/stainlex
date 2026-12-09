@@ -30,7 +30,7 @@ pages can be read against each other.
 - **D124** re-owns hypeman-ts's 73 check 2 rows to phase 3 (2026-12-08).
 - **D125** keeps the G2 already-failing rule for a parent that fails only on environment errors; the fix is phase 3 (2026-12-08).
 - **D126** accepts the local parity run as the parity check when CI cannot fetch the archived Anthropic spec (2026-12-08).
-- **D127** is the phase 2 sign-off, a **draft** awaiting the user's signature (2026-12-08).
+- **D127** is the phase 2 sign-off, **signed by the user** on 2026-12-09 (drafted 2026-12-08).
 - **D128** relicenses stainlex under AGPL-3.0-or-later, with a generated-output exception (2026-12-08).
 
 ---
@@ -182,10 +182,11 @@ The user's decision (2026-12-08).
 - **Owner: phase 3**, to re-pin the spec to a source CI can fetch (or a re-captured archive copy) so the CI Parity job
   runs again. The CI run's other jobs stand on their own results.
 
-### D127 — Phase 2 closed (draft, awaiting the user's signature)
+### D127 — Phase 2 closed (signed by the user, 2026-12-09)
 
-**DRAFT, 2026-12-08. Not signed.** The user signs this entry; the controller never marks it signed. Until then phase 2
-is built, with its sign-off pending.
+**Signed by the user on 2026-12-09** ("phase 2 signoff is done"). Drafted 2026-12-08. Phase 2 is closed as drafted below.
+The questions this entry put to the user (whether it also closes M4 and M6, D104, Bun's owner, and the open overnight
+rulings) received no separate answer, so each stays as listed here: owned by phase 3 or open for the user.
 
 **What it would decide.** Phase 2 (M4 to M7, [phase 2 plan](../07-implementation/phase-2-plan-v1.md)) is closed, with
 every item below either met, ruled, or owned by phase 3. `python tools/check-phase-gate.py --closing 2` passes

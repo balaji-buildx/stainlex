@@ -1,3 +1,10 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme-banner-dark.png">
+    <img alt="stainlex: every SDK, from one spec. TypeScript, Python and Go, open source." src="docs/assets/readme-banner-light.png" width="100%">
+  </picture>
+</p>
+
 # stainlex: the open-source Stainless alternative
 
 **An open-source SDK generator, compatible with Stainless. Point it at your OpenAPI spec and your existing
@@ -6,7 +13,7 @@
 [![License: AGPL-3.0-or-later](https://img.shields.io/badge/license-AGPL--3.0--or--later-blue.svg)](LICENSE)
 ![Node 24](https://img.shields.io/badge/node-24-339933.svg)
 ![pnpm 11](https://img.shields.io/badge/pnpm-11-F69220.svg)
-![Status: phase 2 built](https://img.shields.io/badge/status-phase%202%20built-orange.svg)
+![Status: phase 2 complete](https://img.shields.io/badge/status-phase%202%20complete-brightgreen.svg)
 
 Stainless wound down its hosted SDK generator on 2026-05-18. Stainlex lets its customers keep generating,
 regenerating and releasing their SDKs with no breaking change for their users. It runs locally and in
@@ -222,8 +229,8 @@ contract for every target · local-first with no telemetry · editions, not surp
 
 ## Project status
 
-**Phase 2 is built, and its sign-off is pending** ([D127](wiki/06-decisions/decision-log-phase-2-close.md),
-2026-12-08).
+**Phase 2 is complete and signed off** ([D127](wiki/06-decisions/decision-log-phase-2-close.md),
+signed 2026-12-09).
 
 - **Phase 1:** the TypeScript target, the CLI and the conformance suite. Signed off with D96.
 - **Phase 2:** the Python and Go targets, custom-code preservation, versioning and release, publishing,
