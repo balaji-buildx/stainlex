@@ -177,3 +177,70 @@ their existence was not verified.
 - https://www.stainless.com/blog/announcing-the-stainless-sdk-generator ([archive](https://web.archive.org/web/2026*/https://www.stainless.com/blog/announcing-the-stainless-sdk-generator))
 - https://thenewstack.io/anthropic-stainless-sdk-acquisition/ ([archive](https://web.archive.org/web/2026*/https://thenewstack.io/anthropic-stainless-sdk-acquisition/))
 - https://thenewstack.io/cloudflare-forge-anthropic-stainless/ ([archive](https://web.archive.org/web/2026*/https://thenewstack.io/cloudflare-forge-anthropic-stainless/))
+
+## Monitor re-check (2026-12-10)
+
+Recorded in [D132](decision-log-phase-3.md) (proposed): **build stainlex monitor (F48) standalone.** Every claim below
+is from [raw 10](../99-method/raw/10-monitor-research.md) (§2 unless stated), which paraphrases vendor documentation retrieved 2026-12-10. Anything raw 10 marks
+UNCONFIRMED is marked here too. This section is separate from the SDK-generator rows above and does not change D8.
+
+### The needs
+
+| Need | Meaning |
+|---|---|
+| M1 | Imports Runscope |
+| M2 | Checks are files in Git |
+| M3 | Runs in the customer's CI or on their server, no hosted service (P8) |
+| M4 | Slack per run |
+| M5 | Understands the OpenAPI spec and the SDK model (drift, generation) |
+| M6 | CLI and agent friendly |
+| M7 | Open source, licence-compatible with AGPL-3.0-or-later |
+
+### Scores
+
+Y = met, P = partly, N = not met, U = UNCONFIRMED in raw 10.
+
+| Tool | M1 | M2 | M3 | M4 | M5 | M6 | M7 | Evidence |
+|---|---|---|---|---|---|---|---|---|
+| **Gatus** | N | Y | P | Y | N | P | Y | Apache-2.0 YAML daemon; Slack; `failure-threshold` 3, `success-threshold` 2, `send-on-resolved`. Suites are alpha and cannot alert; no one-shot mode |
+| **Hurl** | N | Y | P | N | N | Y | Y | Apache-2.0 plain-text CLI with captures, asserts and JUnit. No scheduler, no Slack |
+| **Step CI** | N | Y | P | N | P | Y | U | MPL-2.0; YAML, JSON or JS; `stepci generate <openapi>`. No scheduler, no Slack. MPL-2.0 against AGPL is not assessed in raw 10 |
+| **runn** | N | Y | P | N | P | U | Y | MIT; YAML runbooks with `steps[N]` and `test:`, validated against OpenAPI v3. No cron |
+| **openstatus** | N | P | Y | Y | N | Y | Y | AGPL-3.0; CLI with `--json`, Terraform, an MCP server, Slack, self-hosting. Hobby has 10-minute checks. No multi-step checks, no Runscope import |
+| **Checkly** | N | Y | N | Y | N | Y | N | Closed; TypeScript checks, `checkly test`/`trigger`/`deploy`; hosted runners; an MCP server (2026-06-25). No Runscope importer |
+| **Postman Monitors** | U | P | N | Y | P | P | N | Closed and hosted; collection JSON; generates collections from specs. The v6 importer accepted Runscope; whether it still does is UNCONFIRMED |
+| **BlazeMeter / Runscope** | Y | N | P | Y | P | N | N | The source product (§1). Tests cannot be kept in Git (§1.6); on-premises Radar Agents exist (§1.2); imports OpenAPI 3 and Swagger 2 (§1.4); paid from $79/mo (§1.5) |
+
+M1 is "N" for every tool because "no tool found has a maintained Runscope importer" (raw 10 §2). M5 is at best
+partial everywhere: Step CI generates workflows from a spec, runn validates live responses against OpenAPI, and
+Postman generates collections from specs, but none reads an SDK model, which is stainlex's own (raw 10 §3). Drift
+monitoring in production is largely unserved, with Optic archived on 2026-01-12 and Dredd on 2024-11-08.
+
+### Reading
+
+- **Wrapping fails on M1 and M5, whichever tool is chosen.** The three open tools that run on the customer's side
+  (Hurl, Step CI, runn) have no scheduler and no Slack. Gatus has both but is a daemon with no one-shot mode and no
+  SDK model, and its multi-step suites cannot alert. openstatus is the closest on M3, M4 and M6 but has no multi-step
+  checks.
+- **The hosted tools fail M3 and M7 outright.** Checkly and Postman run on hosted runners and are closed.
+- **Combining tools would mean gluing three runtimes** (Hurl or Step CI to run, Gatus to schedule and alert, a custom
+  importer on top) and still lack the spec and SDK-model checks.
+- **stainlex already has the missing pieces:** the OpenAPI loader, the SDK model, the value matcher, the clock and
+  random ports, and the sync workflow pattern (raw 10 §3).
+
+### Recommendation
+
+**Build standalone, and borrow ideas, not code.**
+
+| Idea | From | Used for |
+|---|---|---|
+| Failure and success thresholds, send-on-resolved | Gatus | Slack alerting rules, "recovered" |
+| Plain assertions on status, header, body and time, with captures | Hurl | The assertion and extraction vocabulary |
+| Validating live responses against OpenAPI v3 | runn | `matchesSchema` against the spec's response schema |
+
+- Reading the tools' documentation and designs is allowed. Copying code is not planned: Gatus and Hurl are Apache-2.0
+  and runn is MIT, but a monitor built on the SDK model gains nothing from their code, and Step CI's MPL-2.0 is
+  not assessed in raw 10 (U).
+- **Revisit if** openstatus adds multi-step checks and a Runscope importer, or a maintained Runscope importer appears
+  elsewhere. Raw 10 records neither today.
+- Raw 10 does not cover every tool's licence terms in full. Re-check before borrowing anything beyond ideas.

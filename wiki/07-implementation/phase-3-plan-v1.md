@@ -305,3 +305,19 @@ column names where the options and costs are argued (M8 = [M8 design](phase-3/m8
 - [Phase 2 plan v1](phase-2-plan-v1.md), [build order](../05-roadmap/build-order.md),
   [pending work: phase 2](../05-roadmap/pending-work-phase-2.md)
 - [Phase 3 decision log](../06-decisions/decision-log-phase-3.md), [phase 3 milestone pages](phase-3/index.md)
+
+---
+
+## Appendix A (2026-12-10): stainlex monitor first
+
+A dated note; the plan above is unchanged. [D132](../06-decisions/decision-log-phase-3.md) admits F48, stainlex
+monitor, and builds it **before M8**.
+
+- **F48 is built as milestones M13–M15, tasks 900–999.** M13 is evidence and seams (check format, schema, Deno,
+  fixtures); M14 is the lanes (runner with Slack and scheduler, Runscope import, generate with the agent guide); M15 is
+  proof and launch. The design is [M13 monitor design v1](phase-3/m13-monitor-design-v1.md).
+- **M8 starts after M15.** Its milestone numbers and task numbers (700s) do not change.
+- **The Deno sandbox moves earlier.** The monitor milestone builds, pins and seeds it for Runscope scripts (D136), and
+  M8 tasks 716 and 717 reuse it instead of building their own.
+- **`stainlex mcp` (F47) stays network-free.** Monitor tools join it later as a marked group, outside F47 acceptance 5
+  (D138).

@@ -104,3 +104,5 @@ them experimental.
    moved fast after the wind-down.
 4. **Each phase gets a versioned implementation plan** under [07-implementation](../07-implementation/index.md)
    before any code is written.
+
+**Dated note, 2026-12-10 ([D132](../06-decisions/decision-log-phase-3.md), proposed).** The monitor ([F48](../02-spec/f48-stainlex-monitor.md)) is built first, ahead of the rest of phase 3.

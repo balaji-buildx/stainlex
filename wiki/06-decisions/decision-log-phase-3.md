@@ -1,7 +1,7 @@
 ---
 title: Decision log — phase 3
-count: 3
-date: 2026-12-09
+count: 10
+date: 2026-12-10
 ---
 
 # Decision log — phase 3
@@ -11,13 +11,26 @@ Stainless and native `stainless.yml` migration, taken for phase 3: MCP servers a
 ([phase 3 plan](../07-implementation/phase-3-plan-v1.md)). They continue the numbering of
 [decision log — phase 2, close](decision-log-phase-2-close.md), which ends at D128.
 
-D129 records the user's choices of 2026-12-09. D130 and D131 are **proposed** until the user rules; each says what it
-costs if wrong.
+D129 records the user's choices of 2026-12-09. D130 and D131 are **proposed** until the user rules. D132–D138 (2026-12-10)
+record **stainlex monitor** (F48): the user ruled on building it first, the Slack mode, the scheduler and the fixtures;
+the rest is proposed. Each entry says what it costs if wrong.
 
 - **D129** moves the MCP server (F31) and the CLI target (F30) ahead of the Studio, renumbers the later phases, and
   says where each phase 2 carry-over item now lives (the user, 2026-12-09; the renumber and carry-over proposed).
 - **D130** adds F47, stainlex's own MCP server (the user, 2026-12-09; the page proposed).
 - **D131** gives F31 a minimal local docs index of its own, on which F45 later builds SDKJSON (proposed).
+- **D132** admits F48, stainlex monitor, as a phase 3 feature built before M8, as milestones M13–M15 (tasks 900–999)
+  (the user, 2026-12-10, on building it first; the rest proposed).
+- **D133** allows importing Runscope test definitions, as an exception to the non-goal on other vendors' configs
+  (proposed).
+- **D134** sets Slack reporting: a compact message per run, an expanded one on failure, plus recovered and missed-run
+  messages, through an incoming webhook (the user, 2026-12-10).
+- **D135** sets the scheduler: a generated CI workflow plus `monitor daemon` in Docker, no hosted runner (the user,
+  2026-12-10).
+- **D136** puts monitor scripts in a Deno sandbox with a Runscope-compatible shim, which M8 then reuses (proposed).
+- **D137** keeps monitor state in a local state file, persisted by `actions/cache` or a daemon volume (proposed).
+- **D138** settles the MCP tension: monitor tools join `stainlex mcp` later as a separate open-world group, outside
+  F47 acceptance 5 (proposed).
 
 ---
 
@@ -91,3 +104,126 @@ same records. F31's `depends_on` drops F45, and F45's page names the docs index 
 
 **Cost if wrong.** Medium. If M8's evidence shows the upstream index format must be matched byte for byte, the
 records gain an export step; the package boundary stays.
+
+---
+
+### D132 — F48, stainlex monitor, is admitted and built before M8
+
+Decided 2026-12-10. The user ruled that the monitor is **built first**, ahead of M8; the F-page and the numbering are
+proposed. The research is [raw 10](../99-method/raw/10-monitor-research.md); the spec page is F48 (proposed).
+
+- **F48 `stainlex monitor` is a phase 3 feature**, built **before M8** (D129's MCP and CLI work).
+- **Its milestones are M13–M15, tasks 900–999.** M13 is evidence and seams; M14 is the runner, import and generate
+  lanes; M15 is proof and launch. The feature count becomes 48.
+- **It complies with P8.** A monitor runs in the customer's CI or on their server and calls only their own API and
+  their own Slack. That is their traffic, not a phone-home, and there is no hosted service or telemetry.
+- **A hosted runner is not in scope.** It needs the pending P8 SaaS amendment, so it is a later phase and not part of
+  phase 1.
+- **Phase 1 has one job: convince Runscope users to switch.** AI management goes through the CLI (`--format json`,
+  stable `Monitor/*` diagnostic codes) and an agent guide; MCP tools follow under D138.
+- **Fixtures:** synthetic Runscope fixtures now (the user, 2026-12-10). The user's real exports are tested before the
+  M15 close.
+- **Names, to confirm:** `stainlex monitor`, `monitors/*.monitor.yml`, F48 "stainlex monitor", and the `Monitor/*`
+  diagnostic family.
+
+**Why.** Runscope is still sold, at 79 to 599 dollars a month, and its users' top complaint is that tests cannot live
+in Git ([raw 10](../99-method/raw/10-monitor-research.md) §1.1, §1.5, §1.6). No tool found has a maintained Runscope
+importer, and spec-drift monitoring is largely unserved since Optic and Dredd were archived (§2). stainlex already
+holds the OpenAPI loader, the SDK model, the value matcher, `IClock` and `IRandom`, and the sync workflow pattern
+(§3). F35 puts tests against real APIs out of scope, so the monitor needs a page of its own.
+
+**Cost if wrong.** Medium. M13–M15 delay M8 and the rest of phase 3 by their length. The feature is additive: it adds
+a command group and a package set, and changes no generator behaviour, so it can be paused or reordered with one dated
+note.
+
+### D133 — Importing Runscope test definitions is allowed (proposed)
+
+The non-goal "do not read other vendors' configs" was written for SDK-generator configs. Importing a Runscope test or
+bucket export, or pulling it through the Runscope API with the user's own token (read-only), is allowed. The
+non-goal keeps covering SDK-generator configs; `non-goals.md` gets a dated note, never a rewrite.
+
+**Why.** The importer is the first switch reason. The Runscope export shape is documented and its fields are listed in
+[raw 10](../99-method/raw/10-monitor-research.md) §1.4. The auth header and the full environment export are
+UNCONFIRMED there, and the importer must not guess them.
+
+**Cost if wrong.** Low. The importer is one command; if refused, it is removed with its mapping page, and the check
+format stands alone.
+
+### D134 — Slack reporting: compact per run, expanded on failure
+
+The user's decision (2026-12-10).
+
+- **One compact message per run**, covering all its checks (for example `✅ checkout-api · 12/12 passed · p95 840 ms`).
+- **An expanded block on failure:** the step, the assertion, expected against actual, and a short response excerpt.
+- **A "recovered" message** when a check passes again, and a **"missed runs"** message when the gap exceeds twice the
+  interval.
+- **A per-check `notify: every-run | failures` switch.**
+- **Phase 1 uses an incoming webhook.** A bot token with threads and daily digests is phase 2.
+
+**Why.** Incoming webhooks cannot edit, delete or thread, so a bot token is not needed to meet the ruling; the rate
+limit is about one message per second per channel ([raw 10](../99-method/raw/10-monitor-research.md) §2). Postman and
+Gatus both send recovery messages, and Checkly reminds until recovery (§2). The content of Runscope's own Slack message
+is UNCONFIRMED (§1.3), so this is a design, not a copy.
+
+**Cost if wrong.** Low. The webhook client sits behind a port, so a bot-token client is an adapter swap.
+
+### D135 — Scheduler: a generated CI workflow and a self-hosted daemon
+
+The user's decision (2026-12-10).
+
+- **`stainlex monitor init --ci github`** writes a workflow on the `sync-workflow.yml` pattern (an odd-minute cron,
+  `workflow_dispatch`, `concurrency`). A GitLab template follows.
+- **`stainlex monitor daemon`** is an in-process scheduler for 1-minute schedules, with no overlapping runs and a
+  graceful shutdown. It ships as a Docker image.
+- **No hosted runner** (D132).
+
+**Why.** GitHub cron runs at most every 5 minutes, is delayed or dropped under load, and is disabled after 60 days
+without activity in a public repo; GitLab schedules also have limits ([raw 10](../99-method/raw/10-monitor-research.md)
+§2). Runscope users expect schedules down to 30 or 60 seconds (§1.2). One path alone fails one of the two needs. CI
+cron also needs missed-run detection, which D134 provides.
+
+**Cost if wrong.** Medium. Two schedulers mean two test surfaces. Both call the same `run`, so dropping one removes a
+wrapper, not the runner.
+
+### D136 — Scripts run in a Deno sandbox with a Runscope-compatible shim (proposed)
+
+- Runscope scripts run in a **Deno sandbox** behind a shim: `request`, `response`, `variables.get/set`, `assert` through
+  Chai, and `log`, with the vendored Chai, Moment, CryptoJS and Underscore.
+- **The monitor milestone builds this sandbox. It becomes the one that phase 3's M8 tasks 716 and 717 reuse** for the
+  F31 code tool, so there is one Deno pin, one seed and one permission policy.
+- Permission flags are the boundary; tests assert that a write, a subprocess and a second host are each refused.
+
+**Why.** Users loved scripting most ([raw 10](../99-method/raw/10-monitor-research.md) §1.6); Runscope scripts use a
+fixed library set ([raw 10](../99-method/raw/10-monitor-research.md) §1.2), so converting them without a runtime
+would drop the feature users value. The Deno sandbox moves ahead of M8 because the monitor is built first (D132).
+
+**Cost if wrong.** Medium. If Deno cannot be pinned and seeded on Windows or offline, scripts import as "needs
+attention" and M8's code tool inherits the same problem a milestone earlier, not a new one.
+
+### D137 — State is a local file (proposed)
+
+Run state (the last result per check, for "recovered", and the last run time, for missed-run detection) is a local
+file chosen by `--state`. In GitHub Actions it persists through `actions/cache`; the daemon keeps it in a volume.
+
+**Why.** Missed-run detection is the lesson of CI cron ([raw 10](../99-method/raw/10-monitor-research.md) §2). A file
+needs no service, which keeps P8, and `IClock` supplies the times (P3).
+
+**Cost if wrong.** Low. A cache can be evicted, which makes one "recovered" or one "missed run" message wrong; a
+store behind the same port can replace the file.
+
+### D138 — The MCP tension: monitor tools join `stainlex mcp` later, as a marked group (proposed)
+
+D130 makes F47 (`stainlex mcp`) network-free, and its acceptance 5 runs offline. Monitor tools make network calls to
+the customer's API and Slack.
+
+- **Phase 1 of the monitor has no MCP tools.** AI management goes through the CLI and the agent guide
+  (`docs/agents/monitor.md`).
+- **Later,** monitor tools are added to `stainlex mcp` as a **separately marked group** with `openWorldHint: true`.
+  They sit **outside F47 acceptance 5**, which stays an offline check of the original tool set.
+- D130's rule for the other tools is unchanged.
+
+**Why.** Checkly, Datadog and Better Stack all ship monitor MCP tools, so agents will expect them
+([raw 10](../99-method/raw/10-monitor-research.md) §2), and the group mark lets a client see which tools are
+open-world.
+
+**Cost if wrong.** Low. The exception is documented now and built when F47 is; it touches no phase 1 code.

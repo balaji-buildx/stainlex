@@ -31,3 +31,4 @@ The feature that ties these together is [F46](../02-spec/f46-stainless-migration
 | ↳ [Output parity, 2](output-parity-2.md) | Continuation of the page above: which fixtures meet its §8 acceptance criteria, as measured in M7. |
 | [Publishing handover](publishing-handover.md) | Replacing every hosted Stainless piece: the GitHub App and bot, staging repos, OIDC trusted publishers, secrets, preview packages, docs hosting and MCP hosting. |
 | [Runbook](runbook.md) | The step-by-step checklist for one customer, from export to first stainlex release. |
+| [Runscope mapping](runscope-mapping.md) | Field-by-field map from a Runscope export to a stainlex monitor check, for `stainlex monitor import runscope`, with what is converted, changed or reported. |

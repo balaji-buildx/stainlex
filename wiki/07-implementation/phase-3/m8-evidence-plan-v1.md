@@ -262,6 +262,8 @@ skeletons wait on their seams: 731 on 718, 723, 725, 729, 730; 732 on 719, 727, 
 
 ## First seams
 
+- **Dated 2026-12-10 (D132, D136).** The monitor milestone runs first and builds this: see [M13 monitor plan](m13-monitor-plan-v1.md). If its task has merged when M8 starts, this task only checks the pin and extends it to the phase 3 needs; otherwise it runs as written.
+
 ### Task 713: the phase renumber (M)
 - **Files.** Exactly appendix §C's list.
 - **Behaviour.** One commit. Front-matter phases and index rows change together; the key-ownership constant is
@@ -307,6 +309,8 @@ skeletons wait on their seams: 731 on 718, 723, 725, 729, 730; 732 on 719, 727, 
 - **Commit:** `feat(core): Deno as a toolchain`. **Depends on:** —. **Consumes:** `IToolchain`,
   `ToolchainService`. **Produces:** `ToolchainKind.deno` (§B.5); the recorded Deno defaults for M9 §4.4.
 
+- **Dated 2026-12-10 (D132, D136).** The monitor milestone runs first and builds this: see [M13 monitor plan](m13-monitor-plan-v1.md). If its task has merged when M8 starts, this task only checks the pin and extends it to the phase 3 needs; otherwise it runs as written.
+
 ### Task 717: Deno offline seed and CI key (M)
 - **Files.** `tools/seed-deno.mjs`, `tools/seed-deno.d.mts`, `tools/seeds/deno.json` (version, per-platform
   SHA-256); `tools/check-toolchains.mjs` (the Deno row); `package.json` `seed:deno`; spec in
@@ -318,6 +322,8 @@ skeletons wait on their seams: 731 on 718, 723, 725, 729, 730; 732 on 719, 727, 
   `it('fails offline with the seed command named')`; `it('refuses a binary whose hash differs')`.
 - **Commit:** `feat(tools): an offline Deno seed`. **Depends on:** 712, 716. **Consumes:** S17's Deno pin.
   **Produces:** `pnpm seed:deno` and its printed cache key (for 733); a seeded `DENO_DIR`.
+
+- **Dated 2026-12-10 (D132, D136).** The monitor milestone runs first and builds this: see [M13 monitor plan](m13-monitor-plan-v1.md). If its task has merged when M8 starts, this task only checks the pin and extends it to the phase 3 needs; otherwise it runs as written.
 
 ### Task 718: MCP server npm dependencies seed (M)
 - **Files.** `tools/seeds/mcp-server-dependencies.json`; `tools/seed-baseline-tests.mjs` extended, or a sibling if

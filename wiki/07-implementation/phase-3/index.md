@@ -21,3 +21,8 @@ the user's approval, then its task plans.
 | [M10 CLI target design, tasks v1](m10-cli-design-tasks-v1.md) | Tasks 790–839 for F30 with sizes and dependencies, the order and the estimate. Draft. |
 | [M11 stainlex MCP design v1](m11-stainlex-mcp-design-v1.md) | M11, F47: `stainlex mcp`, its tools and resources, the write rules, and the tests. Draft. |
 | [M11 stainlex MCP plan v1](m11-stainlex-mcp-plan-v1.md) | Tasks 840–869 for F47. Draft. |
+| [M13 monitor design v1](m13-monitor-design-v1.md) | M13–M15, F48 `stainlex monitor` (built before M8, D132): packages and ports, the check-file format, the run algorithm, Slack, state, scheduling and missed runs, the Runscope import, the Deno sandbox, secrets, tests, acceptance mapping, risks and decisions U-1 to U-9. Draft. |
+| [M13 monitor design appendix v1](m13-monitor-design-appendix-v1.md) | The canonical shapes: check-file interfaces and operator semantics (§A), Slack texts as rendered (§B), state, report, JUnit and import-report formats (§C), port and module signatures (§D), the `Monitor/*` rows (§E), the import pipeline and fixtures (§F), workflow templates (§G), code facts (§H), test detail (§I). Draft. |
+| [M13 monitor plan v1](m13-monitor-plan-v1.md) | Tasks 900–999: global constraints, review focus, the task index and order, and M13 (900–916, evidence and seams). Draft. |
+| [M13 monitor plan, tasks 2 v1](m13-monitor-plan-tasks-2-v1.md) | Lane A, the runner, Slack and scheduling (930–945); lane C, generate, explain and the guides (970–973). Draft. |
+| [M13 monitor plan, tasks 3 v1](m13-monitor-plan-tasks-3-v1.md) | Lane B, the Runscope import (950–961); M15, proof and launch (980–993); the self-review. Draft. |
