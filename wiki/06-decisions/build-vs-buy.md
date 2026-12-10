@@ -177,3 +177,23 @@ their existence was not verified.
 - https://www.stainless.com/blog/announcing-the-stainless-sdk-generator ([archive](https://web.archive.org/web/2026*/https://www.stainless.com/blog/announcing-the-stainless-sdk-generator))
 - https://thenewstack.io/anthropic-stainless-sdk-acquisition/ ([archive](https://web.archive.org/web/2026*/https://thenewstack.io/anthropic-stainless-sdk-acquisition/))
 - https://thenewstack.io/cloudflare-forge-anthropic-stainless/ ([archive](https://web.archive.org/web/2026*/https://thenewstack.io/cloudflare-forge-anthropic-stainless/))
+
+## Addition (2026-12-10): Hey API
+
+Hey API was missing from both passes. It is checked here against the same needs, N1 to N6, from its own material.
+**D8 is unaffected**: it fails N1 and N3.
+
+| Tool | Licence / model | N1 `stainless.yml` | N2 targets | N3 repo adoption | N5 self-hosted | Notes |
+|---|---|---|---|---|---|---|
+| **Hey API** (`@hey-api/openapi-ts`) | MIT, open source; the licence of generated code is not documented | **No** (a code search finds the word only in its website's sponsor data) | TypeScript only. Python SDKs with Pydantic models are listed as "coming soon" with an early-access signup; no Go. 20+ plugins: Zod, Valibot, TanStack Query, Fastify, schemas, transformers, mocks; Fetch, Axios, Angular, Next.js and Nuxt clients. No MCP, CLI, Terraform or docs output found | **No.** The output folder is emptied on every run; its docs say custom files can't be kept there unless `clean` is turned off, and warn that this may break the output | Yes (`npx`, Node 22 or later) | The most-downloaded tool here: about 8.8 million npm downloads in the week to 2026-12-09, about 5,600 stars, and named users including Vercel. Latest npm release 0.99.0 on 2026-06-22. Its docs mention a hosted spec registry at `app.heyapi.dev`; what it costs was not checked (UNCONFIRMED). It leads for TypeScript-only teams that want validators or query hooks from a plain OpenAPI spec |
+
+### Sources
+
+All retrieved 2026-12-10.
+
+- https://heyapi.dev
+- https://heyapi.dev/docs/openapi/typescript/configuration/output (custom files and `clean`)
+- https://heyapi.dev/openapi-ts/plugins
+- https://github.com/hey-api/openapi-ts (README, LICENSE, releases)
+- https://registry.npmjs.org/@hey-api/openapi-ts
+- https://api.npmjs.org/downloads/point/last-week/@hey-api/openapi-ts

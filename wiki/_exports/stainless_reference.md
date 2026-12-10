@@ -2715,7 +2715,7 @@ output was searched.
 - The SDK model records the name a model had before the rename, `IModelDefinition.nameBeforeClassRename` (`null` when
   it was not renamed). Its `name` and TypeScript's and Python's output are unchanged.
 - The Go target renames each such model back everywhere the model is named
-  (`GoNamingService.restoreClassClashNames`, through writer-kit's `ModelRenameService`). That covers references,
+  (`GoNamingService.toModelWithDeclaredClassNames`, through writer-kit's `ModelRenameService`). That covers references,
   aliases, `param_model` links, compositions, union variants and nested-name roots. The writer, the shape finder, the
   language profile (`applyNamingOverrides`, so `api.md` agrees) and the conformance driver all read the renamed model.
 - The SDK model's `Name/Collision` warning for the rename is still raised on a Go-only build. It is right for
@@ -2756,7 +2756,7 @@ out by default. hypeman-ts writes both models anyway, so the default is not the 
 
 **Ruled and built (2026-12-06, [D113](../06-decisions/decision-log-phase-2.md), task 639 Go 4d fix round 1).** The user
 adopted the rule for Go, with a phase 3 re-check against more Go pins.
-- **The fact.** The SDK model records `IModelDefinition.isMethodReached` beside `wireUse`
+- **The fact.** The SDK model records `IModelDefinition.isReachedByMethod` beside `wireUse`
   (`ModelWireUseService.recordWireUse`). A model is reached when any of these holds:
   - a request or response type of some method names it, at any depth;
   - a request names it before its `param_model` swap;
@@ -2769,7 +2769,7 @@ adopted the rule for Go, with a phase 3 re-check against more Go pins.
     UNCONFIRMED, for the phase 3 re-check).
 - **Unlisted webhook operations.** A webhook operation that `event_types` does not list is not bound, so the models
   only it names are unreached and Go leaves them out. UNCONFIRMED; owner phase 3, re-checked with D113.
-- **Forced closure (fix round 2).** `isForcedReached` is the same closure from each `force_generation: true` model, so
+- **Forced closure (fix round 2).** `isReachedByForcedModel` is the same closure from each `force_generation: true` model, so
   a model only a forced model names is written with it, as before D113; a forced alias seeds the walk with its target.
 - **Go.** The writer drops a declared model that neither a method nor a forced model reaches (`isWrittenModel`)
   before anything is written, so its struct, enum type and constants go. The profile's `listWrittenModels` applies the
