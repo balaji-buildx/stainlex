@@ -8173,11 +8173,11 @@ These notes continue the [F23 status page](f23-go-status.md), which is at its pa
 ### 2026-12-06: Go keeps a declared model's name, and leaves out one no method reaches (task 639 Go 4d)
 
 - **Class-clash names.** The Go target writes a declared model under the name it had before the SDK model's class-clash
-  rename (`IModelDefinition.nameBeforeClassRename`, `GoNamingService.restoreClassClashNames`), as H's
+  rename (`IModelDefinition.nameBeforeClassRename`, `GoNamingService.toModelWithDeclaredClassNames`), as H's
   `SnapshotSchedule` and K's `ChannelData` are written beside their `…Service`. TypeScript keeps its rename (controller
   ruling; [Go output observed, part 23](../03-stainless-reference/go-output-observed-v1-23.md), section 1).
 - **Unreached declared models (D113, UNCONFIRMED).** Go leaves out a declared model no method reaches unless
-  `force_generation: true` keeps it (`IModelDefinition.isMethodReached`, `isWrittenModel`), as H leaves out
+  `force_generation: true` keeps it (`IModelDefinition.isReachedByMethod`, `isWrittenModel`), as H leaves out
   `BuildPolicy` and `PortMapping`. TypeScript and Python still write every model (part 23, section 2).
 - **Forced closure and conservative reach (fix round 2).** A model a `force_generation` model names is written with it,
   and a model a bound operation names anywhere in the spec (an error response, an unwrapped envelope) counts as reached.
@@ -11415,7 +11415,7 @@ Acceptance 3 is checked on hypeman-ts after a real `stainlex adopt --push` (cons
 
 Task 644's review (finding 3) found that the action's `build` mode committed every generated change with the fixed `chore: update generated SDK`. A `chore` bumps patch (note of 2026-11-13: every type other than `feat` and a break bumps patch, `versioning-strategies/default.ts:70-105@ea20bc26`), so a spec change that adds an endpoint released a patch where the "Commit messages for generated changes" bullet above, which derives the message from the SDK model diff, gives a `feat` and a minor. Only `merge` supplied that message. The text above is left as written; this note records how `build` now honours it.
 
-- **The message.** Each generated commit carries the message task 574's `CommitMessageService` writes from the SDK-model diff between the checkout's first parent and the checkout. `build` and `merge` share one `ComputedCommitMessageService`, which `merge` uses for a target with no edited block. An added method gives `feat(api): api update`, a minor; removed or changed methods or defaults give `fix(api): api update`, a patch; an acknowledged break adds the `!` and its `BREAKING CHANGE` footer. The body lists the methods. `multiple_commit_messages` decides, as for `merge`, whether each SDK gets its own message.
+- **The message.** Each generated commit carries the message task 574's `CommitMessageService` writes from the SDK-model diff between the checkout's first parent and the checkout. `build` and `merge` share one `CommitMessageFromDiffService`, which `merge` uses for a target with no edited block. An added method gives `feat(api): api update`, a minor; removed or changed methods or defaults give `fix(api): api update`, a patch; an acknowledged break adds the `!` and its `BREAKING CHANGE` footer. The body lists the methods. `multiple_commit_messages` decides, as for `merge`, whether each SDK gets its own message.
 - **Which default string (fix round 1).** The sources disagree on Stainless's default. [Platform and workflow](../03-stainless-reference/platform-workflow.md) line 232 [AI] and [raw 06](../99-method/raw/06-spec-targets-workflow-research.md) lines 439-440 [AIC] give `feat(api): api update`, the fallback when AI commit messages are off; raw 06 lines 432-433 [AUTO] give push builds' default as `feat(api): update api`. Stainlex writes `feat(api): api update` because the pinned changelogs' entries read `**api:** api update`, which matches it. Both strings are `feat`, so the version bump is the same. The choice is UNCONFIRMED.
 - **An empty diff is a `feat`.** A spec change with no effect on the SDK model, such as a description, gives `feat(api): api update` (574's rule), so it plans a minor. The pinned changelogs (`test/reference/.cache/*/CHANGELOG.md`) mostly agree that a release whose only feature is `**api:** api update` is a minor: lumaai-python 1.2.0, 1.3.0, 1.6.0 to 1.12.0 and 1.16.0, and knock-go 1.2.0 to 1.5.0. lumaai-python 1.8.1 and 1.8.2 are patches holding only that entry. The changelogs cannot show whether those commits had an empty model diff, so the empty-diff case stays UNCONFIRMED.
 - **The base.** The checkout's first parent. On a merge commit that is the base branch before the merge, so the whole pull request is described; on a direct push of several commits only the tip's change is (a known limitation, a stainlex choice, UNCONFIRMED). A shallow checkout without the parent fails before anything is committed with `buildBaseMissing` (exit 2), naming `fetch-depth: 2`: the generated push workflow already fetches two commits and the GitLab template the whole history. A full checkout of the repository's first commit, which has no parent, keeps the fixed text and raises the `Action/CommitMessageNotComputed` Note ([F4](f04-diagnostics.md)). A diff whose parent side does not build (a target either side refuses fails the whole diff, as on a push that fixes a broken config) keeps the fixed text too, so the generated commit still lands, and raises the same code as a located Warning naming F41's break detection as the guard ([F40](f40-preview-builds-and-ci.md), note of 2026-12-06, fix round 1). Both are stainlex choices, UNCONFIRMED. A run that builds no target computes nothing.
@@ -11776,7 +11776,7 @@ GitHub's activity types, `push.branches`, `concurrency`, step outputs and `actio
 
 **Note (2026-12-06, M7 task 644 review): the `build` mode commits an endpoint addition as `chore`.** Recorded only, not fixed here. On hypeman-ts and lumaai, success criterion 7's spec change (one new endpoint) through the action's `build` mode lands on `generated` and `next` as `chore: update generated SDK`, the fixed text of `i-build-request.ts`. The release PR then plans a patch (0.2.3, 1.18.3), not the `feat` minor the change calls for. This goes against [F38](f38-versioning-and-release.md)'s rule that commit messages are derived from the SDK-model diff (F38 lines 57 and 69, task 574's `CommitMessageService`) and its bump rules (lines 116 and 117). The cause is that only the `merge` mode wires a `commitMessageSource`: `build --integrate`, which the `push` flow runs when no pull request was previewed, does not. **Open (owner: M7 follow-up: F40 build-mode CommitMessageService wiring).**
 
-**Note (2026-12-06, M7 follow-up: F40 build-mode CommitMessageService wiring).** Task 644's review (finding 3) recorded that `build` committed every generated change as the fixed `chore: update generated SDK`, so a push with no previewed pull request (the `push` flow's `build` path) released a patch for an added endpoint ([F38](f38-versioning-and-release.md), note of 2026-12-06). `build` now computes each generated commit's message from the SDK-model diff between the checkout's first parent and the checkout, with the same `ComputedCommitMessageService` `merge` uses for a target with no edited block.
+**Note (2026-12-06, M7 follow-up: F40 build-mode CommitMessageService wiring).** Task 644's review (finding 3) recorded that `build` committed every generated change as the fixed `chore: update generated SDK`, so a push with no previewed pull request (the `push` flow's `build` path) released a patch for an added endpoint ([F38](f38-versioning-and-release.md), note of 2026-12-06). `build` now computes each generated commit's message from the SDK-model diff between the checkout's first parent and the checkout, with the same `CommitMessageFromDiffService` `merge` uses for a target with no edited block.
 - `build` reads `multiple_commit_messages`, as `merge` does; it no longer raises `Action/InputNotUsed` for it.
 - The checkout must hold the first parent. The generated push workflow's `fetch-depth: 2` and the GitLab template's `GIT_DEPTH: "0"` already do; a hand-written `build` workflow on a depth-1 checkout fails with `buildBaseMissing` (exit 2) naming `fetch-depth: 2`. A full checkout of the repository's first commit commits with the fixed text and the `Action/CommitMessageNotComputed` Note.
 - **Fix round 1 (coordinator rulings): a diff that does not build.** When the parent side does not build, as on a push that fixes a broken config, `build` keeps the fixed text and raises `Action/CommitMessageNotComputed` as a Warning, located at the parent build's first failure (a position in `HEAD^1`) and for its target, whose fix says the message could not be derived, that the release type may be understated, and that `codeflow.detect_breaking_changes` ([F41](f41-breaking-change-detection.md)) is the guard. When the checkout side does not build, the build fails anyway, and the Note stays. The Warning sits in the mode's diagnostics, so under `fail_on: warning` the generated commit has already landed when the job exits 1.
@@ -13175,6 +13175,26 @@ their existence was not verified.
 - https://www.stainless.com/blog/announcing-the-stainless-sdk-generator ([archive](https://web.archive.org/web/2026*/https://www.stainless.com/blog/announcing-the-stainless-sdk-generator))
 - https://thenewstack.io/anthropic-stainless-sdk-acquisition/ ([archive](https://web.archive.org/web/2026*/https://thenewstack.io/anthropic-stainless-sdk-acquisition/))
 - https://thenewstack.io/cloudflare-forge-anthropic-stainless/ ([archive](https://web.archive.org/web/2026*/https://thenewstack.io/cloudflare-forge-anthropic-stainless/))
+
+### Addition (2026-12-10): Hey API
+
+Hey API was missing from both passes. It is checked here against the same needs, N1 to N6, from its own material.
+**D8 is unaffected**: it fails N1 and N3.
+
+| Tool | Licence / model | N1 `stainless.yml` | N2 targets | N3 repo adoption | N5 self-hosted | Notes |
+|---|---|---|---|---|---|---|
+| **Hey API** (`@hey-api/openapi-ts`) | MIT, open source; the licence of generated code is not documented | **No** (a code search finds the word only in its website's sponsor data) | TypeScript only. Python SDKs with Pydantic models are listed as "coming soon" with an early-access signup; no Go. 20+ plugins: Zod, Valibot, TanStack Query, Fastify, schemas, transformers, mocks; Fetch, Axios, Angular, Next.js and Nuxt clients. No MCP, CLI, Terraform or docs output found | **No.** The output folder is emptied on every run; its docs say custom files can't be kept there unless `clean` is turned off, and warn that this may break the output | Yes (`npx`, Node 22 or later) | The most-downloaded tool here: about 8.8 million npm downloads in the week to 2026-12-09, about 5,600 stars, and named users including Vercel. Latest npm release 0.99.0 on 2026-06-22. Its docs mention a hosted spec registry at `app.heyapi.dev`; what it costs was not checked (UNCONFIRMED). It leads for TypeScript-only teams that want validators or query hooks from a plain OpenAPI spec |
+
+#### Sources
+
+All retrieved 2026-12-10.
+
+- https://heyapi.dev
+- https://heyapi.dev/docs/openapi/typescript/configuration/output (custom files and `clean`)
+- https://heyapi.dev/openapi-ts/plugins
+- https://github.com/hey-api/openapi-ts (README, LICENSE, releases)
+- https://registry.npmjs.org/@hey-api/openapi-ts
+- https://api.npmjs.org/downloads/point/last-week/@hey-api/openapi-ts
 
 <!-- source: 06-decisions/decision-log.md -->
 
