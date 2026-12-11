@@ -174,8 +174,10 @@ The values carry no secret. These header names are provisional until the names p
 
 1. Secrets reach stainlex only through environment variables, written in files as `{{env.NAME}}`. Never put a token,
    key, password or cookie in a check file, an environments file, a report, a log line or a commit.
-2. A literal value in an `Authorization`, `Cookie`, `X-API-Key` or `Proxy-Authorization` header, or in `slack.webhook`,
-   raises `Monitor/LiteralSecret`. Move it to an environment variable.
+2. A literal secret anywhere in a check file (a variable, header, query, form or multipart value, body, URL, `with`
+   payload or script string) raises `Monitor/LiteralSecret`. It fires when the name looks secret (`Authorization`,
+   `api_key`, `token`) or the value does (a credential, a JWT, a prefixed token, a high-entropy string). Move it to
+   an environment variable. A value that holds any `{{...}}` is never flagged.
 3. **The Slack webhook URL is a secret.** `slack.webhook` must be exactly `"{{env.NAME}}"` (else
    `Monitor/SlackWebhookMissing`). Export the URL in the shell or store it as a CI secret.
 4. Every `{{env.NAME}}` a check uses must be set, or that check is skipped (`Monitor/EnvironmentVariableMissing`) and
@@ -192,7 +194,7 @@ slack:
   webhook: "{{env.SLACK_WEBHOOK_URL}}"
 ```
 
-Slack posts one message per run, with one card per check (failed ones first, at most 5). Pass `--no-notify` to skip it.
+Slack posts one message per webhook route per run, with one card per check (failed ones first, at most 5). Pass `--no-notify` to skip it.
 A run that fails because a message was not delivered exits 1.
 
 ## 4. Run, and read the report
@@ -205,10 +207,12 @@ Useful flags of `monitor run [names...]`: `--dir <dir>` (default `monitors`), `-
 `.stainlex/monitor-state.json`), `--due` (only checks whose schedule is due), `--environment <name>`, `--label <text>`,
 `--runner-interval <duration>` (such as `5m`, used by CI), `--no-notify`, `--report-file <file>` and `--no-report-file`.
 Name checks to run just those: `stainlex monitor run health`. An unknown name exits 2. `--format` is a global flag and
-goes before `monitor`: `pretty` (default), `json`, or `junit` (`run` only).
+goes before `monitor`: `pretty` (default), `json`, or `junit` (`run` only). `jsonl` is for `monitor daemon` only.
 
 Every run also writes one self-contained HTML report, `.stainlex/monitor-report.html` by default: no JavaScript, no
-external assets, secrets redacted. Open it in a browser, or attach it to the CI run as an artifact.
+external assets, secrets redacted. Open it in a browser, or attach it to the CI run as an artifact. If the file cannot
+be written, the run is still printed and its state is written, `Monitor/ReportFileUnwritable` is in the report's
+`diagnostics` and the exit code is 1: make the directory writable, or pass `--no-report-file`.
 
 ### Reading the JSON report
 
@@ -244,11 +248,11 @@ The first failed step of an attempt ends that attempt; later steps are `notRun`.
 | 1 | A check failed or was skipped, a message was not delivered, or a `Monitor/*` Error was raised. |
 | 2 | Usage error: an unknown flag, an unknown check name, an unreadable report file. |
 | 3 | Internal error. |
-| 130, 143 | Interrupted by SIGINT or SIGTERM. An interrupted run sends nothing and writes no state. |
+| 130, 143 | Interrupted by SIGINT or SIGTERM. An interrupt before any Slack message is accepted sends nothing and writes no state. Once Slack accepted a message, the run still writes its state and report, so a restart does not alert again. |
 
 ## 5. Debug with explain
 
-`explain` reads a saved JSON report and prints, for each failed check, what failed, the evidence, the likely class and
+`explain` reads a saved JSON report and prints, for each failed or skipped check, what failed, the evidence, the likely class and
 the next command to run. It runs offline and writes nothing.
 
 ```sh
@@ -267,7 +271,7 @@ The classes are decided by fixed rules, so the same report always gives the same
 | `assertion` | Another assertion did not hold. | Compare `expected` and `actual` in the report and correct the assertion or the API. |
 | `unresolvedVariable` | A `{{name}}` had no value. | Define it in `variables`, or fix the `extract` that should have set it. |
 | `script` | A before or after script failed. | Read `failure.reason`; fix the script. |
-| `configuration` | The check cannot run as written. | Fix the file named by the diagnostic, then run again. |
+| `configuration` | The check cannot run as written (a skipped check is this class). | Run `stainlex monitor run <check> --format json` (the next command `explain` prints) and read `diagnostics[]`; fix the file it names. |
 
 ## 6. Fix and run again
 
@@ -290,10 +294,13 @@ stainlex monitor init --ci gitlab
 ```
 
 `init` writes one workflow and never overwrites a file (`Monitor/InitTargetExists`). `--output <file>` chooses the
-path; `--dir <dir>` names the check directory. The GitHub workflow is `.github/workflows/stainlex-monitor.yml`; the
+path (GitLab default: `stainlex-monitor.gitlab-ci.yml`); `--dir <dir>` names the check directory. The GitHub workflow is `.github/workflows/stainlex-monitor.yml`; the
 GitLab output is a job to paste into `.gitlab-ci.yml`. Each runs on a schedule, keeps the state file in the CI cache,
 runs `monitor run --due --runner-interval 5m`, and uploads the HTML run report as an artifact (`stainlex-monitor-report`
 on GitHub, 7 days). It uses the install line from section 1, so it needs a published release.
+
+On GitLab, pasting the job is not enough: create a pipeline schedule in the project's CI/CD settings, and set the job's
+`STAINLEX_RUNNER_INTERVAL` variable to that schedule's interval. Without the schedule nothing runs.
 
 Add every secret the checks use (`{{env.NAME}}`) to the CI system's secrets under the same name. CI schedulers run at
 most every 5 minutes, so a check scheduled below that raises `Monitor/ScheduleBelowRunnerMinimum`.
@@ -305,10 +312,19 @@ stainlex monitor daemon
 stainlex monitor daemon --dir monitors --state .stainlex/monitor-state.json --environment production --label nightly
 ```
 
-One long-running process runs each check when it falls due, until the first SIGINT or SIGTERM. Flags: `--dir`, `--state`,
-`--environment`, `--label`. A check still running when it falls due again is not started twice; the skip shows as
-`overlapSkipped` in the next report. The daemon keeps the newest 20 HTML reports in `<state dir>/reports/`. Stopping it
-mid-run sends nothing and writes no state, so a restart does not alert.
+One long-running process runs each check at its fire time, until the first SIGINT or SIGTERM. Flags: `--dir`, `--state`,
+`--environment`, `--label`. There is no `--no-notify`: the daemon always posts to Slack.
+
+- **Output.** One line per completed run on stdout. `stainlex --format jsonl monitor daemon` prints each run's report as
+  one JSON line; any other accepted format prints a summary line (`junit` is refused).
+- **A failed pass** (an unwritable state file, an unreadable check directory) prints one `error: ...` line on stderr. The
+  daemon goes on after 60 seconds; only a stop ends it.
+- **Overlap.** A check still running when it falls due again is not started twice. The skipped fires are reported as
+  "skipped N scheduled runs" (`overlapSkipped` in the report, and in the Slack text and HTML report), not as missed
+  runs.
+- **Reports.** Each run's HTML report goes in `<state dir>/reports/`; the newest 20 are kept.
+- **Stopping.** An interrupt before any Slack message is accepted sends nothing and writes no state. Once Slack accepted
+  a message, the run still writes its state and report, so a restart does not alert again.
 
 ### The missed-run blind spot
 
@@ -367,6 +383,7 @@ Every `Monitor/*` code, with its fix. Errors fail the run (exit 1); warnings are
 | `Monitor/ImportTargetExists` | Error | `import` or `generate` would overwrite a file. Pass another `--out`, or remove the old file on purpose. |
 | `Monitor/RunscopeRequestFailed` | Error | The Runscope API gave no answer, an error status or an unexpected body. Check the token, the bucket key, `--api-url` and the network. |
 | `Monitor/RunscopeTokenMissing` | Error | `--bucket` found no token in the `--token-env` variable. Export the token in that variable. |
+| `Monitor/ReportFileUnwritable` | Error | The HTML run report could not be written. Make the `--report-file` directory writable, or pass `--no-report-file`. The results and state are kept. |
 | `Monitor/GenerateMethodSkipped` | Warning | `generate` left out a `list` or `retrieve` method it could not write a step for. Write that check by hand. |
 
 If the Deno runtime a script needs is missing, stainlex raises `Toolchain/NotFound` instead.
