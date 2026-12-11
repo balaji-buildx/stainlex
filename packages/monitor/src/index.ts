@@ -141,3 +141,8 @@ export { RunscopeExtractionMapperService } from './services/runscope-extraction-
 export { RunscopePathMapperService } from './services/runscope-path-mapper.service.js';
 export { RunscopePayloadMapperService } from './services/runscope-payload-mapper.service.js';
 export { RunscopeStepMapperService } from './services/runscope-step-mapper.service.js';
+export type { IExtractedValue } from './interfaces/i-extracted-value.js';
+export { AssertionEvaluatorService } from './services/assertion-evaluator.service.js';
+export { ComparisonService } from './services/comparison.service.js';
+export { ExtractionService } from './services/extraction.service.js';
+export { ResponseValueService } from './services/response-value.service.js';

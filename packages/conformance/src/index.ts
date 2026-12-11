@@ -94,3 +94,4 @@ export { PerformanceClock } from './services/performance.clock.js';
 export { RequestLogComparisonService } from './services/request-log-comparison.service.js';
 export { ScenarioLoaderService } from './services/scenario-loader.service.js';
 export { ScenarioRunService } from './services/scenario-run.service.js';
+export { ValueMatcherService } from './services/value-matcher.service.js';
