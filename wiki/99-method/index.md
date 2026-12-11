@@ -16,7 +16,7 @@ for it is here.
 |---|---|
 | [Research method](research-method.md) | Sources in order of authority, the three research rounds, the rules every researcher followed, and the known limits. |
 | [Coverage](coverage.md) | Proof that every documented Stainless key, extension, target and workflow feature maps to a reference page, a stainlex feature and a migration row, and the gaps that remain. |
-| [`raw/`](#the-raw-evidence) | Ten research records. Immutable. |
+| [`raw/`](#the-raw-evidence) | Eleven research records. Immutable. |
 
 ---
 
@@ -38,3 +38,4 @@ for it is here.
 | [08-migration-research.md](raw/08-migration-research.md) | 2 | Research behind migration: export, repo adoption on real Stainless repos, publishing handover |
 | [09-m1b-research.md](raw/09-m1b-research.md) | M1b | Research behind the M1b unknowns (Task 25, D38): the 19 rows Q11–Q29, from the live Stainless docs and public generated SDKs, with every dead end |
 | [10-monitor-research.md](raw/10-monitor-research.md) | Monitor | Research behind F48, stainlex monitor (2026-12-10): Runscope today (BlazeMeter API Monitoring: model, scripts, schedules, notifications, export JSON, API, pricing, user pains), the API-monitoring market (hosted, open-source, CI scheduling limits, Slack, OpenAPI drift, MCP), and how the feature fits stainlex |
+| [11-runscope-script-api.md](raw/11-runscope-script-api.md) | Monitor | Spike 902 (2026-12-11): the globals and members a Runscope (BlazeMeter API Monitoring) user script sees (`request`, `response`, `variables`, Chai `assert`, `log`, helpers, libraries), each cited or UNCONFIRMED, for the importer's Deno shim |
