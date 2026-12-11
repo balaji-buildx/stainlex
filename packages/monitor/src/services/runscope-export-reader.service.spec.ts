@@ -96,6 +96,20 @@ describe('RunscopeExportReaderService', () => {
     expect(reader.read([environment]).environments).toHaveLength(1);
   });
 
+  it('reads a schedules file as schedules of every test, keeping an unknown key', () => {
+    const path = writeJson('schedules.json', [
+      { environment_id: 'env-1', interval: '1h' },
+      { cron: '0 * * * *', paused: true },
+    ]);
+    const source = reader.read([path]);
+    expect(source.schedules).toEqual([
+      { schedule: { environment_id: 'env-1', interval: '1h' }, test: null },
+      { schedule: { cron: '0 * * * *', paused: true }, test: null },
+    ]);
+    expect(source.tests).toEqual([]);
+    expect(source.unknownFields).toEqual([{ source: path, pointer: '/1/paused' }]);
+  });
+
   it('keeps an unknown step field for the report', () => {
     const withExtra = {
       ...gistExport,
@@ -114,10 +128,7 @@ describe('RunscopeExportReaderService', () => {
       script_library: ['lib'],
     });
     const source = reader.read([path]);
-    expect(source.unknownFields).toEqual([
-      { source: path, pointer: '/script_library' },
-      { source: path, pointer: '/emails/digest' },
-    ]);
+    expect(source.unknownFields).toEqual([{ source: path, pointer: '/emails/digest' }]);
   });
 
   it('raises ImportFileInvalid for a Postman collection', () => {

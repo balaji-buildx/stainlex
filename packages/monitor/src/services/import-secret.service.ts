@@ -1,3 +1,4 @@
+import { minSecretLength } from '../constants/secret-shape.constant.js';
 import { SecretVerdict } from '../enums/secret-verdict.enum.js';
 import { TemplateTokenKind } from '../enums/template-token-kind.enum.js';
 import type { ILiteralCandidate } from '../interfaces/i-literal-candidate.js';
@@ -85,9 +86,11 @@ export class ImportSecretService {
    * Three walks over the same places (see {@link MonitorFileRewriterService}): the first collects the
    * `{{env.NAME}}` names already used; the second classifies every literal and names each new secret value; the
    * third replaces every literal equal to a named value, whatever its own key or order, so a secret found under
-   * `X-API-Key` is also moved out of a plain JSON field, a script or `variables`. One value keeps one name, across
-   * checks too; a different value for a taken name takes `_2`, then `_3`. A literal with no name is named by its
-   * path, `RUNSCOPE_<TEST>_STEP_<i>_<KEY>`.
+   * `X-API-Key` is also moved out of a plain JSON field, a script or `variables`. A value shorter than
+   * `minSecretLength` that only its name flags (`password: test`) is moved only where a secret name or shape flags
+   * it, so a common word elsewhere stays as written. One value keeps one name, across checks too; a different value
+   * for a taken name takes `_2`, then `_3`. A literal with no name is named by its path,
+   * `RUNSCOPE_<TEST>_STEP_<i>_<KEY>`.
    */
   moveSecrets(
     file: IMonitorCheckFile,
@@ -163,7 +166,7 @@ export class ImportSecretService {
   /** `{{env.NAME}}` for a named secret value, recording the move by name and place; else the literal as written. */
   private moveLiteral(context: ISecretMoveContext, candidate: ILiteralCandidate): string {
     const environmentName = context.secretNames.get(candidate.value);
-    if (environmentName === undefined) {
+    if (environmentName === undefined || !this.isMovedHere(candidate)) {
       return candidate.value;
     }
     const site = this.importItemBuilderService.child(
@@ -183,6 +186,17 @@ export class ImportSecretService {
       ),
     );
     return `{{env.${environmentName}}}`;
+  }
+
+  /**
+   * Whether a literal equal to a named secret is moved at this site: always for a value of `minSecretLength` or
+   * more, else only where its own name or shape flags it.
+   */
+  private isMovedHere(candidate: ILiteralCandidate): boolean {
+    return (
+      candidate.value.length >= minSecretLength ||
+      this.classify(candidate.name, candidate.value) !== SecretVerdict.plain
+    );
   }
 
   /** `<test>_step_<i>_<rest of the path>` inside a step, else the path itself. */

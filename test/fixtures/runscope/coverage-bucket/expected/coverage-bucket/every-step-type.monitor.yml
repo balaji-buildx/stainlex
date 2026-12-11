@@ -26,13 +26,3 @@ steps:
         log("post");
   - note: pause step
     pause: 5s
-    scripts:
-      before: |-
-        {
-        log("environment script");
-        }
-        {
-        log("pre");
-        }
-      after: |-
-        log("post");

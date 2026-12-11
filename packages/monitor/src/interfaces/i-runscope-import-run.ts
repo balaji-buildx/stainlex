@@ -4,13 +4,13 @@ import type { IPlannedFile } from './i-planned-file.js';
 import type { IRunscopeTestFidelity } from './i-runscope-test-fidelity.js';
 
 /**
- * What the spec-support import pipeline produced for one fixture bucket: the files `monitor import runscope` would
- * write, and what the report was built from (F48 task 960).
+ * The plan of one `monitor import runscope`: the files it writes, and what the report was built from (F48 tasks 960
+ * and 961).
  */
 export interface IRunscopeImportRun {
   /** The check files and `environments.yml` the import would write, with the report last; paths are relative to `--out`. */
   plannedFiles: IPlannedFile[];
-  /** Every import item, in the order the pipeline raised them. */
+  /** Every import item, in the order the importer raised them. */
   items: IImportItem[];
   /** The per-test fidelity counts. */
   fidelity: IRunscopeTestFidelity[];

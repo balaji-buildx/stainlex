@@ -3,6 +3,7 @@ import { Ajv, type SchemaObject, type ValidateFunction } from 'ajv';
 import type { IRunscopeBucket } from '../interfaces/i-runscope-bucket.js';
 import type { IRunscopeEnvironment } from '../interfaces/i-runscope-environment.js';
 import type { IRunscopeExportFile } from '../interfaces/i-runscope-export-file.js';
+import type { IRunscopeSchedule } from '../interfaces/i-runscope-schedule.js';
 import type { IRunscopeTestExport } from '../interfaces/i-runscope-test-export.js';
 import type { IRunscopeTestSummary } from '../interfaces/i-runscope-test-summary.js';
 
@@ -123,6 +124,7 @@ const environmentSchema = (isLenient: boolean): SchemaObject =>
       name: text,
       initial_variables: textMap,
       script: text,
+      script_library: textList,
       pre_request_scripts: textList,
       post_response_scripts: textList,
       retry_on_failure: { type: 'boolean' },
@@ -154,11 +156,30 @@ const environmentSchema = (isLenient: boolean): SchemaObject =>
     ['initial_variables'],
   );
 
+/**
+ * @param isLenient - see `objectSchema`.
+ * @returns the schema of a Runscope schedule (`IRunscopeSchedule`). Every key is UNCONFIRMED (`shape:schedules`);
+ *   one of `interval` and `cron` is required, which tells a schedule list from a test list.
+ */
+const scheduleSchema = (isLenient: boolean): SchemaObject => ({
+  ...objectSchema(isLenient, {
+    schedule_uuid: text,
+    environment_id: text,
+    note: text,
+    interval: text,
+    cron: text,
+  }),
+  anyOf: [{ required: ['interval'] }, { required: ['cron'] }],
+});
+
 /** The test export schema, extra fields allowed. */
 const lenientTestExport = testExportSchema(true);
 
 /** The environment schema, extra fields allowed. */
 const lenientEnvironment = environmentSchema(true);
+
+/** A list of schedules, extra fields allowed. */
+const lenientScheduleList: SchemaObject = { type: 'array', items: scheduleSchema(true) };
 
 /** The API's bucket body; its keys are UNCONFIRMED (`IRunscopeBucket`). */
 const runscopeBucketSchema: SchemaObject = {
@@ -176,10 +197,18 @@ const runscopeTestSummarySchema: SchemaObject = {
 
 const ajv = new Ajv({ allErrors: true, allowUnionTypes: true });
 
-/** Narrows a parsed export file: a test export, an array of them, or an environment (`IRunscopeExportFile`). */
+/**
+ * Narrows a parsed export file: a test export, an array of them, an environment, or an array of schedules
+ * (`IRunscopeExportFile`).
+ */
 export const validateRunscopeExportFile: ValidateFunction<IRunscopeExportFile> =
   ajv.compile<IRunscopeExportFile>({
-    anyOf: [{ type: 'array', items: lenientTestExport }, lenientTestExport, lenientEnvironment],
+    anyOf: [
+      { type: 'array', items: lenientTestExport },
+      lenientTestExport,
+      lenientEnvironment,
+      lenientScheduleList,
+    ],
   });
 
 /**
@@ -200,6 +229,12 @@ export const validateStrictRunscopeEnvironment: ValidateFunction = ajv.compile(
   environmentSchema(false),
 );
 
+/** As `validateStrictRunscopeTestExport`, for an array of schedules. */
+export const validateStrictRunscopeScheduleList: ValidateFunction = ajv.compile({
+  type: 'array',
+  items: scheduleSchema(false),
+});
+
 /** Narrows a test's detail from the API (`IRunscopeTestExport`). */
 export const validateRunscopeTestExport: ValidateFunction<IRunscopeTestExport> =
   ajv.compile<IRunscopeTestExport>(lenientTestExport);
@@ -215,3 +250,7 @@ export const validateRunscopeBucket: ValidateFunction<IRunscopeBucket> =
 /** Narrows the API's list of a bucket's tests (`IRunscopeTestSummary[]`). */
 export const validateRunscopeTestSummaryList: ValidateFunction<IRunscopeTestSummary[]> =
   ajv.compile<IRunscopeTestSummary[]>({ type: 'array', items: runscopeTestSummarySchema });
+
+/** Narrows the API's list of a test's schedules (`IRunscopeSchedule[]`). */
+export const validateRunscopeScheduleList: ValidateFunction<IRunscopeSchedule[]> =
+  ajv.compile<IRunscopeSchedule[]>(lenientScheduleList);

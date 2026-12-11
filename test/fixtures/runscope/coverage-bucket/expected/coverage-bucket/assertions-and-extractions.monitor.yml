@@ -101,12 +101,7 @@ steps:
         value: welcome
     scripts:
       before: |-
-        {
-        log("environment script");
-        }
-        {
         log("pre");
-        }
       after: |-
         log("post");
   - note: xml body assertion
@@ -115,11 +110,6 @@ steps:
       url: "{{baseUrl}}/feed.xml"
     scripts:
       before: |-
-        {
-        log("environment script");
-        }
-        {
         log("pre");
-        }
       after: |-
         log("post");

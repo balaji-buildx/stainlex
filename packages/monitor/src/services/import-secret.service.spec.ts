@@ -25,6 +25,8 @@ const [firstSentinel = '', secondSentinel = '', thirdSentinel = '', fourthSentin
   sentinels.values;
 const jwt = 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.c2lnbmF0dXJl';
 const highEntropy = 'aZ3kP9xQ7mR2tW5yB8nC1vD4';
+/** A value of `minSecretLength` characters or more that only its key flags: low entropy, no secret shape. */
+const longNamedSecret = 'abc123abc123abc123abc123';
 const noEnvironments: IMonitorEnvironmentsFile = { environments: {} };
 
 /** A check called `checkout` with the given steps. */
@@ -299,18 +301,18 @@ describe('ImportSecretService', () => {
           request: {
             method: 'POST',
             path: '/cards',
-            json: { copy: 'abc123' },
+            json: { copy: longNamedSecret },
           },
-          scripts: { before: "const expected = 'abc123';" },
+          scripts: { before: `const expected = '${longNamedSecret}';` },
         },
-        { request: { method: 'GET', path: '/cards', headers: { 'X-API-Key': 'abc123' } } },
+        { request: { method: 'GET', path: '/cards', headers: { 'X-API-Key': longNamedSecret } } },
       ],
-      { clientRef: 'abc123', region: 'eu' },
+      { clientRef: longNamedSecret, region: 'eu' },
     );
 
     const outcome = importSecret.moveSecrets(file, noEnvironments);
 
-    expect(JSON.stringify(outcome.file)).not.toContain('abc123');
+    expect(JSON.stringify(outcome.file)).not.toContain(longNamedSecret);
     expect(outcome.file.variables).toEqual({
       clientRef: '{{env.RUNSCOPE_X_API_KEY}}',
       region: 'eu',
@@ -468,5 +470,50 @@ describe('ImportSecretService', () => {
     ['--', 'RUNSCOPE'],
   ])('names %s %s', (name, environmentName) => {
     expect(importSecret.toEnvironmentName(name)).toBe(environmentName);
+  });
+});
+
+describe('ImportSecretService and short name-flagged values', () => {
+  it('moves a short name-flagged value only at its own site', () => {
+    const file = checkOf([
+      {
+        request: { method: 'POST', path: '/tests/test', json: { kind: 'test', password: 'test' } },
+      },
+    ]);
+    const environments: IMonitorEnvironmentsFile = {
+      environments: { staging: { variables: { password: 'test', label: 'test' } } },
+    };
+
+    const outcome = importSecret.moveSecrets(file, environments);
+
+    expect(outcome.file.steps[0]?.request).toMatchObject({
+      path: '/tests/test',
+      json: { kind: 'test', password: '{{env.RUNSCOPE_PASSWORD}}' },
+    });
+    expect(outcome.environments.environments.staging?.variables).toEqual({
+      password: '{{env.RUNSCOPE_PASSWORD}}',
+      label: 'test',
+    });
+    expect(outcome.movedSecrets.map((moved) => moved.sourcePath)).toEqual([
+      '/steps/0/request/json/password',
+      '/environments/staging/variables/password',
+    ]);
+  });
+
+  it('moves a short name-flagged value at its own site in a later check only', () => {
+    const first = importSecret.moveSecrets(
+      checkOf([{ request: { method: 'GET', path: '/a', query: { token: 'abc' } } }]),
+      noEnvironments,
+    );
+    const second = importSecret.moveSecrets(
+      checkOf([{ request: { method: 'GET', path: '/abc', query: { ref: 'abc', token: 'abc' } } }]),
+      noEnvironments,
+      first.secretNames,
+    );
+
+    expect(second.file.steps[0]?.request).toMatchObject({
+      path: '/abc',
+      query: { ref: 'abc', token: '{{env.RUNSCOPE_TOKEN}}' },
+    });
   });
 });

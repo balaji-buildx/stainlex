@@ -4,6 +4,7 @@ import type { IMonitorModuleParts } from './interfaces/i-monitor-module-parts.js
 import { MonitorCommandNotBuiltException } from './exceptions/monitor-command-not-built.exception.js';
 import { createCheckFileLoader } from './check-file-loader.wiring.js';
 import { createMonitorInitService } from './monitor-init.wiring.js';
+import { createRunscopeImportService } from './runscope-import.wiring.js';
 import { monitorCheckFileSchema } from './schemas/monitor-check-file.schema.js';
 import { monitorRunReportSchema } from './schemas/monitor-run-report.schema.js';
 import { GenerateChainService } from './services/generate-chain.service.js';
@@ -19,11 +20,13 @@ import { StepExecutorService } from './services/step-executor.service.js';
  * @param parts - the bound ports and shared services; read by each method as its task lands.
  * @returns the monitor `IStainlexCore.monitor` exposes.
  * @remarks
- * The two schemas and `run` are served now. Every other command throws, or rejects with, {@link MonitorCommandNotBuiltException}
- * until its task replaces its binding here (pre-flight C3), so a half-built monitor never reports a result.
+ * The two schemas, `run`, `init`, `import runscope` and `generate` are served now. `daemon` and `explain` throw, or
+ * reject with, {@link MonitorCommandNotBuiltException} until their tasks replace their bindings here (pre-flight C3), so
+ * a half-built monitor never reports a result.
  */
 export function createMonitorModule(parts: IMonitorModuleParts): IMonitorCore {
   const initService = createMonitorInitService(parts);
+  const runscopeImportService = createRunscopeImportService(parts);
   const monitorGenerateService = new MonitorGenerateService(
     parts.loadApiModel,
     new GenerateStepBuilderService(new GenerateChainService()),
@@ -44,8 +47,7 @@ export function createMonitorModule(parts: IMonitorModuleParts): IMonitorCore {
     run: (request) => monitorRunService.run(request),
     daemon: () => Promise.reject(new MonitorCommandNotBuiltException('`monitor daemon` command')),
     init: (request) => initService.init(request),
-    importRunscope: () =>
-      Promise.reject(new MonitorCommandNotBuiltException('`monitor import runscope` command')),
+    importRunscope: (request) => runscopeImportService.importRunscope(request),
     generate: (request) => monitorGenerateService.generate(request),
     explain: (): IMonitorExplanation => {
       throw new MonitorCommandNotBuiltException('`monitor explain` command');
