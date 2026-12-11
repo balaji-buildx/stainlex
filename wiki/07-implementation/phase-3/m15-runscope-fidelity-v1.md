@@ -14,8 +14,10 @@ each representative bucket (checkout, auth-chain, scripted), and the coverage bu
 exception in its report (design U-4(a)). Grading follows design decision U-5(a). The real Runscope exports are
 task 989 and are still pending the user, so nothing on this page comes from a real account.
 
-The reports call the unchanged column "Converted" and the manual column "Needs attention". This page uses the
-task names. The step counts are the fidelity table's own numbers, copied as written.
+The reports call the unchanged column "Converted" and head the manual column "Manual" (steps whose worst item is
+manual); their "Needs attention" section lists every item with an action whatever its grade (design U-5(a)), so the
+two counts differ by design. This page uses the task names. The step counts are the fidelity table's own numbers,
+copied as written.
 
 ## Fidelity per fixture
 
@@ -46,7 +48,7 @@ schedule or a field inside a step, so the bullet counts below are not step count
 
 ## Manual and changed kinds
 
-### Coverage bucket: Needs attention (manual), 98 bullets
+### Coverage bucket: Needs attention section, 98 bullets
 
 One bullet per distinct reason. Names of integrations, steps and fields are left out of the quotes; the count is the
 number of bullets with that reason.
@@ -104,9 +106,6 @@ Every reason above that also appears in these buckets has the same wording. Coun
   as plain text (2): `baseUrl` in the Production and Shared environments, shown for review.
 - scripted, Needs attention (4): secret-shaped value moved to env 3; `stop_on_failure` 1. Converted with changes (1):
   variables written 1. Values kept as plain text: none.
-
-Note: the auth-body-flags and assertions-and-extractions step counts in the table do not match the step paths in
-the coverage report sections (the sections name more steps as manual). The table numbers are copied as written.
 
 ## Evidence
 
