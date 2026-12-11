@@ -7,7 +7,7 @@ import { DomainException } from '@stainlex/diagnostics';
  * Exit `2`, invalid usage: the input is missing, is not JSON, or does not match the run report's schema.
  */
 export class MonitorReportFileInvalidException extends DomainException {
-  readonly code = 'monitorReportFileInvalid';
+  readonly code = 'monitorReportInvalid';
 
   readonly exitCode = 2;
 
