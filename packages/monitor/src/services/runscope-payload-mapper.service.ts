@@ -6,6 +6,7 @@ import type { IMappedValue } from '../interfaces/i-mapped-value.js';
 import type { IMonitorRequestConfig } from '../interfaces/i-monitor-request-config.js';
 import type { IRunscopeStep } from '../interfaces/i-runscope-step.js';
 import type { ImportItemBuilderService } from './import-item-builder.service.js';
+import type { RunscopeAuthMapperService } from './runscope-auth-mapper.service.js';
 
 /** The request body keys a step may set, at most one (appendix A.2). */
 type RequestBody = Pick<IMonitorRequestConfig, 'json' | 'form' | 'multipart' | 'text'>;
@@ -14,8 +15,34 @@ type RequestBody = Pick<IMonitorRequestConfig, 'json' | 'form' | 'multipart' | '
 export class RunscopePayloadMapperService {
   /**
    * @param itemBuilder - builds the items.
+   * @param authMapper - maps the step's `auth` to an `Authorization` header (mapping page section 7).
    */
-  constructor(private readonly itemBuilder: ImportItemBuilderService) {}
+  constructor(
+    private readonly itemBuilder: ImportItemBuilderService,
+    private readonly authMapper: RunscopeAuthMapperService,
+  ) {}
+
+  /**
+   * Maps a request step's `headers` and `auth` to the request's headers. A header the step sets itself wins over
+   * the one its auth builds.
+   *
+   * @param step - the Runscope step.
+   * @param site - the step's site; the auth variable is named after its test and step.
+   * @returns the headers, or `null` when the step sends none.
+   */
+  mapStepHeaders(step: IRunscopeStep, site: IImportSite): IMappedValue<Record<string, string>> {
+    const auth = this.authMapper.mapAuth(
+      step.auth,
+      this.itemBuilder.child(site, 'auth'),
+      `${site.testName} step ${String(site.stepIndex)}`,
+    );
+    const headers = this.mapHeaders(step.headers, site);
+    const items = [...headers.items, ...auth.items];
+    if (auth.value === null && headers.value === null) {
+      return { value: null, items };
+    }
+    return { value: { ...auth.value, ...headers.value }, items };
+  }
 
   /**
    * Maps `headers`. A header with several values is joined with `, `, as HTTP defines for repeated fields.

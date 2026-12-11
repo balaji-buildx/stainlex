@@ -1,0 +1,77 @@
+import { MonitorNotifyMode } from '../enums/monitor-notify-mode.enum.js';
+import type { IManualConversion } from '../interfaces/i-manual-conversion.js';
+
+/** The action of an item converted on an UNCONFIRMED Runscope name, as the step mappers word it. */
+export const runscopeConfirmNameAction = 'Confirm the name against a real Runscope export.';
+
+/** The Basic auth `auth_type` value; UNCONFIRMED (`auth.type:basic`). */
+export const runscopeBasicAuthType = 'basic';
+
+/**
+ * The auth kinds mapping page section 7 does not convert, by their UNCONFIRMED `auth_type` values
+ * (`auth.type:*`).
+ */
+export const runscopeManualAuthTypes: ReadonlyMap<string, IManualConversion> = new Map([
+  [
+    'oauth2',
+    {
+      reason: 'OAuth 2.0 is reported in phase 1.',
+      action:
+        'Fetch the token in an earlier request step, extract it, and send it as an Authorization header.',
+    },
+  ],
+  [
+    'oauth1',
+    {
+      reason: 'OAuth 1.0 is not supported.',
+      action: 'Sign the requests another way, or keep the test in Runscope.',
+    },
+  ],
+  [
+    'client_certificate',
+    {
+      reason: 'Client certificates are not supported in phase 1.',
+      action: 'Keep the test in Runscope until stainlex supports client certificates.',
+    },
+  ],
+]);
+
+/** The Slack `integration_type` value; UNCONFIRMED (`integration.type:slack`). */
+export const runscopeSlackIntegrationType = 'slack';
+
+/** The variable an imported Slack route reads its webhook from, before `RUNSCOPE_` and upper snake case. */
+export const runscopeSlackWebhookName = 'slack webhook';
+
+/**
+ * The integrations mapping page section 9 reports, by their UNCONFIRMED `integration_type` values
+ * (`integration.type:*`), each with the row's wording.
+ */
+export const runscopeReportedIntegrations: ReadonlyMap<string, string> = new Map([
+  ['pagerduty', 'PagerDuty is a later phase.'],
+  ['victorops', 'VictorOps is a later phase.'],
+  ['opsgenie', 'OpsGenie is a later phase.'],
+  ['servicenow', 'ServiceNow is a later phase.'],
+  ['msteams', 'Microsoft Teams (Preview) is a later phase.'],
+  ['grove', 'Grove is not converted.'],
+  ['zapier', 'Zapier is not converted.'],
+  ['datadog', 'Datadog is a historical integration and is not converted.'],
+  ['splunk-on-call', 'Splunk On-Call is a historical integration and is not converted.'],
+  ['hipchat', 'Whether HipChat still exists is UNCONFIRMED; it is not converted.'],
+  ['newrelic', 'Whether New Relic still exists is UNCONFIRMED; it is not converted.'],
+  ['jira', 'Whether Jira still exists is UNCONFIRMED; it is not converted.'],
+]);
+
+/**
+ * The email triggers mapping page section 9 turns into `notify`, by their UNCONFIRMED `emails.notify_on` values
+ * (`emails.notify_on:*`).
+ */
+export const runscopeNotifyModes: ReadonlyMap<string, MonitorNotifyMode> = new Map([
+  ['all', MonitorNotifyMode.everyRun],
+  ['failures', MonitorNotifyMode.failures],
+]);
+
+/** The "back to passing" email trigger; UNCONFIRMED (`emails.notify_on:recovered`). */
+export const runscopeRecoveredTrigger = 'recovered';
+
+/** The consecutive-failures email trigger; UNCONFIRMED (`emails.notify_on:threshold`). */
+export const runscopeThresholdTrigger = 'threshold';

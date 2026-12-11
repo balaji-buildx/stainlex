@@ -165,3 +165,23 @@ export type { IKeptValue } from './interfaces/i-kept-value.js';
 export type { IMovedSecret } from './interfaces/i-moved-secret.js';
 export type { ISecretMoveOutcome } from './interfaces/i-secret-move-outcome.js';
 export { ImportSecretService } from './services/import-secret.service.js';
+export {
+  runscopeBasicAuthType,
+  runscopeConfirmNameAction,
+  runscopeManualAuthTypes,
+  runscopeNotifyModes,
+  runscopeRecoveredTrigger,
+  runscopeReportedIntegrations,
+  runscopeSlackIntegrationType,
+  runscopeSlackWebhookName,
+  runscopeThresholdTrigger,
+} from './constants/runscope-environment-names.constant.js';
+export type { IManualConversion } from './interfaces/i-manual-conversion.js';
+export type { IMappedEnvironment } from './interfaces/i-mapped-environment.js';
+export type { IMappedSchedule } from './interfaces/i-mapped-schedule.js';
+export type { IRunscopeEnvironmentSource } from './interfaces/i-runscope-environment-source.js';
+export type { IRunscopeSchedule } from './interfaces/i-runscope-schedule.js';
+export { RunscopeAuthMapperService } from './services/runscope-auth-mapper.service.js';
+export { RunscopeEnvironmentMapperService } from './services/runscope-environment-mapper.service.js';
+export { RunscopeNotificationMapperService } from './services/runscope-notification-mapper.service.js';
+export { RunscopeScheduleMapperService } from './services/runscope-schedule-mapper.service.js';

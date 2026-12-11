@@ -1,0 +1,133 @@
+import { describe, expect, it } from 'vitest';
+
+import { ImportConversion } from '../enums/import-conversion.enum.js';
+import { MonitorNotifyMode } from '../enums/monitor-notify-mode.enum.js';
+import type { IImportItem } from '../interfaces/i-import-item.js';
+import type { IImportSite } from '../interfaces/i-import-site.js';
+import type { IRunscopeEmails } from '../interfaces/i-runscope-emails.js';
+import { notificationMapper } from './runscope-mapper.spec-support.js';
+
+const site: IImportSite = { testName: 'checkout', stepIndex: null, sourcePath: '/environments/0' };
+const slackUrl = 'https://hooks.slack.com/services/TSENTINEL/BSENTINEL/SENTINEL_SLACK_9';
+const mapEmails = (emails: IRunscopeEmails): ReturnType<typeof notificationMapper.mapEmails> =>
+  notificationMapper.mapEmails(emails, site);
+const triggerItem = (items: readonly IImportItem[]): IImportItem | undefined =>
+  items.find((item) => item.sourcePath === '/environments/0/emails/notify_on');
+
+describe('RunscopeNotificationMapperService (mapping page section 9)', () => {
+  it('maps a Slack integration to the Slack route reading RUNSCOPE_SLACK_WEBHOOK, with changes', () => {
+    const mapped = notificationMapper.mapIntegrations(
+      [{ integration_type: 'slack', webhook_url: slackUrl }],
+      site,
+    );
+    expect(mapped.value).toEqual({ webhook: '{{env.RUNSCOPE_SLACK_WEBHOOK}}' });
+    expect(mapped.items[0]).toMatchObject({
+      sourcePath: '/environments/0/integrations/0',
+      conversion: ImportConversion.withChanges,
+    });
+    expect(mapped.items[0]?.action).toContain('RUNSCOPE_SLACK_WEBHOOK');
+    expect(JSON.stringify(mapped)).not.toContain('SENTINEL_SLACK_9');
+  });
+
+  it('reports a second Slack integration as manual', () => {
+    const mapped = notificationMapper.mapIntegrations(
+      [
+        { integration_type: 'slack', webhook_url: slackUrl },
+        { integration_type: 'slack', webhook_url: `${slackUrl}0` },
+      ],
+      site,
+    );
+    expect(mapped.value).toEqual({ webhook: '{{env.RUNSCOPE_SLACK_WEBHOOK}}' });
+    expect(mapped.items.map((item) => item.conversion)).toEqual([
+      ImportConversion.withChanges,
+      ImportConversion.manual,
+    ]);
+  });
+
+  it('maps the email trigger "all runs" to notify: every-run, with changes', () => {
+    const mapped = mapEmails({ notify_on: 'all', notify_all: true });
+    expect(mapped.value).toBe(MonitorNotifyMode.everyRun);
+    expect(triggerItem(mapped.items)?.conversion).toBe(ImportConversion.withChanges);
+    expect(triggerItem(mapped.items)?.reason).toContain('emails.notify_on:all');
+  });
+
+  it('maps the email trigger "all failures" to notify: failures, with changes', () => {
+    const mapped = mapEmails({ notify_on: 'failures' });
+    expect(mapped.value).toBe(MonitorNotifyMode.failures);
+    expect(triggerItem(mapped.items)?.conversion).toBe(ImportConversion.withChanges);
+  });
+
+  it('reports the email trigger "N consecutive failures at one location" as manual', () => {
+    const mapped = mapEmails({ notify_on: 'threshold', notify_threshold: 3 });
+    expect(mapped.value).toBeNull();
+    expect(triggerItem(mapped.items)?.conversion).toBe(ImportConversion.manual);
+    expect(triggerItem(mapped.items)?.reason).toContain('later phase');
+  });
+
+  it('maps the email trigger "back to passing" to the recovered Slack line, with changes', () => {
+    const mapped = mapEmails({ notify_on: 'recovered' });
+    expect(mapped.value).toBeNull();
+    expect(triggerItem(mapped.items)?.conversion).toBe(ImportConversion.withChanges);
+    expect(triggerItem(mapped.items)?.reason).toContain('recovered');
+  });
+
+  it('reports the emails object (notify_on, notify_threshold, notify_all) as manual: email is a later phase', () => {
+    const mapped = mapEmails({ notify_threshold: 1, notify_all: false });
+    expect(mapped.value).toBeNull();
+    expect(mapped.items).toHaveLength(1);
+    expect(mapped.items[0]).toMatchObject({
+      sourcePath: '/environments/0/emails',
+      conversion: ImportConversion.manual,
+    });
+  });
+
+  it('reports an email trigger not on the mapping page as manual', () => {
+    expect(triggerItem(mapEmails({ notify_on: 'weekly-digest' }).items)?.conversion).toBe(
+      ImportConversion.manual,
+    );
+  });
+
+  it('reports webhooks as manual without copying a URL', () => {
+    const items = notificationMapper.mapWebhooks(['https://hooks.monitor.invalid/runscope'], site);
+    expect(items).toHaveLength(1);
+    expect(items[0]).toMatchObject({
+      sourcePath: '/environments/0/webhooks',
+      conversion: ImportConversion.manual,
+    });
+    expect(JSON.stringify(items)).not.toContain('hooks.monitor.invalid');
+    expect(notificationMapper.mapWebhooks([], site)).toEqual([]);
+  });
+
+  it.each([
+    [
+      'PagerDuty, VictorOps, OpsGenie, ServiceNow',
+      ['pagerduty', 'victorops', 'opsgenie', 'servicenow'],
+    ],
+    ['Microsoft Teams (Preview)', ['msteams']],
+    ['Grove, Zapier', ['grove', 'zapier']],
+    ['Datadog, Splunk On-Call (historical)', ['datadog', 'splunk-on-call']],
+    ['HipChat, New Relic, Jira', ['hipchat', 'newrelic', 'jira']],
+  ])('reports %s as manual', (_row, types) => {
+    const mapped = notificationMapper.mapIntegrations(
+      types.map((type) => ({
+        integration_type: type,
+        webhook_url: `https://hooks.monitor.invalid/${type}`,
+      })),
+      site,
+    );
+    expect(mapped.value).toBeNull();
+    expect(mapped.items.map((item) => item.conversion)).toEqual(
+      types.map(() => ImportConversion.manual),
+    );
+    types.forEach((type, index) => {
+      expect(mapped.items[index]?.reason).toContain(`integration.type:${type}`);
+    });
+    expect(JSON.stringify(mapped)).not.toContain('hooks.monitor.invalid');
+  });
+
+  it('reports an integration not on the mapping page with the type found', () => {
+    const mapped = notificationMapper.mapIntegrations([{ integration_type: 'pigeon' }], site);
+    expect(mapped.items[0]?.conversion).toBe(ImportConversion.manual);
+    expect(mapped.items[0]?.reason).toContain('"pigeon"');
+  });
+});

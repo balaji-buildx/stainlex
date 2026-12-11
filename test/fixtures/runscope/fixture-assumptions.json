@@ -596,7 +596,7 @@
     "usedIn": [
       "coverage-bucket"
     ],
-    "rawSection": "raw 10 section 1.2; the preset interval list is UNCONFIRMED; 30s, 1m, 1h and 1w spellings are inferred",
+    "rawSection": "raw 10 section 1.2; the preset interval list is UNCONFIRMED; 30s, 1m, 1h and 1w spellings are inferred; the importer (task 953) also reads a count of s, m, h or d and 1mo for monthly, equally inferred",
     "status": "UNCONFIRMED"
   },
   {
