@@ -6,7 +6,7 @@ import type { IMovedSecret } from './i-moved-secret.js';
 
 /** What `ImportSecretService.moveSecrets` returns: the two files with no secret left in them, and what moved. */
 export interface ISecretMoveOutcome {
-  /** The check file, each secret-shaped literal replaced by `{{env.NAME}}`. */
+  /** The check file, every occurrence of each secret value replaced by `{{env.NAME}}`. */
   file: IMonitorCheckFile;
   /** The environments file, likewise. */
   environments: IMonitorEnvironmentsFile;
@@ -14,6 +14,11 @@ export interface ISecretMoveOutcome {
   movedSecrets: readonly IMovedSecret[];
   /** The plain `variables` values and base URLs left as written, listed for review. */
   keptValues: readonly IKeptValue[];
-  /** One `exact` import item per replacement, for the report and the fidelity count. */
+  /** One `withChanges` import item per replacement, whose action names the variable to set. */
   items: readonly IImportItem[];
+  /**
+   * Every secret value moved so far, this check's and the earlier ones', with its environment name. It HOLDS THE
+   * VALUES: pass it to the next `moveSecrets` call of the bucket and never write, print or log it.
+   */
+  secretNames: ReadonlyMap<string, string>;
 }

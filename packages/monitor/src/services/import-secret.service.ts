@@ -1,16 +1,13 @@
 import { SecretVerdict } from '../enums/secret-verdict.enum.js';
 import { TemplateTokenKind } from '../enums/template-token-kind.enum.js';
 import type { ILiteralCandidate } from '../interfaces/i-literal-candidate.js';
+import type { IKeptValue } from '../interfaces/i-kept-value.js';
 import type { IMonitorCheckFile } from '../interfaces/i-monitor-check-file.js';
-import type { IMonitorEnvironmentConfig } from '../interfaces/i-monitor-environment-config.js';
 import type { IMonitorEnvironmentsFile } from '../interfaces/i-monitor-environments-file.js';
-import type { IMonitorRequestConfig } from '../interfaces/i-monitor-request-config.js';
-import type { IMonitorStepConfig } from '../interfaces/i-monitor-step-config.js';
-import type { IMonitorStepScriptsConfig } from '../interfaces/i-monitor-step-scripts-config.js';
 import type { ISecretMoveContext } from '../interfaces/i-secret-move-context.js';
 import type { ISecretMoveOutcome } from '../interfaces/i-secret-move-outcome.js';
 import type { ImportItemBuilderService } from './import-item-builder.service.js';
-import type { LiteralRewriterService } from './literal-rewriter.service.js';
+import type { MonitorFileRewriterService } from './monitor-file-rewriter.service.js';
 import type { SecretShapeService } from './secret-shape.service.js';
 import type { TemplateParserService } from './template-parser.service.js';
 
@@ -19,22 +16,22 @@ import type { TemplateParserService } from './template-parser.service.js';
  * §11, decision U-6 as ruled 2026-12-10).
  *
  * @remarks
- * Uses {@link SecretShapeService}'s one definition of a secret, so the importer moves exactly what the loader's
- * `Monitor/LiteralSecret` warns on. A secret value is held only for the length of one {@link moveSecrets} call and
- * reaches no returned value, item, file or message.
+ * Uses {@link SecretShapeService}'s one definition of a secret name and shape, the one the loader's
+ * `Monitor/LiteralSecret` warning uses. A secret value reaches no file, item or message; the one place it leaves a call
+ * is `ISecretMoveOutcome.secretNames`, which the importer threads to the next check and never writes.
  */
 export class ImportSecretService {
   /**
    * @param secretShapeService - tells what looks like a secret.
    * @param templateParserService - tells a literal from a value that holds a template.
    * @param importItemBuilderService - builds the import items and JSON Pointers.
-   * @param literalRewriterService - finds the literals inside URLs, scripts and JSON values.
+   * @param monitorFileRewriterService - walks every literal of the two files.
    */
   constructor(
     private readonly secretShapeService: SecretShapeService,
     private readonly templateParserService: TemplateParserService,
     private readonly importItemBuilderService: ImportItemBuilderService,
-    private readonly literalRewriterService: LiteralRewriterService,
+    private readonly monitorFileRewriterService: MonitorFileRewriterService,
   ) {}
 
   /**
@@ -74,251 +71,118 @@ export class ImportSecretService {
   }
 
   /**
-   * Replaces every secret-shaped literal of a mapped check file and its environments with `{{env.NAME}}`.
+   * Replaces every occurrence of each secret value of a mapped check file and its environments with
+   * `{{env.NAME}}`.
    *
    * @param file - the mapped check file, scripts included.
    * @param environments - the mapped environments file.
+   * @param secretNames - the secret values earlier checks of the bucket moved, with their names (the previous
+   *   outcome's `secretNames`); empty for the first check.
    * @returns copies of both files with no secret left, every replacement (name and place, never value), the plain
-   *   `variables` values and base URLs kept for review, and one `exact` import item per replacement. The inputs are
-   *   not changed.
+   *   `variables` values and base URLs kept for review, one `withChanges` import item per replacement, and the
+   *   updated `secretNames` for the next check. The inputs are not changed.
    * @remarks
-   * Scanned: check and environment `variables`, environment `headers` and `baseUrl`, and each step's request
-   * headers, query, form and multipart values, `json` and `text` bodies, URL user info and query values, `with`
-   * payloads and every script string literal (whose text alone becomes `{{env.NAME}}`). One value keeps one name; a
-   * second value for a name takes `_2`, then `_3`. A literal with no name is named by its path,
-   * `RUNSCOPE_<TEST>_STEP_<i>_<KEY>`.
+   * Three walks over the same places (see {@link MonitorFileRewriterService}): the first collects the
+   * `{{env.NAME}}` names already used; the second classifies every literal and names each new secret value; the
+   * third replaces every literal equal to a named value, whatever its own key or order, so a secret found under
+   * `X-API-Key` is also moved out of a plain JSON field, a script or `variables`. One value keeps one name, across
+   * checks too; a different value for a taken name takes `_2`, then `_3`. A literal with no name is named by its
+   * path, `RUNSCOPE_<TEST>_STEP_<i>_<KEY>`.
    */
-  moveSecrets(file: IMonitorCheckFile, environments: IMonitorEnvironmentsFile): ISecretMoveOutcome {
+  moveSecrets(
+    file: IMonitorCheckFile,
+    environments: IMonitorEnvironmentsFile,
+    secretNames: ReadonlyMap<string, string> = new Map(),
+  ): ISecretMoveOutcome {
     const context: ISecretMoveContext = {
       testName: file.name,
-      namesByValue: new Map(),
-      takenNames: new Set(),
+      secretNames: new Map(secretNames),
+      takenNames: new Set(secretNames.values()),
       movedSecrets: [],
-      keptValues: [],
       items: [],
     };
-    const movedFile: IMonitorCheckFile = { ...file };
-    if (file.variables !== undefined) {
-      movedFile.variables = this.moveVariables(context, file.variables, ['variables']);
-    }
-    movedFile.steps = file.steps.map((step, index) =>
-      this.moveStep(context, step, ['steps', String(index)]),
+    this.visit(file, environments, (candidate) => this.takeUsedNames(context, candidate.value));
+    this.visit(file, environments, (candidate) => this.nameSecret(context, candidate));
+    const replace = (candidate: ILiteralCandidate): string => this.moveLiteral(context, candidate);
+    const movedFile = this.monitorFileRewriterService.rewriteCheck(file, replace);
+    const movedEnvironments = this.monitorFileRewriterService.rewriteEnvironments(
+      environments,
+      replace,
     );
-    const movedEnvironments: IMonitorEnvironmentsFile = {
-      ...environments,
-      environments: Object.fromEntries(
-        Object.entries(environments.environments).map(([name, environment]) => [
-          name,
-          this.moveEnvironment(context, environment, ['environments', name]),
-        ]),
-      ),
-    };
     return {
       file: movedFile,
       environments: movedEnvironments,
       movedSecrets: context.movedSecrets,
-      keptValues: context.keptValues,
+      keptValues: this.listKeptValues(movedFile, movedEnvironments),
       items: context.items,
+      secretNames: context.secretNames,
     };
   }
 
-  private moveStep(
-    context: ISecretMoveContext,
-    step: IMonitorStepConfig,
-    at: readonly string[],
-  ): IMonitorStepConfig {
-    const moved: IMonitorStepConfig = { ...step };
-    if (step.request !== undefined) {
-      moved.request = this.moveRequest(context, step.request, [...at, 'request']);
-    }
-    if (step.with !== undefined) {
-      moved.with = this.literalRewriterService.rewriteRecord(
-        step.with,
-        [...at, 'with'],
-        (candidate) => this.moveLiteral(context, candidate),
-      );
-    }
-    if (step.scripts !== undefined) {
-      moved.scripts = this.moveScripts(context, step.scripts, [...at, 'scripts']);
-    }
-    return moved;
-  }
-
-  private moveRequest(
-    context: ISecretMoveContext,
-    request: IMonitorRequestConfig,
-    at: readonly string[],
-  ): IMonitorRequestConfig {
-    const moved: IMonitorRequestConfig = { ...request };
-    if (request.url !== undefined) {
-      moved.url = this.literalRewriterService.rewriteUrl(request.url, [...at, 'url'], (candidate) =>
-        this.moveLiteral(context, candidate),
-      );
-    }
-    if (request.headers !== undefined) {
-      moved.headers = this.moveMap(context, request.headers, [...at, 'headers']);
-    }
-    if (request.query !== undefined) {
-      moved.query = this.moveMap(context, request.query, [...at, 'query']);
-    }
-    if (request.form !== undefined) {
-      moved.form = this.moveMap(context, request.form, [...at, 'form']);
-    }
-    this.moveBodies(context, request, moved, at);
-    return moved;
-  }
-
-  /** The `json`, `text` and `multipart` bodies, written into `moved`. */
-  private moveBodies(
-    context: ISecretMoveContext,
-    request: IMonitorRequestConfig,
-    moved: IMonitorRequestConfig,
-    at: readonly string[],
+  /** Walks every literal of both files without changing anything. */
+  private visit(
+    file: IMonitorCheckFile,
+    environments: IMonitorEnvironmentsFile,
+    visitor: (candidate: ILiteralCandidate) => void,
   ): void {
-    if (request.json !== undefined) {
-      moved.json = this.literalRewriterService.rewriteJson(
-        request.json,
-        '',
-        [...at, 'json'],
-        (candidate) => this.moveLiteral(context, candidate),
-      );
-    }
-    if (request.text !== undefined) {
-      moved.text = this.moveLiteral(context, {
-        name: '',
-        value: request.text,
-        segments: [...at, 'text'],
-      });
-    }
-    if (request.multipart !== undefined) {
-      moved.multipart = request.multipart.map((part, index) => ({
-        ...part,
-        value: this.moveLiteral(context, {
-          name: part.name,
-          value: part.value,
-          segments: [...at, 'multipart', String(index), 'value'],
-        }),
-      }));
-    }
+    const replace = (candidate: ILiteralCandidate): string => {
+      visitor(candidate);
+      return candidate.value;
+    };
+    this.monitorFileRewriterService.rewriteCheck(file, replace);
+    this.monitorFileRewriterService.rewriteEnvironments(environments, replace);
   }
 
-  private moveScripts(
-    context: ISecretMoveContext,
-    scripts: IMonitorStepScriptsConfig,
-    at: readonly string[],
-  ): IMonitorStepScriptsConfig {
-    const moved: IMonitorStepScriptsConfig = { ...scripts };
-    const replace = (candidate: ILiteralCandidate): string => this.moveLiteral(context, candidate);
-    if (scripts.before !== undefined) {
-      moved.before = this.literalRewriterService.rewriteScript(
-        scripts.before,
-        [...at, 'before'],
-        replace,
-      );
-    }
-    if (scripts.after !== undefined) {
-      moved.after = this.literalRewriterService.rewriteScript(
-        scripts.after,
-        [...at, 'after'],
-        replace,
-      );
-    }
-    return moved;
-  }
-
-  private moveEnvironment(
-    context: ISecretMoveContext,
-    environment: IMonitorEnvironmentConfig,
-    at: readonly string[],
-  ): IMonitorEnvironmentConfig {
-    const moved: IMonitorEnvironmentConfig = { ...environment };
-    if (environment.baseUrl !== undefined) {
-      moved.baseUrl = this.literalRewriterService.rewriteUrl(
-        environment.baseUrl,
-        [...at, 'baseUrl'],
-        (candidate) => this.moveLiteral(context, candidate),
-      );
-      this.keepWhenLiteral(context, 'baseUrl', moved.baseUrl, [...at, 'baseUrl']);
-    }
-    if (environment.variables !== undefined) {
-      moved.variables = this.moveVariables(context, environment.variables, [...at, 'variables']);
-    }
-    if (environment.headers !== undefined) {
-      moved.headers = this.moveMap(context, environment.headers, [...at, 'headers']);
-    }
-    return moved;
-  }
-
-  /** A `variables` map: each plain value left as written is listed for review. */
-  private moveVariables(
-    context: ISecretMoveContext,
-    variables: Readonly<Record<string, string>>,
-    at: readonly string[],
-  ): Record<string, string> {
-    const moved = this.moveMap(context, variables, at);
-    for (const [name, value] of Object.entries(moved)) {
-      if (value === variables[name]) {
-        this.keepWhenLiteral(context, name, value, [...at, name]);
+  /** Marks each `{{env.NAME}}` of a text as taken, so no moved secret is given a name already in use. */
+  private takeUsedNames(context: ISecretMoveContext, value: string): void {
+    for (const token of this.templateParserService.parse(value)) {
+      if (token.kind === TemplateTokenKind.environment) {
+        context.takenNames.add(token.text);
       }
     }
-    return moved;
   }
 
-  private moveMap(
-    context: ISecretMoveContext,
-    map: Readonly<Record<string, string>>,
-    at: readonly string[],
-  ): Record<string, string> {
-    return Object.fromEntries(
-      Object.entries(map).map(([name, value]) => [
-        name,
-        this.moveLiteral(context, { name, value, segments: [...at, name] }),
-      ]),
-    );
+  /** Names a secret value the first time it is seen; one value keeps one name. */
+  private nameSecret(context: ISecretMoveContext, candidate: ILiteralCandidate): void {
+    const isNew = !context.secretNames.has(candidate.value);
+    if (isNew && this.classify(candidate.name, candidate.value) !== SecretVerdict.plain) {
+      const base = this.toEnvironmentName(
+        candidate.name === ''
+          ? this.toPathName(context.testName, candidate.segments)
+          : candidate.name,
+      );
+      let environmentName = base;
+      for (let suffix = 2; context.takenNames.has(environmentName); suffix += 1) {
+        environmentName = `${base}_${suffix}`;
+      }
+      context.secretNames.set(candidate.value, environmentName);
+      context.takenNames.add(environmentName);
+    }
   }
 
-  /** The literal as written when plain, else `{{env.NAME}}`, recording the move by name and place. */
+  /** `{{env.NAME}}` for a named secret value, recording the move by name and place; else the literal as written. */
   private moveLiteral(context: ISecretMoveContext, candidate: ILiteralCandidate): string {
-    if (this.classify(candidate.name, candidate.value) === SecretVerdict.plain) {
+    const environmentName = context.secretNames.get(candidate.value);
+    if (environmentName === undefined) {
       return candidate.value;
     }
-    const environmentName = this.claimName(context, candidate);
     const site = this.importItemBuilderService.child(
       {
         testName: context.testName,
-        stepIndex: this.toStepIndex(candidate.segments),
+        stepIndex: candidate.segments[0] === 'steps' ? Number(candidate.segments[1]) : null,
         sourcePath: '',
       },
       ...candidate.segments,
     );
     context.movedSecrets.push({ environmentName, sourcePath: site.sourcePath });
     context.items.push(
-      this.importItemBuilderService.exact(
+      this.importItemBuilderService.withChanges(
         site,
-        `A secret-shaped value moved to {{env.${environmentName}}}; set ${environmentName} where the check runs.`,
+        `A secret-shaped value moved to {{env.${environmentName}}}.`,
+        `Set the environment variable ${environmentName} where the check runs.`,
       ),
     );
     return `{{env.${environmentName}}}`;
-  }
-
-  /** The name the value already has, else its own name (or path) with `_2`, `_3`… when taken. */
-  private claimName(context: ISecretMoveContext, candidate: ILiteralCandidate): string {
-    const known = context.namesByValue.get(candidate.value);
-    if (known !== undefined) {
-      return known;
-    }
-    const base = this.toEnvironmentName(
-      candidate.name === ''
-        ? this.toPathName(context.testName, candidate.segments)
-        : candidate.name,
-    );
-    let environmentName = base;
-    for (let suffix = 2; context.takenNames.has(environmentName); suffix += 1) {
-      environmentName = `${base}_${suffix}`;
-    }
-    context.namesByValue.set(candidate.value, environmentName);
-    context.takenNames.add(environmentName);
-    return environmentName;
   }
 
   /** `<test>_step_<i>_<rest of the path>` inside a step, else the path itself. */
@@ -327,24 +191,36 @@ export class ImportSecretService {
     return words.join('_');
   }
 
-  private toStepIndex(segments: readonly string[]): number | null {
-    return segments[0] === 'steps' ? Number(segments[1]) : null;
+  /** The `variables` values and base URLs of the moved files that hold no template: plain text left for review. */
+  private listKeptValues(
+    file: IMonitorCheckFile,
+    environments: IMonitorEnvironmentsFile,
+  ): IKeptValue[] {
+    const kept = this.keepLiterals(file.variables, ['variables']);
+    for (const [environmentName, environment] of Object.entries(environments.environments)) {
+      const at = ['environments', environmentName];
+      if (environment.baseUrl !== undefined) {
+        kept.push(...this.keepLiterals({ baseUrl: environment.baseUrl }, at));
+      }
+      kept.push(...this.keepLiterals(environment.variables, [...at, 'variables']));
+    }
+    return kept;
   }
 
-  private keepWhenLiteral(
-    context: ISecretMoveContext,
-    name: string,
-    value: string,
+  private keepLiterals(
+    map: Readonly<Record<string, string>> | undefined,
     at: readonly string[],
-  ): void {
-    if (!this.isLiteral(value)) {
-      return;
-    }
-    const site = this.importItemBuilderService.child(
-      { testName: context.testName, stepIndex: null, sourcePath: '' },
-      ...at,
-    );
-    context.keptValues.push({ name, sourcePath: site.sourcePath });
+  ): IKeptValue[] {
+    return Object.entries(map ?? {})
+      .filter(([, value]) => this.isLiteral(value))
+      .map(([name]) => ({
+        name,
+        sourcePath: this.importItemBuilderService.child(
+          { testName: '', stepIndex: null, sourcePath: '' },
+          ...at,
+          name,
+        ).sourcePath,
+      }));
   }
 
   /** Whether a text holds no `{{…}}` template. */

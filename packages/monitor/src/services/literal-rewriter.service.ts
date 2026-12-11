@@ -1,6 +1,11 @@
 import type { JsonValue } from '@stainlex/config';
 
-import { scriptLiteralPattern, urlUserInfoPattern } from '../constants/monitor-literal.constant.js';
+import {
+  scriptInterpolationPattern,
+  scriptLiteralPattern,
+  urlAuthorityPattern,
+  urlUserInfoPattern,
+} from '../constants/monitor-literal.constant.js';
 import type { ILiteralCandidate } from '../interfaces/i-literal-candidate.js';
 
 /**
@@ -9,13 +14,14 @@ import type { ILiteralCandidate } from '../interfaces/i-literal-candidate.js';
  */
 export class LiteralRewriterService {
   /**
-   * Rewrites a URL's user info and query values.
+   * Rewrites every literal part of a URL or a request path.
    *
-   * @param url - the URL as written.
+   * @param url - the URL or path as written.
    * @param segments - the path to the URL; every literal of it is filed there.
    * @param replace - returns the text a literal is written as.
-   * @returns the URL with the user (named `''`), the password (named `password`) and each `name=value` query value
-   *   (named by its parameter) replaced; the scheme, host, path and fragment unchanged.
+   * @returns the URL with the user (named `''`), the password (named `password`), each path segment (named `''`),
+   *   each `name=value` query value (named by its parameter), each bare query token and the fragment (named `''`)
+   *   replaced; the scheme and host unchanged.
    */
   rewriteUrl(
     url: string,
@@ -27,16 +33,16 @@ export class LiteralRewriterService {
     const queryIndex = beforeFragment.includes('?')
       ? beforeFragment.indexOf('?')
       : beforeFragment.length;
-    const base = this.rewriteUserInfo(beforeFragment.slice(0, queryIndex), segments, replace);
-    if (queryIndex === beforeFragment.length) {
-      return `${base}${url.slice(hashIndex)}`;
-    }
+    const base = this.rewriteBase(beforeFragment.slice(0, queryIndex), segments, replace);
     const query = beforeFragment
       .slice(queryIndex + 1)
       .split('&')
       .map((pair) => this.rewriteQueryPair(pair, segments, replace))
       .join('&');
-    return `${base}?${query}${url.slice(hashIndex)}`;
+    const fragment = replace({ name: '', value: url.slice(hashIndex + 1), segments });
+    const hasQuery = queryIndex < beforeFragment.length;
+    const hasFragment = hashIndex < url.length;
+    return `${base}${hasQuery ? `?${query}` : ''}${hasFragment ? `#${fragment}` : ''}`;
   }
 
   /**
@@ -45,7 +51,9 @@ export class LiteralRewriterService {
    * @param source - the script as written.
    * @param segments - the path to the script; every literal of it is filed there.
    * @param replace - returns the text a literal is written as; each literal is named `''`.
-   * @returns the script with each literal's text replaced inside its own quotes.
+   * @returns the script with each quoted literal's text replaced inside its own quotes, and each literal chunk of a
+   *   template literal replaced between its `${…}` parts; a `${…}` part's code stays, only the string literals
+   *   inside it are rewritten the same way.
    */
   rewriteScript(
     source: string,
@@ -54,10 +62,25 @@ export class LiteralRewriterService {
   ): string {
     return source.replaceAll(
       scriptLiteralPattern,
-      (literal: string, single: string | undefined, double: string | undefined) => {
+      (
+        literal: string,
+        single: string | undefined,
+        double: string | undefined,
+        template: string | undefined,
+      ) => {
         const quote = literal.charAt(0);
-        const value = single ?? double ?? '';
-        return `${quote}${replace({ name: '', value, segments })}${quote}`;
+        const chunks =
+          template === undefined
+            ? [single ?? double ?? '']
+            : template.split(scriptInterpolationPattern);
+        const text = chunks
+          .map((chunk, index) =>
+            index % 2 === 0
+              ? replace({ name: '', value: chunk, segments })
+              : this.rewriteScript(chunk, segments, replace),
+          )
+          .join('');
+        return `${quote}${text}${quote}`;
       },
     );
   }
@@ -119,11 +142,27 @@ export class LiteralRewriterService {
     replace: (candidate: ILiteralCandidate) => string,
   ): string {
     if (!pair.includes('=')) {
-      return pair;
+      return replace({ name: '', value: pair, segments });
     }
     const name = pair.slice(0, pair.indexOf('='));
     const value = pair.slice(pair.indexOf('=') + 1);
     return `${name}=${replace({ name, value, segments })}`;
+  }
+
+  /** The user info and each path segment; the scheme and host stay. */
+  private rewriteBase(
+    base: string,
+    segments: readonly string[],
+    replace: (candidate: ILiteralCandidate) => string,
+  ): string {
+    const withUserInfo = this.rewriteUserInfo(base, segments, replace);
+    const authority = urlAuthorityPattern.exec(withUserInfo)?.[0] ?? '';
+    const path = withUserInfo
+      .slice(authority.length)
+      .split('/')
+      .map((segment) => replace({ name: '', value: segment, segments }))
+      .join('/');
+    return `${authority}${path}`;
   }
 
   private rewriteUserInfo(

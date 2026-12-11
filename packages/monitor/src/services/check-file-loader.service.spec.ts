@@ -169,6 +169,22 @@ steps:
     ]);
   });
 
+  it('warns on a secret in a backtick template literal of a script', () => {
+    const directory = writeMonitorDirectory({
+      'a.monitor.yml': `name: a
+steps:
+  - request: { method: GET, path: /o }
+    scripts:
+      after: "const k = \`sk_live_51HabcdEFGH\`; log(\`id \${id}\`);"
+`,
+    });
+    const diagnostics = loader.load(directory).diagnostics;
+    expect(diagnostics.map((d) => [d.code, d.location.config?.keyPath])).toEqual([
+      ['Monitor/LiteralSecret', 'steps[0].scripts.after'],
+    ]);
+    expect(JSON.stringify(diagnostics)).not.toContain('sk_live_51HabcdEFGH');
+  });
+
   it('accepts an env-referenced Authorization header without a warning', () => {
     const directory = writeMonitorDirectory({
       'a.monitor.yml': `name: a

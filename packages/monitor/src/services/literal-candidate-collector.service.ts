@@ -1,6 +1,10 @@
 import type { JsonValue } from '@stainlex/config';
 
-import { scriptLiteralPattern, urlUserInfoPattern } from '../constants/monitor-literal.constant.js';
+import {
+  scriptInterpolationPattern,
+  scriptLiteralPattern,
+  urlUserInfoPattern,
+} from '../constants/monitor-literal.constant.js';
 import type { ILiteralCandidate } from '../interfaces/i-literal-candidate.js';
 import type { IMonitorCheckFile } from '../interfaces/i-monitor-check-file.js';
 import type { IMonitorEnvironmentsFile } from '../interfaces/i-monitor-environments-file.js';
@@ -123,12 +127,20 @@ export class LiteralCandidateCollectorService {
       : [{ name: 'password', value: password, segments: at }, ...pairs];
   }
 
-  /** Each string literal of a script, by its text alone: a script has no name to file it under. */
+  /**
+   * Each string literal of a script, by its text alone: a script has no name to file it under. A template literal
+   * gives each chunk between its `${…}` parts, and the string literals inside those parts.
+   */
   private fromScript(source: string | undefined, at: readonly string[]): ILiteralCandidate[] {
-    return [...(source ?? '').matchAll(scriptLiteralPattern)].map((match) => ({
-      name: '',
-      value: match[1] ?? match[2] ?? '',
-      segments: at,
-    }));
+    return [...(source ?? '').matchAll(scriptLiteralPattern)].flatMap((match) => {
+      if (match[3] === undefined) {
+        return [{ name: '', value: match[1] ?? match[2] ?? '', segments: at }];
+      }
+      return match[3]
+        .split(scriptInterpolationPattern)
+        .flatMap((chunk, index) =>
+          index % 2 === 0 ? [{ name: '', value: chunk, segments: at }] : this.fromScript(chunk, at),
+        );
+    });
   }
 }
