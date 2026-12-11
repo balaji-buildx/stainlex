@@ -12,3 +12,6 @@ export const retryDelayMs = 1_000;
 
 /** The most checks a run executes at once (design §5 step 5). */
 export const maxConcurrentChecks = 4;
+
+/** The description of a `matchesSchema` assertion result: what the schema assertion records and the Slack card counts (appendix A.6). */
+export const matchesSchemaDescription = 'matchesSchema';

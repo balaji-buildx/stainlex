@@ -1,7 +1,7 @@
 import { DiagnosticSeverity } from '@stainlex/diagnostics';
 import { isJsonValue, type JsonValue } from '@stainlex/config';
 
-import { maxTextLength } from '../constants/monitor-defaults.constant.js';
+import { matchesSchemaDescription, maxTextLength } from '../constants/monitor-defaults.constant.js';
 import { MonitorStepStatus } from '../enums/monitor-step-status.enum.js';
 import type { IMonitorHttpExchange } from '../interfaces/i-monitor-http-exchange.js';
 import type { IOperationReference } from '../interfaces/i-operation-reference.js';
@@ -10,8 +10,6 @@ import type { ISchemaAssertionOutcome } from '../interfaces/i-schema-assertion-o
 import type { IStepContext } from '../interfaces/i-step-context.js';
 import { ResponseSchemaService } from './response-schema.service.js';
 import { SecretRedactionService } from './secret-redaction.service.js';
-
-const description = 'matchesSchema';
 
 /**
  * Evaluates a `matchesSchema` assertion (appendix A.6): the response body against the schema the spec declares for
@@ -135,9 +133,9 @@ export class SchemaAssertionService {
     const text = this.redactor.redact(actual, context.redactionSet);
     return {
       result: {
-        description,
+        description: matchesSchemaDescription,
         status,
-        expected: description,
+        expected: matchesSchemaDescription,
         actual: text.length > maxTextLength ? `${text.slice(0, maxTextLength - 1)}…` : text,
       },
       diagnostic: null,
