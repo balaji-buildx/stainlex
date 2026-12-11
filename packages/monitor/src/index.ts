@@ -170,3 +170,5 @@ export type { ITransitionInput } from './interfaces/i-transition-input.js';
 export { monitorStateSchema } from './schemas/monitor-state.schema.js';
 export { CheckTransitionService } from './services/check-transition.service.js';
 export { JsonFileMonitorStateStore } from './services/json-file.monitor-state-store.js';
+export type { IMonitorRunClocks } from './interfaces/i-monitor-run-clocks.js';
+export { MonitorRunService } from './services/monitor-run.service.js';

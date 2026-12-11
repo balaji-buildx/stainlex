@@ -10,21 +10,25 @@ import type { ICommandRun } from '../interfaces/i-command-run.js';
 import type { IMonitorCommandInputs } from '../interfaces/i-monitor-command-inputs.js';
 import type { IMonitorRunCommandOptions } from '../interfaces/i-monitor-run-command-options.js';
 import type { ExitCodeService } from './exit-code.service.js';
+import type { MonitorRunReporterService } from './monitor-run-reporter.service.js';
 
 /**
  * Adds `stainlex monitor run` to the `monitor` group (F48, design §3.4, §5).
  *
  * @remarks
- * Prints nothing yet: `MonitorRunReporterService` (`reportRun`, lane A) is what prints the report under `pretty`,
- * `json` and `junit`. The command records the exit code from the report.
+ * Prints the report through `MonitorRunReporterService` and records the exit code from it.
  */
 export class MonitorRunCommandService {
   private readonly durationParserService = new DurationParserService();
 
   /**
+   * @param monitorRunReporterService - prints the report.
    * @param exitCodeService - maps the report to an exit code.
    */
-  constructor(private readonly exitCodeService: ExitCodeService) {}
+  constructor(
+    private readonly monitorRunReporterService: MonitorRunReporterService,
+    private readonly exitCodeService: ExitCodeService,
+  ) {}
 
   /**
    * Adds `run [names...]` with `--dir`, `--state`, `--due`, `--environment`, `--label`, `--runner-interval` and
@@ -65,6 +69,7 @@ export class MonitorRunCommandService {
           environment: inputs.resolveEnvironment(),
           buildSource: inputs.toBuildSource(globals),
         });
+        this.monitorRunReporterService.reportRun(report, globals.format);
         commandRun.exitCode = this.exitCodeService.resolveMonitorRunExitCode(report);
       });
   }
