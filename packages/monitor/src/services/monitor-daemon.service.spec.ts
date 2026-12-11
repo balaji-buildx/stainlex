@@ -123,6 +123,7 @@ interface IDaemonHarness {
   passFailures: string[];
   statePath: string;
   reportDirectory: string;
+  environment: Record<string, string>;
 }
 
 /** A check that runs every minute, requests one URL and posts every run to Slack. */
@@ -138,9 +139,12 @@ const everyMinuteCheck = [
   '',
 ].join('\n');
 
-/** Builds the harness over a directory holding the one every-minute check. */
-function buildHarness(): IDaemonHarness {
-  const directory = writeMonitorDirectory({ 'heartbeat.monitor.yml': everyMinuteCheck });
+/** Builds the harness over a directory holding the one check given (the every-minute check by default). */
+function buildHarness(
+  checkText = everyMinuteCheck,
+  environment: Record<string, string> = { SLACK_HOOK: slackHook },
+): IDaemonHarness {
+  const directory = writeMonitorDirectory({ 'heartbeat.monitor.yml': checkText });
   const controller = new AbortController();
   const reports: IMonitorRunReport[] = [];
   return {
@@ -153,6 +157,7 @@ function buildHarness(): IDaemonHarness {
     passFailures: [],
     statePath: join(directory, 'state', 'state.json'),
     reportDirectory: join(directory, 'state', 'reports'),
+    environment,
   };
 }
 
@@ -194,7 +199,7 @@ async function runDaemon(
     label: null,
     runnerIntervalMs: null,
     isNotifying: true,
-    environment: { SLACK_HOOK: slackHook },
+    environment: harness.environment,
     buildSource: {
       startDirectory: harness.directory,
       configOverride: null,
@@ -373,6 +378,27 @@ describe('MonitorDaemonService (F48, task 944)', () => {
     expect(harness.notifier.deliveries).toHaveLength(1);
     expect(harness.notifier.deliveries[0]?.body.text).toContain(
       `Full report saved at ${savedPath}.`,
+    );
+  });
+
+  it('alerts and keys state by the real check name when an environment value is part of it', async () => {
+    const stagedCheck = everyMinuteCheck.replace(
+      'url: "https://api.example.test/ok" }',
+      'url: "https://api.example.test/ok", headers: { X-Stage: "{{env.STAGE}}" } }',
+    );
+    const harness = buildHarness(stagedCheck, { SLACK_HOOK: slackHook, STAGE: 'beat' });
+    const requester = new ScriptedRequester(harness.clock);
+    await runDaemon(harness, requester, new FakeTimer(harness.clock), 2);
+
+    expect(requester.startedAtMs).toEqual([0, minuteMs]);
+    expect(harness.reports.map((report) => report.checks[0]?.name)).toEqual([
+      'heartbeat',
+      'heartbeat',
+    ]);
+    expect(harness.notifier.deliveries).toHaveLength(2);
+    expect(harness.notifier.deliveries[0]?.body.attachments[0]?.title).toBe('monitor: heartbeat');
+    expect(new JsonFileMonitorStateStore().read(harness.statePath).state.checks[0]?.name).toBe(
+      'heartbeat',
     );
   });
 });

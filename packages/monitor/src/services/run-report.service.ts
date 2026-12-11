@@ -66,12 +66,16 @@ export class RunReportService {
   }
 
   /**
-   * Removes the run's secrets from every string of a report's input (design §5 step 9).
+   * Removes the run's secrets from every free-text string of a report's input (design §5 step 9).
+   *
+   * @remarks
+   * A check's `name` and `file` are kept as written: they are the keys Slack routing, the state file and the
+   * schedules join on, the name is schema-constrained and the path is the author's, so neither carries a secret.
    *
    * @param input - the input as the run produced it.
    * @param set - the run's redaction set.
-   * @returns the same input with every label, name, path, reason, URL, excerpt, assertion text and diagnostic
-   *   message redacted.
+   * @returns the same input with every label, reason, URL, excerpt, assertion text and diagnostic message
+   *   redacted.
    */
   redact(input: IRunReportInput, set: IRedactionSet): IRunReportInput {
     const redact = (text: string): string => this.redaction.redact(text, set);
@@ -81,8 +85,6 @@ export class RunReportService {
       finishedAt: input.finishedAt,
       results: input.results.map((result) => ({
         ...result,
-        name: redact(result.name),
-        file: redact(result.file),
         steps: result.steps.map((step) => this.redactStep(step, redact)),
       })),
       notifications: input.notifications.map((notification) => ({

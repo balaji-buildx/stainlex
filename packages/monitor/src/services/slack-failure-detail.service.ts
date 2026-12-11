@@ -30,7 +30,7 @@ export class SlackFailureDetailService {
    *   response line and the excerpt in a code block.
    */
   render(check: IMonitorCheckResult, set: IRedactionSet): string {
-    const name = this.text.sanitize(check.name, set);
+    const name = this.text.escape(check.name);
     const step = check.steps.find((candidate) => candidate.status === MonitorStepStatus.failed);
     if (step === undefined) {
       const reason =

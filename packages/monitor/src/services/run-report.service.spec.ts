@@ -129,4 +129,15 @@ describe('RunReportService (F48, task 936)', () => {
     expect(text).not.toContain(secret);
     expect(text).toContain('{{env.API_KEY}}');
   });
+
+  it('keeps the check name and file, the keys routing and state join on, as written', () => {
+    const redacted = reports.redact(
+      inputOf([resultOf('prod-users', MonitorCheckStatus.failed, 1)]),
+      {
+        secrets: [{ name: 'STAGE', value: 'prod' }],
+      },
+    );
+    expect(redacted.results[0]?.name).toBe('prod-users');
+    expect(redacted.results[0]?.file).toBe('monitors/prod-users.monitor.yml');
+  });
 });

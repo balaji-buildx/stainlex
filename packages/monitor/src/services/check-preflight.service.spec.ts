@@ -128,4 +128,36 @@ describe('CheckPreflightService (F48, task 936)', () => {
       'api.cards.invalid',
     ]);
   });
+
+  it('treats a spec server URL that is not absolute as unresolved (final review A-I1)', () => {
+    const check = loadCheck(['name: flow', 'steps:', '  - request: { method: GET, path: /cards }']);
+    const relativeModel: IMonitorApiModel = {
+      ...cardsModel,
+      spec: {
+        ...cardsModel.spec,
+        document: { ...cardsModel.spec.document, servers: [{ url: '/v1' }] },
+      },
+    };
+    expect(preflights.preflight(check, scopeOf({}, relativeModel)).baseUrl).toBeNull();
+  });
+
+  it('skips a check whose environment resolves nowhere with Monitor/EnvironmentUnknown (final review A-I4)', () => {
+    const check = loadCheck([
+      'name: flow',
+      'environment: stagng',
+      'steps:',
+      '  - request: { method: GET, url: "http://127.0.0.1:9/x" }',
+    ]);
+    expect(preflights.requiresApiModel(check, scopeOf({}, null))).toBe(true);
+    for (const apiModel of [null, cardsModel]) {
+      const preflight = preflights.preflight(check, scopeOf({}, apiModel));
+      expect(preflight.diagnostics.map(({ code }) => code)).toEqual(['Monitor/EnvironmentUnknown']);
+    }
+    const typo: IPreflightScope = { ...scopeOf({}, cardsModel), environmentName: 'prodution' };
+    const named = loadCheck(['name: flow', 'environment: production', 'steps:', '  - pause: 1s']);
+    expect(preflights.preflight(named, scopeOf({}, cardsModel)).diagnostics).toEqual([]);
+    expect(preflights.preflight(named, typo).diagnostics[0]?.message).toBe(
+      'Check "flow" names the environment "prodution", which is neither in the environments file nor in the SDK model; the check is skipped.',
+    );
+  });
 });

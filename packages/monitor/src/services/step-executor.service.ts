@@ -326,17 +326,21 @@ export class StepExecutorService {
 
   /**
    * The spec operation a request step belongs to, from its method and its path with the base URL removed; `null`
-   * when there is no SDK model or no path template matches.
+   * when there is no SDK model, the request URL does not parse, or no path template matches. A base URL that does
+   * not parse removes no prefix.
    */
   private matchOperation(
     request: IMonitorHttpRequest,
     context: IStepContext,
   ): IOperationReference | null {
-    if (context.apiModel === null) {
+    if (context.apiModel === null || !URL.canParse(request.url)) {
       return null;
     }
+    const { baseUrl } = context;
     const prefix =
-      context.baseUrl === null ? '' : new URL(context.baseUrl).pathname.replace(/\/+$/u, '');
+      baseUrl !== null && URL.canParse(baseUrl)
+        ? new URL(baseUrl).pathname.replace(/\/+$/u, '')
+        : '';
     const { pathname } = new URL(request.url);
     const path = pathname.startsWith(`${prefix}/`) ? pathname.slice(prefix.length) : pathname;
     return this.matcher.match(context.apiModel.spec, request.method, path);
