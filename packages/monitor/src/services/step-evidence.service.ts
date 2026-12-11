@@ -1,5 +1,4 @@
 import type { IMonitorAssertionConfig } from '../interfaces/i-monitor-assertion-config.js';
-import type { IMonitorAssertionResult } from '../interfaces/i-monitor-assertion-result.js';
 import type { IMonitorHttpExchange } from '../interfaces/i-monitor-http-exchange.js';
 import type { IMonitorHttpRequest } from '../interfaces/i-monitor-http-request.js';
 import type { IMonitorRequestSummary } from '../interfaces/i-monitor-request-summary.js';
@@ -7,6 +6,7 @@ import type { IMonitorResponseSummary } from '../interfaces/i-monitor-response-s
 import type { IMonitorStepConfig } from '../interfaces/i-monitor-step-config.js';
 import type { IOperationReference } from '../interfaces/i-operation-reference.js';
 import type { IRedactionSet } from '../interfaces/i-redaction-set.js';
+import type { ISchemaAssertionOutcome } from '../interfaces/i-schema-assertion-outcome.js';
 import type { IStepAssessment } from '../interfaces/i-step-assessment.js';
 import type { IStepContext } from '../interfaces/i-step-context.js';
 import { AssertionEvaluatorService } from './assertion-evaluator.service.js';
@@ -40,7 +40,7 @@ export class StepEvidenceService {
    * @param exchange - the response that arrived.
    * @param context - the variables an assertion's `value` reads, the redaction set and the schema check's SDK model.
    * @param operation - the step's operation for `matchesSchema`; `null` when the request matched none.
-   * @returns the failure, the assertion results and the extracted values.
+   * @returns the failure, the assertion results, the extracted values and the Warnings the assertions raised.
    * @throws JsonPathUnsupportedException when a path is outside the subset.
    */
   assess(
@@ -49,7 +49,12 @@ export class StepEvidenceService {
     context: IStepContext,
     operation: IOperationReference | null,
   ): IStepAssessment {
-    const assessment: IStepAssessment = { failure: null, assertions: [], extracted: {} };
+    const assessment: IStepAssessment = {
+      failure: null,
+      assertions: [],
+      extracted: {},
+      diagnostics: [],
+    };
     for (const extraction of step.extract ?? []) {
       const found = this.extraction.extract(extraction, exchange);
       if ('kind' in found) {
@@ -58,9 +63,13 @@ export class StepEvidenceService {
         assessment.extracted[found.as] = found.value;
       }
     }
-    assessment.assertions = (step.assert ?? []).map((assertion) =>
-      this.evaluate(assertion, exchange, context, operation),
-    );
+    for (const assertion of step.assert ?? []) {
+      const { result, diagnostic } = this.evaluate(assertion, exchange, context, operation);
+      assessment.assertions.push(result);
+      if (diagnostic !== null) {
+        assessment.diagnostics.push(diagnostic);
+      }
+    }
     return assessment;
   }
 
@@ -101,10 +110,13 @@ export class StepEvidenceService {
     exchange: IMonitorHttpExchange,
     context: IStepContext,
     operation: IOperationReference | null,
-  ): IMonitorAssertionResult {
+  ): ISchemaAssertionOutcome {
     if (assertion.matchesSchema === true) {
       return this.schemaAssertion.evaluate(exchange, operation, context);
     }
-    return this.assertions.evaluate(assertion, exchange, context.scope, context.redactionSet);
+    return {
+      result: this.assertions.evaluate(assertion, exchange, context.scope, context.redactionSet),
+      diagnostic: null,
+    };
   }
 }

@@ -86,7 +86,7 @@ export function cardsStepContext(
     defaultTimeoutMs: 30000,
     redactionSet: { secrets: [] },
     apiModel,
-    ajv: new ResponseSchemaService().createAjv(),
+    ajv: new ResponseSchemaService().createAjv(apiModel.spec.openapiVersion),
     schemaCache: new Map(),
   };
 }

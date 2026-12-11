@@ -1,3 +1,5 @@
+import type { IDiagnostic } from '@stainlex/diagnostics';
+
 import type { IMonitorAssertionResult } from './i-monitor-assertion-result.js';
 import type { IMonitorStepFailure } from './i-monitor-step-failure.js';
 
@@ -11,4 +13,6 @@ export interface IStepAssessment {
   assertions: IMonitorAssertionResult[];
   /** The values extracted, by variable name. */
   extracted: Record<string, string>;
+  /** The Warnings the assertions raised, such as `Monitor/OperationNotFound`. */
+  diagnostics: IDiagnostic[];
 }

@@ -1,7 +1,9 @@
-import { Ajv, type ErrorObject, type ValidateFunction } from 'ajv';
+import { Ajv, type ErrorObject, type Options, type ValidateFunction } from 'ajv';
+import { Ajv2020 } from 'ajv/dist/2020.js';
 import { type IJsonObject, isJsonObject, type JsonValue } from '@stainlex/config';
-import { SpecPointerService } from '@stainlex/openapi';
+import { type ISpecDocument, SpecPointerService } from '@stainlex/openapi';
 
+import { OpenApiSchemaTranslatorService } from './openapi-schema-translator.service.js';
 import type { IMonitorApiModel } from '../interfaces/i-monitor-api-model.js';
 import type { IOperationReference } from '../interfaces/i-operation-reference.js';
 import type { IResolvedResponseSchema } from '../interfaces/i-resolved-response-schema.js';
@@ -21,18 +23,23 @@ const jsonMediaType = 'application/json';
 export class ResponseSchemaService {
   private readonly pointers = new SpecPointerService();
 
+  private readonly translator = new OpenApiSchemaTranslatorService();
+
   /**
-   * Builds the run's one Ajv instance.
+   * Builds the run's one Ajv instance for the spec's OpenAPI version.
    *
    * @remarks
-   * Spike 901: Ajv reads OpenAPI 3.0 `nullable` and 3.1 `type: [T, "null"]` natively, and needs `discriminator: true`
-   * for `discriminator`. Strict mode is off because specs carry OpenAPI-only keywords (`example`, `xml`, `components`
-   * on the root) and formats Ajv does not know; every error is collected so a failure can name the first three.
+   * An OpenAPI 3.1 spec gets Ajv's 2020-12 build, so its 2020-12 keywords are enforced; a 3.0 spec gets the draft-07
+   * build. Both read `nullable` natively (spike 901). Strict mode is off because specs carry OpenAPI-only keywords
+   * (`example`, `xml`, `components` on the root) and formats Ajv does not know; every error is collected so a failure
+   * can name the first three. `discriminator` is removed by the translator, not enabled here.
    *
+   * @param version - the spec's `openapiVersion`.
    * @returns an Ajv instance for `IStepContext.ajv`.
    */
-  createAjv(): Ajv {
-    return new Ajv({ strict: false, discriminator: true, allErrors: true, logger: false });
+  createAjv(version: ISpecDocument['openapiVersion']): Ajv {
+    const options: Options = { strict: false, allErrors: true, logger: false };
+    return version === '3.1' ? new Ajv2020(options) : new Ajv(options);
   }
 
   /**
@@ -82,7 +89,8 @@ export class ResponseSchemaService {
    * @param schema - the resolved schema.
    * @param body - the parsed response body.
    * @param ajv - the run's Ajv instance.
-   * @param cache - the run's compiled schemas by pointer; a miss is compiled and stored.
+   * @param cache - the run's compiled schemas by pointer; a miss is translated for Ajv, compiled and stored.
+   * @throws Error when Ajv cannot compile the schema.
    * @returns one line per violation, the first three, such as `at /owner/id: expected string, got 42`; empty when
    *   the body matches.
    */
@@ -94,7 +102,7 @@ export class ResponseSchemaService {
   ): readonly string[] {
     let validator = cache.get(schema.pointer);
     if (validator === undefined) {
-      validator = ajv.compile(schema.schema);
+      validator = ajv.compile(this.translator.translate(schema.schema));
       cache.set(schema.pointer, validator);
     }
     if (validator(body)) {

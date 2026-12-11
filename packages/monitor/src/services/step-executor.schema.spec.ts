@@ -4,6 +4,7 @@ import {
   type IScriptedServerHandle,
 } from '@stainlex/conformance';
 import type { IJsonObject } from '@stainlex/config';
+import { DiagnosticSeverity } from '@stainlex/diagnostics';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 
@@ -89,7 +90,7 @@ describe('StepExecutorService matchesSchema (F48, task 935)', () => {
     expect(JSON.stringify(execution.result)).not.toContain(secretValue);
   });
 
-  it('fails as OperationNotFound when no spec path matches the request', async () => {
+  it('raises OperationNotFound for an unknown path', async () => {
     const execution = await assertAgainst(
       { request: { method: 'GET', path: '/nope/c1' }, assert: [{ matchesSchema: true }] },
       { id: 'c1' },
@@ -99,5 +100,8 @@ describe('StepExecutorService matchesSchema (F48, task 935)', () => {
       status: MonitorStepStatus.failed,
       actual: expect.stringContaining('Monitor/OperationNotFound') as string,
     });
+    expect(execution.diagnostics.map(({ code, severity }) => [code, severity])).toEqual([
+      ['Monitor/OperationNotFound', DiagnosticSeverity.warning],
+    ]);
   });
 });

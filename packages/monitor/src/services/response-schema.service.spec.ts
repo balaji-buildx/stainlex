@@ -1,4 +1,5 @@
 import type { ValidateFunction } from 'ajv';
+import type { IJsonObject, JsonValue } from '@stainlex/config';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import type { IMonitorApiModel } from '../interfaces/i-monitor-api-model.js';
@@ -20,7 +21,7 @@ function validateCard(body: Parameters<ResponseSchemaService['validate']>[1]): r
   if (schema === null) {
     throw new Error('getCard 200 has no schema');
   }
-  return service.validate(schema, body, service.createAjv(), new Map());
+  return service.validate(schema, body, service.createAjv('3.0'), new Map());
 }
 
 describe('ResponseSchemaService (F48, task 935)', () => {
@@ -34,7 +35,7 @@ describe('ResponseSchemaService (F48, task 935)', () => {
 
   it('names at most the first three errors', () => {
     const schema = { pointer: '/p', schema: { type: 'object', required: ['a', 'b', 'c', 'd'] } };
-    expect(service.validate(schema, {}, service.createAjv(), new Map())).toHaveLength(3);
+    expect(service.validate(schema, {}, service.createAjv('3.0'), new Map())).toHaveLength(3);
   });
 
   it('picks 2XX when no exact status is declared', () => {
@@ -53,12 +54,51 @@ describe('ResponseSchemaService (F48, task 935)', () => {
   it('compiles each pointer once per run cache', () => {
     const schema = service.resolve(apiModel, getCard, 200);
     const cache = new Map<string, ValidateFunction>();
-    const ajv = service.createAjv();
+    const ajv = service.createAjv('3.0');
     if (schema !== null) {
       service.validate(schema, { id: 'a' }, ajv, cache);
       service.validate(schema, { id: 'b' }, ajv, cache);
     }
     expect(cache.size).toBe(1);
+  });
+});
+
+/** Validates a body against a hand-written schema on a fresh Ajv of the given version. */
+function validateWith(
+  version: '3.0' | '3.1',
+  schema: IJsonObject,
+  body: JsonValue,
+): readonly string[] {
+  return service.validate({ pointer: '/p', schema }, body, service.createAjv(version), new Map());
+}
+
+describe('ResponseSchemaService keyword translation (F48, task 935)', () => {
+  const dog = { type: 'object', required: ['kind'], properties: { kind: { type: 'string' } } };
+
+  it('validates a discriminator with mapping through its oneOf', () => {
+    const schema = {
+      oneOf: [dog, { type: 'object', required: ['bark'] }],
+      discriminator: { propertyName: 'kind', mapping: { dog: '#/oneOf/0' } },
+    };
+    expect(validateWith('3.0', schema, { kind: 'dog' })).toEqual([]);
+    expect(validateWith('3.0', schema, { kind: 5 }).length).toBeGreaterThan(0);
+  });
+
+  it('validates a discriminator whose tag has no const or enum', () => {
+    const schema = { oneOf: [dog], discriminator: { propertyName: 'kind' } };
+    expect(validateWith('3.0', schema, { kind: 'x' })).toEqual([]);
+  });
+
+  it('reads boolean exclusiveMinimum in a 3.0 schema', () => {
+    const schema = { type: 'integer', minimum: 5, exclusiveMinimum: true };
+    expect(validateWith('3.0', schema, 5)).toHaveLength(1);
+    expect(validateWith('3.0', schema, 6)).toEqual([]);
+  });
+
+  it('enforces a 2020-12 keyword in a 3.1 schema', () => {
+    const schema = { type: 'array', prefixItems: [{ type: 'string' }, { type: 'integer' }] };
+    expect(validateWith('3.1', schema, ['a', 1])).toEqual([]);
+    expect(validateWith('3.1', schema, ['a', 'b'])).toHaveLength(1);
   });
 });
 
@@ -69,7 +109,7 @@ describe('OperationMatchService (F48, task 935)', () => {
     expect(matcher.match(apiModel.spec, 'GET', '/cards/abc')).toEqual(getCard);
   });
 
-  it('answers null for an unknown path or method, so the assertion fails as OperationNotFound', () => {
+  it('answers null for an unknown path or method', () => {
     expect(matcher.match(apiModel.spec, 'GET', '/nope/abc')).toBeNull();
     expect(matcher.match(apiModel.spec, 'PATCH', '/cards/abc')).toBeNull();
   });

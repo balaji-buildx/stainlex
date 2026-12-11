@@ -1,3 +1,4 @@
+import { isJsonObject } from '@stainlex/config';
 import { type ISpecDocument, SpecPointerService } from '@stainlex/openapi';
 
 import type { IOperationReference } from '../interfaces/i-operation-reference.js';
@@ -30,8 +31,12 @@ export class OperationMatchService {
    */
   match(spec: ISpecDocument, method: string, path: string): IOperationReference | null {
     const verb = method.toLowerCase();
-    const candidates = Object.entries(spec.document.paths ?? {})
-      .filter(([, item]) => Object.hasOwn(item, verb))
+    const paths = spec.bundledDocument.paths;
+    const candidates = Object.entries(isJsonObject(paths) ? paths : {})
+      .filter(
+        ([template, item]) =>
+          !template.startsWith('x-') && isJsonObject(item) && Object.hasOwn(item, verb),
+      )
       .map(([template]) => this.compile(template))
       .filter(({ pattern }) => pattern.test(path))
       .sort((left, right) => right.literalSegments - left.literalSegments);

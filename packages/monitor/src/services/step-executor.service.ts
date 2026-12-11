@@ -142,6 +142,7 @@ export class StepExecutorService {
         extracted: Object.keys(assessment.extracted),
       }),
       extracted: assessment.extracted,
+      diagnostics: assessment.diagnostics,
       exchange,
     };
   }
@@ -156,6 +157,7 @@ export class StepExecutorService {
     return {
       result: this.result(step, { status: MonitorStepStatus.passed }),
       extracted: {},
+      diagnostics: [],
       exchange: null,
     };
   }
@@ -220,6 +222,7 @@ export class StepExecutorService {
     return {
       result: this.result(step, { status: MonitorStepStatus.failed, failure, request }),
       extracted: {},
+      diagnostics: [],
       exchange: null,
     };
   }
