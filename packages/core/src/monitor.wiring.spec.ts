@@ -1,0 +1,140 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { FailOnThreshold } from '@stainlex/diagnostics';
+import type * as monitorPackage from '@stainlex/monitor';
+import {
+  type IHttpRequester,
+  type IMonitorCore,
+  type IMonitorBuildSource,
+  type IMonitorModuleParts,
+  MonitorCommandNotBuiltException,
+  monitorCheckFileSchema,
+  monitorRunReportSchema,
+} from '@stainlex/monitor';
+import { Ajv } from 'ajv';
+import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
+
+import { createStainlexCore } from './core.module.js';
+import type { ICoreOptions } from './interfaces/i-core-options.js';
+import { BuildService } from './services/build.service.js';
+
+/** The acme M0 fixture: a workspace, a config and a spec that build. */
+const acmeDirectory = fileURLToPath(new URL('../../../test/fixtures/acme/m0/', import.meta.url));
+
+/** The parts each `createMonitorModule` call was given, newest last. */
+const capturedParts: IMonitorModuleParts[] = [];
+
+vi.mock('@stainlex/monitor', async (importOriginal) => {
+  const original = await importOriginal<typeof monitorPackage>();
+  return {
+    ...original,
+    createMonitorModule: (parts: IMonitorModuleParts): IMonitorCore => {
+      capturedParts.push(parts);
+      return original.createMonitorModule(parts);
+    },
+  };
+});
+
+/** The fixed ports every core here is built with. */
+const fixedOptions: ICoreOptions = {
+  clock: { now: () => new Date(0) },
+  random: { nextFloat: () => 0.5 },
+};
+
+/**
+ * Builds a core and returns the parts its monitor was built from.
+ *
+ * @param options - the core's options.
+ * @returns the parts `monitor.wiring.ts` passed to `createMonitorModule`.
+ */
+function buildMonitorParts(options: ICoreOptions): IMonitorModuleParts {
+  createStainlexCore(options);
+  const parts = capturedParts.at(-1);
+  if (parts === undefined) {
+    throw new Error('createStainlexCore did not build the monitor');
+  }
+  return parts;
+}
+
+/**
+ * A build source starting in a directory, with every input discovered.
+ *
+ * @param startDirectory - where discovery starts.
+ * @returns the source.
+ */
+function createBuildSource(startDirectory: string): IMonitorBuildSource {
+  return {
+    startDirectory,
+    configOverride: null,
+    specOverrides: [],
+    isVerbose: false,
+    allowRemoteRefs: false,
+  };
+}
+
+describe('createMonitorMethods (F48, task 912)', () => {
+  const temporaryRoot = mkdtempSync(join(tmpdir(), 'stainlex-monitor-wiring-'));
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  afterAll(() => {
+    rmSync(temporaryRoot, { recursive: true, force: true });
+  });
+
+  it('exposes monitor on the core', async () => {
+    const { monitor } = createStainlexCore(fixedOptions);
+    expect(monitor.checkFileSchema).toBe(monitorCheckFileSchema);
+    expect(monitor.runReportSchema).toBe(monitorRunReportSchema);
+    const ajv = new Ajv({ allErrors: true, allowUnionTypes: true });
+    expect(() => ajv.compile(monitor.runReportSchema)).not.toThrow();
+    const source = createBuildSource(temporaryRoot);
+    await expect(
+      monitor.generate({ buildSource: source, outputDirectory: temporaryRoot, isDryRun: true }),
+    ).rejects.toBeInstanceOf(MonitorCommandNotBuiltException);
+  });
+
+  it('returns null from loadApiModel with no config', async () => {
+    const parts = buildMonitorParts(fixedOptions);
+    await expect(parts.loadApiModel.load(createBuildSource(temporaryRoot))).resolves.toBeNull();
+  });
+
+  it('maps IMonitorBuildSource to the pipeline request', async () => {
+    const inspectModel = vi.spyOn(BuildService.prototype, 'inspectModel');
+    const parts = buildMonitorParts(fixedOptions);
+    const source: IMonitorBuildSource = {
+      startDirectory: acmeDirectory,
+      configOverride: 'stainless.yml',
+      specOverrides: ['openapi.yml'],
+      isVerbose: true,
+      allowRemoteRefs: false,
+    };
+    const apiModel = await parts.loadApiModel.load(source);
+    expect(inspectModel).toHaveBeenCalledWith({
+      startDirectory: acmeDirectory,
+      configOverride: 'stainless.yml',
+      specOverrides: ['openapi.yml'],
+      isVerbose: true,
+      allowRemoteRefs: false,
+      failOn: FailOnThreshold.never,
+      isTestStepSkipped: false,
+      isIntegrating: false,
+      isPushing: false,
+      isResuming: false,
+    });
+    expect(apiModel?.model.resources.length).toBeGreaterThan(0);
+    expect(apiModel?.spec.path).toMatch(/openapi\.yml$/);
+  });
+
+  it('uses a part override in place of the bound adapter', () => {
+    const httpRequester: IHttpRequester = { send: vi.fn() };
+    const parts = buildMonitorParts({ ...fixedOptions, monitorPartOverrides: { httpRequester } });
+    expect(parts.httpRequester).toBe(httpRequester);
+    expect(parts.clock).toBe(fixedOptions.clock);
+    expect(buildMonitorParts(fixedOptions).httpRequester).not.toBe(httpRequester);
+  });
+});

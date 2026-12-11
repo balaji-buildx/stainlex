@@ -1,0 +1,80 @@
+import type { SchemaObject } from 'ajv';
+
+import type { IMonitorDaemonRequest } from './i-monitor-daemon-request.js';
+import type { IMonitorExplanation } from './i-monitor-explanation.js';
+import type { IMonitorGenerateRequest } from './i-monitor-generate-request.js';
+import type { IMonitorInitRequest } from './i-monitor-init-request.js';
+import type { IMonitorRunListener } from './i-monitor-run-listener.js';
+import type { IMonitorRunReport } from './i-monitor-run-report.js';
+import type { IMonitorRunRequest } from './i-monitor-run-request.js';
+import type { IMonitorWriteOutcome } from './i-monitor-write-outcome.js';
+import type { IRunscopeImportOutcome } from './i-runscope-import-outcome.js';
+import type { IRunscopeImportRequest } from './i-runscope-import-request.js';
+
+/**
+ * The monitor, as core's `IStainlexCore.monitor` exposes it to every front end (F48, design §3.3, appendix D.2).
+ *
+ * @remarks
+ * Until a method's task lands it throws, or rejects with, `MonitorCommandNotBuiltException` (exit `2`).
+ */
+export interface IMonitorCore {
+  /** The JSON Schema of a check file (`monitor schema`). */
+  readonly checkFileSchema: SchemaObject;
+
+  /** The JSON Schema of the run report (`monitor schema --report`). */
+  readonly runReportSchema: SchemaObject;
+
+  /**
+   * Runs the selected checks once, posts to Slack and writes the state (`monitor run`, design §5).
+   *
+   * @param request - the checks, the state file, the environment and the build source.
+   * @returns the run's report; a failed check is a result in it, never a rejection.
+   */
+  run(request: IMonitorRunRequest): Promise<IMonitorRunReport>;
+
+  /**
+   * Runs every check when it is due, until `signal` aborts (`monitor daemon`, design §8.3).
+   *
+   * @param request - the state file, the environment and the build source.
+   * @param onRun - receives each run's report.
+   * @param signal - ends the daemon; a run in progress finishes first.
+   * @returns once the daemon has ended.
+   */
+  daemon(
+    request: IMonitorDaemonRequest,
+    onRun: IMonitorRunListener,
+    signal: AbortSignal,
+  ): Promise<void>;
+
+  /**
+   * Writes the scheduled CI workflow, never over a file (`monitor init --ci`, appendix §G).
+   *
+   * @param request - the CI system, the check directory and the output path.
+   * @returns what was written and the diagnostics.
+   */
+  init(request: IMonitorInitRequest): IMonitorWriteOutcome;
+
+  /**
+   * Converts Runscope tests to check files, never over a file (`monitor import runscope`, design §9).
+   *
+   * @param request - the export files or the bucket, the token variable and the output directory.
+   * @returns what was written, the report text and each test's fidelity.
+   */
+  importRunscope(request: IRunscopeImportRequest): Promise<IRunscopeImportOutcome>;
+
+  /**
+   * Writes starter checks from the SDK model, never over a file (`monitor generate`, design §12).
+   *
+   * @param request - the build source and the output directory.
+   * @returns what was written and the diagnostics.
+   */
+  generate(request: IMonitorGenerateRequest): Promise<IMonitorWriteOutcome>;
+
+  /**
+   * Explains each failed check of a run report (`monitor explain`, design §12).
+   *
+   * @param report - a `--format json` run report.
+   * @returns one explanation per failed check.
+   */
+  explain(report: IMonitorRunReport): IMonitorExplanation;
+}

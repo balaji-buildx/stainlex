@@ -23,6 +23,7 @@
     "@stainlex/diagnostics": "workspace:*",
     "@stainlex/migrate": "workspace:*",
     "@stainlex/mock-server": "workspace:*",
+    "@stainlex/monitor": "workspace:*",
     "@stainlex/openapi": "workspace:*",
     "@stainlex/release": "workspace:*",
     "@stainlex/repo": "workspace:*",

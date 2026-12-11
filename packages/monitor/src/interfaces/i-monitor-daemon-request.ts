@@ -1,0 +1,27 @@
+import type { IMonitorBuildSource } from './i-monitor-build-source.js';
+
+/**
+ * What `monitor daemon` asks the monitor to run, over and over (F48, appendix D.2, amended by appendix 2 §K.3).
+ *
+ * @remarks
+ * `IMonitorRunRequest` less `names` and `isDueOnly`: the daemon runs every check when it is due. The start
+ * directory is `buildSource.startDirectory`, its one copy (pre-flight C23).
+ */
+export interface IMonitorDaemonRequest {
+  /** The directory of the check files (`--dir`, default `monitors`). */
+  checkDirectory: string;
+  /** The state file (`--state`, default `.stainlex/monitor-state.json`). */
+  statePath: string;
+  /** The `--environment` to run in, or `null` for each check's own. */
+  environmentName: string | null;
+  /** The `--label` the report and the Slack header carry, or `null` for the default. */
+  label: string | null;
+  /** The CI runner's interval (`--runner-interval`) in milliseconds, or `null` when there is none. */
+  runnerIntervalMs: number | null;
+  /** Whether to post to Slack; `false` under `--no-notify`. */
+  isNotifying: boolean;
+  /** The process environment core passes in, which `{{env.NAME}}` reads (appendix §H row 4). */
+  environment: Readonly<Record<string, string>>;
+  /** Where the SDK model comes from, for `call` steps and `matchesSchema`. */
+  buildSource: IMonitorBuildSource;
+}

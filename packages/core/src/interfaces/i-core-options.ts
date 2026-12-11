@@ -1,5 +1,6 @@
 import type { IAssistProvider } from '@stainlex/bootstrap';
 import type { IConformanceDirectories } from '@stainlex/conformance';
+import type { IMonitorModuleParts } from '@stainlex/monitor';
 import type { IClock, IRandom } from '@stainlex/writer-kit';
 
 /**
@@ -26,4 +27,11 @@ export interface ICoreOptions {
    * calls nothing; stainlex ships no provider, so only a test passes one.
    */
   assistProviders?: readonly IAssistProvider[];
+  /**
+   * Parts of the monitor that replace the ones `monitor.wiring.ts` binds (F48). Left out, every part is the bound
+   * one. Only a spec passes any, such as `LoopbackOnlyHttpRequester`, `FakeClock` and `FakeTimer`, so no spec reaches
+   * a real host or waits on real time. The Slack notifier and the Runscope API client are built over the effective
+   * `httpRequester`, so an overriding requester reaches them too.
+   */
+  monitorPartOverrides?: Partial<IMonitorModuleParts>;
 }

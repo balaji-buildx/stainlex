@@ -1,24 +1,74 @@
 /**
  * Entry point of `@stainlex/monitor`, the Runscope-replacement monitor (F48).
  *
- * The check-file format is exported: its interfaces, enums and JSON schemas. `monitor.module.ts` arrives with task
- * 912.
+ * Exports `createMonitorModule`, which core's `monitor.wiring.ts` calls, the ports and their not-built stubs, and every
+ * type of the check file, the state, the run report and `IMonitorCore` (appendix §A, §C.1, §C.2 and §D).
  */
+export { createMonitorModule } from './monitor.module.js';
 export { AssertionSource } from './enums/assertion-source.enum.js';
 export { ComparisonOperator } from './enums/comparison-operator.enum.js';
 export { ExtractionSource } from './enums/extraction-source.enum.js';
+export { FailureClass } from './enums/failure-class.enum.js';
+export { MonitorCheckStatus } from './enums/monitor-check-status.enum.js';
+export { MonitorCiProvider } from './enums/monitor-ci-provider.enum.js';
+export { MonitorFailureKind } from './enums/monitor-failure-kind.enum.js';
+export { MonitorNotificationStatus } from './enums/monitor-notification-status.enum.js';
 export { MonitorNotifyMode } from './enums/monitor-notify-mode.enum.js';
+export { MonitorStepStatus } from './enums/monitor-step-status.enum.js';
+export { ScriptPhase } from './enums/script-phase.enum.js';
+export { MonitorCommandNotBuiltException } from './exceptions/monitor-command-not-built.exception.js';
+export type { IApiModelLoader } from './interfaces/i-api-model-loader.js';
+export type { ICheckExplanation } from './interfaces/i-check-explanation.js';
+export type { IMonitorApiModel } from './interfaces/i-monitor-api-model.js';
 export type { IMonitorAssertionConfig } from './interfaces/i-monitor-assertion-config.js';
+export type { IMonitorAssertionResult } from './interfaces/i-monitor-assertion-result.js';
+export type { IMonitorBuildSource } from './interfaces/i-monitor-build-source.js';
 export type { IMonitorCheckFile } from './interfaces/i-monitor-check-file.js';
+export type { IMonitorCheckResult } from './interfaces/i-monitor-check-result.js';
+export type { IMonitorCheckState } from './interfaces/i-monitor-check-state.js';
+export type { IMonitorCore } from './interfaces/i-monitor-core.js';
+export type { IMonitorDaemonRequest } from './interfaces/i-monitor-daemon-request.js';
 export type { IMonitorEnvironmentConfig } from './interfaces/i-monitor-environment-config.js';
 export type { IMonitorEnvironmentsFile } from './interfaces/i-monitor-environments-file.js';
+export type { IMonitorExplanation } from './interfaces/i-monitor-explanation.js';
 export type { IMonitorExtractionConfig } from './interfaces/i-monitor-extraction-config.js';
+export type { IMonitorGenerateRequest } from './interfaces/i-monitor-generate-request.js';
+export type { IMonitorHttpExchange } from './interfaces/i-monitor-http-exchange.js';
+export type { IMonitorHttpRequest } from './interfaces/i-monitor-http-request.js';
+export type { IMonitorInitRequest } from './interfaces/i-monitor-init-request.js';
+export type { IMonitorModuleParts } from './interfaces/i-monitor-module-parts.js';
 export type { IMonitorMultipartPartConfig } from './interfaces/i-monitor-multipart-part-config.js';
+export type { IMonitorNotificationResult } from './interfaces/i-monitor-notification-result.js';
 export type { IMonitorRequestConfig } from './interfaces/i-monitor-request-config.js';
+export type { IMonitorRequestSummary } from './interfaces/i-monitor-request-summary.js';
+export type { IMonitorResponseSummary } from './interfaces/i-monitor-response-summary.js';
+export type { IMonitorRunListener } from './interfaces/i-monitor-run-listener.js';
+export type { IMonitorRunReport } from './interfaces/i-monitor-run-report.js';
+export type { IMonitorRunRequest } from './interfaces/i-monitor-run-request.js';
 export type { IMonitorScheduleConfig } from './interfaces/i-monitor-schedule-config.js';
 export type { IMonitorSlackRouteConfig } from './interfaces/i-monitor-slack-route-config.js';
+export type { IMonitorStateRead } from './interfaces/i-monitor-state-read.js';
+export type { IMonitorState } from './interfaces/i-monitor-state.js';
 export type { IMonitorStepConfig } from './interfaces/i-monitor-step-config.js';
+export type { IMonitorStepFailure } from './interfaces/i-monitor-step-failure.js';
+export type { IMonitorStepResult } from './interfaces/i-monitor-step-result.js';
 export type { IMonitorStepScriptsConfig } from './interfaces/i-monitor-step-scripts-config.js';
+export type { IMonitorWriteOutcome } from './interfaces/i-monitor-write-outcome.js';
+export type { IRunscopeImportOutcome } from './interfaces/i-runscope-import-outcome.js';
+export type { IRunscopeImportRequest } from './interfaces/i-runscope-import-request.js';
+export type { IRunscopeTestFidelity } from './interfaces/i-runscope-test-fidelity.js';
+export type { IScriptContext } from './interfaces/i-script-context.js';
+export type { IScriptRequestView } from './interfaces/i-script-request-view.js';
+export type { IScriptResponseView } from './interfaces/i-script-response-view.js';
+export type { IScriptRunOutcome } from './interfaces/i-script-run-outcome.js';
+export type { IScriptRunRequest } from './interfaces/i-script-run-request.js';
+export type { ISlackDeliveryOutcome } from './interfaces/i-slack-delivery-outcome.js';
+export type { ISlackDelivery } from './interfaces/i-slack-delivery.js';
+export type { IHttpRequester } from './ports/http-requester.port.js';
+export type { IMonitorStateStore } from './ports/monitor-state-store.port.js';
+export type { IScriptSandbox } from './ports/script-sandbox.port.js';
+export type { ISlackNotifier } from './ports/slack-notifier.port.js';
+export type { ITimer } from './ports/timer.port.js';
 export { monitorCheckFileSchema } from './schemas/monitor-check-file.schema.js';
 export { monitorEnvironmentsFileSchema } from './schemas/monitor-environments-file.schema.js';
 export { defaultStepTimeoutMs } from './constants/monitor-defaults.constant.js';
@@ -43,7 +93,6 @@ export { DurationParserService } from './services/duration-parser.service.js';
 export { JsonPathService } from './services/json-path.service.js';
 export { SecretShapeService } from './services/secret-shape.service.js';
 export { TemplateParserService } from './services/template-parser.service.js';
-export type { IMonitorWriteOutcome } from './interfaces/i-monitor-write-outcome.js';
 export type { IPlannedFile } from './interfaces/i-planned-file.js';
 export { CheckFileWriterService } from './services/check-file-writer.service.js';
 export { ImportFileInvalidException } from './exceptions/import-file-invalid.exception.js';
@@ -74,3 +123,9 @@ export {
 export { RunscopeExportReaderService } from './services/runscope-export-reader.service.js';
 export { ScheduleInvalidException } from './exceptions/schedule-invalid.exception.js';
 export { ScheduleService } from './services/schedule.service.js';
+export { monitorRunReportSchema } from './schemas/monitor-run-report.schema.js';
+export { NotBuiltHttpRequester } from './services/not-built.http-requester.js';
+export { NotBuiltMonitorStateStore } from './services/not-built.monitor-state-store.js';
+export { NotBuiltScriptSandbox } from './services/not-built.script-sandbox.js';
+export { NotBuiltSlackNotifier } from './services/not-built.slack-notifier.js';
+export { NotBuiltTimer } from './services/not-built.timer.js';

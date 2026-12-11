@@ -1,0 +1,23 @@
+import type { MonitorCheckStatus } from '../enums/monitor-check-status.enum.js';
+
+/**
+ * What the state file keeps of one check between runs (F48, appendix C.1): enough to report a recovery and
+ * missed runs (design §8.2) and to decide `--due` (design §8.1).
+ */
+export interface IMonitorCheckState {
+  /** The check's name. */
+  name: string;
+  /** When it last ran, as an ISO 8601 UTC string from `IClock`. */
+  lastRunAt: string;
+  /** How that run ended. */
+  lastStatus: MonitorCheckStatus;
+  /** Runs failed in a row up to and including the last one; `0` when it passed. */
+  consecutiveFailures: number;
+  /** When the current run of failures began, ISO 8601 UTC; `null` while passing. */
+  failingSince: string | null;
+  /**
+   * The check's schedule interval in milliseconds: `every`'s value, or the gap between the first two cron fire
+   * times after `lastRunAt` (design §8.2). `null` for a check with no schedule, which never misses a run.
+   */
+  scheduleIntervalMs: number | null;
+}

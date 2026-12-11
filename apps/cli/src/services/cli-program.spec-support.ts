@@ -42,7 +42,7 @@ function failUncalled(): never {
 
 /**
  * The workspace, watch and conformance methods of a fake pipeline whose spec runs other commands
- * (unconfirmed name).
+ * (unconfirmed name), and its `monitor` (F48), whose every command fails the spec too.
  */
 export const uncalledWorkspaceWatchAndConformanceMethods: Pick<
   IStainlexCore,
@@ -61,6 +61,7 @@ export const uncalledWorkspaceWatchAndConformanceMethods: Pick<
   | 'releaseStatus'
   | 'preview'
   | 'watchPreview'
+  | 'monitor'
 > = {
   init: failUncalled,
   initWorkspace: failUncalled,
@@ -77,4 +78,14 @@ export const uncalledWorkspaceWatchAndConformanceMethods: Pick<
   releaseStatus: failUncalled,
   preview: failUncalled,
   watchPreview: failUncalled,
+  monitor: {
+    checkFileSchema: {},
+    runReportSchema: {},
+    run: failUncalled,
+    daemon: failUncalled,
+    init: failUncalled,
+    importRunscope: failUncalled,
+    generate: failUncalled,
+    explain: failUncalled,
+  },
 };

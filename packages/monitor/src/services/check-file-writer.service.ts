@@ -79,11 +79,11 @@ export class CheckFileWriterService {
   writeAll(files: readonly IPlannedFile[], isDryRun: boolean): IMonitorWriteOutcome {
     const diagnostics = [...this.findInvalidFiles(files), ...this.findExistingTargets(files)];
     if (diagnostics.length > 0) {
-      return { plannedPaths: [], writtenPaths: [], diagnostics };
+      return { plannedPaths: [], writtenPaths: [], diagnostics, isFailing: true };
     }
     const plannedPaths = files.map((file) => file.path);
     if (isDryRun) {
-      return { plannedPaths, writtenPaths: [], diagnostics };
+      return { plannedPaths, writtenPaths: [], diagnostics: [], isFailing: false };
     }
     return this.writeExclusively(files, plannedPaths);
   }
@@ -110,11 +110,16 @@ export class CheckFileWriterService {
         if (!(error instanceof Error && 'code' in error && error.code === 'EEXIST')) {
           throw error;
         }
-        return { plannedPaths, writtenPaths, diagnostics: [this.toExistsDiagnostic(file.path)] };
+        return {
+          plannedPaths,
+          writtenPaths,
+          diagnostics: [this.toExistsDiagnostic(file.path)],
+          isFailing: true,
+        };
       }
       writtenPaths.push(file.path);
     }
-    return { plannedPaths, writtenPaths, diagnostics: [] };
+    return { plannedPaths, writtenPaths, diagnostics: [], isFailing: false };
   }
 
   /**

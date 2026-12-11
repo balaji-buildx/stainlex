@@ -280,6 +280,9 @@ importers:
       '@stainlex/mock-server':
         specifier: workspace:*
         version: link:../mock-server
+      '@stainlex/monitor':
+        specifier: workspace:*
+        version: link:../monitor
       '@stainlex/openapi':
         specifier: workspace:*
         version: link:../openapi
