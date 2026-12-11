@@ -1,60 +1,14 @@
 import type { IMonitorCore } from './interfaces/i-monitor-core.js';
 import type { IMonitorExplanation } from './interfaces/i-monitor-explanation.js';
 import type { IMonitorModuleParts } from './interfaces/i-monitor-module-parts.js';
-import { KeyPathService } from '@stainlex/config';
-import type { YamlSourceService } from '@stainlex/source-positions';
-
 import { MonitorCommandNotBuiltException } from './exceptions/monitor-command-not-built.exception.js';
+import { createCheckFileLoader } from './check-file-loader.wiring.js';
 import { createMonitorInitService } from './monitor-init.wiring.js';
 import { monitorCheckFileSchema } from './schemas/monitor-check-file.schema.js';
 import { monitorRunReportSchema } from './schemas/monitor-run-report.schema.js';
-import { CheckEnvironmentNameService } from './services/check-environment-name.service.js';
-import { CheckFileDiagnosticService } from './services/check-file-diagnostic.service.js';
-import { CheckFileInspectorService } from './services/check-file-inspector.service.js';
-import { CheckFileLoaderService } from './services/check-file-loader.service.js';
-import { CheckFileReaderService } from './services/check-file-reader.service.js';
-import { CheckFileSchemaService } from './services/check-file-schema.service.js';
-import { CheckFileSemanticService } from './services/check-file-semantic.service.js';
-import { DurationParserService } from './services/duration-parser.service.js';
-import { JsonPathService } from './services/json-path.service.js';
-import { LiteralCandidateCollectorService } from './services/literal-candidate-collector.service.js';
-import { LiteralSecretScannerService } from './services/literal-secret-scanner.service.js';
-import { LoadedCheckBuilderService } from './services/loaded-check-builder.service.js';
 import { MonitorRunService } from './services/monitor-run.service.js';
-import { ScheduleService } from './services/schedule.service.js';
 import { SecretRedactionService } from './services/secret-redaction.service.js';
-import { SecretShapeService } from './services/secret-shape.service.js';
 import { StepExecutorService } from './services/step-executor.service.js';
-import { TemplateParserService } from './services/template-parser.service.js';
-
-/**
- * Builds the check-file loader over its services.
- *
- * @param yamlSourceService - parses each file with source positions.
- * @returns the loader `monitor run` reads the check directory with.
- */
-function createCheckFileLoader(yamlSourceService: YamlSourceService): CheckFileLoaderService {
-  const diagnostics = new CheckFileDiagnosticService(new KeyPathService());
-  const templates = new TemplateParserService();
-  return new CheckFileLoaderService(
-    new CheckFileReaderService(yamlSourceService, diagnostics),
-    new CheckFileSchemaService(diagnostics),
-    new CheckFileInspectorService(
-      new CheckFileSemanticService(diagnostics, new JsonPathService(), new ScheduleService()),
-      new LiteralSecretScannerService(
-        diagnostics,
-        templates,
-        new SecretShapeService(),
-        new LiteralCandidateCollectorService(),
-      ),
-      diagnostics,
-    ),
-    new LoadedCheckBuilderService(
-      new DurationParserService(),
-      new CheckEnvironmentNameService(templates),
-    ),
-  );
-}
 
 /**
  * Builds the monitor from its parts (F48, design §3.3, appendix D.2): the one entry core's `monitor.wiring.ts` calls.

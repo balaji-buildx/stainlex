@@ -127,7 +127,7 @@ export class MonitorInitService {
       this.buildDiagnostic(
         'Monitor/ScheduleBelowRunnerMinimum',
         DiagnosticSeverity.warning,
-        `${check.path}: the check "${check.file.name}" is scheduled every ${intervalMs / 1000}s, but the CI workflow runs every 5 minutes, so it runs at most that often.`,
+        `${check.path}: the check "${check.file.name}" is scheduled every ${intervalMs / 1000}s, but the CI workflow runs every ${runnerMinimumIntervalMs / 60_000} minutes, so it runs at most that often.`,
       ),
     ];
   }
