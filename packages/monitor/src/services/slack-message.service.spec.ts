@@ -22,6 +22,7 @@ const webhookUrl = 'https://hooks.example.test/services/T000/B000/sk_live_SENTIN
 const links: ISlackRunLinks = {
   viewRunUrl: 'https://ci.example.test/acme/widgets/actions/runs/42',
   editCheckBaseUrl: 'https://git.example.test/acme/widgets/blob/main',
+  editCheckPaths: new Map([['monitors/alpha.monitor.yml', 'monitors/alpha.monitor.yml']]),
   reportPath: null,
   runnerLabel: 'GitHub Actions',
   environmentName: 'staging',

@@ -27,6 +27,7 @@ afterEach(() => {
 const links: ISlackRunLinks = {
   viewRunUrl: null,
   editCheckBaseUrl: null,
+  editCheckPaths: new Map(),
   reportPath: '.stainlex/monitor-report.html',
   runnerLabel: `runner ${hostile}`,
   environmentName: `staging ${secret}`,

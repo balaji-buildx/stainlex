@@ -1,7 +1,10 @@
 import { Cron } from 'croner';
 
 import { ScheduleInvalidException } from '../exceptions/schedule-invalid.exception.js';
+import type { ILoadedCheck } from '../interfaces/i-loaded-check.js';
 import type { ILoadedSchedule } from '../interfaces/i-loaded-schedule.js';
+import type { IMonitorState } from '../interfaces/i-monitor-state.js';
+import type { IScheduleInterval } from '../interfaces/i-schedule-interval.js';
 
 /** Slack that `isDue` allows, so a 5-minute CI cron that runs at 4 min 50 s does not skip a 5-minute check. */
 const dueSlackMs = 30_000;
@@ -100,6 +103,61 @@ export class ScheduleService {
       return true;
     }
     return this.nextFireAfter(schedule, lastRunAt).getTime() <= now.getTime() + dueSlackMs;
+  }
+
+  /**
+   * Design §8.1: under `--due`, keeps a check whose schedule is due against its `lastRunAt` (no state entry is due);
+   * a check with no schedule is kept only when named.
+   *
+   * @param checks - the checks left after `names…`.
+   * @param state - the state the previous run left.
+   * @param names - the names given on the command line.
+   * @param now - the run's time.
+   * @returns the checks to run, in the order given.
+   */
+  selectDue(
+    checks: readonly ILoadedCheck[],
+    state: IMonitorState,
+    names: readonly string[],
+    now: Date,
+  ): ILoadedCheck[] {
+    const lastRunByName = new Map(state.checks.map((entry) => [entry.name, entry.lastRunAt]));
+    return checks.filter((check) => {
+      if (check.schedule === null) {
+        return names.includes(check.file.name);
+      }
+      const lastRunAt = lastRunByName.get(check.file.name);
+      return this.isDue(check.schedule, lastRunAt === undefined ? null : new Date(lastRunAt), now);
+    });
+  }
+
+  /**
+   * Each scheduled check's interval, measured from its `lastRunAt`, else from now (design §8.2).
+   *
+   * @param checks - the run's selected checks.
+   * @param previous - the state the previous run left.
+   * @param now - the run's time.
+   * @returns one interval per check that has a schedule.
+   */
+  resolveIntervals(
+    checks: readonly ILoadedCheck[],
+    previous: IMonitorState,
+    now: Date,
+  ): IScheduleInterval[] {
+    const lastRunByName = new Map(previous.checks.map((entry) => [entry.name, entry.lastRunAt]));
+    return checks.flatMap((check) => {
+      if (check.schedule === null) {
+        return [];
+      }
+      const lastRunAt = lastRunByName.get(check.file.name);
+      const after = lastRunAt === undefined ? now : new Date(lastRunAt);
+      return [
+        {
+          checkName: check.file.name,
+          intervalMs: this.intervalMs(check.schedule, after),
+        },
+      ];
+    });
   }
 
   private parse(expression: string): Cron {
