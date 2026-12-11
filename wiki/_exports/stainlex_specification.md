@@ -13057,6 +13057,25 @@ feature fits stainlex (§3). Mapping: [Runscope mapping](../04-migration/runscop
 The coverage fixture must report every item, whatever its conversion; only the representative fixtures (checkout,
 auth-chain, scripted) are held to 90% unchanged. Line 1 above is not yet reworded.
 
+*Note 2026-12-11, observed (spike 904):* Deno 2.9.8 (x86_64-pc-windows-msvc, SHA-256 matches stack v6) run on Windows 11,
+offline after one online `deno cache` of the four pinned `npm:` packages into a repo-local `DENO_DIR`. WSL was skipped
+(only `docker-desktop` is installed). Design §10's flags hold, with no fallback needed:
+1. **`--cached-only` loads `npm:` specifiers from the seeded `DENO_DIR`.** `deno run --no-prompt --cached-only --no-config
+   --no-lock seed.ts` (imports `npm:chai@4.3.8`, `npm:moment@2.29.4`, `npm:underscore@1.13.6`, `npm:crypto-js@3.1.2`)
+   exits 0. Against an empty `DENO_DIR` it fails with `npm package not found in cache: "chai", --cached-only is specified`.
+2. **Modules load with no `--allow-read`.** The same command has no `--allow-*` flag at all and exits 0. The
+   fallback (read access to `DENO_DIR`) is not needed. With no flags, a script's own read, write, env and subprocess
+   calls each throw `NotCapable`.
+3. **`--allow-net=<host>` refuses a second host.** `--allow-net=127.0.0.1:18041`: a `fetch` to port 18041 succeeds and
+   one to 18042 throws `NotCapable: Requires net access to "127.0.0.1:18042"`. With no net flag both throw. An allow
+   entry with no port was not tested.
+4. **`--v8-flags=--max-old-space-size=128` bounds memory.** An allocate-until-failure loop dies with
+   `Fatal JavaScript out of memory: Reached heap limit` (exit 3) after about 96-128 MB; with no flag it reaches about
+   4 GB before the same failure. The bound is a process abort (exit 3), so 957 reports it as a script failure.
+5. **Startup per script**, 10 runs each, wall time including process spawn: a `console.log` script 96-133 ms
+   (median about 112 ms); the four-library import script 200-251 ms (median about 212 ms).
+Commands and full output: the task 904 report in the SDD ledger.
+
 ---
 
 **Depends on:** [F1](f01-openapi-ingestion.md), [F4](f04-diagnostics.md), [F6](f06-resources-and-methods.md),
