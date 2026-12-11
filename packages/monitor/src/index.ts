@@ -160,3 +160,8 @@ export { RunscopeRequestFailedException } from './exceptions/runscope-request-fa
 export { RunscopeTokenMissingException } from './exceptions/runscope-token-missing.exception.js';
 export { RunscopeApiClient } from './services/runscope-api-client.service.js';
 export { RunscopeBucketPullService } from './services/runscope-bucket-pull.service.js';
+export { RunscopeScriptMapperService } from './services/runscope-script-mapper.service.js';
+export {
+  javaScriptBuiltInGlobals,
+  runscopeShimGlobals,
+} from './constants/runscope-shim-globals.constant.js';

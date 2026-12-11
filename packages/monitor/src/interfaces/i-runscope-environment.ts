@@ -9,8 +9,8 @@ import type { IRunscopeRemoteAgent } from './i-runscope-remote-agent.js';
  *
  * @remarks
  * The gist's export has no environments, so an environment export's shape is UNCONFIRMED (raw 10 section 1.4):
- * the reader accepts an object with `initial_variables`. `script_library` is not typed, its shape being UNCONFIRMED;
- * it is kept on the parsed object and reported by JSON Pointer.
+ * the reader accepts an object with `initial_variables`. `script_library` is typed only by whether it is present, its shape being
+ * UNCONFIRMED; it is kept on the parsed object and reported by JSON Pointer.
  */
 export interface IRunscopeEnvironment {
   /** The environment id. UNCONFIRMED. */
@@ -25,6 +25,8 @@ export interface IRunscopeEnvironment {
   pre_request_scripts?: string[];
   /** Scripts run after every response. */
   post_response_scripts?: string[];
+  /** Uploaded custom script libraries. The entry shape is UNCONFIRMED (`shape:environment.script_library`). */
+  script_library?: string[];
   /** Whether a failed run is retried. */
   retry_on_failure?: boolean;
   /** Whether a failed step stops the run. */
