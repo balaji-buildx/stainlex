@@ -30,6 +30,7 @@ export type { IRunscopeAuth } from './interfaces/i-runscope-auth.js';
 export type { IRunscopeBucket } from './interfaces/i-runscope-bucket.js';
 export type { IRunscopeClientCertificate } from './interfaces/i-runscope-client-certificate.js';
 export type { IRunscopeEmails } from './interfaces/i-runscope-emails.js';
+export type { IRunscopeExportFile } from './interfaces/i-runscope-export-file.js';
 export type { IRunscopeEnvironment } from './interfaces/i-runscope-environment.js';
 export type { IRunscopeImportSource } from './interfaces/i-runscope-import-source.js';
 export type { IRunscopeIntegration } from './interfaces/i-runscope-integration.js';
@@ -42,10 +43,8 @@ export type { IRunscopeTestSummary } from './interfaces/i-runscope-test-summary.
 export type { IRunscopeUnknownField } from './interfaces/i-runscope-unknown-field.js';
 export type { IRunscopeVariable } from './interfaces/i-runscope-variable.js';
 export {
-  runscopeEnvironmentSchema,
-  runscopeTestExportSchema,
   validateRunscopeBucket,
-  validateRunscopeEnvironment,
+  validateRunscopeExportFile,
   validateRunscopeEnvironmentList,
   validateRunscopeTestExport,
   validateRunscopeTestSummaryList,

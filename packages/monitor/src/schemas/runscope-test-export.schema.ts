@@ -2,6 +2,7 @@ import { Ajv, type SchemaObject, type ValidateFunction } from 'ajv';
 
 import type { IRunscopeBucket } from '../interfaces/i-runscope-bucket.js';
 import type { IRunscopeEnvironment } from '../interfaces/i-runscope-environment.js';
+import type { IRunscopeExportFile } from '../interfaces/i-runscope-export-file.js';
 import type { IRunscopeTestExport } from '../interfaces/i-runscope-test-export.js';
 import type { IRunscopeTestSummary } from '../interfaces/i-runscope-test-summary.js';
 
@@ -17,10 +18,25 @@ const listMap: SchemaObject = { type: 'object', additionalProperties: textList }
 /** A map of name to a string (`initial_variables`). */
 const textMap: SchemaObject = { type: 'object', additionalProperties: text };
 
-/** An `auth` object (`IRunscopeAuth`); every key is UNCONFIRMED. */
-const authSchema: SchemaObject = {
-  type: 'object',
-  properties: {
+/**
+ * @param isLenient - `true` allows keys the interfaces do not list; `false` refuses them, which is how the reader
+ *   finds them (each refusal names the key).
+ * @param properties - the keys the object lists.
+ * @param required - the keys that must be present.
+ * @returns the schema of an object.
+ */
+const objectSchema = (
+  isLenient: boolean,
+  properties: Record<string, SchemaObject>,
+  required: string[] = [],
+): SchemaObject => ({ type: 'object', required, properties, additionalProperties: isLenient });
+
+/**
+ * @param isLenient - see `objectSchema`.
+ * @returns the schema of an `auth` object (`IRunscopeAuth`); every key is UNCONFIRMED (`shape:step.auth`).
+ */
+const authSchema = (isLenient: boolean): SchemaObject =>
+  objectSchema(isLenient, {
     auth_type: text,
     username: text,
     password: text,
@@ -29,118 +45,115 @@ const authSchema: SchemaObject = {
     token_secret: text,
     signature_method: text,
     access_token: text,
-  },
-};
-
-/** One assertion (`IRunscopeAssertion`). */
-const assertionSchema: SchemaObject = {
-  type: 'object',
-  required: ['source', 'comparison'],
-  properties: {
-    source: text,
-    comparison: text,
-    property: text,
-    value: { type: ['string', 'number'] },
-  },
-};
-
-/** One variable extraction (`IRunscopeVariable`). */
-const variableSchema: SchemaObject = {
-  type: 'object',
-  required: ['source', 'name'],
-  properties: { source: text, property: text, name: text },
-};
-
-/** One step (`IRunscopeStep`); extra keys are allowed and reported by the reader. */
-const stepSchema: SchemaObject = {
-  type: 'object',
-  required: ['step_type'],
-  properties: {
-    step_type: text,
-    method: text,
-    url: text,
-    note: text,
-    body: text,
-    form: listMap,
-    multipart_form: {
-      type: 'array',
-      items: { type: 'object', properties: { name: text, value: text } },
-    },
-    args: listMap,
-    auth: authSchema,
-    headers: listMap,
-    fragment: text,
-    skipped: { type: 'boolean' },
-    duration: { type: 'number' },
-    variables: { type: 'array', items: variableSchema },
-    assertions: { type: 'array', items: assertionSchema },
-    scripts: {
-      type: 'array',
-      items: { type: 'object', required: ['value'], properties: { value: text } },
-    },
-    before_scripts: textList,
-  },
-};
+  });
 
 /**
- * The JSON Schema of a Runscope test export (raw 10 section 1.4): known fields typed, extra fields allowed. Typed
- * `SchemaObject`; the reader also walks it to find the extra fields.
+ * @param isLenient - see `objectSchema`.
+ * @returns the schema of one step (`IRunscopeStep`).
  */
-export const runscopeTestExportSchema: SchemaObject = {
-  type: 'object',
-  required: ['name', 'steps'],
-  properties: {
-    name: text,
-    version: { type: 'number' },
-    exported_at: { type: 'number' },
-    description: text,
-    trigger_url: text,
-    steps: { type: 'array', items: stepSchema },
-  },
-};
+const stepSchema = (isLenient: boolean): SchemaObject =>
+  objectSchema(
+    isLenient,
+    {
+      step_type: text,
+      method: text,
+      url: text,
+      note: text,
+      body: text,
+      form: listMap,
+      multipart_form: {
+        type: 'array',
+        items: objectSchema(isLenient, { name: text, value: text }),
+      },
+      args: listMap,
+      auth: authSchema(isLenient),
+      headers: listMap,
+      fragment: text,
+      skipped: { type: 'boolean' },
+      duration: { type: 'number' },
+      variables: {
+        type: 'array',
+        items: objectSchema(isLenient, { source: text, property: text, name: text }, [
+          'source',
+          'name',
+        ]),
+      },
+      assertions: {
+        type: 'array',
+        items: objectSchema(
+          isLenient,
+          { source: text, comparison: text, property: text, value: { type: ['string', 'number'] } },
+          ['source', 'comparison'],
+        ),
+      },
+      scripts: { type: 'array', items: objectSchema(isLenient, { value: text }, ['value']) },
+      before_scripts: textList,
+    },
+    ['step_type'],
+  );
 
 /**
- * The JSON Schema of a Runscope environment (raw 10 section 1.2): known fields typed, extra fields allowed. The
- * export's shape is UNCONFIRMED, so the one key required is `initial_variables`, the key appendix F.1 step 1 names.
+ * @param isLenient - see `objectSchema`.
+ * @returns the schema of a Runscope test export (raw 10 section 1.4).
  */
-export const runscopeEnvironmentSchema: SchemaObject = {
-  type: 'object',
-  required: ['initial_variables'],
-  properties: {
-    id: text,
-    name: text,
-    initial_variables: textMap,
-    script: text,
-    pre_request_scripts: textList,
-    post_response_scripts: textList,
-    retry_on_failure: { type: 'boolean' },
-    stop_on_failure: { type: 'boolean' },
-    verify_ssl: { type: 'boolean' },
-    preserve_cookies: { type: 'boolean' },
-    parent_environment_id: text,
-    headers: listMap,
-    auth: authSchema,
-    client_certificate: {
-      type: 'object',
-      properties: { certificate: text, private_key: text },
+const testExportSchema = (isLenient: boolean): SchemaObject =>
+  objectSchema(
+    isLenient,
+    {
+      name: text,
+      version: { type: 'number' },
+      exported_at: { type: 'number' },
+      description: text,
+      trigger_url: text,
+      steps: { type: 'array', items: stepSchema(isLenient) },
     },
-    regions: textList,
-    remote_agents: { type: 'array', items: { type: 'object', properties: { uuid: text } } },
-    emails: {
-      type: 'object',
-      properties: {
+    ['name', 'steps'],
+  );
+
+/**
+ * @param isLenient - see `objectSchema`.
+ * @returns the schema of a Runscope environment (raw 10 section 1.2). Its export shape is UNCONFIRMED, so the one key
+ *   required is `initial_variables`, the key appendix F.1 step 1 names.
+ */
+const environmentSchema = (isLenient: boolean): SchemaObject =>
+  objectSchema(
+    isLenient,
+    {
+      id: text,
+      name: text,
+      initial_variables: textMap,
+      script: text,
+      pre_request_scripts: textList,
+      post_response_scripts: textList,
+      retry_on_failure: { type: 'boolean' },
+      stop_on_failure: { type: 'boolean' },
+      verify_ssl: { type: 'boolean' },
+      preserve_cookies: { type: 'boolean' },
+      parent_environment_id: text,
+      headers: listMap,
+      auth: authSchema(isLenient),
+      client_certificate: objectSchema(isLenient, { certificate: text, private_key: text }),
+      regions: textList,
+      remote_agents: { type: 'array', items: objectSchema(isLenient, { uuid: text }) },
+      emails: objectSchema(isLenient, {
         notify_on: text,
         notify_threshold: { type: 'number' },
         notify_all: { type: 'boolean' },
+      }),
+      webhooks: textList,
+      integrations: {
+        type: 'array',
+        items: objectSchema(isLenient, { integration_type: text, webhook_url: text }),
       },
     },
-    webhooks: textList,
-    integrations: {
-      type: 'array',
-      items: { type: 'object', properties: { integration_type: text, webhook_url: text } },
-    },
-  },
-};
+    ['initial_variables'],
+  );
+
+/** The test export schema, extra fields allowed. */
+const lenientTestExport = testExportSchema(true);
+
+/** The environment schema, extra fields allowed. */
+const lenientEnvironment = environmentSchema(true);
 
 /** The API's bucket body; its keys are UNCONFIRMED (`IRunscopeBucket`). */
 const runscopeBucketSchema: SchemaObject = {
@@ -156,19 +169,39 @@ const runscopeTestSummarySchema: SchemaObject = {
   properties: { id: text, name: text },
 };
 
-const ajv = new Ajv({ allowUnionTypes: true });
+const ajv = new Ajv({ allErrors: true, allowUnionTypes: true });
 
-/** Narrows a parsed Runscope test export, or a test's detail from the API (`IRunscopeTestExport`). */
+/** Narrows a parsed export file: a test export, an array of them, or an environment (`IRunscopeExportFile`). */
+export const validateRunscopeExportFile: ValidateFunction<IRunscopeExportFile> =
+  ajv.compile<IRunscopeExportFile>({
+    anyOf: [{ type: 'array', items: lenientTestExport }, lenientTestExport, lenientEnvironment],
+  });
+
+/**
+ * Validate a record with `additionalProperties: false`, so `errors` lists each unlisted key. For a test export.
+ */
+export const validateStrictRunscopeTestExport: ValidateFunction = ajv.compile(
+  testExportSchema(false),
+);
+
+/** As `validateStrictRunscopeTestExport`, for an array of test exports. */
+export const validateStrictRunscopeTestExportList: ValidateFunction = ajv.compile({
+  type: 'array',
+  items: testExportSchema(false),
+});
+
+/** As `validateStrictRunscopeTestExport`, for an environment. */
+export const validateStrictRunscopeEnvironment: ValidateFunction = ajv.compile(
+  environmentSchema(false),
+);
+
+/** Narrows a test's detail from the API (`IRunscopeTestExport`). */
 export const validateRunscopeTestExport: ValidateFunction<IRunscopeTestExport> =
-  ajv.compile<IRunscopeTestExport>(runscopeTestExportSchema);
-
-/** Narrows a parsed Runscope environment (`IRunscopeEnvironment`). */
-export const validateRunscopeEnvironment: ValidateFunction<IRunscopeEnvironment> =
-  ajv.compile<IRunscopeEnvironment>(runscopeEnvironmentSchema);
+  ajv.compile<IRunscopeTestExport>(lenientTestExport);
 
 /** Narrows the API's list of environments of a bucket (`IRunscopeEnvironment[]`). */
 export const validateRunscopeEnvironmentList: ValidateFunction<IRunscopeEnvironment[]> =
-  ajv.compile<IRunscopeEnvironment[]>({ type: 'array', items: runscopeEnvironmentSchema });
+  ajv.compile<IRunscopeEnvironment[]>({ type: 'array', items: lenientEnvironment });
 
 /** Narrows the API's bucket body (`IRunscopeBucket`). */
 export const validateRunscopeBucket: ValidateFunction<IRunscopeBucket> =

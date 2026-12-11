@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { ImportFileInvalidException } from '../exceptions/import-file-invalid.exception.js';
+import type { IRunscopeImportSource } from '../interfaces/i-runscope-import-source.js';
 import { RunscopeExportReaderService } from './runscope-export-reader.service.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -106,9 +107,22 @@ describe('RunscopeExportReaderService', () => {
     expect(source.tests[0]?.steps[0]).toHaveProperty('retries', 3);
   });
 
+  it('keeps an unknown environment field for the report', () => {
+    const path = writeJson('env-extra.json', {
+      initial_variables: { baseUrl: 'x' },
+      emails: { notify_on: 'failures', digest: true },
+      script_library: ['lib'],
+    });
+    const source = reader.read([path]);
+    expect(source.unknownFields).toEqual([
+      { source: path, pointer: '/script_library' },
+      { source: path, pointer: '/emails/digest' },
+    ]);
+  });
+
   it('raises ImportFileInvalid for a Postman collection', () => {
     const path = writeJson('postman.json', postmanCollection);
-    const attempt = (): unknown => reader.read([path]);
+    const attempt = (): IRunscopeImportSource => reader.read([path]);
     expect(attempt).toThrow(ImportFileInvalidException);
     expect(attempt).toThrow(path);
     expect(() => reader.read([writeJson('bad-step.json', [{ name: 'x', steps: [{}] }])])).toThrow(
