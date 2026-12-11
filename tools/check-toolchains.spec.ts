@@ -11,6 +11,7 @@ import {
   createMachineProbes,
   describeMissingPython,
   describeWrongGo,
+  findAdvisoryToolchains,
   findMissingToolchains,
   pinnedGoVersion,
 } from './check-toolchains.mjs';
@@ -128,6 +129,25 @@ describe('the toolchain step of pnpm check (D103 item 10)', () => {
       describeWrongGo(pinnedGoVersion, 'go1.22.12'),
     ]);
     expect(pinnedGoVersion).toBe('1.27.3');
+  });
+
+  it('reports a missing Deno as an advisory line, never among the missing toolchains', () => {
+    const emptyDirectory = mkdtempSync(join(tmpdir(), 'stainlex-empty-path-'));
+    try {
+      vi.stubEnv('PATH', emptyDirectory);
+      vi.stubEnv('STAINLEX_TOOLCHAIN_DENO', '');
+
+      const advisories = findAdvisoryToolchains(createMachineProbes());
+
+      expect(advisories).toHaveLength(1);
+      expect(advisories[0]).toMatch(
+        /^Toolchain\/NotFound: Deno was not found\..*`pnpm seed:deno`/u,
+      );
+      expect(findMissingToolchains(installedProbes())).toEqual([]);
+      expect(findAdvisoryToolchains(installedProbes())).toEqual([]);
+    } finally {
+      rmSync(emptyDirectory, { recursive: true, force: true });
+    }
   });
 
   it('reports nothing when every toolchain is there', () => {

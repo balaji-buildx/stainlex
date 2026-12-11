@@ -1,5 +1,8 @@
 import type { ISeedCommand, ISeedPins } from '../interfaces/seed-plan.interface.ts';
 
+/** The marker file a finished seed leaves in its cache directory, holding the cache key. */
+export const KEY_MARKER: string;
+
 /** Reads a pinned input list, skipping blank and `#` comment lines. */
 export function parsePins(text: string): string[];
 

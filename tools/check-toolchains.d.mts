@@ -26,5 +26,8 @@ export function describeMissingPython(version: string): string;
 /** Resolves one toolchain, turning its `ToolchainNotFoundException` into the line that reports it. */
 export function resolveToolchain(probes: IToolchainProbes, kind: ToolchainKind): IResolvedToolchain;
 
+/** Lists what the machine lacks that `pnpm check` does not yet need (Deno): advisory, never a failure. */
+export function findAdvisoryToolchains(probes: IToolchainProbes): string[];
+
 /** Lists what `pnpm check` needs and this machine lacks, one `Toolchain/NotFound` line each. */
 export function findMissingToolchains(probes: IToolchainProbes): string[];
