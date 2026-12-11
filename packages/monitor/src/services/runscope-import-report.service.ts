@@ -138,7 +138,7 @@ export class RunscopeImportReportService {
       return `| ${cells.join(' | ')} |`;
     });
     return [
-      '| Test | Steps | Converted | With changes | Needs attention | Unchanged % |',
+      '| Test | Steps | Converted | With changes | Manual | Unchanged % |',
       '|---|---|---|---|---|---|',
       ...rows,
     ];

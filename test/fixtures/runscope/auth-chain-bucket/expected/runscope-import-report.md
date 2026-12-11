@@ -2,7 +2,7 @@
 
 Imported 2026-12-11 by stainlex 0.0.0 from auth-chain-bucket/tests.json, environments/production.json, environments/shared.json.
 
-| Test | Steps | Converted | With changes | Needs attention | Unchanged % |
+| Test | Steps | Converted | With changes | Manual | Unchanged % |
 |---|---|---|---|---|---|
 | basic-auth-admin | 3 | 3 | 0 | 0 | 100.0% |
 | header-secrets | 4 | 4 | 0 | 0 | 100.0% |

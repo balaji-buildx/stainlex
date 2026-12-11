@@ -28,3 +28,4 @@ the user's approval, then its task plans.
 | [M13 monitor plan, tasks 2 v1](m13-monitor-plan-tasks-2-v1.md) | Lane A, the runner, Slack and scheduling (930–945); lane C, generate, explain and the guides (970–973). Draft. |
 | [M13 monitor plan, tasks 3 v1](m13-monitor-plan-tasks-3-v1.md) | Lane B, the Runscope import (950–961); M15, proof and launch (980–993); the self-review. Draft. |
 | [M13 monitor plan, tasks 4 v1](m13-monitor-plan-tasks-4-v1.md) | The M13 tail (912–916): ports and the core wiring, the HTTP and timer adapters, the CLI group, the walking skeleton and the gate. Draft. |
+| [M15 Runscope fidelity v1](m15-runscope-fidelity-v1.md) | Per-fixture import fidelity on the synthetic Runscope fixtures (task 988): counts per test and every manual and changed kind. |

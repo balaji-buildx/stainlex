@@ -7,11 +7,10 @@ milestone: M13–M15
 
 # M13 monitor design appendix
 
-The overflow of the [M13 monitor design](m13-monitor-design-v1.md) for **stainlex** `monitor` (F48). Stainlex is the
-open-source SDK generator with the full functionality of Stainless and native `stainless.yml` migration. This page is
-the **single canonical copy** of every shape below; the task plans cite a section and never restate a body. Every
-interface lives one per file in `packages/monitor/src/interfaces/` (or `ports/`, `enums/`) with detailed JSDoc;
-JSDoc is left out here for room. **Dated 2026-12-11 (controller, pre-flight C10, C11).** §J, the run-time shapes, is on [appendix 2](m13-monitor-design-appendix-2-v1.md).
+The overflow of the [M13 monitor design](m13-monitor-design-v1.md) for **stainlex** `monitor` (F48). Stainlex is the open-source SDK generator with the full functionality
+of Stainless and native `stainless.yml` migration. This page is the **single canonical copy** of every shape below; the task plans cite a section and never restate a
+body. Every interface lives one per file in `packages/monitor/src/interfaces/` (or `ports/`, `enums/`) with detailed JSDoc; JSDoc is left out here for room. **Dated
+2026-12-11 (controller, pre-flight C10, C11).** §J, the run-time shapes, is on [appendix 2](m13-monitor-design-appendix-2-v1.md).
 
 ## §A. The check-file format
 
@@ -226,6 +225,8 @@ Imported <date> by stainlex <version> from <source: file names or bucket key>.
 ## Engine note                 (Deno, not Runscope's V8 3.28; scripts may behave differently)
 ```
 
+Note (2026-12-11): the table's last-but-one column is `Manual` (steps whose worst item is manual); `## Needs attention` lists every item with an action, whatever its grade (U-5(a)), so the counts differ by design.
+
 ## §D. Ports and module signatures
 
 ### D.1 Ports (`packages/monitor/src/ports/`)
@@ -297,9 +298,8 @@ interface ICheckExplanation { check: string; failureClass: FailureClass; summary
 `IMonitorDaemonRequest` is `IMonitorRunRequest` less `names` and `isDueOnly`. Core's `ICoreOptions` gains `monitorPartOverrides?: Partial<IMonitorModuleParts>`, so specs inject fakes. `MonitorCiProvider` is `github |
 gitlab`; `FailureClass` is design §12's eight classes. **Task 912 creates every type this section and §C.1–C.2
 name**, so the ports and `IMonitorCore` typecheck from M13; later tasks add behaviour only.
-
-## §E. New diagnostic rows (F4, owner F48)
-
+ ## §E. New diagnostic rows (F4, owner
+F48)
 | Code | Severity | Raised when |
 |---|---|---|
 | `Monitor/CheckFileInvalid` | Error | A check or environments file fails its schema or is not YAML; names the path and the rule |

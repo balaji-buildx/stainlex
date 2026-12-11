@@ -2,7 +2,7 @@
 
 Imported 2026-12-11 by stainlex 0.0.0 from coverage-bucket/tests.json, environments/integrations-historical.json, environments/integrations-incident.json, environments/integrations-slack.json, environments/notify-all-runs.json, environments/notify-consecutive.json, environments/notify-failures.json, environments/notify-recovered.json, environments/production.json, environments/shared.json, coverage-bucket/schedules.json.
 
-| Test | Steps | Converted | With changes | Needs attention | Unchanged % |
+| Test | Steps | Converted | With changes | Manual | Unchanged % |
 |---|---|---|---|---|---|
 | assertions-and-extractions | 3 | 2 | 0 | 1 | 66.7% |
 | auth-body-flags | 10 | 5 | 1 | 4 | 50.0% |

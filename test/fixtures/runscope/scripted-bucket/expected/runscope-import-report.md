@@ -2,7 +2,7 @@
 
 Imported 2026-12-11 by stainlex 0.0.0 from scripted-bucket/tests.json, environments/shared.json.
 
-| Test | Steps | Converted | With changes | Needs attention | Unchanged % |
+| Test | Steps | Converted | With changes | Manual | Unchanged % |
 |---|---|---|---|---|---|
 | collection-checks | 2 | 2 | 0 | 0 | 100.0% |
 | dates-and-hashes | 2 | 2 | 0 | 0 | 100.0% |
