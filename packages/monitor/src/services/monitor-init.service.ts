@@ -12,6 +12,7 @@ import {
   runnerMinimumIntervalMs,
 } from '../constants/monitor-workflow.constant.js';
 import { MonitorCiProvider } from '../enums/monitor-ci-provider.enum.js';
+import type { ICheckFileLoad } from '../interfaces/i-check-file-load.js';
 import type { ILoadedCheck } from '../interfaces/i-loaded-check.js';
 import type { IMonitorInitRequest } from '../interfaces/i-monitor-init-request.js';
 import type { IMonitorWriteOutcome } from '../interfaces/i-monitor-write-outcome.js';
@@ -23,7 +24,8 @@ import type { ScheduleService } from './schedule.service.js';
  * Writes the scheduled CI workflow of `monitor init --ci` (F48, design §8.3, appendix §G).
  *
  * @remarks
- * The output is a pure function of the templates, the stainlex version and the checks' environment names, sorted,
+ * The output is a pure function of the templates, the stainlex version and the environment names of the checks and
+ * `environments.yml`, sorted,
  * so two runs write the same bytes. No secret value is ever read or written: each name appears only as a
  * `secrets.NAME` reference (GitHub) or in a comment (GitLab).
  */
@@ -53,7 +55,7 @@ export class MonitorInitService {
     const load = this.checkFileLoaderService.load(request.checkDirectory);
     const target = monitorWorkflowTargets[request.ci];
     const path = request.outputPath ?? target.defaultPath;
-    const text = this.fillTemplate(request.ci, this.collectEnvironmentNames(load.checks));
+    const text = this.fillTemplate(request.ci, this.collectEnvironmentNames(load));
     const outcome = this.checkFileWriterService.writeAll([{ path, text, check: null }], false);
     const diagnostics = [
       ...load.diagnostics,
@@ -67,9 +69,13 @@ export class MonitorInitService {
     };
   }
 
-  /** @returns every environment name the checks use, sorted and without repeats. */
-  private collectEnvironmentNames(checks: readonly ILoadedCheck[]): string[] {
-    return [...new Set(checks.flatMap((check) => check.environmentNames))].sort();
+  /** @returns every environment name the checks and `environments.yml` use, sorted and without repeats. */
+  private collectEnvironmentNames(load: ICheckFileLoad): string[] {
+    const names = [
+      ...load.checks.flatMap((check) => check.environmentNames),
+      ...load.environmentNames,
+    ];
+    return [...new Set(names)].sort();
   }
 
   /**

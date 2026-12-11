@@ -129,7 +129,7 @@ export class RunscopeImportPlannerService {
   }
 
   /**
-   * @param bucketSlug - the folder under `--out`.
+   * @param bucketSlug - names the bucket in each file's header comment.
    * @param checks - the check files with steps.
    * @param environments - the moved environments file.
    * @returns the check files and `environments.yml`, each with the import header comment.
@@ -142,12 +142,12 @@ export class RunscopeImportPlannerService {
     const header = `Imported from Runscope bucket ${bucketSlug}`;
     return [
       ...checks.map((check) => ({
-        path: `${bucketSlug}/${check.name}.monitor.yml`,
+        path: `${check.name}.monitor.yml`,
         text: this.checkWriter.toYaml(check, header),
         check,
       })),
       {
-        path: `${bucketSlug}/environments.yml`,
+        path: 'environments.yml',
         text: `# ${header}\n${stringify(environments, { lineWidth: 0 })}`,
         check: null,
       },

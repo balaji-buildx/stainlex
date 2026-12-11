@@ -149,8 +149,8 @@ Imported 2026-12-11 by stainlex 0.0.0 from auth-chain-bucket/tests.json, environ
 
 ## Values kept as plain text — review
 
-- `baseUrl` at `/environments/Production/variables/baseUrl`
-- `baseUrl` at `/environments/Shared/variables/baseUrl`
+- `baseUrl` at `/environments/Production/baseUrl`
+- `baseUrl` at `/environments/Shared/baseUrl`
 
 ## Engine note
 

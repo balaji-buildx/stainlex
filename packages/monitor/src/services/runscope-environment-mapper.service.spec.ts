@@ -68,7 +68,8 @@ describe('RunscopeEnvironmentMapperService (mapping page sections 5 and 8)', () 
   it('merges a shared environment under the test environment', () => {
     const mapped = mapFirst([production, shared]);
     expect(mapped.value?.environment).toEqual({
-      variables: { baseUrl: 'https://shared.monitor.invalid', region: 'us' },
+      baseUrl: 'https://shared.monitor.invalid',
+      variables: { region: 'us' },
       headers: { 'X-Team': 'payments', Accept: 'text/plain' },
     });
     expect(mapped.value?.checkSettings).toEqual({ retries: 1 });
@@ -89,7 +90,9 @@ describe('RunscopeEnvironmentMapperService (mapping page sections 5 and 8)', () 
 
   it('maps initial_variables to environment variables, with changes', () => {
     const mapped = mapFirst([shared]);
-    expect(mapped.value?.environment.variables).toEqual(shared.initial_variables);
+    const { baseUrl, ...otherVariables } = shared.initial_variables;
+    expect(mapped.value?.environment.baseUrl).toBe(baseUrl);
+    expect(mapped.value?.environment.variables).toEqual(otherVariables);
     expect(itemAt(mapped.items, '/environments/0/initial_variables')?.conversion).toBe(
       ImportConversion.withChanges,
     );

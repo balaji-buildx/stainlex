@@ -1,12 +1,4 @@
-import {
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readdirSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -174,7 +166,7 @@ describe('stainlex monitor import runscope (F48, task 961)', () => {
 
     expect(exitCode).toBe(ExitCode.success);
     expect(listFiles(out)).toEqual([]);
-    expect(stdout).toContain(`Would write ${out}/checkout-bucket/environments.yml`);
+    expect(stdout).toContain(`Would write ${out}/environments.yml`);
     expect(stdout).toContain(
       readFileSync(
         join(fixturesRoot, 'checkout-bucket', 'expected', 'runscope-import-report.md'),
@@ -200,7 +192,7 @@ describe('stainlex monitor import runscope (F48, task 961)', () => {
 
     const recorded = handle.listRecordedRequests();
     expect(exitCode).toBe(ExitCode.success);
-    expect(listFiles(out)).toContain('checkout/payment-flow.monitor.yml');
+    expect(listFiles(out)).toContain('payment-flow.monitor.yml');
     expect(readFileSync(join(out, 'runscope-import-report.md'), 'utf8')).toContain(
       'from bucket checkout.',
     );
@@ -216,8 +208,7 @@ describe('stainlex monitor import runscope (F48, task 961)', () => {
 
   it('exits 1 naming an existing file', async () => {
     const out = createOutputDirectory();
-    mkdirSync(join(out, 'checkout-bucket'));
-    writeFileSync(join(out, 'checkout-bucket', 'environments.yml'), 'mine\n');
+    writeFileSync(join(out, 'environments.yml'), 'mine\n');
     const { exitCode, stdout } = await runCli([
       ...listBucketFiles('checkout-bucket'),
       '--out',
@@ -226,9 +217,9 @@ describe('stainlex monitor import runscope (F48, task 961)', () => {
 
     expect(exitCode).toBe(ExitCode.failed);
     expect(stdout).toContain('Monitor/ImportTargetExists');
-    expect(stdout).toContain('checkout-bucket/environments.yml already exists');
-    expect(listFiles(out)).toEqual(['checkout-bucket/environments.yml']);
-    expect(readFileSync(join(out, 'checkout-bucket', 'environments.yml'), 'utf8')).toBe('mine\n');
+    expect(stdout).toContain('environments.yml already exists');
+    expect(listFiles(out)).toEqual(['environments.yml']);
+    expect(readFileSync(join(out, 'environments.yml'), 'utf8')).toBe('mine\n');
   });
 
   it('writes no sentinel secret into any imported file', async () => {

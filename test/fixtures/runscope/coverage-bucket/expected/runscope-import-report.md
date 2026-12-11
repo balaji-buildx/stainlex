@@ -208,15 +208,6 @@ Imported 2026-12-11 by stainlex 0.0.0 from coverage-bucket/tests.json, environme
 - `/environments/8/stop_on_failure`: stop_on_failure is false; its Runscope behaviour is UNCONFIRMED. stainlex always ends an attempt at the first failed step. Check the step order still makes sense when the first failed step ends the run.
 - `/environments/Production/headers/X-Api-Key`: A secret-shaped value moved to {{env.RUNSCOPE_API_KEY}}. Set the environment variable RUNSCOPE_API_KEY where the check runs.
 - `/environments/Production/variables/apiKey`: A secret-shaped value moved to {{env.RUNSCOPE_API_KEY}}. Set the environment variable RUNSCOPE_API_KEY where the check runs.
-- `/environments/Production/variables/baseUrl`: A secret-shaped value moved to {{env.RUNSCOPE_BASE_URL}}. Set the environment variable RUNSCOPE_BASE_URL where the check runs.
-- `/environments/Shared/variables/baseUrl`: A secret-shaped value moved to {{env.RUNSCOPE_BASE_URL}}. Set the environment variable RUNSCOPE_BASE_URL where the check runs.
-- `/environments/integrations-historical/variables/baseUrl`: A secret-shaped value moved to {{env.RUNSCOPE_BASE_URL}}. Set the environment variable RUNSCOPE_BASE_URL where the check runs.
-- `/environments/integrations-incident/variables/baseUrl`: A secret-shaped value moved to {{env.RUNSCOPE_BASE_URL}}. Set the environment variable RUNSCOPE_BASE_URL where the check runs.
-- `/environments/integrations-slack/variables/baseUrl`: A secret-shaped value moved to {{env.RUNSCOPE_BASE_URL}}. Set the environment variable RUNSCOPE_BASE_URL where the check runs.
-- `/environments/notify-all-runs/variables/baseUrl`: A secret-shaped value moved to {{env.RUNSCOPE_BASE_URL}}. Set the environment variable RUNSCOPE_BASE_URL where the check runs.
-- `/environments/notify-consecutive/variables/baseUrl`: A secret-shaped value moved to {{env.RUNSCOPE_BASE_URL}}. Set the environment variable RUNSCOPE_BASE_URL where the check runs.
-- `/environments/notify-failures/variables/baseUrl`: A secret-shaped value moved to {{env.RUNSCOPE_BASE_URL}}. Set the environment variable RUNSCOPE_BASE_URL where the check runs.
-- `/environments/notify-recovered/variables/baseUrl`: A secret-shaped value moved to {{env.RUNSCOPE_BASE_URL}}. Set the environment variable RUNSCOPE_BASE_URL where the check runs.
 - `/schedules/0/interval`: 30 s rounds up to every: 1m: stainlex schedules whole minutes (shape:schedule.interval is UNCONFIRMED). Confirm the name against a real Runscope export.
 - `/schedules/1`: The schedule is not written: a check takes one schedule, and an earlier one was taken. Copy the check file with this schedule, or drop the schedule.
 - `/schedules/1/interval`: The interval "1m" is every: 1m (shape:schedule.interval is UNCONFIRMED). Confirm the name against a real Runscope export.
@@ -268,20 +259,19 @@ Imported 2026-12-11 by stainlex 0.0.0 from coverage-bucket/tests.json, environme
 - `RUNSCOPE_API_KEY` at `/environments/Production/headers/X-Api-Key`
 - `RUNSCOPE_API_KEY` at `/environments/Production/variables/apiKey`
 - `RUNSCOPE_AUTHORIZATION` at `/steps/4/request/headers/Authorization`
-- `RUNSCOPE_BASE_URL` at `/environments/Production/variables/baseUrl`
-- `RUNSCOPE_BASE_URL` at `/environments/Shared/variables/baseUrl`
-- `RUNSCOPE_BASE_URL` at `/environments/integrations-historical/variables/baseUrl`
-- `RUNSCOPE_BASE_URL` at `/environments/integrations-incident/variables/baseUrl`
-- `RUNSCOPE_BASE_URL` at `/environments/integrations-slack/variables/baseUrl`
-- `RUNSCOPE_BASE_URL` at `/environments/notify-all-runs/variables/baseUrl`
-- `RUNSCOPE_BASE_URL` at `/environments/notify-consecutive/variables/baseUrl`
-- `RUNSCOPE_BASE_URL` at `/environments/notify-failures/variables/baseUrl`
-- `RUNSCOPE_BASE_URL` at `/environments/notify-recovered/variables/baseUrl`
 - `RUNSCOPE_SECRET` at `/steps/4/request/json/secret`
 
 ## Values kept as plain text — review
 
-None.
+- `baseUrl` at `/environments/Production/baseUrl`
+- `baseUrl` at `/environments/Shared/baseUrl`
+- `baseUrl` at `/environments/integrations-historical/baseUrl`
+- `baseUrl` at `/environments/integrations-incident/baseUrl`
+- `baseUrl` at `/environments/integrations-slack/baseUrl`
+- `baseUrl` at `/environments/notify-all-runs/baseUrl`
+- `baseUrl` at `/environments/notify-consecutive/baseUrl`
+- `baseUrl` at `/environments/notify-failures/baseUrl`
+- `baseUrl` at `/environments/notify-recovered/baseUrl`
 
 ## Engine note
 

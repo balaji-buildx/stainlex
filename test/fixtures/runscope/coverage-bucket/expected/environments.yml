@@ -1,0 +1,25 @@
+# Imported from Runscope bucket coverage-bucket
+environments:
+  integrations-historical:
+    baseUrl: https://coverage.monitor.invalid
+  integrations-incident:
+    baseUrl: https://coverage.monitor.invalid
+  integrations-slack:
+    baseUrl: https://coverage.monitor.invalid
+  notify-all-runs:
+    baseUrl: https://coverage.monitor.invalid
+  notify-consecutive:
+    baseUrl: https://coverage.monitor.invalid
+  notify-failures:
+    baseUrl: https://coverage.monitor.invalid
+  notify-recovered:
+    baseUrl: https://coverage.monitor.invalid
+  Production:
+    baseUrl: https://coverage.monitor.invalid
+    variables:
+      apiKey: "{{env.RUNSCOPE_API_KEY}}"
+    headers:
+      Authorization: Basic {{env.RUNSCOPE_PRODUCTION_BASIC_AUTH}}
+      X-Api-Key: "{{env.RUNSCOPE_API_KEY}}"
+  Shared:
+    baseUrl: https://coverage.monitor.invalid
