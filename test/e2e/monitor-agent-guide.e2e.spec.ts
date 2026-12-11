@@ -1,0 +1,124 @@
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { createSourcePositionsModule } from '@stainlex/source-positions';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+
+import { ExitCode } from '../../apps/cli/src/enums/exit-code.enum.js';
+import { parseCommandLineOnly } from '../../apps/cli/src/services/cli-program.parse-only.spec-support.js';
+import {
+  createConformanceModule,
+  ScriptedAction,
+  type IScriptedServerHandle,
+} from '../../packages/conformance/src/index.js';
+import { diagnosticCatalogue } from '../../packages/diagnostics/src/index.js';
+import { runCli, testTimeoutMs } from './e2e-support.js';
+
+/**
+ * The monitor agent guide (F48 acceptance 6, M13 task 972): every command line in `docs/agents/monitor.md` parses
+ * against the real program, the guide names every `Monitor/*` code, and its first check runs.
+ */
+
+const guidePath = fileURLToPath(new URL('../../docs/agents/monitor.md', import.meta.url));
+const guide = readFileSync(guidePath, 'utf8');
+const { scriptedServer } = createConformanceModule(
+  createSourcePositionsModule().yamlSourceService,
+  {
+    run: () => Promise.reject(new Error('this spec runs no driver')),
+  },
+);
+const scratchDirectory = mkdtempSync(join(tmpdir(), 'stainlex-monitor-guide-'));
+let server: IScriptedServerHandle;
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllEnvs();
+});
+
+afterAll(() => {
+  rmSync(scratchDirectory, { recursive: true, force: true });
+});
+
+/** The bodies of the guide's fenced blocks of one language, in order. */
+function fencedBlocks(language: string): string[] {
+  const marker = '`'.repeat(3);
+  const fence = new RegExp(`^${marker}${language}\\n([\\s\\S]*?)^${marker}$`, 'gmu');
+  return [...guide.matchAll(fence)].map((match) => match[1] ?? '');
+}
+
+/** Every `stainlex ...` line of the guide's `sh` blocks, as its arguments with any `> file` redirect dropped. */
+function guideCommandLines(): string[][] {
+  return fencedBlocks('sh')
+    .flatMap((block) => block.split('\n'))
+    .filter((line) => line.startsWith('stainlex '))
+    .map((line) =>
+      line
+        .replace(/\s>\s\S+$/u, '')
+        .split(/\s+/u)
+        .slice(1),
+    );
+}
+
+describe('the monitor agent guide (F48, task 972)', () => {
+  beforeAll(async () => {
+    server = await scriptedServer.start([
+      {
+        method: 'GET',
+        path: '/health',
+        responses: [{ action: ScriptedAction.respond, status: 200, body: { status: 'ok' } }],
+      },
+    ]);
+  });
+
+  afterAll(async () => {
+    await server.stop();
+  });
+
+  it(
+    'parses every stainlex command line in the guide against the real program',
+    async () => {
+      const lines = guideCommandLines();
+      expect(lines.length).toBeGreaterThan(15);
+      for (const args of lines) {
+        const outcome = await parseCommandLineOnly(args, scratchDirectory);
+        expect({ args, ...outcome }).toEqual({ args, exitCode: ExitCode.success, stderr: '' });
+      }
+    },
+    testTimeoutMs,
+  );
+
+  it('names every Monitor diagnostic code', () => {
+    const codes = diagnosticCatalogue
+      .map((definition) => definition.code)
+      .filter((code) => code.startsWith('Monitor/'));
+    expect(codes.length).toBeGreaterThanOrEqual(19);
+    const unnamed = codes.filter((code) => !guide.includes(`\`${code}\``));
+    expect(unnamed).toEqual([]);
+  });
+
+  it(
+    "runs the guide's first check against the scripted server",
+    async () => {
+      const [firstCheck] = fencedBlocks('yaml');
+      const checkDirectory = join(scratchDirectory, 'monitors');
+      mkdirSync(checkDirectory, { recursive: true });
+      writeFileSync(join(checkDirectory, 'health.monitor.yml'), firstCheck ?? '');
+      vi.stubEnv('API_BASE_URL', server.origin);
+      const outcome = await runCli(scratchDirectory, [
+        '--format',
+        'json',
+        'monitor',
+        'run',
+        '--no-notify',
+      ]);
+      expect(outcome.exitCode).toBe(0);
+      expect(JSON.parse(outcome.stdout)).toMatchObject({
+        isFailing: false,
+        checks: [{ name: 'health', status: 'passed' }],
+      });
+    },
+    testTimeoutMs,
+  );
+});

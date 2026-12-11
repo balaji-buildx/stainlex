@@ -74,7 +74,7 @@ export class MonitorExplainService {
         failureClass: FailureClass.configuration,
         summary: 'the check was skipped',
         evidence,
-        nextCommand: 'stainlex lint',
+        nextCommand: this.rerun(check),
       };
     }
     return {
@@ -105,8 +105,7 @@ export class MonitorExplainService {
       failureClass,
       summary: `step ${step.index} "${step.label}" failed: ${this.describeFailure(step, assertion)}`,
       evidence: this.collectEvidence(step, assertion),
-      nextCommand:
-        failureClass === FailureClass.configuration ? 'stainlex lint' : this.rerun(check),
+      nextCommand: this.rerun(check),
     };
   }
 
