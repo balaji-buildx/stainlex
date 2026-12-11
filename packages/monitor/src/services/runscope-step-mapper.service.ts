@@ -49,7 +49,7 @@ export class RunscopeStepMapperService {
 
   /**
    * Maps a step. Step types other than `request` and `pause` are `manual` and not written; so is a request that
-   * cannot be written. Script text is not mapped here (task 956).
+   * cannot be written. Script text is mapped by `RunscopeScriptMapperService`.
    *
    * @param step - the Runscope step.
    * @param site - the step's site; its `stepIndex` is the step's index.
