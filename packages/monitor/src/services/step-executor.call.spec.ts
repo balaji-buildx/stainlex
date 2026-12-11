@@ -78,6 +78,26 @@ describe('StepExecutorService call steps (F48, task 934)', () => {
     expect(JSON.stringify(execution.result)).not.toContain(tokenValue);
   });
 
+  it('sends them on a call step', async () => {
+    const handle: IScriptedServerHandle = await scriptedServer.start([
+      {
+        method: 'GET',
+        path: '/cards/c1',
+        responses: [{ action: ScriptedAction.respond, status: 200, body: { id: 'c1' } }],
+      },
+    ]);
+    stops.push(() => handle.stop());
+    const context = {
+      ...contextOf(handle.origin),
+      defaultHeaders: { 'user-agent': 'stainlex-monitor/1.2.3', 'x-stainlex-monitor-step': '1' },
+      environmentHeaders: { 'User-Agent': 'customer-agent' },
+    };
+    await run({ call: 'cards.retrieve', with: { card_id: 'c1' }, assert: [] }, context);
+    const [sent] = handle.listRecordedRequests();
+    expect(sent?.headers['user-agent']).toBe('customer-agent');
+    expect(sent?.headers['x-stainlex-monitor-step']).toBe('1');
+  });
+
   it('fails a call to an unknown operation as a configuration failure naming the nearest', async () => {
     const execution = await run({ call: 'card.retrieve' }, contextOf('http://127.0.0.1:9'));
     expect(execution.result.status).toBe(MonitorStepStatus.failed);

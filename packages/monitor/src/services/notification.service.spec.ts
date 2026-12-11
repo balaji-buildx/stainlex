@@ -94,6 +94,22 @@ describe('NotificationService (F48, task 940)', () => {
     expect(timer.waits).toEqual([]);
   });
 
+  it('sends no identifying header to Slack', async () => {
+    const slack = await startSlack({ '/hooks/a': [{ status: 200 }] });
+    const { service } = buildService();
+    await service.deliver(
+      [messageFor('HOOK_A')],
+      { HOOK_A: `${slack.origin}/hooks/a` },
+      noRedaction,
+      signal,
+    );
+    const names = Object.keys(slack.listRecordedRequests()[0]?.headers ?? {});
+    expect(names.filter((name) => name.startsWith('x-stainlex-monitor'))).toEqual([]);
+    expect(slack.listRecordedRequests()[0]?.headers['user-agent'] ?? '').not.toContain(
+      'stainlex-monitor',
+    );
+  });
+
   it("spaces two webhooks' posts independently", async () => {
     const slack = await startSlack({
       '/hooks/a': [{ status: 200 }, { status: 200 }],

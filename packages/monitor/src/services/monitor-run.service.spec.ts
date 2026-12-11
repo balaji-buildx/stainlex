@@ -146,6 +146,7 @@ async function runMonitor(
       new StepExecutorService(sender, timer, new RefusingScriptSandbox()),
       timer,
       clock,
+      '1.2.3',
     ),
     new NotificationService(new WebhookSlackNotifier(sender), timer, new SecretRedactionService()),
     { clock, stateStore: new JsonFileMonitorStateStore(), loadApiModel: loader },

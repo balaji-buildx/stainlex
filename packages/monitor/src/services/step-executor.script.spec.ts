@@ -95,6 +95,7 @@ function contextOf(secret: string): IStepContext {
     },
     baseUrl: null,
     environmentHeaders: {},
+    defaultHeaders: {},
     defaultTimeoutMs: 20_000,
     redactionSet: { secrets: [{ name: 'API_KEY', value: secret }] },
     allowedHosts: [],

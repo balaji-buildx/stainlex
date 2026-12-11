@@ -117,6 +117,7 @@ async function runCheck(check: ILoadedCheck, clock = new FakeClock()): Promise<I
     ),
     timer,
     clock,
+    '1.2.3',
   );
   return runner.runCheck(check, contextOf(), signal);
 }
@@ -175,6 +176,7 @@ describe('CheckRunService (F48, task 936)', () => {
       ),
       timer,
       clock,
+      '1.2.3',
     );
     await runner.runCheck(twoStepCheck(handle.origin, 1), contextOf(), signal);
     expect(timer.waits).toEqual([1000]);
@@ -206,6 +208,7 @@ describe('CheckRunService (F48, task 936)', () => {
       ),
       new FakeTimer(new FakeClock()),
       new FakeClock(),
+      '1.2.3',
     );
     const check = loadCheck(['name: skipped', 'steps:', '  - pause: 1s', ''].join('\n'));
     const context = contextOf();
