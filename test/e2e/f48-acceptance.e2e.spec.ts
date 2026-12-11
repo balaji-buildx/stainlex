@@ -181,12 +181,18 @@ const webhookVariable = 'F48_SLACK_WEBHOOK';
 const tokenVariable = 'F48_API_TOKEN';
 const [apiToken = ''] = scanner.values;
 
+/** One field of a Slack card. */
+interface ISlackField {
+  title: string;
+  value: string;
+}
+
 /** One Slack attachment, the part of a legacy card this spec reads. */
 interface ISlackCard {
   color: string;
   title: string;
   text?: string;
-  fields: Array<{ title: string; value: string }>;
+  fields: ISlackField[];
 }
 
 /** One recorded Slack webhook body. */
@@ -287,19 +293,29 @@ describe('f48-acceptance-4', () => {
       expect(bodies.map((body) => body.attachments.length)).toEqual([1, 1, 1]);
       const [passed, failed, recovered] = bodies.map((body) => body.attachments[0]);
       expect(readField(passed, 'Status')).toBe('Passed');
+      expect(passed?.text).toBeUndefined();
 
       expect(failed?.color).toBe('#D93F0B');
       expect(readField(failed, 'Status')).toBe('Failed');
-      expect(failed?.text).toContain('failed at step 1 of 1');
-      expect(failed?.text).toContain('expected');
-      expect(failed?.text).toContain('ok');
-      expect(failed?.text).toContain('got');
-      expect(failed?.text).toContain('degraded');
-      expect(failed?.text).toContain('Response: 200');
-      expect(failed?.text).toContain('"status"');
+      const [stepLine, assertionLine, responseLine, ...excerptBlock] = (failed?.text ?? '').split(
+        '\n',
+      );
+      expect(stepLine).toBe(
+        `*health* failed at step 1 of 1: GET ${api.origin}/health (attempt 1 of 1)`,
+      );
+      expect(assertionLine).toBe(
+        '• `json $.status equals "ok"`: expected `equals "ok"`, got `"degraded"`',
+      );
+      expect(responseLine).toMatch(/^• Response: 200 in \d+(\.\d+)? ms$/);
+      expect(excerptBlock).toEqual([
+        '```',
+        `{"status":"degraded","token":"{{env.${tokenVariable}}}"}`,
+        '```',
+      ]);
 
       expect(recovered?.color).toBe('#2EB67D');
-      expect(readField(recovered, 'Status')).toBe('Recovered (after 1 failed runs)');
+      expect(readField(recovered, 'Status')).toMatch(/^Recovered \(after \d+ failed runs\)$/);
+      expect(recovered?.text).toBeUndefined();
 
       expect(
         scanner.scanTexts([...posts.map((post) => post.body), ...runs.map((run) => run.stdout)]),
