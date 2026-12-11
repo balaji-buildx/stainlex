@@ -69,20 +69,26 @@ export class MonitorRunService {
 
   private readonly redaction = new SecretRedactionService();
 
-  private readonly schemas = new ResponseSchemaService();
+  private readonly schemas: ResponseSchemaService;
 
   /**
    * @param loader - reads the check files.
    * @param checkRunner - runs each check.
    * @param notifications - delivers the run's Slack messages.
-   * @param parts - the clock that stamps the report and the state, the state store, and the SDK model loader.
+   * @param parts - the clock that stamps the report and the state, the state store, the SDK model loader and the shared
+   *   pointer service.
    */
   constructor(
     private readonly loader: CheckFileLoaderService,
     private readonly checkRunner: CheckRunService,
     private readonly notifications: NotificationService,
-    private readonly parts: Pick<IMonitorModuleParts, 'clock' | 'stateStore' | 'loadApiModel'>,
-  ) {}
+    private readonly parts: Pick<
+      IMonitorModuleParts,
+      'clock' | 'stateStore' | 'loadApiModel' | 'specPointerService'
+    >,
+  ) {
+    this.schemas = new ResponseSchemaService(parts.specPointerService);
+  }
 
   /**
    * Runs the selected checks once.

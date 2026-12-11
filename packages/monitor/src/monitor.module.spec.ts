@@ -3,6 +3,8 @@ import { createSourcePositionsModule } from '@stainlex/source-positions';
 import { Ajv } from 'ajv';
 import { describe, expect, it } from 'vitest';
 
+import { SpecPointerService } from '@stainlex/openapi';
+
 import type { IMonitorModuleParts } from './interfaces/i-monitor-module-parts.js';
 import type { IMonitorRunReport } from './interfaces/i-monitor-run-report.js';
 import { createMonitorModule } from './monitor.module.js';
@@ -38,6 +40,7 @@ describe('createMonitorModule (F48, task 912)', () => {
       diagnosticsModule: createDiagnosticsModule(),
       generatorVersion: '0.0.0',
       loadApiModel: { load: () => Promise.resolve(null) },
+      specPointerService: new SpecPointerService(),
     };
     const monitor = createMonitorModule(parts);
     expect(monitor.checkFileSchema).toBe(monitorCheckFileSchema);

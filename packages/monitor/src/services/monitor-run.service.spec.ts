@@ -8,6 +8,8 @@ import { createSourcePositionsModule } from '@stainlex/source-positions';
 import { Ajv } from 'ajv';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 
+import { SpecPointerService } from '@stainlex/openapi';
+
 import { MonitorCheckStatus } from '../enums/monitor-check-status.enum.js';
 import type { IApiModelLoader } from '../interfaces/i-api-model-loader.js';
 import type { IMonitorApiModel } from '../interfaces/i-monitor-api-model.js';
@@ -143,13 +145,18 @@ async function runMonitor(
   const service = new MonitorRunService(
     buildCheckFileLoader(),
     new CheckRunService(
-      new StepExecutorService(sender, timer, new RefusingScriptSandbox()),
+      new StepExecutorService(sender, timer, new RefusingScriptSandbox(), new SpecPointerService()),
       timer,
       clock,
       '1.2.3',
     ),
     new NotificationService(new WebhookSlackNotifier(sender), timer, new SecretRedactionService()),
-    { clock, stateStore: new JsonFileMonitorStateStore(), loadApiModel: loader },
+    {
+      clock,
+      stateStore: new JsonFileMonitorStateStore(),
+      loadApiModel: loader,
+      specPointerService: new SpecPointerService(),
+    },
   );
   const request: IMonitorRunRequest = {
     checkDirectory: directory,

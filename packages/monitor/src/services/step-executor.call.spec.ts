@@ -6,6 +6,7 @@ import {
 import { createSourcePositionsModule } from '@stainlex/source-positions';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 
+import { SpecPointerService } from '@stainlex/openapi';
 import { MonitorFailureKind } from '../enums/monitor-failure-kind.enum.js';
 import { MonitorStepStatus } from '../enums/monitor-step-status.enum.js';
 import type { IMonitorApiModel } from '../interfaces/i-monitor-api-model.js';
@@ -55,6 +56,7 @@ function run(
     new LoopbackOnlyHttpRequester(new NodeHttpRequester(clock)),
     new FakeTimer(clock),
     new RefusingScriptSandbox(),
+    new SpecPointerService(),
   );
   return executor.execute({ config, index: 1, label: 'step', timeoutMs: 5000 }, context, signal);
 }

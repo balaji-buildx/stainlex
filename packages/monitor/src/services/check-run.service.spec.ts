@@ -9,6 +9,7 @@ import { createSourcePositionsModule } from '@stainlex/source-positions';
 import { Ajv } from 'ajv';
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { SpecPointerService } from '@stainlex/openapi';
 import { MonitorCheckStatus } from '../enums/monitor-check-status.enum.js';
 import { MonitorFailureKind } from '../enums/monitor-failure-kind.enum.js';
 import { MonitorStepStatus } from '../enums/monitor-step-status.enum.js';
@@ -114,6 +115,7 @@ async function runCheck(check: ILoadedCheck, clock = new FakeClock()): Promise<I
       new LoopbackOnlyHttpRequester(new NodeHttpRequester(clock)),
       timer,
       new RefusingScriptSandbox(),
+      new SpecPointerService(),
     ),
     timer,
     clock,
@@ -173,6 +175,7 @@ describe('CheckRunService (F48, task 936)', () => {
         new LoopbackOnlyHttpRequester(new NodeHttpRequester(clock)),
         timer,
         new RefusingScriptSandbox(),
+        new SpecPointerService(),
       ),
       timer,
       clock,
@@ -205,6 +208,7 @@ describe('CheckRunService (F48, task 936)', () => {
         { send: (): Promise<never> => Promise.reject(new Error('nothing is sent')) },
         new FakeTimer(new FakeClock()),
         new RefusingScriptSandbox(),
+        new SpecPointerService(),
       ),
       new FakeTimer(new FakeClock()),
       new FakeClock(),

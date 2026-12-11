@@ -3,6 +3,8 @@ import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
+import { SpecPointerService } from '@stainlex/openapi';
+
 import type { IMonitorDaemonRequest } from '../interfaces/i-monitor-daemon-request.js';
 import type { IMonitorRunListener } from '../interfaces/i-monitor-run-listener.js';
 import type { IMonitorHttpExchange } from '../interfaces/i-monitor-http-exchange.js';
@@ -175,7 +177,12 @@ async function runDaemon(
   const runService = new MonitorRunService(
     buildCheckFileLoader(),
     new CheckRunService(
-      new StepExecutorService(requester, timer, new RefusingScriptSandbox()),
+      new StepExecutorService(
+        requester,
+        timer,
+        new RefusingScriptSandbox(),
+        new SpecPointerService(),
+      ),
       timer,
       harness.clock,
       '1.2.3',
@@ -184,6 +191,7 @@ async function runDaemon(
     {
       clock: harness.clock,
       stateStore,
+      specPointerService: new SpecPointerService(),
       loadApiModel: { load: (): Promise<null> => Promise.resolve(null) },
     },
   );

@@ -3,7 +3,11 @@ import { fileURLToPath } from 'node:url';
 
 import { createConfigModule } from '@stainlex/config';
 import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics';
-import { createOpenapiModule, NodeRemoteDocumentFetcher } from '@stainlex/openapi';
+import {
+  createOpenapiModule,
+  NodeRemoteDocumentFetcher,
+  SpecPointerService,
+} from '@stainlex/openapi';
 import { createSdkModelModule } from '@stainlex/sdk-model';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
 
@@ -99,7 +103,9 @@ export function cardsStepContext(
     redactionSet: { secrets: [] },
     allowedHosts: [],
     apiModel,
-    ajv: new ResponseSchemaService().createAjv(apiModel.spec.openapiVersion),
+    ajv: new ResponseSchemaService(new SpecPointerService()).createAjv(
+      apiModel.spec.openapiVersion,
+    ),
     schemaCache: new Map(),
   };
 }

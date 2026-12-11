@@ -1,5 +1,5 @@
 import { isJsonObject } from '@stainlex/config';
-import { type ISpecDocument, SpecPointerService } from '@stainlex/openapi';
+import type { ISpecDocument, SpecPointerService } from '@stainlex/openapi';
 
 import type { IOperationReference } from '../interfaces/i-operation-reference.js';
 
@@ -15,7 +15,8 @@ interface IPathTemplate {
  * against the spec's path templates.
  */
 export class OperationMatchService {
-  private readonly pointers = new SpecPointerService();
+  /** @param pointers - the one shared pointer service, which formats the operation's spec pointer. */
+  constructor(private readonly pointers: SpecPointerService) {}
 
   /**
    * Matches one request to an operation.

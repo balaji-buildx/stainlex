@@ -8,7 +8,7 @@ import type { IOperationReference } from '../interfaces/i-operation-reference.js
 import type { IResolvedResponseSchema } from '../interfaces/i-resolved-response-schema.js';
 import type { ISchemaAssertionOutcome } from '../interfaces/i-schema-assertion-outcome.js';
 import type { IStepContext } from '../interfaces/i-step-context.js';
-import { ResponseSchemaService } from './response-schema.service.js';
+import type { ResponseSchemaService } from './response-schema.service.js';
 import { SecretRedactionService } from './secret-redaction.service.js';
 
 /**
@@ -21,7 +21,7 @@ import { SecretRedactionService } from './secret-redaction.service.js';
  */
 export class SchemaAssertionService {
   constructor(
-    private readonly schemas: ResponseSchemaService = new ResponseSchemaService(),
+    private readonly schemas: ResponseSchemaService,
     private readonly redactor: SecretRedactionService = new SecretRedactionService(),
   ) {}
 

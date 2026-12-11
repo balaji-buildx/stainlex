@@ -1,6 +1,8 @@
 import { DiagnosticSeverity } from '@stainlex/diagnostics';
 import { beforeAll, describe, expect, it } from 'vitest';
 
+import { SpecPointerService } from '@stainlex/openapi';
+
 import { MonitorStepStatus } from '../enums/monitor-step-status.enum.js';
 import type { IMonitorApiModel } from '../interfaces/i-monitor-api-model.js';
 import type { IMonitorHttpExchange } from '../interfaces/i-monitor-http-exchange.js';
@@ -46,11 +48,9 @@ describe('SchemaAssertionService (F48, task 935)', () => {
   const context = (): ReturnType<typeof cardsStepContext> => cardsStepContext(apiModel, {});
 
   it('skips with a ResponseSchemaMissing Warning when the status has no schema', () => {
-    const { result, diagnostic } = new SchemaAssertionService().evaluate(
-      exchangeOf(404, '{}'),
-      getCard,
-      context(),
-    );
+    const { result, diagnostic } = new SchemaAssertionService(
+      new ResponseSchemaService(new SpecPointerService()),
+    ).evaluate(exchangeOf(404, '{}'), getCard, context());
     expect(result.status).toBe(MonitorStepStatus.skipped);
     expect(diagnostic?.code).toBe('Monitor/ResponseSchemaMissing');
     expect(diagnostic?.severity).toBe(DiagnosticSeverity.warning);
@@ -58,7 +58,7 @@ describe('SchemaAssertionService (F48, task 935)', () => {
 
   it('skips, with a reason and no throw, when the schema cannot be compiled', () => {
     const { result, diagnostic } = new SchemaAssertionService(
-      new UncompilableSchemaService(),
+      new UncompilableSchemaService(new SpecPointerService()),
     ).evaluate(exchangeOf(200, '{}'), getCard, {
       ...context(),
       redactionSet: { secrets: [{ name: 'S', value: secret }] },
@@ -70,23 +70,25 @@ describe('SchemaAssertionService (F48, task 935)', () => {
   });
 
   it('ends a cut actual text with an ellipsis', () => {
-    const { result } = new SchemaAssertionService().evaluate(exchangeOf(200, '{}'), getCard, {
+    const { result } = new SchemaAssertionService(
+      new ResponseSchemaService(new SpecPointerService()),
+    ).evaluate(exchangeOf(200, '{}'), getCard, {
       ...context(),
       apiModel: { ...apiModel, model: apiModel.model },
-      ajv: new ResponseSchemaService().createAjv('3.0'),
+      ajv: new ResponseSchemaService(new SpecPointerService()).createAjv('3.0'),
     });
     expect(result.actual.endsWith('…')).toBe(false);
-    const long = new SchemaAssertionService(new LongNameSchemaService()).evaluate(
-      exchangeOf(200, '{}'),
-      getCard,
-      context(),
-    );
+    const long = new SchemaAssertionService(
+      new LongNameSchemaService(new SpecPointerService()),
+    ).evaluate(exchangeOf(200, '{}'), getCard, context());
     expect(long.result.actual).toHaveLength(200);
     expect(long.result.actual.endsWith('…')).toBe(true);
   });
 
   it('skips when the SDK model is null', () => {
-    const { result } = new SchemaAssertionService().evaluate(exchangeOf(200, '{}'), getCard, {
+    const { result } = new SchemaAssertionService(
+      new ResponseSchemaService(new SpecPointerService()),
+    ).evaluate(exchangeOf(200, '{}'), getCard, {
       ...context(),
       apiModel: null,
     });

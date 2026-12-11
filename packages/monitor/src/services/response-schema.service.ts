@@ -1,7 +1,7 @@
 import { Ajv, type ErrorObject, type Options, type ValidateFunction } from 'ajv';
 import { Ajv2020 } from 'ajv/dist/2020.js';
 import { type IJsonObject, isJsonObject, type JsonValue } from '@stainlex/config';
-import { type ISpecDocument, SpecPointerService } from '@stainlex/openapi';
+import type { ISpecDocument, SpecPointerService } from '@stainlex/openapi';
 
 import { OpenApiSchemaTranslatorService } from './openapi-schema-translator.service.js';
 import type { IMonitorApiModel } from '../interfaces/i-monitor-api-model.js';
@@ -21,9 +21,10 @@ const jsonMediaType = 'application/json';
  * Stateless: the run's Ajv instance and its compiled-schema cache are passed in from the run context.
  */
 export class ResponseSchemaService {
-  private readonly pointers = new SpecPointerService();
-
   private readonly translator = new OpenApiSchemaTranslatorService();
+
+  /** @param pointers - the one shared pointer service, which reads the spec and the body by JSON pointer. */
+  constructor(private readonly pointers: SpecPointerService) {}
 
   /**
    * Builds the run's one Ajv instance for the spec's OpenAPI version.

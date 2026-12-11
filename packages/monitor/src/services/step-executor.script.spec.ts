@@ -13,6 +13,7 @@ import { createSourcePositionsModule } from '@stainlex/source-positions';
 import type { IToolchain } from '@stainlex/writer-kit';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 
+import { SpecPointerService } from '@stainlex/openapi';
 import { MonitorCheckStatus } from '../enums/monitor-check-status.enum.js';
 import { MonitorFailureKind } from '../enums/monitor-failure-kind.enum.js';
 import { MonitorStepStatus } from '../enums/monitor-step-status.enum.js';
@@ -120,6 +121,7 @@ function run(
       toolchain ?? { resolve: (): string => seededDeno },
       seededDenoDirectory,
     ),
+    new SpecPointerService(),
   );
   return executor.execute(
     { config, index: 1, label: 'step', timeoutMs: 20_000 },

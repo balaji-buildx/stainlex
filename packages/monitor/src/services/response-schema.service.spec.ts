@@ -2,13 +2,15 @@ import type { ValidateFunction } from 'ajv';
 import type { IJsonObject, JsonValue } from '@stainlex/config';
 import { beforeAll, describe, expect, it } from 'vitest';
 
+import { SpecPointerService } from '@stainlex/openapi';
+
 import type { IMonitorApiModel } from '../interfaces/i-monitor-api-model.js';
 import { OperationMatchService } from './operation-match.service.js';
 import { buildCardsApiModel } from './operation-model.spec-support.js';
 import { ResponseSchemaService } from './response-schema.service.js';
 
 const getCard = { specPointer: '/paths/~1cards~1{card_id}/get' };
-const service = new ResponseSchemaService();
+const service = new ResponseSchemaService(new SpecPointerService());
 let apiModel: IMonitorApiModel;
 
 beforeAll(async () => {
@@ -130,7 +132,7 @@ describe('ResponseSchemaService malformed references (F48, task 935)', () => {
 });
 
 describe('OperationMatchService (F48, task 935)', () => {
-  const matcher = new OperationMatchService();
+  const matcher = new OperationMatchService(new SpecPointerService());
 
   it('matches /cards/abc to /cards/{card_id}', () => {
     expect(matcher.match(apiModel.spec, 'GET', '/cards/abc')).toEqual(getCard);
