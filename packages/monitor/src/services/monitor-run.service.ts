@@ -124,7 +124,7 @@ export class MonitorRunService {
     };
   }
 
-  /** The variable sources of a check, lowest precedence first (design �5 step 5). */
+  /** The variable sources of a check, lowest precedence first (design §5 step 5). */
   private buildScope(
     check: ILoadedCheck,
     request: IMonitorRunRequest,

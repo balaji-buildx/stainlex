@@ -92,7 +92,7 @@ export class ExitCodeService {
   }
 
   /**
-   * The exit code of a `stainlex monitor run` that finished (F48, design �3.4).
+   * The exit code of a `stainlex monitor run` that finished (F48, design §3.4).
    *
    * @param report - the run's report.
    * @returns `1` when a check failed, a message was not delivered or a `Monitor/*` Error was raised (the report's
@@ -104,7 +104,7 @@ export class ExitCodeService {
   }
 
   /**
-   * The exit code of a `stainlex monitor init`, `import runscope` or `generate` that finished (F48, design �3.4).
+   * The exit code of a `stainlex monitor init`, `import runscope` or `generate` that finished (F48, design §3.4).
    *
    * @param outcome - what the command wrote or refused to write.
    * @returns `1` when a `Monitor/*` Error was raised (the outcome's `isFailing`), else `0`.

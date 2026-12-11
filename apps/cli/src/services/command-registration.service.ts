@@ -136,7 +136,7 @@ export class CommandRegistrationService {
   }
 
   /**
-   * Refuses `--format junit` off `monitor run` (F48, design �3.4).
+   * Refuses `--format junit` off `monitor run` (F48, design §3.4).
    *
    * @throws CommanderError, a usage error (exit `2`).
    */
