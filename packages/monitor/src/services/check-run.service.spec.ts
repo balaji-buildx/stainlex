@@ -21,6 +21,7 @@ import { buildCheckFileLoader, writeMonitorDirectory } from './check-file-loader
 import { CheckRunService } from './check-run.service.js';
 import { NodeHttpRequester } from './node.http-requester.js';
 import { StepExecutorService } from './step-executor.service.js';
+import { RefusingScriptSandbox } from '../test-support/refusing-script-sandbox.spec-support.js';
 
 const { scriptedServer } = createConformanceModule(
   createSourcePositionsModule().yamlSourceService,
@@ -94,6 +95,7 @@ function contextOf(): ICheckRunContext {
       baseUrl: null,
       missingEnvironmentNames: [],
       redactionSet: { secrets: [] },
+      allowedHosts: [],
       diagnostics: [],
     },
     environment: {},
@@ -108,7 +110,11 @@ function contextOf(): ICheckRunContext {
 async function runCheck(check: ILoadedCheck, clock = new FakeClock()): Promise<ICheckExecution> {
   const timer = new FakeTimer(clock);
   const runner = new CheckRunService(
-    new StepExecutorService(new LoopbackOnlyHttpRequester(new NodeHttpRequester(clock)), timer),
+    new StepExecutorService(
+      new LoopbackOnlyHttpRequester(new NodeHttpRequester(clock)),
+      timer,
+      new RefusingScriptSandbox(),
+    ),
     timer,
     clock,
   );
@@ -162,7 +168,11 @@ describe('CheckRunService (F48, task 936)', () => {
     const clock = new FakeClock();
     const timer = new FakeTimer(clock);
     const runner = new CheckRunService(
-      new StepExecutorService(new LoopbackOnlyHttpRequester(new NodeHttpRequester(clock)), timer),
+      new StepExecutorService(
+        new LoopbackOnlyHttpRequester(new NodeHttpRequester(clock)),
+        timer,
+        new RefusingScriptSandbox(),
+      ),
       timer,
       clock,
     );
@@ -192,6 +202,7 @@ describe('CheckRunService (F48, task 936)', () => {
       new StepExecutorService(
         { send: (): Promise<never> => Promise.reject(new Error('nothing is sent')) },
         new FakeTimer(new FakeClock()),
+        new RefusingScriptSandbox(),
       ),
       new FakeTimer(new FakeClock()),
       new FakeClock(),

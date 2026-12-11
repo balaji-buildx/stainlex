@@ -1,6 +1,7 @@
 import type { IDiagnostic } from '@stainlex/diagnostics';
 
 import type { IMonitorHttpExchange } from './i-monitor-http-exchange.js';
+import type { IMonitorHttpRequest } from './i-monitor-http-request.js';
 import type { IMonitorStepResult } from './i-monitor-step-result.js';
 import type { IOperationReference } from './i-operation-reference.js';
 
@@ -21,4 +22,6 @@ export interface IStepExecution {
   diagnostics: readonly IDiagnostic[];
   /** Where a `call` step's operation sits in the spec, for the response-schema check; absent for any other step. */
   operation?: IOperationReference;
+  /** The request as sent, which the after script sees; absent when nothing was sent. Never reported (task 959). */
+  sentRequest?: IMonitorHttpRequest;
 }

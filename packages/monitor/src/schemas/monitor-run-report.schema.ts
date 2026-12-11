@@ -67,6 +67,9 @@ const stepResultSchema = closedObject({
   ),
   assertions: { type: 'array', items: assertionResultSchema },
   extracted: { type: 'array', items: text },
+  logLines: { type: 'array', items: text },
+  scriptsRun: count,
+  scriptsPassed: count,
 });
 
 /** `IMonitorCheckResult`, with `maxAttempts` (appendix 2 §K.1): retries 0 to 3 allow 1 to 4 attempts. */

@@ -203,7 +203,7 @@ interface IMonitorNotificationResult { webhook: string; status: MonitorNotificat
 `MonitorCheckStatus` `passed | failed | skipped`; `MonitorStepStatus` `passed | failed | skipped | notRun`;
 `MonitorFailureKind` `assertion | timeout | network | unresolvedVariable | script | checkTimeout | configuration`;
 `MonitorNotificationStatus` `sent | failed | notSent`; `ScriptPhase` `before | after`.
-`monitor schema --report` prints the report's JSON Schema.
+`monitor schema --report` prints the report's JSON Schema. **Dated 2026-12-11 (task 959).** `IMonitorStepResult` gains `logLines`, `scriptsRun` and `scriptsPassed` after `extracted` ([appendix 2](m13-monitor-design-appendix-2-v1.md) §K item 7).
 
 ### C.3 JUnit (`--format junit`)
 

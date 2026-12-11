@@ -25,6 +25,7 @@ import { MonitorRunService } from './monitor-run.service.js';
 import { NodeHttpRequester } from './node.http-requester.js';
 import { buildCardsApiModel } from './operation-model.spec-support.js';
 import { StepExecutorService } from './step-executor.service.js';
+import { RefusingScriptSandbox } from '../test-support/refusing-script-sandbox.spec-support.js';
 
 const { scriptedServer } = createConformanceModule(
   createSourcePositionsModule().yamlSourceService,
@@ -137,7 +138,11 @@ async function runMonitor(
   const sender = requester ?? new LoopbackOnlyHttpRequester(new NodeHttpRequester(clock));
   const service = new MonitorRunService(
     buildCheckFileLoader(),
-    new CheckRunService(new StepExecutorService(sender, timer), timer, clock),
+    new CheckRunService(
+      new StepExecutorService(sender, timer, new RefusingScriptSandbox()),
+      timer,
+      clock,
+    ),
     loader,
     clock,
   );

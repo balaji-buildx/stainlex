@@ -39,6 +39,7 @@ const processSpecs = [
   'packages/migrate/src/services/adopt.acceptance.spec.ts',
   'packages/monitor/src/services/deno.script-sandbox.spec.ts',
   'packages/monitor/src/services/deno.script-sandbox.security.spec.ts',
+  'packages/monitor/src/services/step-executor.script.spec.ts',
 ];
 
 /**

@@ -20,6 +20,7 @@ import { LoopbackOnlyHttpRequester } from '../test-support/loopback-only.spec-su
 import { NodeHttpRequester } from './node.http-requester.js';
 import { RequestBuilderService } from './request-builder.service.js';
 import { StepExecutorService } from './step-executor.service.js';
+import { RefusingScriptSandbox } from '../test-support/refusing-script-sandbox.spec-support.js';
 
 const { scriptedServer } = createConformanceModule(
   createSourcePositionsModule().yamlSourceService,
@@ -66,6 +67,7 @@ function contextOf(baseUrl: string | null, extracted: Record<string, string> = {
     environmentHeaders: { 'x-env': 'dev', 'X-Both': 'env' },
     defaultTimeoutMs: 5000,
     redactionSet: { secrets: [{ name: 'API_KEY', value: secretValue }] },
+    allowedHosts: [],
     apiModel: null,
     ajv: new Ajv(),
     schemaCache: new Map(),
@@ -81,7 +83,10 @@ function stepOf(config: IMonitorStepConfig): ILoadedStep {
 function executorOf(clock = new FakeClock()): { executor: StepExecutorService; timer: FakeTimer } {
   const timer = new FakeTimer(clock);
   const requester = new LoopbackOnlyHttpRequester(new NodeHttpRequester(clock));
-  return { executor: new StepExecutorService(requester, timer), timer };
+  return {
+    executor: new StepExecutorService(requester, timer, new RefusingScriptSandbox()),
+    timer,
+  };
 }
 
 describe('RequestBuilderService and StepExecutorService (F48, task 933)', () => {
