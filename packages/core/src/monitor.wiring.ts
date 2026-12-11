@@ -8,7 +8,7 @@ import {
   type IMonitorModuleParts,
   NodeHttpRequester,
   NodeTimer,
-  NotBuiltMonitorStateStore,
+  JsonFileMonitorStateStore,
   NotBuiltSlackNotifier,
 } from '@stainlex/monitor';
 import type { YamlSourceService } from '@stainlex/source-positions';
@@ -49,7 +49,7 @@ export function createMonitorMethods(
     monotonicClock,
     httpRequester,
     slackNotifier: new NotBuiltSlackNotifier(),
-    stateStore: new NotBuiltMonitorStateStore(),
+    stateStore: new JsonFileMonitorStateStore(),
     scriptSandbox: new DenoScriptSandbox(
       pipelineParts.childProcessService,
       new ToolchainService(new EnvService()),
