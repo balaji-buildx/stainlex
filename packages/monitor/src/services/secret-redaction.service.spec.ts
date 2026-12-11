@@ -45,4 +45,30 @@ describe('SecretRedactionService', () => {
       'X-Key': '{{env.API_KEY}}',
     });
   });
+
+  it('redacts a secret echoed URL-encoded', () => {
+    const set = service.buildRedactionSet({ TOKEN: 'sk_live_SENTINEL_a+b/c=' }, ['TOKEN']);
+    const echoed = `?token=${encodeURIComponent('sk_live_SENTINEL_a+b/c=')}`;
+    expect(echoed).toContain('%2B');
+    expect(service.redact(echoed, set)).toBe('?token={{env.TOKEN}}');
+  });
+
+  it('redacts a secret echoed JSON-escaped', () => {
+    const value = 'sk_live_SENTINEL_q"u\\o/te';
+    const set = service.buildRedactionSet({ TOKEN: value }, ['TOKEN']);
+    const body = JSON.stringify({ echo: value });
+    expect(body).not.toContain(value);
+    expect(service.redact(body, set)).toBe('{"echo":"{{env.TOKEN}}"}');
+    expect(
+      service.redact(`"${JSON.stringify(value).slice(1, -1).replaceAll('/', '\\/')}"`, set),
+    ).toBe('"{{env.TOKEN}}"');
+  });
+
+  it('never rewrites an inserted placeholder', () => {
+    const set = service.buildRedactionSet({ LONGKEY: 'abcdefgh', PART: 'env.L' }, [
+      'LONGKEY',
+      'PART',
+    ]);
+    expect(service.redact('abcdefgh env.L', set)).toBe('{{env.LONGKEY}} {{env.PART}}');
+  });
 });
