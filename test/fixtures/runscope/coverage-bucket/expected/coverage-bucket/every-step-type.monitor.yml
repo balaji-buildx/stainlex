@@ -1,0 +1,15 @@
+# Imported from Runscope bucket coverage-bucket
+name: every-step-type
+description: One step of every step_type the mapping page lists.
+environment: integrations-historical
+steps:
+  - note: request step
+    request:
+      method: GET
+      url: "{{baseUrl}}/health"
+    assert:
+      - source: status
+        is: equals
+        value: 200
+  - note: pause step
+    pause: 5s

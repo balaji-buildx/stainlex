@@ -1,0 +1,33 @@
+# Imported from Runscope bucket coverage-bucket
+environments:
+  integrations-historical:
+    variables:
+      baseUrl: "{{env.RUNSCOPE_BASE_URL}}"
+  integrations-incident:
+    variables:
+      baseUrl: "{{env.RUNSCOPE_BASE_URL}}"
+  integrations-slack:
+    variables:
+      baseUrl: "{{env.RUNSCOPE_BASE_URL}}"
+  notify-all-runs:
+    variables:
+      baseUrl: "{{env.RUNSCOPE_BASE_URL}}"
+  notify-consecutive:
+    variables:
+      baseUrl: "{{env.RUNSCOPE_BASE_URL}}"
+  notify-failures:
+    variables:
+      baseUrl: "{{env.RUNSCOPE_BASE_URL}}"
+  notify-recovered:
+    variables:
+      baseUrl: "{{env.RUNSCOPE_BASE_URL}}"
+  Production:
+    variables:
+      baseUrl: "{{env.RUNSCOPE_BASE_URL}}"
+      apiKey: "{{env.RUNSCOPE_API_KEY}}"
+    headers:
+      Authorization: Basic {{env.RUNSCOPE_PRODUCTION_BASIC_AUTH}}
+      X-Api-Key: "{{env.RUNSCOPE_API_KEY}}"
+  Shared:
+    variables:
+      baseUrl: "{{env.RUNSCOPE_BASE_URL}}"

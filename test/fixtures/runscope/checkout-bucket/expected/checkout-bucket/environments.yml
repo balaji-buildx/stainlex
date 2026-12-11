@@ -1,0 +1,11 @@
+# Imported from Runscope bucket checkout-bucket
+environments:
+  Production:
+    variables:
+      baseUrl: "{{env.RUNSCOPE_BASE_URL}}"
+      apiKey: "{{env.RUNSCOPE_API_KEY}}"
+      webhookSecret: "{{env.RUNSCOPE_WEBHOOK_SECRET}}"
+      merchantToken: "{{env.RUNSCOPE_MERCHANT_TOKEN}}"
+  Shared:
+    variables:
+      baseUrl: "{{env.RUNSCOPE_BASE_URL}}"

@@ -1,0 +1,92 @@
+# Imported from Runscope bucket checkout-bucket
+name: order-history
+description: Orders and receipts.
+environment: Production
+retries: 1
+steps:
+  - note: create order
+    request:
+      method: POST
+      url: "{{baseUrl}}/orders"
+      headers:
+        Content-Type: application/json
+        X-Api-Key: "{{apiKey}}"
+      json:
+        cartId: "{{cartId}}"
+    assert:
+      - source: status
+        is: equals
+        value: 201
+    extract:
+      - from: json
+        path: $.id
+        as: orderId
+  - note: get order
+    request:
+      method: GET
+      url: "{{baseUrl}}/orders/ord-1"
+      headers:
+        X-Api-Key: "{{apiKey}}"
+    assert:
+      - source: status
+        is: equals
+        value: 200
+      - source: json
+        path: $.state
+        is: equals
+        value: placed
+  - note: get receipt
+    request:
+      method: GET
+      url: "{{baseUrl}}/orders/ord-1/receipt"
+      headers:
+        X-Api-Key: "{{apiKey}}"
+    assert:
+      - source: status
+        is: equals
+        value: 200
+      - source: json
+        path: $.lines
+        is: hasKey
+        value: "0"
+  - note: list orders
+    request:
+      method: GET
+      url: "{{baseUrl}}/orders"
+      headers:
+        X-Api-Key: "{{apiKey}}"
+    assert:
+      - source: status
+        is: equals
+        value: 200
+      - source: responseTime
+        is: lessThanOrEqual
+        value: 800
+  - note: cancel order
+    request:
+      method: POST
+      url: "{{baseUrl}}/orders/ord-1/cancel"
+      headers:
+        X-Api-Key: "{{apiKey}}"
+    assert:
+      - source: status
+        is: equals
+        value: 200
+      - source: json
+        path: $.state
+        is: equals
+        value: cancelled
+  - note: get cancelled order
+    request:
+      method: GET
+      url: "{{baseUrl}}/orders/ord-1"
+      headers:
+        X-Api-Key: "{{apiKey}}"
+    assert:
+      - source: status
+        is: equals
+        value: 200
+      - source: json
+        path: $.state
+        is: equals
+        value: cancelled

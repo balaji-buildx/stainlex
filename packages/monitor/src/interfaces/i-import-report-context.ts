@@ -1,0 +1,17 @@
+import type { IKeptValue } from './i-kept-value.js';
+import type { IMovedSecret } from './i-moved-secret.js';
+
+/**
+ * What the Runscope import report names besides the import items (F48, appendix C.4, appendix 2 J.4): where the
+ * import came from, who ran it, and the secrets moved and the plain values kept. It never holds a value.
+ */
+export interface IImportReportContext {
+  /** The file names or the bucket key the import read, as the report's "from" line prints them. */
+  source: string;
+  /** The stainlex version that ran the import. */
+  version: string;
+  /** Every secret moved to an environment variable, across the checks and environments of the import. */
+  movedSecrets: readonly IMovedSecret[];
+  /** The plain values left as written, listed for review. */
+  keptValues: readonly IKeptValue[];
+}

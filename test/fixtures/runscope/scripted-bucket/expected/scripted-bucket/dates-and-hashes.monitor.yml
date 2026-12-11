@@ -1,0 +1,32 @@
+# Imported from Runscope bucket scripted-bucket
+name: dates-and-hashes
+description: Moment and CryptoJS in an after script, a key in a before script.
+environment: Shared
+steps:
+  - note: get report
+    request:
+      method: GET
+      url: "{{baseUrl}}/report"
+      headers:
+        X-Report-Key: "{{reportKey}}"
+    assert:
+      - source: status
+        is: equals
+        value: 200
+    scripts:
+      before: |-
+        variables.set("reportKey", "{{env.RUNSCOPE_DATES_AND_HASHES_STEP_0_SCRIPTS_BEFORE}}");
+      after: |-
+        var report = JSON.parse(response.body);
+        var generated = moment(report.generatedAt);
+        assert.ok(generated.isValid(), "generatedAt is a date");
+        assert.equal(CryptoJS.MD5(report.body).toString(), report.digest);
+        log(generated.format("YYYY-MM-DD"));
+  - note: ping
+    request:
+      method: GET
+      url: "{{baseUrl}}/ping"
+    assert:
+      - source: status
+        is: equals
+        value: 200

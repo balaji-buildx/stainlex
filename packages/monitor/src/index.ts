@@ -208,3 +208,5 @@ export { RunscopeAuthMapperService } from './services/runscope-auth-mapper.servi
 export { RunscopeEnvironmentMapperService } from './services/runscope-environment-mapper.service.js';
 export { RunscopeNotificationMapperService } from './services/runscope-notification-mapper.service.js';
 export { RunscopeScheduleMapperService } from './services/runscope-schedule-mapper.service.js';
+export type { IImportReportContext } from './interfaces/i-import-report-context.js';
+export { RunscopeImportReportService } from './services/runscope-import-report.service.js';
