@@ -37,8 +37,8 @@ export class MonitorGenerateService {
    * Plans one check per resource and writes them without overwriting a file.
    *
    * @param request - the build source, the output directory and whether this is a dry run.
-   * @returns the outcome of `CheckFileWriterService.writeAll`, plus a `Monitor/OperationNotFound` warning naming each
-   *   method left out; when the model cannot be built, `Monitor/ApiModelUnavailable` and nothing planned.
+   * @returns the outcome of `CheckFileWriterService.writeAll`, with its paths prefixed by the `--out` directory as given, plus a
+   *   `Monitor/GenerateMethodSkipped` warning naming each method left out; when the model cannot be built, `Monitor/ApiModelUnavailable` and nothing planned.
    */
   async generate(request: IMonitorGenerateRequest): Promise<IMonitorWriteOutcome> {
     const apiModel = await this.apiModelLoader.load(request.buildSource);
@@ -67,12 +67,17 @@ export class MonitorGenerateService {
       }
     }
     const outcome = writer.writeAll(files, request.isDryRun);
+    const directory = request.outputDirectory.replace(/[\\/]+$/, '');
+    const withDirectory = (paths: readonly string[]): string[] =>
+      paths.map((path) => `${directory}/${path}`);
     return {
       ...outcome,
+      plannedPaths: withDirectory(outcome.plannedPaths),
+      writtenPaths: withDirectory(outcome.writtenPaths),
       diagnostics: [
         ...outcome.diagnostics,
         ...leftOut.map((message) =>
-          this.toDiagnostic('Monitor/OperationNotFound', DiagnosticSeverity.warning, message),
+          this.toDiagnostic('Monitor/GenerateMethodSkipped', DiagnosticSeverity.warning, message),
         ),
       ],
     };

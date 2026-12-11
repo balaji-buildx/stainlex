@@ -70,7 +70,9 @@ describe('MonitorGenerateService', () => {
     const first = await generateInto('one');
     await generateInto('two');
     expect(first.isFailing).toBe(false);
-    expect(first.writtenPaths).toEqual(['accounts.monitor.yml']);
+    expect(first.writtenPaths).toEqual([
+      `${join(workDirectory, 'out', 'one')}/accounts.monitor.yml`,
+    ]);
     expect(readOutput('one')).toBe(readOutput('two'));
     expect(readOutput('one')).not.toContain('\r');
   });
@@ -126,7 +128,7 @@ describe('MonitorGenerateService', () => {
     expect(outcome.isFailing).toBe(false);
     expect(outcome.diagnostics.map(({ code, message }) => [code, message])).toEqual([
       [
-        'Monitor/OperationNotFound',
+        'Monitor/GenerateMethodSkipped',
         expect.stringContaining('accounts.retrieve was left out') as string,
       ],
     ]);
@@ -150,10 +152,25 @@ describe('MonitorGenerateService', () => {
     );
     expect(outcome.writtenPaths.length).toBeGreaterThan(0);
     for (const path of outcome.writtenPaths) {
-      const valid = validate(parse(readOutput('schema', path)));
+      const valid = validate(parse(readFileSync(path, 'utf8')));
       expect(validate.errors ?? []).toEqual([]);
       expect(valid).toBe(true);
     }
+  });
+
+  it('reports the planned path under the output directory on a dry run', async () => {
+    const apiModel = await buildApiModelFrom(join(workDirectory, 'fixture'));
+    const service = new MonitorGenerateService(
+      { load: (): Promise<IMonitorApiModel> => Promise.resolve(apiModel) },
+      new GenerateStepBuilderService(new GenerateChainService()),
+    );
+    const outcome = await service.generate({
+      buildSource,
+      outputDirectory: 'monitors/',
+      isDryRun: true,
+    });
+    expect(outcome.plannedPaths).toEqual(['monitors/accounts.monitor.yml']);
+    expect(outcome.writtenPaths).toEqual([]);
   });
 
   it('never overwrites a file and reports Monitor/ImportTargetExists', async () => {

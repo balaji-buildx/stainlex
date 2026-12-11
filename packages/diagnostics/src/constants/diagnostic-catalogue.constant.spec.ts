@@ -133,6 +133,14 @@ describe('diagnosticCatalogue', () => {
       owner: 'F48',
     });
   });
+
+  it('catalogues Monitor/GenerateMethodSkipped at Warning, owner F48', () => {
+    expect(diagnosticCatalogue).toContainEqual({
+      code: 'Monitor/GenerateMethodSkipped',
+      allowedSeverities: [DiagnosticSeverity.warning],
+      owner: 'F48',
+    });
+  });
 });
 
 describe('severityRank', () => {

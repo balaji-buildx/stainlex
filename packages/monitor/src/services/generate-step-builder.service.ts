@@ -112,7 +112,7 @@ export class GenerateStepBuilderService {
         ? null
         : this.generateChainService.buildExtraction(model, listSource.method, parameter.name);
     if (extraction === null || listSource === null) {
-      return `${parameter.name} has no example and no list gives an id to take it from`;
+      return `${parameter.name} has no example, and no list whose items have an id gives one to take it from`;
     }
     listSource.step.extract = [extraction];
     return { ...step, with: { [parameter.name]: `{{${parameter.name}}}` } };
