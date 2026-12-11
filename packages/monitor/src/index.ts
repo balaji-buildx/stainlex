@@ -21,3 +21,6 @@ export type { IMonitorStepConfig } from './interfaces/i-monitor-step-config.js';
 export type { IMonitorStepScriptsConfig } from './interfaces/i-monitor-step-scripts-config.js';
 export { monitorCheckFileSchema } from './schemas/monitor-check-file.schema.js';
 export { monitorEnvironmentsFileSchema } from './schemas/monitor-environments-file.schema.js';
+export type { IMonitorWriteOutcome } from './interfaces/i-monitor-write-outcome.js';
+export type { IPlannedFile } from './interfaces/i-planned-file.js';
+export { CheckFileWriterService } from './services/check-file-writer.service.js';
