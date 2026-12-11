@@ -11,7 +11,7 @@ steps:
         Content-Type: application/json
       json:
         client_id: fixture-client
-        client_secret: "{{env.RUNSCOPE_CLIENT_SECRET}}"
+        client_secret: "{{env.RUNSCOPE_CLIENT_SECRET_2}}"
         grant_type: client_credentials
     assert:
       - source: status

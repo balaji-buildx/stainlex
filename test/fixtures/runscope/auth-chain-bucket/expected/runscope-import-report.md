@@ -1,6 +1,6 @@
 # Runscope import report
 
-Imported 2026-12-11 by stainlex 0.0.0 from auth-chain-bucket/tests.json.
+Imported 2026-12-11 by stainlex 0.0.0 from auth-chain-bucket/tests.json, environments/production.json, environments/shared.json.
 
 | Test | Steps | Converted | With changes | Needs attention | Unchanged % |
 |---|---|---|---|---|---|
@@ -129,10 +129,10 @@ Imported 2026-12-11 by stainlex 0.0.0 from auth-chain-bucket/tests.json.
 
 - `/environments/0/stop_on_failure`: stop_on_failure is false; its Runscope behaviour is UNCONFIRMED. stainlex always ends an attempt at the first failed step. Check the step order still makes sense when the first failed step ends the run.
 - `/environments/1/stop_on_failure`: stop_on_failure is false; its Runscope behaviour is UNCONFIRMED. stainlex always ends an attempt at the first failed step. Check the step order still makes sense when the first failed step ends the run.
-- `/environments/Production/variables/clientSecret`: A secret-shaped value moved to {{env.RUNSCOPE_CLIENT_SECRET_2}}. Set the environment variable RUNSCOPE_CLIENT_SECRET_2 where the check runs.
+- `/environments/Production/variables/clientSecret`: A secret-shaped value moved to {{env.RUNSCOPE_CLIENT_SECRET}}. Set the environment variable RUNSCOPE_CLIENT_SECRET where the check runs.
 - `/steps/0/auth` (`basic-auth-admin` step 0): Basic auth becomes an Authorization header reading {{env.RUNSCOPE_BASIC_AUTH_ADMIN_STEP_0_BASIC_AUTH}}; the username and password are never copied. The auth type "basic" and its keys are UNCONFIRMED (auth.type:basic, shape:step.auth). Set RUNSCOPE_BASIC_AUTH_ADMIN_STEP_0_BASIC_AUTH to the base64 of the Runscope username and password joined by a colon.
 - `/steps/0/request/json/client_secret` (`header-secrets` step 0): A secret-shaped value moved to {{env.RUNSCOPE_CLIENT_SECRET_3}}. Set the environment variable RUNSCOPE_CLIENT_SECRET_3 where the check runs.
-- `/steps/0/request/json/client_secret` (`token-then-resource` step 0): A secret-shaped value moved to {{env.RUNSCOPE_CLIENT_SECRET}}. Set the environment variable RUNSCOPE_CLIENT_SECRET where the check runs.
+- `/steps/0/request/json/client_secret` (`token-then-resource` step 0): A secret-shaped value moved to {{env.RUNSCOPE_CLIENT_SECRET_2}}. Set the environment variable RUNSCOPE_CLIENT_SECRET_2 where the check runs.
 - `/steps/1/auth` (`basic-auth-admin` step 1): Basic auth becomes an Authorization header reading {{env.RUNSCOPE_BASIC_AUTH_ADMIN_STEP_1_BASIC_AUTH}}; the username and password are never copied. The auth type "basic" and its keys are UNCONFIRMED (auth.type:basic, shape:step.auth). Set RUNSCOPE_BASIC_AUTH_ADMIN_STEP_1_BASIC_AUTH to the base64 of the Runscope username and password joined by a colon.
 - `/steps/1/request/headers/X-Api-Key` (`header-secrets` step 1): A secret-shaped value moved to {{env.RUNSCOPE_X_API_KEY}}. Set the environment variable RUNSCOPE_X_API_KEY where the check runs.
 - `/steps/2/request/headers/Authorization` (`header-secrets` step 2): A secret-shaped value moved to {{env.RUNSCOPE_AUTHORIZATION}}. Set the environment variable RUNSCOPE_AUTHORIZATION where the check runs.
@@ -141,9 +141,9 @@ Imported 2026-12-11 by stainlex 0.0.0 from auth-chain-bucket/tests.json.
 ## Secrets moved to env
 
 - `RUNSCOPE_AUTHORIZATION` at `/steps/2/request/headers/Authorization`
-- `RUNSCOPE_CLIENT_SECRET_2` at `/environments/Production/variables/clientSecret`
+- `RUNSCOPE_CLIENT_SECRET_2` at `/steps/0/request/json/client_secret`
 - `RUNSCOPE_CLIENT_SECRET_3` at `/steps/0/request/json/client_secret`
-- `RUNSCOPE_CLIENT_SECRET` at `/steps/0/request/json/client_secret`
+- `RUNSCOPE_CLIENT_SECRET` at `/environments/Production/variables/clientSecret`
 - `RUNSCOPE_X_API_KEY` at `/steps/1/request/headers/X-Api-Key`
 - `RUNSCOPE_X_SIGNATURE` at `/steps/2/request/headers/X-Signature`
 

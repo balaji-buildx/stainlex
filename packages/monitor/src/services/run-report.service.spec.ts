@@ -106,6 +106,9 @@ describe('RunReportService (F48, task 936)', () => {
             },
           ],
           extracted: [],
+          logLines: [secret],
+          scriptsRun: 1,
+          scriptsPassed: 0,
         },
       ],
     };

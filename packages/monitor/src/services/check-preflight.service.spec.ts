@@ -95,4 +95,37 @@ describe('CheckPreflightService (F48, task 936)', () => {
     ]);
     expect(preflights.requiresApiModel(check, scopeOf({}, null))).toBe(false);
   });
+
+  it('requires and redacts an env ref only a script reads (task 959)', () => {
+    const check = loadCheck([
+      'name: flow',
+      'steps:',
+      '  - request: { method: GET, url: "http://127.0.0.1:9/ping" }',
+      `    scripts: { before: "variables.set('t', '{{env.SCRIPT_TOKEN}}')" }`,
+    ]);
+    expect(preflights.preflight(check, scopeOf({}, null)).missingEnvironmentNames).toEqual([
+      'SCRIPT_TOKEN',
+    ]);
+    const { redactionSet } = preflights.preflight(
+      check,
+      scopeOf({ SCRIPT_TOKEN: 'script-only-secret' }, null),
+    );
+    expect(redactionSet.secrets).toEqual([{ name: 'SCRIPT_TOKEN', value: 'script-only-secret' }]);
+  });
+
+  it('allows the hosts of the base URL and of each url that resolves before the run (task 959)', () => {
+    const check = loadCheck([
+      'name: flow',
+      'variables: { other: "http://127.0.0.2:8080" }',
+      'steps:',
+      '  - request: { method: GET, path: /cards }',
+      '  - request: { method: GET, url: "{{other}}/x" }',
+      '  - request: { method: GET, url: "{{fromStep}}/y" }',
+      '  - request: { method: GET, url: "https://api.cards.invalid/z" }',
+    ]);
+    expect(preflights.preflight(check, scopeOf({}, cardsModel)).allowedHosts).toEqual([
+      '127.0.0.2:8080',
+      'api.cards.invalid',
+    ]);
+  });
 });

@@ -5,13 +5,14 @@ import { MonitorStepStatus } from '../enums/monitor-step-status.enum.js';
 import type { IBuiltRequest } from '../interfaces/i-built-request.js';
 import type { ILoadedStep } from '../interfaces/i-loaded-step.js';
 import type { IMonitorHttpRequest } from '../interfaces/i-monitor-http-request.js';
-import type { IMonitorRequestConfig } from '../interfaces/i-monitor-request-config.js';
 import type { IMonitorStepFailure } from '../interfaces/i-monitor-step-failure.js';
 import type { IMonitorStepResult } from '../interfaces/i-monitor-step-result.js';
 import type { IOperationReference } from '../interfaces/i-operation-reference.js';
 import type { IStepContext } from '../interfaces/i-step-context.js';
 import type { IStepExecution } from '../interfaces/i-step-execution.js';
+import type { IStepScriptOutcome } from '../interfaces/i-step-script-outcome.js';
 import type { IHttpRequester } from '../ports/http-requester.port.js';
+import type { IScriptSandbox } from '../ports/script-sandbox.port.js';
 import type { ITimer } from '../ports/timer.port.js';
 import { DurationParserService } from './duration-parser.service.js';
 import { OperationLookupService } from './operation-lookup.service.js';
@@ -19,6 +20,15 @@ import { OperationRequestService } from './operation-request.service.js';
 import { OperationMatchService } from './operation-match.service.js';
 import { RequestBuilderService } from './request-builder.service.js';
 import { StepEvidenceService } from './step-evidence.service.js';
+import { StepScriptService } from './step-script.service.js';
+
+/** What a step without a before or an after script contributes when the other one ran. */
+const noScriptOutcome: IStepScriptOutcome = {
+  setVariables: {},
+  assertions: [],
+  logLines: [],
+  failure: null,
+};
 
 /**
  * Runs one step of a check (F48, design §5 step 5): the `before` script hook, then a request, a `call` or a
@@ -28,6 +38,15 @@ import { StepEvidenceService } from './step-evidence.service.js';
  * A request step builds the request (an unresolved `{{x}}` fails it as `unresolvedVariable` before anything is
  * sent), sends it with the step's timeout, extracts, then evaluates every assertion. The step fails when the
  * exchange failed, an extraction found nothing, or any assertion failed.
+ *
+ * Scripts (task 959): the `before` script sees the request built from the current variables (a `{{name}}` it has
+ * yet to set stays as written) and may set variables; the request is then rebuilt from them. Edits it makes to
+ * `request` itself are not sent: only variables carry over. A `before` script that fails stops the step before
+ * anything is sent. The `after` script runs when a response arrived, sees it with this step's extracted values, and
+ * may set variables too. Script assertions join the step's (before's first, after's last), a failed one fails the
+ * step, and log lines join the result; every script text is already redacted. Variables a script set reach later
+ * steps like extracted values. A pause step sends nothing for a script to see, so a pause with `scripts` fails as
+ * `configuration`.
  */
 export class StepExecutorService {
   private readonly durations = new DurationParserService();
@@ -38,20 +57,32 @@ export class StepExecutorService {
 
   private readonly matcher = new OperationMatchService();
 
+  private readonly builder = new RequestBuilderService();
+
+  private readonly evidence = new StepEvidenceService();
+
+  private readonly scripts: StepScriptService;
+
+  /**
+   * @param http - sends each request.
+   * @param timer - waits out a pause.
+   * @param sandbox - runs the step's before and after scripts.
+   */
   constructor(
     private readonly http: IHttpRequester,
     private readonly timer: ITimer,
-    private readonly builder: RequestBuilderService = new RequestBuilderService(),
-    private readonly evidence: StepEvidenceService = new StepEvidenceService(),
-  ) {}
+    sandbox: IScriptSandbox,
+  ) {
+    this.scripts = new StepScriptService(sandbox);
+  }
 
   /**
    * Runs one step.
    *
    * @param step - the loaded step.
-   * @param context - the attempt's variables, base URL, headers, timeout and redaction set.
+   * @param context - the attempt's variables, base URL, headers, timeout, allowed hosts and redaction set.
    * @param signal - aborts the exchange or the pause.
-   * @returns the step's result, the values it extracted and its exchange.
+   * @returns the step's result, the values it extracted or its scripts set, and its exchange.
    * @throws JsonPathUnsupportedException when an assertion or extraction path is outside the subset.
    */
   async execute(
@@ -59,50 +90,180 @@ export class StepExecutorService {
     context: IStepContext,
     signal: AbortSignal,
   ): Promise<IStepExecution> {
-    await this.beforeScript(step, context);
-    const execution = await this.run(step, context, signal);
-    await this.afterScript(step, context, execution);
-    return execution;
+    if (step.config.pause !== undefined && step.config.scripts !== undefined) {
+      return this.failed(step, {
+        kind: MonitorFailureKind.configuration,
+        reason: 'a pause step sends no request, so it cannot run scripts',
+      });
+    }
+    const before = await this.beforeScript(step, context);
+    if (before !== null && before.failure !== null) {
+      return this.joinScripts(this.failed(step, before.failure), before, null);
+    }
+    const scriptedContext = this.withVariables(context, before?.setVariables ?? {});
+    const execution = await this.run(step, scriptedContext, signal);
+    const after = await this.afterScript(
+      step,
+      this.withVariables(scriptedContext, execution.extracted),
+      execution,
+    );
+    return this.joinScripts(execution, before, after);
   }
 
-  /** The `before` script hook. NOT YET BUILT: task 959 runs `scripts.before` here; until then it does nothing. */
-  private beforeScript(step: ILoadedStep, context: IStepContext): Promise<void> {
-    return Promise.resolve(void [step, context]);
+  /**
+   * The `before` script hook: runs `scripts.before` over the request built from the current variables. `null` when
+   * the step has no `before` script, or its request cannot be built at all (the step then fails as it would
+   * without the script).
+   */
+  private async beforeScript(
+    step: ILoadedStep,
+    context: IStepContext,
+  ): Promise<IStepScriptOutcome | null> {
+    if (step.config.scripts?.before === undefined) {
+      return null;
+    }
+    const request = await this.buildScriptRequest(step, context);
+    return request === null ? null : this.scripts.runBefore(step, request, context);
   }
 
-  /** The `after` script hook. NOT YET BUILT: task 959 runs `scripts.after` here; until then it does nothing. */
+  /** The `after` script hook: runs `scripts.after` when a response arrived; `null` otherwise. */
   private afterScript(
     step: ILoadedStep,
     context: IStepContext,
     execution: IStepExecution,
-  ): Promise<void> {
-    return Promise.resolve(void [step, context, execution]);
+  ): Promise<IStepScriptOutcome | null> {
+    const { exchange, sentRequest } = execution;
+    if (
+      step.config.scripts?.after === undefined ||
+      exchange === null ||
+      sentRequest === undefined
+    ) {
+      return Promise.resolve(null);
+    }
+    return this.scripts.runAfter(step, sentRequest, exchange, context);
+  }
+
+  /**
+   * The request a `before` script sees: built from the current variables, or, when some `{{name}}` has no value
+   * yet, built again with each such name standing for itself, so the script sees it as written and may set it.
+   */
+  private async buildScriptRequest(
+    step: ILoadedStep,
+    context: IStepContext,
+  ): Promise<IMonitorHttpRequest | null> {
+    const built = await this.build(step, context);
+    if ('kind' in built || built.request !== null) {
+      return 'kind' in built ? null : built.request;
+    }
+    const placeholders = Object.fromEntries(
+      built.unresolvedNames.map((name) => [name, `{{${name}}}`]),
+    );
+    const rebuilt = await this.build(step, this.withVariables(context, placeholders));
+    return 'kind' in rebuilt ? null : rebuilt.request;
+  }
+
+  /**
+   * The step's result with its scripts' assertions, log lines, failure, counts and set variables joined in; a script
+   * passed when it ended without a failure and with no failed assertion.
+   */
+  private joinScripts(
+    execution: IStepExecution,
+    before: IStepScriptOutcome | null,
+    after: IStepScriptOutcome | null,
+  ): IStepExecution {
+    const ran = [before, after].filter((outcome) => outcome !== null);
+    if (ran.length === 0) {
+      return execution;
+    }
+    const first = before ?? noScriptOutcome;
+    const last = after ?? noScriptOutcome;
+    const { result } = execution;
+    const assertions = [...first.assertions, ...result.assertions, ...last.assertions];
+    const failure = result.failure ?? last.failure;
+    const hasFailedAssertion = assertions.some(({ status }) => status === MonitorStepStatus.failed);
+    const isFailed = failure !== null || hasFailedAssertion;
+    return {
+      ...execution,
+      result: {
+        ...result,
+        status: isFailed ? MonitorStepStatus.failed : result.status,
+        failure,
+        assertions,
+        logLines: ran.flatMap(({ logLines }) => logLines),
+        scriptsRun: ran.length,
+        scriptsPassed: ran.filter((outcome) => this.isScriptPassed(outcome)).length,
+      },
+      extracted: { ...first.setVariables, ...execution.extracted, ...last.setVariables },
+    };
+  }
+
+  /** Whether a script outcome ended without a failure and with no failed assertion. */
+  private isScriptPassed(outcome: IStepScriptOutcome): boolean {
+    return (
+      outcome.failure === null &&
+      outcome.assertions.every(({ status }) => status !== MonitorStepStatus.failed)
+    );
+  }
+
+  /** The context with the given values added to its extracted variables, the highest precedence. */
+  private withVariables(
+    context: IStepContext,
+    variables: Readonly<Record<string, string>>,
+  ): IStepContext {
+    return {
+      ...context,
+      scope: { ...context.scope, extracted: { ...context.scope.extracted, ...variables } },
+    };
   }
 
   /** The step's own work: a request, a `call` or a pause. */
-  private run(
+  private async run(
     step: ILoadedStep,
     context: IStepContext,
     signal: AbortSignal,
   ): Promise<IStepExecution> {
-    const { request, pause } = step.config;
-    if (request !== undefined) {
-      return this.runRequest(step, request, context, signal);
-    }
+    const { pause } = step.config;
     if (pause !== undefined) {
       return this.runPause(step, pause, signal);
     }
-    return this.runCall(step, context, signal);
+    const built = await this.build(step, context);
+    if ('kind' in built) {
+      return this.failed(step, built);
+    }
+    const execution = await this.sendBuilt(step, built, context, signal);
+    return built.operation === undefined ? execution : { ...execution, operation: built.operation };
   }
 
-  /** Builds, sends, extracts and asserts one request step. */
-  private async runRequest(
+  /**
+   * Builds a request step's request, or a `call` step's from the SDK model; a `call` step keeps the method's
+   * {@link IOperationReference} for the response-schema check. A `call` that cannot be built is a `configuration`
+   * failure.
+   */
+  private async build(
     step: ILoadedStep,
-    config: IMonitorRequestConfig,
     context: IStepContext,
-    signal: AbortSignal,
-  ): Promise<IStepExecution> {
-    return this.sendBuilt(step, await this.builder.build(config, context), context, signal);
+  ): Promise<IBuiltRequest | IMonitorStepFailure> {
+    const { request, call, with: args } = step.config;
+    if (request !== undefined) {
+      return this.builder.build(request, context);
+    }
+    if (call === undefined || context.apiModel === null) {
+      return {
+        kind: MonitorFailureKind.configuration,
+        reason: 'a call step needs the SDK model, which could not be loaded',
+      };
+    }
+    try {
+      const operation = {
+        specPointer: this.lookup.requireMethod(context.apiModel.model, call).specPointer,
+      };
+      return { ...this.operations.build(call, args ?? {}, context.apiModel, context), operation };
+    } catch (error) {
+      if (error instanceof OperationUnknownException || error instanceof CallStepInvalidException) {
+        return { kind: MonitorFailureKind.configuration, reason: error.message };
+      }
+      throw error;
+    }
   }
 
   /** Sends a built request, then extracts and asserts; an unresolved name fails the step before anything is sent. */
@@ -144,6 +305,7 @@ export class StepExecutorService {
       extracted: assessment.extracted,
       diagnostics: assessment.diagnostics,
       exchange,
+      sentRequest: request,
     };
   }
 
@@ -160,39 +322,6 @@ export class StepExecutorService {
       diagnostics: [],
       exchange: null,
     };
-  }
-
-  /**
-   * The `call` branch: finds the SDK method, builds its request from the model and sends it like a request step.
-   * The step keeps the method's {@link IOperationReference} for the response-schema check.
-   */
-  private async runCall(
-    step: ILoadedStep,
-    context: IStepContext,
-    signal: AbortSignal,
-  ): Promise<IStepExecution> {
-    const { call, with: args } = step.config;
-    if (call === undefined || context.apiModel === null) {
-      return this.failed(step, {
-        kind: MonitorFailureKind.configuration,
-        reason: 'a call step needs the SDK model, which could not be loaded',
-      });
-    }
-    try {
-      const operation = {
-        specPointer: this.lookup.requireMethod(context.apiModel.model, call).specPointer,
-      };
-      const built = {
-        ...this.operations.build(call, args ?? {}, context.apiModel, context),
-        operation,
-      };
-      return { ...(await this.sendBuilt(step, built, context, signal)), operation };
-    } catch (error) {
-      if (error instanceof OperationUnknownException || error instanceof CallStepInvalidException) {
-        return this.failed(step, { kind: MonitorFailureKind.configuration, reason: error.message });
-      }
-      throw error;
-    }
   }
 
   /**
@@ -238,6 +367,9 @@ export class StepExecutorService {
       response: null,
       assertions: [],
       extracted: [],
+      logLines: [],
+      scriptsRun: 0,
+      scriptsPassed: 0,
       ...fields,
     };
   }

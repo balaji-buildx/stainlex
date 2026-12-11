@@ -1,6 +1,6 @@
 # Runscope import report
 
-Imported 2026-12-11 by stainlex 0.0.0 from coverage-bucket/tests.json.
+Imported 2026-12-11 by stainlex 0.0.0 from coverage-bucket/tests.json, environments/integrations-historical.json, environments/integrations-incident.json, environments/integrations-slack.json, environments/notify-all-runs.json, environments/notify-consecutive.json, environments/notify-failures.json, environments/notify-recovered.json, environments/production.json, environments/shared.json, coverage-bucket/schedules.json.
 
 | Test | Steps | Converted | With changes | Needs attention | Unchanged % |
 |---|---|---|---|---|---|
@@ -218,9 +218,13 @@ Imported 2026-12-11 by stainlex 0.0.0 from coverage-bucket/tests.json.
 - `/environments/notify-failures/variables/baseUrl`: A secret-shaped value moved to {{env.RUNSCOPE_BASE_URL}}. Set the environment variable RUNSCOPE_BASE_URL where the check runs.
 - `/environments/notify-recovered/variables/baseUrl`: A secret-shaped value moved to {{env.RUNSCOPE_BASE_URL}}. Set the environment variable RUNSCOPE_BASE_URL where the check runs.
 - `/schedules/0/interval`: 30 s rounds up to every: 1m: stainlex schedules whole minutes (shape:schedule.interval is UNCONFIRMED). Confirm the name against a real Runscope export.
+- `/schedules/1`: The schedule is not written: a check takes one schedule, and an earlier one was taken. Copy the check file with this schedule, or drop the schedule.
 - `/schedules/1/interval`: The interval "1m" is every: 1m (shape:schedule.interval is UNCONFIRMED). Confirm the name against a real Runscope export.
+- `/schedules/2`: The schedule is not written: a check takes one schedule, and an earlier one was taken. Copy the check file with this schedule, or drop the schedule.
 - `/schedules/2/interval`: The interval "1h" is every: 1h (shape:schedule.interval is UNCONFIRMED). Confirm the name against a real Runscope export.
+- `/schedules/3`: The schedule is not written: a check takes one schedule, and an earlier one was taken. Copy the check file with this schedule, or drop the schedule.
 - `/schedules/3/interval`: The interval "1w" becomes cron "0 0 * * 0" (UTC); Runscope's anchor day and time and the spelling are UNCONFIRMED (shape:schedule.interval). Set the cron to the day and time the test ran in Runscope.
+- `/schedules/4`: The schedule is not written: a check takes one schedule, and an earlier one was taken. Copy the check file with this schedule, or drop the schedule.
 - `/steps/0/assertions/10/comparison` (`assertions-and-extractions` step 0): "contains" is UNCONFIRMED (assertion.comparison:contains); matched to contains by the documented name. Confirm the name against a real Runscope export.
 - `/steps/0/assertions/11/comparison` (`assertions-and-extractions` step 0): "does_not_contain" is UNCONFIRMED (assertion.comparison:does_not_contain); matched to notContains by the documented name. Confirm the name against a real Runscope export.
 - `/steps/0/assertions/12/comparison` (`assertions-and-extractions` step 0): "has_key" is UNCONFIRMED (assertion.comparison:has_key); matched to hasKey by the documented name. Confirm the name against a real Runscope export.
