@@ -118,6 +118,23 @@ describe('stainlex monitor', () => {
     expect(daemonRequests[0]?.checkDirectory).toBe('monitors');
   });
 
+  it('prints one jsonl line per daemon run', async () => {
+    const { exitCode, stdout } = await runCli(['--format', 'jsonl', 'monitor', 'daemon'], {
+      daemon: (_request, onRun) => {
+        onRun.onRun(passingReport);
+        onRun.onRun(passingReport);
+        return Promise.resolve();
+      },
+    });
+
+    expect(exitCode).toBe(ExitCode.success);
+    expect(stdout.split('\n')).toEqual([
+      JSON.stringify(passingReport),
+      JSON.stringify(passingReport),
+      '',
+    ]);
+  });
+
   it('refuses jsonl on monitor run', async () => {
     const { exitCode } = await runCli(['--format', 'jsonl', 'monitor', 'run']);
 
