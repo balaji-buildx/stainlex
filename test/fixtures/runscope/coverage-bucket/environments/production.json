@@ -1,0 +1,45 @@
+{
+  "id": "env-production",
+  "name": "Production",
+  "initial_variables": {
+    "apiKey": "sk_live_SENTINEL_7"
+  },
+  "retry_on_failure": true,
+  "stop_on_failure": true,
+  "verify_ssl": false,
+  "preserve_cookies": true,
+  "parent_environment_id": "env-shared",
+  "script": "log(\"environment script\");",
+  "pre_request_scripts": [
+    "log(\"pre\");"
+  ],
+  "post_response_scripts": [
+    "log(\"post\");"
+  ],
+  "headers": {
+    "X-Api-Key": [
+      "sk_live_SENTINEL_7"
+    ]
+  },
+  "auth": {
+    "auth_type": "basic",
+    "username": "env-user",
+    "password": "sk_live_SENTINEL_8"
+  },
+  "client_certificate": {
+    "certificate": "-----BEGIN CERTIFICATE-----SENTINEL_CERT-----END CERTIFICATE-----",
+    "private_key": "-----BEGIN PRIVATE KEY-----SENTINEL_KEY-----END PRIVATE KEY-----"
+  },
+  "regions": [
+    "us1",
+    "eu1"
+  ],
+  "remote_agents": [
+    {
+      "uuid": "00000000-0000-4000-8000-00000000a001"
+    }
+  ],
+  "webhooks": [
+    "https://hooks.monitor.invalid/runscope"
+  ]
+}

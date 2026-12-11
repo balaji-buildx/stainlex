@@ -1,0 +1,16 @@
+{
+  "id": "notify-all-runs",
+  "name": "notify-all-runs",
+  "initial_variables": {
+    "baseUrl": "https://coverage.monitor.invalid"
+  },
+  "retry_on_failure": false,
+  "stop_on_failure": false,
+  "verify_ssl": true,
+  "preserve_cookies": false,
+  "emails": {
+    "notify_on": "all",
+    "notify_threshold": 1,
+    "notify_all": true
+  }
+}

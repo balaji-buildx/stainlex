@@ -1,0 +1,11 @@
+{
+  "id": "env-shared",
+  "name": "Shared",
+  "initial_variables": {
+    "baseUrl": "https://scripted.monitor.invalid"
+  },
+  "retry_on_failure": false,
+  "stop_on_failure": false,
+  "verify_ssl": true,
+  "preserve_cookies": false
+}

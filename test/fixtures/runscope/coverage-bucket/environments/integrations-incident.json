@@ -1,0 +1,41 @@
+{
+  "id": "integrations-incident",
+  "name": "integrations-incident",
+  "initial_variables": {
+    "baseUrl": "https://coverage.monitor.invalid"
+  },
+  "retry_on_failure": false,
+  "stop_on_failure": false,
+  "verify_ssl": true,
+  "preserve_cookies": false,
+  "integrations": [
+    {
+      "integration_type": "pagerduty",
+      "webhook_url": "https://hooks.monitor.invalid/pagerduty"
+    },
+    {
+      "integration_type": "victorops",
+      "webhook_url": "https://hooks.monitor.invalid/victorops"
+    },
+    {
+      "integration_type": "opsgenie",
+      "webhook_url": "https://hooks.monitor.invalid/opsgenie"
+    },
+    {
+      "integration_type": "servicenow",
+      "webhook_url": "https://hooks.monitor.invalid/servicenow"
+    },
+    {
+      "integration_type": "msteams",
+      "webhook_url": "https://hooks.monitor.invalid/msteams"
+    },
+    {
+      "integration_type": "grove",
+      "webhook_url": "https://hooks.monitor.invalid/grove"
+    },
+    {
+      "integration_type": "zapier",
+      "webhook_url": "https://hooks.monitor.invalid/zapier"
+    }
+  ]
+}

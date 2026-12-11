@@ -1,0 +1,12 @@
+[
+  "sk_live_SENTINEL_1",
+  "sk_live_SENTINEL_2",
+  "sk_live_SENTINEL_3",
+  "eyJhbGciOiJub25lIn0.eyJzdWIiOiJTRU5USU5FTCJ9.SENTINEL_SIG_4",
+  "sk_live_SENTINEL_5",
+  "Bearer SENTINEL_BEARER_6",
+  "sk_live_SENTINEL_7",
+  "sk_live_SENTINEL_8",
+  "-----BEGIN PRIVATE KEY-----SENTINEL_KEY-----END PRIVATE KEY-----",
+  "https://hooks.slack.com/services/TSENTINEL/BSENTINEL/SENTINEL_SLACK_9"
+]
