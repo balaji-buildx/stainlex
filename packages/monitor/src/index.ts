@@ -126,7 +126,7 @@ export { ScheduleService } from './services/schedule.service.js';
 export { monitorRunReportSchema } from './schemas/monitor-run-report.schema.js';
 export { NotBuiltHttpRequester } from './services/not-built.http-requester.js';
 export { NotBuiltMonitorStateStore } from './services/not-built.monitor-state-store.js';
-export { NotBuiltScriptSandbox } from './services/not-built.script-sandbox.js';
+export { DenoScriptSandbox } from './services/deno.script-sandbox.js';
 export { NotBuiltSlackNotifier } from './services/not-built.slack-notifier.js';
 export { NotBuiltTimer } from './services/not-built.timer.js';
 export { ImportConversion } from './enums/import-conversion.enum.js';

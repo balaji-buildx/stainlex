@@ -1,0 +1,25 @@
+/** The most characters kept of a script's stdout and of its stderr (design §10). */
+export const scriptOutputLimitChars = 65_536;
+
+/** The V8 heap a script may use, in megabytes: `--max-old-space-size` (design §10, spike 904). */
+export const scriptHeapLimitMb = 128;
+
+/**
+ * The exit codes Deno ends with when V8 reaches its heap limit: `3` as a shell reports it (spike 904 finding 4), and
+ * `0x80000003` as Windows reports it to Node (task 957). Where V8 aborts with a signal instead, the stderr marker
+ * below is what tells.
+ */
+export const denoHeapLimitExitCodes: readonly number[] = [3, 0x80000003];
+
+/** The line V8 prints on stderr when it reaches its heap limit (spike 904 finding 4). */
+export const denoHeapLimitMarker = 'Fatal JavaScript out of memory';
+
+/** The command that seeds Deno and its script libraries offline (task 911), named when the cache misses. */
+export const denoSeedCommand = 'pnpm seed:deno';
+
+/**
+ * A host Deno's `--allow-net` may name: a DNS name or an IPv4 address, or a bracketed IPv6 address, with an optional
+ * port. Anything else (a comma above all, which would add a host) is refused before Deno starts.
+ */
+export const allowedHostPattern =
+  /^(?:[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*|\[[0-9A-Fa-f:.]+\])(?::\d{1,5})?$/u;

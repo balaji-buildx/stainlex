@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { FailOnThreshold } from '@stainlex/diagnostics';
 import type * as monitorPackage from '@stainlex/monitor';
 import {
+  DenoScriptSandbox,
   type IHttpRequester,
   type IMonitorCore,
   type IMonitorBuildSource,
@@ -128,6 +129,16 @@ describe('createMonitorMethods (F48, task 912)', () => {
     });
     expect(apiModel?.model.resources.length).toBeGreaterThan(0);
     expect(apiModel?.spec.path).toMatch(/openapi\.yml$/);
+  });
+
+  it('binds DenoScriptSandbox, resolving no Deno while the core is built (task 957)', () => {
+    vi.stubEnv('STAINLEX_TOOLCHAIN_DENO', join(temporaryRoot, 'no-such-deno'));
+    vi.stubEnv('PATH', temporaryRoot);
+    try {
+      expect(buildMonitorParts(fixedOptions).scriptSandbox).toBeInstanceOf(DenoScriptSandbox);
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it('uses a part override in place of the bound adapter', () => {
