@@ -1,5 +1,6 @@
 import type { IImportItem } from '../interfaces/i-import-item.js';
 import type { IImportSite } from '../interfaces/i-import-site.js';
+import type { IMappedBucket } from '../interfaces/i-mapped-bucket.js';
 import type { IMappedBucketEnvironment } from '../interfaces/i-mapped-bucket-environment.js';
 import type { IMappedBucketSchedule } from '../interfaces/i-mapped-bucket-schedule.js';
 import type { IMappedTest } from '../interfaces/i-mapped-test.js';
@@ -13,16 +14,7 @@ import type { ImportItemBuilderService } from './import-item-builder.service.js'
 import type { ImportSecretService } from './import-secret.service.js';
 import type { RunscopeScriptMapperService } from './runscope-script-mapper.service.js';
 import type { RunscopeStepMapperService } from './runscope-step-mapper.service.js';
-
-/**
- * @param name - a Runscope test or bucket name.
- * @returns it as a file name: lower case, every run of other characters as one `-`, none at either end.
- */
-export const toSlug = (name: string): string =>
-  name
-    .toLowerCase()
-    .replaceAll(/[^a-z0-9]+/g, '-')
-    .replaceAll(/^-+|-+$/g, '');
+import { toSlug } from './check-name.function.js';
 
 /**
  * @param sources - script sources in the order they run; `null` and empty ones are skipped.
@@ -68,13 +60,20 @@ export class RunscopeCheckAssemblerService {
    *
    * @param environments - the mapped environments file.
    * @param bucketSlug - names the empty check the secret service is given beside it.
+   * @param secretNames - the secret values already named bucket-wide (empty on the naming pass), so a value a check
+   *   flags is moved out of the environments too.
    * @returns the moved files and the secret names to thread into the first check.
    */
   moveEnvironmentSecrets(
     environments: IMonitorEnvironmentsFile,
     bucketSlug: string,
+    secretNames: ReadonlyMap<string, string>,
   ): ISecretMoveOutcome {
-    return this.importSecret.moveSecrets({ name: bucketSlug, steps: [] }, environments, new Map());
+    return this.importSecret.moveSecrets(
+      { name: bucketSlug, steps: [] },
+      environments,
+      secretNames,
+    );
   }
 
   /**
@@ -82,22 +81,24 @@ export class RunscopeCheckAssemblerService {
    *
    * @param test - the Runscope test.
    * @param schedule - its schedule, or `null`; the environment the schedule names is the check's.
-   * @param environments - the bucket's mapped environments.
+   * @param bucket - the bucket's mapped environments and each test's distinct check name.
    * @param previous - the previous move's outcome: its moved environments and its secret names, so one value keeps one
    *   name across the bucket and an environment's secrets are not moved twice.
    * @returns the step findings and the moved files. Every finding of the check, its secret moves included, is filed
-   *   under the check's name (the test name as a slug), so `countFidelity` counts the test once; a test whose name is
-   *   not already a slug gets an `exact` finding at `/name` that names it, so the report still shows the Runscope name.
+   *   under the check's name (the test name as a slug, made distinct bucket-wide), so `countFidelity` counts the test
+   *   once; a test whose name is not that check name gets an `exact` finding at `/name` that names it, so the report
+   *   still shows the Runscope name.
    */
   assembleCheck(
     test: IRunscopeTestExport,
     schedule: IMappedBucketSchedule | null,
-    environments: readonly IMappedBucketEnvironment[],
+    bucket: IMappedBucket,
     previous: ISecretMoveOutcome,
   ): IMappedTest {
+    const { environments } = bucket;
     const environment = this.pickEnvironment(schedule, environments);
     const levels = this.resolveLevels(environment, environments);
-    const name = toSlug(test.name);
+    const name = bucket.checkNames.get(test) ?? toSlug(test.name);
     const items: IImportItem[] =
       name === test.name
         ? []

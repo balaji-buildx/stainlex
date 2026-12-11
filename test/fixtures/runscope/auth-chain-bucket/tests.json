@@ -107,7 +107,7 @@
         "method": "POST",
         "url": "{{baseUrl}}/oauth/revoke",
         "note": "revoke token",
-        "body": "",
+        "body": "token={{accessToken}}&client_id=fixture-client&client_secret=SENTINEL_FORM_SECRET_20",
         "form": {},
         "args": {},
         "auth": {},

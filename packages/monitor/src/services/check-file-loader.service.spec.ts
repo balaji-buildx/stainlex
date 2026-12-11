@@ -153,6 +153,23 @@ steps:
     expect(JSON.stringify(load.diagnostics)).not.toContain('plainvalue');
   });
 
+  it('warns on a password in a form-encoded text body and in a path segment (final review B-C1, B-I5)', () => {
+    const directory = writeMonitorDirectory({
+      'a.monitor.yml': `name: a
+steps:
+  - request: { method: POST, path: /token, text: "username=admin&password=hunter2" }
+  - request: { method: GET, path: /keys/aZ3kP9xQ7mR2tW5yB8nC1vD4 }
+`,
+    });
+    const load = loader.load(directory);
+    expect(load.diagnostics.map((d) => [d.code, d.location.config?.keyPath])).toEqual([
+      ['Monitor/LiteralSecret', 'steps[0].request.text'],
+      ['Monitor/LiteralSecret', 'steps[1].request.path'],
+    ]);
+    expect(load.diagnostics[0]?.message).toContain('password');
+    expect(JSON.stringify(load.diagnostics)).not.toMatch(/hunter2|aZ3kP9/);
+  });
+
   it('warns on a secret string literal in a script and a with payload', () => {
     const directory = writeMonitorDirectory({
       'a.monitor.yml': `name: a

@@ -24,9 +24,12 @@ const reportPath = 'runscope-import-report.md';
  * the check files, `environments.yml` and the report, and counts the fidelity. It writes nothing.
  *
  * @remarks
- * The environments and schedules are mapped once. The environments' secrets are moved first, then each check's in
- * test order, threading the moved environments and the secret names, so one value keeps one name bucket-wide and no
- * finding repeats per check. A check whose every step was left out is not written; its findings stay in the report.
+ * The environments and schedules are mapped once. Secrets are named over the whole bucket before any file is final:
+ * a naming pass moves the environments' secrets, then each check's in test order, and only its complete registry of
+ * secret names is kept; the real pass then moves every file again seeded with that registry, so a value first flagged
+ * by a later check is moved out of the environments and the earlier checks too (final review B-I1). Each pass threads
+ * the moved environments and the secret names, so one value keeps one name bucket-wide and no finding repeats per
+ * check. A check whose every step was left out is not written; its findings stay in the report.
  */
 export class RunscopeImportPlannerService {
   /**
@@ -52,13 +55,15 @@ export class RunscopeImportPlannerService {
    */
   plan(source: IRunscopeImportSource, scope: IRunscopeImportScope): IRunscopeImportRun {
     const bucket = this.bucketMapper.mapBucket(source);
+    const environments: IMonitorEnvironmentsFile = {
+      environments: Object.fromEntries(
+        bucket.environments.map(({ mapped }) => [mapped.name, mapped.environment]),
+      ),
+    };
     const environmentsMove = this.checkAssembler.moveEnvironmentSecrets(
-      {
-        environments: Object.fromEntries(
-          bucket.environments.map(({ mapped }) => [mapped.name, mapped.environment]),
-        ),
-      },
+      environments,
       scope.bucketSlug,
+      this.nameBucketSecrets(source, bucket, environments, scope.bucketSlug),
     );
     const used = new Set<IMappedBucketSchedule>();
     const mappedTests = this.assembleChecks(source, bucket, environmentsMove, used);
@@ -67,7 +72,7 @@ export class RunscopeImportPlannerService {
       ...bucket.items,
       ...environmentsMove.items,
       ...mappedTests.flatMap(({ items: found, moved }) => [...found, ...moved.items]),
-      ...this.bucketMapper.reportUnusedSchedules(bucket.schedules, used),
+      ...this.bucketMapper.reportUnusedSchedules(bucket, used),
     ];
     const context: IImportReportContext = {
       source: scope.source,
@@ -95,6 +100,26 @@ export class RunscopeImportPlannerService {
   }
 
   /**
+   * The naming pass: moves the environments' and every check's secrets once and keeps only the registry it ends with.
+   *
+   * @param source - the tests.
+   * @param bucket - the mapped environments and schedules.
+   * @param environments - the mapped environments file.
+   * @param bucketSlug - names the empty check the environments are moved beside.
+   * @returns every secret value of the bucket with its environment variable name; never written.
+   */
+  private nameBucketSecrets(
+    source: IRunscopeImportSource,
+    bucket: IMappedBucket,
+    environments: IMonitorEnvironmentsFile,
+    bucketSlug: string,
+  ): ReadonlyMap<string, string> {
+    const first = this.checkAssembler.moveEnvironmentSecrets(environments, bucketSlug, new Map());
+    const mappedTests = this.assembleChecks(source, bucket, first, new Set());
+    return mappedTests.at(-1)?.moved.secretNames ?? first.secretNames;
+  }
+
+  /**
    * Builds each test's check in order, threading each move's outcome into the next.
    *
    * @param source - the tests.
@@ -116,12 +141,7 @@ export class RunscopeImportPlannerService {
       if (schedule !== null) {
         used.add(schedule);
       }
-      const mappedTest = this.checkAssembler.assembleCheck(
-        test,
-        schedule,
-        bucket.environments,
-        previous,
-      );
+      const mappedTest = this.checkAssembler.assembleCheck(test, schedule, bucket, previous);
       previous = mappedTest.moved;
       mappedTests.push(mappedTest);
     }

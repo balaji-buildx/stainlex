@@ -127,6 +127,24 @@ describe('ImportSecretService', () => {
     ]);
   });
 
+  it('moves a form-encoded body value judged by its key (final review B-C1)', () => {
+    const file = checkOf([
+      {
+        request: {
+          method: 'POST',
+          url: 'https://api.example.com/token',
+          text: 'username=admin&password=hunter2',
+        },
+      },
+    ]);
+
+    const outcome = importSecret.moveSecrets(file, noEnvironments);
+
+    expect(outcome.file.steps[0]?.request?.text).toBe(
+      'username=admin&password={{env.RUNSCOPE_PASSWORD}}',
+    );
+  });
+
   it('moves URL user info and a token query value', () => {
     const file = checkOf([
       {

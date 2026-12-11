@@ -1,3 +1,4 @@
+import { formBodyPattern, formContentType } from '../constants/monitor-literal.constant.js';
 import type { ILiteralCandidate } from '../interfaces/i-literal-candidate.js';
 import type { IMonitorAssertionConfig } from '../interfaces/i-monitor-assertion-config.js';
 import type { IMonitorCheckFile } from '../interfaces/i-monitor-check-file.js';
@@ -24,7 +25,8 @@ export class MonitorFileRewriterService {
    * @param file - the check file.
    * @param replace - returns the text a literal is written as.
    * @returns a copy with `variables`; each step's request URL and path, headers, query, form, multipart values,
-   *   `json` and `text`; `with`; string assertion values; and every script literal rewritten. Each literal is named
+   *   `json` and `text` (pair by pair when form-encoded); `with`; string assertion values; and every script literal
+   *   rewritten. Each literal is named
    *   by its key, header, variable, parameter or part name, or `''` when it has none, and filed at its JSON Pointer
    *   segments.
    */
@@ -136,7 +138,9 @@ export class MonitorFileRewriterService {
       );
     }
     if (request.text !== undefined) {
-      rewritten.text = replace({ name: '', value: request.text, segments: [...at, 'text'] });
+      rewritten.text = this.isFormBody(request, request.text)
+        ? this.literalRewriterService.rewriteForm(request.text, [...at, 'text'], replace)
+        : replace({ name: '', value: request.text, segments: [...at, 'text'] });
     }
     if (request.multipart !== undefined) {
       rewritten.multipart = request.multipart.map((part, index) => ({
@@ -148,6 +152,17 @@ export class MonitorFileRewriterService {
         }),
       }));
     }
+  }
+
+  /** Whether a text body is form-encoded: shaped `name=value&…`, or sent with the form content type. */
+  private isFormBody(request: IMonitorRequestConfig, text: string): boolean {
+    return (
+      formBodyPattern.test(text) ||
+      Object.entries(request.headers ?? {}).some(
+        ([name, value]) =>
+          name.toLowerCase() === 'content-type' && value.toLowerCase().startsWith(formContentType),
+      )
+    );
   }
 
   /** A string `value` is named by the assertion's header `name`, or `''`; other values stay. */

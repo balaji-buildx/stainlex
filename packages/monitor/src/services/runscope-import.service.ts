@@ -7,7 +7,7 @@ import type { IRunscopeImportScope } from '../interfaces/i-runscope-import-scope
 import type { IRunscopeImportSource } from '../interfaces/i-runscope-import-source.js';
 import { CheckFileWriterService } from './check-file-writer.service.js';
 import type { RunscopeBucketPullService } from './runscope-bucket-pull.service.js';
-import { toSlug } from './runscope-check-assembler.service.js';
+import { toSlug } from './check-name.function.js';
 import type { RunscopeExportReaderService } from './runscope-export-reader.service.js';
 import type { RunscopeImportPlannerService } from './runscope-import-planner.service.js';
 

@@ -19,3 +19,12 @@ export const scriptLiteralPattern =
  * even indexes and the parts at the odd ones.
  */
 export const scriptInterpolationPattern = /(\$\{[^}]*\})/;
+
+/**
+ * A text body that is form-encoded, `name=value&name=value`: each name a run of URL-safe characters, each value
+ * anything up to the next `&`. Such a body is rewritten pair by pair, each value named by its key (final review B-C1).
+ */
+export const formBodyPattern = /^[\w.~%+[\]-]+=[^&]*(?:&[\w.~%+[\]-]+=[^&]*)*$/u;
+
+/** The media type that marks a text body as form-encoded whatever its shape. */
+export const formContentType = 'application/x-www-form-urlencoded';

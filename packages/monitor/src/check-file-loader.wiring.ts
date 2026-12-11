@@ -10,9 +10,10 @@ import { CheckFileSchemaService } from './services/check-file-schema.service.js'
 import { CheckFileSemanticService } from './services/check-file-semantic.service.js';
 import { DurationParserService } from './services/duration-parser.service.js';
 import { JsonPathService } from './services/json-path.service.js';
-import { LiteralCandidateCollectorService } from './services/literal-candidate-collector.service.js';
+import { LiteralRewriterService } from './services/literal-rewriter.service.js';
 import { LiteralSecretScannerService } from './services/literal-secret-scanner.service.js';
 import { LoadedCheckBuilderService } from './services/loaded-check-builder.service.js';
+import { MonitorFileRewriterService } from './services/monitor-file-rewriter.service.js';
 import { ScheduleService } from './services/schedule.service.js';
 import { SecretShapeService } from './services/secret-shape.service.js';
 import { TemplateParserService } from './services/template-parser.service.js';
@@ -38,7 +39,7 @@ export function createCheckFileLoader(
         diagnostics,
         templates,
         new SecretShapeService(),
-        new LiteralCandidateCollectorService(),
+        new MonitorFileRewriterService(new LiteralRewriterService()),
       ),
       diagnostics,
     ),

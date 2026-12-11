@@ -46,6 +46,25 @@ export class LiteralRewriterService {
   }
 
   /**
+   * Rewrites a form-encoded text body pair by pair, as {@link rewriteUrl} does a query string.
+   *
+   * @param body - the body as written, `name=value&…`.
+   * @param segments - the path to the body; every literal of it is filed there.
+   * @param replace - returns the text a literal is written as.
+   * @returns the body with each `name=value` value named by its key and each bare token named `''` replaced.
+   */
+  rewriteForm(
+    body: string,
+    segments: readonly string[],
+    replace: (candidate: ILiteralCandidate) => string,
+  ): string {
+    return body
+      .split('&')
+      .map((pair) => this.rewriteQueryPair(pair, segments, replace))
+      .join('&');
+  }
+
+  /**
    * Rewrites each string literal of a script.
    *
    * @param source - the script as written.

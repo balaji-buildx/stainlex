@@ -8,7 +8,7 @@ import type { IRunscopeImportSource } from '../interfaces/i-runscope-import-sour
 import type { IRunscopeTestExport } from '../interfaces/i-runscope-test-export.js';
 import type { IRunscopeUnknownField } from '../interfaces/i-runscope-unknown-field.js';
 import type { ImportItemBuilderService } from './import-item-builder.service.js';
-import { toSlug } from './runscope-check-assembler.service.js';
+import { toSlug, toUniqueSlugs } from './check-name.function.js';
 import type { RunscopeEnvironmentMapperService } from './runscope-environment-mapper.service.js';
 import type { RunscopeScheduleMapperService } from './runscope-schedule-mapper.service.js';
 import type { RunscopeScriptMapperService } from './runscope-script-mapper.service.js';
@@ -44,26 +44,41 @@ export class RunscopeBucketMapperService {
    * Maps the environments and schedules of an import source and reports its unknown keys.
    *
    * @param source - what was read from files or pulled.
-   * @returns the environments that can be filed under a name, the schedules that can be written, and every finding:
-   *   unknown keys first, then the environments', then the schedules'.
+   * @returns the environments that can be filed under a name (a later one of a taken name renamed `-2`, `-3`), the
+   *   schedules that can be written (each naming its environment as renamed), each test's distinct check name, and
+   *   every finding: unknown keys first, then the environments', then the schedules'.
    */
   mapBucket(source: IRunscopeImportSource): IMappedBucket {
     const items = source.unknownFields.map((field) => this.reportUnknownField(field));
-    const environments = source.environments.flatMap((environment, index) =>
+    const mappedEnvironments = source.environments.flatMap((environment, index) =>
       this.mapEnvironment(environment, source.environments, index, items),
     );
+    const environments = this.renameDuplicateEnvironments(mappedEnvironments, source, items);
+    const testNames = toUniqueSlugs(
+      source.tests.map((test) => test.name),
+      'test',
+    );
+    const checkNames = new Map(source.tests.map((test, index) => [test, testNames[index] ?? '']));
     const schedules = source.schedules.flatMap((entry, index) => {
       const sourcePath = `/schedules/${index}`;
       const site: IImportSite = {
-        testName: entry.test === null ? schedulesTestName : toSlug(entry.test.name),
+        testName: this.resolveTestName(entry.test, checkNames),
         stepIndex: null,
         sourcePath,
       };
       const mapped = this.scheduleMapper.mapSchedule(entry.schedule, source.environments, site);
       items.push(...mapped.items);
-      return mapped.value === null ? [] : [{ test: entry.test, mapped: mapped.value, sourcePath }];
+      if (mapped.value === null) {
+        return [];
+      }
+      const scheduled = environments.find(
+        ({ source: environment }) =>
+          environment.id !== undefined && environment.id === entry.schedule.environment_id,
+      );
+      const environment = scheduled?.mapped.name ?? mapped.value.environment;
+      return [{ test: entry.test, mapped: { ...mapped.value, environment }, sourcePath }];
     });
-    return { environments, schedules, items };
+    return { environments, schedules, checkNames, items };
   }
 
   /**
@@ -85,20 +100,20 @@ export class RunscopeBucketMapperService {
    * Reports each schedule no check took: Runscope runs a test on up to ten schedules (raw 10 section 1.2), a check has
    * one.
    *
-   * @param schedules - the import's schedules that can be written.
+   * @param bucket - the import's schedules that can be written and each test's check name.
    * @param used - the schedules a check took.
    * @returns one `manual` finding per schedule left out.
    */
   reportUnusedSchedules(
-    schedules: readonly IMappedBucketSchedule[],
+    bucket: IMappedBucket,
     used: ReadonlySet<IMappedBucketSchedule>,
   ): IImportItem[] {
-    return schedules
+    return bucket.schedules
       .filter((schedule) => !used.has(schedule))
       .map((schedule) =>
         this.itemBuilder.manual(
           {
-            testName: schedule.test === null ? schedulesTestName : toSlug(schedule.test.name),
+            testName: this.resolveTestName(schedule.test, bucket.checkNames),
             stepIndex: null,
             sourcePath: schedule.sourcePath,
           },
@@ -157,6 +172,54 @@ export class RunscopeBucketMapperService {
         requestScripts: requestScripts.value,
       },
     ];
+  }
+
+  /**
+   * Gives each environment whose name an earlier one took a distinct name, `-2`, `-3` in source order, so neither is
+   * dropped from `environments.yml` (final review B-I2).
+   *
+   * @param environments - the mapped environments, in source order.
+   * @param source - the import source, for each environment's place.
+   * @param items - receives one `withChanges` finding per rename.
+   * @returns the environments, the duplicates renamed.
+   */
+  private renameDuplicateEnvironments(
+    environments: readonly IMappedBucketEnvironment[],
+    source: IRunscopeImportSource,
+    items: IImportItem[],
+  ): IMappedBucketEnvironment[] {
+    const taken = new Set<string>();
+    return environments.map((entry) => {
+      const { name } = entry.mapped;
+      let unique = name;
+      for (let suffix = 2; taken.has(unique); suffix += 1) {
+        unique = `${name}-${suffix}`;
+      }
+      taken.add(unique);
+      if (unique === name) {
+        return entry;
+      }
+      items.push(
+        this.itemBuilder.withChanges(
+          {
+            testName: environmentsTestName,
+            stepIndex: null,
+            sourcePath: `/environments/${source.environments.indexOf(entry.source)}/name`,
+          },
+          `An earlier environment is also named "${name}", so this one is written as "${unique}".`,
+          `Check the checks that run in "${unique}"; rename it in environments.yml and those checks if you wish.`,
+        ),
+      );
+      return { ...entry, mapped: { ...entry.mapped, name: unique } };
+    });
+  }
+
+  /** The check name findings about a test's schedule are filed under; `schedules` for a file's schedule. */
+  private resolveTestName(
+    test: IRunscopeTestExport | null,
+    checkNames: ReadonlyMap<IRunscopeTestExport, string>,
+  ): string {
+    return test === null ? schedulesTestName : (checkNames.get(test) ?? toSlug(test.name));
   }
 
   /**

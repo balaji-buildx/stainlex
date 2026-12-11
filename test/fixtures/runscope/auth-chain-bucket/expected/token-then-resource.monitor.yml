@@ -55,6 +55,7 @@ steps:
       url: "{{baseUrl}}/oauth/revoke"
       headers:
         Authorization: Bearer {{accessToken}}
+      text: token={{accessToken}}&client_id=fixture-client&client_secret={{env.RUNSCOPE_CLIENT_SECRET_3}}
     assert:
       - source: status
         is: equals
