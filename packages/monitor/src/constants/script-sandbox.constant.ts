@@ -36,3 +36,11 @@ export const allowedHostPattern =
  * The step executor cuts it to the step's timeout, which the check runner has already cut to the check's deadline.
  */
 export const scriptTimeoutMs = 5_000;
+
+/**
+ * How long Deno may take to start before the script runs, in milliseconds, added to the process timeout and never to
+ * the script's own limit (F48, appendix K). A cold start (the first run after boot, or a loaded machine) was measured
+ * at 5 to 9 s; the shim bounds the script itself by `timeoutMs`, so this allowance only widens the process's kill
+ * time, which the check's deadline still cuts.
+ */
+export const denoStartupAllowanceMs = 15_000;

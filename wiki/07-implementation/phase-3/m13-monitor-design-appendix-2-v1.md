@@ -177,3 +177,9 @@ Dated 2026-12-11 (controller, pre-flight). Appendix 1 is not rewritten; where it
    `--no-report-file` the card has no "View full run". `ISlackRunLinks` gains `editCheckPaths`: each check file's path
    from the repository root (`GITHUB_WORKSPACE`, else `CI_PROJECT_DIR`, else the start directory), `/`-separated; a
    check outside the root gets no Edit check link.
+10. **§10 script time limit (F1, dated 2026-12-11).** The 5 s `scriptTimeoutMs` bounds the script alone, not Deno's
+    start-up (a cold start measured 5 to 9 s, enough to fail a good script). The process timeout is
+    `scriptTimeoutMs + denoStartupAllowanceMs` (15 s), cut to the time left of the check's deadline (task 936), which
+    stays the outer bound. `IScriptRunRequest` gains `deadlineMs`. The shim gets `timeoutMs` on stdin and ends an
+    awaiting script at it with `the script ran past N ms`; an endless synchronous loop cannot be cut inside the shim,
+    so the process timeout kills it, with the same reason.

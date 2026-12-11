@@ -13,6 +13,8 @@ export interface IScriptRunRequest {
   allowedHosts: string[];
   /** The request, the response and the variables the script sees. */
   context: IScriptContext;
-  /** How long the script may run, in milliseconds. */
+  /** How long the script itself may run, in milliseconds; Deno's start-up does not count against it. */
   timeoutMs: number;
+  /** How long is left of the check's deadline, in milliseconds: the most the whole process may take. */
+  deadlineMs: number;
 }

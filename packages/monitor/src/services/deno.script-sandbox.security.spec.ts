@@ -115,6 +115,7 @@ describe('DenoScriptSandbox security (F48, task 958)', () => {
       allowedHosts,
       context: createContext({}),
       timeoutMs,
+      deadlineMs: testTimeoutMs,
     });
 
   beforeAll(async () => {

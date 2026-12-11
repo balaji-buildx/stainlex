@@ -15,6 +15,7 @@ import {
   denoHeapLimitMarker,
   denoHeapLimitSignals,
   denoSeedCommand,
+  denoStartupAllowanceMs,
   scriptHeapLimitMb,
   scriptOutputLimitChars,
 } from '../constants/script-sandbox.constant.js';
@@ -93,7 +94,9 @@ export class DenoScriptSandbox implements IScriptSandbox {
    * Builds the Deno command line for one script.
    *
    * @param request - the script.
-   * @returns the child process: `deno run <flags> [--allow-net=<hosts>] <shim>`, the script and its context on stdin.
+   * @returns the child process: `deno run <flags> [--allow-net=<hosts>] <shim>`, the script, its context and its time
+   *   limit on stdin. Its own timeout is the script's limit plus {@link denoStartupAllowanceMs}, cut to the check's
+   *   deadline.
    */
   private toProcessRequest(request: IScriptRunRequest): IChildProcessRequest {
     const hosts = [...new Set(request.allowedHosts)].sort();
@@ -104,10 +107,14 @@ export class DenoScriptSandbox implements IScriptSandbox {
       args: [...denoRunFlags, ...netFlags, shimPath],
       cwd: dirname(shimPath),
       environment: { DENO_DIR: this.denoDirectory, NO_COLOR: '1' },
-      timeoutMs: request.timeoutMs,
+      timeoutMs: Math.min(request.timeoutMs + denoStartupAllowanceMs, request.deadlineMs),
       outputLimitChars: scriptOutputLimitChars,
       isEnvironmentIsolated: true,
-      stdin: JSON.stringify({ source: request.source, context: request.context }),
+      stdin: JSON.stringify({
+        source: request.source,
+        context: request.context,
+        timeoutMs: request.timeoutMs,
+      }),
     };
   }
 }

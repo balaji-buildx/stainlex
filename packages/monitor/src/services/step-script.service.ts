@@ -116,6 +116,7 @@ export class StepScriptService {
         allowedHosts: [...context.allowedHosts],
         context: scriptContext,
         timeoutMs: Math.min(scriptTimeoutMs, step.timeoutMs),
+        deadlineMs: step.timeoutMs,
       });
     } catch (error) {
       if (!(error instanceof DomainException)) {

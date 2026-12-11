@@ -14,6 +14,7 @@ import {
 } from '@stainlex/writer-kit';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { denoStartupAllowanceMs } from '../constants/script-sandbox.constant.js';
 import { MonitorFailureKind } from '../enums/monitor-failure-kind.enum.js';
 import { MonitorStepStatus } from '../enums/monitor-step-status.enum.js';
 import { ScriptPhase } from '../enums/script-phase.enum.js';
@@ -38,6 +39,9 @@ const seededDenoDirectory = join(repositoryRoot, '.cache', 'deno-dir');
 
 /** Long enough for a cold Deno start under a loaded machine; spike 904 measured about 0.2 s. */
 const scriptTimeoutMs = 20_000;
+
+/** A check deadline far past the script limit, so only the limit and the allowance set the process timeout. */
+const deadlineMs = 600_000;
 
 /**
  * A toolchain that answers the seeded Deno and counts how often it was asked.
@@ -114,6 +118,7 @@ describe('DenoScriptSandbox (F48, task 957)', () => {
       allowedHosts,
       context: createContext(variables, true),
       timeoutMs: scriptTimeoutMs,
+      deadlineMs,
     });
 
   beforeAll(async () => {
@@ -140,8 +145,37 @@ describe('DenoScriptSandbox (F48, task 957)', () => {
       allowedHosts: [],
       context: createContext({}),
       timeoutMs: scriptTimeoutMs,
+      deadlineMs,
     });
     expect(lazyToolchain.resolveCount).toBe(1);
+  });
+
+  it('cuts the process timeout, script limit plus start-up allowance, to the check deadline', async () => {
+    const cutDeadlineMs = scriptTimeoutMs + 1_000;
+    await sandbox.runScript({
+      source: '',
+      phase: ScriptPhase.before,
+      allowedHosts: [],
+      context: createContext({}),
+      timeoutMs: scriptTimeoutMs,
+      deadlineMs: cutDeadlineMs,
+    });
+    expect(runner.requests.at(-1)?.timeoutMs).toBe(cutDeadlineMs);
+  });
+
+  it('ends an awaiting script at its own limit inside the shim, not at the process timeout', async () => {
+    const outcome = await sandbox.runScript({
+      source: 'await new Promise((resolve) => setTimeout(resolve, 60_000));',
+      phase: ScriptPhase.after,
+      allowedHosts: [],
+      context: createContext({}, true),
+      timeoutMs: 500,
+      deadlineMs,
+    });
+    expect(outcome.failure).toEqual({
+      kind: MonitorFailureKind.script,
+      reason: 'the script ran past 500 ms',
+    });
   });
 
   it('runs isolated with only DENO_DIR and NO_COLOR, and no --allow-net without hosts', async () => {
@@ -151,7 +185,7 @@ describe('DenoScriptSandbox (F48, task 957)', () => {
     expect(request?.isEnvironmentIsolated).toBe(true);
     expect(request?.environment).toEqual({ DENO_DIR: seededDenoDirectory, NO_COLOR: '1' });
     expect(request?.outputLimitChars).toBe(65_536);
-    expect(request?.timeoutMs).toBe(scriptTimeoutMs);
+    expect(request?.timeoutMs).toBe(scriptTimeoutMs + denoStartupAllowanceMs);
     expect(request?.args.slice(0, 6)).toEqual([
       'run',
       '--no-prompt',
@@ -180,6 +214,7 @@ describe('DenoScriptSandbox (F48, task 957)', () => {
       allowedHosts: [],
       context: createContext(first.variables),
       timeoutMs: scriptTimeoutMs,
+      deadlineMs,
     });
     expect(second.variables).toEqual({ ...first.variables, path: '/items/42' });
   });
@@ -242,6 +277,7 @@ describe('DenoScriptSandbox (F48, task 957)', () => {
       allowedHosts: [],
       context: createContext({ kept: 'yes' }),
       timeoutMs: scriptTimeoutMs,
+      deadlineMs,
     });
     expect(outcome.variables).toEqual({ kept: 'yes' });
     expect(outcome.failure?.kind).toBe(MonitorFailureKind.script);
@@ -333,6 +369,7 @@ describe('DenoScriptSandbox (F48, task 957)', () => {
       allowedHosts: [],
       context: createContext({}, true),
       timeoutMs: scriptTimeoutMs,
+      deadlineMs,
     });
     expect(outcome.failure).toEqual({
       kind: MonitorFailureKind.script,
