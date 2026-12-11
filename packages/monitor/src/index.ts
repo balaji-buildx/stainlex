@@ -181,3 +181,8 @@ export { OperationCredentialService } from './services/operation-credential.serv
 export { OperationLookupService } from './services/operation-lookup.service.js';
 export { OperationRequestService } from './services/operation-request.service.js';
 export type { ICredentialRead } from './interfaces/i-credential-read.js';
+export { RunscopeScriptMapperService } from './services/runscope-script-mapper.service.js';
+export {
+  javaScriptBuiltInGlobals,
+  runscopeShimGlobals,
+} from './constants/runscope-shim-globals.constant.js';
