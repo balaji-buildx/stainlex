@@ -19,6 +19,8 @@ export interface IStepContext {
   defaultTimeoutMs: number;
   /** The secrets to remove from every text the step reports; the run's one set. */
   redactionSet: IRedactionSet;
+  /** The only hosts the step's scripts may reach: the check's own, from its pre-flight (task 959). */
+  allowedHosts: readonly string[];
   /** The SDK model; `null` when no selected check needs it. */
   apiModel: IMonitorApiModel | null;
   /** The run's one Ajv instance. */

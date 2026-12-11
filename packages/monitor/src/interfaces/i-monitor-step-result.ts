@@ -24,4 +24,13 @@ export interface IMonitorStepResult {
   assertions: IMonitorAssertionResult[];
   /** The names of the variables the step extracted; never their values. */
   extracted: string[];
+  /** What the step's before and after scripts logged, in order, redacted; empty when it has no script (task 959). */
+  logLines: string[];
+  /** How many of the step's before and after scripts ran; `0` when it has none (task 959). */
+  scriptsRun: number;
+  /**
+   * How many of the scripts that ran passed: ended without a script failure and with no failed assertion; `0` when
+   * the step has none (task 959).
+   */
+  scriptsPassed: number;
 }

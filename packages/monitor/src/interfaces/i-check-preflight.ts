@@ -15,6 +15,11 @@ export interface ICheckPreflight {
   missingEnvironmentNames: readonly string[];
   /** The secrets the check's results must never show. */
   redactionSet: IRedactionSet;
+  /**
+   * The hosts the check's scripts may reach (design §10): its base URL's and those of its steps' `url`s that resolve
+   * before the run, sorted, once each (task 959).
+   */
+  allowedHosts: readonly string[];
   /** `Monitor/EnvironmentVariableMissing` and `Monitor/ApiModelUnavailable`, when raised; empty otherwise. */
   diagnostics: readonly IDiagnostic[];
 }

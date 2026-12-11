@@ -16,6 +16,7 @@ import { LoopbackOnlyHttpRequester } from '../test-support/loopback-only.spec-su
 import { NodeHttpRequester } from './node.http-requester.js';
 import { buildCardsApiModel, cardsStepContext } from './operation-model.spec-support.js';
 import { StepExecutorService } from './step-executor.service.js';
+import { RefusingScriptSandbox } from '../test-support/refusing-script-sandbox.spec-support.js';
 
 const { scriptedServer } = createConformanceModule(
   createSourcePositionsModule().yamlSourceService,
@@ -53,6 +54,7 @@ function run(
   const executor = new StepExecutorService(
     new LoopbackOnlyHttpRequester(new NodeHttpRequester(clock)),
     new FakeTimer(clock),
+    new RefusingScriptSandbox(),
   );
   return executor.execute({ config, index: 1, label: 'step', timeoutMs: 5000 }, context, signal);
 }
