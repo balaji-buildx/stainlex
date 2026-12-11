@@ -20,7 +20,8 @@ export class CheckTransitionService {
    * Finds each check that recovered or missed runs.
    *
    * @param input - the previous state, this run's results, its time, the runner's interval and each check's interval.
-   * @returns one transition per such check, sorted by name; a check with no state entry has none.
+   * @returns one transition per such check, sorted by name; a check with no state entry has none. A result's
+   *   `overlapSkipped` fires are not counted again as missed runs.
    */
   computeTransitions(input: ITransitionInput): ICheckTransition[] {
     const previousByName = this.indexByName(input.previous.checks);
@@ -81,7 +82,10 @@ export class CheckTransitionService {
       failedRuns: isRecovered ? previous.consecutiveFailures : 0,
       failingSince:
         isRecovered && previous.failingSince !== null ? new Date(previous.failingSince) : null,
-      missedRuns: intervalMs === null ? 0 : this.countMissedRuns(gapMs, intervalMs),
+      missedRuns:
+        intervalMs === null
+          ? 0
+          : Math.max(0, this.countMissedRuns(gapMs, intervalMs) - result.overlapSkipped),
       lastRunAt,
       gapMs,
       intervalMs,

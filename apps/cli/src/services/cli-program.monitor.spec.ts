@@ -118,6 +118,37 @@ describe('stainlex monitor', () => {
     expect(daemonRequests[0]?.checkDirectory).toBe('monitors');
   });
 
+  it('prints one jsonl line per daemon run', async () => {
+    const { exitCode, stdout } = await runCli(['--format', 'jsonl', 'monitor', 'daemon'], {
+      daemon: (_request, onRun) => {
+        onRun.onRun(passingReport);
+        onRun.onRun(passingReport);
+        return Promise.resolve();
+      },
+    });
+
+    expect(exitCode).toBe(ExitCode.success);
+    expect(stdout.split('\n')).toEqual([
+      JSON.stringify(passingReport),
+      JSON.stringify(passingReport),
+      '',
+    ]);
+  });
+
+  it('prints a failed daemon pass to stderr and keeps stdout for runs', async () => {
+    const { exitCode, stdout, stderr } = await runCli(['--format', 'jsonl', 'monitor', 'daemon'], {
+      daemon: (_request, onRun) => {
+        onRun.onPassFailed('2026-12-11T00:00:00.000Z the state file cannot be written');
+        onRun.onRun(passingReport);
+        return Promise.resolve();
+      },
+    });
+
+    expect(exitCode).toBe(ExitCode.success);
+    expect(stderr).toBe('error: 2026-12-11T00:00:00.000Z the state file cannot be written\n');
+    expect(stdout).toBe(`${JSON.stringify(passingReport)}\n`);
+  });
+
   it('refuses jsonl on monitor run', async () => {
     const { exitCode } = await runCli(['--format', 'jsonl', 'monitor', 'run']);
 

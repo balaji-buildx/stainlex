@@ -64,7 +64,11 @@ export class MonitorCommandService {
       commandRun,
       inputs,
     );
-    new MonitorDaemonCommandService().register(monitor, commandRun, inputs);
+    new MonitorDaemonCommandService(this.monitorRunReporterService).register(
+      monitor,
+      commandRun,
+      inputs,
+    );
     new MonitorInitCommandService(this.monitorReporterService, this.exitCodeService).register(
       monitor,
       commandRun,

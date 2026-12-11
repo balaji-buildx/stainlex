@@ -8,15 +8,21 @@ import type { ICliOptions } from '../interfaces/i-cli-options.js';
 import type { ICommandRun } from '../interfaces/i-command-run.js';
 import type { IMonitorCommandInputs } from '../interfaces/i-monitor-command-inputs.js';
 import type { IMonitorDaemonCommandOptions } from '../interfaces/i-monitor-daemon-command-options.js';
+import type { MonitorRunReporterService } from './monitor-run-reporter.service.js';
 
 /**
  * Adds `stainlex monitor daemon` to the `monitor` group (F48, design §3.4, §8.3).
  *
  * @remarks
- * Prints nothing yet: the listener is the one place lane A's `MonitorRunReporterService.reportRunLine` is wired in,
- * one `jsonl` line or one summary per run.
+ * Prints each completed run through `MonitorRunReporterService.reportRunLine`: one `jsonl` line or one summary line;
+ * a failed pass is one `error:` line on stderr, and the daemon goes on.
  */
 export class MonitorDaemonCommandService {
+  /**
+   * @param monitorRunReporterService - prints each run's line.
+   */
+  constructor(private readonly monitorRunReporterService: MonitorRunReporterService) {}
+
   /**
    * Adds `daemon` with `--dir`, `--state`, `--environment` and `--label`: runs every check when it is due, until the
    * first SIGINT or SIGTERM.
@@ -46,7 +52,10 @@ export class MonitorDaemonCommandService {
             environment: inputs.resolveEnvironment(),
             buildSource: inputs.toBuildSource(globals),
           },
-          { onRun: () => undefined },
+          {
+            onRun: (report) => this.monitorRunReporterService.reportRunLine(report, globals.format),
+            onPassFailed: (message) => this.monitorRunReporterService.reportPassFailure(message),
+          },
           commandRun.interruptSignal,
         );
       });

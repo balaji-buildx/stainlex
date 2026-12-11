@@ -10,4 +10,12 @@ export interface IMonitorRunListener {
    * @param report - the run's report.
    */
   onRun(report: IMonitorRunReport): void;
+
+  /**
+   * Called when a pass of the daemon failed, such as a state file that could not be written; the daemon goes on at
+   * the next fire.
+   *
+   * @param message - what failed, with the time from `IClock`, every secret the checks use redacted.
+   */
+  onPassFailed(message: string): void;
 }
