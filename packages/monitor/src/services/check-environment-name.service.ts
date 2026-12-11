@@ -2,6 +2,7 @@ import type { JsonValue } from '@stainlex/config';
 
 import { TemplateTokenKind } from '../enums/template-token-kind.enum.js';
 import type { IMonitorCheckFile } from '../interfaces/i-monitor-check-file.js';
+import type { IMonitorEnvironmentsFile } from '../interfaces/i-monitor-environments-file.js';
 import type { IMonitorRequestConfig } from '../interfaces/i-monitor-request-config.js';
 import type { IMonitorStepConfig } from '../interfaces/i-monitor-step-config.js';
 import type { TemplateParserService } from './template-parser.service.js';
@@ -24,6 +25,25 @@ export class CheckEnvironmentNameService {
       ...Object.values(file.variables ?? {}),
       ...file.steps.flatMap((step) => this.listStepTexts(step)),
     ];
+    const names = texts
+      .flatMap((text) => this.templateParserService.parse(text))
+      .filter((token) => token.kind === TemplateTokenKind.environment)
+      .map((token) => token.text);
+    return [...new Set(names)].sort();
+  }
+
+  /**
+   * Lists every `{{env.NAME}}` in an environments file: each environment's base URL, variables and headers.
+   *
+   * @param file - the validated environments file, or `null` when the directory has none.
+   * @returns the names without repeats, sorted.
+   */
+  collectFromEnvironments(file: IMonitorEnvironmentsFile | null): string[] {
+    const texts = Object.values(file?.environments ?? {}).flatMap((environment) => [
+      environment.baseUrl ?? '',
+      ...this.listMapValues(environment.variables),
+      ...this.listMapValues(environment.headers),
+    ]);
     const names = texts
       .flatMap((text) => this.templateParserService.parse(text))
       .filter((token) => token.kind === TemplateTokenKind.environment)

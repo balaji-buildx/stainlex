@@ -9,6 +9,8 @@ export interface ICheckFileLoad {
   checks: ILoadedCheck[];
   /** `monitors/environments.yml`; `null` when it is absent or invalid. */
   environments: IMonitorEnvironmentsFile | null;
+  /** Every `{{env.NAME}}` `environments.yml` reads, sorted and without repeats; empty when `environments` is `null`. */
+  environmentNames: string[];
   /** Every `Monitor/*` finding raised while loading, invalid files included. */
   diagnostics: IDiagnostic[];
 }

@@ -52,9 +52,11 @@ export class CheckFileLoaderService {
         checks.push(check);
       }
     }
+    const environments = this.loadEnvironments(`${root}/${environmentsFileName}`, diagnostics);
     return {
       checks,
-      environments: this.loadEnvironments(`${root}/${environmentsFileName}`, diagnostics),
+      environments,
+      environmentNames: this.loadedCheckBuilderService.buildEnvironmentNames(environments),
       diagnostics,
     };
   }

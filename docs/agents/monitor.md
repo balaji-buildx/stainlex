@@ -1,3 +1,6 @@
+---
+title: stainlex monitor, a guide for AI agents
+---
 # stainlex monitor: a guide for AI agents
 
 This page is for an agent that has nothing else to go on. Follow it top to bottom and you can create, run, debug and
@@ -18,15 +21,13 @@ npx --yes @stainlex/cli@<version> monitor run
 ```
 
 Until then, run stainlex from a checkout of its repository. Everything below says `stainlex`; from a checkout, read
-that as `node apps/cli/dist/main.js`:
+that as `node apps/cli/dist/main.js`. The last line checks that it works:
 
 ```sh
 pnpm install
 pnpm build
-node apps/cli/dist/main.js monitor schema
+node apps/cli/dist/main.js --version
 ```
-
-Check that it works with `stainlex --version`.
 
 ## 2. Write a check
 

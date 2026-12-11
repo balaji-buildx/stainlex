@@ -348,24 +348,21 @@ Imported 2026-12-11 by stainlex 0.0.0 from checkout-bucket/tests.json, environme
 - `/environments/0/stop_on_failure`: stop_on_failure is false; its Runscope behaviour is UNCONFIRMED. stainlex always ends an attempt at the first failed step. Check the step order still makes sense when the first failed step ends the run.
 - `/environments/1/stop_on_failure`: stop_on_failure is false; its Runscope behaviour is UNCONFIRMED. stainlex always ends an attempt at the first failed step. Check the step order still makes sense when the first failed step ends the run.
 - `/environments/Production/variables/apiKey`: A secret-shaped value moved to {{env.RUNSCOPE_API_KEY}}. Set the environment variable RUNSCOPE_API_KEY where the check runs.
-- `/environments/Production/variables/baseUrl`: A secret-shaped value moved to {{env.RUNSCOPE_BASE_URL}}. Set the environment variable RUNSCOPE_BASE_URL where the check runs.
 - `/environments/Production/variables/merchantToken`: A secret-shaped value moved to {{env.RUNSCOPE_MERCHANT_TOKEN}}. Set the environment variable RUNSCOPE_MERCHANT_TOKEN where the check runs.
 - `/environments/Production/variables/webhookSecret`: A secret-shaped value moved to {{env.RUNSCOPE_WEBHOOK_SECRET}}. Set the environment variable RUNSCOPE_WEBHOOK_SECRET where the check runs.
-- `/environments/Shared/variables/baseUrl`: A secret-shaped value moved to {{env.RUNSCOPE_BASE_URL}}. Set the environment variable RUNSCOPE_BASE_URL where the check runs.
 - `/steps/2/assertions/1/comparison` (`order-history` step 2): "has_key" is UNCONFIRMED (assertion.comparison:has_key); matched to hasKey by the documented name. Confirm the name against a real Runscope export.
 - `/steps/6/assertions/1/comparison` (`catalogue` step 6): "has_value" is UNCONFIRMED (assertion.comparison:has_value); matched to hasValue by the documented name. Confirm the name against a real Runscope export.
 
 ## Secrets moved to env
 
 - `RUNSCOPE_API_KEY` at `/environments/Production/variables/apiKey`
-- `RUNSCOPE_BASE_URL` at `/environments/Production/variables/baseUrl`
-- `RUNSCOPE_BASE_URL` at `/environments/Shared/variables/baseUrl`
 - `RUNSCOPE_MERCHANT_TOKEN` at `/environments/Production/variables/merchantToken`
 - `RUNSCOPE_WEBHOOK_SECRET` at `/environments/Production/variables/webhookSecret`
 
 ## Values kept as plain text — review
 
-None.
+- `baseUrl` at `/environments/Production/baseUrl`
+- `baseUrl` at `/environments/Shared/baseUrl`
 
 ## Engine note
 

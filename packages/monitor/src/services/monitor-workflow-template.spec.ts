@@ -77,6 +77,29 @@ describe('the monitor workflow templates', () => {
     expect(text).not.toContain('__');
   });
 
+  it('maps the env names only environments.yml uses, with the checks', () => {
+    const environments = `environments:
+  production:
+    baseUrl: '{{env.BASE_URL}}'
+    variables:
+      apiKey: '{{env.API_KEY}}'
+    headers:
+      authorization: 'Basic {{env.BASIC_AUTH}}'
+`;
+    const github = run({ ...quiet, 'environments.yml': environments });
+    const lines = ['ALPHA_KEY', 'API_KEY', 'BASE_URL', 'BASIC_AUTH', 'ZED_KEY'].map(
+      (name) => `          ${name}: \${{ secrets.${name} }}
+`,
+    );
+    expect(readFileSync(join(github.root, githubPath), 'utf8')).toContain(
+      `        env:
+${lines.join('')}`,
+    );
+    const gitlab = run({ 'environments.yml': environments }, MonitorCiProvider.gitlab);
+    const text = readFileSync(join(gitlab.root, gitlab.outcome.writtenPaths[0] ?? ''), 'utf8');
+    expect(text).toContain('API_KEY, BASE_URL, BASIC_AUTH');
+  });
+
   it('restores and saves the state cache with a run-unique key', () => {
     const { root } = run(quiet);
     const text = readFileSync(join(root, githubPath), 'utf8');

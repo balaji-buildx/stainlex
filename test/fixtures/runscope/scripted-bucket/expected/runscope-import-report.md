@@ -74,19 +74,17 @@ Imported 2026-12-11 by stainlex 0.0.0 from scripted-bucket/tests.json, environme
 ## Needs attention
 
 - `/environments/0/stop_on_failure`: stop_on_failure is false; its Runscope behaviour is UNCONFIRMED. stainlex always ends an attempt at the first failed step. Check the step order still makes sense when the first failed step ends the run.
-- `/environments/Shared/variables/baseUrl`: A secret-shaped value moved to {{env.RUNSCOPE_BASE_URL}}. Set the environment variable RUNSCOPE_BASE_URL where the check runs.
 - `/steps/0/scripts/before` (`dates-and-hashes` step 0): A secret-shaped value moved to {{env.RUNSCOPE_DATES_AND_HASHES_STEP_0_SCRIPTS_BEFORE}}. Set the environment variable RUNSCOPE_DATES_AND_HASHES_STEP_0_SCRIPTS_BEFORE where the check runs.
 - `/steps/0/scripts/before` (`signed-request` step 0): A secret-shaped value moved to {{env.RUNSCOPE_SIGNED_REQUEST_STEP_0_SCRIPTS_BEFORE}}. Set the environment variable RUNSCOPE_SIGNED_REQUEST_STEP_0_SCRIPTS_BEFORE where the check runs.
 
 ## Secrets moved to env
 
-- `RUNSCOPE_BASE_URL` at `/environments/Shared/variables/baseUrl`
 - `RUNSCOPE_DATES_AND_HASHES_STEP_0_SCRIPTS_BEFORE` at `/steps/0/scripts/before`
 - `RUNSCOPE_SIGNED_REQUEST_STEP_0_SCRIPTS_BEFORE` at `/steps/0/scripts/before`
 
 ## Values kept as plain text — review
 
-None.
+- `baseUrl` at `/environments/Shared/baseUrl`
 
 ## Engine note
 

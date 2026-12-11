@@ -5,6 +5,7 @@ import type { ILoadedCheck } from '../interfaces/i-loaded-check.js';
 import type { ILoadedSchedule } from '../interfaces/i-loaded-schedule.js';
 import type { ILoadedStep } from '../interfaces/i-loaded-step.js';
 import type { IMonitorCheckFile } from '../interfaces/i-monitor-check-file.js';
+import type { IMonitorEnvironmentsFile } from '../interfaces/i-monitor-environments-file.js';
 import type { IMonitorStepConfig } from '../interfaces/i-monitor-step-config.js';
 import type { CheckEnvironmentNameService } from './check-environment-name.service.js';
 import type { DurationParserService } from './duration-parser.service.js';
@@ -37,6 +38,16 @@ export class LoadedCheckBuilderService {
       schedule: this.buildSchedule(file),
       steps: file.steps.map((config, position) => this.buildStep(file, config, position)),
     };
+  }
+
+  /**
+   * Lists the environment variables an environments file reads.
+   *
+   * @param environments - the validated environments file, or `null` when the directory has none.
+   * @returns the names without repeats, sorted.
+   */
+  buildEnvironmentNames(environments: IMonitorEnvironmentsFile | null): string[] {
+    return this.checkEnvironmentNameService.collectFromEnvironments(environments);
   }
 
   private buildSchedule(file: IMonitorCheckFile): ILoadedSchedule | null {

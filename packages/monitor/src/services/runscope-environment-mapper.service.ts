@@ -3,13 +3,15 @@ import type { IImportItem } from '../interfaces/i-import-item.js';
 import type { IMappedEnvironment } from '../interfaces/i-mapped-environment.js';
 import type { IMappedValue } from '../interfaces/i-mapped-value.js';
 import type { IMonitorCheckFile } from '../interfaces/i-monitor-check-file.js';
+import type { IMonitorEnvironmentConfig } from '../interfaces/i-monitor-environment-config.js';
 import type { IRunscopeEnvironment } from '../interfaces/i-runscope-environment.js';
 import type { IRunscopeEnvironmentSource } from '../interfaces/i-runscope-environment-source.js';
 import type { ImportItemBuilderService } from './import-item-builder.service.js';
 import type { RunscopeAuthMapperService } from './runscope-auth-mapper.service.js';
 import type { RunscopeNotificationMapperService } from './runscope-notification-mapper.service.js';
 import type { RunscopePayloadMapperService } from './runscope-payload-mapper.service.js';
-
+import { withoutKeys } from './without-keys.function.js';
+/** The Runscope variable that holds the environment's base URL; it becomes the environment's `baseUrl`. */
 /** The retries a check gets for `retry_on_failure: true`. */
 const retriesOnFailure = 1;
 
@@ -67,7 +69,7 @@ export class RunscopeEnvironmentMapperService {
     const headers = this.mapHeaders(child, parent.value);
     const checkSettings = this.mapCheckSettings(child, parent.value, environments);
     const config = {
-      ...(variables.value !== null && { variables: variables.value }),
+      ...variables.value,
       ...(headers.value !== null && { headers: headers.value }),
     };
     const items = [
@@ -137,10 +139,11 @@ export class RunscopeEnvironmentMapperService {
     return child.environment[field] !== undefined || parent === null ? child : parent;
   }
 
+  /** The environment's `baseUrl` and `variables`: the `baseUrl` variable becomes the environment's own `baseUrl`. */
   private mapVariables(
     child: IRunscopeEnvironmentSource,
     parent: IRunscopeEnvironmentSource | null,
-  ): IMappedValue<Record<string, string>> {
+  ): IMappedValue<Partial<IMonitorEnvironmentConfig>> {
     const own = child.environment.initial_variables;
     const inherited = withoutKeys(parent?.environment.initial_variables, own);
     const sources: Array<[IRunscopeEnvironmentSource | null, Record<string, string>]> = [
@@ -160,8 +163,12 @@ export class RunscopeEnvironmentMapperService {
         ),
       ];
     });
-    const variables = { ...inherited, ...own };
-    return { value: Object.keys(variables).length === 0 ? null : variables, items };
+    const { baseUrl, ...variables } = { ...inherited, ...own };
+    const value: Partial<IMonitorEnvironmentConfig> = {
+      ...(baseUrl !== undefined && { baseUrl }),
+      ...(Object.keys(variables).length > 0 && { variables }),
+    };
+    return { value, items };
   }
 
   private mapHeaders(
@@ -342,18 +349,4 @@ export class RunscopeEnvironmentMapperService {
     }
     return items;
   }
-}
-
-/**
- * A record without the keys another one has.
- *
- * @param record - the record to filter; absent gives an empty one.
- * @param keys - the record whose keys are dropped.
- * @returns the remaining entries, in their order.
- */
-function withoutKeys<T>(
-  record: Readonly<Record<string, T>> | undefined,
-  keys: Readonly<Record<string, T>> | undefined,
-): Record<string, T> {
-  return Object.fromEntries(Object.entries(record ?? {}).filter(([key]) => !(key in (keys ?? {}))));
 }
