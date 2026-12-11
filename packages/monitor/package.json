@@ -1,0 +1,32 @@
+{
+  "name": "@stainlex/monitor",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./test-support": {
+      "source": "./src/test-support/monitor.spec-support.ts"
+    }
+  },
+  "scripts": {
+    "build": "tsc -b tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run --root ../.. --project unit --project unit-process packages/monitor/"
+  },
+  "dependencies": {
+    "@stainlex/config": "workspace:*",
+    "@stainlex/conformance": "workspace:*",
+    "@stainlex/diagnostics": "workspace:*",
+    "@stainlex/openapi": "workspace:*",
+    "@stainlex/sdk-model": "workspace:*",
+    "@stainlex/source-positions": "workspace:*",
+    "@stainlex/writer-kit": "workspace:*",
+    "ajv": "^8.20.0",
+    "yaml": "^2.9.1"
+  }
+}

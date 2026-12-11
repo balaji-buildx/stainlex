@@ -325,7 +325,8 @@ export default tseslint.config(
   // applies here, because those protect the SDK's users rather than our taste. Must sit after the
   // strict tier, because a flat config's later entry is the one that wins.
   {
-    files: ['packages/targets/*/runtime/**/*.ts'],
+    // The monitor's `sandbox/` scripts (F48 task 905) run inside the Deno sandbox and follow the same block.
+    files: ['packages/targets/*/runtime/**/*.ts', 'packages/monitor/sandbox/**/*.ts'],
     rules: {
       '@typescript-eslint/naming-convention': 'off',
       ...sizeRulesOff(),

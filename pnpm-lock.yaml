@@ -162,6 +162,9 @@ importers:
       '@stainlex/diagnostics':
         specifier: workspace:*
         version: link:../../packages/diagnostics
+      '@stainlex/monitor':
+        specifier: workspace:*
+        version: link:../../packages/monitor
       ajv:
         specifier: ^8.20.0
         version: 8.20.0
@@ -372,6 +375,36 @@ importers:
       '@stoplight/prism-cli':
         specifier: 5.16.0
         version: 5.16.0(supports-color@8.1.1)
+
+  packages/monitor:
+    dependencies:
+      '@stainlex/config':
+        specifier: workspace:*
+        version: link:../config
+      '@stainlex/conformance':
+        specifier: workspace:*
+        version: link:../conformance
+      '@stainlex/diagnostics':
+        specifier: workspace:*
+        version: link:../diagnostics
+      '@stainlex/openapi':
+        specifier: workspace:*
+        version: link:../openapi
+      '@stainlex/sdk-model':
+        specifier: workspace:*
+        version: link:../sdk-model
+      '@stainlex/source-positions':
+        specifier: workspace:*
+        version: link:../source-positions
+      '@stainlex/writer-kit':
+        specifier: workspace:*
+        version: link:../writer-kit
+      ajv:
+        specifier: ^8.20.0
+        version: 8.20.0
+      yaml:
+        specifier: ^2.9.1
+        version: 2.9.1
 
   packages/openapi:
     dependencies:

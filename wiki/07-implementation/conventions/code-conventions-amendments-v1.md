@@ -86,3 +86,16 @@ This amends the 2026-11-13 amendment; the text above stays as written. Each Pyth
 the conformance gate (`m5-python-conformance.e2e.spec.ts`), with the cell in `STAINLEX_PYTHON_VERSION` and
 `STAINLEX_PYDANTIC_MAJOR` (proposed names), which replace the unread `STAINLEX_MATRIX_PYTHON` and `_PYDANTIC`. Core
 reads them, the conformance driver and the target-python process specs follow them, and a bad value exits 2.
+
+## Amendment, 2026-12-11 (F48 task 905)
+
+This amends the §1 table; the text above stays as written. Five adapter suffixes go in `services/`:
+`*.http-requester.ts` (the monitor's `IHttpRequester`, e.g. `node.http-requester.ts`), `*.slack-notifier.ts` (its
+`ISlackNotifier`), `*.monitor-state-store.ts` (its `IMonitorStateStore`), `*.script-sandbox.ts` (its `IScriptSandbox`,
+the Deno adapter) and `*.timer.ts` (its `ITimer`). The placement checker has the five rows.
+
+`packages/monitor/sandbox/` is a shipped tree under the §0 runtime rule: the scripts there run inside the Deno sandbox,
+beside which `@stainlex/*` does not exist, so a file in it imports no `@stainlex/*` package and nothing outside
+`sandbox/`. The runtime ESLint block covers it. `packages/monitor/src/test-support/` holds only `*.spec-support.ts`
+files, the targets' rule: spec-only, never built into `dist`, never re-exported by `src/index.ts`; the package's
+`./test-support` export names it.
