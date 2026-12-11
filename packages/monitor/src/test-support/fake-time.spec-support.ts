@@ -1,0 +1,65 @@
+import type { IMonotonicClock } from '@stainlex/conformance';
+import type { IClock } from '@stainlex/writer-kit';
+
+import type { ITimer } from '../ports/timer.port.js';
+
+/**
+ * A clock a spec moves by hand: both `IClock` (the instant) and `IMonotonicClock` (the latency reading), so one
+ * `advance` moves both and a `FakeTimer` can drive it.
+ */
+export class FakeClock implements IClock, IMonotonicClock {
+  private elapsedMs = 0;
+
+  /**
+   * @param startInstant - the instant `now()` reports before any `advance`.
+   */
+  constructor(private readonly startInstant: Date = new Date('2026-01-01T00:00:00.000Z')) {}
+
+  /** @returns the start instant plus everything advanced. */
+  now(): Date {
+    return new Date(this.startInstant.getTime() + this.elapsedMs);
+  }
+
+  /** @returns the milliseconds advanced so far. */
+  nowMs(): number {
+    return this.elapsedMs;
+  }
+
+  /**
+   * Moves time forward.
+   *
+   * @param durationMs - how far, in milliseconds.
+   */
+  advance(durationMs: number): void {
+    this.elapsedMs += durationMs;
+  }
+}
+
+/**
+ * A timer that never sleeps: each `wait` advances its {@link FakeClock} by the duration and returns, so a spec
+ * runs a daemon or a retry loop in no real time.
+ */
+export class FakeTimer implements ITimer {
+  /** Every duration waited, in order. */
+  readonly waits: number[] = [];
+
+  /**
+   * @param clock - the clock advanced by each wait.
+   */
+  constructor(private readonly clock: FakeClock) {}
+
+  /**
+   * Advances the clock by `durationMs`, unless `signal` has already aborted, as the real timer returns early.
+   *
+   * @param durationMs - how long to wait, in milliseconds.
+   * @param signal - ends the wait early.
+   * @returns once the clock has advanced.
+   */
+  wait(durationMs: number, signal: AbortSignal): Promise<void> {
+    if (!signal.aborted) {
+      this.waits.push(durationMs);
+      this.clock.advance(durationMs);
+    }
+    return Promise.resolve();
+  }
+}

@@ -5,11 +5,11 @@ import {
   type IMonitorApiModel,
   type IMonitorBuildSource,
   type IMonitorModuleParts,
-  NotBuiltHttpRequester,
+  NodeHttpRequester,
+  NodeTimer,
   NotBuiltMonitorStateStore,
   NotBuiltScriptSandbox,
   NotBuiltSlackNotifier,
-  NotBuiltTimer,
 } from '@stainlex/monitor';
 import type { YamlSourceService } from '@stainlex/source-positions';
 
@@ -40,15 +40,16 @@ export function createMonitorMethods(
   options: ICoreOptions,
 ): Pick<IStainlexCore, 'monitor'> {
   const overrides = options.monitorPartOverrides ?? {};
-  const httpRequester = overrides.httpRequester ?? new NotBuiltHttpRequester();
+  const monotonicClock = new PerformanceClock();
+  const httpRequester = overrides.httpRequester ?? new NodeHttpRequester(monotonicClock);
   const parts: IMonitorModuleParts = {
     clock: pipelineParts.clock,
-    monotonicClock: new PerformanceClock(),
+    monotonicClock,
     httpRequester,
     slackNotifier: new NotBuiltSlackNotifier(),
     stateStore: new NotBuiltMonitorStateStore(),
     scriptSandbox: new NotBuiltScriptSandbox(),
-    timer: new NotBuiltTimer(),
+    timer: new NodeTimer(),
     yamlSourceService,
     diagnosticsModule: pipelineParts.diagnosticsModule,
     generatorVersion: pipelineParts.generatorVersion,
