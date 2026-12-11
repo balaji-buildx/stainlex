@@ -30,3 +30,4 @@ the user's approval, then its task plans.
 | [M13 monitor plan, tasks 4 v1](m13-monitor-plan-tasks-4-v1.md) | The M13 tail (912–916): ports and the core wiring, the HTTP and timer adapters, the CLI group, the walking skeleton and the gate. Draft. |
 | [M15 Runscope fidelity v1](m15-runscope-fidelity-v1.md) | Per-fixture import fidelity on the synthetic Runscope fixtures (task 988): counts per test and every manual and changed kind. |
 | [M13 monitor names to confirm v1](m13-monitor-names-to-confirm-v1.md) | Every new F48 name with alternatives, for the maintainer to confirm (task 990). Draft. |
+| [M15 monitor proof v1](m15-monitor-proof-v1.md) | Each F48 acceptance line with its test, run, commit and date; open items awaiting the user (task 991). Draft. |
