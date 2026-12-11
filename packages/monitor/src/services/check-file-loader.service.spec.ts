@@ -120,6 +120,55 @@ steps:
     expect(JSON.stringify(load.diagnostics)).not.toContain('abc123');
   });
 
+  it('warns on a secret-shaped literal in a json body', () => {
+    const directory = writeMonitorDirectory({
+      'a.monitor.yml': `name: a
+steps:
+  - request:
+      method: POST
+      path: /o
+      json: { note: "aZ3kP9xQ7mR2tW5yB8nC1vD4", nested: { list: ["Bearer abc123", "{{env.OK}}"] } }
+`,
+    });
+    const load = loader.load(directory);
+    expect(load.checks).toHaveLength(1);
+    expect(load.diagnostics.map((d) => [d.code, d.location.config?.keyPath])).toEqual([
+      ['Monitor/LiteralSecret', 'steps[0].request.json.note'],
+      ['Monitor/LiteralSecret', 'steps[0].request.json.nested.list[0]'],
+    ]);
+    expect(JSON.stringify(load.diagnostics)).not.toMatch(/aZ3kP9|abc123/);
+  });
+
+  it('warns on an api_key in a url query string', () => {
+    const directory = writeMonitorDirectory({
+      'a.monitor.yml': `name: a
+steps:
+  - request: { method: GET, url: "https://x.test/v1/o?page=2&api_key=plainvalue" }
+`,
+    });
+    const load = loader.load(directory);
+    expect(load.diagnostics).toHaveLength(1);
+    expect(load.diagnostics[0]?.message).toContain('api_key');
+    expect(load.diagnostics[0]?.location.config?.keyPath).toBe('steps[0].request.url');
+    expect(JSON.stringify(load.diagnostics)).not.toContain('plainvalue');
+  });
+
+  it('warns on a secret string literal in a script and a with payload', () => {
+    const directory = writeMonitorDirectory({
+      'a.monitor.yml': `name: a
+steps:
+  - call: cards.retrieve
+    with: { token: "tok-plain" }
+    scripts:
+      before: "const k = 'sk_live_51HabcdEFGH'; const ok = '{{env.K}}';"
+`,
+    });
+    expect(loader.load(directory).diagnostics.map((d) => d.location.config?.keyPath)).toEqual([
+      'steps[0].with.token',
+      'steps[0].scripts.before',
+    ]);
+  });
+
   it('accepts an env-referenced Authorization header without a warning', () => {
     const directory = writeMonitorDirectory({
       'a.monitor.yml': `name: a
@@ -187,6 +236,24 @@ steps:
     ]);
     expect(zed?.steps[0]).toMatchObject({ label: 'GET /owners', timeoutMs: 30_000 });
     expect(alpha?.positions.positionOf(['steps', '0'])).toMatchObject({ line: 5 });
+  });
+
+  it('warns on a secret-shaped value in environments.yml', () => {
+    const directory = writeMonitorDirectory({
+      'environments.yml': `environments:
+  production:
+    baseUrl: "https://api.test"
+    variables: { apiKey: "plainvalue" }
+    headers: { Authorization: "Bearer {{env.T}}", X-Trace: "abc" }
+`,
+    });
+    const load = loader.load(directory);
+    expect(load.environments).not.toBeNull();
+    expect(load.diagnostics).toHaveLength(1);
+    expect(load.diagnostics[0]).toMatchObject({ code: 'Monitor/LiteralSecret' });
+    expect(load.diagnostics[0]?.location.config?.keyPath).toBe(
+      'environments.production.variables.apiKey',
+    );
   });
 
   it('answers a null schedule for a file without one', () => {

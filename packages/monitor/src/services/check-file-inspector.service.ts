@@ -3,6 +3,7 @@ import type { IParsedYaml } from '@stainlex/source-positions';
 
 import type { ILoadedCheck } from '../interfaces/i-loaded-check.js';
 import type { IMonitorCheckFile } from '../interfaces/i-monitor-check-file.js';
+import type { IMonitorEnvironmentsFile } from '../interfaces/i-monitor-environments-file.js';
 import type { CheckFileDiagnosticService } from './check-file-diagnostic.service.js';
 import type { CheckFileSemanticService } from './check-file-semantic.service.js';
 import type { LiteralSecretScannerService } from './literal-secret-scanner.service.js';
@@ -33,6 +34,22 @@ export class CheckFileInspectorService {
       ...this.checkFileSemanticService.inspect(path, positions, file),
       ...this.literalSecretScannerService.scan(path, positions, file),
     ];
+  }
+
+  /**
+   * Inspects a validated `environments.yml`.
+   *
+   * @param path - the file's path.
+   * @param positions - the parsed file.
+   * @param file - the validated document.
+   * @returns the literal-secret Warnings.
+   */
+  inspectEnvironments(
+    path: string,
+    positions: IParsedYaml,
+    file: IMonitorEnvironmentsFile,
+  ): IDiagnostic[] {
+    return this.literalSecretScannerService.scanEnvironments(path, positions, file);
   }
 
   /**

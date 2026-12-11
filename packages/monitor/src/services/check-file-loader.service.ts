@@ -111,6 +111,11 @@ export class CheckFileLoaderService {
     }
     const validated = this.checkFileSchemaService.validateEnvironments(path, positions);
     diagnostics.push(...validated.diagnostics);
+    if (validated.document !== null) {
+      diagnostics.push(
+        ...this.checkFileInspectorService.inspectEnvironments(path, positions, validated.document),
+      );
+    }
     return validated.document;
   }
 }
