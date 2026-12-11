@@ -1,0 +1,49 @@
+import type { IRunscopeAssertion } from './i-runscope-assertion.js';
+import type { IRunscopeAuth } from './i-runscope-auth.js';
+import type { IRunscopeMultipartPart } from './i-runscope-multipart-part.js';
+import type { IRunscopeScript } from './i-runscope-script.js';
+import type { IRunscopeVariable } from './i-runscope-variable.js';
+
+/**
+ * One step of a Runscope test export (raw 10 section 1.4), keys as the vendor writes them.
+ *
+ * @remarks
+ * Only `step_type` is required: a `pause`, `condition` or `subtest` step carries few of the others. Any key not
+ * listed is kept on the parsed object and reported by JSON Pointer (`IRunscopeImportSource.unknownFields`).
+ */
+export interface IRunscopeStep {
+  /** The step type: `request`, and per raw 10 section 1.2 `pause`, `condition`, `subtest` and `ghost`. */
+  step_type: string;
+  /** The HTTP method; request steps. */
+  method?: string;
+  /** The URL, with `{{var}}` references; request steps. */
+  url?: string;
+  /** The step's note. */
+  note?: string;
+  /** The raw request body. */
+  body?: string;
+  /** Form fields, field name to values. The value shape is UNCONFIRMED (`shape:step.form`). */
+  form?: Record<string, string[]>;
+  /** Multipart parts. Added by the API detail (raw 10 section 1.4); the part shape is UNCONFIRMED. */
+  multipart_form?: IRunscopeMultipartPart[];
+  /** Query arguments, name to values. The value shape is UNCONFIRMED (`shape:step.args`). */
+  args?: Record<string, string[]>;
+  /** The step's auth. */
+  auth?: IRunscopeAuth;
+  /** Request headers, name to values. The value shape is UNCONFIRMED (`shape:step.headers`). */
+  headers?: Record<string, string[]>;
+  /** The URL fragment. */
+  fragment?: string;
+  /** Whether the step is skipped. Added by the API detail (raw 10 section 1.4). */
+  skipped?: boolean;
+  /** The pause length in seconds. UNCONFIRMED (`step.field:duration`). */
+  duration?: number;
+  /** The variable extractions. */
+  variables?: IRunscopeVariable[];
+  /** The assertions. */
+  assertions?: IRunscopeAssertion[];
+  /** The after-response scripts. */
+  scripts?: IRunscopeScript[];
+  /** The before-request scripts, as script text. Added by the API detail (raw 10 section 1.4). */
+  before_scripts?: string[];
+}

@@ -746,5 +746,29 @@
     "usedIn": [],
     "rawSection": "raw 11 section 4; listed UNCONFIRMED in the shim member table; no fixture script uses it",
     "status": "UNCONFIRMED"
+  },
+  {
+    "name": "api.bucket.field:key",
+    "usedIn": [],
+    "rawSection": "raw 10 section 1.4; only the /buckets/{key} path is documented; the body's key field is inferred from it",
+    "status": "UNCONFIRMED"
+  },
+  {
+    "name": "api.bucket.field:name",
+    "usedIn": [],
+    "rawSection": "raw 10 section 1.4; the body's name field is inferred; the response wrapper is UNCONFIRMED",
+    "status": "UNCONFIRMED"
+  },
+  {
+    "name": "api.test-summary.field:id",
+    "usedIn": [],
+    "rawSection": "raw 10 section 1.4; only the .../tests/{id} path is documented; the list entry's id field is inferred from it",
+    "status": "UNCONFIRMED"
+  },
+  {
+    "name": "api.test-summary.field:name",
+    "usedIn": [],
+    "rawSection": "raw 10 section 1.4; the list entry's name field is inferred from the export's test name",
+    "status": "UNCONFIRMED"
   }
 ]
