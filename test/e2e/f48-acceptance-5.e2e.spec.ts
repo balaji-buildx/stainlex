@@ -35,6 +35,12 @@ interface IDriftCheck {
   steps: IDriftStep[];
 }
 
+/** How one drift run ended: the CLI's exit code and its parsed JSON report. */
+interface IDriftRun {
+  exitCode: number | null;
+  report: IDriftReport;
+}
+
 /** The part of the JSON run report this spec reads. */
 interface IDriftReport {
   isFailing: boolean;
@@ -76,13 +82,7 @@ async function startServer(ownerId: string | number): Promise<string> {
 }
 
 /** Runs `stainlex monitor run --format json` with a request check and a call check, each asserting the schema. */
-async function runDriftCheck(
-  scenario: string,
-  origin: string,
-): Promise<{
-  exitCode: number | null;
-  report: IDriftReport;
-}> {
+async function runDriftCheck(scenario: string, origin: string): Promise<IDriftRun> {
   const root = join(scratchDirectory, scenario);
   const checks = join(root, 'monitors');
   mkdirSync(checks, { recursive: true });
@@ -124,7 +124,7 @@ async function runDriftCheck(
   return { exitCode: outcome.exitCode, report: JSON.parse(outcome.stdout) as IDriftReport };
 }
 
-describe('F48 acceptance 5, schema drift (task 985)', () => {
+describe('f48-acceptance-5: schema drift (task 985)', () => {
   it(
     'fails both the request and the call check naming /owner/id when owner.id is a number where the spec says string',
     async () => {
