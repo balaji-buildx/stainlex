@@ -1,8 +1,8 @@
+import { runscopeApiBaseUrl } from '@stainlex/monitor';
 import type { Command } from 'commander';
 
 import {
   monitorDefaultImportDirectory,
-  monitorDefaultRunscopeApiUrl,
   monitorDefaultTokenVariable,
 } from '../constants/monitor-command-defaults.constant.js';
 import type { ICliOptions } from '../interfaces/i-cli-options.js';
@@ -17,7 +17,7 @@ import type { MonitorReporterService } from './monitor-reporter.service.js';
  */
 export class MonitorImportCommandService {
   /**
-   * @param monitorReporterService - prints what was written.
+   * @param monitorReporterService - prints what was written, and the report under `--dry-run`.
    * @param exitCodeService - maps the outcome to an exit code.
    */
   constructor(
@@ -46,7 +46,7 @@ export class MonitorImportCommandService {
         'the variable that holds the Runscope token',
         monitorDefaultTokenVariable,
       )
-      .option('--api-url <url>', "the Runscope API's base URL", monitorDefaultRunscopeApiUrl)
+      .option('--api-url <url>', "the Runscope API's base URL", runscopeApiBaseUrl)
       .option(
         '--out <dir>',
         'the directory the check files and the report go under',

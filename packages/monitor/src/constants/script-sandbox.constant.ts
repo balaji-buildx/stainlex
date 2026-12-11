@@ -30,3 +30,9 @@ export const denoSeedCommand = 'pnpm seed:deno';
  */
 export const allowedHostPattern =
   /^(?:[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*|\[[0-9A-Fa-f:.]+\])(?::\d{1,5})?$/u;
+
+/**
+ * How long one before or after script may run, in milliseconds (design §10; Runscope's own limit is UNCONFIRMED).
+ * The step executor cuts it to the step's timeout, which the check runner has already cut to the check's deadline.
+ */
+export const scriptTimeoutMs = 5_000;

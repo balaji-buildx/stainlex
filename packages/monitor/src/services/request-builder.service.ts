@@ -9,7 +9,8 @@ import { TemplateResolverService } from './template-resolver.service.js';
 type ResolveText = (text: string) => string;
 
 const jsonContentType = 'application/json';
-const formContentType = 'application/x-www-form-urlencoded';
+/** The content type of a URL-encoded form body; the script view splits such a body into `form` (task 959). */
+export const formContentType = 'application/x-www-form-urlencoded';
 const contentTypeHeader = 'content-type';
 
 /**

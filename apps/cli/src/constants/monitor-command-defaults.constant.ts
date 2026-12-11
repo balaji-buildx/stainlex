@@ -12,6 +12,3 @@ export const monitorDefaultImportDirectory = 'monitors';
 
 /** The variable that holds the Runscope token when `--token-env` is not given (F48, appendix F.1). */
 export const monitorDefaultTokenVariable = 'RUNSCOPE_ACCESS_TOKEN';
-
-/** The Runscope API's base URL when `--api-url` is not given; inferred, see raw 10 (F48). */
-export const monitorDefaultRunscopeApiUrl = 'https://api.runscope.com';

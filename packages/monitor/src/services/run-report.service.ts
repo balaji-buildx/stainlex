@@ -122,6 +122,9 @@ export class RunReportService {
         actual: redact(assertion.actual),
       })),
       extracted: step.extracted.map(redact),
+      logLines: step.logLines.map(redact),
+      scriptsRun: step.scriptsRun,
+      scriptsPassed: step.scriptsPassed,
     };
   }
 

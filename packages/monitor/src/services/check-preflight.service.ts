@@ -7,9 +7,11 @@ import type { ILoadedCheck } from '../interfaces/i-loaded-check.js';
 import type { IMonitorApiModel } from '../interfaces/i-monitor-api-model.js';
 import type { IMonitorEnvironmentConfig } from '../interfaces/i-monitor-environment-config.js';
 import type { IPreflightScope } from '../interfaces/i-preflight-scope.js';
+import type { IVariableScope } from '../interfaces/i-variable-scope.js';
 import type { CheckFileDiagnosticService } from './check-file-diagnostic.service.js';
 import { SecretRedactionService } from './secret-redaction.service.js';
 import { TemplateParserService } from './template-parser.service.js';
+import { TemplateResolverService } from './template-resolver.service.js';
 
 /** A `{variable}` of a server URL. */
 const serverVariablePattern = /\{([^}]+)\}/gu;
@@ -26,11 +28,13 @@ export class CheckPreflightService {
    * @param diagnostics - builds the located `Monitor/*` diagnostics.
    * @param redaction - builds the check's redaction set.
    * @param templates - finds `{{env.NAME}}` and `{{baseUrl}}` in a text.
+   * @param resolver - resolves a step's `url` for the hosts its scripts may reach.
    */
   constructor(
     private readonly diagnostics: CheckFileDiagnosticService,
     private readonly redaction: SecretRedactionService = new SecretRedactionService(),
     private readonly templates: TemplateParserService = new TemplateParserService(),
+    private readonly resolver: TemplateResolverService = new TemplateResolverService(),
   ) {}
 
   /**
@@ -42,11 +46,14 @@ export class CheckPreflightService {
    * `Monitor/EnvironmentVariableMissing`. A check that needs the SDK model (a `call` step, a `matchesSchema` assertion
    * or a base URL from the spec) raises `Monitor/ApiModelUnavailable` when the run has none. Either Error skips the
    * check. The redaction set holds every environment value the check or its environment names, and the credential
-   * variables of the SDK client when the check has a `call` step.
+   * variables of the SDK client when the check has a `call` step. A `{{env.NAME}}` only a script reads is in both:
+   * the loader's `environmentNames` include script sources. The allowed hosts are the hosts the check names (design
+   * §10): its base URL's, and each request step's `url` that resolves from the built-ins, the environment's and the
+   * check's variables and the environment; a `url` that needs an extracted value adds no host.
    *
    * @param check - the loaded check.
    * @param scope - the run's environment, `--environment`, environments file and SDK model.
-   * @returns the base URL, the missing names, the redaction set and the diagnostics.
+   * @returns the base URL, the missing names, the redaction set, the allowed hosts and the diagnostics.
    */
   preflight(check: ILoadedCheck, scope: IPreflightScope): ICheckPreflight {
     const environmentConfigNames = this.listEnvironmentConfigNames(check, scope);
@@ -69,14 +76,16 @@ export class CheckPreflightService {
         ),
       );
     }
+    const baseUrl = this.resolveBaseUrl(check, scope);
     return {
-      baseUrl: this.resolveBaseUrl(check, scope),
+      baseUrl,
       missingEnvironmentNames,
       redactionSet: this.redaction.buildRedactionSet(scope.environment, [
         ...check.environmentNames,
         ...environmentConfigNames,
         ...this.listCredentialNames(check, scope.apiModel),
       ]),
+      allowedHosts: this.listAllowedHosts(check, scope, baseUrl),
       diagnostics,
     };
   }
@@ -156,6 +165,30 @@ export class CheckPreflightService {
       ...Object.values(config?.headers ?? {}),
       ...Object.values(config?.variables ?? {}),
     ].flatMap((text) => this.listEnvironmentNames(text));
+  }
+
+  /** The hosts of the base URL and of every request `url` that resolves before the run; sorted, once each. */
+  private listAllowedHosts(
+    check: ILoadedCheck,
+    scope: IPreflightScope,
+    baseUrl: string | null,
+  ): readonly string[] {
+    const variableScope: IVariableScope = {
+      builtIns: baseUrl === null ? {} : { baseUrl },
+      environmentVariables: this.resolveEnvironmentConfig(check, scope)?.variables ?? {},
+      checkVariables: check.file.variables ?? {},
+      extracted: {},
+      environment: scope.environment,
+    };
+    const urls = check.steps.flatMap(({ config: { request } }) => {
+      const resolved = this.resolver.resolve(request?.url ?? '', variableScope);
+      return resolved.unresolvedNames.length === 0 ? [resolved.text] : [];
+    });
+    const hosts = [baseUrl ?? '', ...urls]
+      .filter((url) => URL.canParse(url))
+      .map((url) => new URL(url).host)
+      .filter((host) => host !== '');
+    return [...new Set(hosts)].sort();
   }
 
   /** The environment's base URL, else the SDK model's environment of that name, else the spec's first server. */

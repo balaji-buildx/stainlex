@@ -1,4 +1,8 @@
-import type { IMonitorExplanation, IMonitorWriteOutcome } from '@stainlex/monitor';
+import type {
+  IMonitorExplanation,
+  IMonitorWriteOutcome,
+  IRunscopeImportOutcome,
+} from '@stainlex/monitor';
 import { DiagnosticJsonService } from '@stainlex/diagnostics';
 import type { SchemaObject } from 'ajv';
 
@@ -24,13 +28,18 @@ export class MonitorReporterService {
   /**
    * Prints what a command that writes files did: `monitor init`, `monitor import runscope` and `monitor generate`.
    *
-   * @param outcome - the paths planned and written, and the diagnostics.
+   * @param outcome - the paths planned and written, and the diagnostics; for `import runscope`, also the report text.
    * @param isDryRun - whether the command ran under `--dry-run`: `pretty` then lists the planned paths as ones it
-   *   would write; otherwise it lists the paths written, so a refused write lists none.
+   *   would write, then prints the import report when the outcome has one, since no file holds it; otherwise it lists
+   *   the paths written, so a refused write lists none.
    * @param format - `--format`: a line per path and per diagnostic under `pretty`, the outcome as one JSON document
    *   with its diagnostics in F4's shape under `json`.
    */
-  reportWrite(outcome: IMonitorWriteOutcome, format: OutputFormat, isDryRun: boolean): void {
+  reportWrite(
+    outcome: IMonitorWriteOutcome | IRunscopeImportOutcome,
+    format: OutputFormat,
+    isDryRun: boolean,
+  ): void {
     if (format === OutputFormat.json) {
       this.writeJson({
         ...outcome,
@@ -47,6 +56,9 @@ export class MonitorReporterService {
       ),
     ];
     this.writeLines(lines);
+    if (isDryRun && 'reportText' in outcome) {
+      this.diagnosticsReporterService.writeOut(outcome.reportText);
+    }
   }
 
   /**

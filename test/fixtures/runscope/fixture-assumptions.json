@@ -808,6 +808,12 @@
     "status": "UNCONFIRMED"
   },
   {
+    "name": "api.route:/buckets/{key}/tests/{id}/schedules",
+    "usedIn": [],
+    "rawSection": "raw 10 sections 1.2 and 1.4; schedules are an API resource counted per test, but no schedule route is documented; a test's schedule list below the .../tests/{id} path, as a bare array of schedules, is inferred",
+    "status": "UNCONFIRMED"
+  },
+  {
     "name": "api.auth:bearer",
     "usedIn": [],
     "rawSection": "raw 10 section 1.4; the Authorization: Bearer header form is UNCONFIRMED",

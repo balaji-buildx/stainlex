@@ -189,7 +189,7 @@ export class CheckRunService {
    * (design §5 step 5), with no extracted value yet.
    */
   private buildStepContext(check: ILoadedCheck, context: ICheckRunContext): IStepContext {
-    const { baseUrl, redactionSet } = context.preflight;
+    const { baseUrl, redactionSet, allowedHosts } = context.preflight;
     return {
       scope: {
         builtIns: baseUrl === null ? {} : { baseUrl },
@@ -202,6 +202,7 @@ export class CheckRunService {
       environmentHeaders: context.environmentConfig?.headers ?? {},
       defaultTimeoutMs: check.file.timeoutMs ?? defaultStepTimeoutMs,
       redactionSet,
+      allowedHosts,
       apiModel: context.apiModel,
       ajv: context.ajv,
       schemaCache: context.schemaCache,
@@ -232,6 +233,9 @@ export class CheckRunService {
       response: null,
       assertions: [],
       extracted: [],
+      logLines: [],
+      scriptsRun: 0,
+      scriptsPassed: 0,
     };
   }
 
