@@ -21,3 +21,25 @@ export type { IMonitorStepConfig } from './interfaces/i-monitor-step-config.js';
 export type { IMonitorStepScriptsConfig } from './interfaces/i-monitor-step-scripts-config.js';
 export { monitorCheckFileSchema } from './schemas/monitor-check-file.schema.js';
 export { monitorEnvironmentsFileSchema } from './schemas/monitor-environments-file.schema.js';
+export { defaultStepTimeoutMs } from './constants/monitor-defaults.constant.js';
+export {
+  credentialShapePattern,
+  jwtShapePattern,
+  minSecretEntropyBits,
+  minSecretLength,
+  prefixedTokenShapePattern,
+  secretNamePattern,
+} from './constants/secret-shape.constant.js';
+export { TemplateTokenKind } from './enums/template-token-kind.enum.js';
+export { JsonPathUnsupportedException } from './exceptions/json-path-unsupported.exception.js';
+export type { ICheckFileLoad } from './interfaces/i-check-file-load.js';
+export type { IJsonPathSegment } from './interfaces/i-json-path-segment.js';
+export type { ILoadedCheck } from './interfaces/i-loaded-check.js';
+export type { ILoadedSchedule } from './interfaces/i-loaded-schedule.js';
+export type { ILoadedStep } from './interfaces/i-loaded-step.js';
+export type { ITemplateToken } from './interfaces/i-template-token.js';
+export { CheckFileLoaderService } from './services/check-file-loader.service.js';
+export { DurationParserService } from './services/duration-parser.service.js';
+export { JsonPathService } from './services/json-path.service.js';
+export { SecretShapeService } from './services/secret-shape.service.js';
+export { TemplateParserService } from './services/template-parser.service.js';

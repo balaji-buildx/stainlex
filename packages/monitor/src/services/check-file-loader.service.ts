@@ -1,0 +1,116 @@
+import { existsSync, readdirSync } from 'node:fs';
+
+import { DiagnosticSeverity, type IDiagnostic } from '@stainlex/diagnostics';
+
+import type { ICheckFileLoad } from '../interfaces/i-check-file-load.js';
+import type { ILoadedCheck } from '../interfaces/i-loaded-check.js';
+import type { IMonitorEnvironmentsFile } from '../interfaces/i-monitor-environments-file.js';
+import type { CheckFileInspectorService } from './check-file-inspector.service.js';
+import type { CheckFileReaderService } from './check-file-reader.service.js';
+import type { CheckFileSchemaService } from './check-file-schema.service.js';
+import type { LoadedCheckBuilderService } from './loaded-check-builder.service.js';
+
+const checkFileSuffix = '.monitor.yml';
+const environmentsFileName = 'environments.yml';
+
+/**
+ * Reads the monitors directory: every `*.monitor.yml` and `environments.yml` (design §5 step 1).
+ *
+ * @remarks
+ * One broken file never silences the rest: its diagnostics are reported and it is left out of `checks`, and
+ * loading goes on.
+ */
+export class CheckFileLoaderService {
+  /**
+   * @param checkFileReaderService - reads and parses each file.
+   * @param checkFileSchemaService - validates against the JSON schemas.
+   * @param checkFileInspectorService - checks cron, JSONPath and secrets, and names.
+   * @param loadedCheckBuilderService - builds the loaded form.
+   */
+  constructor(
+    private readonly checkFileReaderService: CheckFileReaderService,
+    private readonly checkFileSchemaService: CheckFileSchemaService,
+    private readonly checkFileInspectorService: CheckFileInspectorService,
+    private readonly loadedCheckBuilderService: LoadedCheckBuilderService,
+  ) {}
+
+  /**
+   * Loads and validates every check file under a directory.
+   *
+   * @param directory - the monitors directory. A directory that cannot be read throws the file system's error.
+   * @returns the valid checks sorted by path, the environments (or `null`), and every diagnostic raised. A file
+   *   with an Error is left out of `checks`; a second file with a name already taken raises
+   *   `Monitor/CheckNameDuplicate` and is left out.
+   */
+  load(directory: string): ICheckFileLoad {
+    const root = directory.replace(/[\\/]+$/, '');
+    const diagnostics: IDiagnostic[] = [];
+    const checks: ILoadedCheck[] = [];
+    for (const path of this.listCheckPaths(root)) {
+      const check = this.loadCheck(path, diagnostics);
+      if (check !== null && !this.isNameTaken(check, checks, diagnostics)) {
+        checks.push(check);
+      }
+    }
+    return {
+      checks,
+      environments: this.loadEnvironments(`${root}/${environmentsFileName}`, diagnostics),
+      diagnostics,
+    };
+  }
+
+  /** The `*.monitor.yml` files under the directory, as `<directory>/<relative path>` with `/`, sorted. */
+  private listCheckPaths(root: string): string[] {
+    return readdirSync(root, { recursive: true, encoding: 'utf8' })
+      .map((relative) => relative.replaceAll('\\', '/'))
+      .filter((relative) => relative.endsWith(checkFileSuffix))
+      .sort()
+      .map((relative) => `${root}/${relative}`);
+  }
+
+  private isNameTaken(
+    check: ILoadedCheck,
+    loaded: readonly ILoadedCheck[],
+    diagnostics: IDiagnostic[],
+  ): boolean {
+    const first = loaded.find((other) => other.file.name === check.file.name);
+    if (first !== undefined) {
+      diagnostics.push(this.checkFileInspectorService.duplicateName(check, first));
+    }
+    return first !== undefined;
+  }
+
+  private loadCheck(path: string, diagnostics: IDiagnostic[]): ILoadedCheck | null {
+    const positions = this.checkFileReaderService.read(path, diagnostics);
+    if (positions === null) {
+      return null;
+    }
+    const validated = this.checkFileSchemaService.validateCheck(path, positions);
+    diagnostics.push(...validated.diagnostics);
+    if (validated.document === null) {
+      return null;
+    }
+    const findings = this.checkFileInspectorService.inspect(path, positions, validated.document);
+    diagnostics.push(...findings);
+    if (findings.some((finding) => finding.severity === DiagnosticSeverity.error)) {
+      return null;
+    }
+    return this.loadedCheckBuilderService.build(path, positions, validated.document);
+  }
+
+  private loadEnvironments(
+    path: string,
+    diagnostics: IDiagnostic[],
+  ): IMonitorEnvironmentsFile | null {
+    if (!existsSync(path)) {
+      return null;
+    }
+    const positions = this.checkFileReaderService.read(path, diagnostics);
+    if (positions === null) {
+      return null;
+    }
+    const validated = this.checkFileSchemaService.validateEnvironments(path, positions);
+    diagnostics.push(...validated.diagnostics);
+    return validated.document;
+  }
+}
