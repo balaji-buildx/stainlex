@@ -164,7 +164,7 @@ counts per design §6; `<p95>` an integer; times as `YYYY-MM-DD HH:MM UTC` from 
 **B.5 Invalid check files:** `⚠️ <k> check file(s) not run: <path> (<code>)` per file, at most 5.
 
 Order in the message: B.1, then B.3 lines, B.4 lines, B.5 lines, then B.2 blocks. A run where every check
-`notify: failures` passed and nothing recovered or was missed sends nothing.
+`notify: failures` passed and nothing recovered or was missed sends nothing. *Dated 2026-12-11 (controller, user decision).* The Slack body is now legacy attachments: a top line, then one card per check (colour, title, eight short fields, and the B.2 detail as a failed card's `text`); B.1 and B.3 become the card's Status field, B.4 and B.5 stay as text lines in the top section. Every string that comes from a user, a server or the environment is redacted, then escaped (`&` to `&amp;`, `<` to `&lt;`, `>` to `&gt;`) as it is built, so a response body such as `<!channel>` cannot ping; the renderer's own `<url|label>` links are not escaped.
 
 ## §C. Files the monitor writes or prints
 

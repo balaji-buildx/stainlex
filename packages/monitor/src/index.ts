@@ -245,3 +245,4 @@ export type { ISlackWebhookBody } from './interfaces/i-slack-webhook-body.js';
 export { SlackCardService } from './services/slack-card.service.js';
 export { SlackFailureDetailService } from './services/slack-failure-detail.service.js';
 export { SlackMessageService } from './services/slack-message.service.js';
+export { SlackTextService } from './services/slack-text.service.js';

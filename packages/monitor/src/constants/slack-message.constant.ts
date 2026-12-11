@@ -20,7 +20,11 @@ export const slackNotAvailable = 'n/a';
 export const checkFileInvalidCode = 'Monitor/CheckFileInvalid';
 
 /** The `Status` field's values; a recovered check names the failed runs before it (the 2026-12-11 card layout). */
-export const slackStatusLabels = { passed: 'Passed', failed: 'Failed' } as const;
+export const slackStatusLabels = {
+  passed: 'Passed',
+  failed: 'Failed',
+  skipped: 'Skipped',
+} as const;
 
 /** The field headings of a card, in column order: two per row. */
 export const slackFieldTitles = {

@@ -18,7 +18,7 @@ import type { ISlackMessage } from '../interfaces/i-slack-message.js';
 import type { ISlackRoute } from '../interfaces/i-slack-route.js';
 import type { ISlackRunLinks } from '../interfaces/i-slack-run-links.js';
 import type { ISlackWebhookBody } from '../interfaces/i-slack-webhook-body.js';
-import { SecretRedactionService } from './secret-redaction.service.js';
+import { SlackTextService } from './slack-text.service.js';
 import { SlackCardService } from './slack-card.service.js';
 
 const millisecondsPerMinute = 60_000;
@@ -40,7 +40,7 @@ const intervalUnitMs: Readonly<Record<string, number>> = {
 export class SlackMessageService {
   constructor(
     private readonly cards: SlackCardService = new SlackCardService(),
-    private readonly redactor: SecretRedactionService = new SecretRedactionService(),
+    private readonly text: SlackTextService = new SlackTextService(),
   ) {}
 
   /**
@@ -71,7 +71,7 @@ export class SlackMessageService {
         return [];
       }
       const body = this.buildBody(report, contributing, transitionByName, links);
-      return [{ webhookReference: route.webhookReference, body: this.redactBody(body, links) }];
+      return [{ webhookReference: route.webhookReference, body }];
     });
   }
 
@@ -135,8 +135,8 @@ export class SlackMessageService {
     }
     const lines = [
       this.buildTopLine(shown[0], links),
-      ...shown.flatMap((check) => this.buildMissedRunLine(transitionByName.get(check.name))),
-      ...this.buildInvalidFileLines(report),
+      ...shown.flatMap((check) => this.buildMissedRunLine(transitionByName.get(check.name), links)),
+      ...this.buildInvalidFileLines(report, links),
     ];
     return { text: lines.join('\n'), attachments };
   }
@@ -145,22 +145,28 @@ export class SlackMessageService {
   private buildTopLine(firstCheck: IMonitorCheckResult | undefined, links: ISlackRunLinks): string {
     const parts: string[] = [];
     if (links.viewRunUrl !== null) {
-      parts.push(`<${links.viewRunUrl}|${slackLinkTexts.viewRun}>`);
+      parts.push(
+        `<${this.text.redactOnly(links.viewRunUrl, links.redactionSet)}|${slackLinkTexts.viewRun}>`,
+      );
     }
     if (links.editCheckBaseUrl !== null && firstCheck !== undefined) {
       const base = links.editCheckBaseUrl.replace(/\/+$/, '');
-      parts.push(`<${base}/${firstCheck.file}|${slackLinkTexts.editCheck}>`);
+      const url = this.text.redactOnly(`${base}/${firstCheck.file}`, links.redactionSet);
+      parts.push(`<${url}|${slackLinkTexts.editCheck}>`);
     }
     const reportNote =
       links.viewRunUrl === null && links.reportPath !== null
-        ? ` Full report saved at ${links.reportPath}.`
+        ? ` Full report saved at ${this.text.sanitize(links.reportPath, links.redactionSet)}.`
         : '';
     const joined = parts.join(slackLinkSeparator);
     return `${slackTopLine}${reportNote}${joined === '' ? '' : ` ${joined}`}`;
   }
 
   /** Appendix B.4: `⚠️ Missed runs: *<check>* last ran <time>, <m> min ago; about <c> runs missed (every <d>)`. */
-  private buildMissedRunLine(transition: ICheckTransition | undefined): string[] {
+  private buildMissedRunLine(
+    transition: ICheckTransition | undefined,
+    links: ISlackRunLinks,
+  ): string[] {
     if (transition === undefined || transition.missedRuns === 0 || transition.lastRunAt === null) {
       return [];
     }
@@ -170,12 +176,12 @@ export class SlackMessageService {
         ? slackNotAvailable
         : this.formatInterval(transition.intervalMs);
     return [
-      `⚠️ Missed runs: *${transition.checkName}* last ran ${this.formatUtc(transition.lastRunAt)}, ${minutesAgo} min ago; about ${transition.missedRuns} runs missed (every ${every})`,
+      `⚠️ Missed runs: *${this.text.sanitize(transition.checkName, links.redactionSet)}* last ran ${this.formatUtc(transition.lastRunAt)}, ${minutesAgo} min ago; about ${transition.missedRuns} runs missed (every ${every})`,
     ];
   }
 
   /** Appendix B.5: `⚠️ <k> check file(s) not run: <path> (<code>)`, one per file, at most five; `k` is the total. */
-  private buildInvalidFileLines(report: IMonitorRunReport): string[] {
+  private buildInvalidFileLines(report: IMonitorRunReport, links: ISlackRunLinks): string[] {
     const invalid = report.diagnostics.filter(
       (diagnostic) => diagnostic.code === checkFileInvalidCode,
     );
@@ -183,15 +189,8 @@ export class SlackMessageService {
       .slice(0, maxSlackInvalidFiles)
       .map(
         (diagnostic) =>
-          `⚠️ ${invalid.length} check file(s) not run: ${diagnostic.location.config?.file ?? diagnostic.message} (${diagnostic.code})`,
+          `⚠️ ${invalid.length} check file(s) not run: ${this.text.sanitize(diagnostic.location.config?.file ?? diagnostic.message, links.redactionSet)} (${diagnostic.code})`,
       );
-  }
-
-  /** The body with every secret removed: serialized, redacted as one text, read back. */
-  private redactBody(body: ISlackWebhookBody, links: ISlackRunLinks): ISlackWebhookBody {
-    return JSON.parse(
-      this.redactor.redact(JSON.stringify(body), links.redactionSet),
-    ) as ISlackWebhookBody;
   }
 
   /** `YYYY-MM-DD HH:MM UTC` from the instant, never the host locale. */

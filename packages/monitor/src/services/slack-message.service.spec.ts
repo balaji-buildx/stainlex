@@ -428,4 +428,65 @@ describe('SlackMessageService (F48, task 939)', () => {
     );
     expect(message?.webhookReference).toBe(webhookReference);
   });
+  it('leaves the body valid when the redaction set holds true, text and title', () => {
+    const plain = service.render(
+      reportOf([failedCheck('alpha')]),
+      [],
+      [routeOf(['alpha'], MonitorNotifyMode.failures)],
+      links,
+    );
+    const redactionSet = new SecretRedactionService().buildRedactionSet(
+      { FLAG: 'true', KEY: 'text', NAME: 'title' },
+      ['FLAG', 'KEY', 'NAME'],
+    );
+    const [message] = service.render(
+      reportOf([failedCheck('alpha')]),
+      [],
+      [routeOf(['alpha'], MonitorNotifyMode.failures)],
+      { ...links, redactionSet },
+    );
+    const card = message?.body.attachments[0];
+    expect(card?.fields?.every((field) => field.short)).toBe(true);
+    expect(Object.keys(card ?? {})).toEqual(Object.keys(plain[0]?.body.attachments[0] ?? {}));
+    expect(message?.body.attachments).toHaveLength(1);
+  });
+
+  it('escapes an HTML error page and a channel ping in an excerpt', () => {
+    const [message] = service.render(
+      reportOf([failedCheck('alpha', '<html><body>502 & <!channel></body></html>')]),
+      [],
+      [routeOf(['alpha'], MonitorNotifyMode.failures)],
+      links,
+    );
+    const text = message?.body.attachments[0]?.text ?? '';
+    expect(text).toContain(
+      '&lt;html&gt;&lt;body&gt;502 &amp; &lt;!channel&gt;&lt;/body&gt;&lt;/html&gt;',
+    );
+    expect(text).not.toContain('<!channel>');
+  });
+
+  it('escapes a check name but keeps its own links raw', () => {
+    const [message] = service.render(
+      reportOf([passedCheck('a<b>&c')]),
+      [],
+      [routeOf(['a<b>&c'], MonitorNotifyMode.everyRun)],
+      links,
+    );
+    expect(message?.body.attachments[0]?.title).toBe('nightly: a&lt;b&gt;&amp;c');
+    expect(message?.body.text).toContain('|View full run>');
+  });
+
+  it('renders a skipped check as a red Skipped card', () => {
+    const skipped = checkOf('alpha', MonitorCheckStatus.skipped, []);
+    const [message] = service.render(
+      reportOf([skipped]),
+      [],
+      [routeOf(['alpha'], MonitorNotifyMode.failures)],
+      links,
+    );
+    const card = message?.body.attachments[0];
+    expect(card?.color).toBe('#D93F0B');
+    expect(card?.fields?.[0]?.value).toBe('Skipped');
+    expect(card?.text).toBe('*alpha* was skipped');
+  });
 });

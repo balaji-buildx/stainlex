@@ -17,6 +17,7 @@ import type { ISlackAttachment } from '../interfaces/i-slack-attachment.js';
 import type { ISlackField } from '../interfaces/i-slack-field.js';
 import type { ISlackRunLinks } from '../interfaces/i-slack-run-links.js';
 import { SlackFailureDetailService } from './slack-failure-detail.service.js';
+import { SlackTextService } from './slack-text.service.js';
 
 /**
  * Builds the Slack attachment of one check: its colour, title, eight short fields and, when it failed, the failure
@@ -25,6 +26,7 @@ import { SlackFailureDetailService } from './slack-failure-detail.service.js';
 export class SlackCardService {
   constructor(
     private readonly details: SlackFailureDetailService = new SlackFailureDetailService(),
+    private readonly text: SlackTextService = new SlackTextService(),
   ) {}
 
   /**
@@ -53,12 +55,13 @@ export class SlackCardService {
     links: ISlackRunLinks,
   ): ISlackAttachment {
     const fields = this.buildFields(check, this.describeStatus(check, transition), links);
-    const title = `${label}: ${check.name}`;
+    const set = links.redactionSet;
+    const title = this.text.sanitize(`${label}: ${check.name}`, set);
     if (this.isFailed(check)) {
       return {
         color: slackFailedColor,
         title,
-        text: this.details.render(check),
+        text: this.details.render(check, set),
         fields,
         mrkdwn_in: ['text'],
       };
@@ -66,11 +69,14 @@ export class SlackCardService {
     return { color: slackPassedColor, title, fields };
   }
 
-  /** `Passed`, `Failed` or `Recovered (after <k> failed runs)`; `k` is the transition's, `0` when it has none. */
+  /** `Passed`, `Failed`, `Skipped` or `Recovered (after <k> failed runs)`; `k` is the transition's, `0` when it has none. */
   private describeStatus(
     check: IMonitorCheckResult,
     transition: ICheckTransition | undefined,
   ): string {
+    if (check.status === MonitorCheckStatus.skipped) {
+      return slackStatusLabels.skipped;
+    }
     if (this.isFailed(check)) {
       return slackStatusLabels.failed;
     }
@@ -90,12 +96,18 @@ export class SlackCardService {
     return [
       this.makeField(slackFieldTitles.status, status),
       this.makeField(slackFieldTitles.requests, String(counts.requestsExecuted)),
-      this.makeField(slackFieldTitles.environment, links.environmentName ?? slackNotAvailable),
+      this.makeField(
+        slackFieldTitles.environment,
+        this.text.sanitize(links.environmentName ?? slackNotAvailable, links.redactionSet),
+      ),
       this.makeField(
         slackFieldTitles.assertions,
         `${counts.assertionsPassed} of ${counts.assertionsEvaluated}`,
       ),
-      this.makeField(slackFieldTitles.runner, links.runnerLabel),
+      this.makeField(
+        slackFieldTitles.runner,
+        this.text.sanitize(links.runnerLabel, links.redactionSet),
+      ),
       this.makeField(slackFieldTitles.scripts, slackNotAvailable),
       this.makeField(slackFieldTitles.responseTime, String(counts.totalResponseMs)),
       this.makeField(
