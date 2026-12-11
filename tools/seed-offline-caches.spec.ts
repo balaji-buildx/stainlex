@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -16,6 +17,15 @@ import {
   requireGoToolchainCache,
   seedCommand as goSeedCommand,
 } from './seed-go-modules.mjs';
+import {
+  computeDenoCacheKey,
+  loadDenoPins,
+  planDenoSeed,
+  requireDenoSeed,
+  seedCommand as denoSeedCommand,
+  seedDeno,
+  verifyLibraryIntegrity,
+} from './seed-deno.mjs';
 import {
   computePythonCacheKey,
   describePrereleaseInterpreter,
@@ -309,5 +319,87 @@ describe('an offline miss', () => {
     mkdirSync(interpreterDirectory, { recursive: true });
     markSeeded(interpreterDirectory, cacheKey);
     expect(() => requirePythonWheelhouse(root)).not.toThrow();
+  });
+});
+
+describe('the Deno seed', () => {
+  const pins = loadDenoPins(repositoryRoot);
+  const windows = { platform: 'win32', arch: 'x64' };
+
+  it('computes the deno cache key from the pinned version and libraries', () => {
+    const key = computeDenoCacheKey(repositoryRoot, windows);
+    expect(key).toMatch(/^[0-9a-f]{64}$/u);
+    expect(planDenoSeed(repositoryRoot, windows).cacheKey).toBe(key);
+    expect(pins.version).toBe('2.9.8');
+    expect(pins.libraries.map((library) => library.specifier)).toEqual([
+      'npm:chai@4.3.8',
+      'npm:moment@2.29.4',
+      'npm:underscore@1.13.6',
+      'npm:crypto-js@3.1.2',
+    ]);
+    expect(computeDenoCacheKey(repositoryRoot, { platform: 'linux', arch: 'x64' })).not.toBe(key);
+    expect(() => computeDenoCacheKey(repositoryRoot, { platform: 'linux', arch: 'arm64' })).toThrow(
+      /not pinned for linux-arm64/u,
+    );
+  });
+
+  it('plans the pinned zip, the binary under .cache/deno and the DENO_DIR the variable names', () => {
+    const plan = planDenoSeed(repositoryRoot, windows, '.cache/deno-dir');
+    expect(plan.archiveUrl).toBe(
+      'https://github.com/denoland/deno/releases/download/v2.9.8/deno-x86_64-pc-windows-msvc.zip',
+    );
+    expect(plan.archiveSha256).toBe(
+      'cba84b26e0df5ae7f74fc66b86a95b866872a86292ebd84fa1e959927edd93bf',
+    );
+    expect(plan.executablePath).toBe(join(repositoryRoot, '.cache/deno/deno.exe'));
+    expect(plan.denoDirectory).toBe(join(repositoryRoot, '.cache/deno-dir'));
+    expect(planDenoSeed(repositoryRoot, { platform: 'linux', arch: 'x64' }).executablePath).toBe(
+      join(repositoryRoot, '.cache/deno/deno'),
+    );
+  });
+
+  it('fails offline with the seed command named', () => {
+    const root = mkdtempSync(join(tmpdir(), 'stainlex-seed-deno-spec-'));
+    try {
+      mkdirSync(join(root, 'tools/seeds'), { recursive: true });
+      writeFileSync(join(root, 'tools/seeds/deno.json'), JSON.stringify(pins));
+      expect(() => requireDenoSeed(root, windows)).toThrow(denoSeedCommand);
+      expect(denoSeedCommand).toBe('pnpm seed:deno');
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('refuses a binary whose hash differs, installing nothing', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'stainlex-seed-deno-spec-'));
+    try {
+      mkdirSync(join(root, 'tools/seeds'), { recursive: true });
+      writeFileSync(join(root, 'tools/seeds/deno.json'), JSON.stringify(pins));
+      const tampered = Buffer.from('not the pinned zip');
+      const actual = createHash('sha256').update(tampered).digest('hex');
+      await expect(seedDeno(root, () => Promise.resolve(tampered), windows)).rejects.toThrow(
+        `has SHA-256 ${actual}, not the pinned ${pins.platforms[0]?.sha256 ?? ''}`,
+      );
+      expect(() => readFileSync(join(root, '.cache/deno/deno.exe'))).toThrow();
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('refuses a cached library whose integrity differs from its pin', () => {
+    const lock = (integrity: string): string =>
+      JSON.stringify({
+        npm: Object.fromEntries(
+          pins.libraries.map((library) => [
+            library.specifier.slice('npm:'.length),
+            { integrity: library.specifier === 'npm:chai@4.3.8' ? integrity : library.integrity },
+          ]),
+        ),
+      });
+    const chai = pins.libraries[0]?.integrity ?? '';
+    expect(() => verifyLibraryIntegrity(lock(chai), pins.libraries)).not.toThrow();
+    expect(() => verifyLibraryIntegrity(lock('sha512-other'), pins.libraries)).toThrow(
+      /npm:chai@4\.3\.8 was cached with integrity sha512-other/u,
+    );
   });
 });
