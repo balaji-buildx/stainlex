@@ -9,8 +9,8 @@ import { monitorRunReportSchema } from './schemas/monitor-run-report.schema.js';
 import { GenerateChainService } from './services/generate-chain.service.js';
 import { GenerateStepBuilderService } from './services/generate-step-builder.service.js';
 import { MonitorGenerateService } from './services/monitor-generate.service.js';
+import { CheckRunService } from './services/check-run.service.js';
 import { MonitorRunService } from './services/monitor-run.service.js';
-import { SecretRedactionService } from './services/secret-redaction.service.js';
 import { StepExecutorService } from './services/step-executor.service.js';
 
 /**
@@ -30,9 +30,13 @@ export function createMonitorModule(parts: IMonitorModuleParts): IMonitorCore {
   );
   const monitorRunService = new MonitorRunService(
     createCheckFileLoader(parts.yamlSourceService),
-    new StepExecutorService(parts.httpRequester, parts.timer),
-    new SecretRedactionService(),
-    { clock: parts.clock, monotonicClock: parts.monotonicClock },
+    new CheckRunService(
+      new StepExecutorService(parts.httpRequester, parts.timer),
+      parts.timer,
+      parts.monotonicClock,
+    ),
+    parts.loadApiModel,
+    parts.clock,
   );
   return {
     checkFileSchema: monitorCheckFileSchema,

@@ -1,0 +1,98 @@
+import { KeyPathService } from '@stainlex/config';
+import { beforeAll, describe, expect, it } from 'vitest';
+
+import type { ILoadedCheck } from '../interfaces/i-loaded-check.js';
+import type { IMonitorApiModel } from '../interfaces/i-monitor-api-model.js';
+import type { IPreflightScope } from '../interfaces/i-preflight-scope.js';
+import { CheckFileDiagnosticService } from './check-file-diagnostic.service.js';
+import { buildCheckFileLoader, writeMonitorDirectory } from './check-file-loader.spec-support.js';
+import { CheckPreflightService } from './check-preflight.service.js';
+import { buildCardsApiModel } from './operation-model.spec-support.js';
+
+const preflights = new CheckPreflightService(new CheckFileDiagnosticService(new KeyPathService()));
+let cardsModel: IMonitorApiModel;
+
+beforeAll(async () => {
+  cardsModel = await buildCardsApiModel();
+});
+
+/** Loads the one check of a check-file text. */
+function loadCheck(lines: readonly string[]): ILoadedCheck {
+  const directory = writeMonitorDirectory({ 'flow.monitor.yml': [...lines, ''].join('\n') });
+  const [check] = buildCheckFileLoader().load(directory).checks;
+  if (check === undefined) {
+    throw new Error('the check file did not load');
+  }
+  return check;
+}
+
+/** A scope with the environment and SDK model given and no environments file. */
+function scopeOf(
+  environment: Readonly<Record<string, string>>,
+  apiModel: IMonitorApiModel | null,
+): IPreflightScope {
+  return { environment, environmentName: null, environmentsFile: null, apiModel };
+}
+
+describe('CheckPreflightService (F48, task 936)', () => {
+  it('takes the base URL from the SDK model environment of the check', () => {
+    const check = loadCheck([
+      'name: flow',
+      'environment: production',
+      'steps:',
+      '  - request: { method: GET, path: /cards }',
+    ]);
+    expect(preflights.requiresApiModel(check, scopeOf({}, null))).toBe(true);
+    expect(preflights.preflight(check, scopeOf({}, cardsModel)).baseUrl).toBe(
+      'https://api.cards.invalid',
+    );
+  });
+
+  it('ignores an unset Slack webhook variable and redacts call credentials', () => {
+    const check = loadCheck([
+      'name: flow',
+      'slack: { webhook: "{{env.SLACK_URL}}" }',
+      'steps:',
+      '  - call: cards.retrieve',
+      '    with: { card_id: c1 }',
+    ]);
+    const preflight = preflights.preflight(
+      check,
+      scopeOf({ CARDS_TOKEN: 'tok-preflight-secret' }, cardsModel),
+    );
+    expect(preflight.missingEnvironmentNames).toEqual([]);
+    expect(preflight.diagnostics).toEqual([]);
+    expect(preflight.redactionSet.secrets.map(({ name }) => name)).toEqual(['CARDS_TOKEN']);
+  });
+
+  it('requires the env refs of the environment headers and variables and redacts them', () => {
+    const check = loadCheck(['name: flow', 'environment: local', 'steps:', '  - pause: 1s']);
+    const scope: IPreflightScope = {
+      ...scopeOf({ API_TOKEN: 'tok-preflight-header' }, null),
+      environmentsFile: {
+        environments: {
+          local: {
+            baseUrl: 'http://127.0.0.1:9',
+            headers: { Authorization: 'Bearer {{env.API_TOKEN}}' },
+            variables: { key: '{{env.RS_KEY}}' },
+          },
+        },
+      },
+    };
+    const preflight = preflights.preflight(check, scope);
+    expect(preflight.missingEnvironmentNames).toEqual(['RS_KEY']);
+    expect(preflight.diagnostics.map(({ code }) => code)).toEqual([
+      'Monitor/EnvironmentVariableMissing',
+    ]);
+    expect(preflight.redactionSet.secrets.map(({ name }) => name)).toEqual(['API_TOKEN']);
+  });
+
+  it('never requires the SDK model for a request with an absolute URL', () => {
+    const check = loadCheck([
+      'name: flow',
+      'steps:',
+      '  - request: { method: GET, url: "http://127.0.0.1:9/x" }',
+    ]);
+    expect(preflights.requiresApiModel(check, scopeOf({}, null))).toBe(false);
+  });
+});
