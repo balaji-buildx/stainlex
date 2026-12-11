@@ -1,3 +1,4 @@
+import { runscopeConfirmNameAction } from '../constants/runscope-environment-names.constant.js';
 import {
   numericAssertionSources,
   runscopeAssertionSources,
@@ -106,7 +107,7 @@ export class RunscopeAssertionMapperService {
     return this.itemBuilder.exact(
       at,
       `"${name}" is UNCONFIRMED (${assumption}:${name}); matched to ${mapping.target} by the documented name.`,
-      'Confirm the name against a real Runscope export.',
+      runscopeConfirmNameAction,
     );
   }
 

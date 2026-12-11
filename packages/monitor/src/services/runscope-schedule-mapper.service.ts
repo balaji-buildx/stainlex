@@ -48,7 +48,8 @@ export class RunscopeScheduleMapperService {
   /**
    * Maps one schedule. An interval of seconds rounds up to whole minutes (30 s becomes `every: 1m`, with changes);
    * minutes, hours and one day are kept; weekly and monthly become cron; a cron schedule is kept when it is valid.
-   * `schedule_uuid` is not kept.
+   * `schedule_uuid` is not kept. A pause per shared environment has no known field and is not read
+   * (`environment.field:pause` in `fixture-assumptions.json`).
    *
    * @param schedule - the Runscope schedule.
    * @param environments - every environment of the import source, where `environment_id` is looked up.

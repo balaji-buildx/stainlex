@@ -143,7 +143,12 @@ const environmentSchema = (isLenient: boolean): SchemaObject =>
       webhooks: textList,
       integrations: {
         type: 'array',
-        items: objectSchema(isLenient, { integration_type: text, webhook_url: text }),
+        items: objectSchema(isLenient, {
+          id: text,
+          description: text,
+          integration_type: text,
+          webhook_url: text,
+        }),
       },
     },
     ['initial_variables'],

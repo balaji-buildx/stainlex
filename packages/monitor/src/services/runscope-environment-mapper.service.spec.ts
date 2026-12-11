@@ -166,6 +166,17 @@ describe('RunscopeEnvironmentMapperService (mapping page sections 5 and 8)', () 
     );
   });
 
+  it("lets a test environment's basic auth win over a shared Authorization header", () => {
+    const auth = { auth_type: 'basic', username: 'env-user', password: 'sk_live_SENTINEL_8' };
+    const mapped = mapFirst([
+      { ...production, auth },
+      { ...shared, headers: { Authorization: ['Basic shared-credential'] } },
+    ]);
+    expect(mapped.value?.environment.headers?.Authorization).toBe(
+      'Basic {{env.RUNSCOPE_PRODUCTION_BASIC_AUTH}}',
+    );
+  });
+
   it('reports regions and remote_agents as manual (section 8)', () => {
     const mapped = mapFirst([
       { ...shared, regions: ['us1', 'eu1'], remote_agents: [{ uuid: 'agent-1' }] },

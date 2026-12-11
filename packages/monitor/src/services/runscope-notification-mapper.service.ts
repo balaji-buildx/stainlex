@@ -40,17 +40,25 @@ export class RunscopeNotificationMapperService {
   ) {}
 
   /**
-   * Maps `integrations`. The first Slack integration becomes the check's Slack route; a second is `manual`, as is
-   * every other integration.
+   * Maps `integrations`. The first Slack integration becomes the check's Slack route; a second in one environment
+   * is `manual`, as is every other integration.
    *
    * @param integrations - the environment's integrations; absent gives nothing.
    * @param site - the environment's site.
+   * @param bucketIntegrations - every integration of the import source, this environment's included: when they
+   *   hold one distinct Slack integration its route reads `{{env.RUNSCOPE_SLACK_WEBHOOK}}`; when they hold more,
+   *   each reads its own variable (see {@link resolveSlackWebhookNames}), so no channel is merged into another.
    * @returns the Slack route, or `null` when there is no Slack integration, with one item per integration.
+   * @remarks
+   * A bucket-level pause that mutes every channel has no known field and is not read (`bucket.field:pause` in
+   * `fixture-assumptions.json`).
    */
   mapIntegrations(
     integrations: readonly IRunscopeIntegration[] | undefined,
     site: IImportSite,
+    bucketIntegrations: readonly IRunscopeIntegration[],
   ): IMappedValue<IMonitorSlackRouteConfig> {
+    const webhookNames = this.resolveSlackWebhookNames(bucketIntegrations);
     let slack: IMonitorSlackRouteConfig | null = null;
     const items: IImportItem[] = [];
     (integrations ?? []).forEach((integration, index) => {
@@ -59,8 +67,9 @@ export class RunscopeNotificationMapperService {
       if (type !== runscopeSlackIntegrationType) {
         items.push(this.reportIntegration(type, at));
       } else if (slack === null) {
-        slack = { webhook: `{{env.${this.toSlackWebhookVariable()}}}` };
-        items.push(this.mapSlack(at));
+        const variable = webhookNames.get(this.toSlackKey(integration)) ?? null;
+        slack = variable === null ? null : { webhook: `{{env.${variable}}}` };
+        items.push(this.mapSlack(at, variable));
       } else {
         const reason = 'A second Slack integration: a check posts to one Slack route.';
         items.push(
@@ -69,6 +78,45 @@ export class RunscopeNotificationMapperService {
       }
     });
     return { value: slack, items };
+  }
+
+  /**
+   * Names the variable each distinct Slack integration of the import source reads its webhook from.
+   *
+   * @param bucketIntegrations - every integration of the import source.
+   * @returns the variable by integration key. One distinct Slack integration gives `RUNSCOPE_SLACK_WEBHOOK`. More
+   *   give `RUNSCOPE_<ID>_SLACK_WEBHOOK` from each one's id, else its description, in sorted key order, a name
+   *   already taken suffixed `_2`, `_3`; one with neither is left out, so its route is `manual`.
+   */
+  resolveSlackWebhookNames(
+    bucketIntegrations: readonly IRunscopeIntegration[],
+  ): ReadonlyMap<string, string> {
+    const slackIntegrations = new Map(
+      bucketIntegrations
+        .filter((integration) => integration.integration_type === runscopeSlackIntegrationType)
+        .map((integration): [string, IRunscopeIntegration] => [
+          this.toSlackKey(integration),
+          integration,
+        ]),
+    );
+    const keys = [...slackIntegrations.keys()].sort();
+    const [onlyKey] = keys;
+    if (keys.length === 1 && onlyKey !== undefined) {
+      return new Map([
+        [onlyKey, this.importSecretService.toEnvironmentName(runscopeSlackWebhookName)],
+      ]);
+    }
+    const names = new Map<string, string>();
+    const taken = new Set<string>();
+    for (const key of keys) {
+      const integration = slackIntegrations.get(key);
+      const identifier = integration?.id ?? integration?.description;
+      if (identifier !== undefined) {
+        const name = this.takeName(`${identifier} ${runscopeSlackWebhookName}`, taken);
+        names.set(key, name);
+      }
+    }
+    return names;
   }
 
   /**
@@ -147,8 +195,16 @@ export class RunscopeNotificationMapperService {
     };
   }
 
-  private mapSlack(at: IImportSite): IImportItem {
-    const variable = this.toSlackWebhookVariable();
+  private mapSlack(at: IImportSite, variable: string | null): IImportItem {
+    if (variable === null) {
+      const reason =
+        'The Slack integration has neither an id nor a description to name its webhook variable, and the import holds several Slack integrations.';
+      return this.itemBuilder.manual(
+        at,
+        reason,
+        'Add a slack route reading {{env.NAME}} by hand, with NAME set to its webhook URL.',
+      );
+    }
     const reason = `The Slack integration (integration.type:slack is UNCONFIRMED) becomes the check's Slack route, reading {{env.${variable}}}; the webhook URL is never copied. Runscope's message content is UNCONFIRMED and stainlex posts its own.`;
     const action = `Set ${variable} to the Slack incoming webhook URL. ${runscopeConfirmNameAction}`;
     return this.itemBuilder.withChanges(at, reason, action);
@@ -163,8 +219,22 @@ export class RunscopeNotificationMapperService {
     return this.itemBuilder.manual(at, reason, reportedIntegrationAction);
   }
 
-  /** `RUNSCOPE_SLACK_WEBHOOK`. */
-  private toSlackWebhookVariable(): string {
-    return this.importSecretService.toEnvironmentName(runscopeSlackWebhookName);
+  /**
+   * What tells one Slack integration from another: its id, else its description, else its webhook URL. The URL is
+   * only compared, never written.
+   */
+  private toSlackKey(integration: IRunscopeIntegration): string {
+    return integration.id ?? integration.description ?? integration.webhook_url ?? '';
+  }
+
+  /** `RUNSCOPE_<NAME>`, suffixed `_2`, `_3` while taken; the name is added to `taken`. */
+  private takeName(name: string, taken: Set<string>): string {
+    const base = this.importSecretService.toEnvironmentName(name);
+    let candidate = base;
+    for (let suffix = 2; taken.has(candidate); suffix += 1) {
+      candidate = `${base}_${suffix}`;
+    }
+    taken.add(candidate);
+    return candidate;
   }
 }

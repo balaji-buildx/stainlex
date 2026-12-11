@@ -1,3 +1,4 @@
+import { runscopeConfirmNameAction } from '../constants/runscope-environment-names.constant.js';
 import { runscopeExtractionSources } from '../constants/runscope-assertion-names.constant.js';
 import { ExtractionSource } from '../enums/extraction-source.enum.js';
 import type { IImportSite } from '../interfaces/i-import-site.js';
@@ -45,7 +46,7 @@ export class RunscopeExtractionMapperService {
       : this.itemBuilder.exact(
           sourceAt,
           `The source "${variable.source}" is UNCONFIRMED (extraction.source:${variable.source}); matched to from: ${mapping.target} by the documented name.`,
-          'Confirm the name against a real Runscope export.',
+          runscopeConfirmNameAction,
         );
     const located = this.mapLocation(variable, mapping.target, site);
     const nameItem = this.itemBuilder.exact(

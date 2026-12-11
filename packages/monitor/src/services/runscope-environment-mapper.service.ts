@@ -64,7 +64,7 @@ export class RunscopeEnvironmentMapperService {
     const parent = this.findParent(child, environments, testName);
     const variables = this.mapVariables(child, parent.value);
     const headers = this.mapHeaders(child, parent.value);
-    const checkSettings = this.mapCheckSettings(child, parent.value);
+    const checkSettings = this.mapCheckSettings(child, parent.value, environments);
     const config = {
       ...(variables.value !== null && { variables: variables.value }),
       ...(headers.value !== null && { headers: headers.value }),
@@ -181,7 +181,7 @@ export class RunscopeEnvironmentMapperService {
             withoutKeys(parent.environment.headers, child.environment.headers),
             parent.site,
           );
-    const headers = { ...auth.value, ...inherited.value, ...own.value };
+    const headers = { ...inherited.value, ...auth.value, ...own.value };
     return {
       value: Object.keys(headers).length === 0 ? null : headers,
       items: [...inherited.items, ...own.items, ...auth.items],
@@ -191,6 +191,7 @@ export class RunscopeEnvironmentMapperService {
   private mapCheckSettings(
     child: IRunscopeEnvironmentSource,
     parent: IRunscopeEnvironmentSource | null,
+    environments: readonly IRunscopeEnvironment[],
   ): IMappedValue<Pick<IMonitorCheckFile, 'retries' | 'notify' | 'slack'>> {
     const retryOwner = this.ownerOf('retry_on_failure', child, parent);
     const emailsOwner = this.ownerOf('emails', child, parent);
@@ -204,6 +205,7 @@ export class RunscopeEnvironmentMapperService {
     const slack = this.notificationMapper.mapIntegrations(
       integrationsOwner.environment.integrations,
       integrationsOwner.site,
+      environments.flatMap((environment) => environment.integrations ?? []),
     );
     return {
       value: {
