@@ -44,4 +44,5 @@ export function seedDeno(
   repositoryRoot: string,
   download?: DenoDownload,
   host?: ISeedHost,
+  runCache?: (step: ISeedCommand) => void,
 ): Promise<string>;

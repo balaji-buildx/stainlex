@@ -24,11 +24,17 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import process from 'node:process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { inflateRawSync } from 'node:zlib';
+import { crc32, inflateRawSync } from 'node:zlib';
 
 import { EnvService } from '@stainlex/core';
 
-import { computeCacheKey, markSeeded, requireSeeded, runStep } from './lib/seed-cache.mjs';
+import {
+  computeCacheKey,
+  KEY_MARKER,
+  markSeeded,
+  requireSeeded,
+  runStep,
+} from './lib/seed-cache.mjs';
 
 /** The pnpm script that seeds this cache, named in the failure on a miss. */
 export const seedCommand = 'pnpm seed:deno';
@@ -39,7 +45,9 @@ export const pinFile = 'tools/seeds/deno.json';
 /** The binary's directory, relative to the repository root. */
 const binaryCache = '.cache/deno';
 
-const endOfCentralDirectory = 0x06054b50;
+/** The most an executable may declare, which bounds the inflate. */
+const maxExecutableBytes = 512 * 1024 * 1024;
+
 const centralDirectoryEntry = 0x02014b50;
 const localFileHeader = 0x04034b50;
 
@@ -164,25 +172,59 @@ export function verifyDenoArchive(archive, expectedSha256) {
 }
 
 /**
- * Reads the one `deno` or `deno.exe` entry out of a release zip, which holds nothing else.
+ * Reads and checks the central directory of a release zip, which must hold exactly one entry.
  *
  * @param {Buffer} archive - the zip.
- * @returns {Buffer} the executable's bytes.
- * @throws {Error} when the zip is malformed or compressed with a method other than stored or deflate.
+ * @returns {import('./interfaces/seed-plan.interface.ts').IDenoZipEntry} the entry.
+ * @throws {Error} when the zip has no end record, not exactly one entry, an entry not named `deno` or
+ *   `deno.exe`, an encrypted entry, or a Zip64 size or offset.
  */
-export function extractDenoExecutable(archive) {
+function readSingleEntry(archive) {
   const endOffset = archive.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]));
-  if (endOffset < 0 || archive.readUInt32LE(endOffset) !== endOfCentralDirectory) {
+  if (endOffset < 0 || archive.length < endOffset + 22) {
     throw new Error('The Deno archive is not a zip file.');
   }
   const entryOffset = archive.readUInt32LE(endOffset + 16);
+  if (archive.readUInt16LE(endOffset + 10) !== 1 || entryOffset + 46 > archive.length) {
+    throw new Error('The Deno archive must hold exactly one entry.');
+  }
   if (archive.readUInt32LE(entryOffset) !== centralDirectoryEntry) {
     throw new Error('The Deno archive has no central directory.');
   }
-  const method = archive.readUInt16LE(entryOffset + 10);
-  const compressedSize = archive.readUInt32LE(entryOffset + 20);
-  const localOffset = archive.readUInt32LE(entryOffset + 42);
-  if (archive.readUInt32LE(localOffset) !== localFileHeader) {
+  const nameLength = archive.readUInt16LE(entryOffset + 28);
+  const name = archive.toString('latin1', entryOffset + 46, entryOffset + 46 + nameLength);
+  const entry = {
+    name,
+    encrypted: (archive.readUInt16LE(entryOffset + 8) & 1) === 1,
+    method: archive.readUInt16LE(entryOffset + 10),
+    crc: archive.readUInt32LE(entryOffset + 16),
+    compressedSize: archive.readUInt32LE(entryOffset + 20),
+    size: archive.readUInt32LE(entryOffset + 24),
+    localOffset: archive.readUInt32LE(entryOffset + 42),
+  };
+  if (!['deno', 'deno.exe'].includes(name)) {
+    throw new Error(`The Deno archive's entry is named ${name}, not deno or deno.exe.`);
+  }
+  if (
+    entry.encrypted ||
+    [entry.compressedSize, entry.size, entry.localOffset].includes(0xffffffff)
+  ) {
+    throw new Error('The Deno archive entry is encrypted or Zip64, which the seed cannot read.');
+  }
+  return entry;
+}
+
+/**
+ * Cuts an entry's compressed bytes out of the archive.
+ *
+ * @param {Buffer} archive - the zip.
+ * @param {import('./interfaces/seed-plan.interface.ts').IDenoZipEntry} entry - the entry.
+ * @returns {Buffer} its compressed bytes.
+ * @throws {Error} when the local header is damaged or the data runs past the end of the archive.
+ */
+function sliceEntryData(archive, entry) {
+  const { localOffset } = entry;
+  if (localOffset + 30 > archive.length || archive.readUInt32LE(localOffset) !== localFileHeader) {
     throw new Error('The Deno archive has a damaged entry.');
   }
   const dataOffset =
@@ -190,16 +232,39 @@ export function extractDenoExecutable(archive) {
     30 +
     archive.readUInt16LE(localOffset + 26) +
     archive.readUInt16LE(localOffset + 28);
-  const data = archive.subarray(dataOffset, dataOffset + compressedSize);
-  if (method === 0) {
-    return data;
+  if (dataOffset + entry.compressedSize > archive.length) {
+    throw new Error('The Deno archive entry is larger than the archive.');
   }
-  if (method !== 8) {
+  return archive.subarray(dataOffset, dataOffset + entry.compressedSize);
+}
+
+/**
+ * Reads the one `deno` or `deno.exe` entry out of a release zip, which holds nothing else. Nothing is
+ * written: the entry's declared size bounds the inflate, and the bytes must match the declared size and
+ * CRC-32.
+ *
+ * @param {Buffer} archive - the zip.
+ * @returns {Buffer} the executable's bytes.
+ * @throws {Error} when the zip is malformed (see `readSingleEntry`), uses a method other than stored or
+ *   deflate, declares more than 512 MB, or its content differs from its declared size or CRC-32.
+ */
+export function extractDenoExecutable(archive) {
+  const entry = readSingleEntry(archive);
+  const data = sliceEntryData(archive, entry);
+  if (![0, 8].includes(entry.method)) {
     throw new Error(
-      `The Deno archive uses zip method ${String(method)}, which the seed cannot read.`,
+      `The Deno archive uses zip method ${String(entry.method)}, which the seed cannot read.`,
     );
   }
-  return inflateRawSync(data);
+  if (entry.size > maxExecutableBytes) {
+    throw new Error(`The Deno archive entry declares ${String(entry.size)} bytes, over 512 MB.`);
+  }
+  const content =
+    entry.method === 0 ? data : inflateRawSync(data, { maxOutputLength: Math.max(entry.size, 1) });
+  if (content.length !== entry.size || crc32(content) !== entry.crc) {
+    throw new Error('The Deno archive entry does not match its declared size and CRC-32.');
+  }
+  return content;
 }
 
 /**
@@ -232,17 +297,25 @@ async function fetchArchive(url) {
 }
 
 /**
- * Downloads and verifies Deno, caches the libraries into `DENO_DIR` online, and records the key in both.
+ * Clears the `DENO_DIR` marker so a failed re-seed never leaves a trusted marker beside a bad cache, downloads and verifies Deno, caches the libraries into `DENO_DIR` online, and records the key in both.
  *
  * @param {string} repositoryRoot - the stainlex checkout.
  * @param {(url: string) => Promise<Buffer>} [download] - fetches the zip; defaults to `fetch`.
  * @param {import('./interfaces/seed-plan.interface.ts').ISeedHost} [host] - the machine; defaults to
  *   this one.
+ * @param {(step: import('./interfaces/seed-plan.interface.ts').ISeedCommand) => void} [runCache] - runs
+ *   the `deno cache` step; defaults to `runStep`.
  * @returns {Promise<string>} the cache key.
  * @throws {Error} when the zip's hash differs (nothing is installed) or `deno cache` fails.
  */
-export async function seedDeno(repositoryRoot, download = fetchArchive, host = currentHost()) {
+export async function seedDeno(
+  repositoryRoot,
+  download = fetchArchive,
+  host = currentHost(),
+  runCache = runStep,
+) {
   const plan = planDenoSeed(repositoryRoot, host);
+  rmSync(join(plan.denoDirectory, KEY_MARKER), { force: true });
   const archive = await download(plan.archiveUrl);
   verifyDenoArchive(archive, plan.archiveSha256);
   rmSync(plan.binaryDirectory, { recursive: true, force: true });
@@ -253,7 +326,7 @@ export async function seedDeno(repositoryRoot, download = fetchArchive, host = c
   const scratchDirectory = mkdtempSync(join(tmpdir(), 'stainlex-seed-deno-'));
   try {
     writeFileSync(join(scratchDirectory, 'libraries.ts'), plan.moduleSource);
-    runStep({
+    runCache({
       command: plan.executablePath,
       args: ['cache', '--no-config', '--lock=deno.lock', 'libraries.ts'],
       cwd: scratchDirectory,

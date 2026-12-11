@@ -1,10 +1,12 @@
 import { createHash } from 'node:crypto';
+import { crc32, deflateRawSync } from 'node:zlib';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import type { IZipFixtureEntry, IZipFixturePatch } from './interfaces/zip-fixture.interface.ts';
 import { computeCacheKey, markSeeded, parsePins, requireSeeded } from './lib/seed-cache.mjs';
 import {
   computeGoToolchainCacheKey,
@@ -19,6 +21,7 @@ import {
 } from './seed-go-modules.mjs';
 import {
   computeDenoCacheKey,
+  extractDenoExecutable,
   loadDenoPins,
   planDenoSeed,
   requireDenoSeed,
@@ -322,6 +325,20 @@ describe('an offline miss', () => {
   });
 });
 
+/**
+ * Writes a crafted value into a central directory.
+ *
+ * @param directory - the central directory.
+ * @param patch - the change; none leaves the directory as built.
+ */
+function applyPatch(directory: Buffer, patch?: IZipFixturePatch): void {
+  if (patch?.bytes === 4) {
+    directory.writeUInt32LE(patch.value, patch.offset);
+  } else if (patch?.bytes === 2) {
+    directory.writeUInt16LE(patch.value, patch.offset);
+  }
+}
+
 describe('the Deno seed', () => {
   const pins = loadDenoPins(repositoryRoot);
   const windows = { platform: 'win32', arch: 'x64' };
@@ -401,5 +418,185 @@ describe('the Deno seed', () => {
     expect(() => verifyLibraryIntegrity(lock('sha512-other'), pins.libraries)).toThrow(
       /npm:chai@4\.3\.8 was cached with integrity sha512-other/u,
     );
+  });
+
+  describe('extractDenoExecutable', () => {
+    const content = Buffer.from('the deno executable bytes '.repeat(40));
+
+    /**
+     * Builds a zip in memory: local headers, then a central directory, then the end record.
+     *
+     * @param entries - each entry's name, bytes and whether it is deflated.
+     * @param patch - changes the first central entry's field at an offset to a value, as a crafted archive.
+     * @returns the zip.
+     */
+    function buildZip(entries: IZipFixtureEntry[], patch?: IZipFixturePatch): Buffer {
+      const locals: Buffer[] = [];
+      const centrals: Buffer[] = [];
+      let position = 0;
+      for (const entry of entries) {
+        const packed = entry.deflate ? deflateRawSync(entry.data) : entry.data;
+        const name = Buffer.from(entry.name);
+        const local = Buffer.alloc(30);
+        local.writeUInt32LE(0x04034b50, 0);
+        local.writeUInt16LE(entry.deflate ? 8 : 0, 8);
+        local.writeUInt16LE(name.length, 26);
+        const central = Buffer.alloc(46);
+        central.writeUInt32LE(0x02014b50, 0);
+        central.writeUInt16LE(entry.deflate ? 8 : 0, 10);
+        central.writeUInt32LE(crc32(entry.data), 16);
+        central.writeUInt32LE(packed.length, 20);
+        central.writeUInt32LE(entry.data.length, 24);
+        central.writeUInt16LE(name.length, 28);
+        central.writeUInt32LE(position, 42);
+        locals.push(local, name, packed);
+        centrals.push(central, name);
+        position += 30 + name.length + packed.length;
+      }
+      const directory = Buffer.concat(centrals);
+      applyPatch(directory, patch);
+      const end = Buffer.alloc(22);
+      end.writeUInt32LE(0x06054b50, 0);
+      end.writeUInt16LE(entries.length, 8);
+      end.writeUInt16LE(entries.length, 10);
+      end.writeUInt32LE(directory.length, 12);
+      end.writeUInt32LE(position, 16);
+      return Buffer.concat([...locals, directory, end]);
+    }
+
+    it('extracts the single deno entry from a stored zip', () => {
+      const zip = buildZip([{ name: 'deno.exe', data: content, deflate: false }]);
+      expect(extractDenoExecutable(zip).equals(content)).toBe(true);
+    });
+
+    it('extracts a deflated entry and checks its CRC', () => {
+      const zip = buildZip([{ name: 'deno', data: content, deflate: true }]);
+      expect(extractDenoExecutable(zip).equals(content)).toBe(true);
+      const wrongCrc = buildZip([{ name: 'deno', data: content, deflate: true }], {
+        offset: 16,
+        bytes: 4,
+        value: 1,
+      });
+      expect(() => extractDenoExecutable(wrongCrc)).toThrow(/declared size and CRC-32/u);
+    });
+
+    it('refuses a zip with a second entry', () => {
+      const zip = buildZip([
+        { name: 'deno', data: content, deflate: false },
+        { name: 'extra', data: content, deflate: false },
+      ]);
+      expect(() => extractDenoExecutable(zip)).toThrow(/exactly one entry/u);
+    });
+
+    it('refuses an entry not named deno', () => {
+      const zip = buildZip([{ name: '../evil', data: content, deflate: false }]);
+      expect(() => extractDenoExecutable(zip)).toThrow(/not deno or deno\.exe/u);
+    });
+
+    it('refuses a size that overruns the archive', () => {
+      const zip = buildZip([{ name: 'deno', data: content, deflate: false }], {
+        offset: 20,
+        bytes: 4,
+        value: 0x7fffffff,
+      });
+      expect(() => extractDenoExecutable(zip)).toThrow(/larger than the archive/u);
+    });
+
+    it('refuses a Zip64 entry', () => {
+      const zip = buildZip([{ name: 'deno', data: content, deflate: false }], {
+        offset: 24,
+        bytes: 4,
+        value: 0xffffffff,
+      });
+      expect(() => extractDenoExecutable(zip)).toThrow(/encrypted or Zip64/u);
+    });
+
+    it('refuses an encrypted entry and an unknown method', () => {
+      const encrypted = buildZip([{ name: 'deno', data: content, deflate: false }], {
+        offset: 8,
+        bytes: 2,
+        value: 1,
+      });
+      expect(() => extractDenoExecutable(encrypted)).toThrow(/encrypted or Zip64/u);
+      const unknown = buildZip([{ name: 'deno', data: content, deflate: false }], {
+        offset: 10,
+        bytes: 2,
+        value: 12,
+      });
+      expect(() => extractDenoExecutable(unknown)).toThrow(/zip method 12/u);
+    });
+
+    describe('seedDeno markers', () => {
+      let root: string;
+      let zip: Buffer;
+
+      beforeEach(() => {
+        zip = buildZip([{ name: 'deno.exe', data: content, deflate: false }]);
+        root = mkdtempSync(join(tmpdir(), 'stainlex-seed-deno-spec-'));
+        mkdirSync(join(root, 'tools/seeds'), { recursive: true });
+        const crafted = {
+          ...pins,
+          platforms: pins.platforms.map((entry) => ({
+            ...entry,
+            sha256: createHash('sha256').update(zip).digest('hex'),
+          })),
+        };
+        writeFileSync(join(root, 'tools/seeds/deno.json'), JSON.stringify(crafted));
+      });
+
+      afterEach(() => {
+        rmSync(root, { recursive: true, force: true });
+      });
+
+      /**
+       * A stand-in for `deno cache`: writes the `deno.lock` Deno would, with the pinned integrity or a wrong one.
+       *
+       * @param integrityDiffers - whether chai's recorded integrity differs from its pin.
+       * @returns the runner.
+       */
+      function fakeCache(integrityDiffers: boolean): (step: { cwd: string }) => void {
+        return ({ cwd }) => {
+          writeFileSync(
+            join(cwd, 'deno.lock'),
+            JSON.stringify({
+              npm: Object.fromEntries(
+                pins.libraries.map((library) => [
+                  library.specifier.slice('npm:'.length),
+                  {
+                    integrity:
+                      integrityDiffers && library.specifier === 'npm:chai@4.3.8'
+                        ? 'sha512-other'
+                        : library.integrity,
+                  },
+                ]),
+              ),
+            }),
+          );
+        };
+      }
+
+      it('clears the DENO_DIR marker before re-seeding', async () => {
+        const plan = planDenoSeed(root, windows, '.cache/deno-dir');
+        mkdirSync(plan.denoDirectory, { recursive: true });
+        markSeeded(plan.denoDirectory, plan.cacheKey);
+        await expect(
+          seedDeno(root, () => Promise.resolve(Buffer.from('tampered')), windows, fakeCache(false)),
+        ).rejects.toThrow(/not the pinned/u);
+        expect(() => readFileSync(join(plan.denoDirectory, '.seed-key'))).toThrow();
+      });
+
+      it('writes no marker when a library integrity differs', async () => {
+        const plan = planDenoSeed(root, windows, '.cache/deno-dir');
+        await expect(
+          seedDeno(root, () => Promise.resolve(zip), windows, fakeCache(true)),
+        ).rejects.toThrow(/npm:chai@4\.3\.8 was cached with integrity sha512-other/u);
+        expect(() => readFileSync(join(plan.denoDirectory, '.seed-key'))).toThrow();
+        expect(() => readFileSync(join(plan.binaryDirectory, '.seed-key'))).toThrow();
+        await seedDeno(root, () => Promise.resolve(zip), windows, fakeCache(false));
+        expect(readFileSync(join(plan.denoDirectory, '.seed-key'), 'utf8').trim()).toBe(
+          plan.cacheKey,
+        );
+      });
+    });
   });
 });
