@@ -238,8 +238,10 @@ code, except at Fatal severity.
 | `Monitor/InitTargetExists` | Error | `init` would overwrite a file | [F48](f48-stainlex-monitor.md) |
 | `Monitor/ImportFileInvalid` | Error | An import file is not JSON or not a recognised Runscope shape | [F48](f48-stainlex-monitor.md) |
 | `Monitor/ImportTargetExists` | Error | The importer or generate would overwrite a file | [F48](f48-stainlex-monitor.md) |
+| `Monitor/RunscopeRequestFailed` | Error | A Runscope API request got no answer, an error status, or a body that is not the expected shape | [F48](f48-stainlex-monitor.md) |
+| `Monitor/RunscopeTokenMissing` | Error | `import runscope --bucket` found no token in the `--token-env` variable | [F48](f48-stainlex-monitor.md) |
 
-**Dated 2026-12-11 (F48).** The Monitor/* family: the 16 rows at the end of the table above, from the M13 design appendix §E.
+**Dated 2026-12-11 (F48).** The Monitor/* family: the 16 rows at the end of the table above, from the M13 design appendix §E; **dated 2026-12-11 (task 951)** `Monitor/RunscopeRequestFailed` and `Monitor/RunscopeTokenMissing` follow them, raised by the Runscope bucket pull.
 
 **Out of scope**
 - The meaning of each individual code. Each code is specified by the feature that raises it.

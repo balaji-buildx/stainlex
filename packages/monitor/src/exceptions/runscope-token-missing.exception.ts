@@ -2,7 +2,7 @@ import { DomainException } from '@stainlex/diagnostics';
 
 /**
  * Raised when `monitor import runscope --bucket` finds no token in the environment variable `--token-env` names
- * (diagnostic `Monitor/RunscopeTokenMissing`, UNCONFIRMED until appendix §E lists it).
+ * (diagnostic `Monitor/RunscopeTokenMissing`).
  *
  * @remarks
  * Exit `2`: invalid usage, which the user fixes by exporting the variable. It is raised before any request leaves

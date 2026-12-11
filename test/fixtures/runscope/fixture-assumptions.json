@@ -770,5 +770,41 @@
     "usedIn": [],
     "rawSection": "raw 10 section 1.4; the list entry's name field is inferred from the export's test name",
     "status": "UNCONFIRMED"
+  },
+  {
+    "name": "api.base-url:https://api.runscope.com",
+    "usedIn": [],
+    "rawSection": "raw 10 section 1.4; the base URL is inferred",
+    "status": "UNCONFIRMED"
+  },
+  {
+    "name": "api.route:/buckets/{key}/tests",
+    "usedIn": [],
+    "rawSection": "raw 10 section 1.4; only the .../tests/{id} part of the known paths is documented; the bucket's test list route is inferred from it",
+    "status": "UNCONFIRMED"
+  },
+  {
+    "name": "api.route:/buckets/{key}/tests/{id}",
+    "usedIn": [],
+    "rawSection": "raw 10 section 1.4; the .../tests/{id} path is documented without its parent; read as the test detail (section 1.4 API detail adds before_scripts, skipped, multipart_form)",
+    "status": "UNCONFIRMED"
+  },
+  {
+    "name": "api.route:/buckets/{key}/environments",
+    "usedIn": [],
+    "rawSection": "raw 10 section 1.4; listed as a known path (Jentic); the environment list body shape is UNCONFIRMED",
+    "status": "UNCONFIRMED"
+  },
+  {
+    "name": "api.auth:bearer",
+    "usedIn": [],
+    "rawSection": "raw 10 section 1.4; the Authorization: Bearer header form is UNCONFIRMED",
+    "status": "UNCONFIRMED"
+  },
+  {
+    "name": "api.wrapper:none",
+    "usedIn": [],
+    "rawSection": "raw 10 section 1.4; the response wrapper shape is not documented; the client reads the body as the test detail and the lists as bare arrays, and refuses any other wrapper",
+    "status": "UNCONFIRMED"
   }
 ]

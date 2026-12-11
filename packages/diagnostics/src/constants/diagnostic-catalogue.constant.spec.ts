@@ -117,6 +117,22 @@ describe('diagnosticCatalogue', () => {
       owner: 'F48',
     });
   });
+
+  it('catalogues Monitor/RunscopeRequestFailed at Error, owner F48', () => {
+    expect(diagnosticCatalogue).toContainEqual({
+      code: 'Monitor/RunscopeRequestFailed',
+      allowedSeverities: [DiagnosticSeverity.error],
+      owner: 'F48',
+    });
+  });
+
+  it('catalogues Monitor/RunscopeTokenMissing at Error, owner F48', () => {
+    expect(diagnosticCatalogue).toContainEqual({
+      code: 'Monitor/RunscopeTokenMissing',
+      allowedSeverities: [DiagnosticSeverity.error],
+      owner: 'F48',
+    });
+  });
 });
 
 describe('severityRank', () => {

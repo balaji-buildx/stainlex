@@ -2,7 +2,7 @@ import { DomainException } from '@stainlex/diagnostics';
 
 /**
  * Raised when a Runscope API request gets no answer, an error status, or a body that is not the expected shape
- * (diagnostic `Monitor/RunscopeRequestFailed`, UNCONFIRMED until appendix §E lists it).
+ * (diagnostic `Monitor/RunscopeRequestFailed`).
  *
  * @remarks
  * Exit `1`: the user can act on it (a wrong token, a wrong bucket key, a wrong `--api-url`). The message names the
