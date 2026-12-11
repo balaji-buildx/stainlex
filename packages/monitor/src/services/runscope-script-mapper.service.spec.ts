@@ -13,14 +13,14 @@ const afterScript = (value: string): IMappedValue<IMonitorStepScriptsConfig> =>
   mapper.mapStepScripts({ step_type: 'request', scripts: [{ value }] }, stepSite);
 
 describe('RunscopeScriptMapperService (mapping page section 6)', () => {
-  it('copies a post-response script verbatim, with changes and no action', () => {
+  it('copies a post-response script verbatim, exact with no action', () => {
     const text =
       "const body = JSON.parse(response.body);\nvariables.set('id', body.id);\nlog(_.keys(body));";
     const mapped = afterScript(text);
     expect(mapped.value).toEqual({ after: text });
     expect(mapped.items).toHaveLength(1);
     expect(mapped.items[0]).toMatchObject({
-      conversion: ImportConversion.withChanges,
+      conversion: ImportConversion.exact,
       action: null,
       sourcePath: '/steps/0/scripts/0/value',
     });
@@ -83,7 +83,7 @@ describe('RunscopeScriptMapperService (mapping page section 6)', () => {
       'outer: for (const key of Object.keys(out)) { if (key) break outer; }',
     ].join('\n');
     const mapped = afterScript(text);
-    expect(mapped.items[0]?.conversion).toBe(ImportConversion.withChanges);
+    expect(mapped.items[0]?.conversion).toBe(ImportConversion.exact);
   });
 
   it('marks a script that is not valid JavaScript manual', () => {
@@ -99,7 +99,7 @@ describe('RunscopeScriptMapperService (mapping page section 6)', () => {
     );
     expect(mapped.value).toBeNull();
     expect(mapped.items.map((item) => item.conversion)).toEqual([
-      ImportConversion.withChanges,
+      ImportConversion.exact,
       ImportConversion.manual,
     ]);
   });

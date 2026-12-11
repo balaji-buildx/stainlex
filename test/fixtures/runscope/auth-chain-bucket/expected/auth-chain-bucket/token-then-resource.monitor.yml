@@ -1,0 +1,61 @@
+# Imported from Runscope bucket auth-chain-bucket
+name: token-then-resource
+description: A token request, extraction, and a call using it.
+environment: Production
+steps:
+  - note: request token
+    request:
+      method: POST
+      url: "{{baseUrl}}/oauth/token"
+      headers:
+        Content-Type: application/json
+      json:
+        client_id: fixture-client
+        client_secret: "{{env.RUNSCOPE_CLIENT_SECRET}}"
+        grant_type: client_credentials
+    assert:
+      - source: status
+        is: equals
+        value: 200
+    extract:
+      - from: json
+        path: $.access_token
+        as: accessToken
+  - note: get profile
+    request:
+      method: GET
+      url: "{{baseUrl}}/profile"
+      headers:
+        Authorization: Bearer {{accessToken}}
+    assert:
+      - source: status
+        is: equals
+        value: 200
+      - source: json
+        path: $.id
+        is: equals
+        value: user-1
+    extract:
+      - from: json
+        path: $.id
+        as: userId
+  - note: list grants
+    request:
+      method: GET
+      url: "{{baseUrl}}/users/user-1/grants"
+      headers:
+        Authorization: Bearer {{accessToken}}
+    assert:
+      - source: status
+        is: equals
+        value: 200
+  - note: revoke token
+    request:
+      method: POST
+      url: "{{baseUrl}}/oauth/revoke"
+      headers:
+        Authorization: Bearer {{accessToken}}
+    assert:
+      - source: status
+        is: equals
+        value: 200

@@ -25,6 +25,16 @@ written to any file (controller ruling, 2026-12-10). `--dry-run` writes nothing.
 **Fixtures.** Rows marked UNCONFIRMED are checked against the synthetic fixtures first and the user's real exports
 before the M15 close.
 
+**Dated 2026-12-11: grades follow decision U-5(a).** The Conversion column below keeps the wording of 2026-12-10.
+Grades are read by [design decision U-5(a)](../07-implementation/phase-3/m13-monitor-design-v1.md) (section 18): a
+syntactic rewrite is exact, so a `property` to a JSONPath, `retry_on_failure` to `retries: 1`, a secret moved to
+`{{env.NAME}}`, Basic auth to an `Authorization` header and a script that uses only the shim and the vendored
+libraries all count as unchanged. A JSON `body` is exact only when `request.json` sends the same bytes (the body
+re-serialises to itself and a content type is already set), otherwise it is with changes. "With changes" in the table
+and in the report means a semantic change, such as a 30 s interval rounded up or a default weekly time. The Deno engine
+difference is stated once, in the report's engine note, not per script. "Needs attention" is independent of the grade:
+it lists every item with an action, such as a moved secret to set or an UNCONFIRMED name to confirm.
+
 ## 1. Steps
 
 | Runscope field or value | stainlex monitor equivalent | Conversion | Source |

@@ -1,0 +1,372 @@
+# Runscope import report
+
+Imported 2026-12-11 by stainlex 0.0.0 from checkout-bucket/tests.json.
+
+| Test | Steps | Converted | With changes | Needs attention | Unchanged % |
+|---|---|---|---|---|---|
+| cart-lifecycle | 8 | 8 | 0 | 0 | 100.0% |
+| catalogue | 8 | 8 | 0 | 0 | 100.0% |
+| order-history | 6 | 6 | 0 | 0 | 100.0% |
+| payment-flow | 8 | 8 | 0 | 0 | 100.0% |
+
+## Converted
+
+- import settings: No cookies carry across steps, as in stainlex. — `/environments/0/preserve_cookies`
+- import settings: TLS certificates are verified, as stainlex always does. — `/environments/0/verify_ssl`
+- import settings: No cookies carry across steps, as in stainlex. — `/environments/1/preserve_cookies`
+- import settings: No retry: retries stays 0. — `/environments/1/retry_on_failure`
+- import settings: TLS certificates are verified, as stainlex always does. — `/environments/1/verify_ssl`
+- `cart-lifecycle` step 0: "equal" is equals. — `/steps/0/assertions/0/comparison`
+- `catalogue` step 0: "equal" is equals. — `/steps/0/assertions/0/comparison`
+- `order-history` step 0: "equal" is equals. — `/steps/0/assertions/0/comparison`
+- `payment-flow` step 0: "equal" is equals. — `/steps/0/assertions/0/comparison`
+- `cart-lifecycle` step 0: "response_status" is status. — `/steps/0/assertions/0/source`
+- `catalogue` step 0: "response_status" is status. — `/steps/0/assertions/0/source`
+- `order-history` step 0: "response_status" is status. — `/steps/0/assertions/0/source`
+- `payment-flow` step 0: "response_status" is status. — `/steps/0/assertions/0/source`
+- `cart-lifecycle` step 0: The value "201" is written as the number 201. — `/steps/0/assertions/0/value`
+- `catalogue` step 0: The value "200" is written as the number 200. — `/steps/0/assertions/0/value`
+- `order-history` step 0: The value "201" is written as the number 201. — `/steps/0/assertions/0/value`
+- `payment-flow` step 0: The value "201" is written as the number 201. — `/steps/0/assertions/0/value`
+- `cart-lifecycle` step 0: "equal" is equals. — `/steps/0/assertions/1/comparison`
+- `catalogue` step 0: "is_less_than_or_equal" is lessThanOrEqual. — `/steps/0/assertions/1/comparison`
+- `payment-flow` step 0: "equal" is equals. — `/steps/0/assertions/1/comparison`
+- `cart-lifecycle` step 0: The property "currency" is written as the JSONPath $.currency. — `/steps/0/assertions/1/property`
+- `payment-flow` step 0: The property "status" is written as the JSONPath $.status. — `/steps/0/assertions/1/property`
+- `cart-lifecycle` step 0: "response_json" is json. — `/steps/0/assertions/1/source`
+- `catalogue` step 0: "response_time" is responseTime. — `/steps/0/assertions/1/source`
+- `payment-flow` step 0: "response_json" is json. — `/steps/0/assertions/1/source`
+- `cart-lifecycle` step 0: The body parses as JSON and is written as request.json; the bytes sent are the same. — `/steps/0/body`
+- `order-history` step 0: The body parses as JSON and is written as request.json; the bytes sent are the same. — `/steps/0/body`
+- `payment-flow` step 0: The body parses as JSON and is written as request.json; the bytes sent are the same. — `/steps/0/body`
+- `cart-lifecycle` step 0: The header "Content-Type" is kept. — `/steps/0/headers/Content-Type`
+- `order-history` step 0: The header "Content-Type" is kept. — `/steps/0/headers/Content-Type`
+- `payment-flow` step 0: The header "Content-Type" is kept. — `/steps/0/headers/Content-Type`
+- `cart-lifecycle` step 0: The header "X-Api-Key" is kept. — `/steps/0/headers/X-Api-Key`
+- `order-history` step 0: The header "X-Api-Key" is kept. — `/steps/0/headers/X-Api-Key`
+- `payment-flow` step 0: The header "X-Api-Key" is kept. — `/steps/0/headers/X-Api-Key`
+- `cart-lifecycle` step 0: The method is POST. — `/steps/0/method`
+- `catalogue` step 0: The method is GET. — `/steps/0/method`
+- `order-history` step 0: The method is POST. — `/steps/0/method`
+- `payment-flow` step 0: The method is POST. — `/steps/0/method`
+- `cart-lifecycle` step 0: The note is kept as the step note. — `/steps/0/note`
+- `catalogue` step 0: The note is kept as the step note. — `/steps/0/note`
+- `order-history` step 0: The note is kept as the step note. — `/steps/0/note`
+- `payment-flow` step 0: The note is kept as the step note. — `/steps/0/note`
+- `cart-lifecycle` step 0: A request step is a request step. — `/steps/0/step_type`
+- `catalogue` step 0: A request step is a request step. — `/steps/0/step_type`
+- `order-history` step 0: A request step is a request step. — `/steps/0/step_type`
+- `payment-flow` step 0: A request step is a request step. — `/steps/0/step_type`
+- `cart-lifecycle` step 0: The url is kept. — `/steps/0/url`
+- `catalogue` step 0: The url is kept. — `/steps/0/url`
+- `order-history` step 0: The url is kept. — `/steps/0/url`
+- `payment-flow` step 0: The url is kept. — `/steps/0/url`
+- `cart-lifecycle` step 0: The variable is used as {{cartId}}. — `/steps/0/variables/0/name`
+- `order-history` step 0: The variable is used as {{orderId}}. — `/steps/0/variables/0/name`
+- `payment-flow` step 0: The variable is used as {{paymentId}}. — `/steps/0/variables/0/name`
+- `cart-lifecycle` step 0: The property "id" is written as the JSONPath $.id. — `/steps/0/variables/0/property`
+- `order-history` step 0: The property "id" is written as the JSONPath $.id. — `/steps/0/variables/0/property`
+- `payment-flow` step 0: The property "id" is written as the JSONPath $.id. — `/steps/0/variables/0/property`
+- `cart-lifecycle` step 0: The source "response_json" is from: json. — `/steps/0/variables/0/source`
+- `order-history` step 0: The source "response_json" is from: json. — `/steps/0/variables/0/source`
+- `payment-flow` step 0: The source "response_json" is from: json. — `/steps/0/variables/0/source`
+- `cart-lifecycle` step 1: "equal" is equals. — `/steps/1/assertions/0/comparison`
+- `catalogue` step 1: "equal" is equals. — `/steps/1/assertions/0/comparison`
+- `order-history` step 1: "equal" is equals. — `/steps/1/assertions/0/comparison`
+- `payment-flow` step 1: "equal" is equals. — `/steps/1/assertions/0/comparison`
+- `cart-lifecycle` step 1: "response_status" is status. — `/steps/1/assertions/0/source`
+- `catalogue` step 1: "response_status" is status. — `/steps/1/assertions/0/source`
+- `order-history` step 1: "response_status" is status. — `/steps/1/assertions/0/source`
+- `payment-flow` step 1: "response_status" is status. — `/steps/1/assertions/0/source`
+- `cart-lifecycle` step 1: The value "200" is written as the number 200. — `/steps/1/assertions/0/value`
+- `catalogue` step 1: The value "200" is written as the number 200. — `/steps/1/assertions/0/value`
+- `order-history` step 1: The value "200" is written as the number 200. — `/steps/1/assertions/0/value`
+- `payment-flow` step 1: The value "200" is written as the number 200. — `/steps/1/assertions/0/value`
+- `cart-lifecycle` step 1: "equal_number" is equals. — `/steps/1/assertions/1/comparison`
+- `catalogue` step 1: "equal" is equals. — `/steps/1/assertions/1/comparison`
+- `order-history` step 1: "equal" is equals. — `/steps/1/assertions/1/comparison`
+- `payment-flow` step 1: "equal" is equals. — `/steps/1/assertions/1/comparison`
+- `cart-lifecycle` step 1: The property "quantity" is written as the JSONPath $.quantity. — `/steps/1/assertions/1/property`
+- `catalogue` step 1: The property "sku" is written as the JSONPath $.sku. — `/steps/1/assertions/1/property`
+- `order-history` step 1: The property "state" is written as the JSONPath $.state. — `/steps/1/assertions/1/property`
+- `payment-flow` step 1: The property "status" is written as the JSONPath $.status. — `/steps/1/assertions/1/property`
+- `cart-lifecycle` step 1: "response_json" is json. — `/steps/1/assertions/1/source`
+- `catalogue` step 1: "response_json" is json. — `/steps/1/assertions/1/source`
+- `order-history` step 1: "response_json" is json. — `/steps/1/assertions/1/source`
+- `payment-flow` step 1: "response_json" is json. — `/steps/1/assertions/1/source`
+- `cart-lifecycle` step 1: The body parses as JSON and is written as request.json; the bytes sent are the same. — `/steps/1/body`
+- `cart-lifecycle` step 1: The header "Content-Type" is kept. — `/steps/1/headers/Content-Type`
+- `cart-lifecycle` step 1: The header "X-Api-Key" is kept. — `/steps/1/headers/X-Api-Key`
+- `order-history` step 1: The header "X-Api-Key" is kept. — `/steps/1/headers/X-Api-Key`
+- `payment-flow` step 1: The header "X-Api-Key" is kept. — `/steps/1/headers/X-Api-Key`
+- `cart-lifecycle` step 1: The method is POST. — `/steps/1/method`
+- `catalogue` step 1: The method is GET. — `/steps/1/method`
+- `order-history` step 1: The method is GET. — `/steps/1/method`
+- `payment-flow` step 1: The method is GET. — `/steps/1/method`
+- `cart-lifecycle` step 1: The note is kept as the step note. — `/steps/1/note`
+- `catalogue` step 1: The note is kept as the step note. — `/steps/1/note`
+- `order-history` step 1: The note is kept as the step note. — `/steps/1/note`
+- `payment-flow` step 1: The note is kept as the step note. — `/steps/1/note`
+- `cart-lifecycle` step 1: A request step is a request step. — `/steps/1/step_type`
+- `catalogue` step 1: A request step is a request step. — `/steps/1/step_type`
+- `order-history` step 1: A request step is a request step. — `/steps/1/step_type`
+- `payment-flow` step 1: A request step is a request step. — `/steps/1/step_type`
+- `cart-lifecycle` step 1: The url is kept. — `/steps/1/url`
+- `catalogue` step 1: The url is kept. — `/steps/1/url`
+- `order-history` step 1: The url is kept. — `/steps/1/url`
+- `payment-flow` step 1: The url is kept. — `/steps/1/url`
+- `cart-lifecycle` step 1: The variable is used as {{itemId}}. — `/steps/1/variables/0/name`
+- `catalogue` step 1: The variable is used as {{priceId}}. — `/steps/1/variables/0/name`
+- `cart-lifecycle` step 1: The property "itemId" is written as the JSONPath $.itemId. — `/steps/1/variables/0/property`
+- `catalogue` step 1: The property "priceId" is written as the JSONPath $.priceId. — `/steps/1/variables/0/property`
+- `cart-lifecycle` step 1: The source "response_json" is from: json. — `/steps/1/variables/0/source`
+- `catalogue` step 1: The source "response_json" is from: json. — `/steps/1/variables/0/source`
+- `cart-lifecycle` step 2: "equal" is equals. — `/steps/2/assertions/0/comparison`
+- `catalogue` step 2: "equal" is equals. — `/steps/2/assertions/0/comparison`
+- `order-history` step 2: "equal" is equals. — `/steps/2/assertions/0/comparison`
+- `payment-flow` step 2: "equal" is equals. — `/steps/2/assertions/0/comparison`
+- `cart-lifecycle` step 2: "response_status" is status. — `/steps/2/assertions/0/source`
+- `catalogue` step 2: "response_status" is status. — `/steps/2/assertions/0/source`
+- `order-history` step 2: "response_status" is status. — `/steps/2/assertions/0/source`
+- `payment-flow` step 2: "response_status" is status. — `/steps/2/assertions/0/source`
+- `cart-lifecycle` step 2: The value "200" is written as the number 200. — `/steps/2/assertions/0/value`
+- `catalogue` step 2: The value "200" is written as the number 200. — `/steps/2/assertions/0/value`
+- `order-history` step 2: The value "200" is written as the number 200. — `/steps/2/assertions/0/value`
+- `payment-flow` step 2: The value "200" is written as the number 200. — `/steps/2/assertions/0/value`
+- `cart-lifecycle` step 2: "equal_number" is equals. — `/steps/2/assertions/1/comparison`
+- `catalogue` step 2: "equal_number" is equals. — `/steps/2/assertions/1/comparison`
+- `payment-flow` step 2: "equal" is equals. — `/steps/2/assertions/1/comparison`
+- `cart-lifecycle` step 2: The property "total" is written as the JSONPath $.total. — `/steps/2/assertions/1/property`
+- `catalogue` step 2: The property "amount" is written as the JSONPath $.amount. — `/steps/2/assertions/1/property`
+- `order-history` step 2: The property "lines" is written as the JSONPath $.lines. — `/steps/2/assertions/1/property`
+- `payment-flow` step 2: The property "status" is written as the JSONPath $.status. — `/steps/2/assertions/1/property`
+- `cart-lifecycle` step 2: "response_json" is json. — `/steps/2/assertions/1/source`
+- `catalogue` step 2: "response_json" is json. — `/steps/2/assertions/1/source`
+- `order-history` step 2: "response_json" is json. — `/steps/2/assertions/1/source`
+- `payment-flow` step 2: "response_json" is json. — `/steps/2/assertions/1/source`
+- `cart-lifecycle` step 2: "is_less_than_or_equal" is lessThanOrEqual. — `/steps/2/assertions/2/comparison`
+- `cart-lifecycle` step 2: "response_time" is responseTime. — `/steps/2/assertions/2/source`
+- `cart-lifecycle` step 2: The header "X-Api-Key" is kept. — `/steps/2/headers/X-Api-Key`
+- `order-history` step 2: The header "X-Api-Key" is kept. — `/steps/2/headers/X-Api-Key`
+- `payment-flow` step 2: The header "X-Api-Key" is kept. — `/steps/2/headers/X-Api-Key`
+- `cart-lifecycle` step 2: The method is GET. — `/steps/2/method`
+- `catalogue` step 2: The method is GET. — `/steps/2/method`
+- `order-history` step 2: The method is GET. — `/steps/2/method`
+- `payment-flow` step 2: The method is POST. — `/steps/2/method`
+- `cart-lifecycle` step 2: The note is kept as the step note. — `/steps/2/note`
+- `catalogue` step 2: The note is kept as the step note. — `/steps/2/note`
+- `order-history` step 2: The note is kept as the step note. — `/steps/2/note`
+- `payment-flow` step 2: The note is kept as the step note. — `/steps/2/note`
+- `cart-lifecycle` step 2: A request step is a request step. — `/steps/2/step_type`
+- `catalogue` step 2: A request step is a request step. — `/steps/2/step_type`
+- `order-history` step 2: A request step is a request step. — `/steps/2/step_type`
+- `payment-flow` step 2: A request step is a request step. — `/steps/2/step_type`
+- `cart-lifecycle` step 2: The url is kept. — `/steps/2/url`
+- `catalogue` step 2: The url is kept. — `/steps/2/url`
+- `order-history` step 2: The url is kept. — `/steps/2/url`
+- `payment-flow` step 2: The url is kept. — `/steps/2/url`
+- `cart-lifecycle` step 3: "equal" is equals. — `/steps/3/assertions/0/comparison`
+- `catalogue` step 3: "equal" is equals. — `/steps/3/assertions/0/comparison`
+- `order-history` step 3: "equal" is equals. — `/steps/3/assertions/0/comparison`
+- `payment-flow` step 3: "equal" is equals. — `/steps/3/assertions/0/comparison`
+- `cart-lifecycle` step 3: "response_status" is status. — `/steps/3/assertions/0/source`
+- `catalogue` step 3: "response_status" is status. — `/steps/3/assertions/0/source`
+- `order-history` step 3: "response_status" is status. — `/steps/3/assertions/0/source`
+- `payment-flow` step 3: "response_status" is status. — `/steps/3/assertions/0/source`
+- `cart-lifecycle` step 3: The value "204" is written as the number 204. — `/steps/3/assertions/0/value`
+- `catalogue` step 3: The value "200" is written as the number 200. — `/steps/3/assertions/0/value`
+- `order-history` step 3: The value "200" is written as the number 200. — `/steps/3/assertions/0/value`
+- `payment-flow` step 3: The value "200" is written as the number 200. — `/steps/3/assertions/0/value`
+- `catalogue` step 3: "equal_number" is equals. — `/steps/3/assertions/1/comparison`
+- `order-history` step 3: "is_less_than_or_equal" is lessThanOrEqual. — `/steps/3/assertions/1/comparison`
+- `payment-flow` step 3: "equal" is equals. — `/steps/3/assertions/1/comparison`
+- `catalogue` step 3: The property "available" is written as the JSONPath $.available. — `/steps/3/assertions/1/property`
+- `payment-flow` step 3: The property "status" is written as the JSONPath $.status. — `/steps/3/assertions/1/property`
+- `catalogue` step 3: "response_json" is json. — `/steps/3/assertions/1/source`
+- `order-history` step 3: "response_time" is responseTime. — `/steps/3/assertions/1/source`
+- `payment-flow` step 3: "response_json" is json. — `/steps/3/assertions/1/source`
+- `cart-lifecycle` step 3: The header "X-Api-Key" is kept. — `/steps/3/headers/X-Api-Key`
+- `order-history` step 3: The header "X-Api-Key" is kept. — `/steps/3/headers/X-Api-Key`
+- `payment-flow` step 3: The header "X-Api-Key" is kept. — `/steps/3/headers/X-Api-Key`
+- `cart-lifecycle` step 3: The method is DELETE. — `/steps/3/method`
+- `catalogue` step 3: The method is GET. — `/steps/3/method`
+- `order-history` step 3: The method is GET. — `/steps/3/method`
+- `payment-flow` step 3: The method is GET. — `/steps/3/method`
+- `cart-lifecycle` step 3: The note is kept as the step note. — `/steps/3/note`
+- `catalogue` step 3: The note is kept as the step note. — `/steps/3/note`
+- `order-history` step 3: The note is kept as the step note. — `/steps/3/note`
+- `payment-flow` step 3: The note is kept as the step note. — `/steps/3/note`
+- `cart-lifecycle` step 3: A request step is a request step. — `/steps/3/step_type`
+- `catalogue` step 3: A request step is a request step. — `/steps/3/step_type`
+- `order-history` step 3: A request step is a request step. — `/steps/3/step_type`
+- `payment-flow` step 3: A request step is a request step. — `/steps/3/step_type`
+- `cart-lifecycle` step 3: The url is kept. — `/steps/3/url`
+- `catalogue` step 3: The url is kept. — `/steps/3/url`
+- `order-history` step 3: The url is kept. — `/steps/3/url`
+- `payment-flow` step 3: The url is kept. — `/steps/3/url`
+- `cart-lifecycle` step 4: "equal" is equals. — `/steps/4/assertions/0/comparison`
+- `catalogue` step 4: "equal" is equals. — `/steps/4/assertions/0/comparison`
+- `order-history` step 4: "equal" is equals. — `/steps/4/assertions/0/comparison`
+- `payment-flow` step 4: "equal" is equals. — `/steps/4/assertions/0/comparison`
+- `cart-lifecycle` step 4: "response_status" is status. — `/steps/4/assertions/0/source`
+- `catalogue` step 4: "response_status" is status. — `/steps/4/assertions/0/source`
+- `order-history` step 4: "response_status" is status. — `/steps/4/assertions/0/source`
+- `payment-flow` step 4: "response_status" is status. — `/steps/4/assertions/0/source`
+- `cart-lifecycle` step 4: The value "200" is written as the number 200. — `/steps/4/assertions/0/value`
+- `catalogue` step 4: The value "404" is written as the number 404. — `/steps/4/assertions/0/value`
+- `order-history` step 4: The value "200" is written as the number 200. — `/steps/4/assertions/0/value`
+- `payment-flow` step 4: The value "201" is written as the number 201. — `/steps/4/assertions/0/value`
+- `cart-lifecycle` step 4: "equal_number" is equals. — `/steps/4/assertions/1/comparison`
+- `order-history` step 4: "equal" is equals. — `/steps/4/assertions/1/comparison`
+- `payment-flow` step 4: "equal_number" is equals. — `/steps/4/assertions/1/comparison`
+- `cart-lifecycle` step 4: The property "total" is written as the JSONPath $.total. — `/steps/4/assertions/1/property`
+- `order-history` step 4: The property "state" is written as the JSONPath $.state. — `/steps/4/assertions/1/property`
+- `payment-flow` step 4: The property "amount" is written as the JSONPath $.amount. — `/steps/4/assertions/1/property`
+- `cart-lifecycle` step 4: "response_json" is json. — `/steps/4/assertions/1/source`
+- `order-history` step 4: "response_json" is json. — `/steps/4/assertions/1/source`
+- `payment-flow` step 4: "response_json" is json. — `/steps/4/assertions/1/source`
+- `payment-flow` step 4: The body parses as JSON and is written as request.json; the bytes sent are the same. — `/steps/4/body`
+- `payment-flow` step 4: The header "Content-Type" is kept. — `/steps/4/headers/Content-Type`
+- `cart-lifecycle` step 4: The header "X-Api-Key" is kept. — `/steps/4/headers/X-Api-Key`
+- `order-history` step 4: The header "X-Api-Key" is kept. — `/steps/4/headers/X-Api-Key`
+- `payment-flow` step 4: The header "X-Api-Key" is kept. — `/steps/4/headers/X-Api-Key`
+- `cart-lifecycle` step 4: The method is GET. — `/steps/4/method`
+- `catalogue` step 4: The method is GET. — `/steps/4/method`
+- `order-history` step 4: The method is POST. — `/steps/4/method`
+- `payment-flow` step 4: The method is POST. — `/steps/4/method`
+- `cart-lifecycle` step 4: The note is kept as the step note. — `/steps/4/note`
+- `catalogue` step 4: The note is kept as the step note. — `/steps/4/note`
+- `order-history` step 4: The note is kept as the step note. — `/steps/4/note`
+- `payment-flow` step 4: The note is kept as the step note. — `/steps/4/note`
+- `cart-lifecycle` step 4: A request step is a request step. — `/steps/4/step_type`
+- `catalogue` step 4: A request step is a request step. — `/steps/4/step_type`
+- `order-history` step 4: A request step is a request step. — `/steps/4/step_type`
+- `payment-flow` step 4: A request step is a request step. — `/steps/4/step_type`
+- `cart-lifecycle` step 4: The url is kept. — `/steps/4/url`
+- `catalogue` step 4: The url is kept. — `/steps/4/url`
+- `order-history` step 4: The url is kept. — `/steps/4/url`
+- `payment-flow` step 4: The url is kept. — `/steps/4/url`
+- `payment-flow` step 4: The variable is used as {{refundId}}. — `/steps/4/variables/0/name`
+- `payment-flow` step 4: The property "id" is written as the JSONPath $.id. — `/steps/4/variables/0/property`
+- `payment-flow` step 4: The source "response_json" is from: json. — `/steps/4/variables/0/source`
+- `cart-lifecycle` step 5: "equal" is equals. — `/steps/5/assertions/0/comparison`
+- `catalogue` step 5: "equal" is equals. — `/steps/5/assertions/0/comparison`
+- `order-history` step 5: "equal" is equals. — `/steps/5/assertions/0/comparison`
+- `payment-flow` step 5: "equal" is equals. — `/steps/5/assertions/0/comparison`
+- `cart-lifecycle` step 5: "response_status" is status. — `/steps/5/assertions/0/source`
+- `catalogue` step 5: "response_status" is status. — `/steps/5/assertions/0/source`
+- `order-history` step 5: "response_status" is status. — `/steps/5/assertions/0/source`
+- `payment-flow` step 5: "response_status" is status. — `/steps/5/assertions/0/source`
+- `cart-lifecycle` step 5: The value "200" is written as the number 200. — `/steps/5/assertions/0/value`
+- `catalogue` step 5: The value "200" is written as the number 200. — `/steps/5/assertions/0/value`
+- `order-history` step 5: The value "200" is written as the number 200. — `/steps/5/assertions/0/value`
+- `payment-flow` step 5: The value "200" is written as the number 200. — `/steps/5/assertions/0/value`
+- `order-history` step 5: "equal" is equals. — `/steps/5/assertions/1/comparison`
+- `payment-flow` step 5: "equal" is equals. — `/steps/5/assertions/1/comparison`
+- `order-history` step 5: The property "state" is written as the JSONPath $.state. — `/steps/5/assertions/1/property`
+- `payment-flow` step 5: The property "id" is written as the JSONPath $.id. — `/steps/5/assertions/1/property`
+- `order-history` step 5: "response_json" is json. — `/steps/5/assertions/1/source`
+- `payment-flow` step 5: "response_json" is json. — `/steps/5/assertions/1/source`
+- `cart-lifecycle` step 5: The header "X-Api-Key" is kept. — `/steps/5/headers/X-Api-Key`
+- `order-history` step 5: The header "X-Api-Key" is kept. — `/steps/5/headers/X-Api-Key`
+- `payment-flow` step 5: The header "X-Api-Key" is kept. — `/steps/5/headers/X-Api-Key`
+- `cart-lifecycle` step 5: The method is GET. — `/steps/5/method`
+- `catalogue` step 5: The method is GET. — `/steps/5/method`
+- `order-history` step 5: The method is GET. — `/steps/5/method`
+- `payment-flow` step 5: The method is GET. — `/steps/5/method`
+- `cart-lifecycle` step 5: The note is kept as the step note. — `/steps/5/note`
+- `catalogue` step 5: The note is kept as the step note. — `/steps/5/note`
+- `order-history` step 5: The note is kept as the step note. — `/steps/5/note`
+- `payment-flow` step 5: The note is kept as the step note. — `/steps/5/note`
+- `cart-lifecycle` step 5: A request step is a request step. — `/steps/5/step_type`
+- `catalogue` step 5: A request step is a request step. — `/steps/5/step_type`
+- `order-history` step 5: A request step is a request step. — `/steps/5/step_type`
+- `payment-flow` step 5: A request step is a request step. — `/steps/5/step_type`
+- `cart-lifecycle` step 5: The url is kept. — `/steps/5/url`
+- `catalogue` step 5: The url is kept. — `/steps/5/url`
+- `order-history` step 5: The url is kept. — `/steps/5/url`
+- `payment-flow` step 5: The url is kept. — `/steps/5/url`
+- `cart-lifecycle` step 6: "equal" is equals. — `/steps/6/assertions/0/comparison`
+- `catalogue` step 6: "equal" is equals. — `/steps/6/assertions/0/comparison`
+- `payment-flow` step 6: "equal" is equals. — `/steps/6/assertions/0/comparison`
+- `cart-lifecycle` step 6: "response_status" is status. — `/steps/6/assertions/0/source`
+- `catalogue` step 6: "response_status" is status. — `/steps/6/assertions/0/source`
+- `payment-flow` step 6: "response_status" is status. — `/steps/6/assertions/0/source`
+- `cart-lifecycle` step 6: The value "404" is written as the number 404. — `/steps/6/assertions/0/value`
+- `catalogue` step 6: The value "200" is written as the number 200. — `/steps/6/assertions/0/value`
+- `payment-flow` step 6: The value "200" is written as the number 200. — `/steps/6/assertions/0/value`
+- `catalogue` step 6: The property "codes" is written as the JSONPath $.codes. — `/steps/6/assertions/1/property`
+- `catalogue` step 6: "response_json" is json. — `/steps/6/assertions/1/source`
+- `cart-lifecycle` step 6: The header "X-Api-Key" is kept. — `/steps/6/headers/X-Api-Key`
+- `payment-flow` step 6: The header "X-Api-Key" is kept. — `/steps/6/headers/X-Api-Key`
+- `cart-lifecycle` step 6: The method is GET. — `/steps/6/method`
+- `catalogue` step 6: The method is GET. — `/steps/6/method`
+- `payment-flow` step 6: The method is GET. — `/steps/6/method`
+- `cart-lifecycle` step 6: The note is kept as the step note. — `/steps/6/note`
+- `catalogue` step 6: The note is kept as the step note. — `/steps/6/note`
+- `payment-flow` step 6: The note is kept as the step note. — `/steps/6/note`
+- `cart-lifecycle` step 6: A request step is a request step. — `/steps/6/step_type`
+- `catalogue` step 6: A request step is a request step. — `/steps/6/step_type`
+- `payment-flow` step 6: A request step is a request step. — `/steps/6/step_type`
+- `cart-lifecycle` step 6: The url is kept. — `/steps/6/url`
+- `catalogue` step 6: The url is kept. — `/steps/6/url`
+- `payment-flow` step 6: The url is kept. — `/steps/6/url`
+- `cart-lifecycle` step 7: "equal" is equals. — `/steps/7/assertions/0/comparison`
+- `catalogue` step 7: "equal" is equals. — `/steps/7/assertions/0/comparison`
+- `payment-flow` step 7: "equal" is equals. — `/steps/7/assertions/0/comparison`
+- `cart-lifecycle` step 7: "response_status" is status. — `/steps/7/assertions/0/source`
+- `catalogue` step 7: "response_status" is status. — `/steps/7/assertions/0/source`
+- `payment-flow` step 7: "response_status" is status. — `/steps/7/assertions/0/source`
+- `cart-lifecycle` step 7: The value "200" is written as the number 200. — `/steps/7/assertions/0/value`
+- `catalogue` step 7: The value "200" is written as the number 200. — `/steps/7/assertions/0/value`
+- `payment-flow` step 7: The value "404" is written as the number 404. — `/steps/7/assertions/0/value`
+- `cart-lifecycle` step 7: "is_less_than_or_equal" is lessThanOrEqual. — `/steps/7/assertions/1/comparison`
+- `cart-lifecycle` step 7: "response_time" is responseTime. — `/steps/7/assertions/1/source`
+- `payment-flow` step 7: The header "X-Api-Key" is kept. — `/steps/7/headers/X-Api-Key`
+- `cart-lifecycle` step 7: The method is GET. — `/steps/7/method`
+- `catalogue` step 7: The method is GET. — `/steps/7/method`
+- `payment-flow` step 7: The method is GET. — `/steps/7/method`
+- `cart-lifecycle` step 7: The note is kept as the step note. — `/steps/7/note`
+- `catalogue` step 7: The note is kept as the step note. — `/steps/7/note`
+- `payment-flow` step 7: The note is kept as the step note. — `/steps/7/note`
+- `cart-lifecycle` step 7: A request step is a request step. — `/steps/7/step_type`
+- `catalogue` step 7: A request step is a request step. — `/steps/7/step_type`
+- `payment-flow` step 7: A request step is a request step. — `/steps/7/step_type`
+- `cart-lifecycle` step 7: The url is kept. — `/steps/7/url`
+- `catalogue` step 7: The url is kept. — `/steps/7/url`
+- `payment-flow` step 7: The url is kept. — `/steps/7/url`
+
+## Converted with changes
+
+- import settings: 3 variable(s) are written to environments.yml; a secret-shaped value moves to {{env.NAME}} (shape:environment.initial_variables is UNCONFIRMED). — `/environments/0/initial_variables`
+- import settings: The shared environment "Shared" is merged under this one; this one's values win. — `/environments/0/parent_environment_id`
+- import settings: 1 variable(s) are written to environments.yml; a secret-shaped value moves to {{env.NAME}} (shape:environment.initial_variables is UNCONFIRMED). — `/environments/1/initial_variables`
+
+## Needs attention
+
+- `/environments/0/retry_on_failure`: retry_on_failure becomes retries: 1; a failed run is retried once from step 1, 1 000 ms later. Runscope's retry count and delay are UNCONFIRMED. Confirm the name against a real Runscope export.
+- `/environments/0/stop_on_failure`: stop_on_failure is false; its Runscope behaviour is UNCONFIRMED. stainlex always ends an attempt at the first failed step. Check the step order still makes sense when the first failed step ends the run.
+- `/environments/1/stop_on_failure`: stop_on_failure is false; its Runscope behaviour is UNCONFIRMED. stainlex always ends an attempt at the first failed step. Check the step order still makes sense when the first failed step ends the run.
+- `/environments/Production/variables/apiKey`: A secret-shaped value moved to {{env.RUNSCOPE_API_KEY}}. Set the environment variable RUNSCOPE_API_KEY where the check runs.
+- `/environments/Production/variables/baseUrl`: A secret-shaped value moved to {{env.RUNSCOPE_BASE_URL}}. Set the environment variable RUNSCOPE_BASE_URL where the check runs.
+- `/environments/Production/variables/merchantToken`: A secret-shaped value moved to {{env.RUNSCOPE_MERCHANT_TOKEN}}. Set the environment variable RUNSCOPE_MERCHANT_TOKEN where the check runs.
+- `/environments/Production/variables/webhookSecret`: A secret-shaped value moved to {{env.RUNSCOPE_WEBHOOK_SECRET}}. Set the environment variable RUNSCOPE_WEBHOOK_SECRET where the check runs.
+- `/environments/Shared/variables/baseUrl`: A secret-shaped value moved to {{env.RUNSCOPE_BASE_URL}}. Set the environment variable RUNSCOPE_BASE_URL where the check runs.
+- `/steps/2/assertions/1/comparison` (`order-history` step 2): "has_key" is UNCONFIRMED (assertion.comparison:has_key); matched to hasKey by the documented name. Confirm the name against a real Runscope export.
+- `/steps/6/assertions/1/comparison` (`catalogue` step 6): "has_value" is UNCONFIRMED (assertion.comparison:has_value); matched to hasValue by the documented name. Confirm the name against a real Runscope export.
+
+## Secrets moved to env
+
+- `RUNSCOPE_API_KEY` at `/environments/Production/variables/apiKey`
+- `RUNSCOPE_BASE_URL` at `/environments/Production/variables/baseUrl`
+- `RUNSCOPE_BASE_URL` at `/environments/Shared/variables/baseUrl`
+- `RUNSCOPE_MERCHANT_TOKEN` at `/environments/Production/variables/merchantToken`
+- `RUNSCOPE_WEBHOOK_SECRET` at `/environments/Production/variables/webhookSecret`
+
+## Values kept as plain text — review
+
+None.
+
+## Engine note
+
+Scripts run in Deno behind a Runscope-compatible shim, not on Runscope's V8 3.28 engine, so their behaviour can differ.

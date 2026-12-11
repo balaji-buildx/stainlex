@@ -213,3 +213,5 @@ export { OperationMatchService } from './services/operation-match.service.js';
 export { ResponseSchemaService } from './services/response-schema.service.js';
 export { SchemaAssertionService } from './services/schema-assertion.service.js';
 export type { IResolvedResponseSchema } from './interfaces/i-resolved-response-schema.js';
+export type { IImportReportContext } from './interfaces/i-import-report-context.js';
+export { RunscopeImportReportService } from './services/runscope-import-report.service.js';

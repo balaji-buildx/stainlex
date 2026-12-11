@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { runscopeConfirmNameAction } from '../constants/runscope-environment-names.constant.js';
 import { ImportConversion } from '../enums/import-conversion.enum.js';
 import type { IMappedValue } from '../interfaces/i-mapped-value.js';
 import type { IMonitorStepConfig } from '../interfaces/i-monitor-step-config.js';
@@ -98,25 +99,45 @@ describe('RunscopeStepMapperService, request fields (mapping page section 1)', (
   });
 
   it('maps a JSON body to json and a non-JSON body to text', () => {
-    const json = map({ ...request, method: 'POST', body: '{"a":1}' });
+    const typed = { 'Content-Type': ['application/json'] };
+    const json = map({ ...request, method: 'POST', headers: typed, body: '{"a":1}' });
     expect(json.value?.request?.json).toEqual({ a: 1 });
     expect(json.value?.request).not.toHaveProperty('text');
-    expect(json.items.find((item) => item.sourcePath === '/steps/0/body')?.conversion).toBe(
-      ImportConversion.withChanges,
-    );
+    const jsonItem = json.items.find((item) => item.sourcePath === '/steps/0/body');
+    expect(jsonItem?.conversion).toBe(ImportConversion.exact);
     const text = map({ ...request, method: 'POST', body: 'plain words' });
     expect(text.value?.request?.text).toBe('plain words');
     expect(text.value?.request).not.toHaveProperty('json');
     expect(text.items.find((item) => item.sourcePath === '/steps/0/body')?.conversion).toBe(
-      ImportConversion.withChanges,
+      ImportConversion.exact,
     );
   });
 
-  it('maps form to request.form with changes', () => {
+  it('maps a pretty-printed JSON body with changes, naming the re-serialisation', () => {
+    const typed = { 'content-type': ['application/json'] };
+    const mapped = map({ ...request, method: 'POST', headers: typed, body: '{ "a": 1.0 }' });
+    const item = mapped.items.find((found) => found.sourcePath === '/steps/0/body');
+    expect(item?.conversion).toBe(ImportConversion.withChanges);
+    expect(item?.reason).toContain('re-serialised');
+    expect(item?.reason).not.toContain('content-type');
+  });
+
+  it('maps a JSON body with no content type with changes, naming the added header', () => {
+    const mapped = map({ ...request, method: 'POST', body: '{"a":1}' });
+    const item = mapped.items.find((found) => found.sourcePath === '/steps/0/body');
+    expect(item?.conversion).toBe(ImportConversion.withChanges);
+    expect(item?.reason).toContain('content-type of application/json is added');
+    expect(item?.reason).not.toContain('re-serialised');
+  });
+
+  it('maps form to request.form as exact', () => {
     const mapped = map({ ...request, method: 'POST', form: { name: ['fixture'] } });
     expect(mapped.value?.request?.form).toEqual({ name: 'fixture' });
     expect(mapped.items.find((item) => item.sourcePath === '/steps/0/form/name')?.conversion).toBe(
-      ImportConversion.withChanges,
+      ImportConversion.exact,
+    );
+    expect(mapped.items.find((item) => item.sourcePath === '/steps/0/form/name')?.action).toBe(
+      runscopeConfirmNameAction,
     );
   });
 
@@ -144,11 +165,11 @@ describe('RunscopeStepMapperService, request fields (mapping page section 1)', (
     );
   });
 
-  it('maps args to request.query with changes and reports a repeated argument', () => {
+  it('maps args to request.query as exact and reports a repeated argument', () => {
     const mapped = map({ ...request, args: { limit: ['10'], tag: ['a', 'b'] } });
     expect(mapped.value?.request?.query).toEqual({ limit: '10' });
     expect(mapped.items.find((item) => item.sourcePath === '/steps/0/args/limit')?.conversion).toBe(
-      ImportConversion.withChanges,
+      ImportConversion.exact,
     );
     expect(mapped.items.find((item) => item.sourcePath === '/steps/0/args/tag')?.conversion).toBe(
       ImportConversion.manual,
@@ -164,7 +185,7 @@ describe('RunscopeStepMapperService, request fields (mapping page section 1)', (
       Authorization: 'Basic {{env.RUNSCOPE_CHECKOUT_STEP_0_BASIC_AUTH}}',
     });
     const authItems = mapped.items.filter((entry) => entry.sourcePath === '/steps/0/auth');
-    expect(authItems.map((item) => item.conversion)).toEqual([ImportConversion.withChanges]);
+    expect(authItems.map((item) => item.conversion)).toEqual([ImportConversion.exact]);
     expect(JSON.stringify(mapped)).not.toContain('hunter2-secret');
   });
 

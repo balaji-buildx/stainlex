@@ -68,7 +68,7 @@ export class RunscopeAuthMapperService {
     const action = `Set ${variable} to the base64 of the Runscope username and password joined by a colon.`;
     return {
       value: { [authorizationHeader]: `Basic {{env.${variable}}}` },
-      items: [this.itemBuilder.withChanges(site, reason, action)],
+      items: [this.itemBuilder.exact(site, reason, action)],
     };
   }
 }

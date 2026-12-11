@@ -1,0 +1,5 @@
+# Imported from Runscope bucket scripted-bucket
+environments:
+  Shared:
+    variables:
+      baseUrl: "{{env.RUNSCOPE_BASE_URL}}"

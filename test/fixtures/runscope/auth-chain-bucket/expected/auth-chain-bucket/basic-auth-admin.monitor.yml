@@ -1,0 +1,36 @@
+# Imported from Runscope bucket auth-chain-bucket
+name: basic-auth-admin
+description: Basic auth on an admin endpoint.
+environment: Production
+steps:
+  - note: admin status
+    request:
+      method: GET
+      url: "{{baseUrl}}/admin/status"
+      headers:
+        Authorization: Basic {{env.RUNSCOPE_BASIC_AUTH_ADMIN_STEP_0_BASIC_AUTH}}
+    assert:
+      - source: status
+        is: equals
+        value: 200
+  - note: admin users
+    request:
+      method: GET
+      url: "{{baseUrl}}/admin/users"
+      headers:
+        Authorization: Basic {{env.RUNSCOPE_BASIC_AUTH_ADMIN_STEP_1_BASIC_AUTH}}
+    assert:
+      - source: status
+        is: equals
+        value: 200
+      - source: responseTime
+        is: lessThanOrEqual
+        value: 800
+  - note: admin without auth
+    request:
+      method: GET
+      url: "{{baseUrl}}/admin/status"
+    assert:
+      - source: status
+        is: equals
+        value: 401

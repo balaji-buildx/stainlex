@@ -68,7 +68,7 @@ export class RunscopeScriptMapperService {
 
   /**
    * Maps a step's `before_scripts` to `before` and its `scripts` to `after`. Every script yields an item: `withChanges`
-   * for a copy (the Deno engine differs from Runscope's), `manual` for one that cannot run here. When any is `manual`, nothing is written.
+   * for a copy that uses only the shim and vendored libraries (`exact`, decision U-5; `withChanges` with its action when an environment script's order is UNCONFIRMED), `manual` for one that cannot run here. When any is `manual`, nothing is written.
    *
    * @param step - the Runscope step.
    * @param site - the step's site.
@@ -176,11 +176,10 @@ export class RunscopeScriptMapperService {
         'Rewrite the script without them, or replace the step by hand.',
       );
     }
-    return this.itemBuilder.withChanges(
-      entry.site,
-      "The script is copied verbatim; it runs in Deno, not Runscope's engine, so its behaviour may differ.",
-      note,
-    );
+    if (note === null) {
+      return this.itemBuilder.exact(entry.site, 'The script is copied verbatim.');
+    }
+    return this.itemBuilder.withChanges(entry.site, 'The script is copied verbatim.', note);
   }
 
   /**

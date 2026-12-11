@@ -1,0 +1,93 @@
+# Imported from Runscope bucket checkout-bucket
+name: catalogue
+description: Products and stock.
+environment: Production
+retries: 1
+steps:
+  - note: list products
+    request:
+      method: GET
+      url: "{{baseUrl}}/products"
+    assert:
+      - source: status
+        is: equals
+        value: 200
+      - source: responseTime
+        is: lessThanOrEqual
+        value: 800
+  - note: get product
+    request:
+      method: GET
+      url: "{{baseUrl}}/products/sku-1"
+    assert:
+      - source: status
+        is: equals
+        value: 200
+      - source: json
+        path: $.sku
+        is: equals
+        value: sku-1
+    extract:
+      - from: json
+        path: $.priceId
+        as: priceId
+  - note: get price
+    request:
+      method: GET
+      url: "{{baseUrl}}/prices/price-1"
+    assert:
+      - source: status
+        is: equals
+        value: 200
+      - source: json
+        path: $.amount
+        is: equals
+        value: 1000
+  - note: get stock
+    request:
+      method: GET
+      url: "{{baseUrl}}/products/sku-1/stock"
+    assert:
+      - source: status
+        is: equals
+        value: 200
+      - source: json
+        path: $.available
+        is: equals
+        value: 12
+  - note: get missing product
+    request:
+      method: GET
+      url: "{{baseUrl}}/products/missing"
+    assert:
+      - source: status
+        is: equals
+        value: 404
+  - note: status page
+    request:
+      method: GET
+      url: "{{baseUrl}}/status"
+    assert:
+      - source: status
+        is: equals
+        value: 200
+  - note: currencies
+    request:
+      method: GET
+      url: "{{baseUrl}}/currencies"
+    assert:
+      - source: status
+        is: equals
+        value: 200
+      - source: json
+        path: $.codes
+        is: hasValue
+        value: GBP
+  - note: search products
+    request:
+      method: GET
+      url: "{{baseUrl}}/products/search"
+    assert:
+      - source: status
+        is: equals
+        value: 200

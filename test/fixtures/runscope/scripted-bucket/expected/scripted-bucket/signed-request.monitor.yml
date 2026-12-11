@@ -1,0 +1,40 @@
+# Imported from Runscope bucket scripted-bucket
+name: signed-request
+description: A before script signs the request; an after script checks the body.
+environment: Shared
+steps:
+  - note: signed call
+    request:
+      method: POST
+      url: "{{baseUrl}}/signed"
+      headers:
+        Content-Type: application/json
+        X-Signature: "{{signature}}"
+      json:
+        amount: 100
+    assert:
+      - source: status
+        is: equals
+        value: 200
+    scripts:
+      before: |-
+        var secret = "{{env.RUNSCOPE_SIGNED_REQUEST_STEP_0_SCRIPTS_BEFORE}}";
+        var stamp = moment("2026-01-01T00:00:00Z").unix();
+        variables.set("signature", CryptoJS.HmacSHA256(request.body + stamp, secret).toString());
+        log("signed at " + stamp);
+      after: |-
+        var data = JSON.parse(response.body);
+        assert.equal(response.status, 200);
+        assert.ok(data.accepted, "request accepted");
+        variables.set("requestId", data.id);
+  - note: follow up
+    request:
+      method: GET
+      url: "{{baseUrl}}/signed/sig-1"
+    assert:
+      - source: status
+        is: equals
+        value: 200
+    scripts:
+      after: |-
+        assert.equal(JSON.parse(response.body).id, variables.get("requestId"));

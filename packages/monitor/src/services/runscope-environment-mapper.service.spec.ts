@@ -95,12 +95,13 @@ describe('RunscopeEnvironmentMapperService (mapping page sections 5 and 8)', () 
     );
   });
 
-  it('maps retry_on_failure true to retries: 1, with changes, and false to no retries', () => {
+  it('maps retry_on_failure true to retries: 1, exact, and false to no retries', () => {
     const retried = mapFirst([shared]);
     expect(retried.value?.checkSettings.retries).toBe(1);
     expect(itemAt(retried.items, '/environments/0/retry_on_failure')?.conversion).toBe(
-      ImportConversion.withChanges,
+      ImportConversion.exact,
     );
+    expect(itemAt(retried.items, '/environments/0/retry_on_failure')?.action).not.toBeNull();
     const once = mapFirst([{ ...shared, retry_on_failure: false }]);
     expect(once.value?.checkSettings.retries).toBeUndefined();
   });
@@ -157,9 +158,7 @@ describe('RunscopeEnvironmentMapperService (mapping page sections 5 and 8)', () 
     expect(mapped.value?.environment.headers?.Authorization).toBe(
       'Basic {{env.RUNSCOPE_PRODUCTION_BASIC_AUTH}}',
     );
-    expect(itemAt(mapped.items, '/environments/0/auth')?.conversion).toBe(
-      ImportConversion.withChanges,
-    );
+    expect(itemAt(mapped.items, '/environments/0/auth')?.conversion).toBe(ImportConversion.exact);
     const inherited = mapFirst([production, { ...shared, auth }]);
     expect(inherited.value?.environment.headers?.Authorization).toBe(
       'Basic {{env.RUNSCOPE_SHARED_BASIC_AUTH}}',

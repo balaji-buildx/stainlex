@@ -176,7 +176,7 @@ export class ImportSecretService {
     );
     context.movedSecrets.push({ environmentName, sourcePath: site.sourcePath });
     context.items.push(
-      this.importItemBuilderService.withChanges(
+      this.importItemBuilderService.exact(
         site,
         `A secret-shaped value moved to {{env.${environmentName}}}.`,
         `Set the environment variable ${environmentName} where the check runs.`,

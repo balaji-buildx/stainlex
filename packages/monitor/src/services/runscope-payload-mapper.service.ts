@@ -1,5 +1,6 @@
 import type { JsonValue } from '@stainlex/config';
 
+import { runscopeConfirmNameAction } from '../constants/runscope-environment-names.constant.js';
 import type { IImportItem } from '../interfaces/i-import-item.js';
 import type { IImportSite } from '../interfaces/i-import-site.js';
 import type { IMappedValue } from '../interfaces/i-mapped-value.js';
@@ -128,7 +129,7 @@ export class RunscopePayloadMapperService {
   private collectBodies(step: IRunscopeStep, site: IImportSite): Array<IMappedValue<RequestBody>> {
     const found: Array<IMappedValue<RequestBody>> = [];
     if (step.body !== undefined && step.body !== '') {
-      found.push(this.mapRawBody(step.body, this.itemBuilder.child(site, 'body')));
+      found.push(this.mapRawBody(step, step.body, this.itemBuilder.child(site, 'body')));
     }
     if (Object.keys(step.form ?? {}).length > 0) {
       const form = this.mapSingleValued(step.form, site, 'form');
@@ -140,29 +141,51 @@ export class RunscopePayloadMapperService {
     return found;
   }
 
-  private mapRawBody(body: string, at: IImportSite): IMappedValue<RequestBody> {
+  /**
+   * `request.json` re-serialises the parsed body and, when no `content-type` header is set, adds
+   * `application/json`. The body is `exact` only when neither changes what is sent; otherwise `withChanges`.
+   * Only the step's own headers are known here, so a type set by the environment alone is reported as added.
+   */
+  private mapRawBody(
+    step: IRunscopeStep,
+    body: string,
+    at: IImportSite,
+  ): IMappedValue<RequestBody> {
     try {
       const json = JSON.parse(body) as JsonValue;
+      const changes = [
+        ...(JSON.stringify(json) === body
+          ? []
+          : ['the body is re-serialised without its original spacing or number forms']),
+        ...(this.hasContentType(step)
+          ? []
+          : ['a content-type of application/json is added unless the environment sets one']),
+      ];
+      const written = 'The body parses as JSON and is written as request.json';
       return {
         value: { json },
         items: [
-          this.itemBuilder.withChanges(
-            at,
-            'The body parses as JSON and is written as request.json; the check file has no body key.',
-          ),
+          changes.length === 0
+            ? this.itemBuilder.exact(at, `${written}; the bytes sent are the same.`)
+            : this.itemBuilder.withChanges(at, `${written}; ${changes.join(', and ')}.`),
         ],
       };
     } catch {
       return {
         value: { text: body },
         items: [
-          this.itemBuilder.withChanges(
+          this.itemBuilder.exact(
             at,
             'The body is not JSON and is written as request.text; the check file has no body key.',
           ),
         ],
       };
     }
+  }
+
+  /** Whether the step's own headers name a content type, in any letter case. */
+  private hasContentType(step: IRunscopeStep): boolean {
+    return Object.keys(step.headers ?? {}).some((name) => name.toLowerCase() === 'content-type');
   }
 
   private mapMultipart(step: IRunscopeStep, site: IImportSite): IMappedValue<RequestBody> {
@@ -208,9 +231,10 @@ export class RunscopePayloadMapperService {
       if (values.length === 1 && only !== undefined) {
         mapped[name] = only;
         items.push(
-          this.itemBuilder.withChanges(
+          this.itemBuilder.exact(
             at,
             `The ${key} entry "${name}" is kept; its shape is UNCONFIRMED (shape:step.${key}).`,
+            runscopeConfirmNameAction,
           ),
         );
       } else {

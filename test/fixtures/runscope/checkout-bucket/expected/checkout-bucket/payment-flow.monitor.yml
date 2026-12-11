@@ -1,0 +1,125 @@
+# Imported from Runscope bucket checkout-bucket
+name: payment-flow
+description: Create and capture a payment.
+environment: Production
+retries: 1
+steps:
+  - note: create payment
+    request:
+      method: POST
+      url: "{{baseUrl}}/payments"
+      headers:
+        Content-Type: application/json
+        X-Api-Key: "{{apiKey}}"
+      json:
+        amount: 2000
+        currency: GBP
+    assert:
+      - source: status
+        is: equals
+        value: 201
+      - source: json
+        path: $.status
+        is: equals
+        value: pending
+    extract:
+      - from: json
+        path: $.id
+        as: paymentId
+  - note: get payment
+    request:
+      method: GET
+      url: "{{baseUrl}}/payments/pay-1"
+      headers:
+        X-Api-Key: "{{apiKey}}"
+    assert:
+      - source: status
+        is: equals
+        value: 200
+      - source: json
+        path: $.status
+        is: equals
+        value: pending
+  - note: capture payment
+    request:
+      method: POST
+      url: "{{baseUrl}}/payments/pay-1/capture"
+      headers:
+        X-Api-Key: "{{apiKey}}"
+    assert:
+      - source: status
+        is: equals
+        value: 200
+      - source: json
+        path: $.status
+        is: equals
+        value: captured
+  - note: get captured payment
+    request:
+      method: GET
+      url: "{{baseUrl}}/payments/pay-1"
+      headers:
+        X-Api-Key: "{{apiKey}}"
+    assert:
+      - source: status
+        is: equals
+        value: 200
+      - source: json
+        path: $.status
+        is: equals
+        value: captured
+  - note: refund payment
+    request:
+      method: POST
+      url: "{{baseUrl}}/payments/pay-1/refunds"
+      headers:
+        Content-Type: application/json
+        X-Api-Key: "{{apiKey}}"
+      json:
+        amount: 500
+    assert:
+      - source: status
+        is: equals
+        value: 201
+      - source: json
+        path: $.amount
+        is: equals
+        value: 500
+    extract:
+      - from: json
+        path: $.id
+        as: refundId
+  - note: get refund
+    request:
+      method: GET
+      url: "{{baseUrl}}/payments/pay-1/refunds/ref-1"
+      headers:
+        X-Api-Key: "{{apiKey}}"
+    assert:
+      - source: status
+        is: equals
+        value: 200
+      - source: json
+        path: $.id
+        is: equals
+        value: ref-1
+  - note: list payments
+    request:
+      method: GET
+      url: "{{baseUrl}}/payments"
+      headers:
+        X-Api-Key: "{{apiKey}}"
+    assert:
+      - source: status
+        is: equals
+        value: 200
+  - note: get missing payment
+    request:
+      method: GET
+      url: "{{baseUrl}}/payments/missing"
+      headers:
+        X-Api-Key: "{{apiKey}}"
+    assert:
+      - source: status
+        is: equals
+        value: 404
