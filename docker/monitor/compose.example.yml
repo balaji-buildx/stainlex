@@ -1,0 +1,19 @@
+# Example: run `stainlex monitor daemon` from the image built with docker/monitor/Dockerfile.
+# Copy it next to your `monitors/` directory and a `.env` holding the secrets (the Slack webhook URL and any API
+# tokens your checks name as {{env.NAME}}). Never commit the `.env` file.
+services:
+  monitor:
+    build:
+      context: ../..
+      dockerfile: docker/monitor/Dockerfile
+    image: stainlex-monitor
+    platform: linux/amd64
+    # The daemon survives a failed pass itself; the restart policy covers a crash of the process.
+    restart: unless-stopped
+    env_file:
+      - .env
+    volumes:
+      - ./monitors:/work/monitors:ro
+      - monitor-state:/state
+volumes:
+  monitor-state:
