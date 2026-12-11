@@ -32,7 +32,7 @@ export class OperationRequestService {
    *
    * @remarks
    * The URL is `{{baseUrl}}` and the method's path with each `{name}` percent-encoded. Headers are the
-   * environment's, then the credentials, then the step's header arguments, names lower case. A name no source
+   * identifying defaults, the environment's, then the credentials, then the step's header arguments, names lower case. A name no source
    * holds, in an argument, a header or a credential, stops the build. Synchronous: only `json`, `formUrlEncoded` and
    * `text` bodies are sent, none of which is read asynchronously.
    *
@@ -114,12 +114,12 @@ export class OperationRequestService {
     return query.size === 0 ? target : `${target}?${query.toString()}`;
   }
 
-  /** The environment's headers with every template resolved, names lower case. */
+  /** The identifying defaults, then the environment's headers with every template resolved, names lower case. */
   private resolveEnvironmentHeaders(
     context: IStepContext,
     unresolved: string[],
   ): Record<string, string> {
-    const headers: Record<string, string> = {};
+    const headers: Record<string, string> = { ...context.defaultHeaders };
     for (const [name, value] of Object.entries(context.environmentHeaders)) {
       const resolved = this.templates.resolve(value, context.scope);
       unresolved.push(...resolved.unresolvedNames);
@@ -129,7 +129,7 @@ export class OperationRequestService {
   }
 
   /**
-   * The environment's headers, then the credentials', then the step's; the cookies and the body's content type,
+   * The environment's headers (over the identifying defaults), then the credentials', then the step's; the cookies and the body's content type,
    * unless the step's headers name one.
    */
   private buildHeaders(
@@ -138,7 +138,11 @@ export class OperationRequestService {
     placed: IPlacedArguments,
     body: IEncodedBody,
   ): Record<string, string> {
-    const headers = { ...environmentHeaders, ...auth.headers, ...placed.headers };
+    const headers = {
+      ...environmentHeaders,
+      ...auth.headers,
+      ...placed.headers,
+    };
     if (body.contentType !== null && !(contentTypeHeader in headers)) {
       headers[contentTypeHeader] = body.contentType;
     }

@@ -15,6 +15,8 @@ export interface IStepContext {
   baseUrl: string | null;
   /** The selected environment's headers, applied before the step's own. */
   environmentHeaders: Readonly<Record<string, string>>;
+  /** The identifying headers of this step's requests (user agent, check, step, attempt), under the environment's. */
+  defaultHeaders: Readonly<Record<string, string>>;
   /** The check's `timeoutMs`, default 30000. */
   defaultTimeoutMs: number;
   /** The secrets to remove from every text the step reports; the run's one set. */

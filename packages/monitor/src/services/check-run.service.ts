@@ -2,6 +2,12 @@ import type { IMonotonicClock } from '@stainlex/conformance';
 import { DiagnosticSeverity } from '@stainlex/diagnostics';
 
 import {
+  monitorAttemptHeader,
+  monitorCheckHeader,
+  monitorStepHeader,
+  monitorUserAgentPrefix,
+} from '../constants/monitor-request-identity.constant.js';
+import {
   checkTimeLimitMs,
   defaultStepTimeoutMs,
   retryDelayMs,
@@ -10,6 +16,7 @@ import { MonitorCheckStatus } from '../enums/monitor-check-status.enum.js';
 import { MonitorFailureKind } from '../enums/monitor-failure-kind.enum.js';
 import { MonitorStepStatus } from '../enums/monitor-step-status.enum.js';
 import type { ICheckAttempt } from '../interfaces/i-check-attempt.js';
+import type { ICheckAttemptPlan } from '../interfaces/i-check-attempt-plan.js';
 import type { ICheckExecution } from '../interfaces/i-check-execution.js';
 import type { ICheckRunContext } from '../interfaces/i-check-run-context.js';
 import type { ILoadedCheck } from '../interfaces/i-loaded-check.js';
@@ -34,6 +41,7 @@ export class CheckRunService {
    * @param executor - runs each step.
    * @param timer - waits between two attempts.
    * @param monotonicClock - measures the check against its limit.
+   * @param monitorVersion - the stainlex CLI version, sent in the `user-agent` of every check request.
    */
   private readonly durations = new DurationParserService();
 
@@ -41,6 +49,7 @@ export class CheckRunService {
     private readonly executor: StepExecutorService,
     private readonly timer: ITimer,
     private readonly monotonicClock: IMonotonicClock,
+    private readonly monitorVersion: string,
   ) {}
 
   /**
@@ -81,12 +90,12 @@ export class CheckRunService {
       };
     }
     const deadlineMs = startedMs + checkTimeLimitMs;
-    let attempt = await this.runAttempt(check, context, deadlineMs, signal);
+    let attempt = await this.runAttempt(check, context, { attempt: 1, deadlineMs }, signal);
     let attempts = 1;
     while (this.shouldRetry(attempt, attempts, maxAttempts, deadlineMs) && !signal.aborted) {
       await this.timer.wait(retryDelayMs, signal);
-      attempt = await this.runAttempt(check, context, deadlineMs, signal);
       attempts += 1;
+      attempt = await this.runAttempt(check, context, { attempt: attempts, deadlineMs }, signal);
     }
     return {
       result: this.toCheckResult(check, {
@@ -118,7 +127,7 @@ export class CheckRunService {
   private async runAttempt(
     check: ILoadedCheck,
     context: ICheckRunContext,
-    deadlineMs: number,
+    plan: ICheckAttemptPlan,
     signal: AbortSignal,
   ): Promise<ICheckAttempt> {
     const stepContext = this.buildStepContext(check, context);
@@ -128,8 +137,12 @@ export class CheckRunService {
       if (this.isPassing(attempt)) {
         const execution = await this.runStep(
           step,
-          { ...stepContext, scope: { ...stepContext.scope, extracted } },
-          deadlineMs,
+          {
+            ...stepContext,
+            defaultHeaders: this.buildIdentifyingHeaders(check, step, plan.attempt),
+            scope: { ...stepContext.scope, extracted },
+          },
+          plan.deadlineMs,
           signal,
         );
         extracted = { ...extracted, ...execution.extracted };
@@ -184,6 +197,20 @@ export class CheckRunService {
     return deadlineMs - this.monotonicClock.nowMs();
   }
 
+  /** The headers that tell the customer a request is the monitor's: user agent, check, step and attempt. */
+  private buildIdentifyingHeaders(
+    check: ILoadedCheck,
+    step: ILoadedStep,
+    attempt: number,
+  ): Record<string, string> {
+    return {
+      'user-agent': `${monitorUserAgentPrefix}/${this.monitorVersion}`,
+      [monitorCheckHeader]: check.file.name,
+      [monitorStepHeader]: String(step.index),
+      [monitorAttemptHeader]: String(attempt),
+    };
+  }
+
   /**
    * What every step of one attempt starts from: built-ins, then the environment's variables, then the check's
    * (design §5 step 5), with no extracted value yet.
@@ -200,6 +227,7 @@ export class CheckRunService {
       },
       baseUrl,
       environmentHeaders: context.environmentConfig?.headers ?? {},
+      defaultHeaders: {},
       defaultTimeoutMs: check.file.timeoutMs ?? defaultStepTimeoutMs,
       redactionSet,
       allowedHosts,

@@ -65,6 +65,7 @@ function contextOf(baseUrl: string | null, extracted: Record<string, string> = {
     },
     baseUrl,
     environmentHeaders: { 'x-env': 'dev', 'X-Both': 'env' },
+    defaultHeaders: {},
     defaultTimeoutMs: 5000,
     redactionSet: { secrets: [{ name: 'API_KEY', value: secretValue }] },
     allowedHosts: [],

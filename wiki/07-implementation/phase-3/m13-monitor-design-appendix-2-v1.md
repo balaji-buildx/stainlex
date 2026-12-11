@@ -159,3 +159,9 @@ Dated 2026-12-11 (controller, pre-flight). Appendix 1 is not rewritten; where it
    order, redacted (`[]` with no script). `scriptsRun: number` is how many of those scripts ran. `scriptsPassed:
    number` is how many of them passed, meaning each ended without a script failure and with no failed assertion. A
    step with no script carries `0` and `0`.
+8. **§5 request building (dated 2026-12-11, user request).** Every `request` and `call` request carries default headers
+   `user-agent: stainlex-monitor/<CLI version>`, `x-stainlex-monitor-check: <check name>`, `x-stainlex-monitor-step:
+   <1-based index>` and `x-stainlex-monitor-attempt: <attempt number>`. Precedence, lowest first: these defaults, the
+   environment's `headers`, the step's; a header of the same name, any case, replaces the default (`user-agent` too).
+   Not sent to Slack, the Runscope API or script-sandbox fetches. `IStepContext` gains `defaultHeaders`, set per step by
+   `CheckRunService`, which takes the CLI version as its fourth constructor argument.
