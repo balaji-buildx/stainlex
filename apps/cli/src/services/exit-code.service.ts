@@ -7,6 +7,7 @@ import type {
   IReleaseStatusOutcome,
 } from '@stainlex/core';
 import { DomainException } from '@stainlex/diagnostics';
+import type { IMonitorRunReport, IMonitorWriteOutcome } from '@stainlex/monitor';
 import { CommanderError } from 'commander';
 
 import { ExitCode } from '../enums/exit-code.enum.js';
@@ -87,6 +88,28 @@ export class ExitCodeService {
    *   through {@link resolveErrorExitCode}.
    */
   resolveReleaseStatusExitCode(outcome: IReleaseStatusOutcome): ExitCode {
+    return outcome.isFailing ? ExitCode.failed : ExitCode.success;
+  }
+
+  /**
+   * The exit code of a `stainlex monitor run` that finished (F48, design �3.4).
+   *
+   * @param report - the run's report.
+   * @returns `1` when a check failed, a message was not delivered or a `Monitor/*` Error was raised (the report's
+   *   `isFailing`), else `0`. A bad flag or a missing check directory throws instead, and exits through
+   *   {@link resolveErrorExitCode}.
+   */
+  resolveMonitorRunExitCode(report: IMonitorRunReport): ExitCode {
+    return report.isFailing ? ExitCode.failed : ExitCode.success;
+  }
+
+  /**
+   * The exit code of a `stainlex monitor init`, `import runscope` or `generate` that finished (F48, design �3.4).
+   *
+   * @param outcome - what the command wrote or refused to write.
+   * @returns `1` when a `Monitor/*` Error was raised (the outcome's `isFailing`), else `0`.
+   */
+  resolveMonitorWriteExitCode(outcome: IMonitorWriteOutcome): ExitCode {
     return outcome.isFailing ? ExitCode.failed : ExitCode.success;
   }
 

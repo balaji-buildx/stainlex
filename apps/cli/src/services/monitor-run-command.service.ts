@@ -1,0 +1,88 @@
+import { DurationParserService } from '@stainlex/monitor';
+import { type Command, InvalidArgumentError, Option } from 'commander';
+
+import {
+  monitorDefaultCheckDirectory,
+  monitorDefaultStatePath,
+} from '../constants/monitor-command-defaults.constant.js';
+import type { ICliOptions } from '../interfaces/i-cli-options.js';
+import type { ICommandRun } from '../interfaces/i-command-run.js';
+import type { IMonitorCommandInputs } from '../interfaces/i-monitor-command-inputs.js';
+import type { IMonitorRunCommandOptions } from '../interfaces/i-monitor-run-command-options.js';
+import type { ExitCodeService } from './exit-code.service.js';
+
+/**
+ * Adds `stainlex monitor run` to the `monitor` group (F48, design §3.4, §5).
+ *
+ * @remarks
+ * Prints nothing yet: `MonitorRunReporterService` (`reportRun`, lane A) is what prints the report under `pretty`,
+ * `json` and `junit`. The command records the exit code from the report.
+ */
+export class MonitorRunCommandService {
+  private readonly durationParserService = new DurationParserService();
+
+  /**
+   * @param exitCodeService - maps the report to an exit code.
+   */
+  constructor(private readonly exitCodeService: ExitCodeService) {}
+
+  /**
+   * Adds `run [names...]` with `--dir`, `--state`, `--due`, `--environment`, `--label`, `--runner-interval` and
+   * `--no-notify`: runs the selected checks once.
+   *
+   * @param monitor - the `monitor` command.
+   * @param commandRun - the run the command calls the monitor for and records its exit code on.
+   * @param inputs - fills the build source and the environment.
+   */
+  register(monitor: Command, commandRun: ICommandRun, inputs: IMonitorCommandInputs): void {
+    monitor
+      .command('run')
+      .description('Run the checks once, post to Slack and write the state file.')
+      .argument('[names...]', 'the checks to run (default: every check)')
+      .option('--dir <dir>', 'the directory of the check files', monitorDefaultCheckDirectory)
+      .option('--state <file>', 'the state file', monitorDefaultStatePath)
+      .option('--due', 'run only the checks whose schedule is due', false)
+      .option('--environment <name>', "the environment to run in (default: each check's own)")
+      .option('--label <text>', 'the label the report and the Slack header carry')
+      .addOption(
+        new Option(
+          '--runner-interval <duration>',
+          "the CI runner's interval, a whole number and one of s, m, h or d, such as 15m",
+        ).argParser((text: string) => this.parseRunnerInterval(text)),
+      )
+      .option('--no-notify', 'do not post to Slack')
+      .action(async (names: string[], options: IMonitorRunCommandOptions, command: Command) => {
+        const globals = command.optsWithGlobals<ICliOptions>();
+        const report = await commandRun.stainlexCore.monitor.run({
+          names,
+          isDueOnly: options.due,
+          checkDirectory: options.dir,
+          statePath: options.state,
+          environmentName: options.environment ?? null,
+          label: options.label ?? null,
+          runnerIntervalMs: options.runnerInterval ?? null,
+          isNotifying: options.notify,
+          environment: inputs.resolveEnvironment(),
+          buildSource: inputs.toBuildSource(globals),
+        });
+        commandRun.exitCode = this.exitCodeService.resolveMonitorRunExitCode(report);
+      });
+  }
+
+  /**
+   * Reads one `--runner-interval`.
+   *
+   * @param text - the flag's value.
+   * @returns the interval in milliseconds.
+   * @throws InvalidArgumentError, a usage error (exit `2`), when it is not a positive duration of that form.
+   */
+  private parseRunnerInterval(text: string): number {
+    const milliseconds = this.durationParserService.parse(text);
+    if (milliseconds === null) {
+      throw new InvalidArgumentError(
+        'Expected a whole number and one of s, m, h or d, for example 15m.',
+      );
+    }
+    return milliseconds;
+  }
+}
