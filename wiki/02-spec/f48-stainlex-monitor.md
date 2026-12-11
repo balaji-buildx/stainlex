@@ -119,7 +119,7 @@ steps:
   their own traffic, not a phone-home ([P8](../01-principles/principles.md)). There is no hosted runner, no account
   and no telemetry. `stainlex mcp` stays network-free ([F47](f47-stainlex-mcp.md), D130); monitor tools there need
   an exception, added when F47 is built.
-- **Agent guide.** `docs/agents/monitor.md` tells an agent how to create, run, debug and schedule a monitor. Every
+- **Agent guide.** `docs/agents/monitor.md` (listed in [the agent guides](../../docs/agents/index.md)) tells an agent how to create, run, debug and schedule a monitor. Every
   command is non-interactive. Failures carry stable `Monitor/*` diagnostic codes, added through
   [F4](f04-diagnostics.md).
 - **Migration guide.** "Migrate from Runscope in 10 minutes", in the wiki and the README.

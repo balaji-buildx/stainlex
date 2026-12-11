@@ -10,8 +10,8 @@ sources:
 
 This page takes a Runscope (BlazeMeter API Monitoring) bucket to a stainlex monitor that posts to Slack. It is
 [F48](../02-spec/f48-stainlex-monitor.md) acceptance 2: from an export file to the first Slack message in under ten
-minutes. It needs Node 24 or later (the repository's requirement), a Slack incoming webhook URL, and a Git repository on GitHub or GitLab for the
-schedule. Every command below is checked against the real CLI. For depth, see the
+minutes. It needs Node 24 or later (the repository's requirement), a Slack incoming webhook URL, and a Git
+repository on GitHub or GitLab for the schedule. Every command below is checked against the real CLI. For depth, see the
 [agent guide](../../docs/agents/monitor.md); for what each Runscope field becomes, see the
 [mapping](runscope-mapping.md).
 
@@ -65,13 +65,8 @@ Then import for real:
 stainlex monitor import runscope export/*.json --out monitors
 ```
 
-You see one `Wrote ...` line per file: a `<name>.monitor.yml` for each test, an `environments.yml`, and
-`monitors/runscope-import-report.md`. The checks go in a folder named after the folder your export files sat in
-(`monitors/export/` here). Move them up, so stainlex finds the environments file beside the checks:
-
-```sh
-mv monitors/export/* monitors/ && rmdir monitors/export
-```
+You see one `Wrote ...` line per file: a `<name>.monitor.yml` for each test, `monitors/environments.yml`, and
+`monitors/runscope-import-report.md`, all directly under `monitors/`.
 
 The import never overwrites a file (`Monitor/ImportTargetExists`): pass another `--out` or remove the old file on
 purpose.
@@ -91,6 +86,8 @@ Open `monitors/runscope-import-report.md`. Read it top to bottom; it is short.
 - **The Manual column** counts steps stainlex did not convert (OAuth, client certificates, webhooks, unsupported
   integrations). The report says what to do by hand for each. Nothing is dropped silently.
 - **Secrets moved to env** names each variable and where it came from. Names only, never values.
+- **Values kept as plain text** lists values that stayed in the files, such as each environment's `baseUrl`. Check
+  that none is a secret.
 - **The engine note**: scripts run in Deno behind a Runscope-compatible shim, not on Runscope's own engine, so a script
   can behave differently. Run your script checks and compare.
 
@@ -102,8 +99,8 @@ The report's "Needs attention" and "Secrets moved to env" sections name every va
 one in your shell. Stainlex writes no secret value to a file, so you supply them:
 
 ```sh
-export RUNSCOPE_BASE_URL=https://api.example.test
 export RUNSCOPE_API_KEY=<your key>
+export RUNSCOPE_MERCHANT_TOKEN=<your token>
 ```
 
 - **Secrets** that were stored in Runscope variables are now `{{env.RUNSCOPE_<NAME>}}` references.
@@ -125,9 +122,6 @@ export RUNSCOPE_API_KEY=<your key>
     webhook: "{{env.SLACK_WEBHOOK_URL}}"
   ```
 
-- **The base URL.** The importer writes an environment's base URL as a variable, so a check that uses `{{baseUrl}}`
-  is skipped with `Monitor/ApiModelUnavailable` (it looks for an SDK spec). Fix it once: in `monitors/environments.yml`,
-  add a `baseUrl` line to each environment, for example `baseUrl: "{{env.RUNSCOPE_BASE_URL}}"`, beside its `variables`.
 - **No environment export?** Add the environments you need to `monitors/environments.yml` by hand, as described in the
   [agent guide](../../docs/agents/monitor.md) section 3.
 
@@ -168,9 +162,9 @@ Then give the workflow your secrets:
 
 1. Add every variable from step 4 as a repository secret under the same name (on GitHub: Settings, Secrets and
    variables, Actions).
-2. Pass them to the run step. The generated workflow does not list them, so add an `env:` block to its
-   `Run the due monitors` step, one line per variable, such as
-   `RUNSCOPE_API_KEY: ${{ secrets.RUNSCOPE_API_KEY }}`.
+2. Nothing more to wire: the generated workflow already passes each variable the checks and `monitors/environments.yml`
+   use to the run step from `secrets` (an `env:` block, sorted). On GitLab it lists them in a comment; define them as
+   CI/CD variables.
 3. Commit `monitors/` and the workflow, and push. Start it from the Actions tab (it can run on demand) or wait for the
    schedule.
 
@@ -201,8 +195,7 @@ card.
 
 | You see | Cause | Fix |
 |---|---|---|
-| `Monitor/EnvironmentVariableMissing` | A `{{env.NAME}}` is not set. | Export it, or add the CI secret and the `env:` line. |
-| `Monitor/ApiModelUnavailable` | A check reads `{{baseUrl}}` and the environment has no `baseUrl`. | Step 4, the base URL. |
+| `Monitor/EnvironmentVariableMissing` | A `{{env.NAME}}` is not set. | Export it, or add the CI secret under the same name. |
 | `Monitor/SlackWebhookMissing` | `slack.webhook` is not exactly `"{{env.NAME}}"`. | Write it that way. |
 | `Monitor/ImportFileInvalid` | A file is not a Runscope export. | Export it again. |
 | Nothing posted | A passing check with `notify: failures` posts nothing. | Set `notify: every-run` for the first test. |
