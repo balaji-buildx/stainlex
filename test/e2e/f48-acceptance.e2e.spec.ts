@@ -1,9 +1,23 @@
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { afterAll, describe, expect, it } from 'vitest';
+import { createSourcePositionsModule } from '@stainlex/source-positions';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import {
+  createConformanceModule,
+  ScriptedAction,
+  type IScriptedServerHandle,
+} from '../../packages/conformance/src/index.js';
 import { SecretSentinelScanner } from '../../packages/monitor/src/test-support/monitor.spec-support.js';
 import { repositoryRoot, runCli, testTimeoutMs } from './e2e-support.js';
 
@@ -156,6 +170,141 @@ describe('f48-acceptance-1', () => {
       expect(unreported).toEqual([]);
       expect(outcome.fidelity.reduce((sum, row) => sum + row.steps, 0)).toBe(22);
       await expectNoSecretLeak(bucket, out, run.stdout);
+    },
+    testTimeoutMs,
+  );
+});
+
+/** The environment variable that holds the Slack webhook URL, as the check file's `slack.webhook` names it. */
+const webhookVariable = 'F48_SLACK_WEBHOOK';
+/** The environment variable that holds the API token the check sends; its value is a planted sentinel. */
+const tokenVariable = 'F48_API_TOKEN';
+const [apiToken = ''] = scanner.values;
+
+/** One Slack attachment, the part of a legacy card this spec reads. */
+interface ISlackCard {
+  color: string;
+  title: string;
+  text?: string;
+  fields: Array<{ title: string; value: string }>;
+}
+
+/** One recorded Slack webhook body. */
+interface ISlackBody {
+  text: string;
+  attachments: ISlackCard[];
+}
+
+/** @returns the value of a card's field. */
+function readField(card: ISlackCard | undefined, title: string): string | undefined {
+  return card?.fields.find((field) => field.title === title)?.value;
+}
+
+describe('f48-acceptance-4', () => {
+  const { scriptedServer } = createConformanceModule(
+    createSourcePositionsModule().yamlSourceService,
+    { run: () => Promise.reject(new Error('this spec runs no driver')) },
+  );
+  const checkDirectory = join(scratchDirectory, 'acceptance-4');
+  const statePath = join(checkDirectory, 'state.json');
+  let api: IScriptedServerHandle;
+  let slack: IScriptedServerHandle;
+
+  beforeAll(async () => {
+    const passingBody = { status: 'ok' };
+    const failingBody = { status: 'degraded', token: apiToken };
+    api = await scriptedServer.start([
+      {
+        method: 'GET',
+        path: '/health',
+        responses: [
+          { action: ScriptedAction.respond, status: 200, body: passingBody },
+          { action: ScriptedAction.respond, status: 200, body: failingBody },
+          { action: ScriptedAction.respond, status: 200, body: passingBody },
+        ],
+      },
+    ]);
+    slack = await scriptedServer.start([
+      {
+        method: 'POST',
+        path: '/hook',
+        responses: Array.from({ length: 3 }, () => ({
+          action: ScriptedAction.respond,
+          status: 200,
+          body: 'ok',
+        })),
+      },
+    ]);
+    mkdirSync(checkDirectory, { recursive: true });
+    writeFileSync(
+      join(checkDirectory, 'health.monitor.yml'),
+      [
+        'name: health',
+        'notify: every-run',
+        'retries: 0',
+        'slack:',
+        `  webhook: '{{env.${webhookVariable}}}'`,
+        'steps:',
+        '  - request:',
+        '      method: GET',
+        `      url: ${api.origin}/health`,
+        '      headers:',
+        `        authorization: 'Bearer {{env.${tokenVariable}}}'`,
+        '    assert:',
+        '      - { source: status, is: equals, value: 200 }',
+        '      - { source: json, path: "$.status", is: equals, value: ok }',
+        '',
+      ].join('\n'),
+    );
+  });
+
+  afterAll(async () => {
+    await Promise.all([api.stop(), slack.stop()]);
+  });
+
+  it(
+    'posts one message per run: a failure names its evidence and the next pass reports the recovery',
+    async () => {
+      const runs = [];
+      for (let run = 0; run < 3; run += 1) {
+        runs.push(
+          await runCli(
+            scratchDirectory,
+            ['monitor', 'run', '--dir', checkDirectory, '--state', statePath],
+            undefined,
+            {
+              [webhookVariable]: `${slack.origin}/hook`,
+              [tokenVariable]: apiToken,
+            },
+          ),
+        );
+      }
+      const posts = slack.listRecordedRequests();
+      const bodies = posts.map((post) => JSON.parse(post.body) as ISlackBody);
+
+      expect(runs.map((run) => run.exitCode)).toEqual([0, 1, 0]);
+      expect(posts).toHaveLength(3);
+      expect(bodies.map((body) => body.attachments.length)).toEqual([1, 1, 1]);
+      const [passed, failed, recovered] = bodies.map((body) => body.attachments[0]);
+      expect(readField(passed, 'Status')).toBe('Passed');
+
+      expect(failed?.color).toBe('#D93F0B');
+      expect(readField(failed, 'Status')).toBe('Failed');
+      expect(failed?.text).toContain('failed at step 1 of 1');
+      expect(failed?.text).toContain('expected');
+      expect(failed?.text).toContain('ok');
+      expect(failed?.text).toContain('got');
+      expect(failed?.text).toContain('degraded');
+      expect(failed?.text).toContain('Response: 200');
+      expect(failed?.text).toContain('"status"');
+
+      expect(recovered?.color).toBe('#2EB67D');
+      expect(readField(recovered, 'Status')).toBe('Recovered (after 1 failed runs)');
+
+      expect(
+        scanner.scanTexts([...posts.map((post) => post.body), ...runs.map((run) => run.stdout)]),
+      ).toEqual([]);
+      expect(await scanner.scanFiles([statePath])).toEqual([]);
     },
     testTimeoutMs,
   );
