@@ -1,5 +1,6 @@
 import type { IMonotonicClock } from '@stainlex/conformance';
 import type { IDiagnosticsModule } from '@stainlex/diagnostics';
+import type { SpecPointerService } from '@stainlex/openapi';
 import type { YamlSourceService } from '@stainlex/source-positions';
 import type { IClock } from '@stainlex/writer-kit';
 
@@ -34,6 +35,8 @@ export interface IMonitorModuleParts {
   timer: ITimer;
   /** Parses the check and environments files with source positions. */
   yamlSourceService: YamlSourceService;
+  /** The one shared pointer service: the operation match and the schema check read the spec with it. */
+  specPointerService: SpecPointerService;
   /** Collects and formats the `Monitor/*` diagnostics. */
   diagnosticsModule: IDiagnosticsModule;
   /** The stainlex version, which the import report names. */

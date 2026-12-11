@@ -37,7 +37,12 @@ export function createMonitorModule(parts: IMonitorModuleParts): IMonitorCore {
   const monitorRunService = new MonitorRunService(
     checkFileLoader,
     new CheckRunService(
-      new StepExecutorService(parts.httpRequester, parts.timer, parts.scriptSandbox),
+      new StepExecutorService(
+        parts.httpRequester,
+        parts.timer,
+        parts.scriptSandbox,
+        parts.specPointerService,
+      ),
       parts.timer,
       parts.monotonicClock,
       parts.generatorVersion,

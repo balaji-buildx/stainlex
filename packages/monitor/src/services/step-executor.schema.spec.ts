@@ -8,6 +8,7 @@ import { DiagnosticSeverity } from '@stainlex/diagnostics';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 
+import { SpecPointerService } from '@stainlex/openapi';
 import { MonitorStepStatus } from '../enums/monitor-step-status.enum.js';
 import type { IMonitorApiModel } from '../interfaces/i-monitor-api-model.js';
 import type { IMonitorStepConfig } from '../interfaces/i-monitor-step-config.js';
@@ -54,6 +55,7 @@ async function assertAgainst(
     new LoopbackOnlyHttpRequester(new NodeHttpRequester(clock)),
     new FakeTimer(clock),
     new RefusingScriptSandbox(),
+    new SpecPointerService(),
   );
   const context = {
     ...cardsStepContext(apiModel, { CARDS_TOKEN: 'tok-schema' }),
@@ -121,6 +123,7 @@ describe('StepExecutorService matchesSchema (F48, task 935)', () => {
       new LoopbackOnlyHttpRequester(new NodeHttpRequester(clock)),
       new FakeTimer(clock),
       new RefusingScriptSandbox(),
+      new SpecPointerService(),
     );
     const context = { ...cardsStepContext(apiModel, {}), baseUrl: '/v1' };
     const execution = await executor.execute(

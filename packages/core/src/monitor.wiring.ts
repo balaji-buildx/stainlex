@@ -25,7 +25,7 @@ import { ToolchainService } from './services/toolchain.service.js';
  * Binds `monitor` (F48, design §3.3): the monitor module over its ports, the shared services and an SDK-model loader
  * that wraps the one build service.
  *
- * @param pipelineParts - the shared clock, diagnostics module and generator version.
+ * @param pipelineParts - the shared clock, the openapi module (its one `SpecPointerService`), diagnostics module and generator version.
  * @param buildService - builds the SDK model the monitor's `call` steps, `matchesSchema` and `generate` read.
  * @param yamlSourceService - parses the check and environments files with source positions.
  * @param options - the front end's clock and the spec-only `monitorPartOverrides`.
@@ -56,6 +56,7 @@ export function createMonitorMethods(
     ),
     timer: new NodeTimer(),
     yamlSourceService,
+    specPointerService: pipelineParts.openapiModule.specPointerService,
     diagnosticsModule: pipelineParts.diagnosticsModule,
     generatorVersion: pipelineParts.generatorVersion,
     loadApiModel: { load: (source) => loadApiModel(buildService, source) },

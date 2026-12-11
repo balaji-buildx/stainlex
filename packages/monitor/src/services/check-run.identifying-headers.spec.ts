@@ -8,6 +8,7 @@ import { createSourcePositionsModule } from '@stainlex/source-positions';
 import { Ajv } from 'ajv';
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { SpecPointerService } from '@stainlex/openapi';
 import type { ICheckRunContext } from '../interfaces/i-check-run-context.js';
 import type { ILoadedCheck } from '../interfaces/i-loaded-check.js';
 import { FakeClock, FakeTimer } from '../test-support/fake-time.spec-support.js';
@@ -101,6 +102,7 @@ async function runAndRecord(headers: Record<string, string>): Promise<readonly I
       new LoopbackOnlyHttpRequester(new NodeHttpRequester(clock)),
       timer,
       new RefusingScriptSandbox(),
+      new SpecPointerService(),
     ),
     timer,
     clock,

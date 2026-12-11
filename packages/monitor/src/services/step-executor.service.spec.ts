@@ -7,6 +7,8 @@ import {
 import { createSourcePositionsModule } from '@stainlex/source-positions';
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { SpecPointerService } from '@stainlex/openapi';
+
 import { AssertionSource } from '../enums/assertion-source.enum.js';
 import { ComparisonOperator } from '../enums/comparison-operator.enum.js';
 import { ExtractionSource } from '../enums/extraction-source.enum.js';
@@ -85,7 +87,12 @@ function executorOf(clock = new FakeClock()): { executor: StepExecutorService; t
   const timer = new FakeTimer(clock);
   const requester = new LoopbackOnlyHttpRequester(new NodeHttpRequester(clock));
   return {
-    executor: new StepExecutorService(requester, timer, new RefusingScriptSandbox()),
+    executor: new StepExecutorService(
+      requester,
+      timer,
+      new RefusingScriptSandbox(),
+      new SpecPointerService(),
+    ),
     timer,
   };
 }

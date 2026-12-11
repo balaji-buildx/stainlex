@@ -1,3 +1,5 @@
+import type { SpecPointerService } from '@stainlex/openapi';
+
 import type { IMonitorAssertionConfig } from '../interfaces/i-monitor-assertion-config.js';
 import type { IMonitorHttpExchange } from '../interfaces/i-monitor-http-exchange.js';
 import type { IMonitorHttpRequest } from '../interfaces/i-monitor-http-request.js';
@@ -11,6 +13,7 @@ import type { IStepAssessment } from '../interfaces/i-step-assessment.js';
 import type { IStepContext } from '../interfaces/i-step-context.js';
 import { AssertionEvaluatorService } from './assertion-evaluator.service.js';
 import { ExtractionService } from './extraction.service.js';
+import { ResponseSchemaService } from './response-schema.service.js';
 import { SchemaAssertionService } from './schema-assertion.service.js';
 import { SecretRedactionService } from './secret-redaction.service.js';
 
@@ -22,12 +25,17 @@ const maxExcerptLength = 500;
  * summaries a report carries.
  */
 export class StepEvidenceService {
+  private readonly schemaAssertion: SchemaAssertionService;
+
+  /** @param pointers - the one shared pointer service the schema check reads the spec with. */
   constructor(
+    pointers: SpecPointerService,
     private readonly extraction: ExtractionService = new ExtractionService(),
     private readonly assertions: AssertionEvaluatorService = new AssertionEvaluatorService(),
     private readonly redactor: SecretRedactionService = new SecretRedactionService(),
-    private readonly schemaAssertion: SchemaAssertionService = new SchemaAssertionService(),
-  ) {}
+  ) {
+    this.schemaAssertion = new SchemaAssertionService(new ResponseSchemaService(pointers));
+  }
 
   /**
    * Runs the step's extractions, then every assertion.

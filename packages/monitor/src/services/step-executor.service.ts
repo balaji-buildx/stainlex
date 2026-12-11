@@ -17,6 +17,7 @@ import type { ITimer } from '../ports/timer.port.js';
 import { DurationParserService } from './duration-parser.service.js';
 import { OperationLookupService } from './operation-lookup.service.js';
 import { OperationRequestService } from './operation-request.service.js';
+import type { SpecPointerService } from '@stainlex/openapi';
 import { OperationMatchService } from './operation-match.service.js';
 import { RequestBuilderService } from './request-builder.service.js';
 import { StepEvidenceService } from './step-evidence.service.js';
@@ -55,11 +56,11 @@ export class StepExecutorService {
 
   private readonly operations = new OperationRequestService(this.lookup);
 
-  private readonly matcher = new OperationMatchService();
+  private readonly matcher: OperationMatchService;
 
   private readonly builder = new RequestBuilderService();
 
-  private readonly evidence = new StepEvidenceService();
+  private readonly evidence: StepEvidenceService;
 
   private readonly scripts: StepScriptService;
 
@@ -67,12 +68,16 @@ export class StepExecutorService {
    * @param http - sends each request.
    * @param timer - waits out a pause.
    * @param sandbox - runs the step's before and after scripts.
+   * @param pointers - the one shared pointer service the operation match and the schema check read the spec with.
    */
   constructor(
     private readonly http: IHttpRequester,
     private readonly timer: ITimer,
     sandbox: IScriptSandbox,
+    pointers: SpecPointerService,
   ) {
+    this.matcher = new OperationMatchService(pointers);
+    this.evidence = new StepEvidenceService(pointers);
     this.scripts = new StepScriptService(sandbox);
   }
 
