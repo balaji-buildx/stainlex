@@ -1,5 +1,5 @@
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
-import { dirname, isAbsolute, relative, resolve } from 'node:path';
+import { dirname, isAbsolute, relative, resolve, sep } from 'node:path';
 
 import { DiagnosticSeverity, type IDiagnostic } from '@stainlex/diagnostics';
 import { Ajv, type ValidateFunction } from 'ajv';
@@ -85,12 +85,36 @@ export class CheckFileWriterService {
     if (isDryRun) {
       return { plannedPaths, writtenPaths: [], diagnostics };
     }
+    return this.writeExclusively(files, plannedPaths);
+  }
+
+  /**
+   * Creates each file with the `wx` flag, so a file that appeared after the pre-check is never overwritten.
+   *
+   * @param files - the files to create.
+   * @param plannedPaths - their paths, in order.
+   * @returns the outcome; when a file appeared in the meantime, `Monitor/ImportTargetExists` naming it, with the
+   *   paths already created in `writtenPaths`. Any other file-system error propagates.
+   */
+  private writeExclusively(
+    files: readonly IPlannedFile[],
+    plannedPaths: readonly string[],
+  ): IMonitorWriteOutcome {
+    const writtenPaths: string[] = [];
     for (const file of files) {
       const absolutePath = resolve(this.targetDirectory, file.path);
-      mkdirSync(dirname(absolutePath), { recursive: true });
-      writeFileSync(absolutePath, file.text, { encoding: 'utf8', flag: 'wx' });
+      try {
+        mkdirSync(dirname(absolutePath), { recursive: true });
+        writeFileSync(absolutePath, file.text, { encoding: 'utf8', flag: 'wx' });
+      } catch (error) {
+        if (!(error instanceof Error && 'code' in error && error.code === 'EEXIST')) {
+          throw error;
+        }
+        return { plannedPaths, writtenPaths, diagnostics: [this.toExistsDiagnostic(file.path)] };
+      }
+      writtenPaths.push(file.path);
     }
-    return { plannedPaths, writtenPaths: plannedPaths, diagnostics };
+    return { plannedPaths, writtenPaths, diagnostics: [] };
   }
 
   /**
@@ -149,12 +173,18 @@ export class CheckFileWriterService {
         const resolvedPath = this.resolveInside(file.path);
         return resolvedPath !== null && existsSync(resolvedPath);
       })
-      .map((file) =>
-        this.toDiagnostic(
-          'Monitor/ImportTargetExists',
-          `${file.path} already exists; nothing was written. Move it or choose another directory.`,
-        ),
-      );
+      .map((file) => this.toExistsDiagnostic(file.path));
+  }
+
+  /**
+   * @param path - the planned path that already exists.
+   * @returns the `Monitor/ImportTargetExists` error naming it.
+   */
+  private toExistsDiagnostic(path: string): IDiagnostic {
+    return this.toDiagnostic(
+      'Monitor/ImportTargetExists',
+      `${path} already exists and was not overwritten. Move it or choose another directory.`,
+    );
   }
 
   /**
@@ -164,7 +194,11 @@ export class CheckFileWriterService {
   private resolveInside(path: string): string | null {
     const absolutePath = resolve(this.targetDirectory, path);
     const fromTarget = relative(resolve(this.targetDirectory), absolutePath);
-    const isInside = fromTarget !== '' && !fromTarget.startsWith('..') && !isAbsolute(fromTarget);
+    const isInside =
+      fromTarget !== '' &&
+      fromTarget !== '..' &&
+      !fromTarget.startsWith(`..${sep}`) &&
+      !isAbsolute(fromTarget);
     return isInside ? absolutePath : null;
   }
 

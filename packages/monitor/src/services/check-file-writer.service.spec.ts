@@ -1,8 +1,9 @@
+import type * as NodeFs from 'node:fs';
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { parse } from 'yaml';
 
 import { ComparisonOperator } from '../enums/comparison-operator.enum.js';
@@ -10,6 +11,21 @@ import { AssertionSource } from '../enums/assertion-source.enum.js';
 import type { IMonitorCheckFile } from '../interfaces/i-monitor-check-file.js';
 import type { IPlannedFile } from '../interfaces/i-planned-file.js';
 import { CheckFileWriterService } from './check-file-writer.service.js';
+
+/** Lets a test create a file at the moment the writer's pre-check looks for it. */
+const preCheckHook = vi.hoisted(() => ({ onCheck: null as ((path: string) => void) | null }));
+
+vi.mock('node:fs', async (importOriginal) => {
+  const original = await importOriginal<typeof NodeFs>();
+  return {
+    ...original,
+    existsSync: (path: string): boolean => {
+      const result = original.existsSync(path);
+      preCheckHook.onCheck?.(path);
+      return result;
+    },
+  };
+});
 
 /** A multi-line script with leading spaces, a blank line, trailing spaces and a tab: the awkward cases. */
 const awkwardScript = '  const a = 1;\n\n\tconst b = "x: #y";   \n  return a + b;\n';
@@ -111,5 +127,30 @@ describe('CheckFileWriterService', () => {
     );
     expect(outcome.diagnostics.map((d) => d.code)).toEqual(['Monitor/ImportFileInvalid']);
     expect(readdirSync(directory)).toEqual([]);
+  });
+
+  it('maps a racing existing file to Monitor/ImportTargetExists', () => {
+    preCheckHook.onCheck = (path: string): void => {
+      if (path.endsWith('b.monitor.yml')) {
+        writeFileSync(path, 'raced\n');
+      }
+    };
+    const outcome = writer.writeAll(
+      [plan('a.monitor.yml', buildCheck('a')), plan('b.monitor.yml', buildCheck('b'))],
+      false,
+    );
+    preCheckHook.onCheck = null;
+    expect(outcome.diagnostics.map((d) => d.code)).toEqual(['Monitor/ImportTargetExists']);
+    expect(outcome.diagnostics[0]?.message).toContain('b.monitor.yml');
+    expect(outcome.writtenPaths).toEqual(['a.monitor.yml']);
+    expect(readFileSync(join(directory, 'b.monitor.yml'), 'utf8')).toBe('raced\n');
+  });
+
+  it('accepts a first segment that only starts with two dots', () => {
+    const outcome = writer.writeAll([plan('..foo/x.yml', null)], false);
+    expect(outcome.diagnostics).toEqual([]);
+    expect(existsSync(join(directory, '..foo', 'x.yml'))).toBe(true);
+    const refused = writer.writeAll([plan('..', null), plan('../x', null)], true);
+    expect(refused.diagnostics).toHaveLength(2);
   });
 });
