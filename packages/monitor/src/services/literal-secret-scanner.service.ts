@@ -101,7 +101,8 @@ export class LiteralSecretScannerService {
     return (
       value !== '' &&
       isLiteral &&
-      (this.secretShapeService.isSecretName(name) || this.secretShapeService.isSecretValue(value))
+      (this.secretShapeService.isSecretName(name) ||
+        this.secretShapeService.isSecretValue(value, name))
     );
   }
 }

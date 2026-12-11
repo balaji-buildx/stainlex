@@ -50,7 +50,7 @@ export class ImportSecretService {
     if (this.secretShapeService.isSecretName(name)) {
       return SecretVerdict.secretName;
     }
-    return this.secretShapeService.isSecretValue(value)
+    return this.secretShapeService.isSecretValue(value, name)
       ? SecretVerdict.secretValue
       : SecretVerdict.plain;
   }

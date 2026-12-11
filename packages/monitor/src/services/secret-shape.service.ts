@@ -1,5 +1,6 @@
 import {
   credentialShapePattern,
+  entropyExemptHeaderNames,
   jwtShapePattern,
   minSecretEntropyBits,
   minSecretLength,
@@ -30,15 +31,17 @@ export class SecretShapeService {
    * Tells whether a literal's text has a secret's shape.
    *
    * @param value - the text, with no template in it.
+   * @param name - the key, header or variable it is filed under; `''` when it has none.
    * @returns `true` for a `Bearer` or `Basic` credential, a JWT, a prefixed API token, or a single run of 20 or
-   *   more characters with 4.0 or more bits of entropy per character.
+   *   more characters with 4.0 or more bits of entropy per character; the entropy test is skipped under a
+   *   well-known header name (`entropyExemptHeaderNames`, any case), so `Content-Type` is never moved for its length.
    */
-  isSecretValue(value: string): boolean {
+  isSecretValue(value: string, name: string): boolean {
     return (
       credentialShapePattern.test(value) ||
       jwtShapePattern.test(value) ||
       prefixedTokenShapePattern.test(value) ||
-      this.isHighEntropy(value)
+      (!entropyExemptHeaderNames.has(name.toLowerCase()) && this.isHighEntropy(value))
     );
   }
 

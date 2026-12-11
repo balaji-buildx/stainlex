@@ -204,4 +204,6 @@ Dated 2026-12-11 (controller, pre-flight). Appendix 1 is not rewritten; where it
     a schedule names it as renamed. Check names are distinct in test order (`-2`, `-3`; `test-<n>` for an empty
     slug; `generate` uses `resource-<n>`), each rename an item. The Runscope API client unwraps the `{ data, error,
     meta }` envelope (`api.wrapper:data`). The loader's `Monitor/LiteralSecret` scan walks the same places as the
-    importer, through `MonitorFileRewriterService`; the separate collector is gone.
+    importer, through `MonitorFileRewriterService`; the separate collector is gone. The values of `content-type`,
+    `accept`, `accept-encoding`, `content-encoding`, `content-language`, `cache-control`, `user-agent` and `host` are
+    never a secret by entropy alone, only by a credential shape (`entropyExemptHeaderNames`, controller ruling).

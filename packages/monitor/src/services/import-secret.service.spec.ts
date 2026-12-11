@@ -535,3 +535,29 @@ describe('ImportSecretService and short name-flagged values', () => {
     });
   });
 });
+
+describe('ImportSecretService, well-known headers (controller ruling 2026-12-11)', () => {
+  it('keeps a well-known header value as written and still moves a Bearer token in one', () => {
+    const file = checkOf([
+      {
+        request: {
+          method: 'POST',
+          url: 'https://api.example.com/token',
+          headers: {
+            'Content-Type': 'application/x-www-form-urlencoded',
+            Accept: 'application/vnd.example.cards+json;v=2',
+            'content-type': 'Bearer abc123',
+          },
+        },
+      },
+    ]);
+
+    const outcome = importSecret.moveSecrets(file, noEnvironments);
+
+    expect(outcome.file.steps[0]?.request?.headers).toEqual({
+      'Content-Type': 'application/x-www-form-urlencoded',
+      Accept: 'application/vnd.example.cards+json;v=2',
+      'content-type': '{{env.RUNSCOPE_CONTENT_TYPE}}',
+    });
+  });
+});

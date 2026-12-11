@@ -111,6 +111,7 @@ Imported 2026-12-11 by stainlex 0.0.0 from auth-chain-bucket/tests.json, environ
 - `token-then-resource` step 3: The body is not JSON and is written as request.text; the check file has no body key. — `/steps/3/body`
 - `header-secrets` step 3: The header "Authorization" is kept. — `/steps/3/headers/Authorization`
 - `token-then-resource` step 3: The header "Authorization" is kept. — `/steps/3/headers/Authorization`
+- `token-then-resource` step 3: The header "Content-Type" is kept. — `/steps/3/headers/Content-Type`
 - `header-secrets` step 3: The method is GET. — `/steps/3/method`
 - `token-then-resource` step 3: The method is POST. — `/steps/3/method`
 - `header-secrets` step 3: The note is kept as the step note. — `/steps/3/note`

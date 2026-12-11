@@ -16,3 +16,19 @@ export const minSecretLength = 20;
 
 /** Shannon entropy, in bits per character, at which a long string is taken as a secret. */
 export const minSecretEntropyBits = 4;
+
+/**
+ * Well-known header names whose values are never judged a secret by entropy alone (final review, controller ruling
+ * 2026-12-11): a media type such as `application/x-www-form-urlencoded` is long and varied but public. Such a value
+ * is still a secret when it has a credential shape (Bearer, Basic, a JWT, a prefixed token). Lower case.
+ */
+export const entropyExemptHeaderNames: ReadonlySet<string> = new Set([
+  'content-type',
+  'accept',
+  'accept-encoding',
+  'content-encoding',
+  'content-language',
+  'cache-control',
+  'user-agent',
+  'host',
+]);

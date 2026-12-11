@@ -170,6 +170,22 @@ steps:
     expect(JSON.stringify(load.diagnostics)).not.toMatch(/hunter2|aZ3kP9/);
   });
 
+  it('never warns on a well-known header value for its entropy, but does on a credential in one', () => {
+    const directory = writeMonitorDirectory({
+      'a.monitor.yml': `name: a
+steps:
+  - request:
+      method: POST
+      path: /token
+      headers: { Content-Type: application/x-www-form-urlencoded, Accept: "Bearer abc123" }
+`,
+    });
+    const load = loader.load(directory);
+    expect(load.diagnostics.map((d) => [d.code, d.location.config?.keyPath])).toEqual([
+      ['Monitor/LiteralSecret', 'steps[0].request.headers.Accept'],
+    ]);
+  });
+
   it('warns on a secret string literal in a script and a with payload', () => {
     const directory = writeMonitorDirectory({
       'a.monitor.yml': `name: a
