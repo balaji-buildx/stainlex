@@ -22,7 +22,11 @@ import { runCli, testTimeoutMs } from './e2e-support.js';
  */
 
 const guidePath = fileURLToPath(new URL('../../docs/agents/monitor.md', import.meta.url));
+const migrationGuidePath = fileURLToPath(
+  new URL('../../wiki/04-migration/runscope-migration-guide.md', import.meta.url),
+);
 const guide = readFileSync(guidePath, 'utf8');
+const migrationGuide = readFileSync(migrationGuidePath, 'utf8');
 const { scriptedServer } = createConformanceModule(
   createSourcePositionsModule().yamlSourceService,
   {
@@ -41,16 +45,16 @@ afterAll(() => {
   rmSync(scratchDirectory, { recursive: true, force: true });
 });
 
-/** The bodies of the guide's fenced blocks of one language, in order. */
-function fencedBlocks(language: string): string[] {
+/** The bodies of a page's fenced blocks of one language, in order; the agent guide unless another page is given. */
+function fencedBlocks(language: string, page: string = guide): string[] {
   const marker = '`'.repeat(3);
   const fence = new RegExp(`^${marker}${language}\\n([\\s\\S]*?)^${marker}$`, 'gmu');
-  return [...guide.matchAll(fence)].map((match) => match[1] ?? '');
+  return [...page.matchAll(fence)].map((match) => match[1] ?? '');
 }
 
-/** Every `stainlex ...` line of the guide's `sh` blocks, as its arguments with any `> file` redirect dropped. */
-function guideCommandLines(): string[][] {
-  return fencedBlocks('sh')
+/** Every `stainlex ...` line of a page's `sh` blocks, as its arguments with any `> file` redirect dropped. */
+function guideCommandLines(page: string = guide): string[][] {
+  return fencedBlocks('sh', page)
     .flatMap((block) => block.split('\n'))
     .filter((line) => line.startsWith('stainlex '))
     .map((line) =>
@@ -81,6 +85,19 @@ describe('the monitor agent guide (F48, task 972)', () => {
     async () => {
       const lines = guideCommandLines();
       expect(lines.length).toBeGreaterThan(15);
+      for (const args of lines) {
+        const outcome = await parseCommandLineOnly(args, scratchDirectory);
+        expect({ args, ...outcome }).toEqual({ args, exitCode: ExitCode.success, stderr: '' });
+      }
+    },
+    testTimeoutMs,
+  );
+
+  it(
+    'parses every stainlex command line in the Runscope migration guide against the real program',
+    async () => {
+      const lines = guideCommandLines(migrationGuide);
+      expect(lines.length).toBeGreaterThanOrEqual(6);
       for (const args of lines) {
         const outcome = await parseCommandLineOnly(args, scratchDirectory);
         expect({ args, ...outcome }).toEqual({ args, exitCode: ExitCode.success, stderr: '' });

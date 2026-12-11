@@ -39,6 +39,7 @@ your own CI. It needs no account and sends no telemetry.
 - [Quick start](#quick-start)
 - [Commands](#commands)
 - [Migrating from Stainless](#migrating-from-stainless)
+- [Migrating from Runscope](#migrating-from-runscope)
 - [What every SDK includes](#what-every-sdk-includes)
 - [Principles](#principles)
 - [Project status](#project-status)
@@ -208,6 +209,15 @@ builds preview SDKs on pull requests, comments with the diff, and merges into yo
    version.
 
 The full guide is in [Migration](wiki/04-migration/index.md).
+
+## Migrating from Runscope
+
+Moving Runscope API monitors to stainlex takes about ten minutes. Export your tests, run
+`stainlex monitor import runscope export/*.json`, read the import report, set the environment variables it names,
+and `stainlex monitor init --ci github` schedules the checks and posts failures to Slack. Secrets stay in
+environment variables, never in files.
+
+The step-by-step guide is in [Migrate from Runscope in 10 minutes](wiki/04-migration/runscope-migration-guide.md).
 
 ## What every SDK includes
 
