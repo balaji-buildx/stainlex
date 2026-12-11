@@ -154,3 +154,8 @@ Dated 2026-12-11 (controller, pre-flight). Appendix 1 is not rewritten; where it
    so `countFidelity` groups items per test.
 6. **§E `Monitor/ImportTargetExists` (C21).** The row's text is "The importer or generate would overwrite a file";
    no row is added (the family stays at sixteen).
+7. **C.2 `IMonitorStepResult` (task 959, dated 2026-12-11).** Add three fields after `extracted`, in this order;
+   `runReportSchema` requires them. `logLines: string[]` is what the step's before and after scripts logged, in
+   order, redacted (`[]` with no script). `scriptsRun: number` is how many of those scripts ran. `scriptsPassed:
+   number` is how many of them passed, meaning each ended without a script failure and with no failed assertion. A
+   step with no script carries `0` and `0`.

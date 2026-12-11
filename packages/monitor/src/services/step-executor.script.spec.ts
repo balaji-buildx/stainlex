@@ -84,19 +84,19 @@ async function startServer(path: string): Promise<IScriptedServerHandle> {
 }
 
 /** A step context whose environment holds the secret, exposed as the environment variable `apiKey`. */
-function contextOf(): IStepContext {
+function contextOf(secret: string): IStepContext {
   return {
     scope: {
       builtIns: {},
       environmentVariables: { apiKey: '{{env.API_KEY}}' },
       checkVariables: {},
       extracted: {},
-      environment: { API_KEY: secretValue },
+      environment: { API_KEY: secret },
     },
     baseUrl: null,
     environmentHeaders: {},
     defaultTimeoutMs: 20_000,
-    redactionSet: { secrets: [{ name: 'API_KEY', value: secretValue }] },
+    redactionSet: { secrets: [{ name: 'API_KEY', value: secret }] },
     allowedHosts: [],
     apiModel: null,
     ajv: new Ajv(),
@@ -105,7 +105,11 @@ function contextOf(): IStepContext {
 }
 
 /** Runs one step through an executor whose sandbox is the seeded Deno, or a toolchain that finds none. */
-function run(config: IMonitorStepConfig, toolchain?: IToolchain): Promise<IStepExecution> {
+function run(
+  config: IMonitorStepConfig,
+  toolchain?: IToolchain,
+  secret = secretValue,
+): Promise<IStepExecution> {
   const clock = new FakeClock();
   const executor = new StepExecutorService(
     new LoopbackOnlyHttpRequester(new NodeHttpRequester(clock)),
@@ -118,7 +122,7 @@ function run(config: IMonitorStepConfig, toolchain?: IToolchain): Promise<IStepE
   );
   return executor.execute(
     { config, index: 1, label: 'step', timeoutMs: 20_000 },
-    contextOf(),
+    contextOf(secret),
     signal,
   );
 }
@@ -185,6 +189,41 @@ describe('StepExecutorService scripts (F48, task 959)', () => {
     expect(execution.result.status).toBe(MonitorStepStatus.passed);
     expect(execution.extracted).toEqual({ token: secretValue, kept: '{{itemId}}' });
   });
+
+  it.each([
+    ['a backslash', 'pass\\word'],
+    ['a single quote', "it's-secret"],
+    ['a double quote', 'say "secret"'],
+    ['a backtick', 'back`tick-secret'],
+    ['a template placeholder', ['$', '{log("pwned")}'].join('')],
+    ['a newline', 'line-one\nline-two'],
+    ['a quote that would end the literal', "x'); log('pwned'); ('"],
+    ['a line separator', 'u\u2028v-secret'],
+  ])(
+    'passes a secret with %s to the script exactly, runs none of it and redacts its log',
+    async (_label, secret) => {
+      const handle = await startServer('/items');
+      const execution = await run(
+        {
+          request: { method: 'GET', url: `${handle.origin}/items` },
+          scripts: {
+            after: [
+              "const original = variables.get('apiKey');",
+              'const literals = [\'{{env.API_KEY}}\', "{{env.API_KEY}}", `{{env.API_KEY}}`];',
+              "log(literals.every((literal) => literal === original) ? 'same' : 'differs');",
+              "log('{{env.API_KEY}}');",
+            ].join('\n'),
+          },
+        },
+        undefined,
+        secret,
+      );
+      expect(execution.result.failure).toBeNull();
+      expect(execution.result.logLines).toEqual(['same', '{{env.API_KEY}}']);
+      expect(JSON.stringify(execution.result)).not.toContain('pwned');
+      expect(JSON.stringify(execution.result)).not.toContain(JSON.stringify(secret).slice(1, -1));
+    },
+  );
 
   it('fails the step as a script, naming pnpm seed:deno, when Deno is missing', async () => {
     const handle = await startServer('/items');

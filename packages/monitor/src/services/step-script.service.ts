@@ -21,13 +21,20 @@ import { formContentType } from './request-builder.service.js';
 import { SecretRedactionService } from './secret-redaction.service.js';
 import { TemplateResolverService } from './template-resolver.service.js';
 
+/** What a JavaScript string literal cannot hold as is: a quote, a backslash, `${`, a line break or a control. */
+const stringLiteralSpecialPattern = /[\\'"`\u2028\u2029\p{Cc}]|\$\{/gu;
+
+/** The characters escaped with a backslash in front rather than as `\uXXXX`. */
+const stringLiteralQuotePattern = /^[\\'"`]$/u;
+
 /**
  * Runs a step's before and after scripts in the sandbox and turns what they return into step evidence (F48, design
  * §10, task 959).
  *
  * @remarks
  * Before a script runs, each `{{env.NAME}}` in its source is resolved from the environment (the Runscope importer
- * writes secrets that way, task 955); a `{{name}}` stays as written, for the script to read through `variables`. The
+ * writes secrets that way, task 955), its value escaped for a JavaScript string literal so the script sees exactly
+ * that value and none of it runs as code; a `{{name}}` stays as written, for the script to read through `variables`. The
  * script may reach only the check's own hosts (`IStepContext.allowedHosts`) and runs for at most
  * {@link scriptTimeoutMs}, cut to the step's timeout. Its assertion texts, log lines and failure reason are redacted
  * with the run's redaction set before they leave this service. A missing Deno (or any other `DomainException` the
@@ -97,7 +104,10 @@ export class StepScriptService {
     scriptContext: IScriptContext,
     context: IStepContext,
   ): Promise<IStepScriptOutcome> {
-    const source = this.resolveEnvironmentReads(step.config.scripts?.[phase] ?? '', context.scope);
+    const source = this.resolveEnvironmentReads(
+      step.config.scripts?.[phase] ?? '',
+      this.escapeEnvironment(context.scope.environment),
+    );
     let outcome: IScriptRunOutcome;
     try {
       outcome = await this.sandbox.runScript({
@@ -129,7 +139,7 @@ export class StepScriptService {
     const environmentVariables = Object.fromEntries(
       Object.entries(scope.environmentVariables).map(([name, value]) => [
         name,
-        this.resolveEnvironmentReads(value, scope),
+        this.resolveEnvironmentReads(value, scope.environment),
       ]),
     );
     return {
@@ -141,14 +151,44 @@ export class StepScriptService {
   }
 
   /** A text with its `{{env.NAME}}` reads resolved; a `{{name}}` reads no source here, so it stays as written. */
-  private resolveEnvironmentReads(text: string, scope: IVariableScope): string {
+  private resolveEnvironmentReads(
+    text: string,
+    environment: Readonly<Record<string, string>>,
+  ): string {
     return this.templates.resolve(text, {
       builtIns: {},
       environmentVariables: {},
       checkVariables: {},
       extracted: {},
-      environment: scope.environment,
+      environment,
     }).text;
+  }
+
+  /**
+   * The environment with every value escaped for a JavaScript string literal, so a `{{env.NAME}}` resolved into
+   * script source decodes to exactly the original value inside `'…'`, `"…"` or a template literal, and no part of it
+   * runs as code. This is the one escape routine for every substitution into script source.
+   */
+  private escapeEnvironment(environment: Readonly<Record<string, string>>): Record<string, string> {
+    return Object.fromEntries(
+      Object.entries(environment).map(([name, value]) => [
+        name,
+        this.escapeForStringLiteral(value),
+      ]),
+    );
+  }
+
+  /**
+   * Escapes a value for any JavaScript string literal: a backslash, `'`, `"` and the backtick get a backslash in
+   * front, `${` becomes `\${`, and CR, LF, U+2028, U+2029 and every other control character become `\uXXXX`.
+   */
+  private escapeForStringLiteral(value: string): string {
+    return value.replace(stringLiteralSpecialPattern, (special) => {
+      if (special.length > 1 || stringLiteralQuotePattern.test(special)) {
+        return `\\${special}`;
+      }
+      return `\\u${(special.codePointAt(0) ?? 0).toString(16).padStart(4, '0')}`;
+    });
   }
 
   /** The sandbox's outcome as step evidence: only the variables it changed, every text redacted. */
