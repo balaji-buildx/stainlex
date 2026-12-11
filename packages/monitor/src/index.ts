@@ -72,3 +72,5 @@ export {
   validateRunscopeTestSummaryList,
 } from './schemas/runscope-test-export.schema.js';
 export { RunscopeExportReaderService } from './services/runscope-export-reader.service.js';
+export { ScheduleInvalidException } from './exceptions/schedule-invalid.exception.js';
+export { ScheduleService } from './services/schedule.service.js';

@@ -6,19 +6,19 @@ import type { IJsonPathSite } from '../interfaces/i-json-path-site.js';
 import type { IMonitorCheckFile } from '../interfaces/i-monitor-check-file.js';
 import type { CheckFileDiagnosticService } from './check-file-diagnostic.service.js';
 import type { JsonPathService } from './json-path.service.js';
+import type { ScheduleService } from './schedule.service.js';
 
-/** A cron expression has these many fields: minute, hour, day of month, month, day of week. */
-const cronFieldCount = 5;
-
-/** Checks what the JSON schema cannot: the cron field count and every JSONPath. */
+/** Checks what the JSON schema cannot: the cron expression and every JSONPath. */
 export class CheckFileSemanticService {
   /**
    * @param diagnosticService - locates and builds the diagnostics.
    * @param jsonPathService - parses the paths.
+   * @param scheduleService - validates the cron expression.
    */
   constructor(
     private readonly diagnosticService: CheckFileDiagnosticService,
     private readonly jsonPathService: JsonPathService,
+    private readonly scheduleService: ScheduleService,
   ) {}
 
   /**
@@ -27,7 +27,7 @@ export class CheckFileSemanticService {
    * @param path - the file's path.
    * @param positions - the parsed file.
    * @param file - the validated document.
-   * @returns `Monitor/ScheduleInvalid` for a cron without exactly five fields, and `Monitor/JsonPathUnsupported`
+   * @returns `Monitor/ScheduleInvalid` for a cron that is not five numeric fields or never fires, and `Monitor/JsonPathUnsupported`
    *   for an assertion or extraction path outside the subset; all are Errors.
    */
   inspect(path: string, positions: IParsedYaml, file: IMonitorCheckFile): IDiagnostic[] {
@@ -59,14 +59,15 @@ export class CheckFileSemanticService {
     file: IMonitorCheckFile,
   ): IDiagnostic[] {
     const cron = file.schedule?.cron;
-    if (cron === undefined || cron.trim().split(/\s+/).length === cronFieldCount) {
+    const problem = cron === undefined ? null : this.scheduleService.validateCron(cron);
+    if (problem === null) {
       return [];
     }
     return [
       this.diagnosticService.build(
         'Monitor/ScheduleInvalid',
         DiagnosticSeverity.error,
-        `The cron expression "${cron}" must have five fields: minute, hour, day of month, month, day of week.`,
+        problem,
         this.diagnosticService.locate(path, positions, ['schedule', 'cron']),
       ),
     ];

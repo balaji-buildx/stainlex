@@ -207,6 +207,15 @@ steps:
     ]);
   });
 
+  it('raises ScheduleInvalid for a cron that never fires', () => {
+    const directory = writeMonitorDirectory({
+      'a.monitor.yml': minimalCheck('a', 'schedule: { cron: "0 0 31 2 *" }\n'),
+    });
+    const load = loader.load(directory);
+    expect(load.checks).toEqual([]);
+    expect(load.diagnostics.map((d) => d.code)).toEqual(['Monitor/ScheduleInvalid']);
+  });
+
   it('loads checks sorted by path, with their schedule, steps and positions', () => {
     const directory = writeMonitorDirectory({
       'z.monitor.yml': minimalCheck('zed', 'schedule: { cron: "*/5 * * * *" }\n'),
