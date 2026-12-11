@@ -1,5 +1,4 @@
 import type { IMonitorCore } from './interfaces/i-monitor-core.js';
-import type { IMonitorExplanation } from './interfaces/i-monitor-explanation.js';
 import type { IMonitorModuleParts } from './interfaces/i-monitor-module-parts.js';
 import { MonitorCommandNotBuiltException } from './exceptions/monitor-command-not-built.exception.js';
 import { createCheckFileLoader } from './check-file-loader.wiring.js';
@@ -9,6 +8,7 @@ import { monitorCheckFileSchema } from './schemas/monitor-check-file.schema.js';
 import { monitorRunReportSchema } from './schemas/monitor-run-report.schema.js';
 import { GenerateChainService } from './services/generate-chain.service.js';
 import { GenerateStepBuilderService } from './services/generate-step-builder.service.js';
+import { MonitorExplainService } from './services/monitor-explain.service.js';
 import { MonitorGenerateService } from './services/monitor-generate.service.js';
 import { CheckRunService } from './services/check-run.service.js';
 import { MonitorRunService } from './services/monitor-run.service.js';
@@ -23,9 +23,9 @@ import { StepExecutorService } from './services/step-executor.service.js';
  * @returns the monitor `IStainlexCore.monitor` exposes.
  * @remarks
  * The two schemas, `run` (with its state store, transitions and Slack notification, task 941), `init`,
- * `import runscope` and `generate` are served now. `daemon` and `explain` throw, or
- * reject with, {@link MonitorCommandNotBuiltException} until their tasks replace their bindings here (pre-flight C3), so
- * a half-built monitor never reports a result.
+ * `import runscope`, `generate` and `explain` are served now. `daemon` rejects with
+ * {@link MonitorCommandNotBuiltException} until its task replaces its binding here (pre-flight C3), so a half-built
+ * monitor never reports a result.
  */
 export function createMonitorModule(parts: IMonitorModuleParts): IMonitorCore {
   const initService = createMonitorInitService(parts);
@@ -34,6 +34,7 @@ export function createMonitorModule(parts: IMonitorModuleParts): IMonitorCore {
     parts.loadApiModel,
     new GenerateStepBuilderService(new GenerateChainService()),
   );
+  const monitorExplainService = new MonitorExplainService();
   const monitorRunService = new MonitorRunService(
     createCheckFileLoader(parts.yamlSourceService),
     new CheckRunService(
@@ -53,8 +54,6 @@ export function createMonitorModule(parts: IMonitorModuleParts): IMonitorCore {
     init: (request) => initService.init(request),
     importRunscope: (request) => runscopeImportService.importRunscope(request),
     generate: (request) => monitorGenerateService.generate(request),
-    explain: (): IMonitorExplanation => {
-      throw new MonitorCommandNotBuiltException('`monitor explain` command');
-    },
+    explain: (report) => monitorExplainService.explain(report),
   };
 }

@@ -61,7 +61,7 @@ describe('createMonitorModule (F48, task 912)', () => {
     });
     expect(generated.isFailing).toBe(true);
     expect(generated.diagnostics.map(({ code }) => code)).toEqual(['Monitor/ApiModelUnavailable']);
-    expect(() => monitor.explain(report)).toThrow(MonitorCommandNotBuiltException);
+    expect(monitor.explain(report)).toEqual({ checks: [] });
     const error = new MonitorCommandNotBuiltException('`monitor run` command');
     expect([error.exitCode, error.code]).toEqual([2, 'monitorCommandNotBuilt']);
   });

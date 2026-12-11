@@ -252,3 +252,4 @@ export type { IRunCompletionScope } from './interfaces/i-run-completion-scope.js
 export { HtmlRunReportService } from './services/html-run-report.service.js';
 export { SlackRunContextService } from './services/slack-run-context.service.js';
 export { JunitReportService } from './services/junit-report.service.js';
+export { MonitorExplainService } from './services/monitor-explain.service.js';
