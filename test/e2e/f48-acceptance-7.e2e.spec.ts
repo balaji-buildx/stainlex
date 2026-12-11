@@ -15,6 +15,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import {
   NodeHttpRequester,
+  MonitorStepStatus,
   type IMonitorDaemonRequest,
   type IMonitorRunReport,
 } from '../../packages/monitor/src/index.js';
@@ -27,6 +28,9 @@ import {
   SecretSentinelScanner,
   type IScriptedServerHandle,
 } from '../../packages/monitor/src/test-support/monitor.spec-support.js';
+import { MonitorRunReporterService } from '../../apps/cli/src/services/monitor-run-reporter.service.js';
+import { CapturingReporter } from '../../apps/cli/src/services/cli-program.spec-support.js';
+import { OutputFormat } from '../../apps/cli/src/enums/output-format.enum.js';
 import { repositoryRoot, runCli, testTimeoutMs } from './e2e-support.js';
 
 /**
@@ -67,10 +71,20 @@ const secretValues = {
   [secretVariables.bodyPem]: bodyPem,
   [secretVariables.scriptKey]: scriptKey,
 };
-/** The pieces of every planted secret, so a leak of part of one (a PEM line, a JWT signature) is caught too. */
+/**
+ * The pieces of every planted secret and of every fixture sentinel, one set for the import and the run halves, so a
+ * leak of part of one (a PEM line, a JWT signature, a bare bearer token, a hook path) is caught too.
+ */
 const secretFragments = [
   ...scanner.values,
   ...Object.values(secretValues),
+  'sk_live_SENTINEL',
+  'SENTINEL_BEARER_',
+  'SENTINEL_SIG_',
+  'SENTINEL_KEY',
+  'SENTINEL_SLACK_',
+  'SENTINEL_BASIC_',
+  'SENTINELPEMBODY',
   pemBodyLine,
   bearerToken,
   basicPassword,
@@ -83,6 +97,13 @@ const cardsFixture = join(repositoryRoot, 'test/fixtures/monitor/cards');
 const scratchDirectory = mkdtempSync(join(tmpdir(), 'stainlex-f48-acceptance-7-'));
 const daemonStart = new Date('2026-12-11T10:00:00.000Z');
 const daemonPasses = 3;
+/** The Deno and its cache directory that `pnpm seed:deno` places, which run the check scripts. */
+const seededDenoDirectory = join(repositoryRoot, '.cache/deno-dir');
+const seededDeno = join(
+  repositoryRoot,
+  '.cache/deno',
+  process.platform === 'win32' ? 'deno.exe' : 'deno',
+);
 let target: IScriptedServerHandle;
 let slack: IScriptedServerHandle;
 
@@ -92,6 +113,8 @@ function plantSecrets(): void {
     vi.stubEnv(name, value);
   }
   vi.stubEnv(secretVariables.slackHook, `${slack.origin}/hook/${slackPathSecret}`);
+  vi.stubEnv('STAINLEX_TOOLCHAIN_DENO', seededDeno);
+  vi.stubEnv('STAINLEX_DENO_DIR', seededDenoDirectory);
 }
 
 beforeAll(async () => {
@@ -151,8 +174,45 @@ function listExportFiles(bucket: string): string[] {
 }
 
 /** @returns the bodies the fake Slack received, as sent. */
-function listSlackBodies(): string[] {
-  return slack.listRecordedRequests().map(({ body }) => body);
+function listSlackBodies(since = 0): string[] {
+  return slack
+    .listRecordedRequests()
+    .slice(since)
+    .map(({ body }) => body);
+}
+
+/** Proves the run planted its secrets: the target received them, so the outputs scanned had something to leak. */
+function expectSecretsSent(requestsBefore: number, requestCount = 1): void {
+  const sent = target.listRecordedRequests().slice(requestsBefore);
+  expect(sent).toHaveLength(requestCount);
+  for (const request of sent) {
+    expect(request.headers['x-env-key']).toBe(environmentKey);
+    expect(request.headers.authorization).toBe(`Bearer ${bearerToken}`);
+    expect(request.headers['x-step-jwt']).toBe(stepJwt);
+    expect(request.headers['x-basic']).toBe(`Basic ${stepBasic}`);
+    expect(JSON.parse(request.body)).toEqual({ privateKey: bodyPem });
+  }
+}
+
+/** Proves the redaction path ran and the check failed on its assertion, not at preflight: the evidence is there. */
+function expectRedactedEvidence(report: IMonitorRunReport | undefined, evidence: string): void {
+  const [step] = report?.checks[0]?.steps ?? [];
+  expect(report?.checks[0]?.status).toBe('failed');
+  expect(step?.failure).toBeNull();
+  expect(step?.assertions.filter(({ status }) => status === MonitorStepStatus.failed)).toHaveLength(
+    1,
+  );
+  expect(step?.scriptsRun).toBe(1);
+  expect(step?.scriptsPassed).toBe(1);
+  expect(step?.logLines.join('\n')).toContain(`script key {{env.${secretVariables.scriptKey}}}`);
+  expectEvidenceText(evidence);
+}
+
+/** Proves a report's text carries the redacted evidence: the placeholder, the script's log line and the failed assertion. */
+function expectEvidenceText(evidence: string): void {
+  expect(evidence).toContain(`{{env.${secretVariables.environmentKey}}}`);
+  expect(evidence).toContain('script key');
+  expect(evidence).toContain('not-the-key');
 }
 
 /** Fails when a sentinel or any planted secret, or a piece of one, reached a file or an output. */
@@ -306,6 +366,8 @@ describe('f48-acceptance-7', () => {
         `prints, saves and sends no secret under --format ${format}`,
         async () => {
           plantSecrets();
+          const requestsBefore = target.listRecordedRequests().length;
+          const slackBefore = slack.listRecordedRequests().length;
           const root = writeWorkspace(`run-${format}`);
           const statePath = join(root, 'state.json');
           const reportPath = join(root, 'report.html');
@@ -326,10 +388,15 @@ describe('f48-acceptance-7', () => {
           expect(run.stdout).toContain('leaky');
           expect(existsSync(statePath)).toBe(true);
           expect(existsSync(reportPath)).toBe(true);
-          expect(listSlackBodies().length).toBeGreaterThan(0);
+          expectSecretsSent(requestsBefore);
+          expect(slack.listRecordedRequests().length).toBeGreaterThan(slackBefore);
+          if (format === 'json') {
+            expectRedactedEvidence(JSON.parse(run.stdout) as IMonitorRunReport, run.stdout);
+          }
+          expectEvidenceText(readFileSync(reportPath, 'utf8'));
           await expectNoSecretLeak(
             [statePath, reportPath],
-            [run.stdout, run.stderr, ...listSlackBodies()],
+            [run.stdout, run.stderr, ...listSlackBodies(slackBefore)],
           );
         },
         testTimeoutMs,
@@ -340,6 +407,7 @@ describe('f48-acceptance-7', () => {
       'explains a saved json report without printing a secret',
       async () => {
         plantSecrets();
+        const requestsBefore = target.listRecordedRequests().length;
         const root = writeWorkspace('explain');
         const run = await runCli(root, [
           '--format',
@@ -353,6 +421,8 @@ describe('f48-acceptance-7', () => {
           '--no-report-file',
           '--no-notify',
         ]);
+        expectSecretsSent(requestsBefore);
+        expectRedactedEvidence(JSON.parse(run.stdout) as IMonitorRunReport, run.stdout);
         const savedReport = join(root, 'saved-report.json');
         writeFileSync(savedReport, run.stdout);
         const outputs: string[] = [];
@@ -378,6 +448,8 @@ describe('f48-acceptance-7', () => {
       'saves, prints and sends no secret over fake-clock daemon passes',
       async () => {
         plantSecrets();
+        const requestsBefore = target.listRecordedRequests().length;
+        const slackBefore = slack.listRecordedRequests().length;
         const root = writeWorkspace('daemon');
         const statePath = join(root, 'state', 'state.json');
         const clock = new FakeClock(daemonStart);
@@ -414,16 +486,23 @@ describe('f48-acceptance-7', () => {
         const controller = new AbortController();
         const reports: IMonitorRunReport[] = [];
         const passFailures: string[] = [];
+        const cliOutput = new CapturingReporter();
+        const runReporter = new MonitorRunReporterService(cliOutput);
         await core.monitor.daemon(
           request,
           {
             onRun: (report) => {
               reports.push(report);
+              runReporter.reportRunLine(report, OutputFormat.jsonl);
+              runReporter.reportRunLine(report, OutputFormat.pretty);
               if (reports.length === daemonPasses) {
                 controller.abort();
               }
             },
-            onPassFailed: (message) => passFailures.push(message),
+            onPassFailed: (message) => {
+              passFailures.push(message);
+              runReporter.reportPassFailure(message);
+            },
           },
           controller.signal,
         );
@@ -432,12 +511,19 @@ describe('f48-acceptance-7', () => {
         expect(reports).toHaveLength(daemonPasses);
         expect(savedReports).toHaveLength(daemonPasses);
         expect(existsSync(statePath)).toBe(true);
+        expectSecretsSent(requestsBefore, daemonPasses);
+        expect(listSlackBodies(slackBefore)).toHaveLength(daemonPasses);
+        expectRedactedEvidence(reports[0], JSON.stringify(reports[0]));
+        savedReports.forEach((file) => expectEvidenceText(readFileSync(file, 'utf8')));
+        expect(cliOutput.stdout).toContain('leaky');
         await expectNoSecretLeak(
           [statePath, ...savedReports],
           [
             ...reports.map((report) => JSON.stringify(report)),
             ...passFailures,
-            ...listSlackBodies(),
+            cliOutput.stdout,
+            cliOutput.stderr,
+            ...listSlackBodies(slackBefore),
           ],
         );
       },
