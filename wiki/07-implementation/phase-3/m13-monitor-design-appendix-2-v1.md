@@ -172,4 +172,8 @@ Dated 2026-12-11 (controller, pre-flight). Appendix 1 is not rewritten; where it
    card's "View full run" reaches through the CI artifact. A named check that is not loaded throws
    `MonitorCheckUnknownException` (code `unknownCheck`, exit 2). Each Slack route gets one notification result; a
    route with no message is `notSent` with its reason. A `429` whose `Retry-After` exceeds 60 s is not waited for:
-   that delivery fails with the reason.
+   that delivery fails with the reason. The report file is written to `<file>.tmp` and renamed; a failed write keeps
+   the run (state written, report printed) and adds `Monitor/ReportFileUnwritable` (Error, exit 1). Under
+   `--no-report-file` the card has no "View full run". `ISlackRunLinks` gains `editCheckPaths`: each check file's path
+   from the repository root (`GITHUB_WORKSPACE`, else `CI_PROJECT_DIR`, else the start directory), `/`-separated; a
+   check outside the root gets no Edit check link.

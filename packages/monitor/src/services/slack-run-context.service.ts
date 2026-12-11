@@ -1,3 +1,5 @@
+import { isAbsolute, relative, resolve } from 'node:path';
+
 import {
   ciFlagOn,
   githubRunVariables,
@@ -50,12 +52,13 @@ export class SlackRunContextService {
   /**
    * Resolves the run's links, runner and environment from the environment map.
    *
-   * @param request - the run's request: its environment map, `--environment` and report path.
+   * @param request - the run's request: its environment map, `--environment`, report path and start directory.
    * @param checks - the run's selected checks, whose own environment names the run's when they share one.
    * @param redactionSet - the run's secrets, removed from every value the message or report shows.
    * @returns `viewRunUrl` from GitHub's `<server>/<repo>/actions/runs/<id>` or GitLab's `<job>/artifacts/browse`,
-   *   else `null`; `editCheckBaseUrl` from the commit's tree on the same host, else `null`; the report path; the
-   *   runner label; and `--environment`, else the one environment every selected check names, else `null`.
+   *   else `null`, and `null` under `--no-report-file` (no artifact to show); `editCheckBaseUrl` from the commit's
+   *   tree on the same host, else `null`; each check's repository path; the report path; the runner label; and
+   *   `--environment`, else the one environment every selected check names, else `null`.
    */
   resolveLinks(
     request: IMonitorRunRequest,
@@ -74,8 +77,10 @@ export class SlackRunContextService {
       'actions/runs',
       read(githubRunVariables.runId),
     ]);
+    const ciRunUrl =
+      githubRunUrl ?? (gitlabJobUrl === '' ? null : `${gitlabJobUrl}/artifacts/browse`);
     return {
-      viewRunUrl: githubRunUrl ?? (gitlabJobUrl === '' ? null : `${gitlabJobUrl}/artifacts/browse`),
+      viewRunUrl: request.reportPath === null ? null : ciRunUrl,
       editCheckBaseUrl:
         this.joinIfAll([githubRepositoryUrl ?? '', 'blob', read(githubRunVariables.commitSha)]) ??
         this.joinIfAll([
@@ -83,11 +88,37 @@ export class SlackRunContextService {
           '-/blob',
           read(gitlabRunVariables.commitSha),
         ]),
+      editCheckPaths: this.resolveRepositoryPaths(request, checks),
       reportPath: request.reportPath,
       runnerLabel: this.resolveRunnerLabel(environment),
       environmentName: request.environmentName ?? this.resolveSharedEnvironment(checks),
       redactionSet,
     };
+  }
+
+  /**
+   * Each check's path from the repository root: `GITHUB_WORKSPACE`, else `CI_PROJECT_DIR`, else the start directory.
+   * A relative check path is read from the start directory. A check outside the root gets no entry.
+   */
+  private resolveRepositoryPaths(
+    request: IMonitorRunRequest,
+    checks: readonly ILoadedCheck[],
+  ): Map<string, string> {
+    const startDirectory = request.buildSource.startDirectory;
+    const root = resolve(
+      startDirectory,
+      [githubRunVariables.workspace, gitlabRunVariables.projectDirectory]
+        .map((name) => request.environment[name] ?? '')
+        .find((directory) => directory !== '') ?? startDirectory,
+    );
+    return new Map(
+      checks.flatMap((check): Array<[string, string]> => {
+        const path = relative(root, resolve(startDirectory, check.path)).replaceAll('\\', '/');
+        const isInside =
+          path !== '' && !path.startsWith('../') && path !== '..' && !isAbsolute(path);
+        return isInside ? [[check.path, path]] : [];
+      }),
+    );
   }
 
   /** `GitHub Actions`, `GitLab CI`, else the host's name from the environment, else `local`. */

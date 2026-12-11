@@ -149,9 +149,11 @@ export class SlackMessageService {
         `<${this.text.redactOnly(links.viewRunUrl, links.redactionSet)}|${slackLinkTexts.viewRun}>`,
       );
     }
-    if (links.editCheckBaseUrl !== null && firstCheck !== undefined) {
+    const repositoryPath =
+      firstCheck === undefined ? undefined : links.editCheckPaths.get(firstCheck.file);
+    if (links.editCheckBaseUrl !== null && repositoryPath !== undefined) {
       const base = links.editCheckBaseUrl.replace(/\/+$/, '');
-      const url = this.text.redactOnly(`${base}/${firstCheck.file}`, links.redactionSet);
+      const url = this.text.redactOnly(`${base}/${repositoryPath}`, links.redactionSet);
       parts.push(`<${url}|${slackLinkTexts.editCheck}>`);
     }
     const reportNote =

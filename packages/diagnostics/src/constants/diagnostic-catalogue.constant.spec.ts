@@ -141,6 +141,14 @@ describe('diagnosticCatalogue', () => {
       owner: 'F48',
     });
   });
+
+  it('catalogues Monitor/ReportFileUnwritable at Error, owner F48', () => {
+    expect(diagnosticCatalogue).toContainEqual({
+      code: 'Monitor/ReportFileUnwritable',
+      allowedSeverities: [DiagnosticSeverity.error],
+      owner: 'F48',
+    });
+  });
 });
 
 describe('severityRank', () => {
