@@ -12,4 +12,9 @@ export interface IMonitorHttpRequest {
   body: Uint8Array | null;
   /** How long to wait for the whole exchange, in milliseconds. */
   timeoutMs: number;
+  /**
+   * The hosts (`host[:port]`) a redirect may lead to besides the request's own: the check's, from its pre-flight. A
+   * redirect to any other host is refused, so the step's headers never reach a host the check does not name.
+   */
+  allowedHosts: readonly string[];
 }

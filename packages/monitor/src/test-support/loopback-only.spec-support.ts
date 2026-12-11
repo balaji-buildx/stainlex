@@ -15,7 +15,8 @@ const stubbedSuffix = '.monitor.invalid';
  * @remarks
  * A host other than `127.0.0.1` and `localhost` is refused before anything resolves. A `.monitor.invalid` name is
  * answered from the stub table, rewritten to `127.0.0.1:<port>` of a scripted server; an unmapped one is a
- * `network` failure.
+ * `network` failure. The request's `allowedHosts` keep only loopback hosts, so a redirect can never lead the inner
+ * requester to a real host.
  */
 export class LoopbackOnlyHttpRequester implements IHttpRequester {
   /**
@@ -36,8 +37,14 @@ export class LoopbackOnlyHttpRequester implements IHttpRequester {
    */
   async send(request: IMonitorHttpRequest, signal: AbortSignal): Promise<IMonitorHttpExchange> {
     const url = new URL(request.url);
+    const loopbackRequest = {
+      ...request,
+      allowedHosts: request.allowedHosts.filter((host) =>
+        loopbackHosts.has(new URL(`http://${host}`).hostname),
+      ),
+    };
     if (loopbackHosts.has(url.hostname)) {
-      return this.inner.send(request, signal);
+      return this.inner.send(loopbackRequest, signal);
     }
     const stubPort = url.hostname.endsWith(stubbedSuffix)
       ? this.stubPorts.get(url.hostname)
@@ -50,6 +57,6 @@ export class LoopbackOnlyHttpRequester implements IHttpRequester {
     }
     url.hostname = '127.0.0.1';
     url.port = String(stubPort);
-    return this.inner.send({ ...request, url: url.toString() }, signal);
+    return this.inner.send({ ...loopbackRequest, url: url.toString() }, signal);
   }
 }

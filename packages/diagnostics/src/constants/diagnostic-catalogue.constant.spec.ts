@@ -149,6 +149,14 @@ describe('diagnosticCatalogue', () => {
       owner: 'F48',
     });
   });
+
+  it('catalogues Monitor/EnvironmentUnknown at Error, owner F48', () => {
+    expect(diagnosticCatalogue).toContainEqual({
+      code: 'Monitor/EnvironmentUnknown',
+      allowedSeverities: [DiagnosticSeverity.error],
+      owner: 'F48',
+    });
+  });
 });
 
 describe('severityRank', () => {

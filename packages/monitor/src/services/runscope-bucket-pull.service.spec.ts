@@ -30,11 +30,11 @@ afterEach(async () => {
   await Promise.all(stops.splice(0).map((stop) => stop()));
 });
 
-/** @returns a JSON answer. */
-const ok = (body: IScriptedResponse['body']): IScriptedResponse => ({
+/** @returns a JSON answer in the Runscope envelope, the payload under `data`. */
+const ok = (data: IScriptedResponse['body']): IScriptedResponse => ({
   action: ScriptedAction.respond,
   status: 200,
-  body,
+  body: { data: data ?? null, error: null, meta: { status: 'success' } },
 });
 
 /** The routes of a fake bucket with two tests and one environment. */
@@ -189,12 +189,25 @@ ${error.stack ?? ''}`
     expect(new SecretSentinelScanner(1).scanTexts(texts)).toEqual([]);
   });
 
-  it('raises RunscopeRequestFailed for a body that is not the expected shape', async () => {
+  it('raises RunscopeRequestFailed for an enveloped body that is not the expected shape', async () => {
     const handle = await startFake([
-      { method: 'GET', path: '/buckets/abc/tests', responses: [ok({ data: [] })] },
+      { method: 'GET', path: '/buckets/abc/tests', responses: [ok({ tests: [] })] },
     ]);
     await expect(buildService().pull(requestFor(handle.origin))).rejects.toThrow(
-      /the body is not the expected shape/,
+      /the body is not the expected shape \(\/data /,
+    );
+  });
+
+  it('raises RunscopeRequestFailed for a bare body with no data envelope (final review B-I4)', async () => {
+    const handle = await startFake([
+      {
+        method: 'GET',
+        path: '/buckets/abc/tests',
+        responses: [{ action: ScriptedAction.respond, status: 200, body: [] }],
+      },
+    ]);
+    await expect(buildService().pull(requestFor(handle.origin))).rejects.toThrow(
+      /the body has no data envelope/,
     );
   });
 

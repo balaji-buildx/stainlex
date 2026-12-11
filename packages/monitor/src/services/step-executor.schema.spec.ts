@@ -106,4 +106,36 @@ describe('StepExecutorService matchesSchema (F48, task 935)', () => {
       ['Monitor/OperationNotFound', DiagnosticSeverity.warning],
     ]);
   });
+
+  it('matches by the URL path, never throwing, when the base URL is not absolute (final review A-I1)', async () => {
+    const handle = await scriptedServer.start([
+      {
+        method: 'GET',
+        path: '/cards/c1',
+        responses: [{ action: ScriptedAction.respond, status: 200, body: { id: 'c1' } }],
+      },
+    ]);
+    stops.push(() => handle.stop());
+    const clock = new FakeClock();
+    const executor = new StepExecutorService(
+      new LoopbackOnlyHttpRequester(new NodeHttpRequester(clock)),
+      new FakeTimer(clock),
+      new RefusingScriptSandbox(),
+    );
+    const context = { ...cardsStepContext(apiModel, {}), baseUrl: '/v1' };
+    const execution = await executor.execute(
+      {
+        config: {
+          request: { method: 'GET', url: `${handle.origin}/cards/c1` },
+          assert: [{ matchesSchema: true }],
+        },
+        index: 1,
+        label: 'step',
+        timeoutMs: 5000,
+      },
+      context,
+      signal,
+    );
+    expect(execution.result.assertions[0]?.status).toBe(MonitorStepStatus.passed);
+  });
 });

@@ -5,8 +5,8 @@ title: stainlex monitor, a guide for AI agents
 
 This page is for an agent that has nothing else to go on. Follow it top to bottom and you can create, run, debug and
 schedule a monitor with the `stainlex` command line alone. Nothing here needs an account, a hosted service or a
-prompt: every command is non-interactive, every failure has a stable code or a report field, and stainlex sends
-requests only to hosts your checks name, to your Slack webhook, and (with `--bucket`) to the Runscope API.
+prompt: every command is non-interactive, every failure has a stable code or a report field, and stainlex sends requests,
+redirects included, only to hosts your checks name, to your Slack webhook, and (with `--bucket`) to the Runscope API.
 
 A monitor is a set of **check files**. Each check is a short YAML file of steps that call your API and assert on what
 comes back. `stainlex monitor run` runs them, prints a report and sets an exit code a CI job can act on.
@@ -20,8 +20,10 @@ Publishing the CLI is not approved yet, so this line works only once a release e
 npx --yes @stainlex/cli@<version> monitor run
 ```
 
-Until then, run stainlex from a checkout of its repository. Everything below says `stainlex`; from a checkout, read
-that as `node apps/cli/dist/main.js`. The last line checks that it works:
+Until then, run stainlex from a checkout of its repository. Everything below says `stainlex`; from a checkout, read that
+as `node apps/cli/dist/main.js`. **Scripts need Deno**, which stainlex never downloads at run time: `pnpm seed:deno` in
+the checkout fetches it; outside the checkout, export `STAINLEX_TOOLCHAIN_DENO` and `STAINLEX_DENO_DIR` as the absolute
+paths of its `.cache/deno/deno` and `.cache/deno-dir`. The last line checks that it works:
 
 ```sh
 pnpm install
@@ -74,7 +76,7 @@ stainlex monitor run --no-notify
 A `request` step takes `method` (GET, POST, PUT, PATCH, DELETE, HEAD or OPTIONS), exactly one of `url` (absolute) or
 `path` (joined to `{{baseUrl}}`), `headers`, `query`, and at most one body: `json`, `form`, `multipart` or `text`. A
 `pause` step is a duration from `1s` to `180s`, such as `pause: 5s`. A step can also carry `name`, `note`, `timeoutMs`,
-`assert` and `extract`.
+`assert` and `extract`. A redirect to a host the check does not name fails the step as `network`.
 
 Templates: `{{name}}` reads a variable, `{{env.NAME}}` reads an environment variable, `{{baseUrl}}` is the
 environment's base URL, and `\{{` writes a literal `{{`. There are no other expressions. An unresolved `{{name}}` fails
@@ -122,7 +124,7 @@ stainlex monitor schema --report
 ## 3. Environments, headers and secrets
 
 `monitors/environments.yml` defines named environments. A check selects one with `environment: <name>`, or you pick one
-for the whole run with `--environment`.
+for the whole run with `--environment`. A name in neither this file nor the SDK model skips the check.
 
 ```yaml
 environments:
@@ -284,8 +286,7 @@ The classes are decided by fixed rules, so the same report always gives the same
 
 ## 7. Schedule it
 
-Each check's `schedule` says when it is due. Something has to start `monitor run` often enough: a CI schedule, or the
-daemon.
+Each check's `schedule` says when it is due; something must start `monitor run` often enough: a CI schedule or the daemon.
 
 ### In CI
 
@@ -375,6 +376,7 @@ Every `Monitor/*` code, with its fix. Errors fail the run (exit 1); warnings are
 | `Monitor/ApiModelUnavailable` | Error | `call` or `matchesSchema` needs the SDK model, and no spec and config could be loaded. Pass `--spec` and `--config`, or run from the project. |
 | `Monitor/ResponseSchemaMissing` | Warning | The spec has no JSON schema for the status received. The assertion is skipped, not passed. Add the response schema to the spec. |
 | `Monitor/EnvironmentVariableMissing` | Error | A `{{env.NAME}}` is unset, and the check is skipped. Export it, or add the CI secret. |
+| `Monitor/EnvironmentUnknown` | Error | The check's `environment:` or `--environment` is in neither `environments.yml` nor the SDK model, and the check is skipped. Fix the spelling, or add the environment to `environments.yml`. |
 | `Monitor/LiteralSecret` | Warning | A literal secret sits where a secret belongs. Replace it with `{{env.NAME}}` and rotate the exposed value. |
 | `Monitor/SlackWebhookMissing` | Error | `slack.webhook` is not exactly `"{{env.NAME}}"`. Write it that way and export the URL. |
 | `Monitor/StateUnreadable` | Warning | The state file exists but does not parse. It is treated as empty; delete it or let the next run rewrite it. |
@@ -386,8 +388,6 @@ Every `Monitor/*` code, with its fix. Errors fail the run (exit 1); warnings are
 | `Monitor/RunscopeTokenMissing` | Error | `--bucket` found no token in the `--token-env` variable. Export the token in that variable. |
 | `Monitor/ReportFileUnwritable` | Error | The HTML run report could not be written. Make the `--report-file` directory writable, or pass `--no-report-file`. The results and state are kept. |
 | `Monitor/GenerateMethodSkipped` | Warning | `generate` left out a `list` or `retrieve` method it could not write a step for. Write that check by hand. |
-
-If the Deno runtime a script needs is missing, stainlex raises `Toolchain/NotFound` instead.
 
 ## 10. The whole loop, in order
 

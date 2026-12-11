@@ -13,9 +13,6 @@ import type { IRunscopeImportRequest } from './i-runscope-import-request.js';
 
 /**
  * The monitor, as core's `IStainlexCore.monitor` exposes it to every front end (F48, design §3.3, appendix D.2).
- *
- * @remarks
- * Until a method's task lands it throws, or rejects with, `MonitorCommandNotBuiltException` (exit `2`).
  */
 export interface IMonitorCore {
   /** The JSON Schema of a check file (`monitor schema`). */

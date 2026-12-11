@@ -417,7 +417,7 @@ describe('stainlex lint --watch', () => {
       );
 
       expect(run.exitCode).toBe(ExitCode.usage);
-      expect(run.stderr).toContain('lint --watch and preview --watch only');
+      expect(run.stderr).toContain('lint --watch, preview --watch and monitor daemon only');
       expect(watchCalls).toEqual([]);
     },
   );

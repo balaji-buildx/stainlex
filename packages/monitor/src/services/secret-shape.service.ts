@@ -1,11 +1,13 @@
 import {
   credentialShapePattern,
+  entropyExemptHeaderNames,
   jwtShapePattern,
   minSecretEntropyBits,
   minSecretLength,
   prefixedTokenShapePattern,
   secretNamePattern,
 } from '../constants/secret-shape.constant.js';
+import type { ILiteralCandidate } from '../interfaces/i-literal-candidate.js';
 
 /**
  * Tells what looks like a secret, by its name or by its text.
@@ -30,15 +32,57 @@ export class SecretShapeService {
    * Tells whether a literal's text has a secret's shape.
    *
    * @param value - the text, with no template in it.
+   * @param headerName - the HTTP header the value is sent under ({@link toHeaderName}); `''` for any other place.
    * @returns `true` for a `Bearer` or `Basic` credential, a JWT, a prefixed API token, or a single run of 20 or
-   *   more characters with 4.0 or more bits of entropy per character.
+   *   more characters with 4.0 or more bits of entropy per character; the entropy test is skipped for a well-known
+   *   header (`entropyExemptHeaderNames`, any case), so `Content-Type` is never moved for its length.
    */
-  isSecretValue(value: string): boolean {
+  isSecretValue(value: string, headerName: string): boolean {
+    return (
+      this.hasCredentialShape(value) ||
+      (!entropyExemptHeaderNames.has(headerName.toLowerCase()) && this.isHighEntropy(value))
+    );
+  }
+
+  /**
+   * Tells whether a value is plain only because its header is exempt from the entropy test, so it is listed for
+   * review instead of moved.
+   *
+   * @param value - the text, with no template in it.
+   * @param headerName - the HTTP header the value is sent under; `''` for any other place.
+   * @returns `true` for a high-entropy value with no credential shape under a well-known header.
+   */
+  isExemptHeaderValue(value: string, headerName: string): boolean {
+    return (
+      entropyExemptHeaderNames.has(headerName.toLowerCase()) &&
+      !this.hasCredentialShape(value) &&
+      this.isHighEntropy(value)
+    );
+  }
+
+  /**
+   * The HTTP header a literal is sent under: its name when it sits directly in a request's or an environment's
+   * `headers` map, else `''`, so a JSON key, query parameter, form field, variable or `with` entry named `host` or
+   * `accept` is never exempt.
+   *
+   * @param candidate - the literal and where it is written.
+   * @returns the header name, or `''`.
+   */
+  toHeaderName(candidate: ILiteralCandidate): string {
+    const { segments } = candidate;
+    const isRequestHeader = segments.at(-3) === 'request';
+    const isEnvironmentHeader = segments.length === 4 && segments[0] === 'environments';
+    return segments.at(-2) === 'headers' && (isRequestHeader || isEnvironmentHeader)
+      ? candidate.name
+      : '';
+  }
+
+  /** A `Bearer` or `Basic` credential, a JWT or a prefixed API token. */
+  private hasCredentialShape(value: string): boolean {
     return (
       credentialShapePattern.test(value) ||
       jwtShapePattern.test(value) ||
-      prefixedTokenShapePattern.test(value) ||
-      this.isHighEntropy(value)
+      prefixedTokenShapePattern.test(value)
     );
   }
 

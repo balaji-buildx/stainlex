@@ -23,7 +23,7 @@ describe('SecretShapeService', () => {
     'sk_live_51HabcdEFGH',
     'aZ3kP9xQ7mR2tW5yB8nC1vD4',
   ])('knows %s as a secret value', (value) => {
-    expect(secretShape.isSecretValue(value)).toBe(true);
+    expect(secretShape.isSecretValue(value, '')).toBe(true);
   });
 
   it.each([
@@ -33,6 +33,18 @@ describe('SecretShapeService', () => {
     '',
     'cards.retrieve',
   ])('does not know %j as a secret value', (value) => {
-    expect(secretShape.isSecretValue(value)).toBe(false);
+    expect(secretShape.isSecretValue(value, '')).toBe(false);
+  });
+
+  it.each([
+    ['Content-Type', 'application/x-www-form-urlencoded'],
+    ['accept', 'application/vnd.example.cards+json;v=2'],
+  ])('never judges a %s value a secret by entropy alone', (name, value) => {
+    expect(secretShape.isSecretValue(value, '')).toBe(true);
+    expect(secretShape.isSecretValue(value, name)).toBe(false);
+  });
+
+  it('still knows a credential under a well-known header name', () => {
+    expect(secretShape.isSecretValue('Bearer abc123', 'content-type')).toBe(true);
   });
 });

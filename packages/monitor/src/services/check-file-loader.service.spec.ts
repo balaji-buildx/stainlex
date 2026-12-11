@@ -153,6 +153,66 @@ steps:
     expect(JSON.stringify(load.diagnostics)).not.toContain('plainvalue');
   });
 
+  it('warns on a password in a form-encoded text body and in a path segment (final review B-C1, B-I5)', () => {
+    const directory = writeMonitorDirectory({
+      'a.monitor.yml': `name: a
+steps:
+  - request: { method: POST, path: /token, text: "username=admin&password=hunter2" }
+  - request: { method: GET, path: /keys/aZ3kP9xQ7mR2tW5yB8nC1vD4 }
+`,
+    });
+    const load = loader.load(directory);
+    expect(load.diagnostics.map((d) => [d.code, d.location.config?.keyPath])).toEqual([
+      ['Monitor/LiteralSecret', 'steps[0].request.text'],
+      ['Monitor/LiteralSecret', 'steps[1].request.path'],
+    ]);
+    expect(load.diagnostics[0]?.message).toContain('password');
+    expect(JSON.stringify(load.diagnostics)).not.toMatch(/hunter2|aZ3kP9/);
+  });
+
+  it('never warns on a well-known header value for its entropy, but does on a credential in one', () => {
+    const directory = writeMonitorDirectory({
+      'a.monitor.yml': `name: a
+steps:
+  - request:
+      method: POST
+      path: /token
+      headers: { Content-Type: application/x-www-form-urlencoded, Accept: "Bearer abc123" }
+`,
+    });
+    const load = loader.load(directory);
+    expect(load.diagnostics.map((d) => [d.code, d.location.config?.keyPath])).toEqual([
+      ['Monitor/LiteralSecret', 'steps[0].request.headers.Accept'],
+    ]);
+  });
+
+  it('exempts only a header: a body key, query, form field, variable and with entry named host or accept warn', () => {
+    const directory = writeMonitorDirectory({
+      'a.monitor.yml': `name: a
+variables: { accept: "aZ3kP9xQ7mR2tW5yB8nC1vD4" }
+steps:
+  - request:
+      method: POST
+      url: "https://x.test/o?accept=aZ3kP9xQ7mR2tW5yB8nC1vD4"
+      form: { host: "aZ3kP9xQ7mR2tW5yB8nC1vD4" }
+  - request:
+      method: POST
+      path: /o
+      json: { accept: "aZ3kP9xQ7mR2tW5yB8nC1vD4" }
+  - call: cards.retrieve
+    with: { host: "aZ3kP9xQ7mR2tW5yB8nC1vD4" }
+`,
+    });
+    const load = loader.load(directory);
+    expect(load.diagnostics.map((d) => d.location.config?.keyPath)).toEqual([
+      'variables.accept',
+      'steps[0].request.url',
+      'steps[0].request.form.host',
+      'steps[1].request.json.accept',
+      'steps[2].with.host',
+    ]);
+  });
+
   it('warns on a secret string literal in a script and a with payload', () => {
     const directory = writeMonitorDirectory({
       'a.monitor.yml': `name: a

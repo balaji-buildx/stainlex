@@ -1,7 +1,7 @@
 /**
  * Entry point of `@stainlex/monitor`, the Runscope-replacement monitor (F48).
  *
- * Exports `createMonitorModule`, which core's `monitor.wiring.ts` calls, the ports and their not-built stubs, and every
+ * Exports `createMonitorModule`, which core's `monitor.wiring.ts` calls, the ports and their adapters, and every
  * type of the check file, the state, the run report and `IMonitorCore` (appendix §A, §C.1, §C.2 and §D).
  */
 export { createMonitorModule } from './monitor.module.js';
@@ -16,7 +16,6 @@ export { MonitorNotificationStatus } from './enums/monitor-notification-status.e
 export { MonitorNotifyMode } from './enums/monitor-notify-mode.enum.js';
 export { MonitorStepStatus } from './enums/monitor-step-status.enum.js';
 export { ScriptPhase } from './enums/script-phase.enum.js';
-export { MonitorCommandNotBuiltException } from './exceptions/monitor-command-not-built.exception.js';
 export type { IApiModelLoader } from './interfaces/i-api-model-loader.js';
 export type { ICheckExplanation } from './interfaces/i-check-explanation.js';
 export type { IMonitorApiModel } from './interfaces/i-monitor-api-model.js';

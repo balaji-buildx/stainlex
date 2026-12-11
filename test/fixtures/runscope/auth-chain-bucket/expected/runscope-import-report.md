@@ -108,8 +108,10 @@ Imported 2026-12-11 by stainlex 0.0.0 from auth-chain-bucket/tests.json, environ
 - `token-then-resource` step 3: "response_status" is status. — `/steps/3/assertions/0/source`
 - `header-secrets` step 3: The value "200" is written as the number 200. — `/steps/3/assertions/0/value`
 - `token-then-resource` step 3: The value "200" is written as the number 200. — `/steps/3/assertions/0/value`
+- `token-then-resource` step 3: The body is not JSON and is written as request.text; the check file has no body key. — `/steps/3/body`
 - `header-secrets` step 3: The header "Authorization" is kept. — `/steps/3/headers/Authorization`
 - `token-then-resource` step 3: The header "Authorization" is kept. — `/steps/3/headers/Authorization`
+- `token-then-resource` step 3: The header "Content-Type" is kept. — `/steps/3/headers/Content-Type`
 - `header-secrets` step 3: The method is GET. — `/steps/3/method`
 - `token-then-resource` step 3: The method is POST. — `/steps/3/method`
 - `header-secrets` step 3: The note is kept as the step note. — `/steps/3/note`
@@ -131,24 +133,27 @@ Imported 2026-12-11 by stainlex 0.0.0 from auth-chain-bucket/tests.json, environ
 - `/environments/1/stop_on_failure`: stop_on_failure is false; its Runscope behaviour is UNCONFIRMED. stainlex always ends an attempt at the first failed step. Check the step order still makes sense when the first failed step ends the run.
 - `/environments/Production/variables/clientSecret`: A secret-shaped value moved to {{env.RUNSCOPE_CLIENT_SECRET}}. Set the environment variable RUNSCOPE_CLIENT_SECRET where the check runs.
 - `/steps/0/auth` (`basic-auth-admin` step 0): Basic auth becomes an Authorization header reading {{env.RUNSCOPE_BASIC_AUTH_ADMIN_STEP_0_BASIC_AUTH}}; the username and password are never copied. The auth type "basic" and its keys are UNCONFIRMED (auth.type:basic, shape:step.auth). Set RUNSCOPE_BASIC_AUTH_ADMIN_STEP_0_BASIC_AUTH to the base64 of the Runscope username and password joined by a colon.
-- `/steps/0/request/json/client_secret` (`header-secrets` step 0): A secret-shaped value moved to {{env.RUNSCOPE_CLIENT_SECRET_3}}. Set the environment variable RUNSCOPE_CLIENT_SECRET_3 where the check runs.
+- `/steps/0/request/json/client_secret` (`header-secrets` step 0): A secret-shaped value moved to {{env.RUNSCOPE_CLIENT_SECRET_4}}. Set the environment variable RUNSCOPE_CLIENT_SECRET_4 where the check runs.
 - `/steps/0/request/json/client_secret` (`token-then-resource` step 0): A secret-shaped value moved to {{env.RUNSCOPE_CLIENT_SECRET_2}}. Set the environment variable RUNSCOPE_CLIENT_SECRET_2 where the check runs.
 - `/steps/1/auth` (`basic-auth-admin` step 1): Basic auth becomes an Authorization header reading {{env.RUNSCOPE_BASIC_AUTH_ADMIN_STEP_1_BASIC_AUTH}}; the username and password are never copied. The auth type "basic" and its keys are UNCONFIRMED (auth.type:basic, shape:step.auth). Set RUNSCOPE_BASIC_AUTH_ADMIN_STEP_1_BASIC_AUTH to the base64 of the Runscope username and password joined by a colon.
 - `/steps/1/request/headers/X-Api-Key` (`header-secrets` step 1): A secret-shaped value moved to {{env.RUNSCOPE_X_API_KEY}}. Set the environment variable RUNSCOPE_X_API_KEY where the check runs.
 - `/steps/2/request/headers/Authorization` (`header-secrets` step 2): A secret-shaped value moved to {{env.RUNSCOPE_AUTHORIZATION}}. Set the environment variable RUNSCOPE_AUTHORIZATION where the check runs.
 - `/steps/2/request/headers/X-Signature` (`header-secrets` step 2): A secret-shaped value moved to {{env.RUNSCOPE_X_SIGNATURE}}. Set the environment variable RUNSCOPE_X_SIGNATURE where the check runs.
+- `/steps/3/request/text` (`token-then-resource` step 3): A secret-shaped value moved to {{env.RUNSCOPE_CLIENT_SECRET_3}}. Set the environment variable RUNSCOPE_CLIENT_SECRET_3 where the check runs.
 
 ## Secrets moved to env
 
 - `RUNSCOPE_AUTHORIZATION` at `/steps/2/request/headers/Authorization`
 - `RUNSCOPE_CLIENT_SECRET_2` at `/steps/0/request/json/client_secret`
-- `RUNSCOPE_CLIENT_SECRET_3` at `/steps/0/request/json/client_secret`
+- `RUNSCOPE_CLIENT_SECRET_3` at `/steps/3/request/text`
+- `RUNSCOPE_CLIENT_SECRET_4` at `/steps/0/request/json/client_secret`
 - `RUNSCOPE_CLIENT_SECRET` at `/environments/Production/variables/clientSecret`
 - `RUNSCOPE_X_API_KEY` at `/steps/1/request/headers/X-Api-Key`
 - `RUNSCOPE_X_SIGNATURE` at `/steps/2/request/headers/X-Signature`
 
 ## Values kept as plain text — review
 
+- `Content-Type` at `/steps/3/request/headers/Content-Type`
 - `baseUrl` at `/environments/Production/baseUrl`
 - `baseUrl` at `/environments/Shared/baseUrl`
 

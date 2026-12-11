@@ -38,6 +38,11 @@ jobs:
           key: stainlex-monitor-state-${{ github.run_id }}
           restore-keys: |
             stainlex-monitor-state-
+      # Scripted checks (Runscope scripts) need Deno and its library cache; stainlex never downloads either at run
+      # time. Until the release bundles them (task 992), run `pnpm seed:deno` in a stainlex checkout and add to this
+      # step's `env:` the absolute paths it seeded:
+      #   STAINLEX_TOOLCHAIN_DENO: /path/to/stainlex/.cache/deno/deno
+      #   STAINLEX_DENO_DIR: /path/to/stainlex/.cache/deno-dir
       - name: Run the due monitors
         run: __INSTALL_COMMAND__ monitor run --due --runner-interval 5m --state .stainlex/monitor-state.json
         # __ENVIRONMENT_BLOCK__

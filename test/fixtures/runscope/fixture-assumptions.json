@@ -820,9 +820,9 @@
     "status": "UNCONFIRMED"
   },
   {
-    "name": "api.wrapper:none",
+    "name": "api.wrapper:data",
     "usedIn": [],
-    "rawSection": "raw 10 section 1.4; the response wrapper shape is not documented; the client reads the body as the test detail and the lists as bare arrays, and refuses any other wrapper",
+    "rawSection": "raw 10 section 1.4 leaves the wrapper open; final review B (2026-12-11) cites every response as the envelope {data, error, meta} with the payload under data: the Runscope API reference now hosted by BlazeMeter (https://api.blazemeter.com/api-monitoring/), the Trigger URL example of Runscope's integration docs (https://runscope.com/docs/api-testing/integrations/) and Runscope's OpenAPI schema (https://github.com/Runscope/runscope-api-examples/blob/master/schemas/runscope-openapi-v3.json); the client unwraps data and refuses a body without it; list paging (count) is checked live at task 903",
     "status": "UNCONFIRMED"
   }
 ]

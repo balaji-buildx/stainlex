@@ -48,8 +48,8 @@ export class CheckPreflightService {
    * Every `{{env.NAME}}` the check uses must be set, except the Slack webhook's, which only notifying reads, and so
    * must every one its environment's `headers` and `variables` use; each unset one raises
    * `Monitor/EnvironmentVariableMissing`. A check that needs the SDK model (a `call` step, a `matchesSchema` assertion
-   * or a base URL from the spec) raises `Monitor/ApiModelUnavailable` when the run has none. Either Error skips the
-   * check. The redaction set holds every environment value the check or its environment names, and the credential
+   * or a base URL from the spec) raises `Monitor/ApiModelUnavailable` when the run has none, and a named environment
+   * that resolves nowhere raises `Monitor/EnvironmentUnknown`. Each Error skips the check. The redaction set holds every environment value the check or its environment names, and the credential
    * variables of the SDK client when the check has a `call` step. A `{{env.NAME}}` only a script reads is in both:
    * the loader's `environmentNames` include script sources. The allowed hosts are the hosts the check names (design
    * §10): its base URL's, and each request step's `url` that resolves from the built-ins, the environment's and the
@@ -64,22 +64,16 @@ export class CheckPreflightService {
     const missingEnvironmentNames = this.listRequiredNames(check, environmentConfigNames).filter(
       (name) => !Object.hasOwn(scope.environment, name),
     );
-    const diagnostics = missingEnvironmentNames.map((name) =>
-      this.raise(
-        check,
-        environmentVariableMissingCode,
-        buildEnvironmentVariableMissingMessage(check.file.name, name),
-      ),
-    );
-    if (scope.apiModel === null && this.requiresApiModel(check, scope)) {
-      diagnostics.push(
+    const diagnostics = [
+      ...missingEnvironmentNames.map((name) =>
         this.raise(
           check,
-          'Monitor/ApiModelUnavailable',
-          `Check "${check.file.name}" needs the SDK model (a call step, a matchesSchema assertion or a base URL from the spec), and it could not be built from the spec and config; the check is skipped.`,
+          environmentVariableMissingCode,
+          buildEnvironmentVariableMissingMessage(check.file.name, name),
         ),
-      );
-    }
+      ),
+      ...this.raiseScopeErrors(check, scope),
+    ];
     const baseUrl = this.resolveBaseUrl(check, scope);
     return {
       baseUrl,
@@ -111,18 +105,63 @@ export class CheckPreflightService {
 
   /**
    * Whether the run must load the SDK model for this check (design §5 step 2): it has a `call` step or a
-   * `matchesSchema` assertion, or it joins a `path` (or reads `{{baseUrl}}`) without an environment base URL.
+   * `matchesSchema` assertion, or it joins a `path` (or reads `{{baseUrl}}`) without an environment base URL, or it
+   * names an environment the environments file lacks, which only the model's environments can then resolve.
    *
    * @param check - the loaded check.
    * @param scope - the run's `--environment` and environments file; the model is not read.
    * @returns `true` when the model is needed.
    */
   requiresApiModel(check: ILoadedCheck, scope: IPreflightScope): boolean {
+    return this.usesApiModel(check, scope) || this.isEnvironmentUnfiled(check, scope);
+  }
+
+  /** Whether the check itself reads the model: a `call`, a `matchesSchema`, or a base URL from the spec. */
+  private usesApiModel(check: ILoadedCheck, scope: IPreflightScope): boolean {
     return (
       this.readsApiModel(check) ||
       (this.resolveEnvironmentConfig(check, scope)?.baseUrl === undefined &&
         this.readsBaseUrl(check))
     );
+  }
+
+  /** Whether the check names an environment (`--environment` or its own) the environments file lacks. */
+  private isEnvironmentUnfiled(check: ILoadedCheck, scope: IPreflightScope): boolean {
+    return (
+      this.resolveEnvironmentName(check, scope) !== null &&
+      this.resolveEnvironmentConfig(check, scope) === null
+    );
+  }
+
+  /**
+   * The Errors the run's scope raises for the check: `Monitor/ApiModelUnavailable` when it reads a model the run has
+   * not got, else `Monitor/EnvironmentUnknown` when the environment it names is neither in the environments file nor
+   * among the model's environments, so it never falls back to the spec's first server. One root cause, one Error.
+   */
+  private raiseScopeErrors(check: ILoadedCheck, scope: IPreflightScope): IDiagnostic[] {
+    if (scope.apiModel === null && this.usesApiModel(check, scope)) {
+      return [
+        this.raise(
+          check,
+          'Monitor/ApiModelUnavailable',
+          `Check "${check.file.name}" needs the SDK model (a call step, a matchesSchema assertion or a base URL from the spec), and it could not be built from the spec and config; the check is skipped.`,
+        ),
+      ];
+    }
+    const name = this.resolveEnvironmentName(check, scope);
+    const isModelEnvironment = (scope.apiModel?.model.client.environments ?? []).some(
+      (environment) => environment.name === name,
+    );
+    if (!this.isEnvironmentUnfiled(check, scope) || isModelEnvironment) {
+      return [];
+    }
+    return [
+      this.raise(
+        check,
+        'Monitor/EnvironmentUnknown',
+        `Check "${check.file.name}" names the environment "${name ?? ''}", which is neither in the environments file nor in the SDK model; the check is skipped.`,
+      ),
+    ];
   }
 
   /** Whether a step calls an SDK method or validates a response against the spec. */
@@ -195,12 +234,21 @@ export class CheckPreflightService {
     return [...new Set(hosts)].sort();
   }
 
-  /** The environment's base URL, else the SDK model's environment of that name, else the spec's first server. */
+  /**
+   * The environment's base URL, else the SDK model's environment of that name, else the spec's first server; a spec
+   * URL that is not absolute (`servers: [{ url: /v1 }]`) is unresolved, so a `path` step fails instead of sending.
+   */
   private resolveBaseUrl(check: ILoadedCheck, scope: IPreflightScope): string | null {
     const configured = this.resolveEnvironmentConfig(check, scope)?.baseUrl;
     if (configured !== undefined) {
       return configured;
     }
+    const specUrl = this.resolveSpecBaseUrl(check, scope);
+    return specUrl !== null && URL.canParse(specUrl) ? specUrl : null;
+  }
+
+  /** The SDK model's environment of the check's name, else the spec's first server; `null` with no model. */
+  private resolveSpecBaseUrl(check: ILoadedCheck, scope: IPreflightScope): string | null {
     if (scope.apiModel === null) {
       return null;
     }

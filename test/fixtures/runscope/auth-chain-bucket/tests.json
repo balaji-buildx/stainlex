@@ -107,13 +107,16 @@
         "method": "POST",
         "url": "{{baseUrl}}/oauth/revoke",
         "note": "revoke token",
-        "body": "",
+        "body": "token={{accessToken}}&client_id=fixture-client&client_secret=SENTINEL_FORM_SECRET_20",
         "form": {},
         "args": {},
         "auth": {},
         "headers": {
           "Authorization": [
             "Bearer {{accessToken}}"
+          ],
+          "Content-Type": [
+            "application/x-www-form-urlencoded"
           ]
         },
         "fragment": "",

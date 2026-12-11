@@ -183,3 +183,27 @@ Dated 2026-12-11 (controller, pre-flight). Appendix 1 is not rewritten; where it
     stays the outer bound. `IScriptRunRequest` gains `deadlineMs`. The shim gets `timeoutMs` on stdin and ends an
     awaiting script at it with `the script ran past N ms`; an endless synchronous loop cannot be cut inside the shim,
     so the process timeout kills it, with the same reason.
+11. **§5, §11 the run (final review, dated 2026-12-11).** The run report keeps each check's `name` and `file` as
+    written: they are the keys Slack routing, the state file and the schedules join on, so only free text is
+    redacted (A-C1); Slack shows the name escaped, not redacted. `timeMs` is whole milliseconds, rounded once in
+    `NodeHttpRequester` (A-I2). A spec server URL that is not absolute (`/v1`) leaves the base URL unresolved, and the
+    operation match never throws on one (A-I1). A named environment (`--environment` or the check's) that is neither
+    in `environments.yml` nor among the SDK model's environments raises `Monitor/EnvironmentUnknown` (Error, the
+    check is skipped) instead of falling back to the spec's first server; naming one the file lacks makes the run load
+    the model to look it up (A-I4, name provisional).
+12. **§10, §11 redirects (final review C-I1, dated 2026-12-11).** `IMonitorHttpRequest` gains `allowedHosts`: the
+    check's pre-flight hosts for `request` and `call` steps, `[]` for Slack and the Runscope API. `NodeHttpRequester`
+    sends with `redirect: 'manual'` and follows a 301, 302, 303, 307 or 308 only to the request's own host or an
+    allowed one, at most `maxRedirects` (5) times; a 303, or a 301 or 302 of a `POST`, is re-sent as `GET` with no
+    body or body headers. Any other target fails the step as `network`, naming the refused host, so the step's
+    headers never reach it. The spec requester keeps only loopback hosts in `allowedHosts`.
+13. **F.1 the import (final review B-C1, B-I1 to B-I5, dated 2026-12-11).** A form-encoded `text` body
+    (`name=value&…`, or sent as `application/x-www-form-urlencoded`) is rewritten pair by pair, each value named by
+    its key. Secrets are named over the whole bucket first (a naming pass) and every file is then rewritten with the
+    complete registry. A later environment of a taken name is written as `<name>-2`, `-3` (a `withChanges` item), and
+    a schedule names it as renamed. Check names are distinct in test order (`-2`, `-3`; `test-<n>` for an empty
+    slug; `generate` uses `resource-<n>`), each rename an item. The Runscope API client unwraps the `{ data, error,
+    meta }` envelope (`api.wrapper:data`). The loader's `Monitor/LiteralSecret` scan walks the same places as the
+    importer, through `MonitorFileRewriterService`; the separate collector is gone. The values of `content-type`,
+    `accept`, `accept-encoding`, `content-encoding`, `content-language`, `cache-control`, `user-agent` and `host` are
+    never a secret by entropy alone, only by a credential shape (`entropyExemptHeaderNames`, controller ruling).

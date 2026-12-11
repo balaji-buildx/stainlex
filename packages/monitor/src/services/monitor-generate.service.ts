@@ -11,6 +11,7 @@ import type { IMonitorStepConfig } from '../interfaces/i-monitor-step-config.js'
 import type { IMonitorGenerateRequest } from '../interfaces/i-monitor-generate-request.js';
 import type { IMonitorWriteOutcome } from '../interfaces/i-monitor-write-outcome.js';
 import type { IPlannedFile } from '../interfaces/i-planned-file.js';
+import { toUniqueSlugs } from './check-name.function.js';
 import { CheckFileWriterService } from './check-file-writer.service.js';
 import type { GenerateStepBuilderService } from './generate-step-builder.service.js';
 
@@ -59,13 +60,17 @@ export class MonitorGenerateService {
     const writer = new CheckFileWriterService(request.outputDirectory);
     const files: IPlannedFile[] = [];
     const leftOut: string[] = [];
-    for (const resource of apiModel.model.resources) {
+    const checkNames = toUniqueSlugs(
+      apiModel.model.resources.map(({ name }) => name),
+      'resource',
+    );
+    apiModel.model.resources.forEach((resource, index) => {
       const built = this.generateStepBuilderService.buildSteps(apiModel.model, resource, '');
       leftOut.push(...built.leftOut);
       if (built.steps.length > 0) {
-        files.push(this.toPlannedFile(writer, resource.name, built.steps));
+        files.push(this.toPlannedFile(writer, resource.name, checkNames[index] ?? '', built.steps));
       }
-    }
+    });
     const outcome = writer.writeAll(files, request.isDryRun);
     const directory = request.outputDirectory.replace(/[\\/]+$/, '');
     const withDirectory = (paths: readonly string[]): string[] =>
@@ -83,14 +88,18 @@ export class MonitorGenerateService {
     };
   }
 
-  /** The check file of one resource: its path, its YAML and the document the writer validates. */
+  /**
+   * The check file of one resource: its path, its YAML and the document the writer validates; its name is the
+   * resource's slug, made distinct across the resources (`-2`, `-3`; `resource-<n>` when the slug is empty).
+   */
   private toPlannedFile(
     writer: CheckFileWriterService,
     resourceName: string,
+    checkName: string,
     steps: IMonitorStepConfig[],
   ): IPlannedFile {
     const check: IMonitorCheckFile = {
-      name: this.toCheckName(resourceName),
+      name: checkName,
       description: `Smoke checks for the ${resourceName} resource, generated from the SDK model.`,
       schedule: { every: generatedScheduleEvery },
       notify: MonitorNotifyMode.failures,
@@ -101,14 +110,6 @@ export class MonitorGenerateService {
       text: writer.toYaml(check, generatedFileHeader),
       check,
     };
-  }
-
-  /** A resource name as a check name: lower case, every run of other characters one hyphen, none at the ends. */
-  private toCheckName(resourceName: string): string {
-    return resourceName
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-+|-+$/g, '');
   }
 
   /** A diagnostic with no location. */

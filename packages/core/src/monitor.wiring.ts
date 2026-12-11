@@ -31,8 +31,7 @@ import { ToolchainService } from './services/toolchain.service.js';
  * @param options - the front end's clock and the spec-only `monitorPartOverrides`.
  * @returns the pipeline field.
  * @remarks
- * Each port is bound to its adapter, or to its `NotBuilt*` stub until the adapter's task replaces that one line
- * (pre-flight C3). `monitorPartOverrides` is spread over the bound parts, so a spec's part wins; the Slack notifier
+ * Each port is bound to its adapter. `monitorPartOverrides` is spread over the bound parts, so a spec's part wins; the Slack notifier
  * and the Runscope API client are built over the effective `httpRequester`, so an overriding requester reaches them.
  */
 export function createMonitorMethods(

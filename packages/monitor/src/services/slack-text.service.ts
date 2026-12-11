@@ -17,16 +17,23 @@ export class SlackTextService {
    * Slack reads `<…>` as a link or a mention such as `<!channel>`, so `&`, `<` and `>` become `&amp;`, `&lt;` and
    * `&gt;`. Redaction runs first; its `{{env.NAME}}` placeholder holds none of the three.
    *
-   * @param text - a check name, label, environment, excerpt, assertion text, reason or path.
+   * @param text - a label, environment, excerpt, assertion text, reason or path.
    * @param set - the secrets to remove.
    * @returns the string, safe to interpolate into a message's text, title or a field's value.
    */
   sanitize(text: string, set: IRedactionSet): string {
-    return this.redactor
-      .redact(text, set)
-      .replaceAll('&', '&amp;')
-      .replaceAll('<', '&lt;')
-      .replaceAll('>', '&gt;');
+    return this.escape(this.redactor.redact(text, set));
+  }
+
+  /**
+   * Escapes a string for Slack mrkdwn without redacting it: for a check's name, a key that routing and the state
+   * join on and that carries no secret, so it is shown as written.
+   *
+   * @param text - the check name.
+   * @returns the string with `&`, `<` and `>` as `&amp;`, `&lt;` and `&gt;`.
+   */
+  escape(text: string): string {
+    return text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
   }
 
   /**

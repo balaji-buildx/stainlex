@@ -108,7 +108,7 @@ async function startFakeRunscope(): Promise<IScriptedServerHandle> {
   const respond = (
     value: IRunscopeTestSummary[] | IRunscopeTestExport | IRunscopeEnvironment[],
   ): IScriptedRoute['responses'] => [
-    { action: ScriptedAction.respond, status: 200, rawBody: JSON.stringify(value) },
+    { action: ScriptedAction.respond, status: 200, rawBody: JSON.stringify({ data: value }) },
   ];
   const tests = readFixture<IRunscopeTestExport[]>('checkout-bucket', 'tests.json');
   const environments = ['production.json', 'shared.json'].map((file) =>
@@ -125,7 +125,7 @@ async function startFakeRunscope(): Promise<IScriptedServerHandle> {
       {
         method: 'GET',
         path: `/buckets/checkout/tests/t${index}/schedules`,
-        responses: [{ action: ScriptedAction.respond, status: 200, rawBody: '[]' }],
+        responses: [{ action: ScriptedAction.respond, status: 200, rawBody: '{"data":[]}' }],
       },
     ]),
     { method: 'GET', path: '/buckets/checkout/environments', responses: respond(environments) },

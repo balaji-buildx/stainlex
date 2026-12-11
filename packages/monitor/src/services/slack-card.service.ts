@@ -56,7 +56,7 @@ export class SlackCardService {
   ): ISlackAttachment {
     const fields = this.buildFields(check, this.describeStatus(check, transition), links);
     const set = links.redactionSet;
-    const title = this.text.sanitize(`${label}: ${check.name}`, set);
+    const title = `${this.text.sanitize(label, set)}: ${this.text.escape(check.name)}`;
     if (this.isFailed(check)) {
       return {
         color: slackFailedColor,

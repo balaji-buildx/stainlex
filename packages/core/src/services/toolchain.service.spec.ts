@@ -139,7 +139,7 @@ describe('ToolchainService', () => {
 
   it('reports Toolchain/NotFound for a missing deno with its install hint', () => {
     expect(() => toolchainService.resolve(ToolchainKind.deno)).toThrow(
-      /Deno was not found\. Set STAINLEX_TOOLCHAIN_DENO.*pnpm seed:deno/u,
+      /Deno was not found\. Set STAINLEX_TOOLCHAIN_DENO.*pnpm seed:deno.*STAINLEX_DENO_DIR/u,
     );
   });
 

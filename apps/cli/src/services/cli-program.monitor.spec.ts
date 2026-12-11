@@ -4,7 +4,7 @@ import {
   type IMonitorDaemonRequest,
   type IMonitorRunReport,
   type IMonitorWriteOutcome,
-  MonitorCommandNotBuiltException,
+  MonitorCheckUnknownException,
   monitorCheckFileSchema,
   monitorRunReportSchema,
 } from '@stainlex/monitor';
@@ -168,13 +168,13 @@ describe('stainlex monitor', () => {
     expect(JSON.parse(stdout)).toEqual(monitorRunReportSchema);
   });
 
-  it('exits 2 for a subcommand not built yet', async () => {
-    const { exitCode, stderr } = await runCli(['monitor', 'run'], {
-      run: () => Promise.reject(new MonitorCommandNotBuiltException('monitor run')),
+  it('exits 2 for a domain exception with exit code 2', async () => {
+    const { exitCode, stderr } = await runCli(['monitor', 'run', 'nope'], {
+      run: () => Promise.reject(new MonitorCheckUnknownException(['nope'], ['health'])),
     });
 
     expect(exitCode).toBe(ExitCode.usage);
-    expect(stderr).toContain('not built yet');
+    expect(stderr).toContain('No check named nope (known: health).');
   });
 
   it('exits 1 when the run report is failing', async () => {

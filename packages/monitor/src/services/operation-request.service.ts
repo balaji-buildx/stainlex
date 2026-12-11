@@ -80,6 +80,7 @@ export class OperationRequestService {
         headers,
         body: body.bytes,
         timeoutMs: context.defaultTimeoutMs,
+        allowedHosts: context.allowedHosts,
       },
       unresolvedNames: [],
     };

@@ -139,8 +139,8 @@ export class SlackMessageService {
     }
     const lines = [
       this.buildTopLine(shown[0], links),
-      ...shown.flatMap((check) => this.buildMissedRunLine(transitionByName.get(check.name), links)),
-      ...shown.flatMap((check) => this.buildOverlapLine(check, links)),
+      ...shown.flatMap((check) => this.buildMissedRunLine(transitionByName.get(check.name))),
+      ...shown.flatMap((check) => this.buildOverlapLine(check)),
       ...this.buildInvalidFileLines(report, links),
     ];
     return { text: lines.join('\n'), attachments };
@@ -170,10 +170,7 @@ export class SlackMessageService {
   }
 
   /** Appendix B.4: `⚠️ Missed runs: *<check>* last ran <time>, <m> min ago; about <c> runs missed (every <d>)`. */
-  private buildMissedRunLine(
-    transition: ICheckTransition | undefined,
-    links: ISlackRunLinks,
-  ): string[] {
+  private buildMissedRunLine(transition: ICheckTransition | undefined): string[] {
     if (transition === undefined || transition.missedRuns === 0 || transition.lastRunAt === null) {
       return [];
     }
@@ -183,16 +180,14 @@ export class SlackMessageService {
         ? slackNotAvailable
         : this.formatInterval(transition.intervalMs);
     return [
-      `⚠️ Missed runs: *${this.text.sanitize(transition.checkName, links.redactionSet)}* last ran ${this.formatUtc(transition.lastRunAt)}, ${minutesAgo} min ago; about ${transition.missedRuns} runs missed (every ${every})`,
+      `⚠️ Missed runs: *${this.text.escape(transition.checkName)}* last ran ${this.formatUtc(transition.lastRunAt)}, ${minutesAgo} min ago; about ${transition.missedRuns} runs missed (every ${every})`,
     ];
   }
 
   /** `⚠️ *<check>* skipped <n> scheduled runs while the previous run was still going` (design §8.3). */
-  private buildOverlapLine(check: IMonitorCheckResult, links: ISlackRunLinks): string[] {
+  private buildOverlapLine(check: IMonitorCheckResult): string[] {
     const overlap = this.cards.describeOverlap(check);
-    return overlap === null
-      ? []
-      : [`⚠️ *${this.text.sanitize(check.name, links.redactionSet)}* ${overlap}`];
+    return overlap === null ? [] : [`⚠️ *${this.text.escape(check.name)}* ${overlap}`];
   }
 
   /** Appendix B.5: `⚠️ <k> check file(s) not run: <path> (<code>)`, one per file, at most five; `k` is the total. */
