@@ -1,5 +1,10 @@
 import type { IDiagnostic } from '@stainlex/diagnostics';
 
+import {
+  environmentVariableMissingCode,
+  parseEnvironmentVariableMissingName,
+} from '../constants/environment-variable-missing.constant.js';
+import { matchesSchemaDescription } from '../constants/monitor-defaults.constant.js';
 import { AssertionSource } from '../enums/assertion-source.enum.js';
 import { FailureClass } from '../enums/failure-class.enum.js';
 import { MonitorCheckStatus } from '../enums/monitor-check-status.enum.js';
@@ -11,15 +16,6 @@ import type { IMonitorCheckResult } from '../interfaces/i-monitor-check-result.j
 import type { IMonitorExplanation } from '../interfaces/i-monitor-explanation.js';
 import type { IMonitorRunReport } from '../interfaces/i-monitor-run-report.js';
 import type { IMonitorStepResult } from '../interfaces/i-monitor-step-result.js';
-
-/** The assertion description `matchesSchema` writes (appendix A.4). */
-const matchesSchemaDescription = 'matchesSchema';
-
-/** The diagnostic a skipped check carries when an `{{env.NAME}}` it uses is unset. */
-const environmentVariableMissingCode = 'Monitor/EnvironmentVariableMissing';
-
-/** The name inside the `{{env.NAME}}` of that diagnostic's message. */
-const environmentNamePattern = /\{\{env\.([^}]+)\}\}/u;
 
 /** The failure kinds a step reports before or instead of its assertions, and the class each maps to. */
 const classByFailureKind: Readonly<Record<MonitorFailureKind, FailureClass>> = {
@@ -67,11 +63,12 @@ export class MonitorExplainService {
     diagnostics: readonly IDiagnostic[],
   ): ICheckExplanation {
     const own = diagnostics.filter(({ location }) => location.config?.file === check.file);
-    const missing = own.find(({ code }) => code === environmentVariableMissingCode);
-    const name =
-      missing === undefined ? undefined : environmentNamePattern.exec(missing.message)?.[1];
+    const names = own
+      .filter(({ code }) => code === environmentVariableMissingCode)
+      .map(({ message }) => parseEnvironmentVariableMissingName(message))
+      .filter((name): name is string => name !== undefined);
     const evidence = own.map(({ code, message }) => `${code}: ${message}`);
-    if (name === undefined) {
+    if (names.length === 0) {
       return {
         check: check.name,
         failureClass: FailureClass.configuration,
@@ -83,9 +80,9 @@ export class MonitorExplainService {
     return {
       check: check.name,
       failureClass: FailureClass.configuration,
-      summary: `the check was skipped: environment variable ${name} is not set`,
+      summary: `the check was skipped: not set in the environment: ${names.join(', ')}`,
       evidence,
-      nextCommand: `${name}=<value> stainlex monitor run ${check.name} --format json`,
+      nextCommand: `${names.map((name) => `${name}=<value>`).join(' ')} stainlex monitor run ${check.name} --format json`,
     };
   }
 

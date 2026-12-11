@@ -1,6 +1,11 @@
 import { DiagnosticSeverity, type IDiagnostic } from '@stainlex/diagnostics';
 import { describe, expect, it } from 'vitest';
 
+import {
+  buildEnvironmentVariableMissingMessage,
+  environmentVariableMissingCode,
+  parseEnvironmentVariableMissingName,
+} from '../constants/environment-variable-missing.constant.js';
 import { FailureClass } from '../enums/failure-class.enum.js';
 import { MonitorCheckStatus } from '../enums/monitor-check-status.enum.js';
 import { MonitorFailureKind } from '../enums/monitor-failure-kind.enum.js';
@@ -104,11 +109,12 @@ describe('MonitorExplainService (F48, task 971)', () => {
     expect(classes).toEqual([FailureClass.status, FailureClass.assertion]);
   });
 
-  it('suggests setting the missing env var', () => {
-    const diagnostic: IDiagnostic = {
-      code: 'Monitor/EnvironmentVariableMissing',
+  /** The diagnostic pre-flight raises for one unset variable of the pets check. */
+  function missingDiagnostic(name: string): IDiagnostic {
+    return {
+      code: environmentVariableMissingCode,
       severity: DiagnosticSeverity.error,
-      message: 'Check "pets" uses {{env.PETS_TOKEN}}, which is not set; the check is skipped.',
+      message: buildEnvironmentVariableMissingMessage('pets', name),
       location: {
         spec: null,
         config: { file: 'monitors/pets.monitor.yml', line: 1, column: 1, keyPath: '' },
@@ -117,13 +123,35 @@ describe('MonitorExplainService (F48, task 971)', () => {
       target: null,
       fix: null,
     };
+  }
+
+  it('suggests setting the missing env var', () => {
     const [explanation] = explainer.explain(
-      reportOf([checkOf(MonitorCheckStatus.skipped, [])], [diagnostic]),
+      reportOf([checkOf(MonitorCheckStatus.skipped, [])], [missingDiagnostic('PETS_TOKEN')]),
     ).checks;
     expect(explanation?.failureClass).toBe(FailureClass.configuration);
     expect(explanation?.nextCommand).toBe(
       'PETS_TOKEN=<value> stainlex monitor run pets --format json',
     );
+  });
+
+  it('names every missing env var in the summary and the next command', () => {
+    const [explanation] = explainer.explain(
+      reportOf(
+        [checkOf(MonitorCheckStatus.skipped, [])],
+        [missingDiagnostic('PETS_TOKEN'), missingDiagnostic('PETS_HOST')],
+      ),
+    ).checks;
+    expect(explanation?.summary).toContain('PETS_TOKEN, PETS_HOST');
+    expect(explanation?.nextCommand).toBe(
+      'PETS_TOKEN=<value> PETS_HOST=<value> stainlex monitor run pets --format json',
+    );
+  });
+
+  it('reads back the name the message builder wrote', () => {
+    expect(
+      parseEnvironmentVariableMissingName(buildEnvironmentVariableMissingMessage('a "b" c', 'X_1')),
+    ).toBe('X_1');
   });
 
   it('explains a passing report as nothing to do', () => {
