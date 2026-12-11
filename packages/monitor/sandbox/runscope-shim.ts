@@ -43,6 +43,8 @@ interface IShimContext {
 interface IShimInput {
   source: string;
   context: IShimContext;
+  /** The script's own limit in milliseconds, which starts when the shim does, after Deno's start-up. */
+  timeoutMs: number;
 }
 
 /** One assertion the script made: `IMonitorAssertionResult`. */
@@ -224,7 +226,8 @@ function createVariables(): IShimVariables {
 }
 
 /**
- * Runs the script with Runscope's globals, as the body of an async function, and awaits it.
+ * Runs the script with Runscope's globals, as the body of an async function, and awaits it for at most the input's
+ * `timeoutMs`. A script that never yields (an endless loop) cannot be cut here; the process's timeout kills it.
  *
  * @param input - the script and its context.
  */
@@ -245,7 +248,23 @@ async function runScript(input: IShimInput): Promise<void> {
   const script = new AsyncFunction(...Object.keys(globals), input.source) as (
     ...values: unknown[]
   ) => Promise<unknown>;
-  await script(...Object.values(globals));
+  let timer: number | undefined;
+  const timeout = new Promise<boolean>((resolve) => {
+    timer = setTimeout(() => {
+      resolve(true);
+    }, input.timeoutMs);
+  });
+  try {
+    const isTimedOut = await Promise.race([
+      script(...Object.values(globals)).then(() => false),
+      timeout,
+    ]);
+    if (isTimedOut) {
+      result.error = `the script ran past ${String(input.timeoutMs)} ms`;
+    }
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 /**
