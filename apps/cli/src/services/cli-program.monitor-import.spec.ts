@@ -159,7 +159,7 @@ describe('stainlex monitor import runscope (F48, task 961)', () => {
       expect(readFileSync(join(out, path), 'utf8')).toBe(
         readFileSync(join(expectedRoot, path), 'utf8'),
       );
-      expect(stdout).toContain(`Wrote ${path}`);
+      expect(stdout).toContain(`Wrote ${out}/${path}`);
     }
   });
 
@@ -174,7 +174,7 @@ describe('stainlex monitor import runscope (F48, task 961)', () => {
 
     expect(exitCode).toBe(ExitCode.success);
     expect(listFiles(out)).toEqual([]);
-    expect(stdout).toContain('Would write checkout-bucket/environments.yml');
+    expect(stdout).toContain(`Would write ${out}/checkout-bucket/environments.yml`);
     expect(stdout).toContain(
       readFileSync(
         join(fixturesRoot, 'checkout-bucket', 'expected', 'runscope-import-report.md'),

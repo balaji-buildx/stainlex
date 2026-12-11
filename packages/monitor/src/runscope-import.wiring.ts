@@ -68,7 +68,7 @@ export function createRunscopeImportService(
       new RunscopeScheduleMapperService(itemBuilder, new ScheduleService(), environmentMapper),
       scriptMapper,
     ),
-    new RunscopeCheckAssemblerService(stepMapper, scriptMapper, importSecret),
+    new RunscopeCheckAssemblerService(stepMapper, scriptMapper, importSecret, itemBuilder),
     new RunscopeImportReportService(parts.clock),
     new CheckFileWriterService('.'),
   );

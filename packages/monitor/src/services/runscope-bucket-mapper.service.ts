@@ -8,6 +8,7 @@ import type { IRunscopeImportSource } from '../interfaces/i-runscope-import-sour
 import type { IRunscopeTestExport } from '../interfaces/i-runscope-test-export.js';
 import type { IRunscopeUnknownField } from '../interfaces/i-runscope-unknown-field.js';
 import type { ImportItemBuilderService } from './import-item-builder.service.js';
+import { toSlug } from './runscope-check-assembler.service.js';
 import type { RunscopeEnvironmentMapperService } from './runscope-environment-mapper.service.js';
 import type { RunscopeScheduleMapperService } from './runscope-schedule-mapper.service.js';
 import type { RunscopeScriptMapperService } from './runscope-script-mapper.service.js';
@@ -54,7 +55,7 @@ export class RunscopeBucketMapperService {
     const schedules = source.schedules.flatMap((entry, index) => {
       const sourcePath = `/schedules/${index}`;
       const site: IImportSite = {
-        testName: entry.test?.name ?? schedulesTestName,
+        testName: entry.test === null ? schedulesTestName : toSlug(entry.test.name),
         stepIndex: null,
         sourcePath,
       };
@@ -97,7 +98,7 @@ export class RunscopeBucketMapperService {
       .map((schedule) =>
         this.itemBuilder.manual(
           {
-            testName: schedule.test?.name ?? schedulesTestName,
+            testName: schedule.test === null ? schedulesTestName : toSlug(schedule.test.name),
             stepIndex: null,
             sourcePath: schedule.sourcePath,
           },

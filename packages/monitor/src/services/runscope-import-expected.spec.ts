@@ -1,4 +1,13 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -92,5 +101,35 @@ describe('F48 acceptance 1: the fidelity of the representative buckets', () => {
 
     expect(run.items.length).toBeGreaterThan(0);
     expect(missing).toEqual([]);
+  });
+});
+
+describe('the Runscope import of a test whose name is not a slug', () => {
+  it('counts the test once, under its check name, and names the Runscope test in the report', async () => {
+    const directory = mkdtempSync(join(tmpdir(), 'stainlex-renamed-'));
+    try {
+      cpSync(join(fixturesRoot, 'auth-chain-bucket'), directory, { recursive: true });
+      rmSync(join(directory, 'expected'), { recursive: true });
+      const testsPath = join(directory, 'tests.json');
+      writeFileSync(
+        testsPath,
+        readFileSync(testsPath, 'utf8').replace('"token-then-resource"', '"Token Then Resource"'),
+      );
+      const run = await runImportPipeline(directory, fixedClock);
+      const report = run.plannedFiles.at(-1)?.text ?? '';
+
+      expect(run.fidelity.map((test) => test.test)).toEqual([
+        'basic-auth-admin',
+        'header-secrets',
+        'token-then-resource',
+      ]);
+      expect(run.fidelity.find((test) => test.test === 'token-then-resource')?.steps).toBe(4);
+      expect(run.fidelity.reduce((sum, test) => sum + test.steps, 0)).toBe(11);
+      expect(report).toContain(
+        'The Runscope test "Token Then Resource" becomes the check token-then-resource.',
+      );
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
   });
 });

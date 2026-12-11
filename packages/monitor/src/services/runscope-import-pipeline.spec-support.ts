@@ -6,9 +6,12 @@ import type { IClock } from '@stainlex/writer-kit';
 import type { IRunscopeImportRequest } from '../interfaces/i-runscope-import-request.js';
 import type { IRunscopeImportRun } from '../interfaces/i-runscope-import-run.js';
 import { createRunscopeImportService } from '../runscope-import.wiring.js';
-import { FakeClock } from '../test-support/fake-time.spec-support.js';
-import { LoopbackOnlyHttpRequester } from '../test-support/loopback-only.spec-support.js';
-import { NodeHttpRequester } from './node.http-requester.js';
+import type { IHttpRequester } from '../ports/http-requester.port.js';
+
+/** A file import sends no request; this requester fails any that is attempted, so the pipeline never reaches a host. */
+const refusingRequester: IHttpRequester = {
+  send: () => Promise.reject(new Error('a file import sends no HTTP request')),
+};
 
 /** The version the expected trees name; the real command prints the package's. */
 export const pipelineVersion = '0.0.0';
@@ -52,7 +55,7 @@ export function runImportPipeline(directory: string, clock: IClock): Promise<IRu
   };
   return createRunscopeImportService({
     clock,
-    httpRequester: new LoopbackOnlyHttpRequester(new NodeHttpRequester(new FakeClock())),
+    httpRequester: refusingRequester,
     generatorVersion: pipelineVersion,
   }).planImport(request);
 }

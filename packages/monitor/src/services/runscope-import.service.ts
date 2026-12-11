@@ -48,8 +48,9 @@ export class RunscopeImportService {
    * Converts Runscope tests to check files.
    *
    * @param request - the export files or the bucket, the token variable, `--out` and `--dry-run`.
-   * @returns the writer's outcome, the report text and each test's fidelity. A file that already exists refuses the
-   *   whole batch with `Monitor/ImportTargetExists`.
+   * @returns the writer's outcome with its paths prefixed by the `--out` directory as given (as `generate` reports
+   *   them), the report text and each test's fidelity. A file that already exists refuses the whole batch with
+   *   `Monitor/ImportTargetExists`.
    * @throws ImportFileInvalidException - for an export file that is not a Runscope shape.
    * @throws RunscopeTokenMissingException - with `--bucket` and no token.
    * @throws RunscopeRequestFailedException - when a pull request fails.
@@ -61,7 +62,16 @@ export class RunscopeImportService {
       run.plannedFiles,
       request.isDryRun,
     );
-    return { ...outcome, reportText, fidelity: run.fidelity };
+    const directory = request.outputDirectory.replace(/[\\/]+$/, '');
+    const withDirectory = (paths: readonly string[]): string[] =>
+      paths.map((path) => `${directory}/${path}`);
+    return {
+      ...outcome,
+      plannedPaths: withDirectory(outcome.plannedPaths),
+      writtenPaths: withDirectory(outcome.writtenPaths),
+      reportText,
+      fidelity: run.fidelity,
+    };
   }
 
   /**

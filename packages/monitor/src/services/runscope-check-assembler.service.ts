@@ -9,6 +9,7 @@ import type { IMonitorStepConfig } from '../interfaces/i-monitor-step-config.js'
 import type { IMonitorStepScriptsConfig } from '../interfaces/i-monitor-step-scripts-config.js';
 import type { IRunscopeTestExport } from '../interfaces/i-runscope-test-export.js';
 import type { ISecretMoveOutcome } from '../interfaces/i-secret-move-outcome.js';
+import type { ImportItemBuilderService } from './import-item-builder.service.js';
 import type { ImportSecretService } from './import-secret.service.js';
 import type { RunscopeScriptMapperService } from './runscope-script-mapper.service.js';
 import type { RunscopeStepMapperService } from './runscope-step-mapper.service.js';
@@ -53,11 +54,13 @@ export class RunscopeCheckAssemblerService {
    * @param stepMapper - maps each step (section 1).
    * @param scriptMapper - maps each step's scripts (section 6).
    * @param importSecret - moves the secrets of each check and of the environments (design §11).
+   * @param itemBuilder - builds the finding that names a renamed test.
    */
   constructor(
     private readonly stepMapper: RunscopeStepMapperService,
     private readonly scriptMapper: RunscopeScriptMapperService,
     private readonly importSecret: ImportSecretService,
+    private readonly itemBuilder: ImportItemBuilderService,
   ) {}
 
   /**
@@ -82,7 +85,9 @@ export class RunscopeCheckAssemblerService {
    * @param environments - the bucket's mapped environments.
    * @param previous - the previous move's outcome: its moved environments and its secret names, so one value keeps one
    *   name across the bucket and an environment's secrets are not moved twice.
-   * @returns the step findings and the moved files.
+   * @returns the step findings and the moved files. Every finding of the check, its secret moves included, is filed
+   *   under the check's name (the test name as a slug), so `countFidelity` counts the test once; a test whose name is
+   *   not already a slug gets an `exact` finding at `/name` that names it, so the report still shows the Runscope name.
    */
   assembleCheck(
     test: IRunscopeTestExport,
@@ -92,16 +97,25 @@ export class RunscopeCheckAssemblerService {
   ): IMappedTest {
     const environment = this.pickEnvironment(schedule, environments);
     const levels = this.resolveLevels(environment, environments);
-    const items: IImportItem[] = [];
+    const name = toSlug(test.name);
+    const items: IImportItem[] =
+      name === test.name
+        ? []
+        : [
+            this.itemBuilder.exact(
+              { testName: name, stepIndex: null, sourcePath: '/name' },
+              `The Runscope test "${test.name}" becomes the check ${name}.`,
+            ),
+          ];
     const file: IMonitorCheckFile = {
-      name: toSlug(test.name),
+      name,
       ...(test.description !== undefined && { description: test.description }),
       ...(environment !== undefined && {
         environment: environment.mapped.name,
         ...environment.mapped.checkSettings,
       }),
       ...(schedule !== null && { schedule: schedule.mapped.schedule }),
-      steps: this.mapSteps(test, levels, items),
+      steps: this.mapSteps(test, name, levels, items),
     };
     const moved = this.importSecret.moveSecrets(file, previous.environments, previous.secretNames);
     return { items, moved };
@@ -143,9 +157,10 @@ export class RunscopeCheckAssemblerService {
     return parent === undefined ? [environment] : [parent, environment];
   }
 
-  /** Maps the steps in order; an unwritable step is left out, its findings kept. */
+  /** Maps the steps in order, filing their findings under the check's name; an unwritable step is left out. */
   private mapSteps(
     test: IRunscopeTestExport,
+    checkName: string,
     levels: readonly IMappedBucketEnvironment[],
     items: IImportItem[],
   ): IMonitorStepConfig[] {
@@ -153,7 +168,7 @@ export class RunscopeCheckAssemblerService {
     let initialScripts = levels.map((level) => level.initialScript);
     test.steps.forEach((step, stepIndex) => {
       const site: IImportSite = {
-        testName: test.name,
+        testName: checkName,
         stepIndex,
         sourcePath: `/steps/${stepIndex}`,
       };
