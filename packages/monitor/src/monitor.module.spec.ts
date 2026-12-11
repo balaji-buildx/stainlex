@@ -3,7 +3,6 @@ import { createSourcePositionsModule } from '@stainlex/source-positions';
 import { Ajv } from 'ajv';
 import { describe, expect, it } from 'vitest';
 
-import { MonitorCommandNotBuiltException } from './exceptions/monitor-command-not-built.exception.js';
 import type { IMonitorModuleParts } from './interfaces/i-monitor-module-parts.js';
 import type { IMonitorRunReport } from './interfaces/i-monitor-run-report.js';
 import { createMonitorModule } from './monitor.module.js';
@@ -62,7 +61,5 @@ describe('createMonitorModule (F48, task 912)', () => {
     expect(generated.isFailing).toBe(true);
     expect(generated.diagnostics.map(({ code }) => code)).toEqual(['Monitor/ApiModelUnavailable']);
     expect(monitor.explain(report)).toEqual({ checks: [] });
-    const error = new MonitorCommandNotBuiltException('`monitor run` command');
-    expect([error.exitCode, error.code]).toEqual([2, 'monitorCommandNotBuilt']);
   });
 });

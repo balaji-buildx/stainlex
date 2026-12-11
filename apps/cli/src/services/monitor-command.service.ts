@@ -23,8 +23,8 @@ import { MonitorSchemaCommandService } from './monitor-schema-command.service.js
  * so no two of them share a file.
  *
  * @remarks
- * Every subcommand calls `IStainlexCore.monitor`. Until a method's task lands it rejects with
- * `MonitorCommandNotBuiltException`, a `DomainException` with exit code `2`, which `ExitCodeService` already maps.
+ * Every subcommand calls `IStainlexCore.monitor`; a `DomainException` it raises reaches `ExitCodeService`, which maps
+ * its exit code.
  */
 export class MonitorCommandService {
   private readonly envService = new EnvService();

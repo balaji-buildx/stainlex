@@ -19,7 +19,7 @@ import { StepExecutorService } from './services/step-executor.service.js';
 /**
  * Builds the monitor from its parts (F48, design §3.3, appendix D.2): the one entry core's `monitor.wiring.ts` calls.
  *
- * @param parts - the bound ports and shared services; read by each method as its task lands.
+ * @param parts - the bound ports and shared services the methods read.
  * @returns the monitor `IStainlexCore.monitor` exposes.
  * @remarks
  * The two schemas, `run` (with its state store, transitions and Slack notification, task 941), `daemon` (task 944),

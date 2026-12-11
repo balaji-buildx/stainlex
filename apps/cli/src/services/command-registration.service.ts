@@ -128,10 +128,13 @@ export class CommandRegistrationService {
       !isWatchingPreview &&
       !isMonitorDaemon
     ) {
-      actionCommand.error('error: --format jsonl is for lint --watch and preview --watch only.', {
-        exitCode: ExitCode.usage,
-        code: 'stainlex.jsonlFormat',
-      });
+      actionCommand.error(
+        'error: --format jsonl is for lint --watch, preview --watch and monitor daemon only.',
+        {
+          exitCode: ExitCode.usage,
+          code: 'stainlex.jsonlFormat',
+        },
+      );
     }
   }
 
