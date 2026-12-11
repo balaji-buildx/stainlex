@@ -10,13 +10,12 @@ import { createMonitorModule } from './monitor.module.js';
 import { monitorCheckFileSchema } from './schemas/monitor-check-file.schema.js';
 import { monitorRunReportSchema } from './schemas/monitor-run-report.schema.js';
 import { MonitorCiProvider } from './enums/monitor-ci-provider.enum.js';
-import { NotBuiltMonitorStateStore } from './services/not-built.monitor-state-store.js';
+import { JsonFileMonitorStateStore } from './services/json-file.monitor-state-store.js';
 import { NotBuiltScriptSandbox } from './services/not-built.script-sandbox.js';
 import { NotBuiltSlackNotifier } from './services/not-built.slack-notifier.js';
 import { NodeHttpRequester } from './services/node.http-requester.js';
 import { NodeTimer } from './services/node.timer.js';
 import { ScriptPhase } from './enums/script-phase.enum.js';
-import type { IMonitorStateStore } from './ports/monitor-state-store.port.js';
 import type { IScriptSandbox } from './ports/script-sandbox.port.js';
 import type { ISlackNotifier } from './ports/slack-notifier.port.js';
 
@@ -38,7 +37,6 @@ describe('createMonitorModule and the not-built stubs (F48, task 912)', () => {
   it('throws MonitorCommandNotBuiltException from a stub port', async () => {
     const slackNotifier: ISlackNotifier = new NotBuiltSlackNotifier();
     const scriptSandbox: IScriptSandbox = new NotBuiltScriptSandbox();
-    const stateStore: IMonitorStateStore = new NotBuiltMonitorStateStore();
     await expect(
       slackNotifier.post({ webhookUrl: 'http://127.0.0.1/', text: 'x' }, signal),
     ).rejects.toBeInstanceOf(MonitorCommandNotBuiltException);
@@ -67,10 +65,6 @@ describe('createMonitorModule and the not-built stubs (F48, task 912)', () => {
         timeoutMs: 1,
       }),
     ).rejects.toBeInstanceOf(MonitorCommandNotBuiltException);
-    expect(() => stateStore.read('state.json')).toThrow(MonitorCommandNotBuiltException);
-    expect(() => stateStore.write('state.json', { schemaVersion: 1, checks: [] })).toThrow(
-      MonitorCommandNotBuiltException,
-    );
   });
 
   it('rejects every monitor command until its task lands, and serves both schemas', async () => {
@@ -79,7 +73,7 @@ describe('createMonitorModule and the not-built stubs (F48, task 912)', () => {
       monotonicClock: { nowMs: () => 0 },
       httpRequester: new NodeHttpRequester({ nowMs: () => 0 }),
       slackNotifier: new NotBuiltSlackNotifier(),
-      stateStore: new NotBuiltMonitorStateStore(),
+      stateStore: new JsonFileMonitorStateStore(),
       scriptSandbox: new NotBuiltScriptSandbox(),
       timer: new NodeTimer(),
       yamlSourceService: createSourcePositionsModule().yamlSourceService,

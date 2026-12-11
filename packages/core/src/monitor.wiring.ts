@@ -7,7 +7,7 @@ import {
   type IMonitorModuleParts,
   NodeHttpRequester,
   NodeTimer,
-  NotBuiltMonitorStateStore,
+  JsonFileMonitorStateStore,
   NotBuiltScriptSandbox,
   NotBuiltSlackNotifier,
 } from '@stainlex/monitor';
@@ -47,7 +47,7 @@ export function createMonitorMethods(
     monotonicClock,
     httpRequester,
     slackNotifier: new NotBuiltSlackNotifier(),
-    stateStore: new NotBuiltMonitorStateStore(),
+    stateStore: new JsonFileMonitorStateStore(),
     scriptSandbox: new NotBuiltScriptSandbox(),
     timer: new NodeTimer(),
     yamlSourceService,
