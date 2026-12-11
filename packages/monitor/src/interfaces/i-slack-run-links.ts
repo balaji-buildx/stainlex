@@ -9,6 +9,11 @@ export interface ISlackRunLinks {
   viewRunUrl: string | null;
   /** The URL a check file's repo path is appended to, such as `https://host/org/repo/blob/main`; `null` when unknown. */
   editCheckBaseUrl: string | null;
+  /**
+   * Each check result's `file` to its path from the repository root, `/`-separated with no `./`; a check outside the
+   * repository has no entry and so no Edit check link (task 941 fix round 1).
+   */
+  editCheckPaths: ReadonlyMap<string, string>;
   /** Where the report file was saved, named in the message when there is no `viewRunUrl`; `null` when none was written. */
   reportPath: string | null;
   /** The runner's name: `GitHub Actions`, `GitLab CI` or the daemon's host label. */

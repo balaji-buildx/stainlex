@@ -3,6 +3,7 @@ import {
   type IMonitorCheckResult,
   type IMonitorRunReport,
   type IMonitorStepResult,
+  JunitReportService,
   MonitorCheckStatus,
   MonitorNotificationStatus,
   MonitorStepStatus,
@@ -26,11 +27,12 @@ const statusWords: Readonly<Record<MonitorCheckStatus, string>> = {
  *
  * @remarks
  * `json` prints the report as one JSON document, the one `monitor explain` reads; `pretty` prints one line per check,
- * appendix B.2's lines for each failed check, the diagnostics and a summary. `junit` is task 942's. The report's
- * strings are already redacted.
+ * appendix B.2's lines for each failed check, the diagnostics and a summary. `junit` prints JUnit XML (appendix C.3). The
+ * report's strings are already redacted.
  */
 export class MonitorRunReporterService {
   private readonly diagnosticJsonService = new DiagnosticJsonService();
+  private readonly junitReportService = new JunitReportService();
 
   /**
    * @param diagnosticsReporterService - the only writer to stdout and stderr.
@@ -48,6 +50,10 @@ export class MonitorRunReporterService {
       this.diagnosticsReporterService.writeOut(
         `${JSON.stringify(this.toDocument(report), null, 2)}\n`,
       );
+      return;
+    }
+    if (format === OutputFormat.junit) {
+      this.diagnosticsReporterService.writeOut(this.junitReportService.toJunit(report));
       return;
     }
     if (format !== OutputFormat.pretty) {
@@ -76,6 +82,16 @@ export class MonitorRunReporterService {
         ? JSON.stringify(this.toDocument(report))
         : `${report.finishedAt} ${this.renderSummary(report)}`;
     this.diagnosticsReporterService.writeOut(`${line}\n`);
+  }
+
+  /**
+   * Prints a failed pass of the daemon to stderr, as one line, whatever `--format`; stdout keeps one line per run.
+   *
+   * @param message - what failed, already redacted.
+   */
+  reportPassFailure(message: string): void {
+    this.diagnosticsReporterService.writeErr(`error: ${message}
+`);
   }
 
   /** The report with its diagnostics in F4's key order. */

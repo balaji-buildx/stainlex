@@ -40,7 +40,8 @@ export interface IMonitorCore {
    *
    * @param request - the state file, the environment and the build source.
    * @param onRun - receives each run's report.
-   * @param signal - ends the daemon; a run in progress finishes first.
+   * @param signal - ends the daemon (the CLI's first SIGINT or SIGTERM): no new run starts, and the run in progress
+   *   is abandoned, sending nothing and writing no state (design §8.3).
    * @returns once the daemon has ended.
    */
   daemon(

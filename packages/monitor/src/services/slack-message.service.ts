@@ -47,8 +47,8 @@ export class SlackMessageService {
    * Renders the run's messages.
    *
    * @remarks
-   * A check contributes to its route when its `notify` is `every-run`, it failed or was skipped, it recovered or it
-   * missed runs. A route with no contributing check gets no message.
+   * A check contributes to its route when its `notify` is `every-run`, it failed or was skipped, it recovered, it
+   * missed runs or the daemon skipped some of its scheduled runs. A route with no contributing check gets no message.
    *
    * @param report - the run report.
    * @param transitions - what changed for each check since the previous run.
@@ -92,7 +92,10 @@ export class SlackMessageService {
     return contributing.sort((left, right) => this.compareChecks(left, right));
   }
 
-  /** Whether a check reports whatever its `notify`: it failed or was skipped, recovered, or missed runs. */
+  /**
+   * Whether a check reports whatever its `notify`: it failed or was skipped, recovered, missed runs, or skipped
+   * scheduled runs while its previous run was still going.
+   */
   private isCalledFor(
     check: IMonitorCheckResult,
     transition: ICheckTransition | undefined,
@@ -100,7 +103,8 @@ export class SlackMessageService {
     return (
       this.cards.isFailed(check) ||
       transition?.isRecovered === true ||
-      (transition?.missedRuns ?? 0) > 0
+      (transition?.missedRuns ?? 0) > 0 ||
+      check.overlapSkipped > 0
     );
   }
 
@@ -136,6 +140,7 @@ export class SlackMessageService {
     const lines = [
       this.buildTopLine(shown[0], links),
       ...shown.flatMap((check) => this.buildMissedRunLine(transitionByName.get(check.name), links)),
+      ...shown.flatMap((check) => this.buildOverlapLine(check, links)),
       ...this.buildInvalidFileLines(report, links),
     ];
     return { text: lines.join('\n'), attachments };
@@ -149,9 +154,11 @@ export class SlackMessageService {
         `<${this.text.redactOnly(links.viewRunUrl, links.redactionSet)}|${slackLinkTexts.viewRun}>`,
       );
     }
-    if (links.editCheckBaseUrl !== null && firstCheck !== undefined) {
+    const repositoryPath =
+      firstCheck === undefined ? undefined : links.editCheckPaths.get(firstCheck.file);
+    if (links.editCheckBaseUrl !== null && repositoryPath !== undefined) {
       const base = links.editCheckBaseUrl.replace(/\/+$/, '');
-      const url = this.text.redactOnly(`${base}/${firstCheck.file}`, links.redactionSet);
+      const url = this.text.redactOnly(`${base}/${repositoryPath}`, links.redactionSet);
       parts.push(`<${url}|${slackLinkTexts.editCheck}>`);
     }
     const reportNote =
@@ -178,6 +185,14 @@ export class SlackMessageService {
     return [
       `⚠️ Missed runs: *${this.text.sanitize(transition.checkName, links.redactionSet)}* last ran ${this.formatUtc(transition.lastRunAt)}, ${minutesAgo} min ago; about ${transition.missedRuns} runs missed (every ${every})`,
     ];
+  }
+
+  /** `⚠️ *<check>* skipped <n> scheduled runs while the previous run was still going` (design §8.3). */
+  private buildOverlapLine(check: IMonitorCheckResult, links: ISlackRunLinks): string[] {
+    const overlap = this.cards.describeOverlap(check);
+    return overlap === null
+      ? []
+      : [`⚠️ *${this.text.sanitize(check.name, links.redactionSet)}* ${overlap}`];
   }
 
   /** Appendix B.5: `⚠️ <k> check file(s) not run: <path> (<code>)`, one per file, at most five; `k` is the total. */

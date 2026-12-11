@@ -1,6 +1,10 @@
 import { DiagnosticSeverity, type IDiagnostic } from '@stainlex/diagnostics';
 import type { IOpenApiServer } from '@stainlex/openapi';
 
+import {
+  buildEnvironmentVariableMissingMessage,
+  environmentVariableMissingCode,
+} from '../constants/environment-variable-missing.constant.js';
 import { TemplateTokenKind } from '../enums/template-token-kind.enum.js';
 import type { ICheckPreflight } from '../interfaces/i-check-preflight.js';
 import type { ILoadedCheck } from '../interfaces/i-loaded-check.js';
@@ -63,8 +67,8 @@ export class CheckPreflightService {
     const diagnostics = missingEnvironmentNames.map((name) =>
       this.raise(
         check,
-        'Monitor/EnvironmentVariableMissing',
-        `Check "${check.file.name}" uses {{env.${name}}}, which is not set; the check is skipped.`,
+        environmentVariableMissingCode,
+        buildEnvironmentVariableMissingMessage(check.file.name, name),
       ),
     );
     if (scope.apiModel === null && this.requiresApiModel(check, scope)) {

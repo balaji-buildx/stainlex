@@ -90,6 +90,19 @@ export class SlackCardService {
     return slackStatusLabels.passed;
   }
 
+  /**
+   * The sentence the Slack text and the HTML report show for a check whose earlier scheduled fires the daemon skipped
+   * (design §8.3).
+   *
+   * @param check - the check's result.
+   * @returns `skipped <n> scheduled runs while the previous run was still going`, or `null` when it skipped none.
+   */
+  describeOverlap(check: IMonitorCheckResult): string | null {
+    return check.overlapSkipped === 0
+      ? null
+      : `skipped ${check.overlapSkipped} scheduled runs while the previous run was still going`;
+  }
+
   /** The eight fields, two to a row, in the layout's order. */
   private buildFields(
     check: IMonitorCheckResult,

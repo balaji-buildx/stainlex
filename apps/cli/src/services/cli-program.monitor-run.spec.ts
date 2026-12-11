@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join, relative } from 'node:path';
 
 import { createStainlexCore, type IStainlexCore } from '@stainlex/core';
 import {
@@ -83,7 +83,7 @@ async function runCli(
     reporter,
     new ExitCodeService(),
     hostProcess,
-  ).run(['node', 'stainlex', ...args], '/work');
+  ).run(['node', 'stainlex', ...args], process.cwd());
   return { exitCode, stdout: reporter.stdout, stderr: reporter.stderr };
 }
 
@@ -192,6 +192,26 @@ function stateOf(entries: ReadonlyArray<readonly [string, string]>): IMonitorSta
   };
 }
 
+/** Points the GitHub Actions variables at a fake run of `acme/widgets` at `abc123`, checked out at `workspaceRoot`. */
+function stubGithubRun(workspaceRoot: string): void {
+  vi.stubEnv('GITHUB_ACTIONS', 'true');
+  vi.stubEnv('GITHUB_SERVER_URL', 'https://git.example.test');
+  vi.stubEnv('GITHUB_REPOSITORY', 'acme/widgets');
+  vi.stubEnv('GITHUB_RUN_ID', '42');
+  vi.stubEnv('GITHUB_SHA', 'abc123');
+  vi.stubEnv('GITHUB_WORKSPACE', workspaceRoot);
+}
+
+/** The text of the one Slack message a fake Slack received. */
+function readSlackText(slack: IScriptedServerHandle): string {
+  return (JSON.parse(slack.listRecordedRequests()[0]?.body ?? '') as ISlackWebhookBody).text;
+}
+
+/** The text and attachments of the one Slack message a fake Slack received, as sent. */
+function readSlackBody(slack: IScriptedServerHandle): string {
+  return slack.listRecordedRequests()[0]?.body ?? '';
+}
+
 /** The checks a JSON run report ran, by name. */
 function ranNames(stdout: string): string[] {
   return (JSON.parse(stdout) as IMonitorRunReport).checks.map(({ name }) => name);
@@ -243,6 +263,7 @@ describe('stainlex monitor run (F48, task 941)', () => {
           checkDirectory: workspace.directory,
           statePath: workspace.statePath,
           reportPath: null,
+          overlapSkippedByName: new Map(),
           environmentName: null,
           label: null,
           runnerIntervalMs: null,
@@ -398,11 +419,6 @@ describe('stainlex monitor run (F48, task 941)', () => {
     const target = await startTarget();
     const slack = await startSlack(200);
     const [secret = ''] = sentinels.values;
-    vi.stubEnv('GITHUB_ACTIONS', 'true');
-    vi.stubEnv('GITHUB_SERVER_URL', 'https://git.example.test');
-    vi.stubEnv('GITHUB_REPOSITORY', 'acme/widgets');
-    vi.stubEnv('GITHUB_RUN_ID', '42');
-    vi.stubEnv('GITHUB_SHA', 'abc123');
     vi.stubEnv('API_KEY', secret);
     const workspace = writeWorkspace({
       'broken.monitor.yml': checkText('broken', `${target.origin}/broken?key={{env.API_KEY}}`, [
@@ -410,15 +426,146 @@ describe('stainlex monitor run (F48, task 941)', () => {
         '  webhook: "{{env.SLACK_HOOK}}"',
       ]),
     });
+    stubGithubRun(dirname(workspace.directory));
     const { exitCode, stdout } = await runMonitor(workspace);
-    const body = slack.listRecordedRequests()[0]?.body ?? '';
-    const { text } = JSON.parse(body) as ISlackWebhookBody;
+    const body = readSlackBody(slack);
     expect(exitCode).toBe(ExitCode.failed);
-    expect(text).toContain('<https://git.example.test/acme/widgets/actions/runs/42|View full run>');
-    expect(text).toContain('<https://git.example.test/acme/widgets/blob/abc123/');
+    expect(readSlackText(slack)).toBe(
+      'Monitor run completed. <https://git.example.test/acme/widgets/actions/runs/42|View full run> · <https://git.example.test/acme/widgets/blob/abc123/monitors/broken.monitor.yml|Edit check>',
+    );
     expect(body).toContain('GitHub Actions');
     expect(sentinels.scanTexts([body, stdout])).toEqual([]);
     expect(await sentinels.scanFiles([workspace.statePath, workspace.reportPath])).toEqual([]);
+  });
+
+  it('links Edit check by the repository path for a ./-prefixed --dir, and not for a check outside the repository', async () => {
+    const target = await startTarget();
+    const slack = await startSlack(200);
+    const workspace = writeWorkspace({
+      'ok.monitor.yml': checkText('ok', `${target.origin}/ok`, slackEveryRun),
+    });
+    const root = dirname(workspace.directory);
+    stubGithubRun(root);
+    const dottedDirectory = `./${relative(process.cwd(), workspace.directory).replaceAll('\\', '/')}`;
+    await runMonitor({ ...workspace, directory: dottedDirectory });
+    expect(readSlackText(slack)).toBe(
+      'Monitor run completed. <https://git.example.test/acme/widgets/actions/runs/42|View full run> · <https://git.example.test/acme/widgets/blob/abc123/monitors/ok.monitor.yml|Edit check>',
+    );
+    const outside = await startSlack(200);
+    stubGithubRun(join(root, 'elsewhere'));
+    await runMonitor(workspace);
+    expect(readSlackText(outside)).toBe(
+      'Monitor run completed. <https://git.example.test/acme/widgets/actions/runs/42|View full run>',
+    );
+  });
+
+  it('drops View full run under --no-report-file', async () => {
+    const target = await startTarget();
+    const slack = await startSlack(200);
+    const workspace = writeWorkspace({
+      'ok.monitor.yml': checkText('ok', `${target.origin}/ok`, slackEveryRun),
+    });
+    stubGithubRun(dirname(workspace.directory));
+    await runMonitor(workspace, ['--no-report-file']);
+    expect(readSlackText(slack)).toBe(
+      'Monitor run completed. <https://git.example.test/acme/widgets/blob/abc123/monitors/ok.monitor.yml|Edit check>',
+    );
+    expect(existsSync(workspace.reportPath)).toBe(false);
+  });
+
+  it('reports a recovery after a failing run', async () => {
+    const target = await startTarget();
+    const failing: IMonitorState = {
+      schemaVersion: 1,
+      checks: [
+        {
+          name: 'healthy',
+          lastRunAt: '2026-12-11T09:55:00.000Z',
+          lastStatus: MonitorCheckStatus.failed,
+          consecutiveFailures: 2,
+          failingSince: '2026-12-11T09:50:00.000Z',
+          scheduleIntervalMs: null,
+        },
+      ],
+    };
+    const files = {
+      'healthy.monitor.yml': checkText('healthy', `${target.origin}/ok`, [
+        'slack:',
+        '  webhook: "{{env.SLACK_HOOK}}"',
+      ]),
+    };
+    const slack = await startSlack(200);
+    const workspace = writeWorkspace(files, failing);
+    const { exitCode, stdout } = await runMonitor(workspace);
+    expect(exitCode).toBe(ExitCode.success);
+    expect((JSON.parse(stdout) as IMonitorRunReport).checks[0]?.recovered).toBe(true);
+    const card = (JSON.parse(readSlackBody(slack)) as ISlackWebhookBody).attachments[0];
+    expect(card?.fields?.find(({ title }) => title === 'Status')?.value).toBe(
+      'Recovered (after 2 failed runs)',
+    );
+    const pretty = writeWorkspace(files, failing);
+    const printed = await runCli([
+      'monitor',
+      'run',
+      '--dir',
+      pretty.directory,
+      '--state',
+      pretty.statePath,
+      '--no-report-file',
+      '--no-notify',
+    ]);
+    expect(printed.stdout).toContain('PASS healthy (0 ms, recovered)\n');
+  });
+
+  it('reports missed runs when the last run is older than twice the interval', async () => {
+    const target = await startTarget();
+    const files = {
+      'stale.monitor.yml': checkText('stale', `${target.origin}/ok`, [
+        'schedule:',
+        '  every: 5m',
+        'slack:',
+        '  webhook: "{{env.SLACK_HOOK}}"',
+      ]),
+    };
+    const previous = stateOf([['stale', '2026-12-11T09:30:00.000Z']]);
+    const slack = await startSlack(200);
+    const workspace = writeWorkspace(files, previous);
+    const { exitCode, stdout } = await runMonitor(workspace);
+    expect(exitCode).toBe(ExitCode.success);
+    expect((JSON.parse(stdout) as IMonitorRunReport).checks[0]?.missedRuns).toBe(5);
+    expect(readSlackText(slack)).toContain(
+      '⚠️ Missed runs: *stale* last ran 2026-12-11 09:30 UTC, 30 min ago; about 5 runs missed (every 5m)',
+    );
+    const pretty = writeWorkspace(files, previous);
+    const printed = await runCli([
+      'monitor',
+      'run',
+      '--dir',
+      pretty.directory,
+      '--state',
+      pretty.statePath,
+      '--no-report-file',
+      '--no-notify',
+    ]);
+    expect(printed.stdout).toContain('PASS stale (0 ms, about 5 runs missed)\n');
+  });
+
+  it('keeps the run and fails it with Monitor/ReportFileUnwritable when the report file cannot be written', async () => {
+    const target = await startTarget();
+    const workspace = writeWorkspace({ 'ok.monitor.yml': checkText('ok', `${target.origin}/ok`) });
+    const reportPath = join(workspace.directory, 'ok.monitor.yml', 'report.html');
+    const { exitCode, stdout } = await runMonitor({ ...workspace, reportPath }, ['--no-notify']);
+    const report = JSON.parse(stdout) as IMonitorRunReport;
+    expect(exitCode).toBe(ExitCode.failed);
+    expect(report.checks[0]?.status).toBe(MonitorCheckStatus.passed);
+    expect(report.diagnostics.map(({ code, severity }) => [code, severity])).toEqual([
+      ['Monitor/ReportFileUnwritable', 'error'],
+    ]);
+    expect(report.isFailing).toBe(true);
+    expect(JSON.parse(readFileSync(workspace.statePath, 'utf8'))).toMatchObject({
+      checks: [{ name: 'ok', lastStatus: MonitorCheckStatus.passed }],
+    });
+    expect(existsSync(`${reportPath}.tmp`)).toBe(false);
   });
 
   it('prints one line per check and the failure lines under pretty', async () => {
@@ -448,5 +595,31 @@ describe('stainlex monitor run (F48, task 941)', () => {
       '1 of 2 checks passed, 1 failed, 0 skipped; Slack: 0 sent, 0 failed\n',
     );
     expect(existsSync(workspace.reportPath)).toBe(false);
+  });
+
+  it('prints the JUnit XML under --format junit', async () => {
+    const target = await startTarget();
+    const workspace = writeWorkspace({
+      'ok.monitor.yml': checkText('ok', `${target.origin}/ok`),
+      'broken.monitor.yml': checkText('broken', `${target.origin}/broken`),
+    });
+    const { exitCode, stdout } = await runCli([
+      '--format',
+      'junit',
+      'monitor',
+      'run',
+      '--dir',
+      workspace.directory,
+      '--state',
+      workspace.statePath,
+      '--no-report-file',
+      '--no-notify',
+    ]);
+    expect(exitCode).toBe(ExitCode.failed);
+    expect(stdout.startsWith('<?xml version="1.0" encoding="UTF-8"?>\n<testsuites ')).toBe(true);
+    expect(stdout).toContain('<testsuite name="broken" tests="1" failures="1"');
+    expect(stdout).toContain('<testsuite name="ok" tests="1" failures="0"');
+    expect(stdout).toContain('type="assertion"');
+    expect(stdout.endsWith('</testsuites>\n')).toBe(true);
   });
 });

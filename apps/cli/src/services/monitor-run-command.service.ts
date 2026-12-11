@@ -76,6 +76,7 @@ export class MonitorRunCommandService {
             runnerIntervalMs: options.runnerInterval ?? null,
             isNotifying: options.notify,
             reportPath: options.reportFile === false ? null : options.reportFile,
+            overlapSkippedByName: new Map(),
             environment: inputs.resolveEnvironment(),
             buildSource: inputs.toBuildSource(globals),
           },

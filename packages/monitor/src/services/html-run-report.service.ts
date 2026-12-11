@@ -1,4 +1,4 @@
-import { createWriteStream, mkdirSync } from 'node:fs';
+import { createWriteStream, mkdirSync, renameSync, rmSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
@@ -39,13 +39,14 @@ export class HtmlRunReportService {
   ) {}
 
   /**
-   * Writes the report file, replacing it whole.
+   * Writes the report file, replacing it whole: streamed to `<path>.tmp`, then renamed, so a crash or a failed write
+   * never leaves half a report for CI to upload.
    *
    * @param path - where to write; its directory is created when missing.
    * @param report - the run report, already redacted.
    * @param transitions - what changed for each check, for the `Recovered (after <k> failed runs)` status.
    * @param links - the runner, the environment and the redaction set.
-   * @returns once the file is flushed; rejects when it cannot be written.
+   * @returns once the file is in place; rejects when it cannot be written, after removing the temporary file.
    */
   async write(
     path: string,
@@ -53,11 +54,18 @@ export class HtmlRunReportService {
     transitions: readonly ICheckTransition[],
     links: ISlackRunLinks,
   ): Promise<void> {
-    mkdirSync(dirname(path), { recursive: true });
-    await pipeline(
-      Readable.from(this.renderChunks(report, transitions, links)),
-      createWriteStream(path, { encoding: 'utf8' }),
-    );
+    const temporaryPath = `${path}.tmp`;
+    try {
+      mkdirSync(dirname(path), { recursive: true });
+      await pipeline(
+        Readable.from(this.renderChunks(report, transitions, links)),
+        createWriteStream(temporaryPath, { encoding: 'utf8' }),
+      );
+      renameSync(temporaryPath, path);
+    } catch (error) {
+      rmSync(temporaryPath, { force: true });
+      throw error;
+    }
   }
 
   /** The header, one chunk per check in the report's order, the diagnostics and the tail. */
@@ -131,6 +139,7 @@ export class HtmlRunReportService {
       `<section class="check ${state}">`,
       `<h2>${this.escape(`${label}: ${check.name}`, links)}</h2>`,
       `<p>${this.escape(check.file, links)} · attempt ${check.attempts} of ${check.maxAttempts} · ${Math.round(check.durationMs)} ms</p>`,
+      ...this.renderOverlap(check, links),
       '<dl>',
       this.renderField(
         slackFieldTitles.status,
@@ -164,6 +173,12 @@ export class HtmlRunReportService {
       ...check.steps.flatMap((step) => this.renderStepDetail(step, links)),
       '</section>',
     ]);
+  }
+
+  /** The check's skipped scheduled runs (design §8.3), as one paragraph; nothing when it skipped none. */
+  private renderOverlap(check: IMonitorCheckResult, links: ISlackRunLinks): string[] {
+    const overlap = this.cards.describeOverlap(check);
+    return overlap === null ? [] : [`<p>${this.escape(`This check ${overlap}.`, links)}</p>`];
   }
 
   /** One step's row: index, status, response time and label. */

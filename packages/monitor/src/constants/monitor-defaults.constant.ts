@@ -15,3 +15,15 @@ export const maxConcurrentChecks = 4;
 
 /** The description of a `matchesSchema` assertion result: what the schema assertion records and the Slack card counts (appendix A.6). */
 export const matchesSchemaDescription = 'matchesSchema';
+
+/**
+ * The longest the daemon sleeps before it reads the check files and the state again (design §8.3), so a new or edited
+ * check is picked up within a minute even when every scheduled check is hours away.
+ */
+export const daemonRescanIntervalMs = 60_000;
+
+/** The folder beside the state file where the daemon saves each run's HTML report (the "View full run" note). */
+export const daemonReportDirectoryName = 'reports';
+
+/** How many of its HTML reports the daemon keeps, newest first; older ones are deleted, so disk use stays bounded. */
+export const daemonReportsKept = 20;
