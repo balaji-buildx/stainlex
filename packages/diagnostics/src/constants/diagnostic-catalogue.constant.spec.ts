@@ -109,6 +109,14 @@ describe('diagnosticCatalogue', () => {
       owner: 'F1',
     });
   });
+
+  it('catalogues Monitor/CheckFileInvalid at Error, owner F48', () => {
+    expect(diagnosticCatalogue).toContainEqual({
+      code: 'Monitor/CheckFileInvalid',
+      allowedSeverities: [DiagnosticSeverity.error],
+      owner: 'F48',
+    });
+  });
 });
 
 describe('severityRank', () => {

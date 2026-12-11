@@ -222,6 +222,24 @@ code, except at Fatal severity.
 | `Action/PushMergesRefused` | Note | `push` mode cannot integrate the push's merges one by one: a merged pull request with the action's own preview comment came with any other merged pull request, previewed or not, or its merge is not the pushed tip (names every one in commit order, marking those not previewed); or the push event lists 2048 or more commits, so it may be truncated. The run fails and neither `merge` nor `build` runs. Stainlex-only (M6b task 589, 2026-11-16; widened 2026-11-21) | [F40](f40-preview-builds-and-ci.md) |
 | `Action/PreviewCommentNotPosted` | Note | The fork-safe comment job posted nothing and did not fail: no comment document was found in `output_dir`, or no open pull request is still at the run's head commit (a newer push or a close overtook the run); names the reason. Stainlex-only (M6b task 589, 2026-11-16) | [F40](f40-preview-builds-and-ci.md) |
 | `Action/CommitMessageNotComputed` | Warning if the parent side of the diff does not build (located at the parent's first failure, with a fix naming F41's break detection); Note otherwise | `build` could not compute its commit message from the SDK model diff ([F38](f38-versioning-and-release.md)), so each generated commit carries the fixed `chore: update generated SDK` and the release type may be understated; names the reason. Raised on the repository's first commit (a full checkout with no parent to diff from, Note), when the parent side of the diff does not build, as on a push that fixes a broken config (Warning), and when the checkout side does not build, which fails the build anyway (Note). A shallow checkout without the parent fails with `buildBaseMissing` instead. Stainlex-only (M7 follow-up, 2026-12-06; Warning added in its fix round 1) | [F40](f40-preview-builds-and-ci.md) |
+| `Monitor/CheckFileInvalid` | Error | A check or environments file fails its schema or is not YAML; names the path and the rule | [F48](f48-stainlex-monitor.md) |
+| `Monitor/CheckNameDuplicate` | Error | A second file declares a name already used | [F48](f48-stainlex-monitor.md) |
+| `Monitor/JsonPathUnsupported` | Error | An assertion or extraction path is outside the subset | [F48](f48-stainlex-monitor.md) |
+| `Monitor/ScheduleInvalid` | Error | A duration or cron expression does not parse or is out of range | [F48](f48-stainlex-monitor.md) |
+| `Monitor/OperationUnknown` | Error | `call` names no method of the SDK model; names the nearest | [F48](f48-stainlex-monitor.md) |
+| `Monitor/OperationNotFound` | Warning | A `request` step with `matchesSchema` matches no spec path | [F48](f48-stainlex-monitor.md) |
+| `Monitor/ApiModelUnavailable` | Error | `call` or `matchesSchema` with no loadable spec and config | [F48](f48-stainlex-monitor.md) |
+| `Monitor/ResponseSchemaMissing` | Warning | The operation has no JSON schema for the received status | [F48](f48-stainlex-monitor.md) |
+| `Monitor/EnvironmentVariableMissing` | Error | A `{{env.NAME}}` the check uses is unset; the check is skipped | [F48](f48-stainlex-monitor.md) |
+| `Monitor/LiteralSecret` | Warning | A literal value where a secret belongs (design §4) | [F48](f48-stainlex-monitor.md) |
+| `Monitor/SlackWebhookMissing` | Error | `slack.webhook` is not an `{{env.NAME}}` reference | [F48](f48-stainlex-monitor.md) |
+| `Monitor/StateUnreadable` | Warning | The state file exists but does not parse or validate; treated as empty | [F48](f48-stainlex-monitor.md) |
+| `Monitor/ScheduleBelowRunnerMinimum` | Warning | `init --ci` with a check scheduled below the runner's 5 minutes | [F48](f48-stainlex-monitor.md) |
+| `Monitor/InitTargetExists` | Error | `init` would overwrite a file | [F48](f48-stainlex-monitor.md) |
+| `Monitor/ImportFileInvalid` | Error | An import file is not JSON or not a recognised Runscope shape | [F48](f48-stainlex-monitor.md) |
+| `Monitor/ImportTargetExists` | Error | The importer or generate would overwrite a file | [F48](f48-stainlex-monitor.md) |
+
+**Dated 2026-12-11 (F48).** The Monitor/* family: the 16 rows at the end of the table above, from the M13 design appendix §E.
 
 **Out of scope**
 - The meaning of each individual code. Each code is specified by the feature that raises it.
