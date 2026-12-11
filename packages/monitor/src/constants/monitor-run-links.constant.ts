@@ -1,0 +1,51 @@
+/**
+ * The CI variables `monitor run` reads from the environment core passes in, to link the Slack card to the run and to
+ * the check files (F48, the 2026-12-11 card layout and "View full run" notes).
+ *
+ * @remarks
+ * UNCONFIRMED: the names are the CI systems' documented default variables, not a pinned read of their docs.
+ */
+export const githubRunVariables = {
+  /** `true` inside a GitHub Actions job. */
+  isActions: 'GITHUB_ACTIONS',
+  /** The server's origin, such as `https://github.com`. */
+  serverUrl: 'GITHUB_SERVER_URL',
+  /** `owner/repo`. */
+  repository: 'GITHUB_REPOSITORY',
+  /** The workflow run's id; the run page lists its artifacts. */
+  runId: 'GITHUB_RUN_ID',
+  /** The commit the run checked out. */
+  commitSha: 'GITHUB_SHA',
+} as const;
+
+/** GitLab CI's counterparts of {@link githubRunVariables} (UNCONFIRMED, as above). */
+export const gitlabRunVariables = {
+  /** `true` inside a GitLab CI job. */
+  isCi: 'GITLAB_CI',
+  /** The job's page; `<url>/artifacts/browse` lists its artifacts. */
+  jobUrl: 'CI_JOB_URL',
+  /** The project's page. */
+  projectUrl: 'CI_PROJECT_URL',
+  /** The commit the job checked out. */
+  commitSha: 'CI_COMMIT_SHA',
+} as const;
+
+/** The variables, in order, whose value names the host outside CI (the daemon's runner label). */
+export const hostLabelVariables: readonly string[] = ['HOSTNAME', 'COMPUTERNAME'];
+
+/** The Slack card's and the HTML report's `Runner` value for each runner. */
+export const runnerLabels = {
+  github: 'GitHub Actions',
+  gitlab: 'GitLab CI',
+  /** Outside CI, when no host variable is set. */
+  unknownHost: 'local',
+} as const;
+
+/** The value of a CI flag variable that is on. */
+export const ciFlagOn = 'true';
+
+/** Why a route's result is `notSent` (appendix C.2's `reason`). */
+export const notSentReasons = {
+  notNotifying: 'not sent: --no-notify',
+  nothingToReport: 'not sent: no check routed here called for a message',
+} as const;

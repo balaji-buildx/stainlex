@@ -159,3 +159,11 @@ Dated 2026-12-11 (controller, pre-flight). Appendix 1 is not rewritten; where it
    order, redacted (`[]` with no script). `scriptsRun: number` is how many of those scripts ran. `scriptsPassed:
    number` is how many of them passed, meaning each ended without a script failure and with no failed assertion. A
    step with no script carries `0` and `0`.
+8. **D.2 `monitor run` (task 941, dated 2026-12-11).** `IMonitorCore.run(request, signal: AbortSignal)`: the CLI's
+   first SIGINT or SIGTERM aborts it, and an interrupted run sends nothing and writes neither the state nor the report
+   file (design §8.3). `IMonitorRunRequest` gains `reportPath: string | null` (`--report-file`, default
+   `.stainlex/monitor-report.html`; `null` under `--no-report-file`): the self-contained HTML run report the Slack
+   card's "View full run" reaches through the CI artifact. A named check that is not loaded throws
+   `MonitorCheckUnknownException` (code `unknownCheck`, exit 2). Each Slack route gets one notification result; a
+   route with no message is `notSent` with its reason. A `429` whose `Retry-After` exceeds 60 s is not waited for:
+   that delivery fails with the reason.

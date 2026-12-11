@@ -87,6 +87,35 @@ describe('the monitor workflow templates', () => {
     expect(text).toContain('restore-keys: |\n            stainlex-monitor-state-\n');
   });
 
+  it('keeps the HTML run report as a 7-day artifact', () => {
+    const github = run(quiet);
+    const githubText = readFileSync(join(github.root, githubPath), 'utf8');
+    expect(githubText).toContain(
+      [
+        '      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1',
+        '        if: always()',
+        '        with:',
+        '          name: stainlex-monitor-report',
+        '          path: .stainlex/monitor-report.html',
+        '          retention-days: 7',
+      ].join('\n'),
+    );
+    const gitlab = run(quiet, MonitorCiProvider.gitlab);
+    const gitlabText = readFileSync(
+      join(gitlab.root, gitlab.outcome.writtenPaths[0] ?? ''),
+      'utf8',
+    );
+    expect(gitlabText).toContain(
+      [
+        '  artifacts:',
+        '    when: always',
+        '    paths:',
+        '      - .stainlex/monitor-report.html',
+        '    expire_in: 7 days',
+      ].join('\n'),
+    );
+  });
+
   it('never overwrites an existing workflow', () => {
     const first = run(quiet);
     const original = readFileSync(join(first.root, githubPath), 'utf8');

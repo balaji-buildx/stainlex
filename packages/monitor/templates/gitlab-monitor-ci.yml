@@ -3,7 +3,8 @@
 # recovery is reported once.
 #
 # Create the schedule in the project's CI/CD schedules settings (UNCONFIRMED, like every fact about GitLab CI used
-# here: the `rules` condition, the `cache` keys, the schedule settings). Set STAINLEX_RUNNER_INTERVAL below to the
+# here: the `rules` condition, the `cache` and `artifacts` keys, the schedule settings). The job keeps the HTML run
+# report for 7 days; the Slack card's "View full run" opens the job's artifacts. Set STAINLEX_RUNNER_INTERVAL below to the
 # interval of that schedule; a monitor that runs more often than the schedule fires cannot be honoured.
 #
 # The install line needs the published @stainlex/cli release (task 992); until then replace it with a local
@@ -21,3 +22,8 @@ stainlex-monitor:
       - .stainlex/
   script:
     - __INSTALL_COMMAND__ monitor run --due --runner-interval "$STAINLEX_RUNNER_INTERVAL" --state .stainlex/monitor-state.json
+  artifacts:
+    when: always
+    paths:
+      - .stainlex/monitor-report.html
+    expire_in: 7 days

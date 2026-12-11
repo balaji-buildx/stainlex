@@ -69,11 +69,15 @@ export class SlackCardService {
     return { color: slackPassedColor, title, fields };
   }
 
-  /** `Passed`, `Failed`, `Skipped` or `Recovered (after <k> failed runs)`; `k` is the transition's, `0` when it has none. */
-  private describeStatus(
-    check: IMonitorCheckResult,
-    transition: ICheckTransition | undefined,
-  ): string {
+  /**
+   * The card's `Status` value, which the HTML run report shows too.
+   *
+   * @param check - the check's result.
+   * @param transition - what changed for the check since the previous run; `undefined` when nothing did.
+   * @returns `Passed`, `Failed`, `Skipped` or `Recovered (after <k> failed runs)`; `k` is the transition's, `0`
+   *   when it has none.
+   */
+  describeStatus(check: IMonitorCheckResult, transition: ICheckTransition | undefined): string {
     if (check.status === MonitorCheckStatus.skipped) {
       return slackStatusLabels.skipped;
     }
@@ -126,9 +130,12 @@ export class SlackCardService {
    * Adds up a check's last attempt. The run report has no request, script or schema counters, so each is derived: a
    * request is a step with a `request` that was not `notRun`; an assertion counts when it passed or failed (a
    * skipped one is neither); a schema check is an assertion described `matchesSchema`; scripts are the sums of each step's `scriptsRun` and `scriptsPassed`; the response time sums the
-   * `timeMs` of every response.
+   * `timeMs` of every response. The HTML run report shows the same counts.
+   *
+   * @param steps - the steps of the check's last attempt.
+   * @returns the card's counts.
    */
-  private countSteps(steps: readonly IMonitorStepResult[]): ICardCounts {
+  countSteps(steps: readonly IMonitorStepResult[]): ICardCounts {
     const assertions = steps.flatMap((step) => step.assertions).filter(this.isEvaluated);
     const schemaChecks = assertions.filter(
       (assertion) => assertion.description === matchesSchemaDescription,

@@ -12,6 +12,8 @@ import { GenerateStepBuilderService } from './services/generate-step-builder.ser
 import { MonitorGenerateService } from './services/monitor-generate.service.js';
 import { CheckRunService } from './services/check-run.service.js';
 import { MonitorRunService } from './services/monitor-run.service.js';
+import { NotificationService } from './services/notification.service.js';
+import { SecretRedactionService } from './services/secret-redaction.service.js';
 import { StepExecutorService } from './services/step-executor.service.js';
 
 /**
@@ -20,7 +22,8 @@ import { StepExecutorService } from './services/step-executor.service.js';
  * @param parts - the bound ports and shared services; read by each method as its task lands.
  * @returns the monitor `IStainlexCore.monitor` exposes.
  * @remarks
- * The two schemas, `run`, `init`, `import runscope` and `generate` are served now. `daemon` and `explain` throw, or
+ * The two schemas, `run` (with its state store, transitions and Slack notification, task 941), `init`,
+ * `import runscope` and `generate` are served now. `daemon` and `explain` throw, or
  * reject with, {@link MonitorCommandNotBuiltException} until their tasks replace their bindings here (pre-flight C3), so
  * a half-built monitor never reports a result.
  */
@@ -38,13 +41,13 @@ export function createMonitorModule(parts: IMonitorModuleParts): IMonitorCore {
       parts.timer,
       parts.monotonicClock,
     ),
-    parts.loadApiModel,
-    parts.clock,
+    new NotificationService(parts.slackNotifier, parts.timer, new SecretRedactionService()),
+    parts,
   );
   return {
     checkFileSchema: monitorCheckFileSchema,
     runReportSchema: monitorRunReportSchema,
-    run: (request) => monitorRunService.run(request),
+    run: (request, signal) => monitorRunService.run(request, signal),
     daemon: () => Promise.reject(new MonitorCommandNotBuiltException('`monitor daemon` command')),
     init: (request) => initService.init(request),
     importRunscope: (request) => runscopeImportService.importRunscope(request),

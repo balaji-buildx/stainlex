@@ -22,7 +22,11 @@ import { LoopbackOnlyHttpRequester } from '../test-support/loopback-only.spec-su
 import { buildCheckFileLoader, writeMonitorDirectory } from './check-file-loader.spec-support.js';
 import { CheckRunService } from './check-run.service.js';
 import { MonitorRunService } from './monitor-run.service.js';
+import { JsonFileMonitorStateStore } from './json-file.monitor-state-store.js';
 import { NodeHttpRequester } from './node.http-requester.js';
+import { NotificationService } from './notification.service.js';
+import { SecretRedactionService } from './secret-redaction.service.js';
+import { WebhookSlackNotifier } from './webhook.slack-notifier.js';
 import { buildCardsApiModel } from './operation-model.spec-support.js';
 import { StepExecutorService } from './step-executor.service.js';
 import { RefusingScriptSandbox } from '../test-support/refusing-script-sandbox.spec-support.js';
@@ -143,8 +147,8 @@ async function runMonitor(
       timer,
       clock,
     ),
-    loader,
-    clock,
+    new NotificationService(new WebhookSlackNotifier(sender), timer, new SecretRedactionService()),
+    { clock, stateStore: new JsonFileMonitorStateStore(), loadApiModel: loader },
   );
   const request: IMonitorRunRequest = {
     checkDirectory: directory,
@@ -155,6 +159,7 @@ async function runMonitor(
     label: null,
     runnerIntervalMs: null,
     isNotifying: false,
+    reportPath: null,
     environment,
     buildSource: {
       startDirectory: directory,
@@ -164,7 +169,7 @@ async function runMonitor(
       allowRemoteRefs: false,
     },
   };
-  const report = await service.run(request);
+  const report = await service.run(request, new AbortController().signal);
   expect(reportValidator(report), JSON.stringify(reportValidator.errors)).toBe(true);
   return report;
 }

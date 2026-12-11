@@ -3,6 +3,7 @@ import { type Command, InvalidArgumentError, Option } from 'commander';
 
 import {
   monitorDefaultCheckDirectory,
+  monitorDefaultReportPath,
   monitorDefaultStatePath,
 } from '../constants/monitor-command-defaults.constant.js';
 import type { ICliOptions } from '../interfaces/i-cli-options.js';
@@ -31,8 +32,9 @@ export class MonitorRunCommandService {
   ) {}
 
   /**
-   * Adds `run [names...]` with `--dir`, `--state`, `--due`, `--environment`, `--label`, `--runner-interval` and
-   * `--no-notify`: runs the selected checks once.
+   * Adds `run [names...]` with `--dir`, `--state`, `--due`, `--environment`, `--label`, `--runner-interval`,
+   * `--no-notify`, `--report-file` and `--no-report-file`: runs the selected checks once; the first SIGINT or SIGTERM
+   * interrupts the run, which then sends nothing and writes no file.
    *
    * @param monitor - the `monitor` command.
    * @param commandRun - the run the command calls the monitor for and records its exit code on.
@@ -55,20 +57,30 @@ export class MonitorRunCommandService {
         ).argParser((text: string) => this.parseRunnerInterval(text)),
       )
       .option('--no-notify', 'do not post to Slack')
+      .option(
+        '--report-file <file>',
+        'the self-contained HTML run report',
+        monitorDefaultReportPath,
+      )
+      .option('--no-report-file', 'do not write the HTML run report')
       .action(async (names: string[], options: IMonitorRunCommandOptions, command: Command) => {
         const globals = command.optsWithGlobals<ICliOptions>();
-        const report = await commandRun.stainlexCore.monitor.run({
-          names,
-          isDueOnly: options.due,
-          checkDirectory: options.dir,
-          statePath: options.state,
-          environmentName: options.environment ?? null,
-          label: options.label ?? null,
-          runnerIntervalMs: options.runnerInterval ?? null,
-          isNotifying: options.notify,
-          environment: inputs.resolveEnvironment(),
-          buildSource: inputs.toBuildSource(globals),
-        });
+        const report = await commandRun.stainlexCore.monitor.run(
+          {
+            names,
+            isDueOnly: options.due,
+            checkDirectory: options.dir,
+            statePath: options.state,
+            environmentName: options.environment ?? null,
+            label: options.label ?? null,
+            runnerIntervalMs: options.runnerInterval ?? null,
+            isNotifying: options.notify,
+            reportPath: options.reportFile === false ? null : options.reportFile,
+            environment: inputs.resolveEnvironment(),
+            buildSource: inputs.toBuildSource(globals),
+          },
+          commandRun.interruptSignal,
+        );
         this.monitorRunReporterService.reportRun(report, globals.format);
         commandRun.exitCode = this.exitCodeService.resolveMonitorRunExitCode(report);
       });

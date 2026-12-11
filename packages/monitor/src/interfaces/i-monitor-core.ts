@@ -27,10 +27,13 @@ export interface IMonitorCore {
   /**
    * Runs the selected checks once, posts to Slack and writes the state (`monitor run`, design §5).
    *
-   * @param request - the checks, the state file, the environment and the build source.
+   * @param request - the checks, the state file, the report file, the environment and the build source.
+   * @param signal - interrupts the run (the CLI's first SIGINT or SIGTERM): an interrupted run sends nothing and
+   *   writes neither the state nor the report file (design §8.3).
    * @returns the run's report; a failed check is a result in it, never a rejection.
+   * @throws MonitorCheckUnknownException (exit `2`) when a named check is not loaded.
    */
-  run(request: IMonitorRunRequest): Promise<IMonitorRunReport>;
+  run(request: IMonitorRunRequest, signal: AbortSignal): Promise<IMonitorRunReport>;
 
   /**
    * Runs every check when it is due, until `signal` aborts (`monitor daemon`, design §8.3).
