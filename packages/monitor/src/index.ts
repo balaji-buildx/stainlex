@@ -186,3 +186,4 @@ export {
   javaScriptBuiltInGlobals,
   runscopeShimGlobals,
 } from './constants/runscope-shim-globals.constant.js';
+export { MonitorInitService } from './services/monitor-init.service.js';

@@ -1,0 +1,23 @@
+# Scheduled monitors (F48, `stainlex monitor init --ci gitlab`). Paste the `stainlex-monitor` job into
+# `.gitlab-ci.yml`. The job runs the monitors that are due and keeps their state in the cache, so a failure or a
+# recovery is reported once.
+#
+# Create the schedule in the project's CI/CD schedules settings (UNCONFIRMED, like every fact about GitLab CI used
+# here: the `rules` condition, the `cache` keys, the schedule settings). Set STAINLEX_RUNNER_INTERVAL below to the
+# interval of that schedule; a monitor that runs more often than the schedule fires cannot be honoured.
+#
+# The install line needs the published @stainlex/cli release (task 992); until then replace it with a local
+# install of stainlex.
+# __ENVIRONMENT_NOTE__
+stainlex-monitor:
+  image: node:24-slim
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "schedule"'
+  variables:
+    STAINLEX_RUNNER_INTERVAL: 5m
+  cache:
+    key: stainlex-monitor-state
+    paths:
+      - .stainlex/
+  script:
+    - __INSTALL_COMMAND__ monitor run --due --runner-interval "$STAINLEX_RUNNER_INTERVAL" --state .stainlex/monitor-state.json
