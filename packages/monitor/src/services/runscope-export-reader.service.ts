@@ -102,11 +102,16 @@ export class RunscopeExportReaderService {
   }
 
   /**
-   * @param path - the file.
+   * Finds the keys the interfaces do not list in one validated export, by JSON Pointer.
+   *
+   * @remarks
+   * Public so a bucket pull reports unknown keys the same way a file read does.
+   *
+   * @param path - the file, or the API route a pull read the content from.
    * @param file - its validated content.
    * @returns each key the interfaces do not list, by JSON Pointer.
    */
-  private findUnknownFields(path: string, file: IRunscopeExportFile): IRunscopeUnknownField[] {
+  findUnknownFields(path: string, file: IRunscopeExportFile): IRunscopeUnknownField[] {
     let validate = validateStrictRunscopeEnvironment;
     if (Array.isArray(file)) {
       validate = validateStrictRunscopeTestExportList;

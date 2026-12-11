@@ -141,3 +141,9 @@ export { RunscopeExtractionMapperService } from './services/runscope-extraction-
 export { RunscopePathMapperService } from './services/runscope-path-mapper.service.js';
 export { RunscopePayloadMapperService } from './services/runscope-payload-mapper.service.js';
 export { RunscopeStepMapperService } from './services/runscope-step-mapper.service.js';
+export { runscopeApiBaseUrl, runscopeApiRoutes } from './constants/runscope-api.constant.js';
+export type { IRunscopeApiSettings } from './interfaces/i-runscope-api-settings.js';
+export { RunscopeRequestFailedException } from './exceptions/runscope-request-failed.exception.js';
+export { RunscopeTokenMissingException } from './exceptions/runscope-token-missing.exception.js';
+export { RunscopeApiClient } from './services/runscope-api-client.service.js';
+export { RunscopeBucketPullService } from './services/runscope-bucket-pull.service.js';
