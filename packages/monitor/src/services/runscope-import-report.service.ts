@@ -9,7 +9,7 @@ import type { IRunscopeTestFidelity } from '../interfaces/i-runscope-test-fideli
 
 /** The engine note the report states once (design decision U-5). */
 const engineNote =
-  "Scripts run on Deno, not on Runscope's V8 3.28 engine, so a script may behave differently from how it did in Runscope.";
+  "Scripts run in Deno behind a Runscope-compatible shim, not on Runscope's V8 3.28 engine, so their behaviour can differ.";
 
 /** The line a section prints when it has nothing to list. */
 const emptySection = 'None.';

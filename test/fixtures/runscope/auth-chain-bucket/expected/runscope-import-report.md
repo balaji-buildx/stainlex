@@ -4,9 +4,9 @@ Imported 2026-12-11 by stainlex 0.0.0 from auth-chain-bucket/tests.json.
 
 | Test | Steps | Converted | With changes | Needs attention | Unchanged % |
 |---|---|---|---|---|---|
-| basic-auth-admin | 3 | 1 | 2 | 0 | 33.3% |
-| header-secrets | 4 | 1 | 3 | 0 | 25.0% |
-| token-then-resource | 4 | 3 | 1 | 0 | 75.0% |
+| basic-auth-admin | 3 | 3 | 0 | 0 | 100.0% |
+| header-secrets | 4 | 4 | 0 | 0 | 100.0% |
+| token-then-resource | 4 | 4 | 0 | 0 | 100.0% |
 
 ## Converted
 
@@ -25,6 +25,8 @@ Imported 2026-12-11 by stainlex 0.0.0 from auth-chain-bucket/tests.json.
 - `basic-auth-admin` step 0: The value "200" is written as the number 200. — `/steps/0/assertions/0/value`
 - `header-secrets` step 0: The value "200" is written as the number 200. — `/steps/0/assertions/0/value`
 - `token-then-resource` step 0: The value "200" is written as the number 200. — `/steps/0/assertions/0/value`
+- `header-secrets` step 0: The body parses as JSON and is written as request.json; the check file has no body key. — `/steps/0/body`
+- `token-then-resource` step 0: The body parses as JSON and is written as request.json; the check file has no body key. — `/steps/0/body`
 - `header-secrets` step 0: The header "Content-Type" is kept. — `/steps/0/headers/Content-Type`
 - `token-then-resource` step 0: The header "Content-Type" is kept. — `/steps/0/headers/Content-Type`
 - `basic-auth-admin` step 0: The method is GET. — `/steps/0/method`
@@ -122,8 +124,6 @@ Imported 2026-12-11 by stainlex 0.0.0 from auth-chain-bucket/tests.json.
 - import settings: 1 variable(s) are written to environments.yml; a secret-shaped value moves to {{env.NAME}} (shape:environment.initial_variables is UNCONFIRMED). — `/environments/0/initial_variables`
 - import settings: The shared environment "Shared" is merged under this one; this one's values win. — `/environments/0/parent_environment_id`
 - import settings: 1 variable(s) are written to environments.yml; a secret-shaped value moves to {{env.NAME}} (shape:environment.initial_variables is UNCONFIRMED). — `/environments/1/initial_variables`
-- `header-secrets` step 0: The body parses as JSON and is written as request.json; the check file has no body key. — `/steps/0/body`
-- `token-then-resource` step 0: The body parses as JSON and is written as request.json; the check file has no body key. — `/steps/0/body`
 
 ## Needs attention
 
@@ -154,4 +154,4 @@ Imported 2026-12-11 by stainlex 0.0.0 from auth-chain-bucket/tests.json.
 
 ## Engine note
 
-Scripts run on Deno, not on Runscope's V8 3.28 engine, so a script may behave differently from how it did in Runscope.
+Scripts run in Deno behind a Runscope-compatible shim, not on Runscope's V8 3.28 engine, so their behaviour can differ.

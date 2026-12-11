@@ -235,7 +235,7 @@ export class RunscopeEnvironmentMapperService {
       return { value: null, items: [this.itemBuilder.exact(at, 'No retry: retries stays 0.')] };
     }
     const reason = `retry_on_failure becomes retries: ${retriesOnFailure}; a failed run is retried once from step 1, 1 000 ms later. Runscope's retry count and delay are UNCONFIRMED.`;
-    return { value: retriesOnFailure, items: [this.itemBuilder.withChanges(at, reason)] };
+    return { value: retriesOnFailure, items: [this.itemBuilder.exact(at, reason)] };
   }
 
   /** `stop_on_failure`, `verify_ssl`, `preserve_cookies`, `client_certificate`, `regions` and `remote_agents`. */

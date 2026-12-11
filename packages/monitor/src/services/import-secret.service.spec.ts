@@ -63,7 +63,7 @@ describe('ImportSecretService', () => {
         testName: 'checkout',
         stepIndex: 0,
         sourcePath: '/steps/0/request/headers/X-API-Key',
-        conversion: 'withChanges',
+        conversion: 'exact',
         reason: 'A secret-shaped value moved to {{env.RUNSCOPE_X_API_KEY}}.',
         action: 'Set the environment variable RUNSCOPE_X_API_KEY where the check runs.',
       }),

@@ -4,14 +4,15 @@ Imported 2026-12-11 by stainlex 0.0.0 from checkout-bucket/tests.json.
 
 | Test | Steps | Converted | With changes | Needs attention | Unchanged % |
 |---|---|---|---|---|---|
-| cart-lifecycle | 8 | 6 | 2 | 0 | 75.0% |
+| cart-lifecycle | 8 | 8 | 0 | 0 | 100.0% |
 | catalogue | 8 | 8 | 0 | 0 | 100.0% |
-| order-history | 6 | 5 | 1 | 0 | 83.3% |
-| payment-flow | 8 | 6 | 2 | 0 | 75.0% |
+| order-history | 6 | 6 | 0 | 0 | 100.0% |
+| payment-flow | 8 | 8 | 0 | 0 | 100.0% |
 
 ## Converted
 
 - import settings: No cookies carry across steps, as in stainlex. — `/environments/0/preserve_cookies`
+- import settings: retry_on_failure becomes retries: 1; a failed run is retried once from step 1, 1 000 ms later. Runscope's retry count and delay are UNCONFIRMED. — `/environments/0/retry_on_failure`
 - import settings: TLS certificates are verified, as stainlex always does. — `/environments/0/verify_ssl`
 - import settings: No cookies carry across steps, as in stainlex. — `/environments/1/preserve_cookies`
 - import settings: No retry: retries stays 0. — `/environments/1/retry_on_failure`
@@ -36,6 +37,9 @@ Imported 2026-12-11 by stainlex 0.0.0 from checkout-bucket/tests.json.
 - `cart-lifecycle` step 0: "response_json" is json. — `/steps/0/assertions/1/source`
 - `catalogue` step 0: "response_time" is responseTime. — `/steps/0/assertions/1/source`
 - `payment-flow` step 0: "response_json" is json. — `/steps/0/assertions/1/source`
+- `cart-lifecycle` step 0: The body parses as JSON and is written as request.json; the check file has no body key. — `/steps/0/body`
+- `order-history` step 0: The body parses as JSON and is written as request.json; the check file has no body key. — `/steps/0/body`
+- `payment-flow` step 0: The body parses as JSON and is written as request.json; the check file has no body key. — `/steps/0/body`
 - `cart-lifecycle` step 0: The header "Content-Type" is kept. — `/steps/0/headers/Content-Type`
 - `order-history` step 0: The header "Content-Type" is kept. — `/steps/0/headers/Content-Type`
 - `payment-flow` step 0: The header "Content-Type" is kept. — `/steps/0/headers/Content-Type`
@@ -91,6 +95,7 @@ Imported 2026-12-11 by stainlex 0.0.0 from checkout-bucket/tests.json.
 - `catalogue` step 1: "response_json" is json. — `/steps/1/assertions/1/source`
 - `order-history` step 1: "response_json" is json. — `/steps/1/assertions/1/source`
 - `payment-flow` step 1: "response_json" is json. — `/steps/1/assertions/1/source`
+- `cart-lifecycle` step 1: The body parses as JSON and is written as request.json; the check file has no body key. — `/steps/1/body`
 - `cart-lifecycle` step 1: The header "Content-Type" is kept. — `/steps/1/headers/Content-Type`
 - `cart-lifecycle` step 1: The header "X-Api-Key" is kept. — `/steps/1/headers/X-Api-Key`
 - `order-history` step 1: The header "X-Api-Key" is kept. — `/steps/1/headers/X-Api-Key`
@@ -221,6 +226,7 @@ Imported 2026-12-11 by stainlex 0.0.0 from checkout-bucket/tests.json.
 - `cart-lifecycle` step 4: "response_json" is json. — `/steps/4/assertions/1/source`
 - `order-history` step 4: "response_json" is json. — `/steps/4/assertions/1/source`
 - `payment-flow` step 4: "response_json" is json. — `/steps/4/assertions/1/source`
+- `payment-flow` step 4: The body parses as JSON and is written as request.json; the check file has no body key. — `/steps/4/body`
 - `payment-flow` step 4: The header "Content-Type" is kept. — `/steps/4/headers/Content-Type`
 - `cart-lifecycle` step 4: The header "X-Api-Key" is kept. — `/steps/4/headers/X-Api-Key`
 - `order-history` step 4: The header "X-Api-Key" is kept. — `/steps/4/headers/X-Api-Key`
@@ -335,13 +341,7 @@ Imported 2026-12-11 by stainlex 0.0.0 from checkout-bucket/tests.json.
 
 - import settings: 3 variable(s) are written to environments.yml; a secret-shaped value moves to {{env.NAME}} (shape:environment.initial_variables is UNCONFIRMED). — `/environments/0/initial_variables`
 - import settings: The shared environment "Shared" is merged under this one; this one's values win. — `/environments/0/parent_environment_id`
-- import settings: retry_on_failure becomes retries: 1; a failed run is retried once from step 1, 1 000 ms later. Runscope's retry count and delay are UNCONFIRMED. — `/environments/0/retry_on_failure`
 - import settings: 1 variable(s) are written to environments.yml; a secret-shaped value moves to {{env.NAME}} (shape:environment.initial_variables is UNCONFIRMED). — `/environments/1/initial_variables`
-- `cart-lifecycle` step 0: The body parses as JSON and is written as request.json; the check file has no body key. — `/steps/0/body`
-- `order-history` step 0: The body parses as JSON and is written as request.json; the check file has no body key. — `/steps/0/body`
-- `payment-flow` step 0: The body parses as JSON and is written as request.json; the check file has no body key. — `/steps/0/body`
-- `cart-lifecycle` step 1: The body parses as JSON and is written as request.json; the check file has no body key. — `/steps/1/body`
-- `payment-flow` step 4: The body parses as JSON and is written as request.json; the check file has no body key. — `/steps/4/body`
 
 ## Needs attention
 
@@ -369,4 +369,4 @@ None.
 
 ## Engine note
 
-Scripts run on Deno, not on Runscope's V8 3.28 engine, so a script may behave differently from how it did in Runscope.
+Scripts run in Deno behind a Runscope-compatible shim, not on Runscope's V8 3.28 engine, so their behaviour can differ.

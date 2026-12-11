@@ -14,7 +14,7 @@ const map = (auth: IRunscopeAuth | undefined): IMappedValue<Record<string, strin
   authMapper.mapAuth(auth, authSite, 'checkout step 0');
 
 describe('RunscopeAuthMapperService (mapping page section 7)', () => {
-  it('maps Basic auth to an Authorization header built from an env reference, with changes', () => {
+  it('maps Basic auth to an Authorization header built from an env reference, exact with an action', () => {
     const mapped = map({ auth_type: 'basic', username: 'env-user', password });
     expect(mapped.value).toEqual({
       Authorization: 'Basic {{env.RUNSCOPE_CHECKOUT_STEP_0_BASIC_AUTH}}',
@@ -22,7 +22,7 @@ describe('RunscopeAuthMapperService (mapping page section 7)', () => {
     expect(mapped.items).toHaveLength(1);
     expect(mapped.items[0]).toMatchObject({
       sourcePath: '/steps/0/auth',
-      conversion: ImportConversion.withChanges,
+      conversion: ImportConversion.exact,
     });
     expect(mapped.items[0]?.action).toContain('RUNSCOPE_CHECKOUT_STEP_0_BASIC_AUTH');
     expect(mapped.items[0]?.reason).toContain('auth.type:basic');

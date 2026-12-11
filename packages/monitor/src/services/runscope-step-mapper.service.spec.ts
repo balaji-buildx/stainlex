@@ -102,21 +102,21 @@ describe('RunscopeStepMapperService, request fields (mapping page section 1)', (
     expect(json.value?.request?.json).toEqual({ a: 1 });
     expect(json.value?.request).not.toHaveProperty('text');
     expect(json.items.find((item) => item.sourcePath === '/steps/0/body')?.conversion).toBe(
-      ImportConversion.withChanges,
+      ImportConversion.exact,
     );
     const text = map({ ...request, method: 'POST', body: 'plain words' });
     expect(text.value?.request?.text).toBe('plain words');
     expect(text.value?.request).not.toHaveProperty('json');
     expect(text.items.find((item) => item.sourcePath === '/steps/0/body')?.conversion).toBe(
-      ImportConversion.withChanges,
+      ImportConversion.exact,
     );
   });
 
-  it('maps form to request.form with changes', () => {
+  it('maps form to request.form as exact', () => {
     const mapped = map({ ...request, method: 'POST', form: { name: ['fixture'] } });
     expect(mapped.value?.request?.form).toEqual({ name: 'fixture' });
     expect(mapped.items.find((item) => item.sourcePath === '/steps/0/form/name')?.conversion).toBe(
-      ImportConversion.withChanges,
+      ImportConversion.exact,
     );
   });
 
@@ -144,11 +144,11 @@ describe('RunscopeStepMapperService, request fields (mapping page section 1)', (
     );
   });
 
-  it('maps args to request.query with changes and reports a repeated argument', () => {
+  it('maps args to request.query as exact and reports a repeated argument', () => {
     const mapped = map({ ...request, args: { limit: ['10'], tag: ['a', 'b'] } });
     expect(mapped.value?.request?.query).toEqual({ limit: '10' });
     expect(mapped.items.find((item) => item.sourcePath === '/steps/0/args/limit')?.conversion).toBe(
-      ImportConversion.withChanges,
+      ImportConversion.exact,
     );
     expect(mapped.items.find((item) => item.sourcePath === '/steps/0/args/tag')?.conversion).toBe(
       ImportConversion.manual,
@@ -164,7 +164,7 @@ describe('RunscopeStepMapperService, request fields (mapping page section 1)', (
       Authorization: 'Basic {{env.RUNSCOPE_CHECKOUT_STEP_0_BASIC_AUTH}}',
     });
     const authItems = mapped.items.filter((entry) => entry.sourcePath === '/steps/0/auth');
-    expect(authItems.map((item) => item.conversion)).toEqual([ImportConversion.withChanges]);
+    expect(authItems.map((item) => item.conversion)).toEqual([ImportConversion.exact]);
     expect(JSON.stringify(mapped)).not.toContain('hunter2-secret');
   });
 

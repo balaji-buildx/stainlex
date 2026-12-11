@@ -146,7 +146,7 @@ export class RunscopePayloadMapperService {
       return {
         value: { json },
         items: [
-          this.itemBuilder.withChanges(
+          this.itemBuilder.exact(
             at,
             'The body parses as JSON and is written as request.json; the check file has no body key.',
           ),
@@ -156,7 +156,7 @@ export class RunscopePayloadMapperService {
       return {
         value: { text: body },
         items: [
-          this.itemBuilder.withChanges(
+          this.itemBuilder.exact(
             at,
             'The body is not JSON and is written as request.text; the check file has no body key.',
           ),
@@ -208,7 +208,7 @@ export class RunscopePayloadMapperService {
       if (values.length === 1 && only !== undefined) {
         mapped[name] = only;
         items.push(
-          this.itemBuilder.withChanges(
+          this.itemBuilder.exact(
             at,
             `The ${key} entry "${name}" is kept; its shape is UNCONFIRMED (shape:step.${key}).`,
           ),

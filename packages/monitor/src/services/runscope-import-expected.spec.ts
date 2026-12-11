@@ -52,12 +52,7 @@ describe.each(buckets)('the Runscope import of %s', (bucket) => {
 });
 
 describe('F48 acceptance 1: the fidelity of the representative buckets', () => {
-  /**
-   * Known gap, reported with task 960: the producers mark a JSON body, a moved secret, Basic auth and every copied
-   * script `withChanges`, so the measured fidelity is below the bar. `it.fails` keeps the gate green and turns red
-   * the day the producers meet it, which is the signal to make this a plain `it.each`.
-   */
-  it.fails.each(representativeBuckets)(
+  it.each(representativeBuckets)(
     'converts at least 90 percent of the steps of %s unchanged',
     (bucket) => {
       const { fidelity } = runImportPipeline(join(fixturesRoot, bucket), fixedClock);
