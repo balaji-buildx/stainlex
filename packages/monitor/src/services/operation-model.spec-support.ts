@@ -94,6 +94,7 @@ export function cardsStepContext(
     },
     baseUrl: 'https://api.cards.invalid',
     environmentHeaders: {},
+    defaultHeaders: {},
     defaultTimeoutMs: 30000,
     redactionSet: { secrets: [] },
     allowedHosts: [],

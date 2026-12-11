@@ -26,8 +26,8 @@ export class RequestBuilderService {
    * Builds one request.
    *
    * @remarks
-   * The URL is `url`, else `{{baseUrl}}` and `path` joined with one slash. Headers are the environment's, then the
-   * step's, names compared without case (sent lower case). `json` and `form` set their content type unless the
+   * The URL is `url`, else `{{baseUrl}}` and `path` joined with one slash. Headers are the identifying defaults, the
+   * environment's, then the step's, names compared without case (sent lower case). `json` and `form` set their content type unless the
    * step names one; `multipart` always uses the boundary `FormData` picks; `text` is sent as given. The timeout is
    * the context's default; the executor applies the step's own.
    *
@@ -43,7 +43,7 @@ export class RequestBuilderService {
       return resolved.text;
     };
     const url = this.buildUrl(step, context, resolve, unresolved);
-    const headers = this.mergeHeaders(context.environmentHeaders, step.headers, resolve);
+    const headers = this.mergeHeaders(context, step.headers, resolve);
     const body = await this.encodeBody(step, context, resolve, unresolved);
     if (
       body.contentType !== null &&
@@ -90,14 +90,17 @@ export class RequestBuilderService {
     return `${target}${target.includes('?') ? '&' : '?'}${query.toString()}`;
   }
 
-  /** The environment's headers, then the step's, each name lower case so a later one replaces an earlier one. */
+  /**
+   * The identifying defaults, then the environment's headers, then the step's, each name lower case so a later one
+   * replaces an earlier one.
+   */
   private mergeHeaders(
-    environmentHeaders: Readonly<Record<string, string>>,
+    context: IStepContext,
     stepHeaders: Record<string, string> | undefined,
     resolve: ResolveText,
   ): Record<string, string> {
     const headers: Record<string, string> = {};
-    for (const source of [environmentHeaders, stepHeaders ?? {}]) {
+    for (const source of [context.defaultHeaders, context.environmentHeaders, stepHeaders ?? {}]) {
       for (const [name, value] of Object.entries(source)) {
         headers[name.toLowerCase()] = resolve(value);
       }

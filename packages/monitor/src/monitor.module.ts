@@ -37,6 +37,7 @@ export function createMonitorModule(parts: IMonitorModuleParts): IMonitorCore {
       new StepExecutorService(parts.httpRequester, parts.timer, parts.scriptSandbox),
       parts.timer,
       parts.monotonicClock,
+      parts.generatorVersion,
     ),
     parts.loadApiModel,
     parts.clock,
