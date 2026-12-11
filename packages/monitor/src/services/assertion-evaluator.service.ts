@@ -7,9 +7,11 @@ import { MonitorStepStatus } from '../enums/monitor-step-status.enum.js';
 import type { IMonitorAssertionConfig } from '../interfaces/i-monitor-assertion-config.js';
 import type { IMonitorAssertionResult } from '../interfaces/i-monitor-assertion-result.js';
 import type { IMonitorHttpExchange } from '../interfaces/i-monitor-http-exchange.js';
+import type { IRedactionSet } from '../interfaces/i-redaction-set.js';
 import type { IVariableScope } from '../interfaces/i-variable-scope.js';
 import { ComparisonService } from './comparison.service.js';
 import { ResponseValueService } from './response-value.service.js';
+import { SecretRedactionService } from './secret-redaction.service.js';
 import { TemplateResolverService } from './template-resolver.service.js';
 
 /** The templated `value` of an assertion. */
@@ -23,11 +25,13 @@ const maxTextLength = 200;
  * schema validator's, not this service's.
  */
 export class AssertionEvaluatorService {
+  private readonly valueMatcher = new ValueMatcherService();
+
   constructor(
     private readonly responseValue: ResponseValueService = new ResponseValueService(),
     private readonly comparison: ComparisonService = new ComparisonService(),
-    private readonly valueMatcher: ValueMatcherService = new ValueMatcherService(),
     private readonly templates: TemplateResolverService = new TemplateResolverService(),
+    private readonly redactor: SecretRedactionService = new SecretRedactionService(),
   ) {}
 
   /**
@@ -35,11 +39,13 @@ export class AssertionEvaluatorService {
    *
    * @remarks
    * The `value` is templated first. `header` with `equals` is `ValueMatcherService`'s rule (design §5); every
-   * other case is decided here. `actual` is capped here; redacting secrets is the caller's last step.
+   * other case is decided here. `expected`, `actual` and `description` are redacted first and `expected` and `actual` capped after, so a secret
+   * straddling the cut never leaves a prefix.
    *
    * @param assertion - an assertion with `source` and `is`.
    * @param exchange - the recorded exchange.
    * @param scope - the variables the `value` template reads.
+   * @param redaction - the secrets to remove from every text of the result.
    * @returns how it ended: `passed` or `failed`, with the expected and actual texts.
    * @throws JsonPathUnsupportedException when the path is outside the subset.
    */
@@ -47,20 +53,26 @@ export class AssertionEvaluatorService {
     assertion: IMonitorAssertionConfig,
     exchange: IMonitorHttpExchange,
     scope: IVariableScope,
+    redaction: IRedactionSet,
   ): IMonitorAssertionResult {
     const source = assertion.source ?? AssertionSource.status;
     const operator = assertion.is ?? ComparisonOperator.equals;
     const expected = this.resolveExpected(assertion.value, scope);
     const actual = this.responseValue.read(source, exchange, assertion.path, assertion.name);
     const holds = this.decide(assertion, exchange, actual, expected);
-    const expectedText = [operator, expected === undefined ? '' : JSON.stringify(expected)]
-      .join(' ')
-      .trim();
+    const expectedText = this.redactor.redact(
+      [operator, expected === undefined ? '' : JSON.stringify(expected)].join(' ').trim(),
+      redaction,
+    );
+    const actualText = this.redactor.redact(
+      this.describeActual(operator, actual, expected),
+      redaction,
+    );
     return {
       description: this.describe(assertion, source, expectedText),
       status: holds ? MonitorStepStatus.passed : MonitorStepStatus.failed,
       expected: this.cap(expectedText),
-      actual: this.cap(this.describeActual(operator, actual, expected)),
+      actual: this.cap(actualText),
     };
   }
 

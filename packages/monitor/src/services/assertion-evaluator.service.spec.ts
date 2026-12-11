@@ -5,6 +5,7 @@ import { ComparisonOperator } from '../enums/comparison-operator.enum.js';
 import { MonitorStepStatus } from '../enums/monitor-step-status.enum.js';
 import type { IMonitorAssertionConfig } from '../interfaces/i-monitor-assertion-config.js';
 import type { IMonitorHttpExchange } from '../interfaces/i-monitor-http-exchange.js';
+import type { IRedactionSet } from '../interfaces/i-redaction-set.js';
 import type { IVariableScope } from '../interfaces/i-variable-scope.js';
 import { AssertionEvaluatorService } from './assertion-evaluator.service.js';
 
@@ -17,6 +18,8 @@ const scope: IVariableScope = {
   extracted: { id: '42' },
   environment: {},
 };
+
+const redaction: IRedactionSet = { secrets: [] };
 
 /** An exchange with a JSON body. */
 function exchangeOf(body: string, headers: Record<string, string> = {}): IMonitorHttpExchange {
@@ -39,6 +42,7 @@ function onJson(
     { source: AssertionSource.json, path: '$.v', is, value },
     exchangeOf(body),
     scope,
+    redaction,
   ).status;
 }
 
@@ -135,6 +139,7 @@ describe('AssertionEvaluatorService', () => {
       { source: AssertionSource.json, path: '$.v', is: ComparisonOperator.greaterThan, value: 1 },
       exchangeOf('{"v":"abc"}'),
       scope,
+      redaction,
     );
     expect(result.status).toBe(fails);
     expect(result.actual).toBe('"abc" (not a number)');
@@ -144,6 +149,7 @@ describe('AssertionEvaluatorService', () => {
       { source: AssertionSource.json, path: '$.nope', is: ComparisonOperator.empty },
       exchangeOf('{"a":1}'),
       scope,
+      redaction,
     );
     expect(result.status).toBe(holds);
     expect(result.actual).toBe('missing');
@@ -160,6 +166,7 @@ describe('AssertionEvaluatorService', () => {
       },
       exchangeOf('', { 'Content-Type': 'text/plain' }),
       scope,
+      redaction,
     );
     expect(result.status).toBe(holds);
   });
@@ -168,6 +175,7 @@ describe('AssertionEvaluatorService', () => {
       { source: AssertionSource.header, name: 'x-a', is: ComparisonOperator.equals, value: 'a' },
       exchangeOf(''),
       scope,
+      redaction,
     );
     expect(result.status).toBe(fails);
   });
@@ -181,6 +189,7 @@ describe('AssertionEvaluatorService', () => {
       },
       exchangeOf('', { 'x-a': 'application/json' }),
       scope,
+      redaction,
     );
     expect(result.status).toBe(holds);
   });
@@ -189,6 +198,7 @@ describe('AssertionEvaluatorService', () => {
       { source: AssertionSource.status, is: ComparisonOperator.equals, value: 200 },
       exchangeOf(''),
       scope,
+      redaction,
     );
     expect(result).toEqual({
       description: 'status equals 200',
@@ -202,6 +212,7 @@ describe('AssertionEvaluatorService', () => {
       { source: AssertionSource.responseTime, is: ComparisonOperator.lessThan, value: 500 },
       exchangeOf(''),
       scope,
+      redaction,
     );
     expect(result.status).toBe(holds);
   });
@@ -210,6 +221,7 @@ describe('AssertionEvaluatorService', () => {
       { source: AssertionSource.responseSize, is: ComparisonOperator.equals, value: 2 },
       exchangeOf('{}'),
       scope,
+      redaction,
     );
     expect(result.status).toBe(holds);
   });
@@ -218,6 +230,7 @@ describe('AssertionEvaluatorService', () => {
       { source: AssertionSource.text, is: ComparisonOperator.contains, value: 'needle' },
       exchangeOf('hay needle hay'),
       scope,
+      redaction,
     );
     expect(result.status).toBe(holds);
   });
@@ -227,8 +240,36 @@ describe('AssertionEvaluatorService', () => {
       { source: AssertionSource.text, is: ComparisonOperator.equals, value: long },
       exchangeOf(long.slice(1)),
       scope,
+      redaction,
     );
     expect(result.expected).toHaveLength(200);
     expect(result.actual).toHaveLength(200);
+  });
+
+  it('redacts a secret before capping, even when it straddles the 200th character', () => {
+    const secret = 'sekrit-token-value';
+    const body = `${'a'.repeat(190)}${secret}${'b'.repeat(50)}`;
+    const result = evaluator.evaluate(
+      { source: AssertionSource.text, is: ComparisonOperator.equals, value: 'x' },
+      exchangeOf(body),
+      scope,
+      { secrets: [{ name: 'TOKEN', value: secret }] },
+    );
+    expect(result.actual).toHaveLength(200);
+    expect(result.actual).not.toContain('sekri');
+  });
+
+  it('redacts a secret in expected and description before capping', () => {
+    const secret = 'sekrit-token-value';
+    const value = `${'a'.repeat(190)}${secret}${'b'.repeat(50)}`;
+    const result = evaluator.evaluate(
+      { source: AssertionSource.text, is: ComparisonOperator.equals, value },
+      exchangeOf('x'),
+      scope,
+      { secrets: [{ name: 'TOKEN', value: secret }] },
+    );
+    expect(result.expected).toHaveLength(200);
+    expect(result.expected).not.toContain('sekri');
+    expect(result.description).not.toContain('sekri');
   });
 });
