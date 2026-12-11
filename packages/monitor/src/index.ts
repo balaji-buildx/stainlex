@@ -146,3 +146,11 @@ export { AssertionEvaluatorService } from './services/assertion-evaluator.servic
 export { ComparisonService } from './services/comparison.service.js';
 export { ExtractionService } from './services/extraction.service.js';
 export { ResponseValueService } from './services/response-value.service.js';
+export type { IBuiltRequest } from './interfaces/i-built-request.js';
+export type { IEncodedBody } from './interfaces/i-encoded-body.js';
+export type { IStepAssessment } from './interfaces/i-step-assessment.js';
+export type { IStepContext } from './interfaces/i-step-context.js';
+export type { IStepExecution } from './interfaces/i-step-execution.js';
+export { RequestBuilderService } from './services/request-builder.service.js';
+export { StepEvidenceService } from './services/step-evidence.service.js';
+export { StepExecutorService } from './services/step-executor.service.js';
