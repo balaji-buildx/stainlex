@@ -20,6 +20,7 @@ const executableByKind: Readonly<
   python: 'python',
   uv: 'uv',
   go: env.STAINLEX_TOOLCHAIN_GO ?? 'go',
+  deno: 'deno',
   npm: 'npm',
   bash: 'bash',
   pyright: 'pyright',

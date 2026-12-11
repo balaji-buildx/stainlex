@@ -27,6 +27,7 @@
     "@stainlex/source-positions": "workspace:*",
     "@stainlex/writer-kit": "workspace:*",
     "ajv": "^8.20.0",
+    "croner": "11.0.1",
     "yaml": "^2.9.1"
   }
 }

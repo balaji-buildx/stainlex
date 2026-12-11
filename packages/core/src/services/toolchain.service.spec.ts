@@ -19,6 +19,7 @@ const externalKinds = [
   ToolchainKind.python,
   ToolchainKind.uv,
   ToolchainKind.go,
+  ToolchainKind.deno,
   ToolchainKind.pyright,
 ] as const;
 /** Writes an executable file and returns its path. */
@@ -121,6 +122,25 @@ describe('ToolchainService', () => {
     vi.stubEnv('STAINLEX_TOOLCHAIN_GO', join(binDirectory, 'no-such-go'));
 
     expect(() => toolchainService.resolve(ToolchainKind.go)).toThrow(ToolchainNotFoundException);
+  });
+
+  it('resolves deno from STAINLEX_TOOLCHAIN_DENO before PATH', () => {
+    writeExecutable(binDirectory, 'deno');
+    const overrideDirectory = mkdtempSync(join(tmpdir(), 'stainlex-toolchain-deno-'));
+    try {
+      const override = writeExecutable(overrideDirectory, 'custom-deno');
+      vi.stubEnv('STAINLEX_TOOLCHAIN_DENO', override);
+
+      expect(toolchainService.resolve(ToolchainKind.deno)).toBe(override);
+    } finally {
+      rmSync(overrideDirectory, { recursive: true, force: true });
+    }
+  });
+
+  it('reports Toolchain/NotFound for a missing deno with its install hint', () => {
+    expect(() => toolchainService.resolve(ToolchainKind.deno)).toThrow(
+      /Deno was not found\. Set STAINLEX_TOOLCHAIN_DENO.*pnpm seed:deno/u,
+    );
   });
 
   it('ignores a relative PATH entry', () => {
