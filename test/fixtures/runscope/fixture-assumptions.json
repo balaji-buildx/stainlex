@@ -645,9 +645,18 @@
   {
     "name": "shim:variables.set",
     "usedIn": [
+      "coverage-bucket",
       "scripted-bucket"
     ],
     "rawSection": "raw 11 section 4; listed with the value types UNCONFIRMED; the fixtures set strings only",
+    "status": "UNCONFIRMED"
+  },
+  {
+    "name": "shim:JSON",
+    "usedIn": [
+      "scripted-bucket"
+    ],
+    "rawSection": "raw 11 section 4; the json2.js library is listed; the JSON global name is UNCONFIRMED as an exact binding; the scripts call JSON.parse on response bodies",
     "status": "UNCONFIRMED"
   },
   {
@@ -686,12 +695,6 @@
   },
   {
     "name": "shim.unconfirmed:marknote",
-    "usedIn": [],
-    "rawSection": "raw 11 section 4; listed UNCONFIRMED in the shim member table; no fixture script uses it",
-    "status": "UNCONFIRMED"
-  },
-  {
-    "name": "shim.unconfirmed:JSON (json2.js)",
     "usedIn": [],
     "rawSection": "raw 11 section 4; listed UNCONFIRMED in the shim member table; no fixture script uses it",
     "status": "UNCONFIRMED"

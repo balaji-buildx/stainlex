@@ -71,8 +71,9 @@ const confirmedEnvironmentKeys = [
 const confirmedStepTypes = ['request', 'pause', 'condition', 'subtest', 'ghost'];
 const confirmedSources = ['response_status', 'response_json', 'response_time'];
 const confirmedComparisons = ['equal', 'equal_number', 'is_less_than_or_equal'];
-/** Global names raw 11 section 4 leaves UNCONFIRMED that a fixture script may use. */
-const unconfirmedShimGlobals = /(^|[^\w.$])(_|moment|CryptoJS)\b/g;
+/** Globals and members raw 11 section 4 leaves UNCONFIRMED that a fixture script may use. */
+const unconfirmedShimGlobals =
+  /(^|[^\w.$])(_|moment|CryptoJS|JSON|variables\.get|variables\.set)\b/g;
 
 /** The mapping page's label for a step type, an assertion source or a comparison, and the export name the fixtures use. */
 const exportNames = new Map<string, string>([
