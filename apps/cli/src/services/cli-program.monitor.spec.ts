@@ -1,0 +1,197 @@
+import type { IStainlexCore } from '@stainlex/core';
+import {
+  type IMonitorCore,
+  type IMonitorDaemonRequest,
+  type IMonitorRunReport,
+  type IMonitorWriteOutcome,
+  MonitorCommandNotBuiltException,
+  monitorCheckFileSchema,
+  monitorRunReportSchema,
+} from '@stainlex/monitor';
+import { describe, expect, it } from 'vitest';
+
+import { ExitCode } from '../enums/exit-code.enum.js';
+import { CliProgramService } from './cli-program.service.js';
+import {
+  CapturingReporter,
+  FakeHostProcess,
+  uncalledWorkspaceWatchAndConformanceMethods,
+} from './cli-program.spec-support.js';
+import { ExitCodeService } from './exit-code.service.js';
+
+/** One `stainlex monitor` command line: its exit code, what it printed and what the monitor was asked. */
+interface IMonitorCliRun {
+  exitCode: ExitCode;
+  stdout: string;
+  stderr: string;
+  daemonRequests: IMonitorDaemonRequest[];
+}
+
+/** A report of a run that passed. */
+const passingReport: IMonitorRunReport = {
+  schemaVersion: 1,
+  label: 'ci',
+  startedAt: '2026-12-11T00:00:00.000Z',
+  finishedAt: '2026-12-11T00:00:01.000Z',
+  isFailing: false,
+  checks: [],
+  notifications: [],
+  diagnostics: [],
+};
+
+/** A write that planned and wrote one file. */
+const writtenOutcome: IMonitorWriteOutcome = {
+  plannedPaths: ['monitors/a.yml'],
+  writtenPaths: ['monitors/a.yml'],
+  diagnostics: [],
+  isFailing: false,
+};
+
+/**
+ * Runs one command line against a fake pipeline whose monitor answers like a built one, except for what `overrides`
+ * replaces.
+ *
+ * @param args - the arguments after `stainlex`.
+ * @param overrides - the monitor methods the spec replaces.
+ */
+async function runCli(
+  args: readonly string[],
+  overrides: Partial<IMonitorCore> = {},
+): Promise<IMonitorCliRun> {
+  const daemonRequests: IMonitorDaemonRequest[] = [];
+  const monitor: IMonitorCore = {
+    checkFileSchema: monitorCheckFileSchema,
+    runReportSchema: monitorRunReportSchema,
+    run: () => Promise.resolve(passingReport),
+    daemon: (request) => {
+      daemonRequests.push(request);
+      return Promise.resolve();
+    },
+    init: () => writtenOutcome,
+    importRunscope: () => Promise.resolve({ ...writtenOutcome, reportText: '', fidelity: [] }),
+    generate: () => Promise.resolve(writtenOutcome),
+    explain: () => ({ checks: [] }),
+    ...overrides,
+  };
+  const stainlexCore: IStainlexCore = {
+    ...uncalledWorkspaceWatchAndConformanceMethods,
+    version: '9.9.9',
+    build: () => Promise.reject(new Error('unexpected')),
+    lint: () => Promise.reject(new Error('unexpected')),
+    transformSpec: () => Promise.reject(new Error('unexpected')),
+    configSchema: {},
+    stop: () => Promise.resolve(),
+    kill: () => undefined,
+    monitor,
+  };
+  const reporter = new CapturingReporter();
+  const exitCode = await new CliProgramService(
+    () => stainlexCore,
+    reporter,
+    new ExitCodeService(),
+    new FakeHostProcess(),
+  ).run(['node', 'stainlex', ...args], '/work');
+  return { exitCode, stdout: reporter.stdout, stderr: reporter.stderr, daemonRequests };
+}
+
+describe('stainlex monitor', () => {
+  it('lists monitor in help', async () => {
+    const { exitCode, stdout } = await runCli(['--help']);
+
+    expect(exitCode).toBe(ExitCode.success);
+    expect(stdout).toContain('monitor');
+  });
+
+  it('refuses --format junit on lint', async () => {
+    const { exitCode, stderr } = await runCli(['--format', 'junit', 'lint']);
+
+    expect(exitCode).toBe(ExitCode.usage);
+    expect(stderr).toContain('--format junit is for monitor run only');
+  });
+
+  it('accepts jsonl on monitor daemon', async () => {
+    const { exitCode, daemonRequests } = await runCli(['--format', 'jsonl', 'monitor', 'daemon']);
+
+    expect(exitCode).toBe(ExitCode.success);
+    expect(daemonRequests).toHaveLength(1);
+    expect(daemonRequests[0]?.buildSource.startDirectory).toBe('/work');
+    expect(daemonRequests[0]?.checkDirectory).toBe('monitors');
+  });
+
+  it('refuses jsonl on monitor run', async () => {
+    const { exitCode } = await runCli(['--format', 'jsonl', 'monitor', 'run']);
+
+    expect(exitCode).toBe(ExitCode.usage);
+  });
+
+  it('prints the check-file schema for monitor schema', async () => {
+    const { exitCode, stdout } = await runCli(['monitor', 'schema']);
+
+    expect(exitCode).toBe(ExitCode.success);
+    expect(JSON.parse(stdout)).toEqual(monitorCheckFileSchema);
+  });
+
+  it('prints the run report schema for monitor schema --report', async () => {
+    const { stdout } = await runCli(['monitor', 'schema', '--report']);
+
+    expect(JSON.parse(stdout)).toEqual(monitorRunReportSchema);
+  });
+
+  it('exits 2 for a subcommand not built yet', async () => {
+    const { exitCode, stderr } = await runCli(['monitor', 'run'], {
+      run: () => Promise.reject(new MonitorCommandNotBuiltException('monitor run')),
+    });
+
+    expect(exitCode).toBe(ExitCode.usage);
+    expect(stderr).toContain('not built yet');
+  });
+
+  it('exits 1 when the run report is failing', async () => {
+    const { exitCode } = await runCli(['monitor', 'run'], {
+      run: () => Promise.resolve({ ...passingReport, isFailing: true }),
+    });
+
+    expect(exitCode).toBe(ExitCode.failed);
+  });
+
+  it('refuses a --runner-interval that is not a duration', async () => {
+    const { exitCode } = await runCli(['monitor', 'run', '--runner-interval', 'soon']);
+
+    expect(exitCode).toBe(ExitCode.usage);
+  });
+
+  it('prints what monitor generate wrote, as JSON under --format json', async () => {
+    const { exitCode, stdout } = await runCli(['--format', 'json', 'monitor', 'generate']);
+
+    expect(exitCode).toBe(ExitCode.success);
+    expect(JSON.parse(stdout)).toEqual(writtenOutcome);
+  });
+
+  it('exits 1 when monitor generate raised an Error', async () => {
+    const { exitCode } = await runCli(['monitor', 'generate'], {
+      generate: () => Promise.resolve({ ...writtenOutcome, isFailing: true }),
+    });
+
+    expect(exitCode).toBe(ExitCode.failed);
+  });
+
+  it('requires --ci for monitor init', async () => {
+    const { exitCode } = await runCli(['monitor', 'init']);
+
+    expect(exitCode).toBe(ExitCode.usage);
+  });
+
+  it('lists planned paths as would-write only under --dry-run', async () => {
+    const dryRun = await runCli(['monitor', 'generate', '--dry-run'], {
+      generate: () => Promise.resolve({ ...writtenOutcome, writtenPaths: [] }),
+    });
+    const refused = await runCli(['monitor', 'generate'], {
+      generate: () =>
+        Promise.resolve({ ...writtenOutcome, plannedPaths: [], writtenPaths: [], isFailing: true }),
+    });
+
+    expect(dryRun.stdout).toBe('Would write monitors/a.yml\n');
+    expect(refused.stdout).not.toContain('Would write');
+    expect(refused.exitCode).toBe(ExitCode.failed);
+  });
+});

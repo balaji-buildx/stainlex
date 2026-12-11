@@ -186,6 +186,10 @@ offline after one online `deno cache` of the four pinned `npm:` packages into a 
    (median about 112 ms); the four-library import script 200-251 ms (median about 212 ms).
 Commands and full output: the task 904 report in the SDD ledger.
 
+*Note 2026-12-11, built (task 914):* `monitor run` takes `--format pretty|json|junit`, not `text` (design §17). `junit` is a new
+`OutputFormat` member that the CLI's `preAction` hook refuses on every command except `monitor run`; `jsonl` is accepted
+on `monitor daemon` as well as `lint --watch` and `preview --watch`.
+
 ---
 
 **Depends on:** [F1](f01-openapi-ingestion.md), [F4](f04-diagnostics.md), [F6](f06-resources-and-methods.md),
