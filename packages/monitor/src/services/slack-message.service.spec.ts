@@ -49,6 +49,9 @@ function passedStep(
     response: { status: 200, timeMs, sizeBytes: 10, excerpt: '{}' },
     assertions,
     extracted: [],
+    logLines: [],
+    scriptsRun: 0,
+    scriptsPassed: 0,
   };
 }
 
@@ -172,7 +175,7 @@ describe('SlackMessageService (F48, task 939)', () => {
           { title: 'Environment', value: 'staging', short: true },
           { title: 'Assertions passed', value: '3 of 3', short: true },
           { title: 'Runner', value: 'GitHub Actions', short: true },
-          { title: 'Scripts passed', value: 'n/a', short: true },
+          { title: 'Scripts passed', value: '0 of 0', short: true },
           { title: 'Total response time (ms)', value: '200', short: true },
           { title: 'Schema checks', value: '1 of 1', short: true },
         ],
@@ -208,7 +211,7 @@ describe('SlackMessageService (F48, task 939)', () => {
       'staging',
       '1 of 3',
       'GitHub Actions',
-      'n/a',
+      '0 of 0',
       '165',
       '0 of 1',
     ]);
@@ -488,5 +491,28 @@ describe('SlackMessageService (F48, task 939)', () => {
     expect(card?.color).toBe('#D93F0B');
     expect(card?.fields?.[0]?.value).toBe('Skipped');
     expect(card?.text).toBe('*alpha* was skipped');
+  });
+
+  it('fills Scripts passed from the step script counts', () => {
+    const check = passedCheck('alpha');
+    const [first, second] = check.steps;
+    if (first === undefined || second === undefined) {
+      throw new Error('fixture has no steps');
+    }
+    first.scriptsRun = 2;
+    first.scriptsPassed = 2;
+    second.scriptsRun = 1;
+    second.scriptsPassed = 0;
+    const [message] = service.render(
+      reportOf([check]),
+      [],
+      [routeOf(['alpha'], MonitorNotifyMode.everyRun)],
+      links,
+    );
+    expect(message?.body.attachments[0]?.fields?.[5]).toEqual({
+      title: 'Scripts passed',
+      value: '2 of 3',
+      short: true,
+    });
   });
 });

@@ -12,6 +12,10 @@ export interface ICardCounts {
   schemaChecksPassed: number;
   /** `matchesSchema` assertions that were evaluated. */
   schemaChecksEvaluated: number;
+  /** Scripts that ran, over every step. */
+  scriptsRun: number;
+  /** Scripts that finished without failing. */
+  scriptsPassed: number;
   /** The summed response time of the steps that received a response, in milliseconds. */
   totalResponseMs: number;
 }

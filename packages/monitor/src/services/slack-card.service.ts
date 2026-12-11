@@ -108,7 +108,7 @@ export class SlackCardService {
         slackFieldTitles.runner,
         this.text.sanitize(links.runnerLabel, links.redactionSet),
       ),
-      this.makeField(slackFieldTitles.scripts, slackNotAvailable),
+      this.makeField(slackFieldTitles.scripts, `${counts.scriptsPassed} of ${counts.scriptsRun}`),
       this.makeField(slackFieldTitles.responseTime, String(counts.totalResponseMs)),
       this.makeField(
         slackFieldTitles.schemaChecks,
@@ -125,7 +125,7 @@ export class SlackCardService {
   /**
    * Adds up a check's last attempt. The run report has no request, script or schema counters, so each is derived: a
    * request is a step with a `request` that was not `notRun`; an assertion counts when it passed or failed (a
-   * skipped one is neither); a schema check is an assertion described `matchesSchema`; the response time sums the
+   * skipped one is neither); a schema check is an assertion described `matchesSchema`; scripts are the sums of each step's `scriptsRun` and `scriptsPassed`; the response time sums the
    * `timeMs` of every response.
    */
   private countSteps(steps: readonly IMonitorStepResult[]): ICardCounts {
@@ -141,6 +141,8 @@ export class SlackCardService {
       assertionsEvaluated: assertions.length,
       schemaChecksPassed: schemaChecks.filter(this.isPassed).length,
       schemaChecksEvaluated: schemaChecks.length,
+      scriptsRun: steps.reduce((sum, step) => sum + step.scriptsRun, 0),
+      scriptsPassed: steps.reduce((sum, step) => sum + step.scriptsPassed, 0),
       totalResponseMs: steps.reduce((sum, step) => sum + (step.response?.timeMs ?? 0), 0),
     };
   }
