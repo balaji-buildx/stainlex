@@ -49,6 +49,9 @@ function passedStep(
     response: { status: 200, timeMs, sizeBytes: 10, excerpt: '{}' },
     assertions,
     extracted: [],
+    logLines: [],
+    scriptsRun: 0,
+    scriptsPassed: 0,
   };
 }
 
