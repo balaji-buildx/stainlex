@@ -1,6 +1,7 @@
 import { matchesSchemaDescription } from '../constants/monitor-defaults.constant.js';
 import { htmlEntities } from '../constants/html-run-report.constant.js';
 import { maxSlackFailedAssertions } from '../constants/slack-message.constant.js';
+import { MonitorCheckStatus } from '../enums/monitor-check-status.enum.js';
 import { MonitorStepStatus } from '../enums/monitor-step-status.enum.js';
 import type { IMonitorAssertionResult } from '../interfaces/i-monitor-assertion-result.js';
 import type { IMonitorCheckResult } from '../interfaces/i-monitor-check-result.js';
@@ -45,12 +46,12 @@ export class JunitReportService {
    * @returns the XML document, ending in one LF.
    */
   toJunit(report: IMonitorRunReport): string {
-    const stepsOf = (check: IMonitorCheckResult): readonly IMonitorStepResult[] => check.steps;
-    const allSteps = report.checks.flatMap(stepsOf);
+    const tests = report.checks.reduce((sum, check) => sum + this.countCases(check), 0);
+    const failures = report.checks.reduce((sum, check) => sum + this.countFailures(check), 0);
     const attributes = this.renderAttributes([
       ['name', report.label],
-      ['tests', String(allSteps.length)],
-      ['failures', String(this.countFailed(allSteps))],
+      ['tests', String(tests)],
+      ['failures', String(failures)],
       ['time', this.toSeconds(report.checks.reduce((sum, check) => sum + check.durationMs, 0))],
     ]);
     return [
@@ -66,16 +67,66 @@ export class JunitReportService {
   private renderSuite(check: IMonitorCheckResult): string[] {
     const attributes = this.renderAttributes([
       ['name', check.name],
-      ['tests', String(check.steps.length)],
-      ['failures', String(this.countFailed(check.steps))],
-      ['skipped', String(this.countSkipped(check.steps))],
+      ['tests', String(this.countCases(check))],
+      ['failures', String(this.countFailures(check))],
+      ['skipped', String(this.countSkips(check))],
       ['time', this.toSeconds(check.durationMs)],
     ]);
     return [
       `  <testsuite ${attributes}>`,
       ...check.steps.flatMap((step) => this.renderCase(check, step)),
+      ...this.renderCheckCase(check),
       '  </testsuite>',
     ];
+  }
+
+  /**
+   * The one synthetic `<testcase>` of a check that did not pass yet has no failed or skipped step to show it (skipped
+   * for a missing variable, failed before any step ran), so a CI reporter never shows it green.
+   */
+  private renderCheckCase(check: IMonitorCheckResult): string[] {
+    if (!this.needsCheckCase(check)) {
+      return [];
+    }
+    const attributes = this.renderAttributes([
+      ['name', `${check.name}: check`],
+      ['classname', check.name],
+      ['time', this.toSeconds(0)],
+    ]);
+    if (check.status === MonitorCheckStatus.skipped) {
+      return [`    <testcase ${attributes}>`, '      <skipped/>', '    </testcase>'];
+    }
+    const message = this.escape(`check ${check.status} outside any step`);
+    return [
+      `    <testcase ${attributes}>`,
+      `      <failure message="${message}" type="check">${message}</failure>`,
+      '    </testcase>',
+    ];
+  }
+
+  /** Whether the check did not pass and none of its steps is failed or skipped. */
+  private needsCheckCase(check: IMonitorCheckResult): boolean {
+    return (
+      check.status !== MonitorCheckStatus.passed &&
+      !check.steps.some((step) => step.status === MonitorStepStatus.failed || this.isSkipped(step))
+    );
+  }
+
+  /** The check's step cases plus its synthetic case, if any. */
+  private countCases(check: IMonitorCheckResult): number {
+    return check.steps.length + Number(this.needsCheckCase(check));
+  }
+
+  /** The check's failed steps plus its synthetic failure, if any. */
+  private countFailures(check: IMonitorCheckResult): number {
+    const synthetic = this.needsCheckCase(check) && check.status === MonitorCheckStatus.failed;
+    return this.countFailed(check.steps) + Number(synthetic);
+  }
+
+  /** The check's skipped steps plus its synthetic skip, if any. */
+  private countSkips(check: IMonitorCheckResult): number {
+    const synthetic = this.needsCheckCase(check) && check.status === MonitorCheckStatus.skipped;
+    return this.countSkipped(check.steps) + Number(synthetic);
   }
 
   /** One `<testcase>`: self-closing when it passed, holding `<skipped/>` or `<failure>` otherwise. */

@@ -449,4 +449,30 @@ describe('stainlex monitor run (F48, task 941)', () => {
     );
     expect(existsSync(workspace.reportPath)).toBe(false);
   });
+
+  it('prints the JUnit XML under --format junit', async () => {
+    const target = await startTarget();
+    const workspace = writeWorkspace({
+      'ok.monitor.yml': checkText('ok', `${target.origin}/ok`),
+      'broken.monitor.yml': checkText('broken', `${target.origin}/broken`),
+    });
+    const { exitCode, stdout } = await runCli([
+      '--format',
+      'junit',
+      'monitor',
+      'run',
+      '--dir',
+      workspace.directory,
+      '--state',
+      workspace.statePath,
+      '--no-report-file',
+      '--no-notify',
+    ]);
+    expect(exitCode).toBe(ExitCode.failed);
+    expect(stdout.startsWith('<?xml version="1.0" encoding="UTF-8"?>\n<testsuites ')).toBe(true);
+    expect(stdout).toContain('<testsuite name="broken" tests="1" failures="1"');
+    expect(stdout).toContain('<testsuite name="ok" tests="1" failures="0"');
+    expect(stdout).toContain('type="assertion"');
+    expect(stdout.endsWith('</testsuites>\n')).toBe(true);
+  });
 });

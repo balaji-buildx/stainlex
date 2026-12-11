@@ -142,6 +142,32 @@ describe('JunitReportService (F48, task 942)', () => {
     expect(xml).toContain('skipped="2"');
   });
 
+  it('renders a failed check with no steps as one failed testcase', () => {
+    const xml = junit.toJunit(reportOf([checkOf('c', MonitorCheckStatus.failed, [])]));
+    expect(xml).toContain('<testsuites name="nightly" tests="1" failures="1"');
+    expect(xml).toContain('<testsuite name="c" tests="1" failures="1" skipped="0"');
+    expect(xml).toContain(
+      '<testcase name="c: check" classname="c" time="0.000">\n      <failure message="check failed outside any step" type="check">',
+    );
+  });
+
+  it('renders a skipped check with no steps as one skipped testcase', () => {
+    const xml = junit.toJunit(reportOf([checkOf('c', MonitorCheckStatus.skipped, [])]));
+    expect(xml).toContain('<testsuite name="c" tests="1" failures="0" skipped="1"');
+    expect(xml).toContain(
+      '<testcase name="c: check" classname="c" time="0.000">\n      <skipped/>\n    </testcase>',
+    );
+  });
+
+  it('adds no check testcase when a step already shows the failure', () => {
+    const xml = junit.toJunit(
+      reportOf([
+        checkOf('c', MonitorCheckStatus.failed, [stepOf(1, 'GET /a', MonitorStepStatus.failed)]),
+      ]),
+    );
+    expect(xml).not.toContain('c: check');
+  });
+
   it('redacts secrets in failure text', () => {
     const secret = 'sk-live-0123456789abcdef';
     const result = checkOf('c', MonitorCheckStatus.failed, [
