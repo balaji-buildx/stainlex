@@ -160,3 +160,8 @@ export { RunscopeRequestFailedException } from './exceptions/runscope-request-fa
 export { RunscopeTokenMissingException } from './exceptions/runscope-token-missing.exception.js';
 export { RunscopeApiClient } from './services/runscope-api-client.service.js';
 export { RunscopeBucketPullService } from './services/runscope-bucket-pull.service.js';
+export { SecretVerdict } from './enums/secret-verdict.enum.js';
+export type { IKeptValue } from './interfaces/i-kept-value.js';
+export type { IMovedSecret } from './interfaces/i-moved-secret.js';
+export type { ISecretMoveOutcome } from './interfaces/i-secret-move-outcome.js';
+export { ImportSecretService } from './services/import-secret.service.js';
