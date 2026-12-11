@@ -84,6 +84,16 @@ export class MonitorRunReporterService {
     this.diagnosticsReporterService.writeOut(`${line}\n`);
   }
 
+  /**
+   * Prints a failed pass of the daemon to stderr, as one line, whatever `--format`; stdout keeps one line per run.
+   *
+   * @param message - what failed, already redacted.
+   */
+  reportPassFailure(message: string): void {
+    this.diagnosticsReporterService.writeErr(`error: ${message}
+`);
+  }
+
   /** The report with its diagnostics in F4's key order. */
   private toDocument(report: IMonitorRunReport): IMonitorRunReport {
     return {

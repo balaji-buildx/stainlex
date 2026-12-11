@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
@@ -7,9 +7,12 @@ import type { IMonitorDaemonRequest } from '../interfaces/i-monitor-daemon-reque
 import type { IMonitorRunListener } from '../interfaces/i-monitor-run-listener.js';
 import type { IMonitorHttpExchange } from '../interfaces/i-monitor-http-exchange.js';
 import type { IMonitorRunReport } from '../interfaces/i-monitor-run-report.js';
+import type { IMonitorState } from '../interfaces/i-monitor-state.js';
+import type { IMonitorStateRead } from '../interfaces/i-monitor-state-read.js';
 import type { ISlackDelivery } from '../interfaces/i-slack-delivery.js';
 import type { ISlackDeliveryOutcome } from '../interfaces/i-slack-delivery-outcome.js';
 import type { IHttpRequester } from '../ports/http-requester.port.js';
+import type { IMonitorStateStore } from '../ports/monitor-state-store.port.js';
 import type { ISlackNotifier } from '../ports/slack-notifier.port.js';
 import type { ITimer } from '../ports/timer.port.js';
 import { FakeClock, FakeTimer } from '../test-support/fake-time.spec-support.js';
@@ -60,13 +63,35 @@ class ScriptedRequester implements IHttpRequester {
   }
 }
 
-/** Accepts and records every Slack post. */
+/** Accepts and records every Slack post, calling `onPost` after each. */
 class RecordingSlackNotifier implements ISlackNotifier {
   readonly deliveries: ISlackDelivery[] = [];
 
+  onPost: () => void = () => undefined;
+
   post(delivery: ISlackDelivery): Promise<ISlackDeliveryOutcome> {
     this.deliveries.push(delivery);
+    this.onPost();
     return Promise.resolve({ isDelivered: true, status: 200, retryAfterMs: null, reason: null });
+  }
+}
+
+/** The JSON state store, except that its first write throws, as a full disk would. */
+class FailingOnceStateStore implements IMonitorStateStore {
+  private readonly inner = new JsonFileMonitorStateStore();
+
+  private hasFailed = false;
+
+  read(path: string): IMonitorStateRead {
+    return this.inner.read(path);
+  }
+
+  write(path: string, state: IMonitorState): void {
+    if (!this.hasFailed) {
+      this.hasFailed = true;
+      throw new Error('ENOSPC: no space left on device');
+    }
+    this.inner.write(path, state);
   }
 }
 
@@ -93,7 +118,9 @@ interface IDaemonHarness {
   clock: FakeClock;
   controller: AbortController;
   notifier: RecordingSlackNotifier;
+  stateStore: IMonitorStateStore;
   reports: IMonitorRunReport[];
+  passFailures: string[];
   statePath: string;
   reportDirectory: string;
 }
@@ -121,7 +148,9 @@ function buildHarness(): IDaemonHarness {
     clock: new FakeClock(startInstant),
     controller,
     notifier: new RecordingSlackNotifier(),
+    stateStore: new JsonFileMonitorStateStore(),
     reports,
+    passFailures: [],
     statePath: join(directory, 'state', 'state.json'),
     reportDirectory: join(directory, 'state', 'reports'),
   };
@@ -137,7 +166,7 @@ async function runDaemon(
   timer: ITimer,
   stopAfterRuns: number | null,
 ): Promise<void> {
-  const stateStore = new JsonFileMonitorStateStore();
+  const stateStore = harness.stateStore;
   const runService = new MonitorRunService(
     buildCheckFileLoader(),
     new CheckRunService(
@@ -180,6 +209,9 @@ async function runDaemon(
       if (harness.reports.length === stopAfterRuns) {
         harness.controller.abort();
       }
+    },
+    onPassFailed: (message: string): void => {
+      harness.passFailures.push(message);
     },
   };
   await daemon.run(request, listener, harness.controller.signal);
@@ -229,7 +261,46 @@ describe('MonitorDaemonService (F48, task 944)', () => {
     await runDaemon(harness, requester, new FakeTimer(harness.clock), 2);
 
     expect(requester.maxInFlight).toBe(1);
-    expect(requester.startedAtMs).toEqual([0, 150_000]);
+    expect(requester.startedAtMs).toEqual([0, 180_000]);
+  });
+
+  it('fires a 1-minute check whose run takes 40 s once a minute, without drift', async () => {
+    const harness = buildHarness();
+    const requester = new ScriptedRequester(harness.clock, 40_000);
+    await runDaemon(harness, requester, new FakeTimer(harness.clock), 4);
+
+    expect(requester.startedAtMs).toEqual([0, minuteMs, 2 * minuteMs, 3 * minuteMs]);
+    expect(harness.reports.map((report) => report.checks[0]?.overlapSkipped)).toEqual([0, 0, 0, 0]);
+  });
+
+  it('goes on at the next fire after a pass whose state write failed', async () => {
+    const harness = buildHarness();
+    harness.stateStore = new FailingOnceStateStore();
+    const requester = new ScriptedRequester(harness.clock);
+    await runDaemon(harness, requester, new FakeTimer(harness.clock), 1);
+
+    expect(requester.startedAtMs).toEqual([0, minuteMs]);
+    expect(harness.passFailures).toEqual([
+      "2026-01-01T00:00:00.000Z The daemon's pass failed; it goes on at the next fire: ENOSPC: no space left on device",
+    ]);
+    expect(harness.reports[0]?.startedAt).toBe('2026-01-01T00:01:00.000Z');
+    expect(readLastRunAt(harness)).toBe('2026-01-01T00:01:00.000Z');
+  });
+
+  it('writes the state once Slack accepted the message, even when interrupted after it', async () => {
+    const harness = buildHarness();
+    harness.notifier.onPost = (): void => harness.controller.abort();
+    await runDaemon(
+      harness,
+      new ScriptedRequester(harness.clock),
+      new FakeTimer(harness.clock),
+      null,
+    );
+
+    expect(harness.notifier.deliveries).toHaveLength(1);
+    expect(harness.reports).toHaveLength(1);
+    expect(readLastRunAt(harness)).toBe('2026-01-01T00:00:00.000Z');
+    expect(listReportFiles(harness)).toEqual([reportNameAt(0)]);
   });
 
   it("keeps the last completed run's state on SIGTERM", async () => {
@@ -257,6 +328,7 @@ describe('MonitorDaemonService (F48, task 944)', () => {
 
     expect(requester.startedAtMs).toEqual([0, minuteMs]);
     expect(harness.notifier.deliveries).toHaveLength(1);
+    expect(harness.reports).toHaveLength(1);
   });
 
   it('reports overlapSkipped in the next run', async () => {
@@ -268,7 +340,13 @@ describe('MonitorDaemonService (F48, task 944)', () => {
       2,
     );
 
-    expect(harness.reports.map((report) => report.checks[0]?.overlapSkipped)).toEqual([0, 1]);
+    expect(harness.reports.map((report) => report.checks[0]?.overlapSkipped)).toEqual([0, 2]);
+    expect(harness.reports.map((report) => report.checks[0]?.missedRuns)).toEqual([0, 0]);
+    const overlap = 'skipped 2 scheduled runs while the previous run was still going';
+    expect(harness.notifier.deliveries[1]?.body.text).toContain(`⚠️ *heartbeat* ${overlap}`);
+    expect(
+      readFileSync(join(harness.reportDirectory, reportNameAt(3 * minuteMs)), 'utf8'),
+    ).toContain(`<p>This check ${overlap}.</p>`);
   });
 
   it('keeps only the newest 20 reports', async () => {

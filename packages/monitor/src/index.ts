@@ -254,3 +254,5 @@ export { SlackRunContextService } from './services/slack-run-context.service.js'
 export { MonitorDaemonService } from './services/monitor-daemon.service.js';
 export { JunitReportService } from './services/junit-report.service.js';
 export { MonitorExplainService } from './services/monitor-explain.service.js';
+export type { IDaemonPassMemory } from './interfaces/i-daemon-pass-memory.js';
+export type { IDaemonPassScope } from './interfaces/i-daemon-pass-scope.js';

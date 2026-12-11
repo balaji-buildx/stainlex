@@ -139,6 +139,7 @@ export class HtmlRunReportService {
       `<section class="check ${state}">`,
       `<h2>${this.escape(`${label}: ${check.name}`, links)}</h2>`,
       `<p>${this.escape(check.file, links)} · attempt ${check.attempts} of ${check.maxAttempts} · ${Math.round(check.durationMs)} ms</p>`,
+      ...this.renderOverlap(check, links),
       '<dl>',
       this.renderField(
         slackFieldTitles.status,
@@ -172,6 +173,12 @@ export class HtmlRunReportService {
       ...check.steps.flatMap((step) => this.renderStepDetail(step, links)),
       '</section>',
     ]);
+  }
+
+  /** The check's skipped scheduled runs (design §8.3), as one paragraph; nothing when it skipped none. */
+  private renderOverlap(check: IMonitorCheckResult, links: ISlackRunLinks): string[] {
+    const overlap = this.cards.describeOverlap(check);
+    return overlap === null ? [] : [`<p>${this.escape(`This check ${overlap}.`, links)}</p>`];
   }
 
   /** One step's row: index, status, response time and label. */

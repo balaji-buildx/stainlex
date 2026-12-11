@@ -14,7 +14,8 @@ import type { MonitorRunReporterService } from './monitor-run-reporter.service.j
  * Adds `stainlex monitor daemon` to the `monitor` group (F48, design §3.4, §8.3).
  *
  * @remarks
- * Prints each completed run through `MonitorRunReporterService.reportRunLine`: one `jsonl` line or one summary line.
+ * Prints each completed run through `MonitorRunReporterService.reportRunLine`: one `jsonl` line or one summary line;
+ * a failed pass is one `error:` line on stderr, and the daemon goes on.
  */
 export class MonitorDaemonCommandService {
   /**
@@ -53,6 +54,7 @@ export class MonitorDaemonCommandService {
           },
           {
             onRun: (report) => this.monitorRunReporterService.reportRunLine(report, globals.format),
+            onPassFailed: (message) => this.monitorRunReporterService.reportPassFailure(message),
           },
           commandRun.interruptSignal,
         );

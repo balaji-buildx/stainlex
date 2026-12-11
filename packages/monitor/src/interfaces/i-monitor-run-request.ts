@@ -17,4 +17,10 @@ export interface IMonitorRunRequest extends IMonitorDaemonRequest {
    * `null` under `--no-report-file`. The daemon writes its own reports (task 944), so this field is the run's only.
    */
   reportPath: string | null;
+  /**
+   * Each check's scheduled fires the daemon skipped because the check's previous run was still going (design §8.3),
+   * by check name; a check absent here skipped none. Set on the check's result as `overlapSkipped`, and not counted
+   * again as missed runs. Empty under `monitor run`.
+   */
+  overlapSkippedByName: ReadonlyMap<string, number>;
 }

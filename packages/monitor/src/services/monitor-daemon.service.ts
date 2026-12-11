@@ -6,6 +6,9 @@ import {
   daemonReportsKept,
   daemonRescanIntervalMs,
 } from '../constants/monitor-defaults.constant.js';
+import type { IDaemonPassMemory } from '../interfaces/i-daemon-pass-memory.js';
+import type { IDaemonPassScope } from '../interfaces/i-daemon-pass-scope.js';
+import type { ILoadedCheck } from '../interfaces/i-loaded-check.js';
 import type { ILoadedSchedule } from '../interfaces/i-loaded-schedule.js';
 import type { IMonitorDaemonRequest } from '../interfaces/i-monitor-daemon-request.js';
 import type { IMonitorModuleParts } from '../interfaces/i-monitor-module-parts.js';
@@ -14,6 +17,7 @@ import type { IMonitorRunReport } from '../interfaces/i-monitor-run-report.js';
 import type { CheckFileLoaderService } from './check-file-loader.service.js';
 import type { MonitorRunService } from './monitor-run.service.js';
 import { ScheduleService } from './schedule.service.js';
+import { SecretRedactionService } from './secret-redaction.service.js';
 
 /** A report file the daemon wrote: its UTC start time with `:` as `-`, so the name is valid on every OS and sorts by time. */
 const daemonReportNamePattern = /^\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}\.\d{3}Z\.html$/;
@@ -22,17 +26,22 @@ const daemonReportNamePattern = /^\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}\.\d{3}Z\.h
  * Runs every scheduled check when it is due, until the signal aborts (`monitor daemon`, F48, design §8.3).
  *
  * @remarks
- * One process, one loop, one run at a time: the loop reads the check files and the state, waits on `ITimer` until the
- * earliest check is due (at most {@link daemonRescanIntervalMs}), then runs every due check as one `monitor run --due`.
- * Runs never overlap, because two runs would each fold their results into the state they read and lose the other's;
- * a check whose schedule fired again while its run was still going is not started twice, and those extra fires are
- * reported as `overlapSkipped` in its next run. Each completed run saves `<state dir>/reports/<UTC time>.html` and
- * keeps the newest {@link daemonReportsKept}. On abort no new run starts and the run in flight is abandoned: it sends
- * nothing and writes neither the state nor a report (`MonitorRunService`), and the promise resolves. Memory stays flat:
- * between runs the loop keeps only each check's pending `overlapSkipped` count.
+ * One process, one loop, one run at a time. Each pass reads the check files and the state, works out every check's
+ * next fire exactly from its schedule (no CI slack), waits on `ITimer` until the earliest (at most
+ * {@link daemonRescanIntervalMs}, so a new or edited check is picked up), then runs the checks whose fire has come as
+ * one run. Runs never overlap, because two runs would each fold their results into the state they read and lose the
+ * other's. A check is never started twice: the fires that fell while its run was going are skipped, its next run
+ * waits for the first fire after that run ended (so its phase never drifts), and reports them as `overlapSkipped`,
+ * which its missed runs then leave out. Each completed run saves `<state dir>/reports/<UTC time>.html` and keeps the
+ * newest {@link daemonReportsKept}. A failed pass is reported through the listener, redacted; the daemon waits a
+ * rescan interval and goes on, never retrying the failed fire. On abort no new run starts and the run in flight is
+ * abandoned unless Slack already accepted its message (`MonitorRunService`'s commit point); the promise resolves.
+ * Memory stays flat: between passes the daemon keeps at most one entry per check.
  */
 export class MonitorDaemonService {
   private readonly schedules = new ScheduleService();
+
+  private readonly redaction = new SecretRedactionService();
 
   /**
    * @param runService - runs the due checks once, sends to Slack and writes the state and the report.
@@ -49,97 +58,179 @@ export class MonitorDaemonService {
    * Runs the daemon's loop.
    *
    * @param request - the check directory, the state file, the environment and the build source.
-   * @param onRun - receives each completed run's report, after its state and report file are written.
+   * @param onRun - receives each completed run's report, after its state and report file are written, and each
+   *   failed pass.
    * @param signal - ends the daemon (the CLI's first SIGINT or SIGTERM); the run in flight is abandoned.
-   * @returns once `signal` has aborted and the run in flight, if any, has ended.
-   * @throws whatever a run throws, such as a state file that cannot be written; the daemon ends then.
+   * @returns once `signal` has aborted and the run in flight, if any, has ended; a failed pass never ends it.
    */
   async run(
     request: IMonitorDaemonRequest,
     onRun: IMonitorRunListener,
     signal: AbortSignal,
   ): Promise<void> {
-    let pendingOverlaps = new Map<string, number>();
+    const scope: IDaemonPassScope = { request, onRun, signal };
+    let memory: IDaemonPassMemory = {
+      coveredUntilByName: new Map(),
+      failedAt: null,
+      overlapSkippedByName: new Map(),
+    };
     while (!signal.aborted) {
-      const schedules = this.readSchedules(request.checkDirectory);
-      const waitMs = this.resolveWaitMs(schedules, request.statePath);
-      if (waitMs > 0) {
-        await this.parts.timer.wait(waitMs, signal);
-        continue;
-      }
-      const report = await this.runDueChecks(request, signal);
-      if (report !== null) {
-        onRun.onRun(this.applyOverlaps(report, pendingOverlaps));
-        pendingOverlaps = this.countOverlaps(report, schedules);
-      }
+      memory = await this.runPassSafely(scope, memory);
     }
   }
 
-  /** Each scheduled check's schedule by name, from a fresh read of the check files. */
-  private readSchedules(checkDirectory: string): Map<string, ILoadedSchedule> {
-    return new Map(
-      this.loader
-        .load(checkDirectory)
-        .checks.flatMap((check) =>
-          check.schedule === null ? [] : [[check.file.name, check.schedule]],
+  /**
+   * One pass; an error is reported through the listener, then the daemon waits a rescan interval.
+   *
+   * @returns what the next pass needs; after a failure, with `failedAt` set so the failed fire is not retried.
+   */
+  private async runPassSafely(
+    scope: IDaemonPassScope,
+    memory: IDaemonPassMemory,
+  ): Promise<IDaemonPassMemory> {
+    let secretNames: string[] = [];
+    try {
+      const checks = this.loader.load(scope.request.checkDirectory).checks;
+      secretNames = checks.flatMap((check) => [...check.environmentNames]);
+      return await this.runPass(scope, memory, checks);
+    } catch (error) {
+      if (scope.signal.aborted) {
+        return memory;
+      }
+      const failedAt = this.parts.clock.now();
+      const reason = error instanceof Error ? error.message : String(error);
+      scope.onRun.onPassFailed(
+        this.redaction.redact(
+          `${failedAt.toISOString()} The daemon's pass failed; it goes on at the next fire: ${reason}`,
+          this.redaction.buildRedactionSet(scope.request.environment, secretNames),
         ),
-    );
+      );
+      await this.parts.timer.wait(daemonRescanIntervalMs, scope.signal);
+      return { ...memory, failedAt };
+    }
   }
 
   /**
-   * How long to sleep before the next run.
+   * Waits for the earliest fire, or runs the checks whose fire has come.
    *
-   * @returns `0` when a check is due now (by the same rule `--due` selects with), else the time to the earliest fire,
-   *   at most {@link daemonRescanIntervalMs}.
+   * @returns what the next pass needs.
    */
-  private resolveWaitMs(
+  private async runPass(
+    scope: IDaemonPassScope,
+    memory: IDaemonPassMemory,
+    checks: readonly ILoadedCheck[],
+  ): Promise<IDaemonPassMemory> {
+    const schedules = new Map<string, ILoadedSchedule>();
+    for (const check of checks) {
+      if (check.schedule !== null) {
+        schedules.set(check.file.name, check.schedule);
+      }
+    }
+    const now = this.parts.clock.now().getTime();
+    const nextFires = this.resolveNextFires(schedules, scope.request.statePath, memory);
+    const dueNames = [...nextFires]
+      .filter(([, fire]) => fire === null || fire.getTime() <= now)
+      .map(([name]) => name);
+    if (dueNames.length === 0) {
+      await this.parts.timer.wait(this.resolveWaitMs(nextFires, now), scope.signal);
+      return memory;
+    }
+    const report = await this.runDueChecks(scope, dueNames, memory.overlapSkippedByName);
+    if (report === null) {
+      return memory;
+    }
+    scope.onRun.onRun(report);
+    return this.rememberRun(memory, report, schedules);
+  }
+
+  /**
+   * Each scheduled check's next fire, from its `lastRunAt` in the state.
+   *
+   * @returns by check name, the first fire after `lastRunAt` that is later than the check's covered time; `null` for
+   *   a check that has never run and is not covered, which is due now.
+   */
+  private resolveNextFires(
     schedules: ReadonlyMap<string, ILoadedSchedule>,
     statePath: string,
-  ): number {
-    const now = this.parts.clock.now();
+    memory: IDaemonPassMemory,
+  ): Map<string, Date | null> {
     const lastRunByName = new Map(
       this.parts.stateStore
         .read(statePath)
-        .state.checks.map((entry) => [entry.name, entry.lastRunAt]),
+        .state.checks.map((entry) => [entry.name, new Date(entry.lastRunAt)]),
     );
-    let waitMs = daemonRescanIntervalMs;
+    const nextFires = new Map<string, Date | null>();
     for (const [name, schedule] of schedules) {
+      const coveredUntil = this.resolveCoveredUntil(name, memory);
       const lastRunAt = lastRunByName.get(name);
-      const lastRun = lastRunAt === undefined ? null : new Date(lastRunAt);
-      if (lastRun === null || this.schedules.isDue(schedule, lastRun, now)) {
-        return 0;
+      if (lastRunAt === undefined) {
+        nextFires.set(
+          name,
+          coveredUntil === null ? null : this.schedules.nextFireAfter(schedule, coveredUntil),
+        );
+        continue;
       }
-      waitMs = Math.min(
-        waitMs,
-        this.schedules.nextFireAfter(schedule, lastRun).getTime() - now.getTime(),
-      );
+      let fire = this.schedules.nextFireAfter(schedule, lastRunAt);
+      while (coveredUntil !== null && fire.getTime() <= coveredUntil.getTime()) {
+        fire = this.schedules.nextFireAfter(schedule, fire);
+      }
+      nextFires.set(name, fire);
     }
-    return waitMs;
+    return nextFires;
+  }
+
+  /** The time to the earliest next fire, at most {@link daemonRescanIntervalMs}; every fire given is after `now`. */
+  private resolveWaitMs(nextFires: ReadonlyMap<string, Date | null>, now: number): number {
+    return Math.min(
+      daemonRescanIntervalMs,
+      ...[...nextFires.values()].map((fire) => (fire?.getTime() ?? now) - now),
+    );
+  }
+
+  /** The later of when the check's last completed run ended and when the last failed pass ended; `null` for neither. */
+  private resolveCoveredUntil(name: string, memory: IDaemonPassMemory): Date | null {
+    const ranUntil = memory.coveredUntilByName.get(name) ?? null;
+    if (ranUntil === null || memory.failedAt === null) {
+      return ranUntil ?? memory.failedAt;
+    }
+    return ranUntil.getTime() > memory.failedAt.getTime() ? ranUntil : memory.failedAt;
   }
 
   /**
-   * Runs every due check once, saving the report under the state file's folder.
+   * Runs the named checks once, saving the report under the state file's folder.
    *
-   * @returns the run's report when it completed, else `null`: an abandoned run writes no report file.
+   * @returns the run's report when it completed (its state written), else `null` for an abandoned run.
    */
   private async runDueChecks(
-    request: IMonitorDaemonRequest,
-    signal: AbortSignal,
+    scope: IDaemonPassScope,
+    dueNames: string[],
+    overlapSkippedByName: ReadonlyMap<string, number>,
   ): Promise<IMonitorRunReport | null> {
+    const { request, signal } = scope;
     const reportDirectory = join(dirname(request.statePath), daemonReportDirectoryName);
     const reportPath = join(
       reportDirectory,
       `${this.parts.clock.now().toISOString().replaceAll(':', '-')}.html`,
     );
     const report = await this.runService.run(
-      { ...request, names: [], isDueOnly: true, reportPath },
+      { ...request, names: dueNames, isDueOnly: false, reportPath, overlapSkippedByName },
       signal,
     );
-    if (!existsSync(reportPath)) {
+    if (signal.aborted && !this.isStateWritten(report, request.statePath)) {
       return null;
     }
-    this.deleteOldReports(reportDirectory);
+    if (existsSync(reportPath)) {
+      this.deleteOldReports(reportDirectory);
+    }
     return report;
+  }
+
+  /** Whether the run wrote its state: a check of the report has the run's start as its `lastRunAt`. */
+  private isStateWritten(report: IMonitorRunReport, statePath: string): boolean {
+    const names = new Set(report.checks.map(({ name }) => name));
+    return this.parts.stateStore
+      .read(statePath)
+      .state.checks.some((entry) => names.has(entry.name) && entry.lastRunAt === report.startedAt);
   }
 
   /** Deletes all but the newest {@link daemonReportsKept} of the daemon's report files; other files are left alone. */
@@ -152,41 +243,36 @@ export class MonitorDaemonService {
     }
   }
 
-  /** The report with each check's `overlapSkipped` set from the fires its previous run skipped. */
-  private applyOverlaps(
-    report: IMonitorRunReport,
-    pendingOverlaps: ReadonlyMap<string, number>,
-  ): IMonitorRunReport {
-    return {
-      ...report,
-      checks: report.checks.map((check) => ({
-        ...check,
-        overlapSkipped: pendingOverlaps.get(check.name) ?? 0,
-      })),
-    };
-  }
-
   /**
-   * Counts, for each check of a completed run, the fires that fell while it was running. The first of them is the run
-   * that starts next, late; the rest are skipped.
+   * Folds a completed run into the memory: each of its checks is covered until now, and the fires that fell while it
+   * ran become its pending `overlapSkipped`. Checks no longer scheduled are dropped.
    *
-   * @returns each check's skipped fires, for its next run's `overlapSkipped`; only checks with one or more.
+   * @returns the memory for the next pass.
    */
-  private countOverlaps(
+  private rememberRun(
+    memory: IDaemonPassMemory,
     report: IMonitorRunReport,
     schedules: ReadonlyMap<string, ILoadedSchedule>,
-  ): Map<string, number> {
+  ): IDaemonPassMemory {
     const startedAt = new Date(report.startedAt);
     const endedAt = this.parts.clock.now();
-    const overlaps = new Map<string, number>();
-    for (const { name } of report.checks) {
-      const schedule = schedules.get(name);
-      const fires = schedule === undefined ? 0 : this.countFires(schedule, startedAt, endedAt);
-      if (fires > 1) {
-        overlaps.set(name, fires - 1);
+    const ranNames = new Set(report.checks.map(({ name }) => name));
+    const coveredUntilByName = new Map<string, Date>();
+    const overlapSkippedByName = new Map<string, number>();
+    for (const [name, schedule] of schedules) {
+      const isRan = ranNames.has(name);
+      const coveredUntil = isRan ? endedAt : memory.coveredUntilByName.get(name);
+      if (coveredUntil !== undefined) {
+        coveredUntilByName.set(name, coveredUntil);
+      }
+      const skipped = isRan
+        ? this.countFires(schedule, startedAt, endedAt)
+        : (memory.overlapSkippedByName.get(name) ?? 0);
+      if (skipped > 0) {
+        overlapSkippedByName.set(name, skipped);
       }
     }
-    return overlaps;
+    return { ...memory, coveredUntilByName, overlapSkippedByName };
   }
 
   /** How many times the schedule fires after `startedAt`, up to and including `endedAt`. */

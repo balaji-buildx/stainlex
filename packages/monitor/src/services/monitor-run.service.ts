@@ -45,8 +45,10 @@ const fallbackOpenapiVersion = '3.0';
  * redacted report and the HTML report file.
  *
  * @remarks
- * An interrupted run (its signal aborted) sends nothing and writes neither the state nor the report file
- * (design §8.3). The state is written after delivery whatever its result (decision U-7).
+ * An interrupted run (its signal aborted) before Slack accepts a message sends nothing and writes neither the state
+ * nor the report file (design §8.3). Slack accepting a message is the commit point: from then on the run writes its
+ * state and report even when interrupted, so a restart does not alert again. The state is written after delivery
+ * whatever its result (decision U-7). Each result's `overlapSkipped` comes from the request (the daemon's count).
  */
 export class MonitorRunService {
   private readonly diagnostics = new CheckFileDiagnosticService(new KeyPathService());
@@ -87,7 +89,8 @@ export class MonitorRunService {
    *
    * @param request - the checks, the directory, the state and report files, the environment, the label and the SDK
    *   model's source.
-   * @param signal - interrupts the run: the checks in flight end, and nothing is sent or written.
+   * @param signal - interrupts the run: the checks in flight end; before any Slack message is accepted nothing is
+   *   sent or written, after one is the run still writes its state and report, so a restart does not alert again.
    * @returns the run's report, every string redacted; a failed check is a result in it, never a rejection.
    * @throws MonitorCheckUnknownException when a named check is not loaded; nothing runs then.
    */
@@ -113,7 +116,10 @@ export class MonitorRunService {
         label: request.label ?? defaultRunLabel,
         startedAt,
         finishedAt: this.parts.clock.now(),
-        results: executions.map(({ result }) => result),
+        results: executions.map(({ result }) => ({
+          ...result,
+          overlapSkipped: request.overlapSkippedByName.get(result.name) ?? 0,
+        })),
         notifications: [],
         diagnostics: [
           ...load.diagnostics,
@@ -165,7 +171,10 @@ export class MonitorRunService {
       signal,
     );
     const report = this.reports.buildReport({ ...transitioned, notifications });
-    if (signal.aborted) {
+    const isMessageAccepted = notifications.some(
+      ({ status }) => status === MonitorNotificationStatus.sent,
+    );
+    if (signal.aborted && !isMessageAccepted) {
       return report;
     }
     this.parts.stateStore.write(

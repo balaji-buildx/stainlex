@@ -161,6 +161,7 @@ async function runMonitor(
     runnerIntervalMs: null,
     isNotifying: false,
     reportPath: null,
+    overlapSkippedByName: new Map(),
     environment,
     buildSource: {
       startDirectory: directory,
