@@ -187,3 +187,5 @@ export {
   runscopeShimGlobals,
 } from './constants/runscope-shim-globals.constant.js';
 export { MonitorInitService } from './services/monitor-init.service.js';
+export type { IMonitorRunClocks } from './interfaces/i-monitor-run-clocks.js';
+export { MonitorRunService } from './services/monitor-run.service.js';
