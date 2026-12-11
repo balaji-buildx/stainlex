@@ -72,3 +72,15 @@ export {
   validateRunscopeTestSummaryList,
 } from './schemas/runscope-test-export.schema.js';
 export { RunscopeExportReaderService } from './services/runscope-export-reader.service.js';
+export { ImportConversion } from './enums/import-conversion.enum.js';
+export { RunscopeStepType } from './enums/runscope-step-type.enum.js';
+export type { IImportItem } from './interfaces/i-import-item.js';
+export type { IImportSite } from './interfaces/i-import-site.js';
+export type { IMappedValue } from './interfaces/i-mapped-value.js';
+export type { IRunscopeNameMapping } from './interfaces/i-runscope-name-mapping.js';
+export { ImportItemBuilderService } from './services/import-item-builder.service.js';
+export { RunscopeAssertionMapperService } from './services/runscope-assertion-mapper.service.js';
+export { RunscopeExtractionMapperService } from './services/runscope-extraction-mapper.service.js';
+export { RunscopePathMapperService } from './services/runscope-path-mapper.service.js';
+export { RunscopePayloadMapperService } from './services/runscope-payload-mapper.service.js';
+export { RunscopeStepMapperService } from './services/runscope-step-mapper.service.js';
