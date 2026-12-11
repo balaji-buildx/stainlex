@@ -55,4 +55,12 @@ describe('EnvService', () => {
     const pathEntries = Object.entries(environment).filter(([key]) => key.toUpperCase() === 'PATH');
     expect(pathEntries).toEqual([['Path', '/child/bin']]);
   });
+
+  it('defaults STAINLEX_DENO_DIR to .cache/deno-dir', () => {
+    vi.stubEnv('STAINLEX_DENO_DIR', '');
+    expect(new EnvService().resolveDenoDirectory()).toBe('.cache/deno-dir');
+
+    vi.stubEnv('STAINLEX_DENO_DIR', '/custom/deno');
+    expect(new EnvService().resolveDenoDirectory()).toBe('/custom/deno');
+  });
 });

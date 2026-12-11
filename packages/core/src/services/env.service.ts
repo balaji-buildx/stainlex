@@ -1,5 +1,8 @@
 import { isolatedEnvironmentKeys } from '../constants/isolated-environment-keys.constant.js';
 
+/** Where Deno's cache lives when `STAINLEX_DENO_DIR` is not set, relative to the working directory. */
+const defaultDenoDirectory = '.cache/deno-dir';
+
 /**
  * The only reader of the process environment in stainlex (conventions §3).
  *
@@ -10,6 +13,17 @@ import { isolatedEnvironmentKeys } from '../constants/isolated-environment-keys.
  * nowhere else.
  */
 export class EnvService {
+  /**
+   * Reads the directory Deno keeps its cache in (`STAINLEX_DENO_DIR`), which the script sandbox and
+   * the Docker image share (F48, tasks 957 and 945).
+   *
+   * @returns the variable's value, or {@link defaultDenoDirectory} when it is unset or empty.
+   */
+  resolveDenoDirectory(): string {
+    const configured = process.env.STAINLEX_DENO_DIR;
+    return configured === undefined || configured === '' ? defaultDenoDirectory : configured;
+  }
+
   /**
    * Reads stainlex's own environment, for a front end whose inputs arrive there, such as the CI
    * action's `INPUT_*` variables (F40).
