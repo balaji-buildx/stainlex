@@ -25,8 +25,8 @@ Imported 2026-12-11 by stainlex 0.0.0 from auth-chain-bucket/tests.json.
 - `basic-auth-admin` step 0: The value "200" is written as the number 200. — `/steps/0/assertions/0/value`
 - `header-secrets` step 0: The value "200" is written as the number 200. — `/steps/0/assertions/0/value`
 - `token-then-resource` step 0: The value "200" is written as the number 200. — `/steps/0/assertions/0/value`
-- `header-secrets` step 0: The body parses as JSON and is written as request.json; the check file has no body key. — `/steps/0/body`
-- `token-then-resource` step 0: The body parses as JSON and is written as request.json; the check file has no body key. — `/steps/0/body`
+- `header-secrets` step 0: The body parses as JSON and is written as request.json; the bytes sent are the same. — `/steps/0/body`
+- `token-then-resource` step 0: The body parses as JSON and is written as request.json; the bytes sent are the same. — `/steps/0/body`
 - `header-secrets` step 0: The header "Content-Type" is kept. — `/steps/0/headers/Content-Type`
 - `token-then-resource` step 0: The header "Content-Type" is kept. — `/steps/0/headers/Content-Type`
 - `basic-auth-admin` step 0: The method is GET. — `/steps/0/method`

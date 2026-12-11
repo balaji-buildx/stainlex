@@ -101,6 +101,7 @@ describe('RunscopeEnvironmentMapperService (mapping page sections 5 and 8)', () 
     expect(itemAt(retried.items, '/environments/0/retry_on_failure')?.conversion).toBe(
       ImportConversion.exact,
     );
+    expect(itemAt(retried.items, '/environments/0/retry_on_failure')?.action).not.toBeNull();
     const once = mapFirst([{ ...shared, retry_on_failure: false }]);
     expect(once.value?.checkSettings.retries).toBeUndefined();
   });

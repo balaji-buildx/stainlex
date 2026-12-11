@@ -32,7 +32,6 @@ Imported 2026-12-11 by stainlex 0.0.0 from coverage-bucket/tests.json.
 - import settings: No retry: retries stays 0. — `/environments/6/retry_on_failure`
 - import settings: TLS certificates are verified, as stainlex always does. — `/environments/6/verify_ssl`
 - import settings: The header "X-Api-Key" is kept. — `/environments/7/headers/X-Api-Key`
-- import settings: retry_on_failure becomes retries: 1; a failed run is retried once from step 1, 1 000 ms later. Runscope's retry count and delay are UNCONFIRMED. — `/environments/7/retry_on_failure`
 - import settings: No cookies carry across steps, as in stainlex. — `/environments/8/preserve_cookies`
 - import settings: No retry: retries stays 0. — `/environments/8/retry_on_failure`
 - import settings: TLS certificates are verified, as stainlex always does. — `/environments/8/verify_ssl`
@@ -118,14 +117,13 @@ Imported 2026-12-11 by stainlex 0.0.0 from coverage-bucket/tests.json.
 - `auth-body-flags` step 3: The note is kept as the step note. — `/steps/3/note`
 - `auth-body-flags` step 3: A request step is a request step. — `/steps/3/step_type`
 - `auth-body-flags` step 3: The url is kept. — `/steps/3/url`
-- `auth-body-flags` step 4: The body parses as JSON and is written as request.json; the check file has no body key. — `/steps/4/body`
+- `auth-body-flags` step 4: The body parses as JSON and is written as request.json; the bytes sent are the same. — `/steps/4/body`
 - `auth-body-flags` step 4: The header "Authorization" is kept. — `/steps/4/headers/Authorization`
 - `auth-body-flags` step 4: The header "Content-Type" is kept. — `/steps/4/headers/Content-Type`
 - `auth-body-flags` step 4: The method is POST. — `/steps/4/method`
 - `auth-body-flags` step 4: The note is kept as the step note. — `/steps/4/note`
 - `auth-body-flags` step 4: A request step is a request step. — `/steps/4/step_type`
 - `auth-body-flags` step 4: The url is kept. — `/steps/4/url`
-- `auth-body-flags` step 5: The form entry "name" is kept; its shape is UNCONFIRMED (shape:step.form). — `/steps/5/form/name`
 - `auth-body-flags` step 5: The method is POST. — `/steps/5/method`
 - `auth-body-flags` step 5: The note is kept as the step note. — `/steps/5/note`
 - `auth-body-flags` step 5: A request step is a request step. — `/steps/5/step_type`
@@ -134,7 +132,6 @@ Imported 2026-12-11 by stainlex 0.0.0 from coverage-bucket/tests.json.
 - `auth-body-flags` step 6: The note is kept as the step note. — `/steps/6/note`
 - `auth-body-flags` step 6: A request step is a request step. — `/steps/6/step_type`
 - `auth-body-flags` step 6: The url is kept. — `/steps/6/url`
-- `auth-body-flags` step 7: The args entry "limit" is kept; its shape is UNCONFIRMED (shape:step.args). — `/steps/7/args/limit`
 - `auth-body-flags` step 7: The method is GET. — `/steps/7/method`
 - `auth-body-flags` step 7: The note is kept as the step note. — `/steps/7/note`
 - `auth-body-flags` step 7: A request step is a request step. — `/steps/7/step_type`
@@ -202,6 +199,7 @@ Imported 2026-12-11 by stainlex 0.0.0 from coverage-bucket/tests.json.
 - `/environments/7/preserve_cookies`: preserve_cookies is true and stainlex carries no cookies across steps. Extract the Set-Cookie header and send it as a Cookie header in later steps.
 - `/environments/7/regions`: The regions us1, eu1 are not converted: a check runs from one location, where it is run. Multi-region is a later phase. Run the check where you want it to run from, in CI or the daemon.
 - `/environments/7/remote_agents`: 1 remote agent(s) are not converted (shape:environment.remote_agents is UNCONFIRMED). Run the stainlex daemon in the same network as the agent.
+- `/environments/7/retry_on_failure`: retry_on_failure becomes retries: 1; a failed run is retried once from step 1, 1 000 ms later. Runscope's retry count and delay are UNCONFIRMED. Confirm the name against a real Runscope export.
 - `/environments/7/script`: The script is copied verbatim. Runscope runs an environment script once before the first step, and a pre-request or post-response script around every request; their order against step scripts is UNCONFIRMED (runscope-mapping section 6). Here the script is copied to the step it is mapped with.
 - `/environments/7/stop_on_failure`: stop_on_failure is true; its Runscope behaviour is UNCONFIRMED. stainlex always ends an attempt at the first failed step. Check the step order still makes sense when the first failed step ends the run.
 - `/environments/7/verify_ssl`: verify_ssl is false and stainlex has no option to skip TLS verification. Give the host a valid certificate.
@@ -252,8 +250,10 @@ Imported 2026-12-11 by stainlex 0.0.0 from coverage-bucket/tests.json.
 - `/steps/4/request/headers/Authorization` (`auth-body-flags` step 4): A secret-shaped value moved to {{env.RUNSCOPE_AUTHORIZATION}}. Set the environment variable RUNSCOPE_AUTHORIZATION where the check runs.
 - `/steps/4/request/json/secret` (`auth-body-flags` step 4): A secret-shaped value moved to {{env.RUNSCOPE_SECRET}}. Set the environment variable RUNSCOPE_SECRET where the check runs.
 - `/steps/4/step_type` (`every-step-type` step 4): A ghost step has no equivalent in phase 1. Rebuild the step by hand, or run it in Runscope until it has an equivalent.
+- `/steps/5/form/name` (`auth-body-flags` step 5): The form entry "name" is kept; its shape is UNCONFIRMED (shape:step.form). Confirm the name against a real Runscope export.
 - `/steps/5/step_type` (`every-step-type` step 5): The step type "mcp" is a newer type, UNCONFIRMED (step_type:mcp), and not supported in phase 1. Rebuild the step by hand, or run it in Runscope until it has an equivalent.
 - `/steps/6/step_type` (`every-step-type` step 6): The step type "websocket" is a newer type, UNCONFIRMED (step_type:websocket), and not supported in phase 1. Rebuild the step by hand, or run it in Runscope until it has an equivalent.
+- `/steps/7/args/limit` (`auth-body-flags` step 7): The args entry "limit" is kept; its shape is UNCONFIRMED (shape:step.args). Confirm the name against a real Runscope export.
 - `/steps/7/step_type` (`every-step-type` step 7): The step type "curl" is a newer type, UNCONFIRMED (step_type:curl), and not supported in phase 1. Rebuild the step by hand, or run it in Runscope until it has an equivalent.
 - `/steps/8/fragment` (`auth-body-flags` step 8): The meaning of fragment is UNCONFIRMED (shape:step.fragment). Check what the fragment does in Runscope and recreate it by hand.
 - `/steps/8/skipped` (`auth-body-flags` step 8): The meaning of skipped is UNCONFIRMED (shape:step.skipped); the step is converted and will run. Delete the step if Runscope did not run it.

@@ -1,7 +1,10 @@
 # Imported from Runscope bucket coverage-bucket
 name: assertions-and-extractions
 description: Every assertion source, every comparison, every extraction source.
-environment: integrations-historical
+environment: Production
+schedule:
+  every: 1m
+retries: 1
 steps:
   - note: json assertions
     request:
@@ -78,6 +81,16 @@ steps:
         as: requestId
       - from: status
         as: lastStatus
+    scripts:
+      before: |-
+        {
+        log("environment script");
+        }
+        {
+        log("pre");
+        }
+      after: |-
+        log("post");
   - note: text body assertion
     request:
       method: GET
@@ -86,7 +99,27 @@ steps:
       - source: text
         is: contains
         value: welcome
+    scripts:
+      before: |-
+        {
+        log("environment script");
+        }
+        {
+        log("pre");
+        }
+      after: |-
+        log("post");
   - note: xml body assertion
     request:
       method: GET
       url: "{{baseUrl}}/feed.xml"
+    scripts:
+      before: |-
+        {
+        log("environment script");
+        }
+        {
+        log("pre");
+        }
+      after: |-
+        log("post");

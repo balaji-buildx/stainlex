@@ -1,3 +1,4 @@
+import { runscopeConfirmNameAction } from '../constants/runscope-environment-names.constant.js';
 import type { IImportItem } from '../interfaces/i-import-item.js';
 import type { IMappedEnvironment } from '../interfaces/i-mapped-environment.js';
 import type { IMappedValue } from '../interfaces/i-mapped-value.js';
@@ -235,7 +236,8 @@ export class RunscopeEnvironmentMapperService {
       return { value: null, items: [this.itemBuilder.exact(at, 'No retry: retries stays 0.')] };
     }
     const reason = `retry_on_failure becomes retries: ${retriesOnFailure}; a failed run is retried once from step 1, 1 000 ms later. Runscope's retry count and delay are UNCONFIRMED.`;
-    return { value: retriesOnFailure, items: [this.itemBuilder.exact(at, reason)] };
+    const item = this.itemBuilder.exact(at, reason, runscopeConfirmNameAction);
+    return { value: retriesOnFailure, items: [item] };
   }
 
   /** `stop_on_failure`, `verify_ssl`, `preserve_cookies`, `client_certificate`, `regions` and `remote_agents`. */

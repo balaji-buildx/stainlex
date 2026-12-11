@@ -6,6 +6,10 @@ import { stringify } from 'yaml';
 
 import type { IImportItem } from '../interfaces/i-import-item.js';
 import type { IImportReportContext } from '../interfaces/i-import-report-context.js';
+import type { IMappedSchedule } from '../interfaces/i-mapped-schedule.js';
+import type { IMappedValue } from '../interfaces/i-mapped-value.js';
+import type { IMonitorStepScriptsConfig } from '../interfaces/i-monitor-step-scripts-config.js';
+import type { IRunscopeBucketExports } from '../interfaces/i-runscope-bucket-exports.js';
 import type { IMappedEnvironment } from '../interfaces/i-mapped-environment.js';
 import type { IMappedTest } from '../interfaces/i-mapped-test.js';
 import type { IMonitorCheckFile } from '../interfaces/i-monitor-check-file.js';
@@ -47,8 +51,33 @@ const toSlug = (name: string): string =>
     .replaceAll(/[^a-z0-9]+/g, '-')
     .replaceAll(/^-+|-+$/g, '');
 
-/** Maps one test's steps, scripts included; a step that cannot be written is left out. */
-function mapSteps(test: IRunscopeTestExport, items: IImportItem[]): IMonitorStepConfig[] {
+/**
+ * Puts an environment's scripts around a step's own: the environment's `before` first, its `after` last. Provisional
+ * (mapping §6 leaves the ordering UNCONFIRMED); task 961 owns the real rule.
+ */
+function wrapScripts(
+  environmentScripts: IMonitorStepScriptsConfig | null,
+  stepScripts: IMonitorStepScriptsConfig | null,
+): IMonitorStepScriptsConfig | null {
+  const before = [environmentScripts?.before, stepScripts?.before]
+    .filter(isText)
+    .join(String.fromCharCode(10));
+  const after = [stepScripts?.after, environmentScripts?.after]
+    .filter(isText)
+    .join(String.fromCharCode(10));
+  const scripts = { ...(before !== '' && { before }), ...(after !== '' && { after }) };
+  return Object.keys(scripts).length === 0 ? null : scripts;
+}
+
+/** Whether an optional script source holds text. */
+const isText = (text: string | undefined): text is string => text !== undefined && text !== '';
+
+/** Maps one test's steps, step scripts and the chosen environment's scripts included; an unwritable step is left out. */
+function mapSteps(
+  test: IRunscopeTestExport,
+  environmentScripts: IMonitorStepScriptsConfig | null,
+  items: IImportItem[],
+): IMonitorStepConfig[] {
   const steps: IMonitorStepConfig[] = [];
   test.steps.forEach((step, stepIndex) => {
     const site = { testName: test.name, stepIndex, sourcePath: `/steps/${stepIndex}` };
@@ -56,18 +85,21 @@ function mapSteps(test: IRunscopeTestExport, items: IImportItem[]): IMonitorStep
     const scripts = scriptMapper.mapStepScripts(step, site);
     items.push(...mapped.items, ...scripts.items);
     if (mapped.value !== null) {
-      steps.push(
-        scripts.value === null ? mapped.value : { ...mapped.value, scripts: scripts.value },
-      );
+      const wrapped = wrapScripts(environmentScripts, scripts.value);
+      steps.push(wrapped === null ? mapped.value : { ...mapped.value, scripts: wrapped });
     }
   });
   return steps;
 }
 
-/** Maps every environment for one test, with the environment scripts' findings; the check runs in the first leaf. */
+/**
+ * Maps every environment for one test, with its scripts' findings; `scriptsByName` receives each one's mapped
+ * scripts, by the name the environment is filed under.
+ */
 function mapEnvironments(
   test: IRunscopeTestExport,
   environments: readonly IRunscopeEnvironment[],
+  scriptsByName: Map<string, IMonitorStepScriptsConfig>,
   items: IImportItem[],
 ): IMappedEnvironment[] {
   const mapped: IMappedEnvironment[] = [];
@@ -81,26 +113,55 @@ function mapEnvironments(
     items.push(...result.items, ...scripts.items);
     if (result.value !== null) {
       mapped.push(result.value);
+      if (scripts.value !== null) {
+        scriptsByName.set(result.value.name, scripts.value);
+      }
     }
   });
   return mapped;
 }
 
-/** The environment a check runs in: the first one no other environment names as its parent. */
+/**
+ * The environment a check runs in. Provisional, owned by task 961 (mapping section 5 does not say which of several
+ * environments a test uses): the one the schedule names, else the first environment no other names as its parent,
+ * that is the test's own with its shared environment merged under it.
+ */
 function pickEnvironment(
   mapped: readonly IMappedEnvironment[],
   environments: readonly IRunscopeEnvironment[],
+  schedule: IMappedSchedule | null,
 ): IMappedEnvironment | undefined {
   const parents = new Set(environments.map((environment) => environment.parent_environment_id));
-  return mapped.find((_, index) => !parents.has(environments[index]?.id)) ?? mapped[0];
+  return (
+    mapped.find((entry) => entry.name === schedule?.environment) ??
+    mapped.find((_, index) => !parents.has(environments[index]?.id)) ??
+    mapped[0]
+  );
+}
+
+/**
+ * Maps every schedule. Provisional, owned by task 961 (the export ties no schedule to a test): the first schedule
+ * that can be written is the schedule of every check.
+ */
+function mapSchedules(
+  environments: readonly IRunscopeEnvironment[],
+  schedules: readonly IRunscopeSchedule[],
+): IMappedValue<IMappedSchedule> {
+  const mapped = schedules.map((schedule, index) =>
+    scheduleMapper.mapSchedule(schedule, environments, {
+      testName: 'schedules',
+      stepIndex: null,
+      sourcePath: `/schedules/${index}`,
+    }),
+  );
+  return {
+    value: mapped.find((entry) => entry.value !== null)?.value ?? null,
+    items: mapped.flatMap((entry) => entry.items),
+  };
 }
 
 /** Reads the exports of one fixture bucket: its tests and environments, and its schedules when it has any. */
-function readBucket(directory: string): {
-  tests: IRunscopeTestExport[];
-  environments: IRunscopeEnvironment[];
-  schedules: IRunscopeSchedule[];
-} {
+function readBucket(directory: string): IRunscopeBucketExports {
   const environmentsDirectory = join(directory, 'environments');
   const paths = [
     join(directory, 'tests.json'),
@@ -119,22 +180,37 @@ function readBucket(directory: string): {
 /** Maps one test and moves its secrets; `secretNames` are the earlier tests' secrets, which keep their names. */
 function mapTest(
   test: IRunscopeTestExport,
-  environments: readonly IRunscopeEnvironment[],
+  source: IRunscopeBucketExports,
+  schedule: IMappedSchedule | null,
   secretNames: ReadonlyMap<string, string>,
 ): IMappedTest {
   const items: IImportItem[] = [];
-  const mapped = mapEnvironments(test, environments, items);
-  const chosen = pickEnvironment(mapped, environments);
+  const scriptsByName = new Map<string, IMonitorStepScriptsConfig>();
+  const mapped = mapEnvironments(test, source.environments, scriptsByName, items);
+  const chosen = pickEnvironment(mapped, source.environments, schedule);
   const file: IMonitorCheckFile = {
     name: toSlug(test.name),
     ...(test.description !== undefined && { description: test.description }),
     ...(chosen !== undefined && { environment: chosen.name, ...chosen.checkSettings }),
-    steps: mapSteps(test, items),
+    ...(schedule !== null && { schedule: schedule.schedule }),
+    steps: mapSteps(test, scriptsByName.get(chosen?.name ?? '') ?? null, items),
   };
   const environmentsFile: IMonitorEnvironmentsFile = {
     environments: Object.fromEntries(mapped.map((entry) => [entry.name, entry.environment])),
   };
   return { items, moved: importSecret.moveSecrets(file, environmentsFile, secretNames) };
+}
+
+/** Maps every test of the bucket in order; each check's secrets carry over to the next. */
+function mapTests(source: IRunscopeBucketExports, schedule: IMappedSchedule | null): IMappedTest[] {
+  const mappedTests: IMappedTest[] = [];
+  let secretNames: ReadonlyMap<string, string> = new Map();
+  for (const test of source.tests) {
+    const mappedTest = mapTest(test, source, schedule, secretNames);
+    secretNames = mappedTest.moved.secretNames;
+    mappedTests.push(mappedTest);
+  }
+  return mappedTests;
 }
 
 /**
@@ -148,19 +224,11 @@ function mapTest(
  */
 export function runImportPipeline(directory: string, clock: IClock): IRunscopeImportRun {
   const bucketSlug = basename(directory);
-  const { tests, environments, schedules } = readBucket(directory);
-  const mappedTests: IMappedTest[] = [];
-  let secretNames: ReadonlyMap<string, string> = new Map();
-  for (const test of tests) {
-    const mappedTest = mapTest(test, environments, secretNames);
-    secretNames = mappedTest.moved.secretNames;
-    mappedTests.push(mappedTest);
-  }
+  const source = readBucket(directory);
+  const scheduled = mapSchedules(source.environments, source.schedules);
+  const mappedTests = mapTests(source, scheduled.value);
   const items = [
-    ...schedules.flatMap((schedule, index) => {
-      const site = { testName: 'schedules', stepIndex: null, sourcePath: `/schedules/${index}` };
-      return scheduleMapper.mapSchedule(schedule, environments, site).items;
-    }),
+    ...scheduled.items,
     ...mappedTests.flatMap(({ items: found, moved }) => [...found, ...moved.items]),
   ];
   const context: IImportReportContext = {

@@ -24,7 +24,7 @@ Imported 2026-12-11 by stainlex 0.0.0 from scripted-bucket/tests.json.
 - `signed-request` step 0: The value "200" is written as the number 200. — `/steps/0/assertions/0/value`
 - `dates-and-hashes` step 0: The script is copied verbatim. — `/steps/0/before_scripts/0`
 - `signed-request` step 0: The script is copied verbatim. — `/steps/0/before_scripts/0`
-- `signed-request` step 0: The body parses as JSON and is written as request.json; the check file has no body key. — `/steps/0/body`
+- `signed-request` step 0: The body parses as JSON and is written as request.json; the bytes sent are the same. — `/steps/0/body`
 - `signed-request` step 0: The header "Content-Type" is kept. — `/steps/0/headers/Content-Type`
 - `dates-and-hashes` step 0: The header "X-Report-Key" is kept. — `/steps/0/headers/X-Report-Key`
 - `signed-request` step 0: The header "X-Signature" is kept. — `/steps/0/headers/X-Signature`

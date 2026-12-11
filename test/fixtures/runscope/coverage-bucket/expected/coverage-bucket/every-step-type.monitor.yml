@@ -1,7 +1,10 @@
 # Imported from Runscope bucket coverage-bucket
 name: every-step-type
 description: One step of every step_type the mapping page lists.
-environment: integrations-historical
+environment: Production
+schedule:
+  every: 1m
+retries: 1
 steps:
   - note: request step
     request:
@@ -11,5 +14,25 @@ steps:
       - source: status
         is: equals
         value: 200
+    scripts:
+      before: |-
+        {
+        log("environment script");
+        }
+        {
+        log("pre");
+        }
+      after: |-
+        log("post");
   - note: pause step
     pause: 5s
+    scripts:
+      before: |-
+        {
+        log("environment script");
+        }
+        {
+        log("pre");
+        }
+      after: |-
+        log("post");
