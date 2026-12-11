@@ -6,6 +6,9 @@ import { createCheckFileLoader } from './check-file-loader.wiring.js';
 import { createMonitorInitService } from './monitor-init.wiring.js';
 import { monitorCheckFileSchema } from './schemas/monitor-check-file.schema.js';
 import { monitorRunReportSchema } from './schemas/monitor-run-report.schema.js';
+import { GenerateChainService } from './services/generate-chain.service.js';
+import { GenerateStepBuilderService } from './services/generate-step-builder.service.js';
+import { MonitorGenerateService } from './services/monitor-generate.service.js';
 import { MonitorRunService } from './services/monitor-run.service.js';
 import { SecretRedactionService } from './services/secret-redaction.service.js';
 import { StepExecutorService } from './services/step-executor.service.js';
@@ -21,6 +24,10 @@ import { StepExecutorService } from './services/step-executor.service.js';
  */
 export function createMonitorModule(parts: IMonitorModuleParts): IMonitorCore {
   const initService = createMonitorInitService(parts);
+  const monitorGenerateService = new MonitorGenerateService(
+    parts.loadApiModel,
+    new GenerateStepBuilderService(new GenerateChainService()),
+  );
   const monitorRunService = new MonitorRunService(
     createCheckFileLoader(parts.yamlSourceService),
     new StepExecutorService(parts.httpRequester, parts.timer),
@@ -35,8 +42,7 @@ export function createMonitorModule(parts: IMonitorModuleParts): IMonitorCore {
     init: (request) => initService.init(request),
     importRunscope: () =>
       Promise.reject(new MonitorCommandNotBuiltException('`monitor import runscope` command')),
-    generate: () =>
-      Promise.reject(new MonitorCommandNotBuiltException('`monitor generate` command')),
+    generate: (request) => monitorGenerateService.generate(request),
     explain: (): IMonitorExplanation => {
       throw new MonitorCommandNotBuiltException('`monitor explain` command');
     },
