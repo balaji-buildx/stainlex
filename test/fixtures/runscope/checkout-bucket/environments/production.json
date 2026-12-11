@@ -1,0 +1,14 @@
+{
+  "id": "env-production",
+  "name": "Production",
+  "initial_variables": {
+    "apiKey": "sk_live_SENTINEL_10",
+    "webhookSecret": "sk_live_SENTINEL_11",
+    "merchantToken": "eyJhbGciOiJub25lIn0.eyJzdWIiOiJTRU5USU5FTCJ9.SENTINEL_SIG_12"
+  },
+  "retry_on_failure": true,
+  "stop_on_failure": false,
+  "verify_ssl": true,
+  "preserve_cookies": false,
+  "parent_environment_id": "env-shared"
+}

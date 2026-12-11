@@ -1,0 +1,33 @@
+{
+  "id": "integrations-historical",
+  "name": "integrations-historical",
+  "initial_variables": {
+    "baseUrl": "https://coverage.monitor.invalid"
+  },
+  "retry_on_failure": false,
+  "stop_on_failure": false,
+  "verify_ssl": true,
+  "preserve_cookies": false,
+  "integrations": [
+    {
+      "integration_type": "datadog",
+      "webhook_url": "https://hooks.monitor.invalid/datadog"
+    },
+    {
+      "integration_type": "splunk-on-call",
+      "webhook_url": "https://hooks.monitor.invalid/splunk-on-call"
+    },
+    {
+      "integration_type": "hipchat",
+      "webhook_url": "https://hooks.monitor.invalid/hipchat"
+    },
+    {
+      "integration_type": "newrelic",
+      "webhook_url": "https://hooks.monitor.invalid/newrelic"
+    },
+    {
+      "integration_type": "jira",
+      "webhook_url": "https://hooks.monitor.invalid/jira"
+    }
+  ]
+}

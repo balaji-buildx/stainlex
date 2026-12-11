@@ -1,0 +1,344 @@
+[
+  {
+    "name": "token-then-resource",
+    "version": 1,
+    "exported_at": 1796947200,
+    "description": "A token request, extraction, and a call using it.",
+    "trigger_url": "https://api.runscope.com/radar/00000000-0000-4000-8000-000000000001/trigger",
+    "steps": [
+      {
+        "step_type": "request",
+        "method": "POST",
+        "url": "{{baseUrl}}/oauth/token",
+        "note": "request token",
+        "body": "{\"client_id\":\"fixture-client\",\"client_secret\":\"sk_live_SENTINEL_13\",\"grant_type\":\"client_credentials\"}",
+        "form": {},
+        "args": {},
+        "auth": {},
+        "headers": {
+          "Content-Type": [
+            "application/json"
+          ]
+        },
+        "fragment": "",
+        "variables": [
+          {
+            "source": "response_json",
+            "property": "access_token",
+            "name": "accessToken"
+          }
+        ],
+        "assertions": [
+          {
+            "source": "response_status",
+            "comparison": "equal",
+            "property": "",
+            "value": "200"
+          }
+        ],
+        "scripts": []
+      },
+      {
+        "step_type": "request",
+        "method": "GET",
+        "url": "{{baseUrl}}/profile",
+        "note": "get profile",
+        "body": "",
+        "form": {},
+        "args": {},
+        "auth": {},
+        "headers": {
+          "Authorization": [
+            "Bearer {{accessToken}}"
+          ]
+        },
+        "fragment": "",
+        "variables": [
+          {
+            "source": "response_json",
+            "property": "id",
+            "name": "userId"
+          }
+        ],
+        "assertions": [
+          {
+            "source": "response_status",
+            "comparison": "equal",
+            "property": "",
+            "value": "200"
+          },
+          {
+            "source": "response_json",
+            "comparison": "equal",
+            "property": "id",
+            "value": "user-1"
+          }
+        ],
+        "scripts": []
+      },
+      {
+        "step_type": "request",
+        "method": "GET",
+        "url": "{{baseUrl}}/users/user-1/grants",
+        "note": "list grants",
+        "body": "",
+        "form": {},
+        "args": {},
+        "auth": {},
+        "headers": {
+          "Authorization": [
+            "Bearer {{accessToken}}"
+          ]
+        },
+        "fragment": "",
+        "variables": [],
+        "assertions": [
+          {
+            "source": "response_status",
+            "comparison": "equal",
+            "property": "",
+            "value": "200"
+          }
+        ],
+        "scripts": []
+      },
+      {
+        "step_type": "request",
+        "method": "POST",
+        "url": "{{baseUrl}}/oauth/revoke",
+        "note": "revoke token",
+        "body": "",
+        "form": {},
+        "args": {},
+        "auth": {},
+        "headers": {
+          "Authorization": [
+            "Bearer {{accessToken}}"
+          ]
+        },
+        "fragment": "",
+        "variables": [],
+        "assertions": [
+          {
+            "source": "response_status",
+            "comparison": "equal",
+            "property": "",
+            "value": "200"
+          }
+        ],
+        "scripts": []
+      }
+    ]
+  },
+  {
+    "name": "basic-auth-admin",
+    "version": 1,
+    "exported_at": 1796947200,
+    "description": "Basic auth on an admin endpoint.",
+    "trigger_url": "https://api.runscope.com/radar/00000000-0000-4000-8000-000000000002/trigger",
+    "steps": [
+      {
+        "step_type": "request",
+        "method": "GET",
+        "url": "{{baseUrl}}/admin/status",
+        "note": "admin status",
+        "body": "",
+        "form": {},
+        "args": {},
+        "auth": {
+          "auth_type": "basic",
+          "username": "admin",
+          "password": "sk_live_SENTINEL_14"
+        },
+        "headers": {},
+        "fragment": "",
+        "variables": [],
+        "assertions": [
+          {
+            "source": "response_status",
+            "comparison": "equal",
+            "property": "",
+            "value": "200"
+          }
+        ],
+        "scripts": []
+      },
+      {
+        "step_type": "request",
+        "method": "GET",
+        "url": "{{baseUrl}}/admin/users",
+        "note": "admin users",
+        "body": "",
+        "form": {},
+        "args": {},
+        "auth": {
+          "auth_type": "basic",
+          "username": "admin",
+          "password": "sk_live_SENTINEL_14"
+        },
+        "headers": {},
+        "fragment": "",
+        "variables": [],
+        "assertions": [
+          {
+            "source": "response_status",
+            "comparison": "equal",
+            "property": "",
+            "value": "200"
+          },
+          {
+            "source": "response_time",
+            "comparison": "is_less_than_or_equal",
+            "property": "",
+            "value": 800
+          }
+        ],
+        "scripts": []
+      },
+      {
+        "step_type": "request",
+        "method": "GET",
+        "url": "{{baseUrl}}/admin/status",
+        "note": "admin without auth",
+        "body": "",
+        "form": {},
+        "args": {},
+        "auth": {},
+        "headers": {},
+        "fragment": "",
+        "variables": [],
+        "assertions": [
+          {
+            "source": "response_status",
+            "comparison": "equal",
+            "property": "",
+            "value": "401"
+          }
+        ],
+        "scripts": []
+      }
+    ]
+  },
+  {
+    "name": "header-secrets",
+    "version": 1,
+    "exported_at": 1796947200,
+    "description": "Secrets carried in request headers.",
+    "trigger_url": "https://api.runscope.com/radar/00000000-0000-4000-8000-000000000003/trigger",
+    "steps": [
+      {
+        "step_type": "request",
+        "method": "POST",
+        "url": "{{baseUrl}}/oauth/token",
+        "note": "request token",
+        "body": "{\"client_id\":\"fixture-client\",\"client_secret\":\"sk_live_SENTINEL_15\",\"grant_type\":\"client_credentials\"}",
+        "form": {},
+        "args": {},
+        "auth": {},
+        "headers": {
+          "Content-Type": [
+            "application/json"
+          ]
+        },
+        "fragment": "",
+        "variables": [
+          {
+            "source": "response_json",
+            "property": "access_token",
+            "name": "accessToken"
+          }
+        ],
+        "assertions": [
+          {
+            "source": "response_status",
+            "comparison": "equal",
+            "property": "",
+            "value": "200"
+          }
+        ],
+        "scripts": []
+      },
+      {
+        "step_type": "request",
+        "method": "GET",
+        "url": "{{baseUrl}}/keys/check",
+        "note": "api key header",
+        "body": "",
+        "form": {},
+        "args": {},
+        "auth": {},
+        "headers": {
+          "X-Api-Key": [
+            "sk_live_SENTINEL_16"
+          ]
+        },
+        "fragment": "",
+        "variables": [],
+        "assertions": [
+          {
+            "source": "response_status",
+            "comparison": "equal",
+            "property": "",
+            "value": "200"
+          }
+        ],
+        "scripts": []
+      },
+      {
+        "step_type": "request",
+        "method": "GET",
+        "url": "{{baseUrl}}/signed",
+        "note": "signature header",
+        "body": "",
+        "form": {},
+        "args": {},
+        "auth": {},
+        "headers": {
+          "X-Signature": [
+            "eyJhbGciOiJub25lIn0.eyJzdWIiOiJTRU5USU5FTCJ9.SENTINEL_SIG_17"
+          ],
+          "Authorization": [
+            "Bearer SENTINEL_BEARER_18"
+          ]
+        },
+        "fragment": "",
+        "variables": [],
+        "assertions": [
+          {
+            "source": "response_status",
+            "comparison": "equal",
+            "property": "",
+            "value": "200"
+          }
+        ],
+        "scripts": []
+      },
+      {
+        "step_type": "request",
+        "method": "GET",
+        "url": "{{baseUrl}}/profile",
+        "note": "token header",
+        "body": "",
+        "form": {},
+        "args": {},
+        "auth": {},
+        "headers": {
+          "Authorization": [
+            "Bearer {{accessToken}}"
+          ]
+        },
+        "fragment": "",
+        "variables": [],
+        "assertions": [
+          {
+            "source": "response_status",
+            "comparison": "equal",
+            "property": "",
+            "value": "200"
+          }
+        ],
+        "scripts": []
+      }
+    ]
+  }
+]

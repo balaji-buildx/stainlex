@@ -1,0 +1,32 @@
+[
+  {
+    "schedule_uuid": "00000000-0000-4000-8000-00000000b001",
+    "environment_id": "env-production",
+    "note": "every 30 seconds",
+    "interval": "30s"
+  },
+  {
+    "schedule_uuid": "00000000-0000-4000-8000-00000000b002",
+    "environment_id": "env-production",
+    "note": "every minute",
+    "interval": "1m"
+  },
+  {
+    "schedule_uuid": "00000000-0000-4000-8000-00000000b003",
+    "environment_id": "env-production",
+    "note": "hourly",
+    "interval": "1h"
+  },
+  {
+    "schedule_uuid": "00000000-0000-4000-8000-00000000b004",
+    "environment_id": "env-production",
+    "note": "weekly",
+    "interval": "1w"
+  },
+  {
+    "schedule_uuid": "00000000-0000-4000-8000-00000000b005",
+    "environment_id": "env-production",
+    "note": "cron",
+    "cron": "*/15 * * * *"
+  }
+]
