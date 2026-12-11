@@ -135,7 +135,7 @@ export class RunscopeStepMapperService {
 
   private mapRequest(step: IRunscopeStep, site: IImportSite): IMappedValue<IMonitorRequestConfig> {
     const target = this.mapMethodAndUrl(step, site);
-    const headers = this.payloadMapper.mapHeaders(step.headers, site);
+    const headers = this.payloadMapper.mapStepHeaders(step, site);
     const query = this.payloadMapper.mapQuery(step.args, site);
     const body = this.payloadMapper.mapBody(step, site);
     const items = [
@@ -193,18 +193,9 @@ export class RunscopeStepMapperService {
     return { value: url, items: [this.itemBuilder.exact(at, 'The url is kept.')] };
   }
 
-  /** `auth`, `fragment` and `skipped`: none has a converted form here, so each present one is reported. */
+  /** `fragment` and `skipped`: neither has a converted form, so each present one is reported. */
   private reportUnsupportedFields(step: IRunscopeStep, site: IImportSite): IImportItem[] {
     const items: IImportItem[] = [];
-    if (Object.keys(step.auth ?? {}).length > 0) {
-      items.push(
-        this.itemBuilder.manual(
-          this.itemBuilder.child(site, 'auth'),
-          `The step has auth of type "${step.auth?.auth_type ?? 'unknown'}" (shape:step.auth is UNCONFIRMED). Credentials are never copied.`,
-          'Send an Authorization header built from {{env.NAME}} values, or fetch a token in an earlier request step and extract it.',
-        ),
-      );
-    }
     if (step.fragment !== undefined && step.fragment !== '') {
       items.push(
         this.itemBuilder.manual(

@@ -155,14 +155,25 @@ describe('RunscopeStepMapperService, request fields (mapping page section 1)', (
     );
   });
 
-  it('reports auth as manual without copying a credential', () => {
+  it('maps Basic auth to an Authorization header reading an env reference', () => {
     const mapped = map({
       ...request,
       auth: { auth_type: 'basic', username: 'u', password: 'hunter2-secret' },
     });
+    expect(mapped.value?.request?.headers).toEqual({
+      Authorization: 'Basic {{env.RUNSCOPE_CHECKOUT_STEP_0_BASIC_AUTH}}',
+    });
+    const authItems = mapped.items.filter((entry) => entry.sourcePath === '/steps/0/auth');
+    expect(authItems.map((item) => item.conversion)).toEqual([ImportConversion.withChanges]);
+    expect(JSON.stringify(mapped)).not.toContain('hunter2-secret');
+  });
+
+  it('reports OAuth 2.0 auth as manual without copying a credential', () => {
+    const mapped = map({ ...request, auth: { auth_type: 'oauth2', access_token: 'tok-secret-1' } });
     const item = mapped.items.find((entry) => entry.sourcePath === '/steps/0/auth');
     expect(item?.conversion).toBe(ImportConversion.manual);
-    expect(JSON.stringify(mapped)).not.toContain('hunter2-secret');
+    expect(mapped.value?.request?.headers).toBeUndefined();
+    expect(JSON.stringify(mapped)).not.toContain('tok-secret-1');
   });
 
   it('ignores an empty auth object', () => {

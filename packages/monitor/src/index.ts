@@ -188,3 +188,23 @@ export {
 } from './constants/runscope-shim-globals.constant.js';
 export type { IMonitorRunClocks } from './interfaces/i-monitor-run-clocks.js';
 export { MonitorRunService } from './services/monitor-run.service.js';
+export {
+  runscopeBasicAuthType,
+  runscopeConfirmNameAction,
+  runscopeManualAuthTypes,
+  runscopeNotifyModes,
+  runscopeRecoveredTrigger,
+  runscopeReportedIntegrations,
+  runscopeSlackIntegrationType,
+  runscopeSlackWebhookName,
+  runscopeThresholdTrigger,
+} from './constants/runscope-environment-names.constant.js';
+export type { IManualConversion } from './interfaces/i-manual-conversion.js';
+export type { IMappedEnvironment } from './interfaces/i-mapped-environment.js';
+export type { IMappedSchedule } from './interfaces/i-mapped-schedule.js';
+export type { IRunscopeEnvironmentSource } from './interfaces/i-runscope-environment-source.js';
+export type { IRunscopeSchedule } from './interfaces/i-runscope-schedule.js';
+export { RunscopeAuthMapperService } from './services/runscope-auth-mapper.service.js';
+export { RunscopeEnvironmentMapperService } from './services/runscope-environment-mapper.service.js';
+export { RunscopeNotificationMapperService } from './services/runscope-notification-mapper.service.js';
+export { RunscopeScheduleMapperService } from './services/runscope-schedule-mapper.service.js';
