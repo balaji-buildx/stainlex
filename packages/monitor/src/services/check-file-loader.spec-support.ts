@@ -17,6 +17,7 @@ import { JsonPathService } from './json-path.service.js';
 import { LiteralCandidateCollectorService } from './literal-candidate-collector.service.js';
 import { LiteralSecretScannerService } from './literal-secret-scanner.service.js';
 import { LoadedCheckBuilderService } from './loaded-check-builder.service.js';
+import { ScheduleService } from './schedule.service.js';
 import { SecretShapeService } from './secret-shape.service.js';
 import { TemplateParserService } from './template-parser.service.js';
 
@@ -29,7 +30,7 @@ export const buildCheckFileLoader = (): CheckFileLoaderService => {
     new CheckFileReaderService(new YamlSourceService(), diagnostics),
     new CheckFileSchemaService(diagnostics),
     new CheckFileInspectorService(
-      new CheckFileSemanticService(diagnostics, new JsonPathService()),
+      new CheckFileSemanticService(diagnostics, new JsonPathService(), new ScheduleService()),
       new LiteralSecretScannerService(
         diagnostics,
         templates,

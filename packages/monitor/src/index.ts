@@ -46,3 +46,5 @@ export { TemplateParserService } from './services/template-parser.service.js';
 export type { IMonitorWriteOutcome } from './interfaces/i-monitor-write-outcome.js';
 export type { IPlannedFile } from './interfaces/i-planned-file.js';
 export { CheckFileWriterService } from './services/check-file-writer.service.js';
+export { ScheduleInvalidException } from './exceptions/schedule-invalid.exception.js';
+export { ScheduleService } from './services/schedule.service.js';
