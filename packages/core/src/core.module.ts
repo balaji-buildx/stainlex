@@ -22,6 +22,7 @@ import { createNodeFileWatcher } from './file-watcher.wiring.js';
 import { createDiffAndPreviewMethods } from './preview.wiring.js';
 import { createMigrateMethod } from './migrate.wiring.js';
 import { createReleaseStatusMethod } from './release.wiring.js';
+import { createMonitorMethods } from './monitor.wiring.js';
 import { checkCommandTimeoutMs } from './constants/check-command-timeout.constant.js';
 import { childProcessKillGraceMs } from './constants/child-process-kill-grace.constant.js';
 import { watchDebounceMs } from './constants/watch-debounce.constant.js';
@@ -97,7 +98,6 @@ export function createStainlexCore(options: ICoreOptions): IStainlexCore {
     pipelineParts,
     shippedWriters,
   );
-  const { workspaceRelativePathService } = pipelineParts;
   const tools: IWriterCheckWiring = { writers, checkCommandRunnerService };
   return {
     version,
@@ -107,14 +107,14 @@ export function createStainlexCore(options: ICoreOptions): IStainlexCore {
       openapiModule,
       diagnosticsModule,
       buildService,
-      workspaceRelativePathService,
+      workspaceRelativePathService: pipelineParts.workspaceRelativePathService,
     }),
     ...createBuildMethods(buildService),
     ...createWorkspaceAndWatchMethods(
       buildService,
       configModule,
       diagnosticsModule,
-      workspaceRelativePathService,
+      pipelineParts.workspaceRelativePathService,
     ),
     ...createConformanceMethod({
       buildServicesByTarget: createConformanceBuildServices(pipelineParts, writers),
@@ -128,6 +128,7 @@ export function createStainlexCore(options: ICoreOptions): IStainlexCore {
     ...createDiffAndPreviewMethods(pipelineParts, buildService, checkCommandRunnerService, writers),
     ...createMigrateMethod(pipelineParts, buildService, [sdkModelModule, yamlSourceService, tools]),
     ...createReleaseStatusMethod(pipelineParts, buildService, yamlSourceService, options.clock),
+    ...createMonitorMethods(pipelineParts, buildService, yamlSourceService, options),
     ...createProcessControls(childProcessService),
   };
 }

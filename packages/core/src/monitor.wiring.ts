@@ -1,0 +1,100 @@
+import { PerformanceClock } from '@stainlex/conformance';
+import { FailOnThreshold } from '@stainlex/diagnostics';
+import {
+  createMonitorModule,
+  type IMonitorApiModel,
+  type IMonitorBuildSource,
+  type IMonitorModuleParts,
+  NotBuiltHttpRequester,
+  NotBuiltMonitorStateStore,
+  NotBuiltScriptSandbox,
+  NotBuiltSlackNotifier,
+  NotBuiltTimer,
+} from '@stainlex/monitor';
+import type { YamlSourceService } from '@stainlex/source-positions';
+
+import type { IBuildRequest } from './interfaces/i-build-request.js';
+import type { ICoreOptions } from './interfaces/i-core-options.js';
+import type { IPipelineParts } from './interfaces/i-pipeline-parts.js';
+import type { IStainlexCore } from './interfaces/i-stainlex-core.js';
+import type { BuildService } from './services/build.service.js';
+
+/**
+ * Binds `monitor` (F48, design §3.3): the monitor module over its ports, the shared services and an SDK-model loader
+ * that wraps the one build service.
+ *
+ * @param pipelineParts - the shared clock, diagnostics module and generator version.
+ * @param buildService - builds the SDK model the monitor's `call` steps, `matchesSchema` and `generate` read.
+ * @param yamlSourceService - parses the check and environments files with source positions.
+ * @param options - the front end's clock and the spec-only `monitorPartOverrides`.
+ * @returns the pipeline field.
+ * @remarks
+ * Each port is bound to its adapter, or to its `NotBuilt*` stub until the adapter's task replaces that one line
+ * (pre-flight C3). `monitorPartOverrides` is spread over the bound parts, so a spec's part wins; the Slack notifier
+ * and the Runscope API client are built over the effective `httpRequester`, so an overriding requester reaches them.
+ */
+export function createMonitorMethods(
+  pipelineParts: IPipelineParts,
+  buildService: BuildService,
+  yamlSourceService: YamlSourceService,
+  options: ICoreOptions,
+): Pick<IStainlexCore, 'monitor'> {
+  const overrides = options.monitorPartOverrides ?? {};
+  const httpRequester = overrides.httpRequester ?? new NotBuiltHttpRequester();
+  const parts: IMonitorModuleParts = {
+    clock: pipelineParts.clock,
+    monotonicClock: new PerformanceClock(),
+    httpRequester,
+    slackNotifier: new NotBuiltSlackNotifier(),
+    stateStore: new NotBuiltMonitorStateStore(),
+    scriptSandbox: new NotBuiltScriptSandbox(),
+    timer: new NotBuiltTimer(),
+    yamlSourceService,
+    diagnosticsModule: pipelineParts.diagnosticsModule,
+    generatorVersion: pipelineParts.generatorVersion,
+    loadApiModel: { load: (source) => loadApiModel(buildService, source) },
+    ...overrides,
+  };
+  return { monitor: createMonitorModule(parts) };
+}
+
+/**
+ * Builds the SDK model for the monitor, writing nothing: `BuildService.inspectModel` with the source's inputs.
+ *
+ * @param buildService - runs the stages up to the SDK model.
+ * @param source - where to start, and the `--config` and `--spec` overrides.
+ * @returns the model and the loaded spec, or `null` when the run stopped before either (`Monitor/ApiModelUnavailable`).
+ */
+async function loadApiModel(
+  buildService: BuildService,
+  source: IMonitorBuildSource,
+): Promise<IMonitorApiModel | null> {
+  const { loaded, model } = await buildService.inspectModel(toBuildRequest(source));
+  const spec = loaded?.spec ?? null;
+  if (model === null || spec === null) {
+    return null;
+  }
+  return { model, spec };
+}
+
+/**
+ * Maps the monitor's build source to the pipeline's request.
+ *
+ * @param source - the monitor-owned inputs, which name no core type (core depends on the monitor).
+ * @returns the request: `--fail-on never`, because the monitor reports the model as available or not and never fails
+ *   on its findings, and every build-only flag off.
+ */
+function toBuildRequest(source: IMonitorBuildSource): IBuildRequest {
+  return {
+    startDirectory: source.startDirectory,
+    configOverride: source.configOverride,
+    specOverrides: source.specOverrides,
+    isVerbose: source.isVerbose,
+    allowRemoteRefs: source.allowRemoteRefs,
+    failOn: FailOnThreshold.never,
+    isTestStepSkipped: false,
+    isIntegrating: false,
+    isPushing: false,
+    isResuming: false,
+  };
+}

@@ -1,4 +1,5 @@
 import type { IWorkspaceInitRequest } from '@stainlex/config';
+import type { IMonitorCore } from '@stainlex/monitor';
 import type { SchemaObject } from 'ajv';
 
 import type { IAdoptOutcome } from './i-adopt-outcome.js';
@@ -30,6 +31,12 @@ export interface IStainlexCore {
 
   /** The bundled `stainless.yml` JSON schema, which `stainlex schema` prints (F2). */
   readonly configSchema: SchemaObject;
+
+  /**
+   * The API monitor (F48, design §3.3): `monitor run`, `daemon`, `init`, `import runscope`, `generate`, `explain`
+   * and the check-file and run-report schemas `monitor schema` prints.
+   */
+  readonly monitor: IMonitorCore;
 
   /**
    * Runs every stage and writes each enabled, shipped target to its output path.
