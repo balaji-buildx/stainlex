@@ -15,12 +15,10 @@ import type { IMonitorModuleParts } from '../interfaces/i-monitor-module-parts.j
 import type { IMonitorNotificationResult } from '../interfaces/i-monitor-notification-result.js';
 import type { IMonitorRunReport } from '../interfaces/i-monitor-run-report.js';
 import type { IMonitorRunRequest } from '../interfaces/i-monitor-run-request.js';
-import type { IMonitorState } from '../interfaces/i-monitor-state.js';
 import type { IMonitorStateRead } from '../interfaces/i-monitor-state-read.js';
 import type { IPreflightScope } from '../interfaces/i-preflight-scope.js';
 import type { IRunCompletionScope } from '../interfaces/i-run-completion-scope.js';
 import type { IRunReportInput } from '../interfaces/i-run-report-input.js';
-import type { IScheduleInterval } from '../interfaces/i-schedule-interval.js';
 import type { CheckFileLoaderService } from './check-file-loader.service.js';
 import { CheckFileDiagnosticService } from './check-file-diagnostic.service.js';
 import { CheckPreflightService } from './check-preflight.service.js';
@@ -99,7 +97,7 @@ export class MonitorRunService {
     const named = this.selectNamed(load.checks, request.names);
     const stateRead = this.parts.stateStore.read(request.statePath);
     const selected = request.isDueOnly
-      ? this.selectDue(named, stateRead.state, request.names, startedAt)
+      ? this.schedules.selectDue(named, stateRead.state, request.names, startedAt)
       : named;
     const scope = await this.buildPreflightScope(selected, load, request);
     const contexts = this.buildCheckRunContexts(selected, scope);
@@ -151,7 +149,7 @@ export class MonitorRunService {
     signal: AbortSignal,
   ): Promise<IMonitorRunReport> {
     const now = input.startedAt;
-    const intervals = this.resolveIntervals(scope.selected, scope.previous, now);
+    const intervals = this.schedules.resolveIntervals(scope.selected, scope.previous, now);
     const transitions = this.transitions.computeTransitions({
       previous: scope.previous,
       results: input.results,
@@ -174,10 +172,50 @@ export class MonitorRunService {
       scope.request.statePath,
       this.transitions.toNextState(scope.previous, report.checks, now, intervals),
     );
-    if (scope.request.reportPath !== null) {
-      await this.htmlReports.write(scope.request.reportPath, report, transitions, scope.links);
+    if (scope.request.reportPath === null) {
+      return report;
     }
-    return report;
+    const failure = await this.writeReportFile(
+      scope.request.reportPath,
+      report,
+      transitions,
+      scope,
+    );
+    return failure === null
+      ? report
+      : this.reports.buildReport({
+          ...transitioned,
+          notifications,
+          diagnostics: [...transitioned.diagnostics, failure],
+        });
+  }
+
+  /**
+   * Writes the HTML run report; a failure never loses the run.
+   *
+   * @returns `null` once written, else a `Monitor/ReportFileUnwritable` Error naming the path and the cause.
+   */
+  private async writeReportFile(
+    path: string,
+    report: IMonitorRunReport,
+    transitions: readonly ICheckTransition[],
+    scope: IRunCompletionScope,
+  ): Promise<IDiagnostic | null> {
+    try {
+      await this.htmlReports.write(path, report, transitions, scope.links);
+      return null;
+    } catch (error) {
+      const cause = error instanceof Error ? error.message : String(error);
+      return this.diagnostics.build(
+        'Monitor/ReportFileUnwritable',
+        DiagnosticSeverity.error,
+        this.redaction.redact(
+          `The run report file cannot be written: ${cause}.`,
+          scope.links.redactionSet,
+        ),
+        { file: path, line: 1, column: 1, keyPath: '' },
+      );
+    }
   }
 
   /**
@@ -228,52 +266,6 @@ export class MonitorRunService {
       throw new MonitorCheckUnknownException(unknown, [...known].sort());
     }
     return checks.filter((check) => names.length === 0 || names.includes(check.file.name));
-  }
-
-  /**
-   * Design §8.1: under `--due`, keeps a check whose schedule is due against its `lastRunAt` (no state entry is due);
-   * a check with no schedule is kept only when named.
-   */
-  private selectDue(
-    checks: readonly ILoadedCheck[],
-    state: IMonitorState,
-    names: readonly string[],
-    now: Date,
-  ): ILoadedCheck[] {
-    const lastRunByName = new Map(state.checks.map((entry) => [entry.name, entry.lastRunAt]));
-    return checks.filter((check) => {
-      if (check.schedule === null) {
-        return names.includes(check.file.name);
-      }
-      const lastRunAt = lastRunByName.get(check.file.name);
-      return this.schedules.isDue(
-        check.schedule,
-        lastRunAt === undefined ? null : new Date(lastRunAt),
-        now,
-      );
-    });
-  }
-
-  /** Each scheduled check's interval, measured from its `lastRunAt`, else from now (design §8.2). */
-  private resolveIntervals(
-    checks: readonly ILoadedCheck[],
-    previous: IMonitorState,
-    now: Date,
-  ): IScheduleInterval[] {
-    const lastRunByName = new Map(previous.checks.map((entry) => [entry.name, entry.lastRunAt]));
-    return checks.flatMap((check) => {
-      if (check.schedule === null) {
-        return [];
-      }
-      const lastRunAt = lastRunByName.get(check.file.name);
-      const after = lastRunAt === undefined ? now : new Date(lastRunAt);
-      return [
-        {
-          checkName: check.file.name,
-          intervalMs: this.schedules.intervalMs(check.schedule, after),
-        },
-      ];
-    });
   }
 
   /** Sets each result's `recovered` and `missedRuns` from its transition, their one owner (appendix 2 §K.4). */

@@ -3,7 +3,8 @@
  * the check files (F48, the 2026-12-11 card layout and "View full run" notes).
  *
  * @remarks
- * UNCONFIRMED: the names are the CI systems' documented default variables, not a pinned read of their docs.
+ * Names only, from GitHub Actions' "Variables reference" (default environment variables,
+ * https://docs.github.com/en/actions/reference/workflows-and-actions/variables).
  */
 export const githubRunVariables = {
   /** `true` inside a GitHub Actions job. */
@@ -16,9 +17,14 @@ export const githubRunVariables = {
   runId: 'GITHUB_RUN_ID',
   /** The commit the run checked out. */
   commitSha: 'GITHUB_SHA',
+  /** The checkout's directory: the repository root the Edit check link's path is relative to. */
+  workspace: 'GITHUB_WORKSPACE',
 } as const;
 
-/** GitLab CI's counterparts of {@link githubRunVariables} (UNCONFIRMED, as above). */
+/**
+ * GitLab CI's counterparts of {@link githubRunVariables}: names only, from GitLab's "Predefined CI/CD variables
+ * reference" (https://docs.gitlab.com/ci/variables/predefined_variables/).
+ */
 export const gitlabRunVariables = {
   /** `true` inside a GitLab CI job. */
   isCi: 'GITLAB_CI',
@@ -28,6 +34,8 @@ export const gitlabRunVariables = {
   projectUrl: 'CI_PROJECT_URL',
   /** The commit the job checked out. */
   commitSha: 'CI_COMMIT_SHA',
+  /** The checkout's directory: the repository root the Edit check link's path is relative to. */
+  projectDirectory: 'CI_PROJECT_DIR',
 } as const;
 
 /** The variables, in order, whose value names the host outside CI (the daemon's runner label). */
