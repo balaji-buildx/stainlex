@@ -24,14 +24,14 @@ const operatorIn = (operators: readonly ComparisonOperator[]): SchemaObject => (
 });
 
 /** A `then` that refuses the named keys, each at its own path. */
-const forbid = (keys: readonly string[]): SchemaObject => ({
+export const forbid = (keys: readonly string[]): SchemaObject => ({
   type: 'object',
   properties: Object.fromEntries(keys.map((key: string) => [key, false])),
 });
 
 /**
- * The schema of one assertion (appendix A.3): `matchesSchema` alone, or `source` with `is`; `path` only for
- * source `json`, `name` only for `header`, and `value` absent exactly for the valueless operators.
+ * The schema of one assertion (appendix A.3): `matchesSchema` alone, or `source` with `is`; `path` required for
+ * source `json` and forbidden otherwise, `name` likewise for `header`, and `value` absent exactly for the valueless operators.
  */
 export const monitorAssertionSchema: SchemaObject = {
   type: 'object',
@@ -56,6 +56,7 @@ export const monitorAssertionSchema: SchemaObject = {
         required: ['source'],
         properties: { source: { const: AssertionSource.json } },
       },
+      then: { type: 'object', required: ['path'] },
       else: forbid(['path']),
     },
     {
@@ -64,6 +65,7 @@ export const monitorAssertionSchema: SchemaObject = {
         required: ['source'],
         properties: { source: { const: AssertionSource.header } },
       },
+      then: { type: 'object', required: ['name'] },
       else: forbid(['name']),
     },
     { if: operatorIn(valuelessOperators), then: forbid(['value']) },

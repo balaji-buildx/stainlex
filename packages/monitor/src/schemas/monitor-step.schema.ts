@@ -30,6 +30,7 @@ const exactlyOneOf = (keys: readonly string[]): SchemaObject[] =>
 /** The body keys of a request, of which at most one may be present. */
 const bodyKeys: readonly string[] = ['json', 'form', 'multipart', 'text'];
 
+/** The schema of one multipart part (appendix A.2): `name` and `value` are required. */
 const multipartPartSchema: SchemaObject = {
   type: 'object',
   additionalProperties: false,

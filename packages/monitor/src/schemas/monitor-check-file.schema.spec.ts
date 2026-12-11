@@ -96,4 +96,43 @@ steps:
       expect.objectContaining({ instancePath: '/steps/0/pause', keyword: 'pattern' }),
     );
   });
+
+  it('refuses a header assertion without name', () => {
+    const errors = errorsOf(`
+name: a
+steps:
+  - call: cards.retrieve
+    assert:
+      - { source: header, is: equals, value: x }
+`);
+    expect(errors).toContainEqual(
+      expect.objectContaining({ instancePath: '/steps/0/assert/0', keyword: 'required' }),
+    );
+  });
+
+  it('refuses a json extraction without path', () => {
+    const errors = errorsOf(`
+name: a
+steps:
+  - call: cards.retrieve
+    extract:
+      - { from: json, as: ownerId }
+`);
+    expect(errors).toContainEqual(
+      expect.objectContaining({ instancePath: '/steps/0/extract/0', keyword: 'required' }),
+    );
+  });
+
+  it('refuses path on a status extraction', () => {
+    const errors = errorsOf(`
+name: a
+steps:
+  - call: cards.retrieve
+    extract:
+      - { from: status, path: "$.x", as: code }
+`);
+    expect(errors).toContainEqual(
+      expect.objectContaining({ instancePath: '/steps/0/extract/0/path', keyword: 'false schema' }),
+    );
+  });
 });
