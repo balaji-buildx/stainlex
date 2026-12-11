@@ -2,13 +2,13 @@ import { PerformanceClock } from '@stainlex/conformance';
 import { FailOnThreshold } from '@stainlex/diagnostics';
 import {
   createMonitorModule,
+  DenoScriptSandbox,
   type IMonitorApiModel,
   type IMonitorBuildSource,
   type IMonitorModuleParts,
   NodeHttpRequester,
   NodeTimer,
   NotBuiltMonitorStateStore,
-  NotBuiltScriptSandbox,
   NotBuiltSlackNotifier,
 } from '@stainlex/monitor';
 import type { YamlSourceService } from '@stainlex/source-positions';
@@ -18,6 +18,8 @@ import type { ICoreOptions } from './interfaces/i-core-options.js';
 import type { IPipelineParts } from './interfaces/i-pipeline-parts.js';
 import type { IStainlexCore } from './interfaces/i-stainlex-core.js';
 import type { BuildService } from './services/build.service.js';
+import { EnvService } from './services/env.service.js';
+import { ToolchainService } from './services/toolchain.service.js';
 
 /**
  * Binds `monitor` (F48, design §3.3): the monitor module over its ports, the shared services and an SDK-model loader
@@ -48,7 +50,11 @@ export function createMonitorMethods(
     httpRequester,
     slackNotifier: new NotBuiltSlackNotifier(),
     stateStore: new NotBuiltMonitorStateStore(),
-    scriptSandbox: new NotBuiltScriptSandbox(),
+    scriptSandbox: new DenoScriptSandbox(
+      pipelineParts.childProcessService,
+      new ToolchainService(new EnvService()),
+      new EnvService().resolveDenoDirectory(),
+    ),
     timer: new NodeTimer(),
     yamlSourceService,
     diagnosticsModule: pipelineParts.diagnosticsModule,

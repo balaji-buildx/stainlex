@@ -127,7 +127,7 @@ export { monitorRunReportSchema } from './schemas/monitor-run-report.schema.js';
 export { NodeHttpRequester } from './services/node.http-requester.js';
 export { NodeTimer } from './services/node.timer.js';
 export { NotBuiltMonitorStateStore } from './services/not-built.monitor-state-store.js';
-export { NotBuiltScriptSandbox } from './services/not-built.script-sandbox.js';
+export { DenoScriptSandbox } from './services/deno.script-sandbox.js';
 export { NotBuiltSlackNotifier } from './services/not-built.slack-notifier.js';
 export { ImportConversion } from './enums/import-conversion.enum.js';
 export { RunscopeStepType } from './enums/runscope-step-type.enum.js';

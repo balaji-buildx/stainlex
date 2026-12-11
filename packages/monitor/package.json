@@ -15,7 +15,7 @@
   },
   "scripts": {
     "build": "tsc -b tsconfig.build.json",
-    "typecheck": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json && tsc -p sandbox/tsconfig.json",
     "test": "vitest run --root ../.. --project unit --project unit-process packages/monitor/"
   },
   "dependencies": {

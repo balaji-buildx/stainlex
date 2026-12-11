@@ -11,13 +11,10 @@ import { monitorCheckFileSchema } from './schemas/monitor-check-file.schema.js';
 import { monitorRunReportSchema } from './schemas/monitor-run-report.schema.js';
 import { MonitorCiProvider } from './enums/monitor-ci-provider.enum.js';
 import { NotBuiltMonitorStateStore } from './services/not-built.monitor-state-store.js';
-import { NotBuiltScriptSandbox } from './services/not-built.script-sandbox.js';
 import { NotBuiltSlackNotifier } from './services/not-built.slack-notifier.js';
 import { NodeHttpRequester } from './services/node.http-requester.js';
 import { NodeTimer } from './services/node.timer.js';
-import { ScriptPhase } from './enums/script-phase.enum.js';
 import type { IMonitorStateStore } from './ports/monitor-state-store.port.js';
-import type { IScriptSandbox } from './ports/script-sandbox.port.js';
 import type { ISlackNotifier } from './ports/slack-notifier.port.js';
 
 /** An empty run report, the argument `explain` needs. */
@@ -37,35 +34,9 @@ describe('createMonitorModule and the not-built stubs (F48, task 912)', () => {
 
   it('throws MonitorCommandNotBuiltException from a stub port', async () => {
     const slackNotifier: ISlackNotifier = new NotBuiltSlackNotifier();
-    const scriptSandbox: IScriptSandbox = new NotBuiltScriptSandbox();
     const stateStore: IMonitorStateStore = new NotBuiltMonitorStateStore();
     await expect(
       slackNotifier.post({ webhookUrl: 'http://127.0.0.1/', text: 'x' }, signal),
-    ).rejects.toBeInstanceOf(MonitorCommandNotBuiltException);
-    const context = {
-      request: {
-        body: '',
-        form: {},
-        headers: {},
-        host: '127.0.0.1',
-        method: 'GET',
-        params: {},
-        path: '/',
-        scheme: 'http',
-        sizeBytes: 0,
-        url: 'http://127.0.0.1/',
-      },
-      response: null,
-      variables: {},
-    };
-    await expect(
-      scriptSandbox.runScript({
-        source: '',
-        phase: ScriptPhase.before,
-        allowedHosts: [],
-        context,
-        timeoutMs: 1,
-      }),
     ).rejects.toBeInstanceOf(MonitorCommandNotBuiltException);
     expect(() => stateStore.read('state.json')).toThrow(MonitorCommandNotBuiltException);
     expect(() => stateStore.write('state.json', { schemaVersion: 1, checks: [] })).toThrow(
@@ -80,7 +51,7 @@ describe('createMonitorModule and the not-built stubs (F48, task 912)', () => {
       httpRequester: new NodeHttpRequester({ nowMs: () => 0 }),
       slackNotifier: new NotBuiltSlackNotifier(),
       stateStore: new NotBuiltMonitorStateStore(),
-      scriptSandbox: new NotBuiltScriptSandbox(),
+      scriptSandbox: { runScript: () => Promise.reject(new Error('no script runs here')) },
       timer: new NodeTimer(),
       yamlSourceService: createSourcePositionsModule().yamlSourceService,
       diagnosticsModule: createDiagnosticsModule(),
