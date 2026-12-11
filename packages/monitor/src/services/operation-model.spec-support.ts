@@ -19,20 +19,31 @@ const cardsFixture = join(here, '..', '..', '..', '..', 'test', 'fixtures', 'mon
  *
  * @returns the API model a `call` step reads.
  */
-export async function buildCardsApiModel(): Promise<IMonitorApiModel> {
+export function buildCardsApiModel(): Promise<IMonitorApiModel> {
+  return buildApiModelFrom(cardsFixture);
+}
+
+/**
+ * Builds the SDK model and spec of a fixture directory holding `stainless.yml` and `openapi.yml` through the real
+ * pipeline.
+ *
+ * @param fixtureDirectory - the directory.
+ * @returns the API model a `call` step reads.
+ */
+export async function buildApiModelFrom(fixtureDirectory: string): Promise<IMonitorApiModel> {
   const { yamlSourceService } = createSourcePositionsModule();
   const configModule = createConfigModule(yamlSourceService);
   const openapiModule = createOpenapiModule(yamlSourceService, new NodeRemoteDocumentFetcher(null));
   const { sdkModelBuilderService } = createSdkModelModule(openapiModule, configModule);
   const collector = new DiagnosticCollector(diagnosticCatalogue);
   const configDocument = configModule.configLoaderService.load(
-    join(cardsFixture, 'stainless.yml'),
+    join(fixtureDirectory, 'stainless.yml'),
     collector,
   );
   const config = configModule.configValidationService.validate(configDocument, collector);
   const spec = await openapiModule.specLoaderService.load(
     {
-      specPaths: [join(cardsFixture, 'openapi.yml')],
+      specPaths: [join(fixtureDirectory, 'openapi.yml')],
       allowRemoteRefs: false,
       readPaths: [],
       transforms: [],
@@ -42,7 +53,7 @@ export async function buildCardsApiModel(): Promise<IMonitorApiModel> {
   );
   if (config === null || spec === null) {
     throw new Error(
-      `the cards fixture did not load: ${collector
+      `the fixture did not load: ${collector
         .list()
         .map(({ code }) => code)
         .join(', ')}`,
