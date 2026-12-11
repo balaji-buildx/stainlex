@@ -1,3 +1,4 @@
+import type { ExecFileException } from 'node:child_process';
 import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -5,7 +6,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { type IToolchain, ToolchainKind } from '@stainlex/writer-kit';
+import {
+  type IChildProcessOutcome,
+  type IProcessRunner,
+  type IToolchain,
+  ToolchainKind,
+} from '@stainlex/writer-kit';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { MonitorFailureKind } from '../enums/monitor-failure-kind.enum.js';
@@ -14,7 +20,7 @@ import { ScriptPhase } from '../enums/script-phase.enum.js';
 import type { IScriptContext } from '../interfaces/i-script-context.js';
 import type { IScriptRunOutcome } from '../interfaces/i-script-run-outcome.js';
 import { DenoScriptSandbox } from './deno.script-sandbox.js';
-import { IsolatedProcessRunner } from './isolated-process-runner.spec-support.js';
+import { IsolatedProcessRunner, toTermination } from './isolated-process-runner.spec-support.js';
 
 /** The checkout, where `pnpm seed:deno` (task 911) puts Deno and its cache. */
 const repositoryRoot = fileURLToPath(new URL('../../../../', import.meta.url));
@@ -279,5 +285,58 @@ describe('DenoScriptSandbox (F48, task 957)', () => {
     expect(outcome.assertions).toEqual([]);
     expect(outcome.failure?.kind).toBe(MonitorFailureKind.script);
     expect(outcome.failure?.reason).toMatch(/^Deno exited with 1: error: Uncaught .*late/u);
+  });
+
+  it('maps a signal-killed child as core does, not as a spawn failure', () => {
+    const aborted: ExecFileException = Object.assign(new Error('Command failed: deno run'), {
+      killed: false,
+      signal: 'SIGTRAP' as const,
+    });
+    expect(toTermination(aborted)).toEqual({
+      exitCode: null,
+      signal: 'SIGTRAP',
+      timedOut: false,
+      spawnError: null,
+    });
+    const missing: ExecFileException = Object.assign(new Error('spawn deno ENOENT'), {
+      code: 'ENOENT',
+    });
+    expect(toTermination(missing)).toEqual({
+      exitCode: null,
+      signal: null,
+      timedOut: false,
+      spawnError: 'spawn deno ENOENT',
+    });
+  });
+
+  it('fails as script when V8 aborts at its heap limit with a signal', async () => {
+    const signalled: IChildProcessOutcome = {
+      exitCode: null,
+      signal: 'SIGTRAP',
+      timedOut: false,
+      spawnError: null,
+      stdout: '',
+      stderr: '',
+      output: '',
+      outputHead: '',
+      outputChars: 0,
+      isOutputCut: false,
+    };
+    const fakeRunner: IProcessRunner = { run: () => Promise.resolve(signalled) };
+    const outcome = await new DenoScriptSandbox(
+      fakeRunner,
+      toolchain,
+      seededDenoDirectory,
+    ).runScript({
+      source: '',
+      phase: ScriptPhase.after,
+      allowedHosts: [],
+      context: createContext({}, true),
+      timeoutMs: scriptTimeoutMs,
+    });
+    expect(outcome.failure).toEqual({
+      kind: MonitorFailureKind.script,
+      reason: 'the script ran out of memory (128 MB heap)',
+    });
   });
 });

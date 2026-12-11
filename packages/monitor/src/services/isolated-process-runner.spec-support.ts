@@ -9,19 +9,6 @@ import type {
 /** The most a child may print before `execFile` stops it; far above the sandbox's own cap, which this runner applies. */
 const maxBufferBytes = 16 * 1024 * 1024;
 
-/**
- * Reads how a child ended from `execFile`'s error.
- *
- * @param error - the error, or `null` when the child exited with `0`.
- * @returns the exit code, or `null` when the child did not start or was signalled.
- */
-function toExitCode(error: ExecFileException | null): number | null {
-  if (error === null) {
-    return 0;
-  }
-  return typeof error.code === 'number' ? error.code : null;
-}
-
 /** How a child ended, the part of core's outcome `execFile`'s error decides. */
 type ChildTermination = Pick<
   IChildProcessOutcome,
@@ -29,22 +16,22 @@ type ChildTermination = Pick<
 >;
 
 /**
- * Reads how a child ended from `execFile`'s error.
+ * Reads how a child ended from `execFile`'s error, in the shape core's `ChildProcessService` gives it: a child that
+ * exited has its code and no signal; a child killed by a signal (V8's abort on Linux, or the time limit's kill) has a
+ * `null` code and the signal; only a child that never started (an errno code such as `ENOENT`) has `spawnError`.
  *
  * @param error - `execFile`'s error, or `null` on exit `0`.
  * @returns the exit code, the signal, whether it was killed at its time limit, and why it did not start.
  */
-function toTermination(error: ExecFileException | null): ChildTermination {
+export function toTermination(error: ExecFileException | null): ChildTermination {
   if (error === null) {
     return { exitCode: 0, signal: null, timedOut: false, spawnError: null };
   }
-  const timedOut = error.killed === true;
-  const exitCode = timedOut ? null : toExitCode(error);
   return {
-    exitCode,
+    exitCode: typeof error.code === 'number' ? error.code : null,
     signal: error.signal ?? null,
-    timedOut,
-    spawnError: exitCode === null && !timedOut ? error.message : null,
+    timedOut: error.killed === true,
+    spawnError: typeof error.code === 'string' ? error.message : null,
   };
 }
 

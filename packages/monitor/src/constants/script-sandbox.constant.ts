@@ -11,6 +11,13 @@ export const scriptHeapLimitMb = 128;
  */
 export const denoHeapLimitExitCodes: readonly number[] = [3, 0x80000003];
 
+/**
+ * The signals a Deno process dies of when V8 aborts at its heap limit on Linux or macOS, where the abort is a signal
+ * rather than an exit code: `SIGTRAP` or `SIGILL` from V8's immediate crash, `SIGABRT` from `abort()` (task 957 fix
+ * round 1). Core's `ChildProcessService` reports them as `signal` with a `null` exit code.
+ */
+export const denoHeapLimitSignals: readonly string[] = ['SIGTRAP', 'SIGILL', 'SIGABRT'];
+
 /** The line V8 prints on stderr when it reaches its heap limit (spike 904 finding 4). */
 export const denoHeapLimitMarker = 'Fatal JavaScript out of memory';
 

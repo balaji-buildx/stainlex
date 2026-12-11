@@ -13,6 +13,7 @@ import {
   allowedHostPattern,
   denoHeapLimitExitCodes,
   denoHeapLimitMarker,
+  denoHeapLimitSignals,
   denoSeedCommand,
   scriptHeapLimitMb,
   scriptOutputLimitChars,
@@ -165,19 +166,23 @@ function resolveProcessFailure(
   if (isOutputCut) {
     return `the script's output passed ${String(scriptOutputLimitChars)} characters`;
   }
-  return exitCode === 0 ? null : `Deno exited with ${String(exitCode)}: ${readFirstLine(stderr)}`;
+  return exitCode === 0
+    ? null
+    : `Deno exited with ${String(exitCode ?? processOutcome.signal)}: ${readFirstLine(stderr)}`;
 }
 
 /**
  * Tells whether V8 stopped the process at its heap limit.
  *
  * @param processOutcome - the process's exit and output.
- * @returns `true` for one of {@link denoHeapLimitExitCodes} or V8's out-of-memory line on stderr.
+ * @returns `true` for one of {@link denoHeapLimitExitCodes} or {@link denoHeapLimitSignals}, or V8's out-of-memory
+ *   line on stderr.
  */
 function isHeapLimitExit(processOutcome: IChildProcessOutcome): boolean {
-  const { exitCode, stderr } = processOutcome;
+  const { exitCode, signal, stderr } = processOutcome;
   return (
     (exitCode !== null && denoHeapLimitExitCodes.includes(exitCode)) ||
+    (signal !== null && denoHeapLimitSignals.includes(signal)) ||
     stderr.includes(denoHeapLimitMarker)
   );
 }
