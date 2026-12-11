@@ -187,7 +187,6 @@ export {
   runscopeShimGlobals,
 } from './constants/runscope-shim-globals.constant.js';
 export { MonitorInitService } from './services/monitor-init.service.js';
-export type { IMonitorRunClocks } from './interfaces/i-monitor-run-clocks.js';
 export { MonitorRunService } from './services/monitor-run.service.js';
 export {
   runscopeBasicAuthType,
@@ -213,3 +212,12 @@ export { OperationMatchService } from './services/operation-match.service.js';
 export { ResponseSchemaService } from './services/response-schema.service.js';
 export { SchemaAssertionService } from './services/schema-assertion.service.js';
 export type { IResolvedResponseSchema } from './interfaces/i-resolved-response-schema.js';
+export { CheckPreflightService } from './services/check-preflight.service.js';
+export { CheckRunService } from './services/check-run.service.js';
+export { RunReportService } from './services/run-report.service.js';
+export type { ICheckAttempt } from './interfaces/i-check-attempt.js';
+export type { ICheckExecution } from './interfaces/i-check-execution.js';
+export type { ICheckPreflight } from './interfaces/i-check-preflight.js';
+export type { ICheckRunContext } from './interfaces/i-check-run-context.js';
+export type { IPreflightScope } from './interfaces/i-preflight-scope.js';
+export type { IRunReportInput } from './interfaces/i-run-report-input.js';

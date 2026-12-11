@@ -1,0 +1,273 @@
+import {
+  createConformanceModule,
+  ScriptedAction,
+  type IScriptedRoute,
+  type IScriptedServerHandle,
+} from '@stainlex/conformance';
+import { createSourcePositionsModule } from '@stainlex/source-positions';
+import { Ajv } from 'ajv';
+import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+
+import { MonitorCheckStatus } from '../enums/monitor-check-status.enum.js';
+import type { IApiModelLoader } from '../interfaces/i-api-model-loader.js';
+import type { IMonitorApiModel } from '../interfaces/i-monitor-api-model.js';
+import type { IMonitorHttpExchange } from '../interfaces/i-monitor-http-exchange.js';
+import type { IMonitorHttpRequest } from '../interfaces/i-monitor-http-request.js';
+import type { IMonitorRunReport } from '../interfaces/i-monitor-run-report.js';
+import type { IMonitorRunRequest } from '../interfaces/i-monitor-run-request.js';
+import type { IHttpRequester } from '../ports/http-requester.port.js';
+import { monitorRunReportSchema } from '../schemas/monitor-run-report.schema.js';
+import { FakeClock, FakeTimer } from '../test-support/fake-time.spec-support.js';
+import { LoopbackOnlyHttpRequester } from '../test-support/loopback-only.spec-support.js';
+import { buildCheckFileLoader, writeMonitorDirectory } from './check-file-loader.spec-support.js';
+import { CheckRunService } from './check-run.service.js';
+import { MonitorRunService } from './monitor-run.service.js';
+import { NodeHttpRequester } from './node.http-requester.js';
+import { buildCardsApiModel } from './operation-model.spec-support.js';
+import { StepExecutorService } from './step-executor.service.js';
+
+const { scriptedServer } = createConformanceModule(
+  createSourcePositionsModule().yamlSourceService,
+  { run: () => Promise.reject(new Error('this spec runs no driver')) },
+);
+const stops: Array<() => Promise<void>> = [];
+const reportValidator = new Ajv({ allErrors: true, allowUnionTypes: true }).compile(
+  monitorRunReportSchema,
+);
+let cardsModel: IMonitorApiModel;
+
+beforeAll(async () => {
+  cardsModel = await buildCardsApiModel();
+});
+
+afterEach(async () => {
+  await Promise.all(stops.splice(0).map((stop) => stop()));
+});
+
+/** Counts how often the SDK model is loaded, and answers with the model given. */
+class CountingApiModelLoader implements IApiModelLoader {
+  loads = 0;
+
+  constructor(private readonly apiModel: IMonitorApiModel | null) {}
+
+  load(): Promise<IMonitorApiModel | null> {
+    this.loads += 1;
+    return Promise.resolve(this.apiModel);
+  }
+}
+
+/** Records the most requests in flight at once, holding each one for a few event-loop turns. */
+class ConcurrencyProbe implements IHttpRequester {
+  inFlight = 0;
+
+  maxInFlight = 0;
+
+  constructor(private readonly inner: IHttpRequester) {}
+
+  async send(request: IMonitorHttpRequest, signal: AbortSignal): Promise<IMonitorHttpExchange> {
+    this.inFlight += 1;
+    this.maxInFlight = Math.max(this.maxInFlight, this.inFlight);
+    try {
+      return await this.inner.send(request, signal);
+    } finally {
+      this.inFlight -= 1;
+    }
+  }
+}
+
+/** Starts a scripted server on the routes given. */
+async function startServer(routes: IScriptedRoute[]): Promise<IScriptedServerHandle> {
+  const handle = await scriptedServer.start(routes);
+  stops.push(() => handle.stop());
+  return handle;
+}
+
+/** A GET route answering `count` times with `status`, each after `delayMs`. */
+function routeOf(path: string, status: number, count: number, delayMs = 0): IScriptedRoute {
+  return {
+    method: 'GET',
+    path,
+    responses: Array.from({ length: count }, () => ({
+      action: ScriptedAction.delayHeaders,
+      status,
+      delayMs,
+      body: { id: 'c1' },
+    })),
+  };
+}
+
+/** A check that requests one URL and asserts a 200. */
+function requestCheck(name: string, url: string): string {
+  return [
+    `name: ${name}`,
+    'steps:',
+    '  - request:',
+    '      method: GET',
+    `      url: ${url}`,
+    '    assert:',
+    '      - source: status',
+    '        is: equals',
+    '        value: 200',
+    '',
+  ].join('\n');
+}
+
+/** A check that calls `cards.retrieve` in the `local` environment. */
+function callCheck(name: string): string {
+  return [
+    `name: ${name}`,
+    'environment: local',
+    'steps:',
+    '  - call: cards.retrieve',
+    '    with:',
+    '      card_id: c1',
+    '',
+  ].join('\n');
+}
+
+/** Runs the service over a directory and checks the report against the run report schema. */
+async function runMonitor(
+  directory: string,
+  environment: Readonly<Record<string, string>>,
+  loader: IApiModelLoader,
+  requester?: IHttpRequester,
+): Promise<IMonitorRunReport> {
+  const clock = new FakeClock();
+  const timer = new FakeTimer(clock);
+  const sender = requester ?? new LoopbackOnlyHttpRequester(new NodeHttpRequester(clock));
+  const service = new MonitorRunService(
+    buildCheckFileLoader(),
+    new CheckRunService(new StepExecutorService(sender, timer), timer, clock),
+    loader,
+    clock,
+  );
+  const request: IMonitorRunRequest = {
+    checkDirectory: directory,
+    statePath: `${directory}/state.json`,
+    names: [],
+    isDueOnly: false,
+    environmentName: null,
+    label: null,
+    runnerIntervalMs: null,
+    isNotifying: false,
+    environment,
+    buildSource: {
+      startDirectory: directory,
+      configOverride: null,
+      specOverrides: [],
+      isVerbose: false,
+      allowRemoteRefs: false,
+    },
+  };
+  const report = await service.run(request);
+  expect(reportValidator(report), JSON.stringify(reportValidator.errors)).toBe(true);
+  return report;
+}
+
+describe('MonitorRunService (F48, task 936)', () => {
+  it('skips a check whose env var is unset and fails the run', async () => {
+    const handle = await startServer([routeOf('/ok', 200, 1)]);
+    const directory = writeMonitorDirectory({
+      'keyed.monitor.yml': requestCheck('keyed', `${handle.origin}/ok?key={{env.API_KEY}}`),
+      'open.monitor.yml': requestCheck('open', `${handle.origin}/ok`),
+    });
+    const report = await runMonitor(directory, {}, new CountingApiModelLoader(null));
+    expect(report.checks.map(({ name, status }) => [name, status])).toEqual([
+      ['keyed', MonitorCheckStatus.skipped],
+      ['open', MonitorCheckStatus.passed],
+    ]);
+    expect(report.diagnostics.map(({ code }) => code)).toEqual([
+      'Monitor/EnvironmentVariableMissing',
+    ]);
+    expect(report.diagnostics[0]?.message).toContain('{{env.API_KEY}}');
+    expect(report.isFailing).toBe(true);
+    expect(handle.listRecordedRequests()).toHaveLength(1);
+  });
+
+  it('loads the API model once for three call checks', async () => {
+    const handle = await startServer([routeOf('/cards/c1', 200, 3)]);
+    const token = 'tok-run-secret-value-1';
+    const directory = writeMonitorDirectory({
+      'environments.yml': ['environments:', '  local:', `    baseUrl: ${handle.origin}`, ''].join(
+        '\n',
+      ),
+      'one.monitor.yml': callCheck('one'),
+      'two.monitor.yml': callCheck('two'),
+      'three.monitor.yml': callCheck('three'),
+    });
+    const loader = new CountingApiModelLoader(cardsModel);
+    const report = await runMonitor(directory, { CARDS_TOKEN: token }, loader);
+    expect(loader.loads).toBe(1);
+    expect(report.checks.map(({ status }) => status)).toEqual([
+      MonitorCheckStatus.passed,
+      MonitorCheckStatus.passed,
+      MonitorCheckStatus.passed,
+    ]);
+    expect(JSON.stringify(report)).not.toContain(token);
+  });
+
+  it('skips call checks with Monitor/ApiModelUnavailable when the model cannot be built', async () => {
+    const directory = writeMonitorDirectory({ 'one.monitor.yml': callCheck('one') });
+    const report = await runMonitor(directory, {}, new CountingApiModelLoader(null));
+    expect(report.checks[0]?.status).toBe(MonitorCheckStatus.skipped);
+    expect(report.diagnostics.map(({ code }) => code)).toEqual(['Monitor/ApiModelUnavailable']);
+  });
+
+  it('never loads the API model for request-only checks', async () => {
+    const handle = await startServer([routeOf('/ok', 200, 2)]);
+    const directory = writeMonitorDirectory({
+      'a.monitor.yml': requestCheck('a', `${handle.origin}/ok`),
+      'b.monitor.yml': requestCheck('b', `${handle.origin}/ok`),
+    });
+    const loader = new CountingApiModelLoader(cardsModel);
+    const report = await runMonitor(directory, {}, loader);
+    expect(loader.loads).toBe(0);
+    expect(report.isFailing).toBe(false);
+  });
+
+  it('runs at most four checks at once', async () => {
+    const handle = await startServer([routeOf('/slow', 200, 7, 40)]);
+    const files = Object.fromEntries(
+      Array.from({ length: 7 }, (_, index) => [
+        `c${index}.monitor.yml`,
+        requestCheck(`c${index}`, `${handle.origin}/slow`),
+      ]),
+    );
+    const probe = new ConcurrencyProbe(
+      new LoopbackOnlyHttpRequester(new NodeHttpRequester(new FakeClock())),
+    );
+    const report = await runMonitor(
+      writeMonitorDirectory(files),
+      {},
+      new CountingApiModelLoader(null),
+      probe,
+    );
+    expect(probe.maxInFlight).toBe(4);
+    expect(report.checks.map(({ name }) => name)).toEqual([
+      'c0',
+      'c1',
+      'c2',
+      'c3',
+      'c4',
+      'c5',
+      'c6',
+    ]);
+  });
+
+  it('validates every report against the run report schema', async () => {
+    const handle = await startServer([routeOf('/ok', 200, 1), routeOf('/broken', 500, 1)]);
+    const directory = writeMonitorDirectory({
+      'passing.monitor.yml': requestCheck('passing', `${handle.origin}/ok`),
+      'failing.monitor.yml': requestCheck('failing', `${handle.origin}/broken`),
+      'skipped.monitor.yml': requestCheck('skipped', `${handle.origin}/ok?k={{env.UNSET}}`),
+      'broken.monitor.yml': 'name: [not valid\n',
+    });
+    const report = await runMonitor(directory, {}, new CountingApiModelLoader(null));
+    expect(report.checks.map(({ status }) => status)).toEqual([
+      MonitorCheckStatus.failed,
+      MonitorCheckStatus.passed,
+      MonitorCheckStatus.skipped,
+    ]);
+    expect(report.isFailing).toBe(true);
+  });
+});
