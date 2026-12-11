@@ -42,6 +42,9 @@ constraints and the review focus are on the main page and bind every task here. 
 - **Commit:** `feat(monitor): templates, variable scope and secret redaction (F48)`.
 - **Depends on:** 907. **Consumes:** `TemplateParserService`. **Produces:** `TemplateResolverService`,
   `SecretRedactionService`, `IVariableScope`, `IRedactionSet`, `SecretSentinelScanner` for 931–944, 950–961, 987.
+- **Dated 2026-12-11 (controller, pre-flight C5).** `SecretSentinelScanner` moves from
+  `services/secret-sentinel.spec-support.ts` to `packages/monitor/src/test-support/secret-sentinel.spec-support.ts`
+  (the `./test-support` export of 905), where 937, 941, 961, 987 and the e2e specs import it.
 
 ### Task 931: assertions and extraction (M)
 - **Files.** `services/assertion-evaluator.service.ts` (`evaluate(assertion: IMonitorAssertionConfig, exchange:
@@ -73,6 +76,12 @@ constraints and the review focus are on the main page and bind every task here. 
 - **Commit:** `feat(monitor): request steps and the step executor (F48)`. **Depends on:** 931, 913.
 - **Consumes:** `TemplateResolverService`, `IHttpRequester`, `ITimer`, `ILoadedStep`. **Produces:**
   `RequestBuilderService`, `StepExecutorService` (with the two script hooks) for 934–936, 959.
+- **Dated 2026-12-11 (controller, pre-flight C10).** `IStepContext` has the exact fields of [appendix
+  2](m13-monitor-design-appendix-2-v1.md) §J.2; `ILoadedStep` is [appendix 2](m13-monitor-design-appendix-2-v1.md)
+  §J.1.
+- **Dated 2026-12-11 (controller, pre-flight C11).** `IStepContext` declares `apiModel` and `schemaCache` (with the
+  run's `ajv`), and the executor declares its `call` branch; the branch builds the request through 934's
+  `OperationRequestService` once 934 lands.
 
 ### Task 934: `call` steps (M)
 - **Files.** `services/operation-request.service.ts` (`build(call: string, args: Record<string, JsonValue>, apiModel:
@@ -90,6 +99,10 @@ constraints and the review focus are on the main page and bind every task here. 
   card.retrieve')`; `it('reads nested accounts.cards.list')`.
 - **Commit:** `feat(monitor): call steps from the SDK model (F48)`. **Depends on:** 933, 912. **Consumes:**
   `IMonitorApiModel`, `IMethodModel`, `IClientOptionModel`, `ISecuritySchemeModel`. **Produces:** `OperationRequestService`, `OperationLookupService` for 935, 970.
+- **Dated 2026-12-11 (controller, pre-flight C11).** Files gain `services/step-executor.service.ts` (the `call` branch
+  calls `OperationRequestService.build`) and `interfaces/i-operation-reference.ts` holds `IOperationReference {
+  specPointer }` ([appendix 2](m13-monitor-design-appendix-2-v1.md) §J.2), built from the `IMethodModel` that
+  `requireMethod` found; the executor keeps it for 935.
 
 ### Task 935: `matchesSchema` (M)
 - **Files.** `services/response-schema.service.ts` (`resolve(apiModel, operation: IOperationReference, status:
@@ -104,6 +117,11 @@ constraints and the review focus are on the main page and bind every task here. 
 - **Commit:** `feat(monitor): matchesSchema against the spec's response schema (F48)`. **Depends on:** 934, 901.
 - **Consumes:** `ISpecDocument`, `IOperationReference`, Ajv. **Produces:** `ResponseSchemaService`,
   `OperationMatchService` for 936, 970, 985.
+- **Dated 2026-12-11 (controller, pre-flight C11).** Files gain `services/step-executor.service.ts` and
+  `interfaces/i-step-context.ts` (933's): the executor runs `matchesSchema` itself, with the `IOperationReference` of
+  its `call` step (934) or `OperationMatchService.match` for a `request` step, `apiModel` and `schemaCache` from
+  `IStepContext`. `AssertionEvaluatorService.evaluate` stays as 931 has it and never sees the operation. New test:
+  `it('runs matchesSchema on a call step against its own operation')`.
 
 ### Task 936: the check runner and the run report (L)
 - **Files.** `services/check-run.service.ts` (`runCheck(check: ILoadedCheck, context: ICheckRunContext, signal):
@@ -127,6 +145,14 @@ constraints and the review focus are on the main page and bind every task here. 
   once')`; `it('computes p95 by nearest rank')`; `it('validates every report against the run report schema')`; `it('sets isFailing for a failed delivery')`.
 - **Commit:** `feat(monitor): the check runner and the run report (F48)`. **Depends on:** 935. **Consumes:**
   `StepExecutorService`, `OperationRequestService`, `ResponseSchemaService`, `IApiModelLoader`. **Produces:** `MonitorRunService.run` (without notify and state) for 941, 944, 959.
+- **Dated 2026-12-11 (controller, pre-flight C10).** `ILoadedCheck` and `ICheckRunContext` have the exact fields of
+  [appendix 2](m13-monitor-design-appendix-2-v1.md) §J.1 and §J.2.
+- **Dated 2026-12-11 (controller, pre-flight C13).** Sets `IMonitorCheckResult.maxAttempts` (`retries + 1`); test
+  `it('records maxAttempts: 2 for retries: 1')`.
+- **Dated 2026-12-11 (controller, pre-flight C23).** Leaves `recovered` `false` and `missedRuns` `0`; 941 sets them
+  from `ICheckTransition`.
+- **Dated 2026-12-11 (controller, pre-flight C3).** Files gain `packages/monitor/src/monitor.module.ts`: it builds the
+  services this task completes behind the `run` binding 915 added.
 
 ### Task 937: the state and its transitions (M)
 - **Files.** `services/json-file.monitor-state-store.ts` (adapter), `schemas/monitor-state.schema.ts`,
@@ -142,6 +168,16 @@ constraints and the review focus are on the main page and bind every task here. 
 - **Commit:** `feat(monitor): run state and transitions (F48)`. **Depends on:** 912, 938. **Consumes:**
   `IMonitorStateStore`, `IMonitorState`, `ScheduleService`. **Produces:** `JsonFileMonitorStateStore`,
   `CheckTransitionService`, `ICheckTransition` for 939, 941, 944.
+- **Dated 2026-12-11 (controller, pre-flight C12).** `computeTransitions(input: ITransitionInput): ICheckTransition[]`
+  (one parameter, under the `max-params` cap of 4); `interfaces/i-schedule-intervals.ts` becomes
+  `i-schedule-interval.ts` (`IScheduleInterval`, one per check) and `i-transition-input.ts` is added. Fields:
+  [appendix 2](m13-monitor-design-appendix-2-v1.md) §J.3.
+- **Dated 2026-12-11 (controller, pre-flight C10).** `ICheckTransition` has the exact fields of [appendix
+  2](m13-monitor-design-appendix-2-v1.md) §J.3.
+- **Dated 2026-12-11 (controller, pre-flight C3).** Files gain `packages/core/src/monitor.wiring.ts` (binds
+  `JsonFileMonitorStateStore`) and delete `services/not-built.monitor-state-store.ts`.
+- **Dated 2026-12-11 (controller, pre-flight C5).** Sentinel scan and fakes come from `@stainlex/monitor/test-support`
+  (905).
 
 ### Task 938: schedules (S)
 - **Files.** `services/schedule.service.ts` (`nextFireAfter(schedule: ILoadedSchedule, after: Date): Date`;
@@ -152,6 +188,11 @@ constraints and the review focus are on the main page and bind every task here. 
   `it('derives the cron interval from the next two fires')`; `it('refuses 0 0 31 2 *, which never fires')`.
 - **Commit:** `feat(monitor): schedules and due checks (F48)`. **Depends on:** 907, 901. **Consumes:**
   `ILoadedSchedule`, stack v6's cron pin. **Produces:** `ScheduleService` for 937, 941, 943, 944, 953.
+- **Dated 2026-12-11 (controller, pre-flight C9).** Files gain `services/check-file-loader.service.ts`: the one edit
+  that swaps 907's five-field cron check for this task's parser, still raising `Monitor/ScheduleInvalid`. Test added
+  in 907's loader spec: `it('raises ScheduleInvalid for a cron that never fires')`.
+- **Dated 2026-12-11 (controller, pre-flight C10).** `ILoadedSchedule` is [appendix
+  2](m13-monitor-design-appendix-2-v1.md) §J.1.
 
 ### Task 939: the Slack message renderer (M)
 - **Files.** `services/slack-message.service.ts` (`render(report: IMonitorRunReport, transitions:
@@ -166,6 +207,11 @@ constraints and the review focus are on the main page and bind every task here. 
   passed')`; `it('posts on failure under notify: failures')`.
 - **Commit:** `feat(monitor): Slack messages (F48)`. **Depends on:** 936, 937. **Consumes:** `IMonitorRunReport`,
   `ICheckTransition`. **Produces:** `SlackMessageService`, `ISlackMessage` for 940, 941.
+- **Dated 2026-12-11 (controller, pre-flight C13).** Renders `(attempt <a> of <A>)` from
+  `IMonitorCheckResult.attempts` and `maxAttempts` ([appendix 2](m13-monitor-design-appendix-2-v1.md) §K.1), character
+  for character.
+- **Dated 2026-12-11 (controller, pre-flight C14).** Keeps `it('posts on failure under notify: failures')`; the
+  review-focus line that lists it under 940 refers to this task.
 
 ### Task 940: Slack delivery (M)
 - **Files.** `services/webhook.slack-notifier.ts` (adapter over `IHttpRequester`), `services/notification.service.ts`
@@ -179,6 +225,12 @@ constraints and the review focus are on the main page and bind every task here. 
   delivery and exits 1 without throwing')`; `it('never prints the webhook URL')`.
 - **Commit:** `feat(monitor): Slack webhook delivery (F48)`. **Depends on:** 939, 913. **Consumes:** `IHttpRequester`,
   `ITimer`, `ISlackMessage`. **Produces:** `WebhookSlackNotifier`, `NotificationService` for 941.
+- **Dated 2026-12-11 (controller, pre-flight C14).** `it('posts on failure under notify: failures')` is 939's test,
+  not this task's; review focus 3 lists it here by mistake.
+- **Dated 2026-12-11 (controller, pre-flight C3).** Files gain `packages/core/src/monitor.wiring.ts` (binds
+  `WebhookSlackNotifier`) and delete `services/not-built.slack-notifier.ts`.
+- **Dated 2026-12-11 (controller, pre-flight C23).** The adapter reports no attempt count:
+  `ISlackDeliveryOutcome.attempts` is removed ([appendix 2](m13-monitor-design-appendix-2-v1.md) §K.2).
 
 ### Task 941: `monitor run`, complete (M)
 - **Files.** `monitor-run.service.ts` (936's, completed: step 4's state read, then step 1's selection (`names…`,
@@ -196,6 +248,21 @@ constraints and the review focus are on the main page and bind every task here. 
 - **Commit:** `feat(monitor): monitor run, with state and Slack (F48)`. **Depends on:** 936, 937, 938, 940.
 - **Consumes:** `MonitorRunService`, `CheckTransitionService`, `NotificationService`, `ScheduleService`. **Produces:** the complete
   `IMonitorCore.run` and `monitor-run-reporter.service.ts` for 942, 944, 971, 984.
+- **Dated 2026-12-11 (controller, pre-flight C3).** Files gain `packages/monitor/src/monitor.module.ts` (the `run`
+  binding takes the state, transition and notification services).
+- **Dated 2026-12-11 (controller, pre-flight C4).** Extends 915's `monitor-run-command.service.ts`,
+  `monitor-run-reporter.service.ts` and `exit-code.service.ts`; it creates none (they exist since 915). Adds the
+  `pretty` branch and its tests.
+- **Dated 2026-12-11 (controller, pre-flight C15).** `monitor-run-reporter.service.ts` has `reportRun` and
+  `reportRunLine` (914 names both); 944's command prints through `reportRunLine`, since only `*reporter*.ts` may touch
+  stdout.
+- **Dated 2026-12-11 (controller, pre-flight C16).** `MonitorCheckUnknownException` has the bare camelCase code
+  `unknownCheck` (the `DomainException` standard: `initConfigExists`, `specFileNotFound`), exit 2; the test is
+  `it('exits 2 with unknownCheck naming the unknown check')`.
+- **Dated 2026-12-11 (controller, pre-flight C23).** Sets `IMonitorCheckResult.recovered` and `missedRuns` from
+  `ICheckTransition` ([appendix 2](m13-monitor-design-appendix-2-v1.md) §J.3, §K.4); it is their one owner.
+- **Dated 2026-12-11 (controller, pre-flight C5).** Specs import the fakes and the scanner from
+  `@stainlex/monitor/test-support` (905).
 
 ### Task 942: JUnit output (S)
 - **Files.** `services/junit-report.service.ts` (`toJunit(report: IMonitorRunReport): string`);
@@ -204,6 +271,9 @@ constraints and the review focus are on the main page and bind every task here. 
   `it('marks a skipped step <skipped/>')`; `it('redacts secrets in failure text')`.
 - **Commit:** `feat(monitor): JUnit output for monitor run (F48)`. **Depends on:** 941. **Consumes:**
   `IMonitorRunReport`. **Produces:** `JunitReportService`.
+- **Dated 2026-12-11 (controller, pre-flight C6).** `JunitReportService` is built by the CLI, a pure formatter
+  exported by `@stainlex/monitor` (the `apps/cli` dependency is 905's); `monitor-run-reporter.service.ts`'s `junit`
+  branch calls it. `IMonitorCore` is unchanged.
 
 ### Task 943: `monitor init --ci github|gitlab` (M)
 - **Files.** `packages/monitor/templates/github-monitor-workflow.yml`, `gitlab-monitor-ci.yml` (appendix §G, with the
@@ -217,6 +287,8 @@ constraints and the review focus are on the main page and bind every task here. 
   workflow')`; `it('warns on a 1-minute check')`; `it('writes the same bytes on two runs')`.
 - **Commit:** `feat(monitor): monitor init for GitHub and GitLab (F48)`. **Depends on:** 938. **Consumes:**
   `CheckFileLoaderService`, `ScheduleService`, U-1's install line. **Produces:** `MonitorInitService`, the templates.
+- **Dated 2026-12-11 (controller, pre-flight C3).** Files gain `packages/monitor/src/monitor.module.ts` (the `init`
+  binding).
 
 ### Task 944: `monitor daemon` (M)
 - **Files.** `services/monitor-daemon.service.ts` (`run(request, onRun: IMonitorRunListener, signal):
@@ -229,6 +301,13 @@ constraints and the review focus are on the main page and bind every task here. 
   `it('sends no message for a run interrupted by shutdown')`; `it('reports overlapSkipped in the next run')`.
 - **Commit:** `feat(monitor): the monitor daemon (F48)`. **Depends on:** 941. **Consumes:** `MonitorRunService`,
   `ScheduleService`, `ITimer`, `FakeClock`. **Produces:** `MonitorDaemonService` for 945, 982, 983.
+- **Dated 2026-12-11 (controller, pre-flight C3).** Files gain `packages/monitor/src/monitor.module.ts` (the `daemon`
+  binding).
+- **Dated 2026-12-11 (controller, pre-flight C15).** The command prints through `monitor-run-reporter.service.ts`'s
+  `reportRunLine` (941), never itself; Files gain that reporter. Fakes from `@stainlex/monitor/test-support` (905).
+- **Dated 2026-12-11 (controller, pre-flight C14).** State is written once per completed run. `it('keeps the last
+  completed run's state on SIGTERM')` asserts that the last completed run's state survives and that the abandoned run
+  leaves none; review focus 6 cites this test, not `writes the state before exiting on SIGTERM`.
 
 ### Task 945: Docker image files (S)
 - **Files.** `docker/monitor/Dockerfile`, `docker/monitor/compose.example.yml`, `.dockerignore` (create or extend);
@@ -239,6 +318,8 @@ constraints and the review focus are on the main page and bind every task here. 
   `it('runs as a non-root user')`.
 - **Commit:** `feat(monitor): Docker image files for the daemon (F48)`. **Depends on:** 944, 911. **Consumes:**
   `tools/seeds/deno.json`, the seeded `DENO_DIR`. **Produces:** the image files 983 builds.
+- **Dated 2026-12-11 (controller, pre-flight C7).** The seeded cache copied into the image is the directory
+  `STAINLEX_DENO_DIR` names (default `.cache/deno-dir`, 910), set as `DENO_DIR` in the image.
 
 ## Lane C — generate, explain and the guides (970–973)
 
@@ -258,6 +339,10 @@ constraints and the review focus are on the main page and bind every task here. 
   generated file against the check-file schema')`.
 - **Commit:** `feat(monitor): generate smoke checks from the spec (F48)`. **Depends on:** 935, 954. **Consumes:**
   `IApiModelLoader`, `OperationLookupService`, `CheckFileWriterService`. **Produces:** `IMonitorCore.generate`.
+- **Dated 2026-12-11 (controller, pre-flight C3).** Files gain `packages/monitor/src/monitor.module.ts` (the
+  `generate` binding).
+- **Dated 2026-12-11 (controller, pre-flight C21).** The no-overwrite error is 954's `Monitor/ImportTargetExists`,
+  whose row text now reads "the importer or generate" (908).
 
 ### Task 971: `monitor explain` (S)
 - **Files.** `services/monitor-explain.service.ts` (`explain(report): IMonitorExplanation`; the types are 912's);
@@ -269,6 +354,10 @@ constraints and the review focus are on the main page and bind every task here. 
   network')`; `it('suggests setting the missing env var')`; `it('explains a passing report as nothing to do')`.
 - **Commit:** `feat(monitor): explain a run report (F48)`. **Depends on:** 941. **Consumes:** `IMonitorRunReport`,
   `FailureClass`. **Produces:** `IMonitorCore.explain` for 972, 986.
+- **Dated 2026-12-11 (controller, pre-flight C3).** Files gain `packages/monitor/src/monitor.module.ts` (the `explain`
+  binding).
+- **Dated 2026-12-11 (controller, pre-flight C16).** The exit-2 code is `monitorReportInvalid`, bare camelCase;
+  `stainlex.junitFormat` (914) stays a commander error.
 
 ### Task 972: the agent guide (M)
 - **Files.** `docs/agents/monitor.md`; `test/e2e/monitor-agent-guide.e2e.spec.ts`.

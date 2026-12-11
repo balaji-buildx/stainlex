@@ -14,6 +14,8 @@ milestone: M13–M15
 > texts, the state and report formats, the port signatures, the diagnostic rows, the fixture matrix) has its single
 > canonical copy on the [design appendix](m13-monitor-design-appendix-v1.md); a brief cites the section, never
 > restates the body.
+> Dated 2026-12-11: tasks 912–916 are on [tasks 4](m13-monitor-plan-tasks-4-v1.md); the run-time shapes and the
+> amendments are on [appendix 2](m13-monitor-design-appendix-2-v1.md).
 
 **Goal.** Ship `stainlex monitor`: scheduled, multi-step API checks kept as files in Git, run by `monitor run` in the
 customer's CI or by `monitor daemon`, reporting to Slack, checking responses against the OpenAPI spec, with
@@ -91,6 +93,10 @@ Each failure mode is pinned by a named test; a reviewer checks the test exists a
 11. **A test reaches the network.** `it('refuses a non-loopback host in specs')` (913): every monitor spec builds
     its requester through `LoopbackOnlyHttpRequester`, which refuses a non-loopback host before any resolve; 902 and 903 are the only network
     steps and are never specs.
+- **Dated 2026-12-11 (controller, pre-flight C14).** The tests that items 1, 3 and 6 cite carry other names: 955
+  `moves a Bearer, a JWT and a high-entropy value out of a request body`; 961 `writes no sentinel secret into any
+  imported file`; `posts on failure under notify: failures` is 939's, not 940's; 944 `keeps the last completed run's
+  state on SIGTERM`.
 
 ---
 
@@ -131,6 +137,9 @@ Each failure mode is pinned by a named test; a reviewer checks the test exists a
     after 936; 956 after 952; 960 → 961 last.
   - **C:** 970 after 935 and lane B's 954; 971 after 941; 972 after 961, 970, 971 and lane A's 943 and 944; 973 after 972.
 - **M15:** 980–987 after their lanes; 988 after 980; 989 on the user's exports; 990–993 close.
+- **Dated 2026-12-11 (controller, pre-flight C3, C17, C24).** 903 is an M14-tail task; the controller merges the lanes
+  in order (lane A, then B, then C) because they share `monitor.wiring.ts` and `monitor.module.ts`; 955 follows 956
+  (map, scripts, then secrets); 985 follows 941; 991 may start before 989.
 
 **Estimate.** 45–70 agent hours for 62 tasks, calibrated on M8's 25–40 hours for 38: three L-sized tasks (909, 936,
 953) and a sandbox new to the repository.
@@ -190,6 +199,8 @@ Each failure mode is pinned by a named test; a reviewer checks the test exists a
 - **Files.** A dated note on the mapping page. **Commit:** `docs(wiki): the Runscope API pull, observed`.
 - **Depends on:** 961, the user. **Consumes:** `RunscopeApiClient`, raw 10 §1.4. **Produces:** confirmed or corrected
   defaults for 951.
+- **Dated 2026-12-11 (controller, pre-flight C24).** Listed as an M14-tail task: it cannot start before 961, so the
+  M13 gate (916) never waits for it.
 
 ### Task 904: spike, the Deno sandbox on Windows offline (S)
 - **Prerequisite.** Deno installed on the implementer's machine (it is not on the controller's today); record
@@ -204,6 +215,8 @@ Each failure mode is pinned by a named test; a reviewer checks the test exists a
   specifiers, vendor the four libraries as files under `packages/monitor/sandbox/vendor/` with their licences.
 - **Commit:** `docs(wiki): the Deno sandbox flags, observed (F48)`. **Depends on:** 901 (the Deno pin).
   **Consumes:** stack v6's Deno pin. **Produces:** the flag list 957 uses; the Deno defaults M8 task 716 records.
+- **Dated 2026-12-11 (controller, pre-flight C7).** The cache directory the flags are observed with is
+  `.cache/deno-dir`, the default of `STAINLEX_DENO_DIR` (910), not a spike-local path.
 
 ### Task 905: the `packages/monitor` scaffold (S)
 - **Files.** `packages/monitor/package.json` (`@stainlex/monitor`, `type: module`, the `exports` shape of
@@ -219,6 +232,14 @@ Each failure mode is pinned by a named test; a reviewer checks the test exists a
 - **Commit:** `feat(monitor): the @stainlex/monitor package and its placement rows (F48)`.
 - **Depends on:** —. **Consumes:** `folderBySuffix`, the runtime ESLint block. **Produces:** the package every later
   task writes into; the five adapter suffixes.
+- **Dated 2026-12-11 (controller, pre-flight C5).** Files gain a placement row for
+  `packages/monitor/src/test-support/` (only `*.spec-support.ts`, the targets' pattern: `targetTestSupportPathPattern`
+  in `tools/check-file-placement.mjs`) and a `./test-support` entry in `package.json` `exports`; spec-only, never in
+  `dist`, never re-exported by `src/index.ts`. Tests added in `tools/harness.spec.ts`: `it('accepts a spec-support
+  file in packages/monitor/src/test-support')`, `it('refuses any other file there')`. 913 and 930 put the
+  cross-package fakes there.
+- **Dated 2026-12-11 (controller, pre-flight C6).** Files gain `apps/cli/package.json` (the `@stainlex/monitor`
+  dependency) and `pnpm-lock.yaml`.
 
 ### Task 906: check-file interfaces, enums and schema (M)
 - **Files.** `packages/monitor/src/interfaces/i-monitor-check-file.ts` and one file per interface of appendix §A.1–A.3
@@ -232,6 +253,12 @@ Each failure mode is pinned by a named test; a reviewer checks the test exists a
 - **Commit:** `feat(monitor): the check-file format and its JSON schema (F48)`.
 - **Depends on:** 905. **Consumes:** Ajv's `JSONSchemaType`, `JsonValue`. **Produces:** appendix §A's types and the
   schemas for 907, 912, 954.
+- **Dated 2026-12-11 (controller, pre-flight C1).** Ajv `SchemaObject` plus a narrowing validate function (the
+  `config` package's pattern), not `JSONSchemaType`. `monitorCheckFileSchema` and `monitorEnvironmentsFileSchema` are
+  typed `SchemaObject`, and the narrowing validate function is `ajv.compile<IMonitorCheckFile>(schema)`. See
+  `packages/config/src/schemas/stainless-config.schema.ts` (the schema, with its remark on why `JSONSchemaType` cannot
+  type the unions) and `packages/config/src/services/config-validation.service.ts` (`ajv.compile<T>(schema)`, a type
+  guard). Consumes: Ajv's `SchemaObject` (not `JSONSchemaType`), `JsonValue`.
 
 ### Task 907: the check-file loader (M)
 - **Files.** `src/services/check-file-loader.service.ts` (`CheckFileLoaderService.load(directory: string):
@@ -254,6 +281,18 @@ Each failure mode is pinned by a named test; a reviewer checks the test exists a
 - **Consumes:** `YamlSourceService`, `monitorCheckFileSchema`, the `Monitor/*` codes. **Produces:**
   `CheckFileLoaderService`, `JsonPathService`, `TemplateParserService`, `DurationParserService`, `ILoadedCheck`,
   `ILoadedStep`, `ILoadedSchedule`, `ICheckFileLoad`.
+- **Dated 2026-12-11 (controller, pre-flight C1).** Validates through the narrowing function of 906: Ajv
+  `SchemaObject` plus a narrowing validate function (the `config` package's pattern), not `JSONSchemaType`. No `as`
+  cast.
+- **Dated 2026-12-11 (controller, pre-flight C9).** Cron is checked for five fields only, here, for good: nothing in
+  this task waits on 938. 938 owns the one later edit to `check-file-loader.service.ts` (its parser).
+- **Dated 2026-12-11 (controller, pre-flight C10).** `ILoadedCheck`, `ILoadedStep`, `ILoadedSchedule` and
+  `ICheckFileLoad` have the exact fields of [appendix 2](m13-monitor-design-appendix-2-v1.md) §J.1 (`ILoadedStep`:
+  `config`, `index`, `label`, `timeoutMs`; `ILoadedSchedule`: `everyMs`, `cron`).
+- **Dated 2026-12-11 (controller, pre-flight C22).** Files gain `constants/secret-shape.constant.ts`: the name
+  pattern, the credential and token shapes and the entropy constants (20 characters, 4.0 bits).
+  `Monitor/LiteralSecret` calls it; 955's `ImportSecretService` uses the same constants, so the loader warns on what
+  the importer moves.
 
 ### Task 908: the `Monitor/*` diagnostics (S)
 - **Files.** `wiki/02-spec/f04-diagnostics.md`: appendix §E's sixteen rows in "Stainlex-only codes", "Specified on"
@@ -263,6 +302,8 @@ Each failure mode is pinned by a named test; a reviewer checks the test exists a
   Error, owner F48')` in `diagnostic-catalogue.constant.spec.ts`; `python tools/verify-wiki.py`.
 - **Commit:** `feat(diagnostics): the Monitor diagnostic family (F48)`. **Depends on:** —.
   **Consumes:** F4's table, the catalogue generator. **Produces:** the sixteen codes every monitor task raises.
+- **Dated 2026-12-11 (controller, pre-flight C21).** The `Monitor/ImportTargetExists` row reads "The importer or
+  generate would overwrite a file" (still sixteen rows).
 
 ### Task 909: synthetic Runscope fixtures (L)
 - **Files.** `test/fixtures/runscope/` per appendix §F.2: `coverage-bucket/`, `checkout-bucket/`,
@@ -281,6 +322,8 @@ Each failure mode is pinned by a named test; a reviewer checks the test exists a
   uses')`; `it('holds at least 30 request steps across the representative buckets')`.
 - **Commit:** `test(monitor): synthetic Runscope fixtures (F48)`. **Depends on:** 902 (or its fallback).
   **Consumes:** raw 10 §1.2–§1.4, the mapping page. **Produces:** the fixtures 950–961, 980, 988 read.
+- **Dated 2026-12-11 (controller, pre-flight C2).** Depends on: 902 and **905**; it writes into
+  `packages/monitor/src/` (`interfaces/`, `enums/` and a spec under `src/fixtures/`).
 
 ### Task 910: `ToolchainKind.deno` (S)
 - **Files.** `packages/writer-kit/src/enums/toolchain-kind.enum.ts` (`deno = 'deno'`);
@@ -292,6 +335,9 @@ Each failure mode is pinned by a named test; a reviewer checks the test exists a
   missing deno with its install hint')`; the determinism compare.
 - **Commit:** `feat(core): Deno as a toolchain (F48, M8 716)`. **Depends on:** 901. **Consumes:** `ToolchainKind`,
   `IExternalToolchain`, `ToolchainService`. **Produces:** `ToolchainKind.deno` for 911, 912, 957 and M8.
+- **Dated 2026-12-11 (controller, pre-flight C7).** Files gain one env variable, `STAINLEX_DENO_DIR`, read through
+  `EnvService` with the default `.cache/deno-dir` (a new field on the env service's schema; the Deno cache directory
+  957 and 945 read). Test: `it('defaults STAINLEX_DENO_DIR to .cache/deno-dir')`.
 
 ### Task 911: `pnpm seed:deno` (M)
 - **Files.** `tools/seed-deno.mjs`, `tools/seed-deno.d.mts`, `tools/seeds/deno.json` (version, per-platform SHA-256,
@@ -304,89 +350,7 @@ Each failure mode is pinned by a named test; a reviewer checks the test exists a
   seed command named')`; `it('refuses a binary whose hash differs')`.
 - **Commit:** `feat(tools): an offline Deno and script-library seed (F48, M8 717)`. **Depends on:** 901, 904, 910.
 - **Consumes:** stack v6's pins, `tools/seed-go-modules.mjs`'s pattern. **Produces:** `pnpm seed:deno`, a seeded `DENO_DIR`, its cache key.
-
-### Task 912: ports, `IMonitorCore` and the core wiring (M)
-- **Files.**
-  - `packages/monitor/src/ports/`: `http-requester.port.ts`, `slack-notifier.port.ts`,
-    `monitor-state-store.port.ts`, `script-sandbox.port.ts`, `timer.port.ts` (appendix §D.1) and their interfaces.
-  - **Every type the ports and `IMonitorCore` name**, so M13 typechecks and later tasks add behaviour only:
-    §D.2's interfaces, with `interfaces/i-monitor-build-source.ts` (`IMonitorBuildSource`); §C.1's `IMonitorState`,
-    `IMonitorCheckState`; §C.2's report interfaces and its enums (`MonitorCheckStatus`, `MonitorStepStatus`,
-    `MonitorFailureKind`, `MonitorNotificationStatus`, `ScriptPhase`); `MonitorCiProvider`, `FailureClass`;
-    `schemas/monitor-run-report.schema.ts` (`runReportSchema`).
-  - `exceptions/monitor-command-not-built.exception.ts` (`MonitorCommandNotBuiltException`, a `DomainException`, exit
-    2); `src/monitor.module.ts` (`createMonitorModule(parts): IMonitorCore`; each method throws it until its task
-    lands).
-  - Stubs in `services/`: `not-built.http-requester.ts`, `not-built.timer.ts`, `not-built.monitor-state-store.ts`,
-    `not-built.slack-notifier.ts`, `not-built.script-sandbox.ts`, each method throwing the same exception.
-    `monitor.wiring.ts` binds them until 913 (requester, timer), 937 (state store), 940 (notifier) and 957 (sandbox)
-    replace the binding and delete the stub.
-  - `packages/core/src/monitor.wiring.ts` (`createMonitorMethods(pipelineParts, buildService, childProcessService,
-    options): Pick<IStainlexCore, 'monitor'>`); `ICoreOptions` gains `monitorPartOverrides?:
-    Partial<IMonitorModuleParts>`, spread over the bound parts, so specs (941, 961, 980–987) inject
-    `LoopbackOnlyHttpRequester` and the fakes (the Slack notifier and `RunscopeApiClient` are built over the
-    effective requester); `core.module.ts` one spread line; `i-stainlex-core.ts` `readonly monitor: IMonitorCore`;
-    `core/package.json` gains `@stainlex/monitor`.
-- **Behaviour.** Design §3.3. `@stainlex/monitor` cannot import `@stainlex/core` (core depends on it), so requests
-  carry the monitor-owned `IMonitorBuildSource` and `monitor.wiring.ts` maps it to `IBuildRequest`
-  (`failOn: FailOnThreshold.never`; `isTestStepSkipped`, `isIntegrating`, `isPushing`, `isResuming` false).
-  `loadApiModel` calls `inspectModel` with it and returns `{ model, spec: loaded.spec }`; `null` when either is `null`.
-- **Tests.** `it('exposes monitor on the core')`; `it('returns null from loadApiModel with no config')`;
-  `it('maps IMonitorBuildSource to the pipeline request')`; `it('throws MonitorCommandNotBuiltException from a stub
-  port')`; `it('uses a part override in place of the bound adapter')`; the determinism compare.
-- **Commit:** `feat(core): wire the monitor (F48)`. **Depends on:** 905, 906. **Consumes:** `BuildService.inspectModel`,
-  `EnvService`, `ChildProcessService`, `PerformanceClock`. **Produces:** the ports, `IMonitorCore`, every §C.1–C.2 and
-  §D type, `runReportSchema`, `IStainlexCore.monitor`, for every later task.
-
-### Task 913: `NodeHttpRequester` and `NodeTimer` (S)
-- **Files.** `packages/monitor/src/services/node.http-requester.ts`, `node.timer.ts`; bound in `monitor.wiring.ts`;
-  spec support for every later spec: `fake-time.spec-support.ts` (`FakeClock`, `FakeTimer`, advancing together) and
-  `loopback-only.spec-support.ts` (`LoopbackOnlyHttpRequester`, which wraps the adapter and refuses any host but
-  `127.0.0.1` and `localhost` before anything resolves; a `.monitor.invalid` name is answered from a stub table of
-  name to scripted-server port, rewritten to `127.0.0.1:<port>`, and an unmapped one is a `network` failure; every
-  monitor spec builds its requester through it).
-- **Behaviour.** One `fetch` per send with `redirect: 'follow'` (Runscope's redirect behaviour is UNCONFIRMED), the
-  step timeout as an `AbortSignal`, the body read fully, `timeMs` from `IMonotonicClock` around the whole exchange;
-  a refused connection, DNS failure or timeout is a `failure` value (`network`, `timeout`), never a throw.
-- **Tests** (against `NodeScriptedServer`): `it('times an exchange with the monotonic clock')`; `it('returns a
-  timeout failure for a hung server')`; `it('returns a network failure for a refused connection')`;
-  `it('sends a form body as application/x-www-form-urlencoded')`; `it('wait resolves early on abort')`;
-  `it('refuses a non-loopback host in specs')`; `it('answers a .monitor.invalid host from its stub, never resolving
-  it')`; `it('returns a network failure for an unmapped .monitor.invalid host')`.
-- **Commit:** `feat(monitor): the HTTP requester and timer adapters (F48)`. **Depends on:** 912. **Consumes:**
-  `IHttpRequester`, `ITimer`, `IMonotonicClock`. **Produces:** `NodeHttpRequester`, `NodeTimer`, `FakeClock`,
-  `FakeTimer`, `LoopbackOnlyHttpRequester`.
-
-### Task 914: the CLI `monitor` group (M)
-- **Files.** `apps/cli/src/enums/output-format.enum.ts` (`junit`); `command-registration.service.ts`: the
-  `preAction` hook refuses `junit` off `monitor run` (`stainlex.junitFormat`, exit 2), allows `jsonl` on
-  `monitor daemon`, and registers `MonitorCommandService`.
-  - `services/monitor-command.service.ts` (the group only) and **one file per subcommand with its final flags**
-    (design §3.4), so the lanes never share a file: `monitor-run-command.service.ts`,
-    `monitor-daemon-command.service.ts`, `monitor-init-command.service.ts`, `monitor-import-command.service.ts`,
-    `monitor-generate-command.service.ts`, `monitor-explain-command.service.ts`, `monitor-schema-command.service.ts`;
-    `interfaces/i-monitor-*-command-options.ts`. Each calls `IStainlexCore.monitor`, filling `buildSource` from the global
-    `--config` and `--spec`.
-  - `monitor-reporter.service.ts`, final here: `reportWrite` (any `IMonitorWriteOutcome`, pretty and json),
-    `reportSchema`, `reportExplanation`. `monitor-run-reporter.service.ts` (`reportRun`, `reportRunLine`) is lane A's.
-  - A dated note on F48: `run` takes `pretty`, not `text` (design §17).
-- **Tests** (`cli-program.monitor.spec.ts`): `it('refuses --format junit on lint')`; `it('accepts jsonl on monitor
-  daemon')`; `it('lists monitor in help')`;
-  `it('prints the check-file schema for monitor schema')`; `it('exits 2 for a subcommand not built yet')`; the
-  determinism compare.
-- **Commit:** `feat(cli): the stainlex monitor command group (F48)`. **Depends on:** 912. **Consumes:**
-  `CommandRegistrationService`, `OutputFormat`, `IMonitorCore`. **Produces:** the seven subcommand files and the
-  reporters 941–944, 961, 970, 971 fill.
-
-### Task 915: walking skeleton (M)
-- **Files.** `packages/monitor/src/services/monitor-run.service.ts` (the minimum of design §5: load, one `request`
-  step, `status` `equals`, a report), `test/e2e/m13-monitor-skeleton.e2e.spec.ts`.
-- **Tests.** `it('passes a status check against the scripted server and exits 0')`; `it('fails a 500 and exits
-  1')`; `it('prints a report that validates against the run report schema')`.
-- **Commit:** `feat(monitor): the monitor run walking skeleton (F48)`. **Depends on:** 907, 913, 914. **Consumes:**
-  `CheckFileLoaderService`, `NodeHttpRequester`, `runReportSchema`, `NodeScriptedServer`. **Produces:**
-  `MonitorRunService` (minimal), which 936 completes.
-
-### Task 916: the M13 gate (S, controller)
-- **Behaviour.** `pnpm check` on Windows; `verify-wiki`; the determinism compare; the names collected so far on the
-  names page draft (990). **Commit:** none, unless a fix. **Depends on:** 900–915 (902, 903 may stay open).
+- **Dated 2026-12-11 (controller, pre-flight C7).** `tools/seeds/deno.json` keys are `version`, `platforms[].sha256`
+  and `libraries[].specifier|integrity`. The seed fills the directory `STAINLEX_DENO_DIR` names. The
+  `tools/check-toolchains.mjs` Deno row is advisory (a warning, never a failure) until 957 needs Deno, so `pnpm check`
+  stays green where Deno is absent.

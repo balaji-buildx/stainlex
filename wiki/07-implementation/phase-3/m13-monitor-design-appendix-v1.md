@@ -11,7 +11,7 @@ The overflow of the [M13 monitor design](m13-monitor-design-v1.md) for **stainle
 open-source SDK generator with the full functionality of Stainless and native `stainless.yml` migration. This page is
 the **single canonical copy** of every shape below; the task plans cite a section and never restate a body. Every
 interface lives one per file in `packages/monitor/src/interfaces/` (or `ports/`, `enums/`) with detailed JSDoc;
-JSDoc is left out here for room.
+JSDoc is left out here for room. **Dated 2026-12-11 (controller, pre-flight C10, C11).** §J, the run-time shapes, is on [appendix 2](m13-monitor-design-appendix-2-v1.md).
 
 ## §A. The check-file format
 

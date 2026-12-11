@@ -33,6 +33,9 @@ unless they say otherwise. **Every Runscope name not in raw 10 is UNCONFIRMED** 
   `it('keeps an unknown step field for the report')`; `it('raises ImportFileInvalid for a Postman collection')`.
 - **Commit:** `feat(monitor): read Runscope exports (F48)`. **Depends on:** 909. **Consumes:** raw 10 §1.4,
   the fixtures. **Produces:** `IRunscope*`, `IRunscopeImportSource`, `RunscopeExportReaderService` for 951–961.
+- **Dated 2026-12-11 (controller, pre-flight C19).** The schemas also type the Runscope API payloads 951 reads (the
+  bucket, its tests, a test's detail with its steps, the environments), each with a narrowing validate function
+  (`ajv.compile<T>(schema)`), so 951 narrows the parsed body once.
 
 ### Task 951: the Runscope API client and the bucket pull (M)
 - **Files.** `services/runscope-api-client.service.ts` (`RunscopeApiClient`, on `GithubApiClient`'s pattern but over
@@ -48,6 +51,12 @@ unless they say otherwise. **Every Runscope name not in raw 10 is UNCONFIRMED** 
   in an error message')`; `it('takes the base URL from --api-url')`.
 - **Commit:** `feat(monitor): pull a Runscope bucket with the user's token (F48)`. **Depends on:** 950. **Consumes:**
   `IHttpRequester`, `IRunscopeImportSource`. **Produces:** `RunscopeApiClient`, `RunscopeBucketPullService` for 961.
+- **Dated 2026-12-11 (controller, pre-flight C19).** `get` takes the validate function and returns the body it
+  narrows: `get<TPayload>(route: string, validate: ValidateFunction<TPayload>): Promise<TPayload>`, `TPayload`
+  inferred from the validator, never chosen by the caller; a body that fails it raises
+  `RunscopeRequestFailedException`.
+- **Dated 2026-12-11 (controller, pre-flight C5).** Specs build the requester through `LoopbackOnlyHttpRequester` from
+  `@stainlex/monitor/test-support` (905).
 
 ### Task 952: mapping steps, requests, assertions and extraction (M)
 - **Files.** `services/runscope-step-mapper.service.ts`, `runscope-assertion-mapper.service.ts`;
@@ -65,6 +74,8 @@ unless they say otherwise. **Every Runscope name not in raw 10 is UNCONFIRMED** 
 - **Commit:** `feat(monitor): map Runscope steps and assertions (F48)`. **Depends on:** 950. **Consumes:**
   `IRunscope*`, appendix §A. **Produces:** `RunscopeStepMapperService`, `RunscopeAssertionMapperService`,
   `IImportItem`, `ImportConversion` for 953–960.
+- **Dated 2026-12-11 (controller, pre-flight C18).** `IImportItem` gains `testName: string` and `stepIndex: number |
+  null` ([appendix 2](m13-monitor-design-appendix-2-v1.md) §K.5), so 960's `countFidelity` groups per test.
 
 ### Task 953: mapping environments, schedules, notifications and auth (L)
 - **Files.** `services/runscope-environment-mapper.service.ts`, `runscope-schedule-mapper.service.ts`,
@@ -88,6 +99,8 @@ unless they say otherwise. **Every Runscope name not in raw 10 is UNCONFIRMED** 
   `it('refuses to overwrite and writes nothing else')`; `it('writes nothing under dry run')`.
 - **Commit:** `feat(monitor): write check files deterministically (F48)`. **Depends on:** 906. **Consumes:**
   `monitorCheckFileSchema`, the `yaml` package. **Produces:** `CheckFileWriterService` for 961, 970.
+- **Dated 2026-12-11 (controller, pre-flight C1).** Validates every file with the narrowing function of 906: Ajv
+  `SchemaObject` plus a narrowing validate function (the `config` package's pattern), not `JSONSchemaType`.
 
 ### Task 955: secrets to environment references (M)
 - **Files.** `services/import-secret.service.ts` (`classify(name: string, value: string): SecretVerdict`;
@@ -114,6 +127,17 @@ unless they say otherwise. **Every Runscope name not in raw 10 is UNCONFIRMED** 
 - **Commit:** `feat(monitor): imported secrets become env references (F48)`. **Depends on:** 906, 950.
   **Consumes:** `IMonitorCheckFile`, `IMonitorEnvironmentsFile`, `SecretSentinelScanner`. **Produces:**
   `ImportSecretService`, `SecretVerdict`, `IMovedSecret` for 953, 960, 961.
+- **Dated 2026-12-11 (controller, pre-flight C14).** The real test names are `it('moves a Bearer, a JWT and a
+  high-entropy value out of a request body')` and `it('moves a secret string literal out of a script')`; review focus
+  1 cites a name that does not exist.
+- **Dated 2026-12-11 (controller, pre-flight C17).** Depends on: 906, 950, **956** (and 907, C22). `moveSecrets` scans
+  the mapped file, script text included, so scripts are mapped first; the order is map, scripts, secrets ([appendix
+  2](m13-monitor-design-appendix-2-v1.md) §K.5).
+- **Dated 2026-12-11 (controller, pre-flight C18).** `ISecretMoveOutcome` gains `keptValues: readonly IKeptValue[]`
+  ([appendix 2](m13-monitor-design-appendix-2-v1.md) §J.4); `moveSecrets` fills it with the plain `variables` and base
+  URL values it lists for review.
+- **Dated 2026-12-11 (controller, pre-flight C22).** `constants/import-secret-rules.constant.ts` is dropped from
+  Files: `classify` uses 907's `constants/secret-shape.constant.ts`. Depends on 907.
 
 ### Task 956: script conversion (S)
 - **Files.** `services/runscope-script-mapper.service.ts`; `constants/runscope-shim-globals.constant.ts` (902's list
@@ -125,6 +149,8 @@ unless they say otherwise. **Every Runscope name not in raw 10 is UNCONFIRMED** 
   `it('marks script_library manual')`.
 - **Commit:** `feat(monitor): convert Runscope scripts (F48)`. **Depends on:** 952, 902. **Consumes:** 902's member
   list. **Produces:** `RunscopeScriptMapperService` for 960.
+- **Dated 2026-12-11 (controller, pre-flight C17).** Runs before 955: its copied script text is what `moveSecrets`
+  scans. 955 depends on it.
 
 ### Task 957: the Deno sandbox and the shim (M)
 - **Files.** `packages/monitor/sandbox/runscope-shim.ts` (stdin JSON in, stdout JSON out; the globals of design §10;
@@ -142,6 +168,14 @@ unless they say otherwise. **Every Runscope name not in raw 10 is UNCONFIRMED** 
 - **Commit:** `feat(monitor): the Deno script sandbox with the Runscope shim (F48, D136)`. **Depends on:** 904, 911,
   912. **Consumes:** `IProcessRunner`, `IToolchain`, 904's flags. **Produces:** `DenoScriptSandbox`, the shim; the
   sandbox M8's F31 code tool reuses.
+- **Dated 2026-12-11 (controller, pre-flight C3).** Files gain `packages/core/src/monitor.wiring.ts` (binds
+  `DenoScriptSandbox`) and delete `services/not-built.script-sandbox.ts`.
+- **Dated 2026-12-11 (controller, pre-flight C7).** Reads the cache directory from `STAINLEX_DENO_DIR` (910) and
+  passes it as `DENO_DIR`; no path is hard-coded in the sandbox.
+- **Dated 2026-12-11 (controller, pre-flight C8).** Files gain `vitest.config.ts`: the `processSpecs` entries for this
+  task's spec and for 958's `services/deno.script-sandbox.security.spec.ts`. 958 lists no config edit.
+- **Dated 2026-12-11 (controller, pre-flight C23).** `timeoutMs` is `IScriptRunRequest.timeoutMs`, supplied by the
+  caller (959); the fixed 5 000 ms is dropped. `outputLimitChars` stays.
 
 ### Task 958: sandbox security (S)
 - **Files.** `services/deno.script-sandbox.security.spec.ts` (`processSpecs`).
@@ -150,6 +184,8 @@ unless they say otherwise. **Every Runscope name not in raw 10 is UNCONFIRMED** 
   timeout')`; `it('stops a script past the memory limit')`; `it('sees no secret it was not given')`.
 - **Commit:** `test(monitor): the sandbox refuses writes, processes, env reads and foreign hosts (F48)`.
 - **Depends on:** 957. **Consumes:** `DenoScriptSandbox`. **Produces:** the security proof for 991.
+- **Dated 2026-12-11 (controller, pre-flight C8).** No `vitest.config.ts` edit: 957 added the `processSpecs` entry for
+  this spec.
 
 ### Task 959: scripts in the runner (S, on lane A's tip after 936)
 - **Files.** `step-executor.service.ts` (the two hooks call `IScriptSandbox`); `check-preflight.service.ts` (the
@@ -172,6 +208,9 @@ unless they say otherwise. **Every Runscope name not in raw 10 is UNCONFIRMED** 
   `it('counts a step with one manual item as changed')`; `it('names env variables, never values')`.
 - **Commit:** `feat(monitor): the Runscope import report (F48)`. **Depends on:** 953, 955, 956. **Consumes:**
   `IImportItem`, `IClock`. **Produces:** `RunscopeImportReportService`, the expected trees for 961, 980, 988.
+- **Dated 2026-12-11 (controller, pre-flight C18).** `IImportReportContext` gains `keptValues: readonly IKeptValue[]`
+  beside `movedSecrets` ([appendix 2](m13-monitor-design-appendix-2-v1.md) §J.4) and renders it as C.4's "Values kept
+  as plain text — review"; `countFidelity` groups items by `IImportItem.testName` and `stepIndex`.
 
 ### Task 961: `monitor import runscope` (M)
 - **Files.** `services/runscope-import.service.ts` (`importRunscope(request): Promise<IRunscopeImportOutcome>`);
@@ -182,6 +221,11 @@ unless they say otherwise. **Every Runscope name not in raw 10 is UNCONFIRMED** 
   every bucket's output).
 - **Commit:** `feat(monitor): monitor import runscope (F48)`. **Depends on:** 951, 954, 960. **Consumes:** the reader,
   the pull, the mappers, the writer, the report. **Produces:** `IMonitorCore.importRunscope` for 903, 972, 980.
+- **Dated 2026-12-11 (controller, pre-flight C3).** Files gain `packages/monitor/src/monitor.module.ts` (the
+  `importRunscope` binding).
+- **Dated 2026-12-11 (controller, pre-flight C14).** The real test name is `it('writes no sentinel secret into any
+  imported file')`; review focus 1 cites `writes no initial_variables secret into any imported file`. Specs use
+  `@stainlex/monitor/test-support` (905).
 
 ## M15 — proof and launch (980–993)
 
@@ -205,6 +249,13 @@ tasks in its "Depends on" cell and produces the test or record in its fourth cel
 | 991 | M | Proof page | `wiki/07-implementation/phase-3/m15-monitor-proof-v1.md`: each acceptance line with its test, run, commit and date | 980–990 | `docs(wiki): the monitor proof (M15)` |
 | 992 | S | Release preparation per U-1, **only on the user's say-so** | Publish settings prepared, never run; the image build documented | U-1 | `chore: prepare the stainlex release for the monitor (U-1)` |
 | 993 | M | Close (controller) | `pnpm check` on Windows, `verify-wiki`, `check-phase-gate.py --self-test`, the determinism compare; F48 "built; sign-off pending"; the sign-off draft | 991 | `docs(wiki): M15 close` |
+
+- **Dated 2026-12-11 (controller, pre-flight C20).** 985: Depends on 935 **and 941** (a run that fails needs `run`
+  complete).
+- **Dated 2026-12-11 (controller, pre-flight C5).** 980–987: the e2e specs import the fakes and
+  `SecretSentinelScanner` from `@stainlex/monitor/test-support` (905).
+- **Dated 2026-12-11 (controller, pre-flight C24).** 991: may start without 989 (the user's real exports); the proof
+  page records 989 as pending.
 
 ---
 

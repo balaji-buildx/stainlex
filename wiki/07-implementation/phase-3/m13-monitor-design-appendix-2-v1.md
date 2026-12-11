@@ -1,0 +1,138 @@
+---
+title: M13 monitor design appendix 2 (v1) — run-time shapes and amendments to appendix 1
+version: 1
+status: draft 2026-12-11, controller pre-flight rulings C1-C24 adopted
+milestone: M13–M15
+---
+
+# M13 monitor design appendix 2
+
+Continues the [design appendix](m13-monitor-design-appendix-v1.md) (§A–§I, at its 400-line page limit) for
+**stainlex** `monitor` (F48). Dated 2026-12-11 (controller, pre-flight C10, C11, C12, C13, C17, C18, C21, C23). This
+page is the **single canonical copy** of the shapes below; the task plans cite a section and never restate a body.
+Every interface lives one per file in `packages/monitor/src/interfaces/` with detailed JSDoc, left out here for
+room. Every field is derived from the design, appendix 1 and the briefs that use the shape; the comment on a field
+names its source.
+
+## §J. The run-time shapes
+
+### J.1 The loader's output (task 907)
+
+```ts
+interface ICheckFileLoad {
+  checks: ILoadedCheck[];                  // files without an Error, sorted by path (design §5 step 1)
+  environments: IMonitorEnvironmentsFile | null;   // monitors/environments.yml, null when absent or invalid
+  diagnostics: IDiagnostic[];              // every Monitor/* row raised while loading, invalid files included
+}
+interface ILoadedCheck {
+  file: IMonitorCheckFile;                 // the schema-validated document (§A.1)
+  path: string;                            // the check file's path; becomes IMonitorCheckResult.file
+  positions: IParsedYaml;                  // source positions, for located diagnostics (907 test 1)
+  environmentNames: readonly string[];     // every {{env.NAME}} the check uses, scripts included, sorted
+  schedule: ILoadedSchedule | null;        // null when the file has no schedule
+  steps: ILoadedStep[];                    // one per file.steps entry, in order
+}
+interface ILoadedStep {
+  config: IMonitorStepConfig;              // the step as written (§A.2)
+  index: number;                           // 1-based: the <i> of B.2 and C.3, IMonitorStepResult.index
+  label: string;                           // B.2's step label: name, else METHOD + path template, else the call name
+  timeoutMs: number;                       // the step's timeoutMs, else the check's, else 30000
+}
+interface ILoadedSchedule {
+  everyMs: number | null;                  // from schedule.every; exactly one of everyMs, cron is non-null
+  cron: string | null;                     // the five-field expression, UTC
+}
+```
+
+### J.2 The run contexts (tasks 933, 935, 936)
+
+```ts
+interface IStepContext {                   // one per attempt; built by CheckRunService from ICheckRunContext
+  scope: IVariableScope;                   // 930: built-ins, check and environment variables, extracted values, environment
+  baseUrl: string | null;                  // ICheckPreflight.baseUrl, the value of {{baseUrl}}
+  environmentHeaders: Readonly<Record<string, string>>;   // IMonitorEnvironmentConfig.headers, applied before the step's
+  defaultTimeoutMs: number;                // the check's timeoutMs, default 30000
+  redactionSet: IRedactionSet;             // ICheckPreflight.redactionSet
+  apiModel: IMonitorApiModel | null;       // C11: null when no selected check needs it (design §5 step 2)
+  ajv: Ajv;                                // the run's one Ajv instance (935)
+  schemaCache: Map<string, ValidateFunction>;   // C11: compiled response schemas by spec pointer, owned by the run
+}
+interface ICheckRunContext {               // one per check run; shared by that check's attempts
+  preflight: ICheckPreflight;              // 936: baseUrl, missingEnvironmentNames, redactionSet, diagnostics
+  environment: Readonly<Record<string, string>>;   // the process environment core passes in (§H row 4)
+  environmentConfig: IMonitorEnvironmentConfig | null;   // the selected environment's variables and headers (§A.5)
+  apiModel: IMonitorApiModel | null;       // loaded once per run, only when a check needs it
+  ajv: Ajv;
+  schemaCache: Map<string, ValidateFunction>;   // the same Map for every check of the run
+}
+interface IOperationReference {            // 934 produces it from the found IMethodModel; 935 consumes it
+  specPointer: string;                     // IMethodModel.specPointer: the JSON Pointer of the operation in the raw spec
+}
+```
+
+A `request` step gets its `IOperationReference` from `OperationMatchService.match` (935); a `call` step from the
+`IMethodModel` that `OperationLookupService.requireMethod` found (934). The executor keeps it for the step and passes
+it to `ResponseSchemaService.resolve`; `AssertionEvaluatorService.evaluate` never sees it.
+
+### J.3 Transitions and schedule intervals (tasks 937, 939, 941, 944)
+
+```ts
+interface ITransitionInput {               // C12: the one parameter of computeTransitions (max-params is 4)
+  previous: IMonitorState;
+  results: readonly IMonitorCheckResult[];
+  now: Date;
+  runnerIntervalMs: number | null;
+  intervals: readonly IScheduleInterval[];
+}
+interface IScheduleInterval {              // the interval 938 derives for one check; §C.1's scheduleIntervalMs
+  checkName: string;
+  intervalMs: number;
+}
+interface ICheckTransition {               // one per check that changed state or missed runs; feeds B.3, B.4, C.2
+  checkName: string;
+  isRecovered: boolean;                    // passed now, failed in the previous run (B.3)
+  failedRuns: number;                      // k of B.3: consecutive failures before this run; 0 when not recovered
+  failingSince: Date | null;               // B.3's <time>; IMonitorCheckState.failingSince
+  missedRuns: number;                      // c of B.4, the count that sets IMonitorCheckResult.missedRuns
+  lastRunAt: Date | null;                  // B.4's <time>; IMonitorCheckState.lastRunAt
+  gapMs: number | null;                    // now minus lastRunAt: B.4's <m> minutes
+  intervalMs: number | null;               // d of B.4: the larger of the check's and the runner's interval
+}
+```
+
+`CheckTransitionService.computeTransitions(input: ITransitionInput): ICheckTransition[]`; `toNextState(previous,
+results, now)` keeps its three parameters. Task 941 sets `IMonitorCheckResult.recovered` and `missedRuns` from the
+transitions (one owner, appendix K.4).
+
+### J.4 Import shapes (tasks 952, 955, 960)
+
+```ts
+interface IKeptValue {                     // C18: a plain-text value the importer kept, listed for review (§C.4)
+  name: string;                            // the variable or key name
+  sourcePath: string;                      // where it is, as IMovedSecret.sourcePath; never the value
+}
+```
+
+`ISecretMoveOutcome.keptValues` and `IImportReportContext.keptValues` are `readonly IKeptValue[]`; `IImportItem`
+gains `testName` and `stepIndex` (appendix K.5).
+
+## §K. Amendments to appendix 1
+
+Dated 2026-12-11 (controller, pre-flight). Appendix 1 is not rewritten; where it differs, this section wins.
+
+1. **C.2 `IMonitorCheckResult` (C13).** Add `maxAttempts: number` after `attempts`: the allowed attempts, `retries +
+   1`. B.2's `(attempt <a> of <A>)` is `attempts` and `maxAttempts`; 912 adds it to the type and to `runReportSchema`,
+   936 sets it, 939 renders it.
+2. **D.1 `ISlackDeliveryOutcome` (C23).** Remove `attempts`: the adapter makes one POST per call, so it is always 1.
+3. **D.2 `IMonitorRunRequest` (C23).** Remove `startDirectory`; the one copy is `buildSource.startDirectory`.
+   `IMonitorDaemonRequest` follows.
+4. **C.2 `recovered`, `missedRuns` (C23).** Set by task 941 from `ICheckTransition` and by no other task; 936 leaves
+   `false` and `0`. `overlapSkipped` is set by 944.
+5. **F.1 and C.4 (C17, C18).** Step order is now: read, map, **scripts**, **secrets**, emit, fidelity. Step 3
+   (secrets) scans the mapped file including script text, so scripts are copied first; 955 depends on 956.
+   `ISecretMoveOutcome` gains `keptValues: readonly IKeptValue[]` (J.4) beside `movedSecrets`, and so does
+   `IImportReportContext`, which feeds C.4's "Values kept as plain text" section. `IImportItem` (952) gains
+   `testName: string` and `stepIndex: number | null` (`null` for an item outside a step, such as an environment),
+   so `countFidelity` groups items per test.
+6. **§E `Monitor/ImportTargetExists` (C21).** The row's text is "The importer or generate would overwrite a file";
+   no row is added (the family stays at sixteen).
