@@ -1,7 +1,6 @@
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { Ajv } from 'ajv';
 import { createConfigModule } from '@stainlex/config';
 import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics';
 import { createOpenapiModule, NodeRemoteDocumentFetcher } from '@stainlex/openapi';
@@ -10,6 +9,7 @@ import { createSourcePositionsModule } from '@stainlex/source-positions';
 
 import type { IMonitorApiModel } from '../interfaces/i-monitor-api-model.js';
 import type { IStepContext } from '../interfaces/i-step-context.js';
+import { ResponseSchemaService } from './response-schema.service.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const cardsFixture = join(here, '..', '..', '..', '..', 'test', 'fixtures', 'monitor', 'cards');
@@ -86,7 +86,7 @@ export function cardsStepContext(
     defaultTimeoutMs: 30000,
     redactionSet: { secrets: [] },
     apiModel,
-    ajv: new Ajv(),
+    ajv: new ResponseSchemaService().createAjv(apiModel.spec.openapiVersion),
     schemaCache: new Map(),
   };
 }

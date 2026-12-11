@@ -1,3 +1,5 @@
+import type { IDiagnostic } from '@stainlex/diagnostics';
+
 import type { IMonitorHttpExchange } from './i-monitor-http-exchange.js';
 import type { IMonitorStepResult } from './i-monitor-step-result.js';
 import type { IOperationReference } from './i-operation-reference.js';
@@ -12,6 +14,11 @@ export interface IStepExecution {
   extracted: Readonly<Record<string, string>>;
   /** The exchange, for latency and the schema check; `null` for a pause or a step that never sent. */
   exchange: IMonitorHttpExchange | null;
+  /**
+   * The Warnings the step raised (`Monitor/OperationNotFound`, `Monitor/ResponseSchemaMissing`); empty when none.
+   * `CheckRunService` (936) adds them to the run report's diagnostics.
+   */
+  diagnostics: readonly IDiagnostic[];
   /** Where a `call` step's operation sits in the spec, for the response-schema check; absent for any other step. */
   operation?: IOperationReference;
 }

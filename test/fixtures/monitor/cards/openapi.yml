@@ -68,6 +68,37 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Card'
+    delete:
+      operationId: deleteCard
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: card_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '204':
+          description: Deleted.
+  /cards/{card_id}/freeze:
+    post:
+      operationId: freezeCard
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: card_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        2XX:
+          description: The frozen card.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Card'
   /accounts/{account_id}/cards:
     get:
       operationId: listAccountCards
@@ -97,6 +128,9 @@ components:
       properties:
         id:
           type: string
+        nickname:
+          type: string
+          nullable: true
   securitySchemes:
     ApiKeyAuth:
       type: apiKey
