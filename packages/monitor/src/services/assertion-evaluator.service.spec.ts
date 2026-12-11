@@ -1,0 +1,234 @@
+import { describe, expect, it } from 'vitest';
+
+import { AssertionSource } from '../enums/assertion-source.enum.js';
+import { ComparisonOperator } from '../enums/comparison-operator.enum.js';
+import { MonitorStepStatus } from '../enums/monitor-step-status.enum.js';
+import type { IMonitorAssertionConfig } from '../interfaces/i-monitor-assertion-config.js';
+import type { IMonitorHttpExchange } from '../interfaces/i-monitor-http-exchange.js';
+import type { IVariableScope } from '../interfaces/i-variable-scope.js';
+import { AssertionEvaluatorService } from './assertion-evaluator.service.js';
+
+const evaluator = new AssertionEvaluatorService();
+
+const scope: IVariableScope = {
+  builtIns: {},
+  environmentVariables: {},
+  checkVariables: {},
+  extracted: { id: '42' },
+  environment: {},
+};
+
+/** An exchange with a JSON body. */
+function exchangeOf(body: string, headers: Record<string, string> = {}): IMonitorHttpExchange {
+  return {
+    status: 200,
+    headers,
+    body: new TextEncoder().encode(body),
+    timeMs: 120,
+    failure: null,
+  };
+}
+
+/** The status an assertion on `$.v` of a JSON body ends with. */
+function onJson(
+  body: string,
+  is: ComparisonOperator,
+  value?: IMonitorAssertionConfig['value'],
+): MonitorStepStatus {
+  return evaluator.evaluate(
+    { source: AssertionSource.json, path: '$.v', is, value },
+    exchangeOf(body),
+    scope,
+  ).status;
+}
+
+const holds = MonitorStepStatus.passed;
+const fails = MonitorStepStatus.failed;
+
+describe('AssertionEvaluatorService', () => {
+  it('empty on string: holds', () =>
+    expect(onJson('{"v":""}', ComparisonOperator.empty)).toBe(holds));
+  it('empty on array: holds', () =>
+    expect(onJson('{"v":[]}', ComparisonOperator.empty)).toBe(holds));
+  it('empty on object: holds', () =>
+    expect(onJson('{"v":{}}', ComparisonOperator.empty)).toBe(holds));
+  it('empty on null: holds', () =>
+    expect(onJson('{"v":null}', ComparisonOperator.empty)).toBe(holds));
+  it('empty on missing: holds', () => expect(onJson('{}', ComparisonOperator.empty)).toBe(holds));
+  it('empty on number: fails', () =>
+    expect(onJson('{"v":0}', ComparisonOperator.empty)).toBe(fails));
+  it('notEmpty on string: holds', () =>
+    expect(onJson('{"v":"a"}', ComparisonOperator.notEmpty)).toBe(holds));
+  it('notEmpty on missing: fails', () =>
+    expect(onJson('{}', ComparisonOperator.notEmpty)).toBe(fails));
+  it('equals on string: holds', () =>
+    expect(onJson('{"v":"a"}', ComparisonOperator.equals, 'a')).toBe(holds));
+  it('equals on string: fails', () =>
+    expect(onJson('{"v":"a"}', ComparisonOperator.equals, 'b')).toBe(fails));
+  it('equals on number: holds', () =>
+    expect(onJson('{"v":42}', ComparisonOperator.equals, 42)).toBe(holds));
+  it('equals on boolean: holds', () =>
+    expect(onJson('{"v":true}', ComparisonOperator.equals, true)).toBe(holds));
+  it('equals on null: holds', () =>
+    expect(onJson('{"v":null}', ComparisonOperator.equals, null)).toBe(holds));
+  it('equals on missing: fails', () =>
+    expect(onJson('{}', ComparisonOperator.equals, 'a')).toBe(fails));
+  it('compares equals numerically when the value is a number', () => {
+    expect(onJson('{"v":"42.0"}', ComparisonOperator.equals, 42)).toBe(holds);
+    expect(onJson('{"v":"abc"}', ComparisonOperator.equals, 42)).toBe(fails);
+  });
+  it('equals on a templated value: holds', () =>
+    expect(onJson('{"v":"42"}', ComparisonOperator.equals, '{{id}}')).toBe(holds));
+  it('notEquals on string: holds', () =>
+    expect(onJson('{"v":"a"}', ComparisonOperator.notEquals, 'b')).toBe(holds));
+  it('notEquals on missing: holds', () =>
+    expect(onJson('{}', ComparisonOperator.notEquals, 'b')).toBe(holds));
+  it('notEquals on number: fails', () =>
+    expect(onJson('{"v":1}', ComparisonOperator.notEquals, 1)).toBe(fails));
+  it('contains on string: holds', () =>
+    expect(onJson('{"v":"abc"}', ComparisonOperator.contains, 'b')).toBe(holds));
+  it('contains on string: fails', () =>
+    expect(onJson('{"v":"abc"}', ComparisonOperator.contains, 'x')).toBe(fails));
+  it('contains on array: holds', () =>
+    expect(onJson('{"v":[1,2]}', ComparisonOperator.contains, 2)).toBe(holds));
+  it('contains on number: fails', () =>
+    expect(onJson('{"v":12}', ComparisonOperator.contains, 1)).toBe(fails));
+  it('notContains on string: holds', () =>
+    expect(onJson('{"v":"abc"}', ComparisonOperator.notContains, 'x')).toBe(holds));
+  it('notContains on array: fails', () =>
+    expect(onJson('{"v":[1]}', ComparisonOperator.notContains, 1)).toBe(fails));
+  it('notContains on missing: holds', () =>
+    expect(onJson('{}', ComparisonOperator.notContains, 1)).toBe(holds));
+  it('hasKey on object: holds', () =>
+    expect(onJson('{"v":{"k":1}}', ComparisonOperator.hasKey, 'k')).toBe(holds));
+  it('hasKey on object: fails', () =>
+    expect(onJson('{"v":{"k":1}}', ComparisonOperator.hasKey, 'z')).toBe(fails));
+  it('hasKey on array: fails', () =>
+    expect(onJson('{"v":[1]}', ComparisonOperator.hasKey, '0')).toBe(fails));
+  it('hasValue on object: holds', () =>
+    expect(onJson('{"v":{"k":"a"}}', ComparisonOperator.hasValue, 'a')).toBe(holds));
+  it('hasValue on array: holds', () =>
+    expect(onJson('{"v":[1,2]}', ComparisonOperator.hasValue, 1)).toBe(holds));
+  it('hasValue on string: fails', () =>
+    expect(onJson('{"v":"a"}', ComparisonOperator.hasValue, 'a')).toBe(fails));
+  it('isNull on null: holds', () =>
+    expect(onJson('{"v":null}', ComparisonOperator.isNull)).toBe(holds));
+  it('isNull on missing: fails', () => expect(onJson('{}', ComparisonOperator.isNull)).toBe(fails));
+  it('isNumber on number: holds', () =>
+    expect(onJson('{"v":1.5}', ComparisonOperator.isNumber)).toBe(holds));
+  it('isNumber on decimal string: holds', () =>
+    expect(onJson('{"v":"-1.5"}', ComparisonOperator.isNumber)).toBe(holds));
+  it('isNumber on text string: fails', () =>
+    expect(onJson('{"v":"x1"}', ComparisonOperator.isNumber)).toBe(fails));
+  it('lessThan on number: holds', () =>
+    expect(onJson('{"v":1}', ComparisonOperator.lessThan, 2)).toBe(holds));
+  it('lessThan on number: fails', () =>
+    expect(onJson('{"v":2}', ComparisonOperator.lessThan, 2)).toBe(fails));
+  it('lessThanOrEqual on number: holds', () =>
+    expect(onJson('{"v":2}', ComparisonOperator.lessThanOrEqual, 2)).toBe(holds));
+  it('greaterThan on number: holds', () =>
+    expect(onJson('{"v":3}', ComparisonOperator.greaterThan, 2)).toBe(holds));
+  it('greaterThanOrEqual on string number: holds', () =>
+    expect(onJson('{"v":"2"}', ComparisonOperator.greaterThanOrEqual, 2)).toBe(holds));
+  it('greaterThan on text: fails with not a number', () => {
+    const result = evaluator.evaluate(
+      { source: AssertionSource.json, path: '$.v', is: ComparisonOperator.greaterThan, value: 1 },
+      exchangeOf('{"v":"abc"}'),
+      scope,
+    );
+    expect(result.status).toBe(fails);
+    expect(result.actual).toBe('"abc" (not a number)');
+  });
+  it('treats a missing JSON value as empty', () => {
+    const result = evaluator.evaluate(
+      { source: AssertionSource.json, path: '$.nope', is: ComparisonOperator.empty },
+      exchangeOf('{"a":1}'),
+      scope,
+    );
+    expect(result.status).toBe(holds);
+    expect(result.actual).toBe('missing');
+  });
+  it('treats a body that is not JSON as a missing JSON value', () =>
+    expect(onJson('<html>', ComparisonOperator.empty)).toBe(holds));
+  it('equals on header: holds, case-insensitively', () => {
+    const result = evaluator.evaluate(
+      {
+        source: AssertionSource.header,
+        name: 'content-type',
+        is: ComparisonOperator.equals,
+        value: 'text/plain',
+      },
+      exchangeOf('', { 'Content-Type': 'text/plain' }),
+      scope,
+    );
+    expect(result.status).toBe(holds);
+  });
+  it('equals on header: fails when absent', () => {
+    const result = evaluator.evaluate(
+      { source: AssertionSource.header, name: 'x-a', is: ComparisonOperator.equals, value: 'a' },
+      exchangeOf(''),
+      scope,
+    );
+    expect(result.status).toBe(fails);
+  });
+  it('contains on header: holds', () => {
+    const result = evaluator.evaluate(
+      {
+        source: AssertionSource.header,
+        name: 'x-a',
+        is: ComparisonOperator.contains,
+        value: 'json',
+      },
+      exchangeOf('', { 'x-a': 'application/json' }),
+      scope,
+    );
+    expect(result.status).toBe(holds);
+  });
+  it('equals on status: holds', () => {
+    const result = evaluator.evaluate(
+      { source: AssertionSource.status, is: ComparisonOperator.equals, value: 200 },
+      exchangeOf(''),
+      scope,
+    );
+    expect(result).toEqual({
+      description: 'status equals 200',
+      status: holds,
+      expected: 'equals 200',
+      actual: '200',
+    });
+  });
+  it('lessThan on responseTime: holds', () => {
+    const result = evaluator.evaluate(
+      { source: AssertionSource.responseTime, is: ComparisonOperator.lessThan, value: 500 },
+      exchangeOf(''),
+      scope,
+    );
+    expect(result.status).toBe(holds);
+  });
+  it('equals on responseSize: holds', () => {
+    const result = evaluator.evaluate(
+      { source: AssertionSource.responseSize, is: ComparisonOperator.equals, value: 2 },
+      exchangeOf('{}'),
+      scope,
+    );
+    expect(result.status).toBe(holds);
+  });
+  it('contains on text: holds', () => {
+    const result = evaluator.evaluate(
+      { source: AssertionSource.text, is: ComparisonOperator.contains, value: 'needle' },
+      exchangeOf('hay needle hay'),
+      scope,
+    );
+    expect(result.status).toBe(holds);
+  });
+  it('caps expected and actual at 200 characters', () => {
+    const long = 'x'.repeat(500);
+    const result = evaluator.evaluate(
+      { source: AssertionSource.text, is: ComparisonOperator.equals, value: long },
+      exchangeOf(long.slice(1)),
+      scope,
+    );
+    expect(result.expected).toHaveLength(200);
+    expect(result.actual).toHaveLength(200);
+  });
+});

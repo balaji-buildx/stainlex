@@ -129,3 +129,8 @@ export { NotBuiltMonitorStateStore } from './services/not-built.monitor-state-st
 export { NotBuiltScriptSandbox } from './services/not-built.script-sandbox.js';
 export { NotBuiltSlackNotifier } from './services/not-built.slack-notifier.js';
 export { NotBuiltTimer } from './services/not-built.timer.js';
+export type { IExtractedValue } from './interfaces/i-extracted-value.js';
+export { AssertionEvaluatorService } from './services/assertion-evaluator.service.js';
+export { ComparisonService } from './services/comparison.service.js';
+export { ExtractionService } from './services/extraction.service.js';
+export { ResponseValueService } from './services/response-value.service.js';
