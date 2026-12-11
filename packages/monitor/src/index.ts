@@ -141,3 +141,8 @@ export { RunscopeExtractionMapperService } from './services/runscope-extraction-
 export { RunscopePathMapperService } from './services/runscope-path-mapper.service.js';
 export { RunscopePayloadMapperService } from './services/runscope-payload-mapper.service.js';
 export { RunscopeStepMapperService } from './services/runscope-step-mapper.service.js';
+export { SecretVerdict } from './enums/secret-verdict.enum.js';
+export type { IKeptValue } from './interfaces/i-kept-value.js';
+export type { IMovedSecret } from './interfaces/i-moved-secret.js';
+export type { ISecretMoveOutcome } from './interfaces/i-secret-move-outcome.js';
+export { ImportSecretService } from './services/import-secret.service.js';

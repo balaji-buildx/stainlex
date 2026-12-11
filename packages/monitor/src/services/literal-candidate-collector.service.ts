@@ -1,16 +1,11 @@
 import type { JsonValue } from '@stainlex/config';
 
+import { scriptLiteralPattern, urlUserInfoPattern } from '../constants/monitor-literal.constant.js';
 import type { ILiteralCandidate } from '../interfaces/i-literal-candidate.js';
 import type { IMonitorCheckFile } from '../interfaces/i-monitor-check-file.js';
 import type { IMonitorEnvironmentsFile } from '../interfaces/i-monitor-environments-file.js';
 import type { IMonitorRequestConfig } from '../interfaces/i-monitor-request-config.js';
 import type { IMonitorStepConfig } from '../interfaces/i-monitor-step-config.js';
-
-/** A user-info password in a URL: `scheme://user:password@host`. */
-const urlPasswordPattern = /^[a-z][a-z0-9+.-]*:\/\/[^:/@?#]*:([^@/?#]+)@/i;
-
-/** A string literal in script source, single or double quoted. */
-const scriptLiteralPattern = /'((?:[^'\\\n]|\\.)*)'|"((?:[^"\\\n]|\\.)*)"/g;
 
 /**
  * Lists every plain value of a monitor file that could hold a secret, with the name it is filed under and where it
@@ -113,7 +108,7 @@ export class LiteralCandidateCollectorService {
     if (url === undefined) {
       return [];
     }
-    const password = urlPasswordPattern.exec(url)?.[1];
+    const password = urlUserInfoPattern.exec(url)?.[3];
     const query = url.split('#')[0]?.split('?').slice(1).join('?') ?? '';
     const pairs = query
       .split('&')
