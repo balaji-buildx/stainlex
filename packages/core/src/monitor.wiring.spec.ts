@@ -11,7 +11,6 @@ import {
   type IMonitorCore,
   type IMonitorBuildSource,
   type IMonitorModuleParts,
-  MonitorCommandNotBuiltException,
   monitorCheckFileSchema,
   monitorRunReportSchema,
 } from '@stainlex/monitor';
@@ -94,9 +93,12 @@ describe('createMonitorMethods (F48, task 912)', () => {
     const ajv = new Ajv({ allErrors: true, allowUnionTypes: true });
     expect(() => ajv.compile(monitor.runReportSchema)).not.toThrow();
     const source = createBuildSource(temporaryRoot);
-    await expect(
-      monitor.generate({ buildSource: source, outputDirectory: temporaryRoot, isDryRun: true }),
-    ).rejects.toBeInstanceOf(MonitorCommandNotBuiltException);
+    const generated = await monitor.generate({
+      buildSource: source,
+      outputDirectory: temporaryRoot,
+      isDryRun: true,
+    });
+    expect(generated.diagnostics.map(({ code }) => code)).toEqual(['Monitor/ApiModelUnavailable']);
   });
 
   it('returns null from loadApiModel with no config', async () => {

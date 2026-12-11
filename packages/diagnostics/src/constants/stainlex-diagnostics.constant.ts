@@ -144,4 +144,5 @@ export const stainlexDiagnostics: readonly IDiagnosticDefinition[] = [
   { code: 'Monitor/ImportTargetExists', allowedSeverities: [DiagnosticSeverity.error], owner: 'F48' },
   { code: 'Monitor/RunscopeRequestFailed', allowedSeverities: [DiagnosticSeverity.error], owner: 'F48' },
   { code: 'Monitor/RunscopeTokenMissing', allowedSeverities: [DiagnosticSeverity.error], owner: 'F48' },
+  { code: 'Monitor/GenerateMethodSkipped', allowedSeverities: [DiagnosticSeverity.warning], owner: 'F48' },
 ];
