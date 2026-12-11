@@ -65,7 +65,7 @@ export class MonitorImportCommandService {
           environment: inputs.resolveEnvironment(),
         });
         commandRun.exitCode = this.exitCodeService.resolveMonitorWriteExitCode(outcome);
-        this.monitorReporterService.reportWrite(outcome, format);
+        this.monitorReporterService.reportWrite(outcome, format, options.dryRun);
       });
   }
 }

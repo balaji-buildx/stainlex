@@ -25,10 +25,12 @@ export class MonitorReporterService {
    * Prints what a command that writes files did: `monitor init`, `monitor import runscope` and `monitor generate`.
    *
    * @param outcome - the paths planned and written, and the diagnostics.
+   * @param isDryRun - whether the command ran under `--dry-run`: `pretty` then lists the planned paths as ones it
+   *   would write; otherwise it lists the paths written, so a refused write lists none.
    * @param format - `--format`: a line per path and per diagnostic under `pretty`, the outcome as one JSON document
    *   with its diagnostics in F4's shape under `json`.
    */
-  reportWrite(outcome: IMonitorWriteOutcome, format: OutputFormat): void {
+  reportWrite(outcome: IMonitorWriteOutcome, format: OutputFormat, isDryRun: boolean): void {
     if (format === OutputFormat.json) {
       this.writeJson({
         ...outcome,
@@ -36,7 +38,6 @@ export class MonitorReporterService {
       });
       return;
     }
-    const isDryRun = outcome.writtenPaths.length === 0;
     const paths = isDryRun ? outcome.plannedPaths : outcome.writtenPaths;
     const verb = isDryRun ? 'Would write' : 'Wrote';
     const lines = [

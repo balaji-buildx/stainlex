@@ -47,7 +47,7 @@ export class MonitorInitCommandService {
           outputPath: options.output ?? null,
         });
         commandRun.exitCode = this.exitCodeService.resolveMonitorWriteExitCode(outcome);
-        this.monitorReporterService.reportWrite(outcome, format);
+        this.monitorReporterService.reportWrite(outcome, format, false);
       });
   }
 }

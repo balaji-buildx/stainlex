@@ -180,4 +180,18 @@ describe('stainlex monitor', () => {
 
     expect(exitCode).toBe(ExitCode.usage);
   });
+
+  it('lists planned paths as would-write only under --dry-run', async () => {
+    const dryRun = await runCli(['monitor', 'generate', '--dry-run'], {
+      generate: () => Promise.resolve({ ...writtenOutcome, writtenPaths: [] }),
+    });
+    const refused = await runCli(['monitor', 'generate'], {
+      generate: () =>
+        Promise.resolve({ ...writtenOutcome, plannedPaths: [], writtenPaths: [], isFailing: true }),
+    });
+
+    expect(dryRun.stdout).toBe('Would write monitors/a.yml\n');
+    expect(refused.stdout).not.toContain('Would write');
+    expect(refused.exitCode).toBe(ExitCode.failed);
+  });
 });
