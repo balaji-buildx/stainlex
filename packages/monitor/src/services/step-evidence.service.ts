@@ -1,4 +1,3 @@
-import { MonitorStepStatus } from '../enums/monitor-step-status.enum.js';
 import type { IMonitorAssertionConfig } from '../interfaces/i-monitor-assertion-config.js';
 import type { IMonitorAssertionResult } from '../interfaces/i-monitor-assertion-result.js';
 import type { IMonitorHttpExchange } from '../interfaces/i-monitor-http-exchange.js';
@@ -6,11 +5,13 @@ import type { IMonitorHttpRequest } from '../interfaces/i-monitor-http-request.j
 import type { IMonitorRequestSummary } from '../interfaces/i-monitor-request-summary.js';
 import type { IMonitorResponseSummary } from '../interfaces/i-monitor-response-summary.js';
 import type { IMonitorStepConfig } from '../interfaces/i-monitor-step-config.js';
+import type { IOperationReference } from '../interfaces/i-operation-reference.js';
 import type { IRedactionSet } from '../interfaces/i-redaction-set.js';
 import type { IStepAssessment } from '../interfaces/i-step-assessment.js';
 import type { IStepContext } from '../interfaces/i-step-context.js';
 import { AssertionEvaluatorService } from './assertion-evaluator.service.js';
 import { ExtractionService } from './extraction.service.js';
+import { SchemaAssertionService } from './schema-assertion.service.js';
 import { SecretRedactionService } from './secret-redaction.service.js';
 
 /** The longest response excerpt a report carries (appendix B.2). */
@@ -25,6 +26,7 @@ export class StepEvidenceService {
     private readonly extraction: ExtractionService = new ExtractionService(),
     private readonly assertions: AssertionEvaluatorService = new AssertionEvaluatorService(),
     private readonly redactor: SecretRedactionService = new SecretRedactionService(),
+    private readonly schemaAssertion: SchemaAssertionService = new SchemaAssertionService(),
   ) {}
 
   /**
@@ -36,7 +38,8 @@ export class StepEvidenceService {
    *
    * @param step - the step as written.
    * @param exchange - the response that arrived.
-   * @param context - the variables an assertion's `value` reads and the redaction set.
+   * @param context - the variables an assertion's `value` reads, the redaction set and the schema check's SDK model.
+   * @param operation - the step's operation for `matchesSchema`; `null` when the request matched none.
    * @returns the failure, the assertion results and the extracted values.
    * @throws JsonPathUnsupportedException when a path is outside the subset.
    */
@@ -44,6 +47,7 @@ export class StepEvidenceService {
     step: IMonitorStepConfig,
     exchange: IMonitorHttpExchange,
     context: IStepContext,
+    operation: IOperationReference | null,
   ): IStepAssessment {
     const assessment: IStepAssessment = { failure: null, assertions: [], extracted: {} };
     for (const extraction of step.extract ?? []) {
@@ -55,7 +59,7 @@ export class StepEvidenceService {
       }
     }
     assessment.assertions = (step.assert ?? []).map((assertion) =>
-      this.evaluate(assertion, exchange, context),
+      this.evaluate(assertion, exchange, context, operation),
     );
     return assessment;
   }
@@ -91,28 +95,16 @@ export class StepEvidenceService {
     };
   }
 
-  /** One assertion's result; `matchesSchema` goes to the schema branch, every other one to the evaluator. */
+  /** One assertion's result; `matchesSchema` goes to the schema check, every other one to the evaluator. */
   private evaluate(
     assertion: IMonitorAssertionConfig,
     exchange: IMonitorHttpExchange,
     context: IStepContext,
+    operation: IOperationReference | null,
   ): IMonitorAssertionResult {
     if (assertion.matchesSchema === true) {
-      return this.evaluateSchema();
+      return this.schemaAssertion.evaluate(exchange, operation, context);
     }
     return this.assertions.evaluate(assertion, exchange, context.scope, context.redactionSet);
-  }
-
-  /**
-   * The `matchesSchema` branch. NOT YET BUILT: task 935 replaces this with the Ajv check against the spec's
-   * response schema (appendix A.6). Until then the assertion is skipped, so it neither passes nor fails a step.
-   */
-  private evaluateSchema(): IMonitorAssertionResult {
-    return {
-      description: 'matchesSchema',
-      status: MonitorStepStatus.skipped,
-      expected: 'matchesSchema',
-      actual: 'not evaluated',
-    };
   }
 }

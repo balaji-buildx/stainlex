@@ -180,7 +180,7 @@ describe('RequestBuilderService and StepExecutorService (F48, task 933)', () => 
       MonitorStepStatus.failed,
       MonitorStepStatus.passed,
       MonitorStepStatus.failed,
-      MonitorStepStatus.skipped,
+      MonitorStepStatus.failed,
     ]);
     expect(execution.result.status).toBe(MonitorStepStatus.failed);
     expect(execution.result.failure).toBeNull();

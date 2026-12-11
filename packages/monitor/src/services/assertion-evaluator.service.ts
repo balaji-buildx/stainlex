@@ -1,6 +1,7 @@
 import { ValueMatcherService } from '@stainlex/conformance';
 import type { JsonValue } from '@stainlex/config';
 
+import { maxTextLength } from '../constants/monitor-defaults.constant.js';
 import { AssertionSource } from '../enums/assertion-source.enum.js';
 import { ComparisonOperator } from '../enums/comparison-operator.enum.js';
 import { MonitorStepStatus } from '../enums/monitor-step-status.enum.js';
@@ -16,9 +17,6 @@ import { TemplateResolverService } from './template-resolver.service.js';
 
 /** The templated `value` of an assertion. */
 type ExpectedValue = IMonitorAssertionConfig['value'];
-
-/** The longest `expected` or `actual` text a result carries (appendix A.4). */
-const maxTextLength = 200;
 
 /**
  * Evaluates one `source` and `is` assertion against a recorded exchange (appendix A.4). `matchesSchema` is the

@@ -4,9 +4,11 @@ import { MonitorFailureKind } from '../enums/monitor-failure-kind.enum.js';
 import { MonitorStepStatus } from '../enums/monitor-step-status.enum.js';
 import type { IBuiltRequest } from '../interfaces/i-built-request.js';
 import type { ILoadedStep } from '../interfaces/i-loaded-step.js';
+import type { IMonitorHttpRequest } from '../interfaces/i-monitor-http-request.js';
 import type { IMonitorRequestConfig } from '../interfaces/i-monitor-request-config.js';
 import type { IMonitorStepFailure } from '../interfaces/i-monitor-step-failure.js';
 import type { IMonitorStepResult } from '../interfaces/i-monitor-step-result.js';
+import type { IOperationReference } from '../interfaces/i-operation-reference.js';
 import type { IStepContext } from '../interfaces/i-step-context.js';
 import type { IStepExecution } from '../interfaces/i-step-execution.js';
 import type { IHttpRequester } from '../ports/http-requester.port.js';
@@ -14,6 +16,7 @@ import type { ITimer } from '../ports/timer.port.js';
 import { DurationParserService } from './duration-parser.service.js';
 import { OperationLookupService } from './operation-lookup.service.js';
 import { OperationRequestService } from './operation-request.service.js';
+import { OperationMatchService } from './operation-match.service.js';
 import { RequestBuilderService } from './request-builder.service.js';
 import { StepEvidenceService } from './step-evidence.service.js';
 
@@ -32,6 +35,8 @@ export class StepExecutorService {
   private readonly lookup = new OperationLookupService();
 
   private readonly operations = new OperationRequestService(this.lookup);
+
+  private readonly matcher = new OperationMatchService();
 
   constructor(
     private readonly http: IHttpRequester,
@@ -119,7 +124,8 @@ export class StepExecutorService {
     if (exchange.failure !== null) {
       return this.failed(step, exchange.failure, requestSummary);
     }
-    const assessment = this.evidence.assess(step.config, exchange, context);
+    const operation = built.operation ?? this.matchOperation(request, context);
+    const assessment = this.evidence.assess(step.config, exchange, context, operation);
     const hasFailedAssertion = assessment.assertions.some(
       (assertion) => assertion.status === MonitorStepStatus.failed,
     );
@@ -174,7 +180,10 @@ export class StepExecutorService {
       const operation = {
         specPointer: this.lookup.requireMethod(context.apiModel.model, call).specPointer,
       };
-      const built = this.operations.build(call, args ?? {}, context.apiModel, context);
+      const built = {
+        ...this.operations.build(call, args ?? {}, context.apiModel, context),
+        operation,
+      };
       return { ...(await this.sendBuilt(step, built, context, signal)), operation };
     } catch (error) {
       if (error instanceof OperationUnknownException || error instanceof CallStepInvalidException) {
@@ -182,6 +191,24 @@ export class StepExecutorService {
       }
       throw error;
     }
+  }
+
+  /**
+   * The spec operation a request step belongs to, from its method and its path with the base URL removed; `null`
+   * when there is no SDK model or no path template matches.
+   */
+  private matchOperation(
+    request: IMonitorHttpRequest,
+    context: IStepContext,
+  ): IOperationReference | null {
+    if (context.apiModel === null) {
+      return null;
+    }
+    const prefix =
+      context.baseUrl === null ? '' : new URL(context.baseUrl).pathname.replace(/\/+$/u, '');
+    const { pathname } = new URL(request.url);
+    const path = pathname.startsWith(`${prefix}/`) ? pathname.slice(prefix.length) : pathname;
+    return this.matcher.match(context.apiModel.spec, request.method, path);
   }
 
   /** A failed step that got no response. */
