@@ -1,0 +1,35 @@
+openapi: 3.0.3
+info:
+  title: Monitor Drift API
+  version: 1.0.0
+paths:
+  /accounts/{account_id}:
+    get:
+      operationId: getAccount
+      parameters:
+        - name: account_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The account.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Account'
+components:
+  schemas:
+    Account:
+      type: object
+      required:
+        - owner
+      properties:
+        owner:
+          type: object
+          required:
+            - id
+          properties:
+            id:
+              type: string
