@@ -213,6 +213,89 @@ describe('MonitorRunService (F48, task 936)', () => {
     expect(report.diagnostics.map(({ code }) => code)).toEqual(['Monitor/ApiModelUnavailable']);
   });
 
+  it('skips a path-only check with Monitor/ApiModelUnavailable when the spec base URL cannot be built', async () => {
+    const directory = writeMonitorDirectory({
+      'paths.monitor.yml': [
+        'name: paths',
+        'steps:',
+        '  - request: { method: GET, path: /cards }',
+        '',
+      ].join('\n'),
+    });
+    const loader = new CountingApiModelLoader(null);
+    const report = await runMonitor(directory, {}, loader);
+    expect(loader.loads).toBe(1);
+    expect(report.checks[0]?.status).toBe(MonitorCheckStatus.skipped);
+    expect(report.diagnostics.map(({ code }) => code)).toEqual(['Monitor/ApiModelUnavailable']);
+  });
+
+  it('pre-flights and redacts the env refs of the environment headers', async () => {
+    const token = 'tok-env-header-secret-1';
+    const handle = await startServer([
+      {
+        method: 'GET',
+        path: '/echo',
+        responses: [
+          { action: ScriptedAction.respond, status: 500, body: { echoed: `Bearer ${token}` } },
+        ],
+      },
+    ]);
+    const environments = [
+      'environments:',
+      '  local:',
+      '    headers:',
+      '      Authorization: "Bearer {{env.API_TOKEN}}"',
+      '',
+    ].join('\n');
+    const check = requestCheck('echo', `${handle.origin}/echo`).replace(
+      'steps:',
+      'environment: local\nsteps:',
+    );
+    const directory = writeMonitorDirectory({
+      'environments.yml': environments,
+      'echo.monitor.yml': check,
+    });
+    const report = await runMonitor(
+      directory,
+      { API_TOKEN: token },
+      new CountingApiModelLoader(null),
+    );
+    expect(handle.listRecordedRequests()[0]?.headers.authorization).toBe(`Bearer ${token}`);
+    expect(report.checks[0]?.status).toBe(MonitorCheckStatus.failed);
+    expect(JSON.stringify(report)).not.toContain(token);
+    expect(JSON.stringify(report)).toContain('{{env.API_TOKEN}}');
+    const unset = await runMonitor(directory, {}, new CountingApiModelLoader(null));
+    expect(unset.checks[0]?.status).toBe(MonitorCheckStatus.skipped);
+    expect(unset.diagnostics.map(({ code }) => code)).toEqual([
+      'Monitor/EnvironmentVariableMissing',
+    ]);
+    expect(unset.diagnostics[0]?.message).toContain('{{env.API_TOKEN}}');
+  });
+
+  it('resolves and redacts an env ref in an environment variable', async () => {
+    const token = 'tok-env-variable-secret';
+    const handle = await startServer([routeOf('/ok', 500, 1)]);
+    const environments = [
+      'environments:',
+      '  local:',
+      '    variables:',
+      '      key: "{{env.RS_KEY}}"',
+      '',
+    ].join('\n');
+    const check = requestCheck('keyed', `${handle.origin}/ok?k={{key}}`).replace(
+      'steps:',
+      'environment: local\nsteps:',
+    );
+    const directory = writeMonitorDirectory({
+      'environments.yml': environments,
+      'keyed.monitor.yml': check,
+    });
+    const report = await runMonitor(directory, { RS_KEY: token }, new CountingApiModelLoader(null));
+    expect(handle.listRecordedRequests()[0]?.rawQuery).toBe(`k=${token}`);
+    expect(report.checks[0]?.steps[0]?.request?.url).toContain('k={{env.RS_KEY}}');
+    expect(JSON.stringify(report)).not.toContain(token);
+  });
+
   it('never loads the API model for request-only checks', async () => {
     const handle = await startServer([routeOf('/ok', 200, 2)]);
     const directory = writeMonitorDirectory({

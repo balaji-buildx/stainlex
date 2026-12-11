@@ -37,20 +37,21 @@ export class CheckPreflightService {
    * Checks that a check can run.
    *
    * @remarks
-   * Every `{{env.NAME}}` the check uses must be set, except the Slack webhook's, which only notifying reads; each
-   * unset one raises `Monitor/EnvironmentVariableMissing`. A check with a `call` step or a `matchesSchema` assertion
-   * raises `Monitor/ApiModelUnavailable` when the run has no SDK model. Either Error skips the check. The redaction
-   * set holds every environment value the check names, and the credential variables of the SDK client when the check
-   * has a `call` step.
+   * Every `{{env.NAME}}` the check uses must be set, except the Slack webhook's, which only notifying reads, and so
+   * must every one its environment's `headers` and `variables` use; each unset one raises
+   * `Monitor/EnvironmentVariableMissing`. A check that needs the SDK model (a `call` step, a `matchesSchema` assertion
+   * or a base URL from the spec) raises `Monitor/ApiModelUnavailable` when the run has none. Either Error skips the
+   * check. The redaction set holds every environment value the check or its environment names, and the credential
+   * variables of the SDK client when the check has a `call` step.
    *
    * @param check - the loaded check.
    * @param scope - the run's environment, `--environment`, environments file and SDK model.
    * @returns the base URL, the missing names, the redaction set and the diagnostics.
    */
   preflight(check: ILoadedCheck, scope: IPreflightScope): ICheckPreflight {
-    const webhookNames = this.listEnvironmentNames(check.file.slack?.webhook ?? '');
-    const missingEnvironmentNames = check.environmentNames.filter(
-      (name) => !webhookNames.includes(name) && !Object.hasOwn(scope.environment, name),
+    const environmentConfigNames = this.listEnvironmentConfigNames(check, scope);
+    const missingEnvironmentNames = this.listRequiredNames(check, environmentConfigNames).filter(
+      (name) => !Object.hasOwn(scope.environment, name),
     );
     const diagnostics = missingEnvironmentNames.map((name) =>
       this.raise(
@@ -59,12 +60,12 @@ export class CheckPreflightService {
         `Check "${check.file.name}" uses {{env.${name}}}, which is not set; the check is skipped.`,
       ),
     );
-    if (scope.apiModel === null && this.readsApiModel(check)) {
+    if (scope.apiModel === null && this.requiresApiModel(check, scope)) {
       diagnostics.push(
         this.raise(
           check,
           'Monitor/ApiModelUnavailable',
-          `Check "${check.file.name}" has a call step or a matchesSchema assertion, and the SDK model could not be built from the spec and config; the check is skipped.`,
+          `Check "${check.file.name}" needs the SDK model (a call step, a matchesSchema assertion or a base URL from the spec), and it could not be built from the spec and config; the check is skipped.`,
         ),
       );
     }
@@ -73,6 +74,7 @@ export class CheckPreflightService {
       missingEnvironmentNames,
       redactionSet: this.redaction.buildRedactionSet(scope.environment, [
         ...check.environmentNames,
+        ...environmentConfigNames,
         ...this.listCredentialNames(check, scope.apiModel),
       ]),
       diagnostics,
@@ -132,6 +134,28 @@ export class CheckPreflightService {
           .some(({ kind, text }) => kind === TemplateTokenKind.variable && text === baseUrlVariable)
       );
     });
+  }
+
+  /** The names a check needs set: its own, less the Slack webhook's, and its environment's; sorted, once each. */
+  private listRequiredNames(
+    check: ILoadedCheck,
+    environmentConfigNames: readonly string[],
+  ): readonly string[] {
+    const webhookNames = this.listEnvironmentNames(check.file.slack?.webhook ?? '');
+    const checkNames = check.environmentNames.filter((name) => !webhookNames.includes(name));
+    return [...new Set([...checkNames, ...environmentConfigNames])].sort();
+  }
+
+  /** Every `{{env.NAME}}` of the check's environment's `headers` and `variables` values. */
+  private listEnvironmentConfigNames(
+    check: ILoadedCheck,
+    scope: IPreflightScope,
+  ): readonly string[] {
+    const config = this.resolveEnvironmentConfig(check, scope);
+    return [
+      ...Object.values(config?.headers ?? {}),
+      ...Object.values(config?.variables ?? {}),
+    ].flatMap((text) => this.listEnvironmentNames(text));
   }
 
   /** The environment's base URL, else the SDK model's environment of that name, else the spec's first server. */

@@ -170,19 +170,21 @@ describe('CheckRunService (F48, task 936)', () => {
     expect(timer.waits).toEqual([1000]);
   });
 
-  it('fails a step that would start past the 10-minute limit as checkTimeout', async () => {
+  it('fails four 180 s pauses as checkTimeout at the 10-minute deadline', async () => {
+    const clock = new FakeClock();
     const check = loadCheck(
-      ['name: slow', 'steps:', ...Array.from({ length: 5 }, () => '  - pause: 180s'), ''].join(
+      ['name: slow', 'steps:', ...Array.from({ length: 4 }, () => '  - pause: 180s'), ''].join(
         '\n',
       ),
     );
-    const { result } = await runCheck(check);
+    const { result } = await runCheck(check, clock);
     expect(result.status).toBe(MonitorCheckStatus.failed);
     expect(result.steps.map((step) => step.status)).toEqual([
-      ...Array.from({ length: 4 }, () => MonitorStepStatus.passed),
+      ...Array.from({ length: 3 }, () => MonitorStepStatus.passed),
       MonitorStepStatus.failed,
     ]);
-    expect(result.steps[4]?.failure?.kind).toBe(MonitorFailureKind.checkTimeout);
+    expect(result.steps[3]?.failure?.kind).toBe(MonitorFailureKind.checkTimeout);
+    expect(result.durationMs).toBe(600_000);
   });
 
   it('skips a check whose pre-flight raised an Error, with no attempt', async () => {

@@ -17,11 +17,13 @@ import type { ILoadedStep } from '../interfaces/i-loaded-step.js';
 import type { IMonitorCheckResult } from '../interfaces/i-monitor-check-result.js';
 import type { IMonitorStepResult } from '../interfaces/i-monitor-step-result.js';
 import type { IStepContext } from '../interfaces/i-step-context.js';
+import type { IStepExecution } from '../interfaces/i-step-execution.js';
 import type { ITimer } from '../ports/timer.port.js';
+import { DurationParserService } from './duration-parser.service.js';
 import type { StepExecutorService } from './step-executor.service.js';
 
 /** The reason a step that starts after the check's limit fails with. */
-const checkTimeoutReason = 'the check ran past its 10-minute limit';
+const checkTimeoutReason = 'the check reached its 10-minute limit';
 
 /**
  * Runs one check (F48, design §5 step 5): its attempts and retries, each attempt's steps in order, within the
@@ -33,6 +35,8 @@ export class CheckRunService {
    * @param timer - waits between two attempts.
    * @param monotonicClock - measures the check against its limit.
    */
+  private readonly durations = new DurationParserService();
+
   constructor(
     private readonly executor: StepExecutorService,
     private readonly timer: ITimer,
@@ -45,8 +49,9 @@ export class CheckRunService {
    * @remarks
    * A check whose pre-flight raised an Error is `skipped` with no attempt. Otherwise a failed attempt is retried
    * from step 1 with fresh variables, up to `retries` times, 1 000 ms apart on the timer; the check passes when any
-   * attempt passes. No attempt starts within 1 000 ms of the limit, a step that would start past it fails as
-   * `checkTimeout`, and each step's timeout is cut to the time left. `recovered` and `missedRuns` stay `false` and
+   * attempt passes. The 10-minute limit is a deadline fixed when the check starts: no attempt starts within
+   * 1 000 ms of it, each request's timeout and each pause are cut to the time left, and a step that would start
+   * past it, a pause it cuts or a request that times out at it fails as `checkTimeout`. `recovered` and `missedRuns` stay `false` and
    * `0`: the run's transitions set them (appendix 2 §K.4).
    *
    * @param check - the loaded check.
@@ -75,11 +80,12 @@ export class CheckRunService {
         diagnostics,
       };
     }
-    let attempt = await this.runAttempt(check, context, startedMs, signal);
+    const deadlineMs = startedMs + checkTimeLimitMs;
+    let attempt = await this.runAttempt(check, context, deadlineMs, signal);
     let attempts = 1;
-    while (this.shouldRetry(attempt, attempts, maxAttempts, startedMs) && !signal.aborted) {
+    while (this.shouldRetry(attempt, attempts, maxAttempts, deadlineMs) && !signal.aborted) {
       await this.timer.wait(retryDelayMs, signal);
-      attempt = await this.runAttempt(check, context, startedMs, signal);
+      attempt = await this.runAttempt(check, context, deadlineMs, signal);
       attempts += 1;
     }
     return {
@@ -99,12 +105,12 @@ export class CheckRunService {
     attempt: ICheckAttempt,
     attempts: number,
     maxAttempts: number,
-    startedMs: number,
+    deadlineMs: number,
   ): boolean {
     return (
       !this.isPassing(attempt) &&
       attempts < maxAttempts &&
-      this.remainingMs(startedMs) > retryDelayMs
+      this.remainingMs(deadlineMs) > retryDelayMs
     );
   }
 
@@ -112,30 +118,60 @@ export class CheckRunService {
   private async runAttempt(
     check: ILoadedCheck,
     context: ICheckRunContext,
-    startedMs: number,
+    deadlineMs: number,
     signal: AbortSignal,
   ): Promise<ICheckAttempt> {
     const stepContext = this.buildStepContext(check, context);
     const attempt: ICheckAttempt = { steps: [], diagnostics: [] };
     let extracted: Readonly<Record<string, string>> = {};
     for (const step of check.steps) {
-      const remainingMs = this.remainingMs(startedMs);
-      if (!this.isPassing(attempt)) {
-        attempt.steps.push(this.toStepResult(step, MonitorStepStatus.notRun));
-      } else if (remainingMs <= 0) {
-        attempt.steps.push(this.toCheckTimeoutResult(step));
-      } else {
-        const execution = await this.executor.execute(
-          { ...step, timeoutMs: Math.min(step.timeoutMs, remainingMs) },
+      if (this.isPassing(attempt)) {
+        const execution = await this.runStep(
+          step,
           { ...stepContext, scope: { ...stepContext.scope, extracted } },
+          deadlineMs,
           signal,
         );
         extracted = { ...extracted, ...execution.extracted };
         attempt.steps.push(execution.result);
         attempt.diagnostics.push(...execution.diagnostics);
+      } else {
+        attempt.steps.push(this.toStepResult(step, MonitorStepStatus.notRun));
       }
     }
     return attempt;
+  }
+
+  /**
+   * Runs one step within the check's deadline: a step past it, or a pause longer than the time left (after waiting
+   * out that time), fails as `checkTimeout`; a request's timeout is cut to the time left, and a timeout at the
+   * deadline is a `checkTimeout`.
+   */
+  private async runStep(
+    step: ILoadedStep,
+    stepContext: IStepContext,
+    deadlineMs: number,
+    signal: AbortSignal,
+  ): Promise<IStepExecution> {
+    const remainingMs = this.remainingMs(deadlineMs);
+    const pauseMs =
+      step.config.pause === undefined ? null : this.durations.parse(step.config.pause);
+    if (remainingMs <= 0) {
+      return this.toCheckTimeoutExecution(step);
+    }
+    if (pauseMs !== null && pauseMs > remainingMs) {
+      await this.timer.wait(remainingMs, signal);
+      return this.toCheckTimeoutExecution(step);
+    }
+    const execution = await this.executor.execute(
+      { ...step, timeoutMs: Math.min(step.timeoutMs, remainingMs) },
+      stepContext,
+      signal,
+    );
+    const isTimedOutAtDeadline =
+      execution.result.failure?.kind === MonitorFailureKind.timeout &&
+      this.remainingMs(deadlineMs) <= 0;
+    return isTimedOutAtDeadline ? this.toCheckTimeoutExecution(step) : execution;
   }
 
   /** Whether no step of the attempt so far has failed. */
@@ -143,9 +179,9 @@ export class CheckRunService {
     return attempt.steps.every(({ status }) => status !== MonitorStepStatus.failed);
   }
 
-  /** The milliseconds left of the check's limit. */
-  private remainingMs(startedMs: number): number {
-    return checkTimeLimitMs - (this.monotonicClock.nowMs() - startedMs);
+  /** The milliseconds left before the check's deadline. */
+  private remainingMs(deadlineMs: number): number {
+    return deadlineMs - this.monotonicClock.nowMs();
   }
 
   /**
@@ -172,11 +208,16 @@ export class CheckRunService {
     };
   }
 
-  /** A step that would start past the check's limit. */
-  private toCheckTimeoutResult(step: ILoadedStep): IMonitorStepResult {
+  /** A step the check's deadline ended. */
+  private toCheckTimeoutExecution(step: ILoadedStep): IStepExecution {
     return {
-      ...this.toStepResult(step, MonitorStepStatus.failed),
-      failure: { kind: MonitorFailureKind.checkTimeout, reason: checkTimeoutReason },
+      result: {
+        ...this.toStepResult(step, MonitorStepStatus.failed),
+        failure: { kind: MonitorFailureKind.checkTimeout, reason: checkTimeoutReason },
+      },
+      extracted: {},
+      diagnostics: [],
+      exchange: null,
     };
   }
 

@@ -65,6 +65,28 @@ describe('CheckPreflightService (F48, task 936)', () => {
     expect(preflight.redactionSet.secrets.map(({ name }) => name)).toEqual(['CARDS_TOKEN']);
   });
 
+  it('requires the env refs of the environment headers and variables and redacts them', () => {
+    const check = loadCheck(['name: flow', 'environment: local', 'steps:', '  - pause: 1s']);
+    const scope: IPreflightScope = {
+      ...scopeOf({ API_TOKEN: 'tok-preflight-header' }, null),
+      environmentsFile: {
+        environments: {
+          local: {
+            baseUrl: 'http://127.0.0.1:9',
+            headers: { Authorization: 'Bearer {{env.API_TOKEN}}' },
+            variables: { key: '{{env.RS_KEY}}' },
+          },
+        },
+      },
+    };
+    const preflight = preflights.preflight(check, scope);
+    expect(preflight.missingEnvironmentNames).toEqual(['RS_KEY']);
+    expect(preflight.diagnostics.map(({ code }) => code)).toEqual([
+      'Monitor/EnvironmentVariableMissing',
+    ]);
+    expect(preflight.redactionSet.secrets.map(({ name }) => name)).toEqual(['API_TOKEN']);
+  });
+
   it('never requires the SDK model for a request with an absolute URL', () => {
     const check = loadCheck([
       'name: flow',

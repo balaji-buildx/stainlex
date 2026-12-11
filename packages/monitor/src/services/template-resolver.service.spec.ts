@@ -13,6 +13,21 @@ const emptyScope: IVariableScope = {
 };
 
 describe('TemplateResolverService', () => {
+  it('resolves {{env.NAME}} inside an environment variable one level only', () => {
+    const scope: IVariableScope = {
+      ...emptyScope,
+      environmentVariables: { token: 'Bearer {{env.API_TOKEN}} {{other}}' },
+      environment: { API_TOKEN: '{{env.NESTED}}' },
+    };
+    expect(resolver.resolve('{{token}}', scope)).toEqual({
+      text: 'Bearer {{env.NESTED}} {{other}}',
+      unresolvedNames: [],
+    });
+    expect(resolver.resolve('{{token}}', { ...scope, environment: {} }).unresolvedNames).toEqual([
+      'env.API_TOKEN',
+    ]);
+  });
+
   it('prefers an extracted value over a check variable', () => {
     const scope: IVariableScope = {
       ...emptyScope,
