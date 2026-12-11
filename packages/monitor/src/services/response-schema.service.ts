@@ -121,7 +121,7 @@ export class ResponseSchemaService {
     return isJsonObject(schema) ? schema : undefined;
   }
 
-  /** A response written as `{ $ref: '#/components/responses/X' }` read through, once. */
+  /** A response written as `{ $ref: '#/components/responses/X' }` read through, once; a malformed reference reads as no response, so the assertion is skipped. */
   private followReference(spec: IJsonObject, node: JsonValue | undefined): IJsonObject | undefined {
     if (!isJsonObject(node)) {
       return undefined;
@@ -130,8 +130,12 @@ export class ResponseSchemaService {
     if (typeof reference !== 'string' || !reference.startsWith('#')) {
       return node;
     }
-    const target = this.pointers.readAt(spec, decodeURIComponent(reference.slice(1)));
-    return isJsonObject(target) ? target : undefined;
+    try {
+      const target = this.pointers.readAt(spec, decodeURIComponent(reference.slice(1)));
+      return isJsonObject(target) ? target : undefined;
+    } catch {
+      return undefined;
+    }
   }
 
   /** One Ajv error as a line; a type error names the wrong value. */

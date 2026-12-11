@@ -35,6 +35,13 @@ class UncompilableSchemaService extends ResponseSchemaService {
   }
 }
 
+/** A resolver whose schema requires a property with a very long name, so the failure text is cut. */
+class LongNameSchemaService extends ResponseSchemaService {
+  override resolve(): IResolvedResponseSchema {
+    return { pointer: '/long', schema: { type: 'object', required: ['n'.repeat(400)] } };
+  }
+}
+
 describe('SchemaAssertionService (F48, task 935)', () => {
   const context = (): ReturnType<typeof cardsStepContext> => cardsStepContext(apiModel, {});
 
@@ -60,6 +67,22 @@ describe('SchemaAssertionService (F48, task 935)', () => {
     expect(result.actual).toContain('/broken');
     expect(result.actual).not.toContain(secret);
     expect(diagnostic).toBeNull();
+  });
+
+  it('ends a cut actual text with an ellipsis', () => {
+    const { result } = new SchemaAssertionService().evaluate(exchangeOf(200, '{}'), getCard, {
+      ...context(),
+      apiModel: { ...apiModel, model: apiModel.model },
+      ajv: new ResponseSchemaService().createAjv('3.0'),
+    });
+    expect(result.actual.endsWith('…')).toBe(false);
+    const long = new SchemaAssertionService(new LongNameSchemaService()).evaluate(
+      exchangeOf(200, '{}'),
+      getCard,
+      context(),
+    );
+    expect(long.result.actual).toHaveLength(200);
+    expect(long.result.actual.endsWith('…')).toBe(true);
   });
 
   it('skips when the SDK model is null', () => {

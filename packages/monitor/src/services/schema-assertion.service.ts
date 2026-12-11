@@ -138,7 +138,7 @@ export class SchemaAssertionService {
         description,
         status,
         expected: description,
-        actual: text.length > maxTextLength ? `${text.slice(0, maxTextLength - 1)}�` : text,
+        actual: text.length > maxTextLength ? `${text.slice(0, maxTextLength - 1)}…` : text,
       },
       diagnostic: null,
     };

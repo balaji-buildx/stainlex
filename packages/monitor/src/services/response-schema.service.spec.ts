@@ -95,10 +95,37 @@ describe('ResponseSchemaService keyword translation (F48, task 935)', () => {
     expect(validateWith('3.0', schema, 6)).toEqual([]);
   });
 
+  it('keeps properties named like keywords and leaves enum data alone', () => {
+    const schema = {
+      type: 'object',
+      properties: { discriminator: { type: 'string' }, exclusiveMinimum: { type: 'boolean' } },
+    };
+    expect(validateWith('3.0', schema, { discriminator: 'a', exclusiveMinimum: true })).toEqual([]);
+    expect(validateWith('3.0', schema, { discriminator: 1 })[0]).toContain('/discriminator');
+    const enumSchema = { enum: [{ discriminator: { propertyName: 'x' } }] };
+    expect(validateWith('3.0', enumSchema, { discriminator: { propertyName: 'x' } })).toEqual([]);
+  });
+
   it('enforces a 2020-12 keyword in a 3.1 schema', () => {
     const schema = { type: 'array', prefixItems: [{ type: 'string' }, { type: 'integer' }] };
     expect(validateWith('3.1', schema, ['a', 1])).toEqual([]);
     expect(validateWith('3.1', schema, ['a', 'b'])).toHaveLength(1);
+  });
+});
+
+describe('ResponseSchemaService malformed references (F48, task 935)', () => {
+  it('reads a response whose $ref has a malformed percent escape as no schema', () => {
+    const spec = {
+      ...apiModel.spec,
+      bundledDocument: {
+        paths: {
+          '/x': { get: { responses: { '200': { $ref: '#/components/responses/%E0%A4%A' } } } },
+        },
+      },
+    };
+    expect(
+      service.resolve({ ...apiModel, spec }, { specPointer: '/paths/~1x/get' }, 200),
+    ).toBeNull();
   });
 });
 
