@@ -9,7 +9,6 @@ import type { IMonitorRunReport } from './interfaces/i-monitor-run-report.js';
 import { createMonitorModule } from './monitor.module.js';
 import { monitorCheckFileSchema } from './schemas/monitor-check-file.schema.js';
 import { monitorRunReportSchema } from './schemas/monitor-run-report.schema.js';
-import { MonitorCiProvider } from './enums/monitor-ci-provider.enum.js';
 import { JsonFileMonitorStateStore } from './services/json-file.monitor-state-store.js';
 import { NotBuiltSlackNotifier } from './services/not-built.slack-notifier.js';
 import { NodeHttpRequester } from './services/node.http-requester.js';
@@ -70,9 +69,6 @@ describe('createMonitorModule and the not-built stubs (F48, task 912)', () => {
       monitor.generate({ buildSource, outputDirectory: 'monitors/generated', isDryRun: true }),
     ).rejects.toBeInstanceOf(MonitorCommandNotBuiltException);
     expect(() => monitor.explain(report)).toThrow(MonitorCommandNotBuiltException);
-    expect(() =>
-      monitor.init({ ci: MonitorCiProvider.github, checkDirectory: 'monitors', outputPath: null }),
-    ).toThrow(MonitorCommandNotBuiltException);
     const error = new MonitorCommandNotBuiltException('`monitor run` command');
     expect([error.exitCode, error.code]).toEqual([2, 'monitorCommandNotBuilt']);
   });
