@@ -6,8 +6,9 @@
 # Builds and pushes are manual, never part of the tests or CI. No secret is baked in: the Slack webhook and the API
 # tokens reach the container only as environment variables at run time (see compose.example.yml).
 
+# Every stage is pinned to linux/amd64: the Deno seed (tools/seeds/deno.json) has no arm64 Linux build, so an arm64 image would fail every scripted check.
 # --- Deno: the version and the zip hash come from the seed file, so there is one pin ----------------------------
-FROM node:24.22.2-bookworm AS deno
+FROM --platform=linux/amd64 node:24.22.2-bookworm AS deno
 RUN apt-get update && apt-get install -y --no-install-recommends unzip && rm -rf /var/lib/apt/lists/*
 COPY tools/seeds/deno.json /seed/deno.json
 RUN set -eu; \
@@ -19,14 +20,14 @@ RUN set -eu; \
     unzip -q /tmp/deno.zip -d /out
 
 # --- Build: install and compile the CLI from this checkout -------------------------------------------------------
-FROM node:24.22.2-bookworm-slim AS build
+FROM --platform=linux/amd64 node:24.22.2-bookworm-slim AS build
 WORKDIR /app
 RUN corepack enable
 COPY . .
 RUN pnpm install --frozen-lockfile && pnpm --filter "@stainlex/cli..." build
 
 # --- Runtime ------------------------------------------------------------------------------------------------------
-FROM node:24.22.2-bookworm-slim
+FROM --platform=linux/amd64 node:24.22.2-bookworm-slim
 ENV NODE_ENV=production \
     DENO_DIR=/opt/deno-dir \
     STAINLEX_DENO_DIR=/opt/deno-dir

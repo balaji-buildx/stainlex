@@ -51,9 +51,9 @@ describe('the monitor daemon image files', () => {
   });
 
   it('pins the base image to a version tag, never latest', () => {
-    const baseImages = [...dockerfileInstructions.matchAll(/^FROM (\S+)/gmu)].map(
-      (match) => match[1] ?? '',
-    );
+    const baseImages = [
+      ...dockerfileInstructions.matchAll(/^FROM (?:--platform=\S+ )?(\S+)/gmu),
+    ].map((match) => match[1] ?? '');
     expect(baseImages.length).toBeGreaterThan(0);
     for (const image of baseImages) {
       expect(image).toMatch(/^node:\d+\.\d+\.\d+-/u);
@@ -89,5 +89,14 @@ describe('the monitor daemon image files', () => {
   it('restarts unless stopped in the compose example', () => {
     expect(compose).toMatch(/^\s+restart: unless-stopped$/mu);
     expect(compose).toContain('monitor-state:/state');
+  });
+
+  it('pins every stage and the compose service to linux/amd64', () => {
+    const fromLines = dockerfileInstructions.split('\n').filter((line) => line.startsWith('FROM '));
+    expect(fromLines.length).toBeGreaterThan(0);
+    for (const line of fromLines) {
+      expect(line).toMatch(/^FROM --platform=linux\/amd64 /u);
+    }
+    expect(compose).toMatch(/^\s+platform: linux\/amd64$/mu);
   });
 });

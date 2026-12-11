@@ -7,6 +7,7 @@ services:
       context: ../..
       dockerfile: docker/monitor/Dockerfile
     image: stainlex-monitor
+    platform: linux/amd64
     # The daemon survives a failed pass itself; the restart policy covers a crash of the process.
     restart: unless-stopped
     env_file:
