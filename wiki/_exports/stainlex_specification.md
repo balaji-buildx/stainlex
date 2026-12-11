@@ -13477,6 +13477,20 @@ monitoring in production is largely unserved, with Optic archived on 2026-01-12 
   elsewhere. Raw 10 records neither today.
 - Raw 10 does not cover every tool's licence terms in full. Re-check before borrowing anything beyond ideas.
 
+#### Check against raw 10 §2 (2026-12-11)
+
+Task 900 re-checked every claim in the section above against [raw 10](../99-method/raw/10-monitor-research.md). The
+outcome stands: **build standalone; borrow ideas, not code** ([D132](decision-log-phase-3.md)). Two statements cite
+more than raw 10 records, and are read as follows:
+
+- **openstatus and multi-step checks.** The scores row, the "Reading" bullet and the "Revisit if" trigger say
+  openstatus has no multi-step checks. Raw 10 §2 records "no multi-step checks" only for Uptime Kuma, and is silent
+  for openstatus, so that claim is UNCONFIRMED. The M3, M4 and M6 scores for openstatus are unaffected. The "no
+  Runscope import" claim stands (raw 10 §2: no tool found has a maintained importer).
+- **"M1 is N for every tool".** Raw 10 §2 says no tool found has a maintained Runscope importer. It marks Postman
+  Monitors UNCONFIRMED (old v6 importer), and BlazeMeter / Runscope is the source product, so the scores row (U and Y
+  for those two) is the correct reading.
+
 <!-- source: 06-decisions/decision-log.md -->
 
 ## Decision log

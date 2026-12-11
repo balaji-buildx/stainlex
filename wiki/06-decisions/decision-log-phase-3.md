@@ -125,6 +125,9 @@ proposed. The research is [raw 10](../99-method/raw/10-monitor-research.md); the
   M15 close.
 - **Names, to confirm:** `stainlex monitor`, `monitors/*.monitor.yml`, F48 "stainlex monitor", and the `Monitor/*`
   diagnostic family.
+- **Build vs buy (confirmed 2026-12-11):** build standalone; borrow ideas, not code. Gatus, Hurl and runn supply ideas
+  only (thresholds, assertion vocabulary, schema validation); no code is copied. See
+  [build vs buy](build-vs-buy.md).
 
 **Why.** Runscope is still sold, at 79 to 599 dollars a month, and its users' top complaint is that tests cannot live
 in Git ([raw 10](../99-method/raw/10-monitor-research.md) §1.1, §1.5, §1.6). No tool found has a maintained Runscope
