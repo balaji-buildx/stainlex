@@ -241,8 +241,9 @@ code, except at Fatal severity.
 | `Monitor/RunscopeRequestFailed` | Error | A Runscope API request got no answer, an error status, or a body that is not the expected shape | [F48](f48-stainlex-monitor.md) |
 | `Monitor/RunscopeTokenMissing` | Error | `import runscope --bucket` found no token in the `--token-env` variable | [F48](f48-stainlex-monitor.md) |
 | `Monitor/GenerateMethodSkipped` | Warning | `monitor generate` left out a `list` or `retrieve` method it could not write a step for | [F48](f48-stainlex-monitor.md) |
+| `Monitor/ReportFileUnwritable` | Error | `monitor run` could not write the HTML run report; the run's result is still printed and the state kept | [F48](f48-stainlex-monitor.md) |
 
-**Dated 2026-12-11 (F48).** The Monitor/* family: the 16 rows at the end of the table above, from the M13 design appendix §E; **dated 2026-12-11 (task 951)** `Monitor/RunscopeRequestFailed` and `Monitor/RunscopeTokenMissing` follow them, raised by the Runscope bucket pull; **dated 2026-12-11 (task 970)** `Monitor/GenerateMethodSkipped` follows, raised by `monitor generate` (the name is provisional, on the names page, task 990).
+**Dated 2026-12-11 (F48).** The Monitor/* family: the 16 rows at the end of the table above, from the M13 design appendix §E; **dated 2026-12-11 (task 951)** `Monitor/RunscopeRequestFailed` and `Monitor/RunscopeTokenMissing` follow them, raised by the Runscope bucket pull; **dated 2026-12-11 (task 970)** `Monitor/GenerateMethodSkipped` follows, raised by `monitor generate` (the name is provisional, on the names page, task 990). **Dated 2026-12-11 (task 941)** `Monitor/ReportFileUnwritable` follows, raised by `monitor run` when the `--report-file` cannot be written (name provisional, task 990).
 
 **Out of scope**
 - The meaning of each individual code. Each code is specified by the feature that raises it.

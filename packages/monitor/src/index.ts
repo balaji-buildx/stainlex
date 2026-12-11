@@ -247,3 +247,7 @@ export { SlackMessageService } from './services/slack-message.service.js';
 export { SlackTextService } from './services/slack-text.service.js';
 export { WebhookSlackNotifier } from './services/webhook.slack-notifier.js';
 export { NotificationService } from './services/notification.service.js';
+export { MonitorCheckUnknownException } from './exceptions/monitor-check-unknown.exception.js';
+export type { IRunCompletionScope } from './interfaces/i-run-completion-scope.js';
+export { HtmlRunReportService } from './services/html-run-report.service.js';
+export { SlackRunContextService } from './services/slack-run-context.service.js';

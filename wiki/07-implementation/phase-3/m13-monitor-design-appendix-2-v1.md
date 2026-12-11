@@ -165,3 +165,15 @@ Dated 2026-12-11 (controller, pre-flight). Appendix 1 is not rewritten; where it
    environment's `headers`, the step's; a header of the same name, any case, replaces the default (`user-agent` too).
    Not sent to Slack, the Runscope API or script-sandbox fetches. `IStepContext` gains `defaultHeaders`, set per step by
    `CheckRunService`, which takes the CLI version as its fourth constructor argument.
+9. **D.2 `monitor run` (task 941, dated 2026-12-11).** `IMonitorCore.run(request, signal: AbortSignal)`: the CLI's
+   first SIGINT or SIGTERM aborts it, and an interrupted run sends nothing and writes neither the state nor the report
+   file (design §8.3). `IMonitorRunRequest` gains `reportPath: string | null` (`--report-file`, default
+   `.stainlex/monitor-report.html`; `null` under `--no-report-file`): the self-contained HTML run report the Slack
+   card's "View full run" reaches through the CI artifact. A named check that is not loaded throws
+   `MonitorCheckUnknownException` (code `unknownCheck`, exit 2). Each Slack route gets one notification result; a
+   route with no message is `notSent` with its reason. A `429` whose `Retry-After` exceeds 60 s is not waited for:
+   that delivery fails with the reason. The report file is written to `<file>.tmp` and renamed; a failed write keeps
+   the run (state written, report printed) and adds `Monitor/ReportFileUnwritable` (Error, exit 1). Under
+   `--no-report-file` the card has no "View full run". `ISlackRunLinks` gains `editCheckPaths`: each check file's path
+   from the repository root (`GITHUB_WORKSPACE`, else `CI_PROJECT_DIR`, else the start directory), `/`-separated; a
+   check outside the root gets no Edit check link.

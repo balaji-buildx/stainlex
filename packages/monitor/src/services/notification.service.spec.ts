@@ -158,6 +158,32 @@ describe('NotificationService (F48, task 940)', () => {
     expect(result?.status).toBe(MonitorNotificationStatus.sent);
   });
 
+  it('caps Retry-After at 60 s', async () => {
+    const slack = await startSlack({
+      '/hooks/a': [{ status: 429, headers: { 'retry-after': '61' } }, { status: 200 }],
+      '/hooks/b': [{ status: 429, headers: { 'retry-after': '60' } }, { status: 200 }],
+    });
+    const { service, timer } = buildService();
+    const [over, at] = await service.deliver(
+      [messageFor('HOOK_A'), messageFor('HOOK_B')],
+      { HOOK_A: `${slack.origin}/hooks/a`, HOOK_B: `${slack.origin}/hooks/b` },
+      noRedaction,
+      signal,
+    );
+    expect(over).toEqual({
+      webhook: '{{env.HOOK_A}}',
+      status: MonitorNotificationStatus.failed,
+      reason: 'Slack asked to retry after 61 s, over the 60 s limit',
+    });
+    expect(at?.status).toBe(MonitorNotificationStatus.sent);
+    expect(timer.waits).toEqual([60_000]);
+    expect(slack.listRecordedRequests().map(({ path }) => path)).toEqual([
+      '/hooks/a',
+      '/hooks/b',
+      '/hooks/b',
+    ]);
+  });
+
   it('reports a failed delivery and exits 1 without throwing', async () => {
     const slack = await startSlack({ '/hooks/a': [{ status: 500 }] });
     const { service } = buildService();

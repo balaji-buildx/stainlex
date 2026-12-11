@@ -4,6 +4,9 @@ export const monitorDefaultCheckDirectory = 'monitors';
 /** The state file when `--state` is not given (F48, appendix C.1). */
 export const monitorDefaultStatePath = '.stainlex/monitor-state.json';
 
+/** The HTML run report when `--report-file` is not given (F48, the 2026-12-11 "View full run" note). */
+export const monitorDefaultReportPath = '.stainlex/monitor-report.html';
+
 /** The directory `monitor generate` writes to when `--out` is not given (F48, design §3.4). */
 export const monitorDefaultGenerateDirectory = 'monitors/generated';
 

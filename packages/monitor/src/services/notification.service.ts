@@ -1,6 +1,7 @@
 import {
   slackDefaultRetryAfterMs,
   slackMaxRetries,
+  slackMaxRetryAfterMs,
   slackPostSpacingMs,
   slackTooManyRequestsStatus,
   slackWebhookReferencePattern,
@@ -83,7 +84,10 @@ export class NotificationService {
     });
   }
 
-  /** Posts, then retries a `429` after its `Retry-After` (else 30 s) at most `slackMaxRetries` times. */
+  /**
+   * Posts, then retries a `429` after its `Retry-After` (else 30 s) at most `slackMaxRetries` times; a `Retry-After`
+   * over `slackMaxRetryAfterMs` is not waited for: that `429` is the outcome, with the reason saying so.
+   */
   private async postWithRetries(
     delivery: ISlackDelivery,
     signal: AbortSignal,
@@ -94,7 +98,14 @@ export class NotificationService {
       retry < slackMaxRetries && outcome.status === slackTooManyRequestsStatus;
       retry += 1
     ) {
-      await this.timer.wait(outcome.retryAfterMs ?? slackDefaultRetryAfterMs, signal);
+      const waitMs = outcome.retryAfterMs ?? slackDefaultRetryAfterMs;
+      if (waitMs > slackMaxRetryAfterMs) {
+        return {
+          ...outcome,
+          reason: `Slack asked to retry after ${waitMs / 1000} s, over the ${slackMaxRetryAfterMs / 1000} s limit`,
+        };
+      }
+      await this.timer.wait(waitMs, signal);
       outcome = await this.slackNotifier.post(delivery, signal);
     }
     return outcome;

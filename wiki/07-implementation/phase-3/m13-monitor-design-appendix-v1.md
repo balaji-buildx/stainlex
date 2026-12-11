@@ -254,7 +254,7 @@ interface ITimer { wait(durationMs: number, signal: AbortSignal): Promise<void> 
 ```
 `IScriptRequestView` and `IScriptResponseView` carry the members the shim exposes; their names are UNCONFIRMED
 until spike 902. Writer-kit's `IClock` and `IProcessRunner`, conformance's `IMonotonicClock` and writer-kit's
-`IToolchain` are reused unchanged.
+`IToolchain` are reused unchanged. **Dated 2026-12-11 (task 941).** `ISlackDelivery` is `{ webhookUrl: string; body: ISlackWebhookBody }`: the card layout's legacy-attachments body replaces `text` (§B's dated note).
 
 ### D.2 The module and the core field
 

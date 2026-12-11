@@ -16,4 +16,6 @@ export interface IMonitorRunCommandOptions {
   runnerInterval?: number;
   /** `--no-notify` sets this to `false`; `true` when not given. */
   notify: boolean;
+  /** `--report-file <file>`: the HTML run report, by default `.stainlex/monitor-report.html`; `false` under `--no-report-file`. */
+  reportFile: string | false;
 }
