@@ -1,0 +1,24 @@
+edition: 2026-01-30
+organization: { name: monitor-cards }
+environments:
+  production: https://api.cards.invalid
+client_settings:
+  opts:
+    bearer_token: { type: string, nullable: true, read_env: CARDS_TOKEN, auth: { security_scheme: BearerAuth } }
+    api_key: { type: string, nullable: true, read_env: CARDS_API_KEY, auth: { security_scheme: ApiKeyAuth } }
+    user: { type: string, nullable: true, read_env: CARDS_USER, auth: { security_scheme: BasicAuth, role: username } }
+    pass: { type: string, nullable: true, read_env: CARDS_PASS, auth: { security_scheme: BasicAuth, role: password } }
+resources:
+  cards:
+    models: { card: Card }
+    methods:
+      retrieve: get /cards/{card_id}
+      list: get /cards
+      create: post /cards
+  accounts:
+    subresources:
+      cards:
+        methods:
+          list: get /accounts/{account_id}/cards
+targets:
+  typescript: { package_name: monitor-cards }

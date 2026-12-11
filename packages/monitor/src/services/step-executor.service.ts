@@ -1,5 +1,8 @@
+import { CallStepInvalidException } from '../exceptions/call-step-invalid.exception.js';
+import { OperationUnknownException } from '../exceptions/operation-unknown.exception.js';
 import { MonitorFailureKind } from '../enums/monitor-failure-kind.enum.js';
 import { MonitorStepStatus } from '../enums/monitor-step-status.enum.js';
+import type { IBuiltRequest } from '../interfaces/i-built-request.js';
 import type { ILoadedStep } from '../interfaces/i-loaded-step.js';
 import type { IMonitorRequestConfig } from '../interfaces/i-monitor-request-config.js';
 import type { IMonitorStepFailure } from '../interfaces/i-monitor-step-failure.js';
@@ -9,6 +12,8 @@ import type { IStepExecution } from '../interfaces/i-step-execution.js';
 import type { IHttpRequester } from '../ports/http-requester.port.js';
 import type { ITimer } from '../ports/timer.port.js';
 import { DurationParserService } from './duration-parser.service.js';
+import { OperationLookupService } from './operation-lookup.service.js';
+import { OperationRequestService } from './operation-request.service.js';
 import { RequestBuilderService } from './request-builder.service.js';
 import { StepEvidenceService } from './step-evidence.service.js';
 
@@ -23,6 +28,10 @@ import { StepEvidenceService } from './step-evidence.service.js';
  */
 export class StepExecutorService {
   private readonly durations = new DurationParserService();
+
+  private readonly lookup = new OperationLookupService();
+
+  private readonly operations = new OperationRequestService(this.lookup);
 
   constructor(
     private readonly http: IHttpRequester,
@@ -78,7 +87,7 @@ export class StepExecutorService {
     if (pause !== undefined) {
       return this.runPause(step, pause, signal);
     }
-    return Promise.resolve(this.runCall(step));
+    return this.runCall(step, context, signal);
   }
 
   /** Builds, sends, extracts and asserts one request step. */
@@ -88,7 +97,16 @@ export class StepExecutorService {
     context: IStepContext,
     signal: AbortSignal,
   ): Promise<IStepExecution> {
-    const built = await this.builder.build(config, context);
+    return this.sendBuilt(step, await this.builder.build(config, context), context, signal);
+  }
+
+  /** Sends a built request, then extracts and asserts; an unresolved name fails the step before anything is sent. */
+  private async sendBuilt(
+    step: ILoadedStep,
+    built: IBuiltRequest,
+    context: IStepContext,
+    signal: AbortSignal,
+  ): Promise<IStepExecution> {
     if (built.request === null) {
       return this.failed(step, {
         kind: MonitorFailureKind.unresolvedVariable,
@@ -136,12 +154,34 @@ export class StepExecutorService {
     };
   }
 
-  /** The `call` branch. NOT YET BUILT: task 934's `OperationRequestService` builds the request; until then it fails. */
-  private runCall(step: ILoadedStep): IStepExecution {
-    return this.failed(step, {
-      kind: MonitorFailureKind.configuration,
-      reason: 'call steps are not available yet',
-    });
+  /**
+   * The `call` branch: finds the SDK method, builds its request from the model and sends it like a request step.
+   * The step keeps the method's {@link IOperationReference} for the response-schema check.
+   */
+  private async runCall(
+    step: ILoadedStep,
+    context: IStepContext,
+    signal: AbortSignal,
+  ): Promise<IStepExecution> {
+    const { call, with: args } = step.config;
+    if (call === undefined || context.apiModel === null) {
+      return this.failed(step, {
+        kind: MonitorFailureKind.configuration,
+        reason: 'a call step needs the SDK model, which could not be loaded',
+      });
+    }
+    try {
+      const operation = {
+        specPointer: this.lookup.requireMethod(context.apiModel.model, call).specPointer,
+      };
+      const built = this.operations.build(call, args ?? {}, context.apiModel, context);
+      return { ...(await this.sendBuilt(step, built, context, signal)), operation };
+    } catch (error) {
+      if (error instanceof OperationUnknownException || error instanceof CallStepInvalidException) {
+        return this.failed(step, { kind: MonitorFailureKind.configuration, reason: error.message });
+      }
+      throw error;
+    }
   }
 
   /** A failed step that got no response. */
