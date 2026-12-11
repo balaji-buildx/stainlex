@@ -115,6 +115,24 @@ interface IKeptValue {                     // C18: a plain-text value the import
 
 `ISecretMoveOutcome.keptValues` and `IImportReportContext.keptValues` are `readonly IKeptValue[]`; `IImportItem`
 gains `testName` and `stepIndex` (appendix K.5).
+### J.5 The writer's and the notifier's inputs (tasks 954, 939)
+
+```ts
+interface IPlannedFile {                   // C10: one file the writer is asked to create (import, generate)
+  path: string;                            // where it goes; IMonitorWriteOutcome.plannedPaths / writtenPaths hold it
+  text: string;                            // the full file text, LF, already rendered (toYaml or the report text)
+  check: IMonitorCheckFile | null;         // the document to validate against the schema before writing; null for
+                                           // environments.yml and runscope-import-report.md
+}
+interface ISlackRoute {                    // C10: one webhook and the checks that post to it (design §6, §B)
+  webhookReference: string;                // the "{{env.NAME}}" of IMonitorSlackRouteConfig.webhook, never the URL
+  checkNames: readonly string[];           // checks routed to it, sorted by name
+  notifyModes: readonly MonitorNotifyMode[];   // parallel to checkNames: each check's notify (default failures)
+}
+```
+
+`IPlannedFile.check` exists because 954 validates "every file against the schema before writing" and only a check
+file has one. `ISlackMessage` (939) is `{ webhookReference, text }`: one per route that has a contributing check.
 
 ## §K. Amendments to appendix 1
 

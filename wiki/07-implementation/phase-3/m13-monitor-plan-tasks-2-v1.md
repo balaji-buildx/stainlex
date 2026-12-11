@@ -212,6 +212,8 @@ constraints and the review focus are on the main page and bind every task here. 
   for character.
 - **Dated 2026-12-11 (controller, pre-flight C14).** Keeps `it('posts on failure under notify: failures')`; the
   review-focus line that lists it under 940 refers to this task.
+- **Dated 2026-12-11 (controller, pre-flight C10).** `ISlackRoute` (`webhookReference`, `checkNames`, `notifyModes`)
+  has the exact fields of [appendix 2](m13-monitor-design-appendix-2-v1.md) §J.5; `i-slack-route.ts` holds it.
 
 ### Task 940: Slack delivery (M)
 - **Files.** `services/webhook.slack-notifier.ts` (adapter over `IHttpRequester`), `services/notification.service.ts`
@@ -263,6 +265,8 @@ constraints and the review focus are on the main page and bind every task here. 
   `ICheckTransition` ([appendix 2](m13-monitor-design-appendix-2-v1.md) §J.3, §K.4); it is their one owner.
 - **Dated 2026-12-11 (controller, pre-flight C5).** Specs import the fakes and the scanner from
   `@stainlex/monitor/test-support` (905).
+- **Dated 2026-12-11 (controller, pre-flight C10).** Builds the `ISlackRoute[]` for 939's `render` from the loaded
+  checks' `slack.webhook` and `notify` ([appendix 2](m13-monitor-design-appendix-2-v1.md) §J.5).
 
 ### Task 942: JUnit output (S)
 - **Files.** `services/junit-report.service.ts` (`toJunit(report: IMonitorRunReport): string`);
@@ -343,6 +347,8 @@ constraints and the review focus are on the main page and bind every task here. 
   `generate` binding).
 - **Dated 2026-12-11 (controller, pre-flight C21).** The no-overwrite error is 954's `Monitor/ImportTargetExists`,
   whose row text now reads "the importer or generate" (908).
+- **Dated 2026-12-11 (controller, pre-flight C10).** Builds the `IPlannedFile[]` for 954's `writeAll` ([appendix
+  2](m13-monitor-design-appendix-2-v1.md) §J.5).
 
 ### Task 971: `monitor explain` (S)
 - **Files.** `services/monitor-explain.service.ts` (`explain(report): IMonitorExplanation`; the types are 912's);

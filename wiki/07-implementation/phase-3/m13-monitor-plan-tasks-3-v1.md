@@ -101,6 +101,9 @@ unless they say otherwise. **Every Runscope name not in raw 10 is UNCONFIRMED** 
   `monitorCheckFileSchema`, the `yaml` package. **Produces:** `CheckFileWriterService` for 961, 970.
 - **Dated 2026-12-11 (controller, pre-flight C1).** Validates every file with the narrowing function of 906: Ajv
   `SchemaObject` plus a narrowing validate function (the `config` package's pattern), not `JSONSchemaType`.
+- **Dated 2026-12-11 (controller, pre-flight C10).** `IPlannedFile` (`path`, `text`, `check`) has the exact fields of
+  [appendix 2](m13-monitor-design-appendix-2-v1.md) §J.5; `writeAll` validates `check` when it is non-null. 961 and
+  970 build the planned files.
 
 ### Task 955: secrets to environment references (M)
 - **Files.** `services/import-secret.service.ts` (`classify(name: string, value: string): SecretVerdict`;
@@ -226,6 +229,8 @@ unless they say otherwise. **Every Runscope name not in raw 10 is UNCONFIRMED** 
 - **Dated 2026-12-11 (controller, pre-flight C14).** The real test name is `it('writes no sentinel secret into any
   imported file')`; review focus 1 cites `writes no initial_variables secret into any imported file`. Specs use
   `@stainlex/monitor/test-support` (905).
+- **Dated 2026-12-11 (controller, pre-flight C10).** Builds the `IPlannedFile[]` for 954's `writeAll` ([appendix
+  2](m13-monitor-design-appendix-2-v1.md) §J.5).
 
 ## M15 — proof and launch (980–993)
 
