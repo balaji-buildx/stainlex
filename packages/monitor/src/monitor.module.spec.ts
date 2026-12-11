@@ -10,10 +10,8 @@ import { createMonitorModule } from './monitor.module.js';
 import { monitorCheckFileSchema } from './schemas/monitor-check-file.schema.js';
 import { monitorRunReportSchema } from './schemas/monitor-run-report.schema.js';
 import { JsonFileMonitorStateStore } from './services/json-file.monitor-state-store.js';
-import { NotBuiltSlackNotifier } from './services/not-built.slack-notifier.js';
 import { NodeHttpRequester } from './services/node.http-requester.js';
 import { NodeTimer } from './services/node.timer.js';
-import type { ISlackNotifier } from './ports/slack-notifier.port.js';
 
 /** An empty run report, the argument `explain` needs. */
 const emptyReport: IMonitorRunReport = {
@@ -27,22 +25,13 @@ const emptyReport: IMonitorRunReport = {
   diagnostics: [],
 };
 
-describe('createMonitorModule and the not-built stubs (F48, task 912)', () => {
-  const signal = new AbortController().signal;
-
-  it('throws MonitorCommandNotBuiltException from a stub port', async () => {
-    const slackNotifier: ISlackNotifier = new NotBuiltSlackNotifier();
-    await expect(
-      slackNotifier.post({ webhookUrl: 'http://127.0.0.1/', text: 'x' }, signal),
-    ).rejects.toBeInstanceOf(MonitorCommandNotBuiltException);
-  });
-
+describe('createMonitorModule (F48, task 912)', () => {
   it('rejects every monitor command until its task lands, and serves both schemas', async () => {
     const parts: IMonitorModuleParts = {
       clock: { now: () => new Date(0) },
       monotonicClock: { nowMs: () => 0 },
       httpRequester: new NodeHttpRequester({ nowMs: () => 0 }),
-      slackNotifier: new NotBuiltSlackNotifier(),
+      slackNotifier: { post: () => Promise.reject(new Error('no Slack post here')) },
       stateStore: new JsonFileMonitorStateStore(),
       scriptSandbox: { runScript: () => Promise.reject(new Error('no script runs here')) },
       timer: new NodeTimer(),
