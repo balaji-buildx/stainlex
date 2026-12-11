@@ -14,6 +14,7 @@ import { MonitorGenerateCommandService } from './monitor-generate-command.servic
 import { MonitorImportCommandService } from './monitor-import-command.service.js';
 import { MonitorInitCommandService } from './monitor-init-command.service.js';
 import { MonitorReporterService } from './monitor-reporter.service.js';
+import { MonitorRunReporterService } from './monitor-run-reporter.service.js';
 import { MonitorRunCommandService } from './monitor-run-command.service.js';
 import { MonitorSchemaCommandService } from './monitor-schema-command.service.js';
 
@@ -30,6 +31,8 @@ export class MonitorCommandService {
 
   private readonly monitorReporterService: MonitorReporterService;
 
+  private readonly monitorRunReporterService: MonitorRunReporterService;
+
   /**
    * @param diagnosticsReporterService - the only writer to stdout and stderr.
    * @param exitCodeService - maps outcomes to exit codes.
@@ -39,6 +42,7 @@ export class MonitorCommandService {
     private readonly exitCodeService: ExitCodeService,
   ) {
     this.monitorReporterService = new MonitorReporterService(diagnosticsReporterService);
+    this.monitorRunReporterService = new MonitorRunReporterService(diagnosticsReporterService);
   }
 
   /**
@@ -55,7 +59,11 @@ export class MonitorCommandService {
       toBuildSource: (globals) => this.toBuildSource(globals, commandRun.startDirectory),
       resolveEnvironment: () => this.resolveEnvironment(),
     };
-    new MonitorRunCommandService(this.exitCodeService).register(monitor, commandRun, inputs);
+    new MonitorRunCommandService(this.monitorRunReporterService, this.exitCodeService).register(
+      monitor,
+      commandRun,
+      inputs,
+    );
     new MonitorDaemonCommandService().register(monitor, commandRun, inputs);
     new MonitorInitCommandService(this.monitorReporterService, this.exitCodeService).register(
       monitor,
