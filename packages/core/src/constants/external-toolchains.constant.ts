@@ -39,7 +39,8 @@ export const externalToolchains: Readonly<Record<ExternalToolchainKind, IExterna
     tool: 'Deno',
     executableNames: ['deno'],
     environmentVariable: 'STAINLEX_TOOLCHAIN_DENO',
-    installHint: 'Run `pnpm seed:deno`, or install Deno from https://deno.com.',
+    installHint:
+      'Run `pnpm seed:deno` in a stainlex checkout, then set STAINLEX_TOOLCHAIN_DENO to the Deno it seeded and STAINLEX_DENO_DIR to the absolute path of its .cache/deno-dir; or install Deno from https://deno.com.',
   },
   npm: {
     tool: 'npm',

@@ -27,3 +27,12 @@ export const daemonReportDirectoryName = 'reports';
 
 /** How many of its HTML reports the daemon keeps, newest first; older ones are deleted, so disk use stays bounded. */
 export const daemonReportsKept = 20;
+
+/** The most redirects one request follows before its step fails as `network` (final review C-I1). */
+export const maxRedirects = 5;
+
+/** The redirect statuses a request follows, when the `Location` names an allowed host. */
+export const redirectStatuses: ReadonlySet<number> = new Set([301, 302, 303, 307, 308]);
+
+/** The redirect statuses that re-send a `POST` as `GET` with no body, as `fetch` does; a 303 does so for any method. */
+export const redirectPostToGetStatuses: ReadonlySet<number> = new Set([301, 302]);

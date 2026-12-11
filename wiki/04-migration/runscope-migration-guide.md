@@ -158,6 +158,11 @@ five minutes, runs the checks that are due, keeps its state in the CI cache and 
 It uses the install line from the top of this page, so it needs a published release: until then, edit its `run:` line
 to install from a checkout.
 
+**Scripts need Deno.** Imported scripts run in Deno, which stainlex never downloads at run time. Run `pnpm seed:deno`
+in a stainlex checkout, then set `STAINLEX_TOOLCHAIN_DENO` to the Deno it seeded and `STAINLEX_DENO_DIR` to the
+absolute path of its `.cache/deno-dir`, both locally and in CI; the generated workflow has a commented block for them.
+Without them every scripted step fails as `script`.
+
 Then give the workflow your secrets:
 
 1. Add every variable from step 4 as a repository secret under the same name (on GitHub: Settings, Secrets and

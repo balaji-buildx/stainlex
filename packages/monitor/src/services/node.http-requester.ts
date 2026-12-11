@@ -1,17 +1,34 @@
 import type { IMonotonicClock } from '@stainlex/conformance';
 
+import {
+  maxRedirects,
+  redirectStatuses,
+  redirectPostToGetStatuses,
+} from '../constants/monitor-defaults.constant.js';
 import { MonitorFailureKind } from '../enums/monitor-failure-kind.enum.js';
 import type { IMonitorHttpExchange } from '../interfaces/i-monitor-http-exchange.js';
 import type { IMonitorHttpRequest } from '../interfaces/i-monitor-http-request.js';
 import type { IHttpRequester } from '../ports/http-requester.port.js';
 
+/** The headers that describe a body, dropped when a redirect re-sends the request as `GET` (the Fetch standard). */
+const bodyHeaderNames: ReadonlySet<string> = new Set([
+  'content-encoding',
+  'content-language',
+  'content-length',
+  'content-location',
+  'content-type',
+]);
+
 /**
  * The production adapter of the `IHttpRequester` port: one `fetch` per send (F48, design §3.2, appendix D.1).
  *
  * @remarks
- * Redirects are followed (`redirect: 'follow'`); whether Runscope follows them is UNCONFIRMED. The step timeout
- * is an `AbortSignal` joined with the caller's, the body is read fully inside the timed exchange, and a refused
- * connection, a failed lookup or a timeout is the exchange's `failure`, never a rejection.
+ * Redirects are followed by hand (`redirect: 'manual'`), at most {@link maxRedirects}, and only to the request's
+ * own host or one of its `allowedHosts`; a redirect anywhere else fails as `network`, naming the refused host, so a
+ * step's headers never reach a host the check does not name (final review C-I1; whether Runscope follows redirects
+ * is UNCONFIRMED). The step timeout is an `AbortSignal` joined with the caller's and covers every hop, the body is
+ * read fully inside the timed exchange, `timeMs` is whole milliseconds, and a refused connection, a failed lookup or
+ * a timeout is the exchange's `failure`, never a rejection.
  */
 export class NodeHttpRequester implements IHttpRequester {
   /**
@@ -29,38 +46,98 @@ export class NodeHttpRequester implements IHttpRequester {
   async send(request: IMonitorHttpRequest, signal: AbortSignal): Promise<IMonitorHttpExchange> {
     const timeout = AbortSignal.timeout(request.timeoutMs);
     const startMs = this.monotonicClock.nowMs();
+    const elapsedMs = (): number => Math.round(this.monotonicClock.nowMs() - startMs);
     try {
-      const response = await fetch(request.url, {
-        method: request.method,
-        headers: request.headers,
-        body: request.body,
-        redirect: 'follow',
-        signal: AbortSignal.any([signal, timeout]),
-      });
+      const response = await this.fetchWithinHosts(request, AbortSignal.any([signal, timeout]));
+      if (typeof response === 'string') {
+        return failedExchange(elapsedMs(), MonitorFailureKind.network, response);
+      }
       const body = new Uint8Array(await response.arrayBuffer());
       return {
         status: response.status,
         headers: Object.fromEntries(response.headers),
         body,
-        timeMs: this.monotonicClock.nowMs() - startMs,
+        timeMs: elapsedMs(),
         failure: null,
       };
     } catch (error) {
-      const timeMs = this.monotonicClock.nowMs() - startMs;
       if (timeout.aborted) {
         return failedExchange(
-          timeMs,
+          elapsedMs(),
           MonitorFailureKind.timeout,
           `no response in ${request.timeoutMs} ms`,
         );
       }
       return failedExchange(
-        timeMs,
+        elapsedMs(),
         MonitorFailureKind.network,
         describeNetworkFailure(error instanceof Error ? error : null),
       );
     }
   }
+
+  /**
+   * Sends the request and follows each redirect whose target host is allowed.
+   *
+   * @param request - the resolved request; its own host and `allowedHosts` are the hosts a redirect may reach.
+   * @param signal - the caller's signal joined with the step timeout.
+   * @returns the final response, or the reason the chain was refused: a foreign host or too many redirects.
+   */
+  private async fetchWithinHosts(
+    request: IMonitorHttpRequest,
+    signal: AbortSignal,
+  ): Promise<Response | string> {
+    const hosts = new Set([new URL(request.url).host, ...request.allowedHosts]);
+    let hop: IMonitorHttpRequest = request;
+    for (let redirects = 0; ; redirects += 1) {
+      const response = await fetch(hop.url, {
+        method: hop.method,
+        headers: hop.headers,
+        body: hop.body,
+        redirect: 'manual',
+        signal,
+      });
+      const location = response.headers.get('location');
+      if (!redirectStatuses.has(response.status) || location === null) {
+        return response;
+      }
+      await response.body?.cancel();
+      const target = new URL(location, hop.url);
+      if (!hosts.has(target.host)) {
+        return `redirect to ${target.host} refused: the check does not name that host`;
+      }
+      if (redirects === maxRedirects) {
+        return `more than ${maxRedirects} redirects`;
+      }
+      hop = toRedirectedRequest(hop, response.status, target.toString());
+    }
+  }
+}
+
+/**
+ * The request a redirect leads to: the same request at the new URL, re-sent as `GET` with no body or body headers
+ * after a 303, or after a 301 or 302 of a `POST`, as `fetch` does.
+ *
+ * @param request - the request that was redirected.
+ * @param status - the redirect status.
+ * @param url - the absolute target URL.
+ * @returns the request to send next.
+ */
+function toRedirectedRequest(
+  request: IMonitorHttpRequest,
+  status: number,
+  url: string,
+): IMonitorHttpRequest {
+  const isToGet =
+    (status === 303 && request.method !== 'HEAD') ||
+    (redirectPostToGetStatuses.has(status) && request.method === 'POST');
+  if (!isToGet) {
+    return { ...request, url };
+  }
+  const headers = Object.fromEntries(
+    Object.entries(request.headers).filter(([name]) => !bodyHeaderNames.has(name.toLowerCase())),
+  );
+  return { ...request, url, method: 'GET', headers, body: null };
 }
 
 /**

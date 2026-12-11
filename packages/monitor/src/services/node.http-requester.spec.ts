@@ -52,11 +52,12 @@ function formRequest(url: string, timeoutMs = 5000): IMonitorHttpRequest {
     headers: { 'content-type': 'application/x-www-form-urlencoded' },
     body: new TextEncoder().encode('a=1&b=two'),
     timeoutMs,
+    allowedHosts: [],
   };
 }
 
 describe('NodeHttpRequester, NodeTimer and the spec fakes (F48, task 913)', () => {
-  it('times an exchange with the monotonic clock', async () => {
+  it('times an exchange with the monotonic clock, in whole milliseconds', async () => {
     const handle = await startServer({
       action: ScriptedAction.respond,
       status: 201,
@@ -67,7 +68,7 @@ describe('NodeHttpRequester, NodeTimer and the spec fakes (F48, task 913)', () =
     const exchange = await requester.send(formRequest(`${handle.origin}/x`), signal);
     expect(exchange.status).toBe(201);
     expect(new TextDecoder().decode(exchange.body)).toBe('ok');
-    expect(exchange.timeMs).toBe(42.5);
+    expect(exchange.timeMs).toBe(43);
     expect(exchange.failure).toBeNull();
   });
 
@@ -142,6 +143,103 @@ describe('NodeHttpRequester, NodeTimer and the spec fakes (F48, task 913)', () =
     expect(exchange.failure).toEqual({
       kind: MonitorFailureKind.network,
       reason: 'no stub for nope.monitor.invalid',
+    });
+  });
+
+  describe('redirects (final review C-I1)', () => {
+    /** A server whose `POST /x` answers `status` with a `Location` of `location`, then `GET /y` answers 200. */
+    async function startRedirecting(
+      status: number,
+      location: string,
+    ): Promise<IScriptedServerHandle> {
+      const handle = await scriptedServer.start([
+        {
+          method: 'POST',
+          path: '/x',
+          responses: [{ action: ScriptedAction.respond, status, headers: { location } }],
+        },
+        { method: 'GET', path: '/y', responses: [{ action: ScriptedAction.respond, status: 200 }] },
+      ]);
+      stops.push(() => handle.stop());
+      return handle;
+    }
+
+    /** A form request carrying a custom secret header. */
+    function keyedRequest(url: string, allowedHosts: readonly string[]): IMonitorHttpRequest {
+      return { ...formRequest(url), headers: { 'x-api-key': 'k-redirect' }, allowedHosts };
+    }
+
+    it('follows a same-host redirect, re-sending a POST after 302 as a GET with no body', async () => {
+      const handle = await startRedirecting(302, '/y');
+      const exchange = await new NodeHttpRequester(new FakeClock()).send(
+        keyedRequest(`${handle.origin}/x`, []),
+        signal,
+      );
+      expect(exchange.status).toBe(200);
+      const recorded = handle.listRecordedRequests();
+      expect(recorded.map(({ method, path }) => `${method} ${path}`)).toEqual([
+        'POST /x',
+        'GET /y',
+      ]);
+      expect(recorded[1]?.body).toBe('');
+      expect(recorded[1]?.headers['x-api-key']).toBe('k-redirect');
+    });
+
+    it('refuses a redirect to a host the check does not name, never sending its headers there', async () => {
+      const foreign = await startRedirecting(200, '/unused');
+      const handle = await startRedirecting(307, `${foreign.origin}/y`);
+      const exchange = await new NodeHttpRequester(new FakeClock()).send(
+        keyedRequest(`${handle.origin}/x`, []),
+        signal,
+      );
+      const foreignHost = new URL(foreign.origin).host;
+      expect(exchange.failure).toEqual({
+        kind: MonitorFailureKind.network,
+        reason: `redirect to ${foreignHost} refused: the check does not name that host`,
+      });
+      expect(foreign.listRecordedRequests()).toEqual([]);
+    });
+
+    it('follows a redirect to one of the allowed hosts', async () => {
+      const allowed = await startRedirecting(200, '/unused');
+      const handle = await startRedirecting(303, `${allowed.origin}/y`);
+      const exchange = await new NodeHttpRequester(new FakeClock()).send(
+        keyedRequest(`${handle.origin}/x`, [new URL(allowed.origin).host]),
+        signal,
+      );
+      expect(exchange.status).toBe(200);
+      expect(allowed.listRecordedRequests().map(({ path }) => path)).toEqual(['/y']);
+    });
+
+    it('stops after the redirect limit', async () => {
+      const handle = await scriptedServer.start([
+        {
+          method: 'POST',
+          path: '/x',
+          responses: Array.from({ length: 7 }, () => ({
+            action: ScriptedAction.respond,
+            status: 307,
+            headers: { location: '/x' },
+          })),
+        },
+      ]);
+      stops.push(() => handle.stop());
+      const exchange = await new NodeHttpRequester(new FakeClock()).send(
+        keyedRequest(`${handle.origin}/x`, []),
+        signal,
+      );
+      expect(exchange.failure?.reason).toBe('more than 5 redirects');
+      expect(handle.listRecordedRequests()).toHaveLength(6);
+    });
+
+    it('keeps the spec requester loopback-only when an allowed host is real', async () => {
+      const handle = await startRedirecting(302, 'http://example.com/y');
+      const exchange = await new LoopbackOnlyHttpRequester(
+        new NodeHttpRequester(new FakeClock()),
+      ).send(keyedRequest(`${handle.origin}/x`, ['example.com']), signal);
+      expect(exchange.failure?.reason).toBe(
+        'redirect to example.com refused: the check does not name that host',
+      );
     });
   });
 });

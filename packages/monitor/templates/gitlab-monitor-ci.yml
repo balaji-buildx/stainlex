@@ -16,6 +16,11 @@ stainlex-monitor:
     - if: '$CI_PIPELINE_SOURCE == "schedule"'
   variables:
     STAINLEX_RUNNER_INTERVAL: 5m
+    # Scripted checks (Runscope scripts) need Deno and its library cache; stainlex never downloads either at run
+    # time. Until the release bundles them (task 992), run `pnpm seed:deno` in a stainlex checkout and set the
+    # absolute paths it seeded:
+    # STAINLEX_TOOLCHAIN_DENO: /path/to/stainlex/.cache/deno/deno
+    # STAINLEX_DENO_DIR: /path/to/stainlex/.cache/deno-dir
   cache:
     key: stainlex-monitor-state
     paths:

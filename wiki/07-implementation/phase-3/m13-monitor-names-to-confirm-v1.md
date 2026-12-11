@@ -113,6 +113,7 @@ The `RUNSCOPE_` prefix is kept on moved secrets so a Runscope user recognises th
 | `Monitor/ApiModelUnavailable` | diagnostics constants | `Monitor/SdkModelUnavailable` | the SDK model is the project's word |
 | `Monitor/CheckFileInvalid` | same | `Monitor/CheckInvalid` | also reused for a bad call step |
 | `Monitor/CheckNameDuplicate` | same | `Monitor/DuplicateCheckName` | |
+| `Monitor/EnvironmentUnknown` | same | `Monitor/EnvironmentNotFound` | final review (A-I4); a named environment that resolves nowhere skips the check |
 | `Monitor/EnvironmentVariableMissing` | same | `Monitor/EnvVarMissing` | |
 | `Monitor/GenerateMethodSkipped` | same, `generate` | `Monitor/MethodOmitted` | provisional (task 970); a method left out of `generate` |
 | `Monitor/ImportFileInvalid` | same | `Monitor/RunscopeFileInvalid` | |
@@ -146,7 +147,6 @@ The `RUNSCOPE_` prefix is kept on moved secrets so a Runscope user recognises th
 | `ITimer` | `ports/timer.port.ts` | `IClock` | adapter `node.timer.ts` |
 | adapter file suffixes (`node.`, `deno.`, `json-file.`) | `services/` | one `adapters/` folder | the five adapter suffixes of design §19 |
 | `monitorRunReportSchema` | `schemas/monitor-run-report.schema.ts` | `runReportSchema` | exported for `monitor schema --report` |
-| `MonitorCommandNotBuiltException` | exceptions | | its `command` text to confirm (task 912) |
 
 ### 2.2 Services (new since the design)
 

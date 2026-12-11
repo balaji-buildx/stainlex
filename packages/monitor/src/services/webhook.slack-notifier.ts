@@ -38,6 +38,7 @@ export class WebhookSlackNotifier implements ISlackNotifier {
         headers: { 'content-type': 'application/json' },
         body: new TextEncoder().encode(JSON.stringify(delivery.body)),
         timeoutMs: slackPostTimeoutMs,
+        allowedHosts: [],
       },
       signal,
     );
