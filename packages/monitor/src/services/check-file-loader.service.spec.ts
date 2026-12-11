@@ -186,6 +186,33 @@ steps:
     ]);
   });
 
+  it('exempts only a header: a body key, query, form field, variable and with entry named host or accept warn', () => {
+    const directory = writeMonitorDirectory({
+      'a.monitor.yml': `name: a
+variables: { accept: "aZ3kP9xQ7mR2tW5yB8nC1vD4" }
+steps:
+  - request:
+      method: POST
+      url: "https://x.test/o?accept=aZ3kP9xQ7mR2tW5yB8nC1vD4"
+      form: { host: "aZ3kP9xQ7mR2tW5yB8nC1vD4" }
+  - request:
+      method: POST
+      path: /o
+      json: { accept: "aZ3kP9xQ7mR2tW5yB8nC1vD4" }
+  - call: cards.retrieve
+    with: { host: "aZ3kP9xQ7mR2tW5yB8nC1vD4" }
+`,
+    });
+    const load = loader.load(directory);
+    expect(load.diagnostics.map((d) => d.location.config?.keyPath)).toEqual([
+      'variables.accept',
+      'steps[0].request.url',
+      'steps[0].request.form.host',
+      'steps[1].request.json.accept',
+      'steps[2].with.host',
+    ]);
+  });
+
   it('warns on a secret string literal in a script and a with payload', () => {
     const directory = writeMonitorDirectory({
       'a.monitor.yml': `name: a

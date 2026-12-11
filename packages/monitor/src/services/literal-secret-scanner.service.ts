@@ -95,14 +95,18 @@ export class LiteralSecretScannerService {
       );
   }
 
-  private isLiteralSecret({ name, value }: ILiteralCandidate): boolean {
+  private isLiteralSecret(candidate: ILiteralCandidate): boolean {
+    const { name, value } = candidate;
     const tokens = this.templateParserService.parse(value);
     const isLiteral = tokens.every((token) => token.kind === TemplateTokenKind.literal);
     return (
       value !== '' &&
       isLiteral &&
       (this.secretShapeService.isSecretName(name) ||
-        this.secretShapeService.isSecretValue(value, name))
+        this.secretShapeService.isSecretValue(
+          value,
+          this.secretShapeService.toHeaderName(candidate),
+        ))
     );
   }
 }

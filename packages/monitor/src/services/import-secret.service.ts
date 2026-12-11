@@ -40,17 +40,18 @@ export class ImportSecretService {
    *
    * @param name - the key, header, variable or query name it is filed under; `''` when it has none.
    * @param value - the text as written.
+   * @param headerName - the HTTP header it is sent under (`SecretShapeService.toHeaderName`); `''` elsewhere.
    * @returns `plain` for empty text or text holding any `{{…}}`; `secretName` when the name is secret-shaped;
    *   `secretValue` when the text is; `plain` otherwise.
    */
-  classify(name: string, value: string): SecretVerdict {
+  classify(name: string, value: string, headerName: string): SecretVerdict {
     if (value === '' || !this.isLiteral(value)) {
       return SecretVerdict.plain;
     }
     if (this.secretShapeService.isSecretName(name)) {
       return SecretVerdict.secretName;
     }
-    return this.secretShapeService.isSecretValue(value, name)
+    return this.secretShapeService.isSecretValue(value, headerName)
       ? SecretVerdict.secretValue
       : SecretVerdict.plain;
   }
@@ -103,6 +104,7 @@ export class ImportSecretService {
       takenNames: new Set(secretNames.values()),
       movedSecrets: [],
       items: [],
+      exemptValues: [],
     };
     this.visit(file, environments, (candidate) => this.takeUsedNames(context, candidate.value));
     this.visit(file, environments, (candidate) => this.nameSecret(context, candidate));
@@ -116,7 +118,7 @@ export class ImportSecretService {
       file: movedFile,
       environments: movedEnvironments,
       movedSecrets: context.movedSecrets,
-      keptValues: this.listKeptValues(movedFile, movedEnvironments),
+      keptValues: [...this.listKeptValues(movedFile, movedEnvironments), ...context.exemptValues],
       items: context.items,
       secretNames: context.secretNames,
     };
@@ -148,7 +150,7 @@ export class ImportSecretService {
   /** Names a secret value the first time it is seen; one value keeps one name. */
   private nameSecret(context: ISecretMoveContext, candidate: ILiteralCandidate): void {
     const isNew = !context.secretNames.has(candidate.value);
-    if (isNew && this.classify(candidate.name, candidate.value) !== SecretVerdict.plain) {
+    if (isNew && this.classifyCandidate(candidate) !== SecretVerdict.plain) {
       const base = this.toEnvironmentName(
         candidate.name === ''
           ? this.toPathName(context.testName, candidate.segments)
@@ -166,9 +168,6 @@ export class ImportSecretService {
   /** `{{env.NAME}}` for a named secret value, recording the move by name and place; else the literal as written. */
   private moveLiteral(context: ISecretMoveContext, candidate: ILiteralCandidate): string {
     const environmentName = context.secretNames.get(candidate.value);
-    if (environmentName === undefined || !this.isMovedHere(candidate)) {
-      return candidate.value;
-    }
     const site = this.importItemBuilderService.child(
       {
         testName: context.testName,
@@ -177,6 +176,18 @@ export class ImportSecretService {
       },
       ...candidate.segments,
     );
+    if (environmentName === undefined || !this.isMovedHere(candidate)) {
+      if (
+        this.isLiteral(candidate.value) &&
+        this.secretShapeService.isExemptHeaderValue(
+          candidate.value,
+          this.secretShapeService.toHeaderName(candidate),
+        )
+      ) {
+        context.exemptValues.push({ name: candidate.name, sourcePath: site.sourcePath });
+      }
+      return candidate.value;
+    }
     context.movedSecrets.push({ environmentName, sourcePath: site.sourcePath });
     context.items.push(
       this.importItemBuilderService.exact(
@@ -195,7 +206,16 @@ export class ImportSecretService {
   private isMovedHere(candidate: ILiteralCandidate): boolean {
     return (
       candidate.value.length >= minSecretLength ||
-      this.classify(candidate.name, candidate.value) !== SecretVerdict.plain
+      this.classifyCandidate(candidate) !== SecretVerdict.plain
+    );
+  }
+
+  /** {@link classify} of a walked literal, its header name taken from where it sits. */
+  private classifyCandidate(candidate: ILiteralCandidate): SecretVerdict {
+    return this.classify(
+      candidate.name,
+      candidate.value,
+      this.secretShapeService.toHeaderName(candidate),
     );
   }
 

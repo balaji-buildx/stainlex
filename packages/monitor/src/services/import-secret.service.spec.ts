@@ -478,7 +478,7 @@ describe('ImportSecretService', () => {
     ['token', '', SecretVerdict.plain],
     ['token', '{{env.TOKEN}}', SecretVerdict.plain],
   ])('classifies %s=%j as %s', (name, value, verdict) => {
-    expect(importSecret.classify(name, value)).toBe(verdict);
+    expect(importSecret.classify(name, value, '')).toBe(verdict);
   });
 
   it.each([
@@ -559,5 +559,46 @@ describe('ImportSecretService, well-known headers (controller ruling 2026-12-11)
       Accept: 'application/vnd.example.cards+json;v=2',
       'content-type': '{{env.RUNSCOPE_CONTENT_TYPE}}',
     });
+  });
+
+  it('exempts only a header: a body key, query, form field, variable and with entry named host or accept are moved', () => {
+    const file = checkOf(
+      [
+        {
+          request: {
+            method: 'POST',
+            url: `https://api.example.com/x?accept=${highEntropy}`,
+            form: { host: highEntropy },
+            json: { accept: highEntropy },
+          },
+        },
+        { call: 'cards.retrieve', with: { host: highEntropy } },
+      ],
+      { accept: highEntropy },
+    );
+
+    const outcome = importSecret.moveSecrets(file, noEnvironments);
+
+    expect(JSON.stringify(outcome.file)).not.toContain(highEntropy);
+    expect(outcome.movedSecrets.map(({ sourcePath }) => sourcePath)).toHaveLength(5);
+  });
+
+  it('lists a value kept only by the header exemption for review', () => {
+    const file = checkOf([
+      {
+        request: {
+          method: 'GET',
+          url: 'https://api.example.com/x',
+          headers: { Accept: highEntropy },
+        },
+      },
+    ]);
+
+    const outcome = importSecret.moveSecrets(file, noEnvironments);
+
+    expect(outcome.file.steps[0]?.request?.headers).toEqual({ Accept: highEntropy });
+    expect(outcome.keptValues).toEqual([
+      { name: 'Accept', sourcePath: '/steps/0/request/headers/Accept' },
+    ]);
   });
 });

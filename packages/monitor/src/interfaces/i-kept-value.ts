@@ -3,7 +3,7 @@
  * plain text — review"). It never holds the value.
  */
 export interface IKeptValue {
-  /** The variable name, or `baseUrl` for an environment's base URL. */
+  /** The variable name, `baseUrl` for an environment's base URL, or the header of an entropy-exempt value. */
   name: string;
   /** Where it is, as {@link IMovedSecret.sourcePath}. */
   sourcePath: string;

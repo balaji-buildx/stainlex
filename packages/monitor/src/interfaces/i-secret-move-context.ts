@@ -1,4 +1,5 @@
 import type { IImportItem } from './i-import-item.js';
+import type { IKeptValue } from './i-kept-value.js';
 import type { IMovedSecret } from './i-moved-secret.js';
 
 /**
@@ -16,4 +17,6 @@ export interface ISecretMoveContext {
   movedSecrets: IMovedSecret[];
   /** The import items so far. */
   items: IImportItem[];
+  /** The well-known header values kept only because they are exempt from the entropy test, listed for review. */
+  exemptValues: IKeptValue[];
 }

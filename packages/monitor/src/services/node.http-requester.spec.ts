@@ -5,7 +5,7 @@ import {
   type IScriptedServerHandle,
 } from '@stainlex/conformance';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { MonitorFailureKind } from '../enums/monitor-failure-kind.enum.js';
 import type { IMonitorHttpExchange } from '../interfaces/i-monitor-http-exchange.js';
@@ -241,5 +241,26 @@ describe('NodeHttpRequester, NodeTimer and the spec fakes (F48, task 913)', () =
         'redirect to example.com refused: the check does not name that host',
       );
     });
+  });
+
+  it('refuses a redirect from https to http, even to the same host (final re-review)', async () => {
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(
+        new Response(null, { status: 302, headers: { location: 'http://api.monitor.invalid/y' } }),
+      );
+    try {
+      const exchange = await new NodeHttpRequester(new FakeClock()).send(
+        { ...formRequest('https://api.monitor.invalid/x'), allowedHosts: [] },
+        signal,
+      );
+      expect(exchange.failure).toEqual({
+        kind: MonitorFailureKind.network,
+        reason: 'redirect from https to http refused: api.monitor.invalid',
+      });
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
+    } finally {
+      fetchSpy.mockRestore();
+    }
   });
 });

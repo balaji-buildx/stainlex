@@ -24,9 +24,9 @@ const bodyHeaderNames: ReadonlySet<string> = new Set([
  *
  * @remarks
  * Redirects are followed by hand (`redirect: 'manual'`), at most {@link maxRedirects}, and only to the request's
- * own host or one of its `allowedHosts`; a redirect anywhere else fails as `network`, naming the refused host, so a
- * step's headers never reach a host the check does not name (final review C-I1; whether Runscope follows redirects
- * is UNCONFIRMED). The step timeout is an `AbortSignal` joined with the caller's and covers every hop, the body is
+ * own host or one of its `allowedHosts`, never from https to http; any other redirect fails as `network` with a
+ * reason naming the refused host, so a step's headers never reach a host the check does not name, nor travel in clear
+ * text (final review C-I1; whether Runscope follows redirects is UNCONFIRMED). The step timeout is an `AbortSignal` joined with the caller's and covers every hop, the body is
  * read fully inside the timed exchange, `timeMs` is whole milliseconds, and a refused connection, a failed lookup or
  * a timeout is the exchange's `failure`, never a rejection.
  */
@@ -81,7 +81,8 @@ export class NodeHttpRequester implements IHttpRequester {
    *
    * @param request - the resolved request; its own host and `allowedHosts` are the hosts a redirect may reach.
    * @param signal - the caller's signal joined with the step timeout.
-   * @returns the final response, or the reason the chain was refused: a foreign host or too many redirects.
+   * @returns the final response, or the reason the chain was refused: an https to http downgrade (even to the same
+   *   host), a foreign host or too many redirects.
    */
   private async fetchWithinHosts(
     request: IMonitorHttpRequest,
@@ -103,8 +104,9 @@ export class NodeHttpRequester implements IHttpRequester {
       }
       await response.body?.cancel();
       const target = new URL(location, hop.url);
-      if (!hosts.has(target.host)) {
-        return `redirect to ${target.host} refused: the check does not name that host`;
+      const refusal = toRedirectRefusal(hop.url, target, hosts);
+      if (refusal !== null) {
+        return refusal;
       }
       if (redirects === maxRedirects) {
         return `more than ${maxRedirects} redirects`;
@@ -112,6 +114,28 @@ export class NodeHttpRequester implements IHttpRequester {
       hop = toRedirectedRequest(hop, response.status, target.toString());
     }
   }
+}
+
+/**
+ * Why a redirect may not be followed.
+ *
+ * @param fromUrl - the URL that was redirected.
+ * @param target - the redirect's absolute target.
+ * @param hosts - the request's own host and its allowed hosts.
+ * @returns the reason for an https to http downgrade (even to the same host) or a host outside `hosts`; `null` when
+ *   the redirect may be followed.
+ */
+function toRedirectRefusal(
+  fromUrl: string,
+  target: URL,
+  hosts: ReadonlySet<string>,
+): string | null {
+  if (new URL(fromUrl).protocol === 'https:' && target.protocol === 'http:') {
+    return `redirect from https to http refused: ${target.host}`;
+  }
+  return hosts.has(target.host)
+    ? null
+    : `redirect to ${target.host} refused: the check does not name that host`;
 }
 
 /**
