@@ -5,17 +5,29 @@ import type { ErrorObject } from 'ajv';
 import { ImportFileInvalidException } from '../exceptions/import-file-invalid.exception.js';
 import type { IRunscopeExportFile } from '../interfaces/i-runscope-export-file.js';
 import type { IRunscopeImportSource } from '../interfaces/i-runscope-import-source.js';
+import type { IRunscopeSchedule } from '../interfaces/i-runscope-schedule.js';
+import type { IRunscopeTestExport } from '../interfaces/i-runscope-test-export.js';
 import type { IRunscopeUnknownField } from '../interfaces/i-runscope-unknown-field.js';
 import {
   validateRunscopeExportFile,
   validateStrictRunscopeEnvironment,
+  validateStrictRunscopeScheduleList,
   validateStrictRunscopeTestExport,
   validateStrictRunscopeTestExportList,
 } from '../schemas/runscope-test-export.schema.js';
 
 /** What a file may hold, for a refusal's message. */
 const acceptedShapes =
-  'a test export, an array of test exports, or an environment with `initial_variables`';
+  'a test export, an array of test exports, an environment with `initial_variables`, or an array of schedules';
+
+/**
+ * @param list - a validated array file.
+ * @returns whether it is a test list (every entry has `steps`) rather than a schedule list; an empty one is a test
+ *   list, which adds nothing.
+ */
+const isTestList = (
+  list: readonly IRunscopeTestExport[] | readonly IRunscopeSchedule[],
+): list is IRunscopeTestExport[] => list.every((entry) => 'steps' in entry);
 
 /**
  * @param key - an object key.
@@ -24,11 +36,12 @@ const acceptedShapes =
 const escapeToken = (key: string): string => key.replace(/~/g, '~0').replace(/\//g, '~1');
 
 /**
- * Reads Runscope export files into one import source (F48 task 950, appendix F.1 step 1).
+ * Reads Runscope export files into one import source (F48 tasks 950 and 961, appendix F.1 step 1).
  *
  * @remarks
- * A file is a test export, an array of test exports (a bucket), or an environment object. Bucket and environment
- * exports are UNCONFIRMED (raw 10 section 1.4), so the reader accepts those shapes and refuses anything else with
+ * A file is a test export, an array of test exports (a bucket), an environment object, or an array of schedules.
+ * Bucket, environment and schedule exports are UNCONFIRMED (raw 10 section 1.4, `shape:schedules`), so the reader
+ * accepts those shapes and refuses anything else with
  * `Monitor/ImportFileInvalid`. Keys the interfaces do not list stay on the parsed records and are reported by JSON
  * Pointer, never dropped.
  */
@@ -37,16 +50,24 @@ export class RunscopeExportReaderService {
    * Reads every file, in order.
    *
    * @param paths - the export files.
-   * @returns the tests and environments of all files, and the unknown fields of each.
+   * @returns the tests, environments and schedules of all files, and the unknown fields of each. A schedule read
+   *   from a file names no test, so it belongs to every test.
    * @throws ImportFileInvalidException - for the first file that cannot be read, is not JSON, or is not a Runscope
    *   shape; nothing is returned for the others.
    */
   read(paths: readonly string[]): IRunscopeImportSource {
-    const source: IRunscopeImportSource = { tests: [], environments: [], unknownFields: [] };
+    const source: IRunscopeImportSource = {
+      tests: [],
+      environments: [],
+      schedules: [],
+      unknownFields: [],
+    };
     for (const path of paths) {
       const file = this.parseFile(path);
-      if (Array.isArray(file)) {
+      if (Array.isArray(file) && isTestList(file)) {
         source.tests.push(...file);
+      } else if (Array.isArray(file)) {
+        source.schedules.push(...file.map((schedule) => ({ schedule, test: null })));
       } else if ('steps' in file) {
         source.tests.push(file);
       } else {
@@ -114,7 +135,9 @@ export class RunscopeExportReaderService {
   findUnknownFields(path: string, file: IRunscopeExportFile): IRunscopeUnknownField[] {
     let validate = validateStrictRunscopeEnvironment;
     if (Array.isArray(file)) {
-      validate = validateStrictRunscopeTestExportList;
+      validate = isTestList(file)
+        ? validateStrictRunscopeTestExportList
+        : validateStrictRunscopeScheduleList;
     } else if ('steps' in file) {
       validate = validateStrictRunscopeTestExport;
     }

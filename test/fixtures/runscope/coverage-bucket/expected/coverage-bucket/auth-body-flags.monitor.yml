@@ -28,12 +28,7 @@ steps:
       url: "{{baseUrl}}/oauth1"
     scripts:
       before: |-
-        {
-        log("environment script");
-        }
-        {
         log("pre");
-        }
       after: |-
         log("post");
   - note: oauth 2.0
@@ -42,12 +37,7 @@ steps:
       url: "{{baseUrl}}/oauth2"
     scripts:
       before: |-
-        {
-        log("environment script");
-        }
-        {
         log("pre");
-        }
       after: |-
         log("post");
   - note: client certificate
@@ -56,12 +46,7 @@ steps:
       url: "{{baseUrl}}/mutual-tls"
     scripts:
       before: |-
-        {
-        log("environment script");
-        }
-        {
         log("pre");
-        }
       after: |-
         log("post");
   - note: json body
@@ -76,12 +61,7 @@ steps:
         secret: "{{env.RUNSCOPE_SECRET}}"
     scripts:
       before: |-
-        {
-        log("environment script");
-        }
-        {
         log("pre");
-        }
       after: |-
         log("post");
   - note: form body
@@ -92,12 +72,7 @@ steps:
         name: fixture
     scripts:
       before: |-
-        {
-        log("environment script");
-        }
-        {
         log("pre");
-        }
       after: |-
         log("post");
   - note: multipart body
@@ -109,12 +84,7 @@ steps:
           value: fixture.txt
     scripts:
       before: |-
-        {
-        log("environment script");
-        }
-        {
         log("pre");
-        }
       after: |-
         log("post");
   - note: query args
@@ -125,12 +95,7 @@ steps:
         limit: "10"
     scripts:
       before: |-
-        {
-        log("environment script");
-        }
-        {
         log("pre");
-        }
       after: |-
         log("post");
   - note: skipped and fragment
@@ -139,12 +104,7 @@ steps:
       url: "{{baseUrl}}/skipped"
     scripts:
       before: |-
-        {
-        log("environment script");
-        }
-        {
         log("pre");
-        }
       after: |-
         log("post");
   - note: step scripts
@@ -154,12 +114,15 @@ steps:
     scripts:
       before: |-
         {
-        log("environment script");
-        }
-        {
         log("pre");
         }
+        {
         variables.set("before", "1");
+        }
       after: |-
-        assert.equal(response.status, 200);
+        {
         log("post");
+        }
+        {
+        assert.equal(response.status, 200);
+        }

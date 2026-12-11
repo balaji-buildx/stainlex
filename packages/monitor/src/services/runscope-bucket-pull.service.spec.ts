@@ -62,8 +62,18 @@ const bucketRoutes: IScriptedRoute[] = [
   },
   {
     method: 'GET',
+    path: '/buckets/abc/tests/t1/schedules',
+    responses: [ok([{ environment_id: 'env-1', interval: '1h' }])],
+  },
+  {
+    method: 'GET',
     path: '/buckets/abc/tests/t2',
     responses: [ok({ name: 'Second', steps: [] })],
+  },
+  {
+    method: 'GET',
+    path: '/buckets/abc/tests/t2/schedules',
+    responses: [ok([])],
   },
   {
     method: 'GET',
@@ -125,11 +135,19 @@ describe('RunscopeBucketPullService (F48, task 951)', () => {
     ]);
   });
 
+  it("pulls each test's schedules, tied to that test", async () => {
+    const handle = await startFake(bucketRoutes);
+    const source = await buildService().pull(requestFor(handle.origin));
+    expect(source.schedules).toEqual([
+      { schedule: { environment_id: 'env-1', interval: '1h' }, test: source.tests[0] },
+    ]);
+  });
+
   it('sends only GET requests', async () => {
     const handle = await startFake(bucketRoutes);
     await buildService().pull(requestFor(handle.origin));
     const recorded = handle.listRecordedRequests();
-    expect(recorded).toHaveLength(4);
+    expect(recorded).toHaveLength(6);
     expect(recorded.every((entry) => entry.method === 'GET' && !entry.isUnmatched)).toBe(true);
     expect(recorded[0]?.headers.authorization).toBe(`Bearer ${token}`);
     expect(recorded[0]?.headers['user-agent']).toBe('stainlex');

@@ -5,6 +5,7 @@ import type { IRunscopeImportSource } from '../interfaces/i-runscope-import-sour
 import type { IHttpRequester } from '../ports/http-requester.port.js';
 import {
   validateRunscopeEnvironmentList,
+  validateRunscopeScheduleList,
   validateRunscopeTestExport,
   validateRunscopeTestSummaryList,
 } from '../schemas/runscope-test-export.schema.js';
@@ -16,7 +17,8 @@ import type { RunscopeExportReaderService } from './runscope-export-reader.servi
  * appendix F.1 step 1).
  *
  * @remarks
- * Read-only: the bucket's test list, each test's detail with its steps, and the bucket's shared environments, all by
+ * Read-only: the bucket's test list, each test's detail with its steps and its schedules, and the bucket's shared
+ * environments, all by
  * GET. Tests are read one after another, so the pull stays inside Runscope's rate limits and the order is the
  * list's. The routes and the response wrappers are UNCONFIRMED; a body that does not fit the export shapes raises
  * `RunscopeRequestFailedException`.
@@ -35,12 +37,17 @@ export class RunscopeBucketPullService {
    * Pulls the bucket `--bucket` names.
    *
    * @param request - the import request; its `environment` holds the token under `tokenVariable`.
-   * @returns the bucket's tests and environments; empty when the request names no bucket.
+   * @returns the bucket's tests, their schedules and the environments; empty when the request names no bucket.
    * @throws RunscopeTokenMissingException - when the token variable is unset or empty.
    * @throws RunscopeRequestFailedException - when a request fails or a body is not the expected shape.
    */
   async pull(request: IRunscopeImportRequest): Promise<IRunscopeImportSource> {
-    const source: IRunscopeImportSource = { tests: [], environments: [], unknownFields: [] };
+    const source: IRunscopeImportSource = {
+      tests: [],
+      environments: [],
+      schedules: [],
+      unknownFields: [],
+    };
     if (request.bucketKey === null) {
       return source;
     }
@@ -55,11 +62,11 @@ export class RunscopeBucketPullService {
   }
 
   /**
-   * Reads the test list, then each test's detail, in the list's order.
+   * Reads the test list, then each test's detail and schedules, in the list's order.
    *
    * @param client - the API client.
    * @param bucketKey - the bucket.
-   * @param source - receives the tests and their unknown keys.
+   * @param source - receives the tests, their schedules and their unknown keys.
    */
   private async pullTests(
     client: RunscopeApiClient,
@@ -75,6 +82,10 @@ export class RunscopeBucketPullService {
       const test = await client.get(route, validateRunscopeTestExport);
       source.tests.push(test);
       source.unknownFields.push(...this.reader.findUnknownFields(route, test));
+      const schedulesRoute = runscopeApiRoutes.schedules(bucketKey, summary.id);
+      const schedules = await client.get(schedulesRoute, validateRunscopeScheduleList);
+      source.schedules.push(...schedules.map((schedule) => ({ schedule, test })));
+      source.unknownFields.push(...this.reader.findUnknownFields(schedulesRoute, schedules));
     }
   }
 
