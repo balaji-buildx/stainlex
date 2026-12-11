@@ -1,6 +1,6 @@
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, relative } from 'node:path';
+import { join } from 'node:path';
 
 import { afterAll, describe, expect, it } from 'vitest';
 
@@ -86,6 +86,14 @@ function listReportEntries(report: string): string[] {
   return report.split('\n').filter((line) => line.startsWith('- ') || line.startsWith('| '));
 }
 
+/** @returns the "Converted with changes" and "Needs attention" sections of a report, headings included. */
+function listExceptionSections(report: string): string {
+  return report
+    .split(/^(?=## )/m)
+    .filter((section) => /^## (Converted with changes|Needs attention)\n/.test(section))
+    .join('');
+}
+
 /** Fails when a sentinel secret, planted by the fixture or by the scanner, reached a file or the output. */
 async function expectNoSecretLeak(bucket: string, out: string, stdout: string): Promise<void> {
   const planted = JSON.parse(
@@ -112,10 +120,17 @@ describe('f48-acceptance-1', () => {
         expect(run.exitCode).toBe(0);
         expect(total).toBe(steps);
         expect(unchanged / total).toBeGreaterThanOrEqual(unchangedBar);
-        expect(outcome.reportText).toContain('| Test | Steps |');
-        expect(relative(out, join(out, 'runscope-import-report.md'))).toBe(
-          'runscope-import-report.md',
-        );
+        const written = readFileSync(join(out, 'runscope-import-report.md'), 'utf8');
+        const exceptions = listExceptionSections(written);
+        expect(written).toBe(outcome.reportText);
+        expect(exceptions).toContain('## Converted with changes');
+        expect(exceptions).toContain('## Needs attention');
+        for (const row of outcome.fidelity) {
+          expect(row.unchanged + row.withChanges + row.manual).toBe(row.steps);
+          if (row.withChanges + row.manual > 0) {
+            expect(exceptions).toContain(`\`${row.test}\` step`);
+          }
+        }
         await expectNoSecretLeak(bucket, out, run.stdout);
       },
       testTimeoutMs,
