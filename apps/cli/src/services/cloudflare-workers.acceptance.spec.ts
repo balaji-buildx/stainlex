@@ -26,6 +26,9 @@ import {
 } from '@stainlex/monitor/test-support';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
+import type { ICapturedConsole } from '../interfaces/i-captured-console.js';
+import type { IFakeWorkerEnv } from '../interfaces/i-fake-worker-env.js';
+import type { IGatedTarget } from '../interfaces/i-gated-target.js';
 import { buildScratchRuntimes, copyFilledFixture } from './aws-lambda-acceptance.spec-support.js';
 import {
   buildWorkersAcceptanceBundle,
@@ -79,17 +82,6 @@ async function startSlack(count: number): Promise<IScriptedServerHandle> {
   return handle;
 }
 
-/** A loopback target whose `GET /ok` holds its answer until `release`, so nothing depends on timing. */
-interface IGatedTarget {
-  origin: string;
-  /** Resolves once the first `GET /ok` has arrived. */
-  arrived: Promise<void>;
-  /** How many requests the target has received. */
-  hits: () => number;
-  /** Lets the held answers go out. */
-  release: () => void;
-}
-
 /** Starts the gated target on a loopback port. */
 async function startGatedTarget(): Promise<IGatedTarget> {
   let hitCount = 0;
@@ -123,26 +115,22 @@ async function startQuickTarget(): Promise<string> {
   return originOf(server);
 }
 
+/** Starts a server listening on a free loopback port. */
 function listen(server: Server): Promise<void> {
   return new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
 }
 
+/** Reads a listening server's loopback origin. */
 function originOf(server: Server): string {
   const address = server.address();
   return `http://127.0.0.1:${typeof address === 'object' && address !== null ? address.port : 0}`;
 }
 
+/** Releases any held answer, drops open connections and stops a server. */
 async function closeServer(server: Server, release: () => void): Promise<void> {
   release();
   server.closeAllConnections();
   await new Promise<void>((resolve) => server.close(() => resolve()));
-}
-
-/** A fake Worker `env`: the in-memory D1 and R2, and the variables and secrets as strings. */
-interface IFakeWorkerEnv {
-  env: IMonitorWorkerEnv;
-  database: InMemoryD1Database;
-  bucket: InMemoryR2Bucket;
 }
 
 /** Builds a fake `env` over fresh in-memory bindings, with `variables` beside them. */
@@ -184,7 +172,7 @@ function readSlackBodies(slack: IScriptedServerHandle): ISlackWebhookBody[] {
 }
 
 /** Captures what the Worker prints, whatever the console method. */
-function captureConsole(): { lines: () => string[]; errors: () => string[] } {
+function captureConsole(): ICapturedConsole {
   const spies = (['log', 'info', 'warn', 'error', 'debug'] as const).map((method) =>
     vi.spyOn(console, method).mockImplementation(() => undefined),
   );
@@ -278,13 +266,14 @@ describe('the Cloudflare Workers runner, end to end (F48, M16 task 1033)', () =>
   it('m16-workers-acceptance-2', async () => {
     const target = await startGatedTarget();
     const slack = await startSlack(1);
+    const webhook = `${slack.origin}/hook`;
     const bundle = await bundleFixture(
       'status',
       { PRIMARY_ORIGIN: target.origin, SECONDARY_ORIGIN: target.origin },
       'status-bundle-2',
     );
     const { env, database, bucket } = createFakeEnv({
-      SLACK_HOOK: `${slack.origin}/hook`,
+      SLACK_HOOK: webhook,
       API_TOKEN: sentinels.values[0] ?? '',
     });
     const worker = await importBundledWorker(bundle.directory);
@@ -307,13 +296,15 @@ describe('the Cloudflare Workers runner, end to end (F48, M16 task 1033)', () =>
     expect(database.document).toContain('"status"');
     expect(slack.listRecordedRequests()).toHaveLength(0);
     expect(bucket.objects.size).toBe(1);
+    const exposed = [database.document ?? '', ...bucket.objects.values(), ...output.lines()];
+    expect(sentinels.scanTexts(exposed)).toEqual([]);
+    expect(exposed.filter((text) => text.includes(webhook))).toEqual([]);
   });
 
   it('m16-workers-acceptance-3', async () => {
-    const target = await startTarget([200]);
     const bundle = await bundleFixture(
       'status',
-      { PRIMARY_ORIGIN: target.origin, SECONDARY_ORIGIN: target.origin },
+      { PRIMARY_ORIGIN: 'http://127.0.0.1:9', SECONDARY_ORIGIN: 'http://127.0.0.1:9' },
       'status-bundle-3',
     );
 
