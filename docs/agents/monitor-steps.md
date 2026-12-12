@@ -28,8 +28,8 @@ steps:
   as `unresolvedVariable`.
 - The used steps run inline, in this check's environment and with its variables, so they see every variable set before
   the `use`, and every value they extract (`token` above) is visible to the steps after it.
-- The used check's own `variables`, `environment`, `schedule` and `retries` do not apply; its steps keep their own
-  timeouts. Every `{{env.NAME}}` the used check reads must be set for this check to run.
+- The used check's own `variables` apply under this check's: a name both declare takes this check's value. Its
+  `environment`, `schedule` and `retries` do not apply; its steps keep their own timeouts. Every `{{env.NAME}}` the used check reads must be set for this check to run.
 - In reports each used step is numbered in this check's run and labelled `login / <its label>`.
 - A `use` inside a used check is expanded too.
 

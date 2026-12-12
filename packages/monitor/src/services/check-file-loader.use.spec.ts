@@ -134,4 +134,43 @@ describe('CheckFileLoaderService, use steps (F48, 2026-12-12)', () => {
 
     expect(load.checks.map((check) => check.file.name)).toEqual(['a']);
   });
+
+  it('refuses variables on a step that is not a use step (fix round 3, I4)', () => {
+    const directory = writeMonitorDirectory({
+      'a.monitor.yml': checkOf('a', [
+        '  - request: { method: GET, url: "https://api.example.test/" }',
+        '    variables: { x: "{{y}}" }',
+      ]),
+    });
+
+    const load = loader.load(directory);
+
+    expect(load.checks).toEqual([]);
+    expect(new Set(load.diagnostics.map(({ code }) => code))).toEqual(
+      new Set(['Monitor/CheckFileInvalid']),
+    );
+  });
+
+  it("merges a used check's own variables under the caller's (fix round 3, M3)", () => {
+    const directory = writeMonitorDirectory({
+      'login.monitor.yml': [
+        'name: login',
+        'variables: { region: eu, tier: free }',
+        'steps:',
+        '  - pause: 1s',
+        '',
+      ].join('\n'),
+      'orders.monitor.yml': [
+        'name: orders',
+        'variables: { tier: paid }',
+        'steps:',
+        '  - use: login',
+        '',
+      ].join('\n'),
+    });
+
+    const orders = loader.load(directory).checks.find((check) => check.file.name === 'orders');
+
+    expect(orders?.file.variables).toEqual({ region: 'eu', tier: 'paid' });
+  });
 });

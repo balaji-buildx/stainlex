@@ -81,7 +81,8 @@ const useStepKeys: readonly string[] = ['use', 'variables', 'name', 'note'];
 
 /**
  * The schema of one step (appendix A.2): exactly one of `request`, `call`, `pause` and `use`. `pause` is 1s to 180s.
- * `use` names another check whose steps run in its place (2026-12-12); it takes only `variables`, `name` and `note`.
+ * `use` names another check whose steps run in its place (2026-12-12); it takes only `variables`, `name` and `note`,
+ * and `variables` is refused on any other step (`dependencies`, draft-07's form of `dependentRequired`).
  */
 export const monitorStepSchema: SchemaObject = {
   type: 'object',
@@ -107,4 +108,5 @@ export const monitorStepSchema: SchemaObject = {
   oneOf: exactlyOneOf(['request', 'call', 'pause', 'use']),
   if: { required: ['use'] },
   then: { propertyNames: { enum: useStepKeys } },
+  dependencies: { variables: ['use'] },
 };

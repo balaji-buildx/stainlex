@@ -151,7 +151,11 @@ export class LoadedCheckBuilderService {
     return [...steps.slice(0, -1), { ...last, useVariables }];
   }
 
-  /** The check with its expanded steps numbered from 1, and the environment names of every check it uses added. */
+  /**
+   * The check with its expanded steps numbered from 1, the environment names of every check it uses added, and the
+   * used checks' own `variables` merged under its own, so a used check that reads its `variables` runs as it does
+   * alone and the caller's values win (fix round 3, review M3).
+   */
   private withExpandedSteps(
     check: ILoadedCheck,
     steps: readonly ILoadedStep[],
@@ -161,8 +165,17 @@ export class LoadedCheckBuilderService {
       ...check.environmentNames,
       ...[...used].flatMap((usedCheck) => usedCheck.environmentNames),
     ];
+    const layers = [
+      ...[...used].map((usedCheck) => usedCheck.file.variables),
+      check.file.variables,
+    ];
+    const variables = layers.reduce<Record<string, string>>(
+      (merged, layer) => ({ ...merged, ...layer }),
+      {},
+    );
     return {
       ...check,
+      file: Object.keys(variables).length === 0 ? check.file : { ...check.file, variables },
       environmentNames: [...new Set(environmentNames)].sort(),
       steps: steps.map((step, position) => ({ ...step, index: position + 1 })),
     };

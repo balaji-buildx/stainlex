@@ -3,6 +3,8 @@ import { createSourcePositionsModule } from '@stainlex/source-positions';
 import { describe, expect, it } from 'vitest';
 
 import { MonitorCheckStatus } from '../enums/monitor-check-status.enum.js';
+import { MonitorFailureKind } from '../enums/monitor-failure-kind.enum.js';
+import { MonitorStepStatus } from '../enums/monitor-step-status.enum.js';
 import type { IMonitorHttpExchange } from '../interfaces/i-monitor-http-exchange.js';
 import type { IMonitorHttpRequest } from '../interfaces/i-monitor-http-request.js';
 import type { IMonitorRunOnceRequest } from '../interfaces/i-monitor-run-once-request.js';
@@ -56,7 +58,21 @@ const answer = (): Promise<IMonitorHttpExchange> =>
   });
 
 /** Runs the two checks once over memory, recording each request sent. */
-async function runUseChecks(requests: IMonitorHttpRequest[]): Promise<IMonitorRunReport> {
+function runUseChecks(requests: IMonitorHttpRequest[]): Promise<IMonitorRunReport> {
+  return runChecks(
+    [
+      { path: 'monitors/login.monitor.yml', text: loginCheck },
+      { path: 'monitors/orders.monitor.yml', text: ordersCheck },
+    ],
+    requests,
+  );
+}
+
+/** Runs the given check files once over memory, every request answered 200 with a token, recording each. */
+async function runChecks(
+  files: ReadonlyArray<{ path: string; text: string }>,
+  requests: IMonitorHttpRequest[],
+): Promise<IMonitorRunReport> {
   const clock = new FakeClock();
   const request: IMonitorRunOnceRequest = {
     checkDirectory: 'monitors',
@@ -100,10 +116,7 @@ async function runUseChecks(requests: IMonitorHttpRequest[]): Promise<IMonitorRu
         prune: () => Promise.resolve(),
       },
       scriptSandbox: new RefusingScriptSandbox(),
-      fileSource: new InMemoryMonitorFileSource([
-        { path: 'monitors/login.monitor.yml', text: loginCheck },
-        { path: 'monitors/orders.monitor.yml', text: ordersCheck },
-      ]),
+      fileSource: new InMemoryMonitorFileSource(files),
       timer: new FakeTimer(clock),
       yamlSourceService: createSourcePositionsModule().yamlSourceService,
       specPointerService: new SpecPointerService(),
@@ -137,5 +150,105 @@ describe('a use step at run time (F48, 2026-12-12)', () => {
       'GET https://api.example.test/orders',
     ]);
     expect(sentByOrders[1]?.headers['x-token']).toBe('t-42');
+  });
+
+  /** One hourly check file, from its body lines. */
+  const fileOf = (name: string, lines: readonly string[]): { path: string; text: string } => ({
+    path: `monitors/${name}.monitor.yml`,
+    text: [`name: ${name}`, 'schedule: { every: 1h }', ...lines, ''].join('\n'),
+  });
+  const tokenStep = [
+    '  - request: { method: POST, url: "https://api.example.test/token" }',
+    '    extract: [{ from: json, path: $.token, as: token }]',
+  ];
+
+  it('fails the last used step as unresolvedVariable when a use variable has no value (M2)', async () => {
+    const report = await runChecks(
+      [
+        fileOf('login', ['steps:', ...tokenStep]),
+        fileOf('caller', ['steps:', '  - use: login', '    variables: { owner: "{{nobody}}" }']),
+      ],
+      [],
+    );
+    const caller = report.checks.find(({ name }) => name === 'caller');
+
+    expect(caller?.status).toBe(MonitorCheckStatus.failed);
+    expect(caller?.steps[0]?.failure?.kind).toBe(MonitorFailureKind.unresolvedVariable);
+    expect(caller?.steps[0]?.failure?.reason).toContain('nobody');
+  });
+
+  it('sets nested use variables innermost first (M2)', async () => {
+    const requests: IMonitorHttpRequest[] = [];
+    const report = await runChecks(
+      [
+        fileOf('login', ['steps:', ...tokenStep]),
+        fileOf('session', ['steps:', '  - use: login', '    variables: { inner: "{{token}}" }']),
+        fileOf('caller', [
+          'steps:',
+          '  - use: session',
+          '    variables: { outer: "{{inner}}-x" }',
+          '  - request:',
+          '      method: GET',
+          '      url: https://api.example.test/orders',
+          '      headers: { x-outer: "{{outer}}" }',
+        ]),
+      ],
+      requests,
+    );
+
+    expect(report.checks.find(({ name }) => name === 'caller')?.status).toBe(
+      MonitorCheckStatus.passed,
+    );
+    const orders = requests.find(
+      ({ url, headers }) =>
+        url.endsWith('/orders') && headers['x-stainlex-monitor-check'] === 'caller',
+    );
+    expect(orders?.headers['x-outer']).toBe('t-42-x');
+  });
+
+  it('leaves the variables unset and the rest notRun when a used step fails (M2)', async () => {
+    const report = await runChecks(
+      [
+        fileOf('login', [
+          'steps:',
+          '  - request: { method: POST, url: "https://api.example.test/token" }',
+          '    assert: [{ source: status, is: equals, value: 500 }]',
+        ]),
+        fileOf('caller', [
+          'steps:',
+          '  - use: login',
+          '    variables: { owner: "{{token}}" }',
+          '  - request: { method: GET, url: "https://api.example.test/{{owner}}" }',
+        ]),
+      ],
+      [],
+    );
+    const caller = report.checks.find(({ name }) => name === 'caller');
+
+    expect(caller?.steps.map(({ status }) => status)).toEqual([
+      MonitorStepStatus.failed,
+      MonitorStepStatus.notRun,
+    ]);
+    expect(caller?.steps[0]?.failure).toBeNull();
+  });
+
+  it('fails a basicAuth step with an unresolved variable before sending it (M2)', async () => {
+    const requests: IMonitorHttpRequest[] = [];
+    const report = await runChecks(
+      [
+        fileOf('caller', [
+          'steps:',
+          '  - request:',
+          '      method: GET',
+          '      url: https://api.example.test/me',
+          '      basicAuth: { username: "{{who}}", password: "{{env.PW}}" }',
+        ]),
+      ],
+      requests,
+    );
+    const caller = report.checks.find(({ name }) => name === 'caller');
+
+    expect(requests).toEqual([]);
+    expect(caller?.status).not.toBe(MonitorCheckStatus.passed);
   });
 });
