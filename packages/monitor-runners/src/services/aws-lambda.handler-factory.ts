@@ -27,7 +27,8 @@ import { SpecPointerService } from '@stainlex/openapi';
 import { YamlSourceService } from '@stainlex/source-positions';
 
 import { ajvRuntimeHelpers } from '../constants/ajv-runtime-helpers.constant.js';
-import { bundledBuildSource, lambdaLayerMount } from '../constants/lambda-runner.constant.js';
+import { bundledBuildSource } from '../constants/bundled-runner.constant.js';
+import { lambdaLayerMount } from '../constants/lambda-runner.constant.js';
 import type { ILambdaRunnerAdapters } from '../interfaces/i-lambda-runner-adapters.js';
 import type { ILambdaRunnerConfig } from '../interfaces/i-lambda-runner-config.js';
 import type { IRunnerEnvironment } from '../ports/runner-environment.port.js';

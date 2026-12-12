@@ -51,4 +51,6 @@ binding = "MONITOR_REPORTS"
 bucket_name = "stainlex-monitor-reports"
 
 [vars]
+# The reports bucket's name, which the Slack card shows in a failed run's report path. Keep it equal to `bucket_name` above; removed, the card names the binding instead.
+MONITOR_REPORTS_BUCKET = "stainlex-monitor-reports"
 # MONITOR_ENVIRONMENT = "production" # Uncomment to run every check against this one named environment, as `--env` does on the CLI; left unset, each check uses its own.

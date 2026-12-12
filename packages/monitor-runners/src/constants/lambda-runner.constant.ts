@@ -1,21 +1,9 @@
 import { posix } from 'node:path';
 
-import { lambdaLayerPaths, type IMonitorBuildSource } from '@stainlex/monitor';
+import { lambdaLayerPaths } from '@stainlex/monitor';
 
 /** The state's object key in the bucket (M16 appendix §C.1). */
 export const lambdaStateKey = 'monitor-state.json';
-
-/** The prefix the run reports are kept under in the bucket (M16 design S-5): `reports/<UTC start time>.html`. */
-export const lambdaReportsPrefix = 'reports';
-
-/** A bundled run has no directory to build an SDK model from, so the build source is a fixed placeholder. */
-export const bundledBuildSource: IMonitorBuildSource = {
-  startDirectory: '.',
-  configOverride: null,
-  specOverrides: [],
-  isVerbose: false,
-  allowRemoteRefs: false,
-};
 
 /** The layer's directory in the bundle, whose content Lambda mounts at `/opt`. */
 const layerDirectory = posix.dirname(posix.dirname(lambdaLayerPaths.denoBinary));
