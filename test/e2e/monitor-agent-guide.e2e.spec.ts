@@ -14,6 +14,7 @@ import {
   type IScriptedServerHandle,
 } from '../../packages/conformance/src/index.js';
 import { diagnosticCatalogue } from '../../packages/diagnostics/src/index.js';
+import { MonitorRunnerTarget } from '../../packages/monitor/src/index.js';
 import { runCli, testTimeoutMs } from './e2e-support.js';
 
 /**
@@ -112,6 +113,13 @@ describe('the monitor agent guide (F48, task 972)', () => {
       .filter((code) => code.startsWith('Monitor/'));
     expect(codes.length).toBeGreaterThanOrEqual(19);
     const unnamed = codes.filter((code) => !guide.includes(`\`${code}\``));
+    expect(unnamed).toEqual([]);
+  });
+
+  it('names every --target value', () => {
+    const targets = Object.values(MonitorRunnerTarget);
+    expect(targets).toContain('aws-lambda');
+    const unnamed = targets.filter((target) => !guide.includes(`--target ${target}`));
     expect(unnamed).toEqual([]);
   });
 
