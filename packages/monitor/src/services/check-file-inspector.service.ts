@@ -1,6 +1,7 @@
 import { DiagnosticSeverity, type IDiagnostic } from '@stainlex/diagnostics';
 import type { IParsedYaml } from '@stainlex/source-positions';
 
+import type { ICheckUseFailure } from '../interfaces/i-check-use-failure.js';
 import type { ILoadedCheck } from '../interfaces/i-loaded-check.js';
 import type { IMonitorCheckFile } from '../interfaces/i-monitor-check-file.js';
 import type { IMonitorEnvironmentsFile } from '../interfaces/i-monitor-environments-file.js';
@@ -65,6 +66,32 @@ export class CheckFileInspectorService {
       DiagnosticSeverity.error,
       `The check name "${check.file.name}" is already used by ${first.path}.`,
       this.checkFileDiagnosticService.locate(check.path, check.positions, ['name']),
+    );
+  }
+
+  /**
+   * Builds the finding for a check left out because a `use` step cannot be expanded (F48, 2026-12-12).
+   *
+   * @param failure - the check, the step and the chain of uses that failed.
+   * @returns a `Monitor/UsedCheckCycle` Error for a cycle, else a `Monitor/UsedCheckUnknown` Error, at the step's
+   *   `use`.
+   */
+  useFailure(failure: ICheckUseFailure): IDiagnostic {
+    const { check, position, chain, isCycle } = failure;
+    const step = `Step ${position + 1} uses the check "${chain[1] ?? ''}"`;
+    const path = chain.join(' -> ');
+    const message = isCycle
+      ? `${step}, and the uses run in a cycle: ${path}. Remove one use from the cycle.`
+      : `${step}, and "${chain.at(-1) ?? ''}" is not the name of a valid check file in this directory (${path}). Fix the name, or add the check.`;
+    return this.checkFileDiagnosticService.build(
+      isCycle ? 'Monitor/UsedCheckCycle' : 'Monitor/UsedCheckUnknown',
+      DiagnosticSeverity.error,
+      message,
+      this.checkFileDiagnosticService.locate(check.path, check.positions, [
+        'steps',
+        String(position),
+        'use',
+      ]),
     );
   }
 }

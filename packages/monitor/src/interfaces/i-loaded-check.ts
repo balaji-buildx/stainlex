@@ -12,10 +12,13 @@ export interface ILoadedCheck {
   path: string;
   /** Source positions of the file's keys, for located diagnostics. */
   positions: IParsedYaml;
-  /** Every `{{env.NAME}}` the check uses, scripts included, sorted and without repeats. */
+  /** Every `{{env.NAME}}` the check uses, scripts and the checks it `use`s included, sorted and without repeats. */
   environmentNames: readonly string[];
   /** `null` when the file has no schedule. */
   schedule: ILoadedSchedule | null;
-  /** One per `file.steps` entry, in order. */
+  /**
+   * One per `file.steps` entry, in order; a `use` step is replaced by the steps of the check it names, so this can
+   * hold more steps than the file.
+   */
   steps: ILoadedStep[];
 }

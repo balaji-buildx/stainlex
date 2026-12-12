@@ -9,6 +9,9 @@ export const stringMapSchema: SchemaObject = {
   additionalProperties: { type: 'string' },
 };
 
+/** A check's `name`, and the check a `use` step names (appendix A.1): lower case letters, digits and `-`. */
+export const checkNamePattern = '^[a-z0-9][a-z0-9-]*$';
+
 /** A step's timeout in milliseconds (appendix A.1 and A.2): 1 to 120000. */
 export const timeoutMsSchema: SchemaObject = { type: 'integer', minimum: 1, maximum: 120000 };
 
@@ -67,8 +70,12 @@ const monitorRequestSchema: SchemaObject = {
   ],
 };
 
+/** The keys a `use` step may carry: it runs another check's steps, so it asserts, extracts and scripts nothing. */
+const useStepKeys: readonly string[] = ['use', 'name', 'note'];
+
 /**
- * The schema of one step (appendix A.2): exactly one of `request`, `call` and `pause`. `pause` is 1s to 180s.
+ * The schema of one step (appendix A.2): exactly one of `request`, `call`, `pause` and `use`. `pause` is 1s to 180s.
+ * `use` names another check whose steps run in its place (2026-12-12); it takes only `name` and `note`.
  */
 export const monitorStepSchema: SchemaObject = {
   type: 'object',
@@ -80,6 +87,7 @@ export const monitorStepSchema: SchemaObject = {
     call: { type: 'string', pattern: '^[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*)*$' },
     with: { type: 'object' },
     pause: { type: 'string', pattern: '^(?:[1-9]\\d?|1[0-7]\\d|180)s$' },
+    use: { type: 'string', pattern: checkNamePattern },
     timeoutMs: timeoutMsSchema,
     assert: { type: 'array', items: monitorAssertionSchema },
     extract: { type: 'array', items: monitorExtractionSchema },
@@ -89,5 +97,7 @@ export const monitorStepSchema: SchemaObject = {
       properties: { before: { type: 'string' }, after: { type: 'string' } },
     },
   },
-  oneOf: exactlyOneOf(['request', 'call', 'pause']),
+  oneOf: exactlyOneOf(['request', 'call', 'pause', 'use']),
+  if: { required: ['use'] },
+  then: { propertyNames: { enum: useStepKeys } },
 };

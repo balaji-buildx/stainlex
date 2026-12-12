@@ -262,6 +262,7 @@ export class CheckFileWriterService {
       call: step.call,
       with: step.with,
       pause: step.pause,
+      use: step.use,
       timeoutMs: step.timeoutMs,
       assert: step.assert?.map((assertion) => this.orderAssertion(assertion)),
       extract: step.extract?.map((extraction) => this.orderExtraction(extraction)),

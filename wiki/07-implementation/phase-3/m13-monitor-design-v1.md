@@ -131,7 +131,7 @@ Full interfaces: appendix §A. Summary:
 - **Files.** `monitors/*.monitor.yml` (one check per file) and an optional `monitors/environments.yml`. YAML is read
   through `YamlSourceService`, so every diagnostic has a file, line and column; Ajv validates against
   `monitorCheckFileSchema` (`JSONSchemaType<IMonitorCheckFile>`). `monitor schema` prints it for editors.
-- **Steps.** Exactly one of `request`, `call` or `pause` per step. `request` takes `method` and `url` or `path`
+- **Steps.** Exactly one of `request`, `call` or `pause` per step (and `use`, added 2026-12-12: see F48). `request` takes `method` and `url` or `path`
   (joined to `{{baseUrl}}`), `headers`, `query`, and one body: `json`, `form`, `multipart` or `text`. `call` names an
   SDK-model method by its resource path (`cards.retrieve`, `accounts.cards.list`) with `with:` arguments by the
   SDK's parameter names. `pause` is a duration from `1s` to `180s` (the larger of Runscope's two limits, raw 10 §1.2).

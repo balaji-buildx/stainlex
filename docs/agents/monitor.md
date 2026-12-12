@@ -65,7 +65,7 @@ stainlex monitor run --no-notify
 - `name` (required): unique, lower case letters, digits and `-`.
 - `description`, `environment` (a key of `environments.yml`), `schedule`, `notify`, `slack`, `retries`, `timeoutMs`,
   `variables`.
-- `steps` (required, 1 to 100). Each step has exactly one of `request`, `call` or `pause`.
+- `steps` (required, 1 to 100). Each step has exactly one of `request`, `call`, `pause` or `use` ([monitor-steps](monitor-steps.md)).
 - `schedule` has exactly one of `every` (`1m` to `1d`, in `m`, `h` or `d`) or `cron` (five fields, UTC; no `L`, `W`,
   `#` or seconds).
 - `notify` is `failures` (the default) or `every-run`.

@@ -1,0 +1,38 @@
+---
+title: stainlex monitor, reusing steps, a guide for AI agents
+---
+# stainlex monitor: reusing steps
+
+This page extends [the monitor guide](monitor.md), section 2. Read that first.
+
+## A `use` step
+
+A `use` step runs another check's steps in its place, as a Runscope subtest runs another test:
+
+```yaml
+name: orders
+variables:
+  userId: u1
+steps:
+  - use: login
+  - request:
+      method: GET
+      url: https://api.example.test/orders
+      headers:
+        x-token: "{{token}}"
+```
+
+- It takes only `use` (the other check's `name`), `name` and `note`.
+- The used steps run inline, in this check's environment and with its variables, so they see every variable set before
+  the `use`, and every value they extract (`token` above) is visible to the steps after it.
+- The used check's own `variables`, `environment`, `schedule` and `retries` do not apply; its steps keep their own
+  timeouts. Every `{{env.NAME}}` the used check reads must be set for this check to run.
+- In reports each used step is numbered in this check's run and labelled `login / <its label>`.
+- A `use` inside a used check is expanded too.
+
+## Diagnostics
+
+| Code | Severity | Fix |
+|---|---|---|
+| `Monitor/UsedCheckUnknown` | Error | A `use` step names a check that no valid check file declares, directly or through another check's `use`. Fix the name, or add the check; for an imported Runscope subtest, import the test the import report lists. The check is left out of the run. |
+| `Monitor/UsedCheckCycle` | Error | `use` steps run in a cycle: a check uses itself, or `a` uses `b` and `b` uses `a`. Remove one `use` from the cycle. Each check in it is left out of the run. |

@@ -53,12 +53,17 @@ steps:
       - { source: json, path: "$.id", is: equals, value: "{{ownerId}}" }
 ```
 
-- **Steps.** Each step is one of three kinds:
+- **Steps.** Each step is one of three kinds, and a fourth was added on 2026-12-12 (below):
   - `request`: a raw request with method, url or path, headers, query and body (JSON, form and multipart);
   - `call`: an SDK-model operation such as `cards.retrieve`. The monitor builds the request from `IMethodModel`
     (path, query, security), so it shares names with the generated SDK ([F6](f06-resources-and-methods.md));
   - `pause`: wait a set time. Runscope's pause limit is 1–180 s in its guide and 1–120 s in its API reference
-    ([raw 10 §1.2](../99-method/raw/10-monitor-research.md)); stainlex takes one limit, set in M13.
+    ([raw 10 §1.2](../99-method/raw/10-monitor-research.md)); stainlex takes one limit, set in M13;
+  - `use` (added 2026-12-12, the maintainer's ruling): `use: <check>` runs another check's steps inline, as a Runscope
+    subtest runs another test. They run in the caller's environment and variables (Runscope's
+    `use_parent_environment: true`), and what they extract is visible to the steps after. A `use` step takes only
+    `name` and `note`. An unknown check raises `Monitor/UsedCheckUnknown` and a cycle `Monitor/UsedCheckCycle`, each
+    through [F4](f04-diagnostics.md).
 - **Environments and variables.**
   - Base URLs come from the spec's servers or the config's environments ([F10](f10-client-and-environments.md)).
   - Variables are `{{var}}`. Secrets are `{{env.NAME}}`, read from the process environment.

@@ -37,7 +37,7 @@ enum MonitorNotifyMode { everyRun = 'every-run', failures = 'failures' }
 ### A.2 Steps and requests
 
 ```ts
-interface IMonitorStepConfig {          // exactly one of request, call, pause
+interface IMonitorStepConfig {          // exactly one of request, call, pause, use (use?: string, a check name; F48, 2026-12-12)
   name?: string;
   note?: string;
   request?: IMonitorRequestConfig;

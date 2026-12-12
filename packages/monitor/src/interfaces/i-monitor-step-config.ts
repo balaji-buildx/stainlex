@@ -6,7 +6,7 @@ import type { IMonitorRequestConfig } from './i-monitor-request-config.js';
 import type { IMonitorStepScriptsConfig } from './i-monitor-step-scripts-config.js';
 
 /**
- * One step of a check (F48, appendix A.2). Exactly one of `request`, `call` and `pause` is set.
+ * One step of a check (F48, appendix A.2). Exactly one of `request`, `call`, `pause` and `use` is set.
  */
 export interface IMonitorStepConfig {
   /** A label for reports. */
@@ -21,6 +21,11 @@ export interface IMonitorStepConfig {
   with?: Record<string, JsonValue>;
   /** A wait, `/^\d+s$/`, from `1s` to `180s`. */
   pause?: string;
+  /**
+   * Another check, by name, whose steps run here inline with this check's variables and environment; what they
+   * extract is visible to the steps after this one. A `use` step carries only `name` and `note`.
+   */
+  use?: string;
   /** This step's timeout in milliseconds, replacing the check's. */
   timeoutMs?: number;
   /** Assertions on the response. */
