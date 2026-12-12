@@ -243,6 +243,13 @@ code, except at Fatal severity.
 | `Monitor/GenerateMethodSkipped` | Warning | `monitor generate` left out a `list` or `retrieve` method it could not write a step for | [F48](f48-stainlex-monitor.md) |
 | `Monitor/ReportFileUnwritable` | Error | `monitor run` could not write the HTML run report; the run's result is still printed and the state kept | [F48](f48-stainlex-monitor.md) |
 | `Monitor/EnvironmentUnknown` | Error | The environment a check names (its own or `--environment`) is neither in `environments.yml` nor in the SDK model; the check is skipped | [F48](f48-stainlex-monitor.md) |
+| `Monitor/BundleScriptUnsupported` | Error | `monitor bundle --target cloudflare-workers` finds a `before` or `after` script | [F48](f48-stainlex-monitor.md) |
+| `Monitor/BundleTooLarge` | Error | the AWS bundle's function and layer exceed 250 MB unzipped (L-QUO) | [F48](f48-stainlex-monitor.md) |
+| `Monitor/RunLeaseHeld` | Warning | a run could not take the run lease; it ran nothing | [F48](f48-stainlex-monitor.md) |
+| `Monitor/StateConflict` | Warning | the state changed since the run read it; this run's state was not written | [F48](f48-stainlex-monitor.md) |
+| `Monitor/StateUnwritable` | Error | the state store failed to write; the run's report and Slack stand | [F48](f48-stainlex-monitor.md) |
+
+2026-12-12: five serverless-runner codes added (M16, task 1003).
 
 **Dated 2026-12-11 (F48).** The Monitor/* family: the 16 rows at the end of the table above, from the M13 design appendix §E; **dated 2026-12-11 (task 951)** `Monitor/RunscopeRequestFailed` and `Monitor/RunscopeTokenMissing` follow them, raised by the Runscope bucket pull; **dated 2026-12-11 (task 970)** `Monitor/GenerateMethodSkipped` follows, raised by `monitor generate` (the name is provisional, on the names page, task 990). **Dated 2026-12-11 (task 941)** `Monitor/ReportFileUnwritable` follows, raised by `monitor run` when the `--report-file` cannot be written (name provisional, task 990). **Dated 2026-12-11 (final review)** `Monitor/EnvironmentUnknown` follows, raised by `monitor run` pre-flight when a named environment resolves nowhere, instead of falling back to the spec's first server (name provisional, task 990).
 

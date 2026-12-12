@@ -147,4 +147,9 @@ export const stainlexDiagnostics: readonly IDiagnosticDefinition[] = [
   { code: 'Monitor/GenerateMethodSkipped', allowedSeverities: [DiagnosticSeverity.warning], owner: 'F48' },
   { code: 'Monitor/ReportFileUnwritable', allowedSeverities: [DiagnosticSeverity.error], owner: 'F48' },
   { code: 'Monitor/EnvironmentUnknown', allowedSeverities: [DiagnosticSeverity.error], owner: 'F48' },
+  { code: 'Monitor/BundleScriptUnsupported', allowedSeverities: [DiagnosticSeverity.error], owner: 'F48' },
+  { code: 'Monitor/BundleTooLarge', allowedSeverities: [DiagnosticSeverity.error], owner: 'F48' },
+  { code: 'Monitor/RunLeaseHeld', allowedSeverities: [DiagnosticSeverity.warning], owner: 'F48' },
+  { code: 'Monitor/StateConflict', allowedSeverities: [DiagnosticSeverity.warning], owner: 'F48' },
+  { code: 'Monitor/StateUnwritable', allowedSeverities: [DiagnosticSeverity.error], owner: 'F48' },
 ];
