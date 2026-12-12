@@ -65,6 +65,17 @@ export const valuelessOperators: ReadonlySet<ComparisonOperator> = new Set([
   ComparisonOperator.isNumber,
 ]);
 
+/**
+ * The operators that order two numbers (appendix A.4), so an imported numeric-looking string value is written as a
+ * number (fix round 4, 2026-12-12).
+ */
+export const orderedOperators: ReadonlySet<ComparisonOperator> = new Set([
+  ComparisonOperator.lessThan,
+  ComparisonOperator.lessThanOrEqual,
+  ComparisonOperator.greaterThan,
+  ComparisonOperator.greaterThanOrEqual,
+]);
+
 /** The sources whose actual is a number, so an `equals` value is written as a number (appendix A.4). */
 export const numericAssertionSources: ReadonlySet<AssertionSource> = new Set([
   AssertionSource.status,

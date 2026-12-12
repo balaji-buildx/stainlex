@@ -132,6 +132,16 @@ describe('RunscopeAssertionMapperService, comparisons (mapping page section 3)',
     expect(mapped.value?.value).toBe(42);
   });
 
+  it.each(['is_less_than', 'is_less_than_or_equal', 'is_greater_than', 'is_greater_than_or_equal'])(
+    'writes a numeric-looking %s value as a number (fix round 4)',
+    (comparison) => {
+      const mapped = map({ source: 'response_time', comparison, value: '800' });
+      expect(mapped.value?.value).toBe(800);
+      const json = map({ source: 'response_json', comparison, property: 'n', value: '1.5' });
+      expect(json.value?.value).toBe(1.5);
+    },
+  );
+
   it('keeps an equal_number value that is one template, compared as a number at run time', () => {
     const mapped = map({
       source: 'response_json',

@@ -2,6 +2,7 @@ import { wholeTemplatePattern } from '../constants/monitor-literal.constant.js';
 import { runscopeConfirmNameAction } from '../constants/runscope-environment-names.constant.js';
 import {
   numericAssertionSources,
+  orderedOperators,
   runscopeAssertionSources,
   runscopeComparisons,
   runscopeNumberEqualName,
@@ -184,7 +185,7 @@ export class RunscopeAssertionMapperService {
   ): IMappedValue<AssertionDetail> {
     const value = assertion.value ?? '';
     const isNumberEqual = assertion.comparison === runscopeNumberEqualName;
-    if (!isNumberEqual && !this.isNumericEquality(source, operator)) {
+    if (!isNumberEqual && !this.isNumericComparison(source, operator)) {
       return { value: { value }, items: [] };
     }
     const templated = this.keepTemplatedNumber(assertion, at);
@@ -221,10 +222,14 @@ export class RunscopeAssertionMapperService {
     return { value: { value }, items: [this.itemBuilder.exact(at, reason)] };
   }
 
-  private isNumericEquality(source: AssertionSource, operator: ComparisonOperator): boolean {
+  /**
+   * Whether the comparison reads its value as a number, so a numeric-looking string is written as one: an ordered
+   * comparison (`is_less_than`, `is_greater_than*`) on any source (fix round 4), or an equality on a numeric source.
+   */
+  private isNumericComparison(source: AssertionSource, operator: ComparisonOperator): boolean {
     const isEquality =
       operator === ComparisonOperator.equals || operator === ComparisonOperator.notEquals;
-    return isEquality && numericAssertionSources.has(source);
+    return orderedOperators.has(operator) || (isEquality && numericAssertionSources.has(source));
   }
 
   private toFiniteNumber(value: string | number): number | null {
