@@ -16,6 +16,7 @@ export { MonitorNotificationStatus } from './enums/monitor-notification-status.e
 export { MonitorNotifyMode } from './enums/monitor-notify-mode.enum.js';
 export { MonitorStepStatus } from './enums/monitor-step-status.enum.js';
 export { ScriptPhase } from './enums/script-phase.enum.js';
+export type { IApiModelSnapshot } from './interfaces/i-api-model-snapshot.js';
 export type { IApiModelLoader } from './interfaces/i-api-model-loader.js';
 export type { ICheckExplanation } from './interfaces/i-check-explanation.js';
 export type { IMonitorApiModel } from './interfaces/i-monitor-api-model.js';
@@ -275,3 +276,5 @@ export { JunitReportService } from './services/junit-report.service.js';
 export { MonitorExplainService } from './services/monitor-explain.service.js';
 export type { IDaemonPassMemory } from './interfaces/i-daemon-pass-memory.js';
 export type { IDaemonPassScope } from './interfaces/i-daemon-pass-scope.js';
+export { ApiModelSnapshotService } from './services/api-model-snapshot.service.js';
+export { BundledApiModelLoader } from './services/bundled-api-model-loader.service.js';
