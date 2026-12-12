@@ -1,0 +1,21 @@
+/**
+ * The flags of `stainlex monitor run`, as commander parses them (F48, design §3.4).
+ */
+export interface IMonitorRunCommandOptions {
+  /** `--dir`: the directory of the check files. */
+  dir: string;
+  /** `--state`: the state file. */
+  state: string;
+  /** `--due`: run only the checks whose schedule is due; `false` when not given. */
+  due: boolean;
+  /** `--environment <name>`: the environment to run in; absent for each check's own. */
+  environment?: string;
+  /** `--label <text>`: the label the report and the Slack header carry; absent for the default. */
+  label?: string;
+  /** `--runner-interval <d>`: the CI runner's interval in milliseconds, already parsed; absent when there is none. */
+  runnerInterval?: number;
+  /** `--no-notify` sets this to `false`; `true` when not given. */
+  notify: boolean;
+  /** `--report-file <file>`: the HTML run report, by default `.stainlex/monitor-report.html`; `false` under `--no-report-file`. */
+  reportFile: string | false;
+}

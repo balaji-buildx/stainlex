@@ -13,6 +13,11 @@ export enum ToolchainKind {
   uv = 'uv',
   go = 'go',
   /**
+   * Deno, which runs a monitor's check scripts in the script sandbox (F48, M8 task 716): resolved like
+   * `go`, from its variable or `PATH`.
+   */
+  deno = 'deno',
+  /**
    * npm, which packs the TypeScript artefact of a preview (M6 task 587). It resolves to npm's CLI
    * script, not to an executable: the caller runs it with the `nodePackage` Node, because Windows
    * installs `npm` as a `.cmd` file that is never started without a shell.

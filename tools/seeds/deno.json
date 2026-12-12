@@ -1,0 +1,48 @@
+{
+  "version": "2.9.8",
+  "releaseUrl": "https://github.com/denoland/deno/releases/download/v2.9.8",
+  "platforms": [
+    {
+      "platform": "win32",
+      "arch": "x64",
+      "asset": "deno-x86_64-pc-windows-msvc.zip",
+      "sha256": "cba84b26e0df5ae7f74fc66b86a95b866872a86292ebd84fa1e959927edd93bf"
+    },
+    {
+      "platform": "linux",
+      "arch": "x64",
+      "asset": "deno-x86_64-unknown-linux-gnu.zip",
+      "sha256": "e890975bc2549807bbcc0b584ffafda72cc7c93349dd99c80483dd784f6c4609"
+    },
+    {
+      "platform": "darwin",
+      "arch": "arm64",
+      "asset": "deno-aarch64-apple-darwin.zip",
+      "sha256": "9f0bf660393da2eaff044cdc7444cb08c73f235849b61d224d825a194ce7c98e"
+    },
+    {
+      "platform": "darwin",
+      "arch": "x64",
+      "asset": "deno-x86_64-apple-darwin.zip",
+      "sha256": "4b2f5edd2639b7470f034238b321d7002d8dfb4726d8558f52c17afac370eb2c"
+    }
+  ],
+  "libraries": [
+    {
+      "specifier": "npm:chai@4.3.8",
+      "integrity": "sha512-vX4YvVVtxlfSZ2VecZgFUTU5qPCYsobVI2O9FmwEXBhDigYGQA6jRXCycIs1yJnnWbZ6/+a2zNIF5DfVCcJBFQ=="
+    },
+    {
+      "specifier": "npm:moment@2.29.4",
+      "integrity": "sha512-5LC9SOxjSc2HF6vO2CyuTDNivEdoz2IvyJJGj6X8DJ0eFyfszE0QiEd+iXmBvUP3WHxSjFH/vIsA0EN00cgr8w=="
+    },
+    {
+      "specifier": "npm:underscore@1.13.6",
+      "integrity": "sha512-+A5Sja4HP1M08MaXya7p5LvjuM7K6q/2EaC0+iovj/wOcMsTzMvDFbasi/oSapiwOlt252IqsKqPjCl7huKS0A=="
+    },
+    {
+      "specifier": "npm:crypto-js@3.1.2",
+      "integrity": "sha512-egolhMvFgIelOG34Goj51J6MUEMr2X8mSam6+54pXiPxcOAfRU68CgsELFsEI5hXZLk0hvUwc7y1VuHi+5RMIQ=="
+    }
+  ]
+}

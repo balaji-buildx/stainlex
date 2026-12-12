@@ -1,0 +1,46 @@
+/** The most characters kept of a script's stdout and of its stderr (design §10). */
+export const scriptOutputLimitChars = 65_536;
+
+/** The V8 heap a script may use, in megabytes: `--max-old-space-size` (design §10, spike 904). */
+export const scriptHeapLimitMb = 128;
+
+/**
+ * The exit codes Deno ends with when V8 reaches its heap limit: `3` as a shell reports it (spike 904 finding 4), and
+ * `0x80000003` as Windows reports it to Node (task 957). Where V8 aborts with a signal instead, the stderr marker
+ * below is what tells.
+ */
+export const denoHeapLimitExitCodes: readonly number[] = [3, 0x80000003];
+
+/**
+ * The signals a Deno process dies of when V8 aborts at its heap limit on Linux or macOS, where the abort is a signal
+ * rather than an exit code: `SIGTRAP` or `SIGILL` from V8's immediate crash, `SIGABRT` from `abort()` (task 957 fix
+ * round 1). Core's `ChildProcessService` reports them as `signal` with a `null` exit code.
+ */
+export const denoHeapLimitSignals: readonly string[] = ['SIGTRAP', 'SIGILL', 'SIGABRT'];
+
+/** The line V8 prints on stderr when it reaches its heap limit (spike 904 finding 4). */
+export const denoHeapLimitMarker = 'Fatal JavaScript out of memory';
+
+/** The command that seeds Deno and its script libraries offline (task 911), named when the cache misses. */
+export const denoSeedCommand = 'pnpm seed:deno';
+
+/**
+ * A host Deno's `--allow-net` may name: a DNS name or an IPv4 address, or a bracketed IPv6 address, with an optional
+ * port. Anything else (a comma above all, which would add a host) is refused before Deno starts.
+ */
+export const allowedHostPattern =
+  /^(?:[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*|\[[0-9A-Fa-f:.]+\])(?::\d{1,5})?$/u;
+
+/**
+ * How long one before or after script may run, in milliseconds (design §10; Runscope's own limit is UNCONFIRMED).
+ * The step executor cuts it to the step's timeout, which the check runner has already cut to the check's deadline.
+ */
+export const scriptTimeoutMs = 5_000;
+
+/**
+ * How long Deno may take to start before the script runs, in milliseconds, added to the process timeout and never to
+ * the script's own limit (F48, appendix K). A cold start (the first run after boot, or a loaded machine) was measured
+ * at 5 to 9 s; the shim bounds the script itself by `timeoutMs`, so this allowance only widens the process's kill
+ * time, which the check's deadline still cuts.
+ */
+export const denoStartupAllowanceMs = 15_000;

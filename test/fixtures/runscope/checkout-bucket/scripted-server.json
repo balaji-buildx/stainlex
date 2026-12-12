@@ -1,0 +1,392 @@
+[
+  {
+    "method": "POST",
+    "path": "/carts",
+    "responses": [
+      {
+        "action": "respond",
+        "status": 201,
+        "body": {
+          "id": "cart-1",
+          "currency": "GBP"
+        }
+      }
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/carts/cart-1/items",
+    "responses": [
+      {
+        "action": "respond",
+        "status": 200,
+        "body": {
+          "itemId": "item-1",
+          "quantity": 2
+        }
+      }
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/carts/cart-1",
+    "responses": [
+      {
+        "action": "respond",
+        "status": 200,
+        "body": {
+          "id": "cart-1",
+          "total": 2000
+        }
+      },
+      {
+        "action": "respond",
+        "status": 200,
+        "body": {
+          "id": "cart-1",
+          "total": 0
+        }
+      }
+    ]
+  },
+  {
+    "method": "DELETE",
+    "path": "/carts/cart-1/items/item-1",
+    "responses": [
+      {
+        "action": "respond",
+        "status": 204
+      }
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/carts",
+    "responses": [
+      {
+        "action": "respond",
+        "status": 200,
+        "body": {
+          "carts": []
+        }
+      }
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/carts/missing",
+    "responses": [
+      {
+        "action": "respond",
+        "status": 404,
+        "body": {
+          "error": "not_found"
+        }
+      }
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/health",
+    "responses": [
+      {
+        "action": "respond",
+        "status": 200,
+        "body": {
+          "status": "up"
+        }
+      }
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/payments",
+    "responses": [
+      {
+        "action": "respond",
+        "status": 201,
+        "body": {
+          "id": "pay-1",
+          "status": "pending"
+        }
+      }
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/payments/pay-1",
+    "responses": [
+      {
+        "action": "respond",
+        "status": 200,
+        "body": {
+          "id": "pay-1",
+          "status": "pending"
+        }
+      },
+      {
+        "action": "respond",
+        "status": 200,
+        "body": {
+          "id": "pay-1",
+          "status": "captured"
+        }
+      }
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/payments/pay-1/capture",
+    "responses": [
+      {
+        "action": "respond",
+        "status": 200,
+        "body": {
+          "id": "pay-1",
+          "status": "captured"
+        }
+      }
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/payments/pay-1/refunds",
+    "responses": [
+      {
+        "action": "respond",
+        "status": 201,
+        "body": {
+          "id": "ref-1",
+          "amount": 500
+        }
+      }
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/payments/pay-1/refunds/ref-1",
+    "responses": [
+      {
+        "action": "respond",
+        "status": 200,
+        "body": {
+          "id": "ref-1",
+          "amount": 500
+        }
+      }
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/payments",
+    "responses": [
+      {
+        "action": "respond",
+        "status": 200,
+        "body": {
+          "payments": []
+        }
+      }
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/payments/missing",
+    "responses": [
+      {
+        "action": "respond",
+        "status": 404,
+        "body": {
+          "error": "not_found"
+        }
+      }
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/orders",
+    "responses": [
+      {
+        "action": "respond",
+        "status": 201,
+        "body": {
+          "id": "ord-1"
+        }
+      }
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/orders/ord-1",
+    "responses": [
+      {
+        "action": "respond",
+        "status": 200,
+        "body": {
+          "id": "ord-1",
+          "state": "placed"
+        }
+      },
+      {
+        "action": "respond",
+        "status": 200,
+        "body": {
+          "id": "ord-1",
+          "state": "cancelled"
+        }
+      }
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/orders/ord-1/receipt",
+    "responses": [
+      {
+        "action": "respond",
+        "status": 200,
+        "body": {
+          "lines": [
+            {
+              "sku": "sku-1"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/orders",
+    "responses": [
+      {
+        "action": "respond",
+        "status": 200,
+        "body": {
+          "orders": []
+        }
+      }
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/orders/ord-1/cancel",
+    "responses": [
+      {
+        "action": "respond",
+        "status": 200,
+        "body": {
+          "id": "ord-1",
+          "state": "cancelled"
+        }
+      }
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/products",
+    "responses": [
+      {
+        "action": "respond",
+        "status": 200,
+        "body": {
+          "products": []
+        }
+      }
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/products/sku-1",
+    "responses": [
+      {
+        "action": "respond",
+        "status": 200,
+        "body": {
+          "sku": "sku-1",
+          "priceId": "price-1"
+        }
+      }
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/prices/price-1",
+    "responses": [
+      {
+        "action": "respond",
+        "status": 200,
+        "body": {
+          "amount": 1000
+        }
+      }
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/products/sku-1/stock",
+    "responses": [
+      {
+        "action": "respond",
+        "status": 200,
+        "body": {
+          "available": 12
+        }
+      }
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/products/missing",
+    "responses": [
+      {
+        "action": "respond",
+        "status": 404,
+        "body": {
+          "error": "not_found"
+        }
+      }
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/status",
+    "responses": [
+      {
+        "action": "respond",
+        "status": 200,
+        "body": {
+          "status": "up"
+        }
+      }
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/currencies",
+    "responses": [
+      {
+        "action": "respond",
+        "status": 200,
+        "body": {
+          "codes": [
+            "GBP",
+            "EUR"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/products/search",
+    "responses": [
+      {
+        "action": "respond",
+        "status": 200,
+        "body": {
+          "results": []
+        }
+      }
+    ]
+  }
+]

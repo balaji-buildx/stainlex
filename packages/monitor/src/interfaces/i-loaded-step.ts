@@ -1,0 +1,13 @@
+import type { IMonitorStepConfig } from './i-monitor-step-config.js';
+
+/** One step of a loaded check, with what the loader works out for it (appendix 2 §J.1). */
+export interface ILoadedStep {
+  /** The step as written (appendix A.2). */
+  config: IMonitorStepConfig;
+  /** 1-based position among the check's steps; the step number in reports. */
+  index: number;
+  /** The step's name, else `METHOD` and the path template (or URL) of a request, else the `call` name. */
+  label: string;
+  /** The step's `timeoutMs`, else the check's, else 30000. */
+  timeoutMs: number;
+}

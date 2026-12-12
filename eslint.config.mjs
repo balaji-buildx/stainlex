@@ -284,6 +284,13 @@ export default tseslint.config(
     },
   },
 
+  // A Worker has no reporter: the Workers runner's one anomaly line (a held run lease or a failed run, which no Slack
+  // card reports) goes to the Worker's logs through `console.error`, and nothing else prints.
+  {
+    files: ['packages/monitor-runners/src/services/cloudflare-workers.handler-factory.ts'],
+    rules: { 'no-console': ['error', { allow: ['error'] }] },
+  },
+
   // `pnpm parity:fetch` and `pnpm reference:fetch` run under plain Node, outside any reporter, and print
   // which files they stored.
   {
@@ -296,10 +303,15 @@ export default tseslint.config(
     rules: { 'no-console': 'off' },
   },
 
-  // The two files that legitimately read the process environment: the schema that validates it,
-  // and the EnvService that hands it out typed.
+  // The files that legitimately read the process environment: the schema that validates it, the
+  // EnvService that hands it out typed, and the Lambda runner's IRunnerEnvironment, which hands the
+  // function's variables to the monitor run (M16 design §5.3; core is not in that runtime).
   {
-    files: ['packages/core/src/schemas/env.schema.ts', 'packages/core/src/services/env.service.ts'],
+    files: [
+      'packages/core/src/schemas/env.schema.ts',
+      'packages/core/src/services/env.service.ts',
+      'packages/monitor-runners/src/services/process.runner-environment.ts',
+    ],
     rules: { 'no-restricted-properties': ['error', ...processStreamRestrictions] },
   },
 
@@ -325,7 +337,8 @@ export default tseslint.config(
   // applies here, because those protect the SDK's users rather than our taste. Must sit after the
   // strict tier, because a flat config's later entry is the one that wins.
   {
-    files: ['packages/targets/*/runtime/**/*.ts'],
+    // The monitor's `sandbox/` scripts (F48 task 905) run inside the Deno sandbox and follow the same block.
+    files: ['packages/targets/*/runtime/**/*.ts', 'packages/monitor/sandbox/**/*.ts'],
     rules: {
       '@typescript-eslint/naming-convention': 'off',
       ...sizeRulesOff(),
@@ -388,6 +401,8 @@ export default tseslint.config(
       'tools/**/*.{js,mjs}',
       // The action's bundle and metadata scripts, run by its `pnpm build`.
       'apps/action/tools/*.mjs',
+      // The monitor runners' runtime build, run by its `pnpm build`.
+      'packages/monitor-runners/tools/*.mjs',
       'eslint.config.mjs',
     ],
     languageOptions: { globals: { ...globals.node } },

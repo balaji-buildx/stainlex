@@ -1,4 +1,12 @@
+import { runnerEnvironmentVariables } from '@stainlex/monitor-runners';
+
 import { isolatedEnvironmentKeys } from '../constants/isolated-environment-keys.constant.js';
+
+/** The port `monitor serve` listens on when `PORT` is not set: Cloud Run's default (G16). */
+const defaultServePort = 8080;
+
+/** Where Deno's cache lives when `STAINLEX_DENO_DIR` is not set, relative to the working directory. */
+const defaultDenoDirectory = '.cache/deno-dir';
 
 /**
  * The only reader of the process environment in stainlex (conventions §3).
@@ -10,6 +18,44 @@ import { isolatedEnvironmentKeys } from '../constants/isolated-environment-keys.
  * nowhere else.
  */
 export class EnvService {
+  /**
+   * Reads the directory Deno keeps its cache in (`STAINLEX_DENO_DIR`), which the script sandbox and
+   * the Docker image share (F48, tasks 957 and 945).
+   *
+   * @returns the variable's value, or {@link defaultDenoDirectory} when it is unset or empty.
+   */
+  resolveDenoDirectory(): string {
+    const configured = process.env.STAINLEX_DENO_DIR;
+    return configured === undefined || configured === '' ? defaultDenoDirectory : configured;
+  }
+
+  /**
+   * Reads the port `monitor serve` listens on (`PORT`, which Cloud Run sets, G16).
+   *
+   * @returns the variable as a port number, or {@link defaultServePort} when it is unset or not a whole number from 0 to 65535.
+   */
+  resolvePort(): number {
+    const configured = process.env.PORT;
+    const port = Number(configured);
+    const isPort =
+      configured !== undefined &&
+      configured !== '' &&
+      Number.isInteger(port) &&
+      port >= 0 &&
+      port <= 65_535;
+    return isPort ? port : defaultServePort;
+  }
+
+  /**
+   * Reads the named environment every check of a serverless deploy runs against (`STAINLEX_MONITOR_ENVIRONMENT`).
+   *
+   * @returns the variable's value, or `null` when it is unset or empty, so each check uses its own.
+   */
+  resolveMonitorEnvironmentName(): string | null {
+    const name = process.env[runnerEnvironmentVariables.environment];
+    return name === undefined || name === '' ? null : name;
+  }
+
   /**
    * Reads stainlex's own environment, for a front end whose inputs arrive there, such as the CI
    * action's `INPUT_*` variables (F40).

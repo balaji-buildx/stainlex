@@ -146,6 +146,18 @@ export function describeWrongGo(version, localVersion) {
 }
 
 /**
+ * Lists what this machine lacks that `pnpm check` does not yet need: Deno, advisory until the script sandbox
+ * (task 957) needs it, so `pnpm check` stays green where Deno is absent.
+ *
+ * @param {import('./interfaces/toolchain-check.interface.ts').IToolchainProbes} probes - the machine.
+ * @returns {string[]} the `Toolchain/NotFound` line when Deno is missing; empty when it is found.
+ */
+export function findAdvisoryToolchains(probes) {
+  const { problem } = resolveToolchain(probes, ToolchainKind.deno);
+  return problem === null ? [] : [problem];
+}
+
+/**
  * Lists what `pnpm check` needs and this machine lacks.
  *
  * @param {import('./interfaces/toolchain-check.interface.ts').IToolchainProbes} probes - the machine.
@@ -171,6 +183,9 @@ if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.a
   const problems = findMissingToolchains(createMachineProbes());
   for (const problem of problems) {
     console.error(problem);
+  }
+  for (const advisory of findAdvisoryToolchains(createMachineProbes())) {
+    console.warn(`warning (advisory, not a failure): ${advisory}`);
   }
   if (problems.length > 0) {
     process.exitCode = 1;

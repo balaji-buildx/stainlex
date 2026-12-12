@@ -1,0 +1,129 @@
+[
+  {
+    "method": "POST",
+    "path": "/oauth/token",
+    "responses": [
+      {
+        "action": "respond",
+        "status": 200,
+        "body": {
+          "access_token": "fixture-access-token",
+          "expires_in": 3600
+        }
+      },
+      {
+        "action": "respond",
+        "status": 200,
+        "body": {
+          "access_token": "fixture-access-token",
+          "expires_in": 3600
+        }
+      }
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/profile",
+    "responses": [
+      {
+        "action": "respond",
+        "status": 200,
+        "body": {
+          "id": "user-1"
+        }
+      },
+      {
+        "action": "respond",
+        "status": 200,
+        "body": {
+          "id": "user-1"
+        }
+      }
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/users/user-1/grants",
+    "responses": [
+      {
+        "action": "respond",
+        "status": 200,
+        "body": {
+          "grants": []
+        }
+      }
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/oauth/revoke",
+    "responses": [
+      {
+        "action": "respond",
+        "status": 200,
+        "body": {
+          "revoked": true
+        }
+      }
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/admin/status",
+    "responses": [
+      {
+        "action": "respond",
+        "status": 200,
+        "body": {
+          "status": "up"
+        }
+      },
+      {
+        "action": "respond",
+        "status": 401,
+        "body": {
+          "error": "unauthorized"
+        }
+      }
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/admin/users",
+    "responses": [
+      {
+        "action": "respond",
+        "status": 200,
+        "body": {
+          "users": []
+        }
+      }
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/keys/check",
+    "responses": [
+      {
+        "action": "respond",
+        "status": 200,
+        "body": {
+          "valid": true
+        }
+      }
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/signed",
+    "responses": [
+      {
+        "action": "respond",
+        "status": 200,
+        "body": {
+          "valid": true
+        }
+      }
+    ]
+  }
+]

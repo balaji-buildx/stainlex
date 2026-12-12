@@ -1,0 +1,10 @@
+# Imported from Runscope bucket checkout-bucket
+environments:
+  Production:
+    baseUrl: https://checkout.monitor.invalid
+    variables:
+      apiKey: "{{env.RUNSCOPE_API_KEY}}"
+      webhookSecret: "{{env.RUNSCOPE_WEBHOOK_SECRET}}"
+      merchantToken: "{{env.RUNSCOPE_MERCHANT_TOKEN}}"
+  Shared:
+    baseUrl: https://checkout.monitor.invalid

@@ -1,0 +1,93 @@
+[
+  {
+    "method": "POST",
+    "path": "/signed",
+    "responses": [
+      {
+        "action": "respond",
+        "status": 200,
+        "body": {
+          "accepted": true,
+          "id": "sig-1"
+        }
+      }
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/signed/sig-1",
+    "responses": [
+      {
+        "action": "respond",
+        "status": 200,
+        "body": {
+          "id": "sig-1"
+        }
+      }
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/items",
+    "responses": [
+      {
+        "action": "respond",
+        "status": 200,
+        "body": {
+          "items": [
+            {
+              "name": "alpha"
+            },
+            {
+              "name": "beta"
+            },
+            {
+              "name": "gamma"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/items/alpha",
+    "responses": [
+      {
+        "action": "respond",
+        "status": 200,
+        "body": {
+          "name": "alpha"
+        }
+      }
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/report",
+    "responses": [
+      {
+        "action": "respond",
+        "status": 200,
+        "body": {
+          "generatedAt": "2026-01-01T00:00:00Z",
+          "body": "fixture",
+          "digest": "4f8f8f2d3b9f1e6f0ea7a1c6d4e2f7b0"
+        }
+      }
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/ping",
+    "responses": [
+      {
+        "action": "respond",
+        "status": 200,
+        "body": {
+          "pong": true
+        }
+      }
+    ]
+  }
+]

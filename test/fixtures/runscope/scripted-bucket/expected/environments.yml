@@ -1,0 +1,4 @@
+# Imported from Runscope bucket scripted-bucket
+environments:
+  Shared:
+    baseUrl: https://scripted.monitor.invalid

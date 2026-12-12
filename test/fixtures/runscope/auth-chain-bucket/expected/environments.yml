@@ -1,0 +1,8 @@
+# Imported from Runscope bucket auth-chain-bucket
+environments:
+  Production:
+    baseUrl: https://auth.monitor.invalid
+    variables:
+      clientSecret: "{{env.RUNSCOPE_CLIENT_SECRET}}"
+  Shared:
+    baseUrl: https://auth.monitor.invalid

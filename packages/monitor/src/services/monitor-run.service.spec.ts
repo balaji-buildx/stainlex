@@ -1,0 +1,545 @@
+import {
+  createConformanceModule,
+  ScriptedAction,
+  type IScriptedRoute,
+  type IScriptedServerHandle,
+} from '@stainlex/conformance';
+import { createSourcePositionsModule } from '@stainlex/source-positions';
+import { Ajv } from 'ajv';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+
+import { SpecPointerService } from '@stainlex/openapi';
+
+import { runnerLabels } from '../constants/monitor-run-links.constant.js';
+import { MonitorCheckStatus } from '../enums/monitor-check-status.enum.js';
+import type { IApiModelLoader } from '../interfaces/i-api-model-loader.js';
+import type { IMonitorApiModel } from '../interfaces/i-monitor-api-model.js';
+import type { IMonitorHttpExchange } from '../interfaces/i-monitor-http-exchange.js';
+import type { IMonitorHttpRequest } from '../interfaces/i-monitor-http-request.js';
+import type { IMonitorRunReport } from '../interfaces/i-monitor-run-report.js';
+import type { IMonitorRunRequest } from '../interfaces/i-monitor-run-request.js';
+import type { IMonitorState } from '../interfaces/i-monitor-state.js';
+import type { IMonitorStateRead } from '../interfaces/i-monitor-state-read.js';
+import type { IMonitorStateWriteOutcome } from '../interfaces/i-monitor-state-write-outcome.js';
+import type { IHttpRequester } from '../ports/http-requester.port.js';
+import type { IMonitorStateStore } from '../ports/monitor-state-store.port.js';
+import { monitorRunReportSchema } from '../schemas/monitor-run-report.schema.js';
+import { FakeClock, FakeTimer } from '../test-support/fake-time.spec-support.js';
+import { LoopbackOnlyHttpRequester } from '../test-support/loopback-only.spec-support.js';
+import { AjvCompilingValidatorSource } from './ajv-compiling.validator-source.js';
+import { buildCheckFileLoader, writeMonitorDirectory } from './check-file-loader.spec-support.js';
+import { CheckRunService } from './check-run.service.js';
+import { FileRunReportStore } from './file.run-report-store.js';
+import { MonitorRunService } from './monitor-run.service.js';
+import { JsonFileMonitorStateStore } from './json-file.monitor-state-store.js';
+import { NodeHttpRequester } from './node.http-requester.js';
+import { NotificationService } from './notification.service.js';
+import { SecretRedactionService } from './secret-redaction.service.js';
+import { WebhookSlackNotifier } from './webhook.slack-notifier.js';
+import { buildCardsApiModel } from './operation-model.spec-support.js';
+import { StepExecutorService } from './step-executor.service.js';
+import { RefusingScriptSandbox } from '../test-support/refusing-script-sandbox.spec-support.js';
+
+const { scriptedServer } = createConformanceModule(
+  createSourcePositionsModule().yamlSourceService,
+  { run: () => Promise.reject(new Error('this spec runs no driver')) },
+);
+const stops: Array<() => Promise<void>> = [];
+const reportValidator = new Ajv({ allErrors: true, allowUnionTypes: true }).compile(
+  monitorRunReportSchema,
+);
+let cardsModel: IMonitorApiModel;
+
+beforeAll(async () => {
+  cardsModel = await buildCardsApiModel();
+});
+
+afterEach(async () => {
+  await Promise.all(stops.splice(0).map((stop) => stop()));
+});
+
+/** Counts how often the SDK model is loaded, and answers with the model given. */
+class CountingApiModelLoader implements IApiModelLoader {
+  loads = 0;
+
+  constructor(private readonly apiModel: IMonitorApiModel | null) {}
+
+  load(): Promise<IMonitorApiModel | null> {
+    this.loads += 1;
+    return Promise.resolve(this.apiModel);
+  }
+}
+
+/** Records the most requests in flight at once, holding each one for a few event-loop turns. */
+class ConcurrencyProbe implements IHttpRequester {
+  inFlight = 0;
+
+  maxInFlight = 0;
+
+  constructor(private readonly inner: IHttpRequester) {}
+
+  async send(request: IMonitorHttpRequest, signal: AbortSignal): Promise<IMonitorHttpExchange> {
+    this.inFlight += 1;
+    this.maxInFlight = Math.max(this.maxInFlight, this.inFlight);
+    try {
+      return await this.inner.send(request, signal);
+    } finally {
+      this.inFlight -= 1;
+    }
+  }
+}
+
+/** What a spec changes in the run: the HTTP requester, the state store and request fields. */
+interface IRunMonitorOverrides {
+  requester?: IHttpRequester;
+  stateStore?: IMonitorStateStore;
+  request?: Partial<IMonitorRunRequest>;
+}
+
+/** The JSON file store's reads with a revision, and a write that answers with the outcome given, recording it. */
+class AnsweringStateStore implements IMonitorStateStore {
+  readonly writtenRevisions: Array<string | null> = [];
+
+  private readonly inner = new JsonFileMonitorStateStore(new AjvCompilingValidatorSource());
+
+  constructor(private readonly outcome: IMonitorStateWriteOutcome) {}
+
+  async read(path: string): Promise<IMonitorStateRead> {
+    return { ...(await this.inner.read(path)), revision: 'generation-7' };
+  }
+
+  write(
+    _path: string,
+    _state: IMonitorState,
+    revision: string | null,
+  ): Promise<IMonitorStateWriteOutcome> {
+    this.writtenRevisions.push(revision);
+    return Promise.resolve(this.outcome);
+  }
+}
+
+/** A store whose read answers with a problem, and which counts the writes it is asked for. */
+class UnreadableStateStore implements IMonitorStateStore {
+  writes = 0;
+
+  /** @param isAccessFailure - `true` when the store could not be reached, `false` for invalid content. */
+  constructor(private readonly isAccessFailure: boolean) {}
+
+  read(_path: string): Promise<IMonitorStateRead> {
+    return Promise.resolve({
+      state: { schemaVersion: 1, checks: [] },
+      problem: 'the bucket answered 503',
+      revision: null,
+      isAccessFailure: this.isAccessFailure,
+    });
+  }
+
+  write(): Promise<IMonitorStateWriteOutcome> {
+    this.writes += 1;
+    return Promise.resolve({ isWritten: true, problem: null, isConflict: false });
+  }
+}
+
+/** Starts a scripted server on the routes given. */
+async function startServer(routes: IScriptedRoute[]): Promise<IScriptedServerHandle> {
+  const handle = await scriptedServer.start(routes);
+  stops.push(() => handle.stop());
+  return handle;
+}
+
+/** A GET route answering `count` times with `status`, each after `delayMs`. */
+function routeOf(path: string, status: number, count: number, delayMs = 0): IScriptedRoute {
+  return {
+    method: 'GET',
+    path,
+    responses: Array.from({ length: count }, () => ({
+      action: ScriptedAction.delayHeaders,
+      status,
+      delayMs,
+      body: { id: 'c1' },
+    })),
+  };
+}
+
+/** A check that requests one URL and asserts a 200. */
+function requestCheck(name: string, url: string): string {
+  return [
+    `name: ${name}`,
+    'steps:',
+    '  - request:',
+    '      method: GET',
+    `      url: ${url}`,
+    '    assert:',
+    '      - source: status',
+    '        is: equals',
+    '        value: 200',
+    '',
+  ].join('\n');
+}
+
+/** A check that calls `cards.retrieve` in the `local` environment. */
+function callCheck(name: string): string {
+  return [
+    `name: ${name}`,
+    'environment: local',
+    'steps:',
+    '  - call: cards.retrieve',
+    '    with:',
+    '      card_id: c1',
+    '',
+  ].join('\n');
+}
+
+/** Runs the service over a directory and checks the report against the run report schema. */
+async function runMonitor(
+  directory: string,
+  environment: Readonly<Record<string, string>>,
+  loader: IApiModelLoader,
+  overrides: IRunMonitorOverrides = {},
+): Promise<IMonitorRunReport> {
+  const clock = new FakeClock();
+  const timer = new FakeTimer(clock);
+  const sender = overrides.requester ?? new LoopbackOnlyHttpRequester(new NodeHttpRequester(clock));
+  const service = new MonitorRunService(
+    buildCheckFileLoader(),
+    new CheckRunService(
+      new StepExecutorService(sender, timer, new RefusingScriptSandbox(), new SpecPointerService()),
+      timer,
+      clock,
+      '1.2.3',
+    ),
+    new NotificationService(new WebhookSlackNotifier(sender), timer, new SecretRedactionService()),
+    {
+      clock,
+      stateStore:
+        overrides.stateStore ?? new JsonFileMonitorStateStore(new AjvCompilingValidatorSource()),
+      reportStore: new FileRunReportStore(),
+      loadApiModel: loader,
+      validatorSource: new AjvCompilingValidatorSource(),
+    },
+  );
+  const request: IMonitorRunRequest = {
+    checkDirectory: directory,
+    statePath: `${directory}/state.json`,
+    names: [],
+    isDueOnly: false,
+    environmentName: null,
+    label: null,
+    runnerIntervalMs: null,
+    runnerLabel: null,
+    isNotifying: false,
+    repositoryRoot: directory,
+    reportPath: null,
+    overlapSkippedByName: new Map(),
+    environment,
+    buildSource: {
+      startDirectory: directory,
+      configOverride: null,
+      specOverrides: [],
+      isVerbose: false,
+      allowRemoteRefs: false,
+    },
+    ...overrides.request,
+  };
+  const report = await service.run(request, new AbortController().signal);
+  expect(reportValidator(report), JSON.stringify(reportValidator.errors)).toBe(true);
+  return report;
+}
+
+describe('MonitorRunService (F48, task 936)', () => {
+  it('skips a check whose env var is unset and fails the run', async () => {
+    const handle = await startServer([routeOf('/ok', 200, 1)]);
+    const directory = writeMonitorDirectory({
+      'keyed.monitor.yml': requestCheck('keyed', `${handle.origin}/ok?key={{env.API_KEY}}`),
+      'open.monitor.yml': requestCheck('open', `${handle.origin}/ok`),
+    });
+    const report = await runMonitor(directory, {}, new CountingApiModelLoader(null));
+    expect(report.checks.map(({ name, status }) => [name, status])).toEqual([
+      ['keyed', MonitorCheckStatus.skipped],
+      ['open', MonitorCheckStatus.passed],
+    ]);
+    expect(report.diagnostics.map(({ code }) => code)).toEqual([
+      'Monitor/EnvironmentVariableMissing',
+    ]);
+    expect(report.diagnostics[0]?.message).toContain('{{env.API_KEY}}');
+    expect(report.isFailing).toBe(true);
+    expect(handle.listRecordedRequests()).toHaveLength(1);
+  });
+
+  it('loads the API model once for three call checks', async () => {
+    const handle = await startServer([routeOf('/cards/c1', 200, 3)]);
+    const token = 'tok-run-secret-value-1';
+    const directory = writeMonitorDirectory({
+      'environments.yml': ['environments:', '  local:', `    baseUrl: ${handle.origin}`, ''].join(
+        '\n',
+      ),
+      'one.monitor.yml': callCheck('one'),
+      'two.monitor.yml': callCheck('two'),
+      'three.monitor.yml': callCheck('three'),
+    });
+    const loader = new CountingApiModelLoader(cardsModel);
+    const report = await runMonitor(directory, { CARDS_TOKEN: token }, loader);
+    expect(loader.loads).toBe(1);
+    expect(report.checks.map(({ status }) => status)).toEqual([
+      MonitorCheckStatus.passed,
+      MonitorCheckStatus.passed,
+      MonitorCheckStatus.passed,
+    ]);
+    expect(JSON.stringify(report)).not.toContain(token);
+  });
+
+  it('skips call checks with Monitor/ApiModelUnavailable when the model cannot be built', async () => {
+    const directory = writeMonitorDirectory({ 'one.monitor.yml': callCheck('one') });
+    const report = await runMonitor(directory, {}, new CountingApiModelLoader(null));
+    expect(report.checks[0]?.status).toBe(MonitorCheckStatus.skipped);
+    expect(report.diagnostics.map(({ code }) => code)).toEqual(['Monitor/ApiModelUnavailable']);
+  });
+
+  it('skips a path-only check with Monitor/ApiModelUnavailable when the spec base URL cannot be built', async () => {
+    const directory = writeMonitorDirectory({
+      'paths.monitor.yml': [
+        'name: paths',
+        'steps:',
+        '  - request: { method: GET, path: /cards }',
+        '',
+      ].join('\n'),
+    });
+    const loader = new CountingApiModelLoader(null);
+    const report = await runMonitor(directory, {}, loader);
+    expect(loader.loads).toBe(1);
+    expect(report.checks[0]?.status).toBe(MonitorCheckStatus.skipped);
+    expect(report.diagnostics.map(({ code }) => code)).toEqual(['Monitor/ApiModelUnavailable']);
+  });
+
+  it('pre-flights and redacts the env refs of the environment headers', async () => {
+    const token = 'tok-env-header-secret-1';
+    const handle = await startServer([
+      {
+        method: 'GET',
+        path: '/echo',
+        responses: [
+          { action: ScriptedAction.respond, status: 500, body: { echoed: `Bearer ${token}` } },
+        ],
+      },
+    ]);
+    const environments = [
+      'environments:',
+      '  local:',
+      '    headers:',
+      '      Authorization: "Bearer {{env.API_TOKEN}}"',
+      '',
+    ].join('\n');
+    const check = requestCheck('echo', `${handle.origin}/echo`).replace(
+      'steps:',
+      'environment: local\nsteps:',
+    );
+    const directory = writeMonitorDirectory({
+      'environments.yml': environments,
+      'echo.monitor.yml': check,
+    });
+    const report = await runMonitor(
+      directory,
+      { API_TOKEN: token },
+      new CountingApiModelLoader(null),
+    );
+    expect(handle.listRecordedRequests()[0]?.headers.authorization).toBe(`Bearer ${token}`);
+    expect(report.checks[0]?.status).toBe(MonitorCheckStatus.failed);
+    expect(JSON.stringify(report)).not.toContain(token);
+    expect(JSON.stringify(report)).toContain('{{env.API_TOKEN}}');
+    const unset = await runMonitor(directory, {}, new CountingApiModelLoader(null));
+    expect(unset.checks[0]?.status).toBe(MonitorCheckStatus.skipped);
+    expect(unset.diagnostics.map(({ code }) => code)).toEqual([
+      'Monitor/EnvironmentVariableMissing',
+    ]);
+    expect(unset.diagnostics[0]?.message).toContain('{{env.API_TOKEN}}');
+  });
+
+  it('resolves and redacts an env ref in an environment variable', async () => {
+    const token = 'tok-env-variable-secret';
+    const handle = await startServer([routeOf('/ok', 500, 1)]);
+    const environments = [
+      'environments:',
+      '  local:',
+      '    variables:',
+      '      key: "{{env.RS_KEY}}"',
+      '',
+    ].join('\n');
+    const check = requestCheck('keyed', `${handle.origin}/ok?k={{key}}`).replace(
+      'steps:',
+      'environment: local\nsteps:',
+    );
+    const directory = writeMonitorDirectory({
+      'environments.yml': environments,
+      'keyed.monitor.yml': check,
+    });
+    const report = await runMonitor(directory, { RS_KEY: token }, new CountingApiModelLoader(null));
+    expect(handle.listRecordedRequests()[0]?.rawQuery).toBe(`k=${token}`);
+    expect(report.checks[0]?.steps[0]?.request?.url).toContain('k={{env.RS_KEY}}');
+    expect(JSON.stringify(report)).not.toContain(token);
+  });
+
+  it('never loads the API model for request-only checks', async () => {
+    const handle = await startServer([routeOf('/ok', 200, 2)]);
+    const directory = writeMonitorDirectory({
+      'a.monitor.yml': requestCheck('a', `${handle.origin}/ok`),
+      'b.monitor.yml': requestCheck('b', `${handle.origin}/ok`),
+    });
+    const loader = new CountingApiModelLoader(cardsModel);
+    const report = await runMonitor(directory, {}, loader);
+    expect(loader.loads).toBe(0);
+    expect(report.isFailing).toBe(false);
+  });
+
+  it('runs at most four checks at once', async () => {
+    const handle = await startServer([routeOf('/slow', 200, 7, 40)]);
+    const files = Object.fromEntries(
+      Array.from({ length: 7 }, (_, index) => [
+        `c${index}.monitor.yml`,
+        requestCheck(`c${index}`, `${handle.origin}/slow`),
+      ]),
+    );
+    const probe = new ConcurrencyProbe(
+      new LoopbackOnlyHttpRequester(new NodeHttpRequester(new FakeClock())),
+    );
+    const report = await runMonitor(
+      writeMonitorDirectory(files),
+      {},
+      new CountingApiModelLoader(null),
+      { requester: probe },
+    );
+    expect(probe.maxInFlight).toBe(4);
+    expect(report.checks.map(({ name }) => name)).toEqual([
+      'c0',
+      'c1',
+      'c2',
+      'c3',
+      'c4',
+      'c5',
+      'c6',
+    ]);
+  });
+
+  it('validates every report against the run report schema', async () => {
+    const handle = await startServer([routeOf('/ok', 200, 1), routeOf('/broken', 500, 1)]);
+    const directory = writeMonitorDirectory({
+      'passing.monitor.yml': requestCheck('passing', `${handle.origin}/ok`),
+      'failing.monitor.yml': requestCheck('failing', `${handle.origin}/broken`),
+      'skipped.monitor.yml': requestCheck('skipped', `${handle.origin}/ok?k={{env.UNSET}}`),
+      'broken.monitor.yml': 'name: [not valid\n',
+    });
+    const report = await runMonitor(directory, {}, new CountingApiModelLoader(null));
+    expect(report.checks.map(({ status }) => status)).toEqual([
+      MonitorCheckStatus.failed,
+      MonitorCheckStatus.passed,
+      MonitorCheckStatus.skipped,
+    ]);
+    expect(report.isFailing).toBe(true);
+  });
+
+  it('writes a report on a run that sent no message', async () => {
+    const handle = await startServer([routeOf('/ok', 200, 1)]);
+    const directory = writeMonitorDirectory({
+      'open.monitor.yml': requestCheck('open', `${handle.origin}/ok`),
+    });
+    const reportPath = join(directory, 'reports', 'run.html');
+    const report = await runMonitor(directory, {}, new CountingApiModelLoader(null), {
+      request: { reportPath },
+    });
+
+    expect(report.notifications).toEqual([]);
+    expect(readFileSync(reportPath, 'utf8')).toContain('<h1>Monitor run: monitor</h1>');
+  });
+
+  it('raises StateUnwritable and keeps the report when the state write fails', async () => {
+    const handle = await startServer([routeOf('/ok', 200, 1)]);
+    const directory = writeMonitorDirectory({
+      'open.monitor.yml': requestCheck('open', `${handle.origin}/ok`),
+    });
+    const reportPath = join(directory, 'run.html');
+    const stateStore = new AnsweringStateStore({
+      isWritten: false,
+      problem: 'the bucket refused the write',
+      isConflict: false,
+    });
+    const report = await runMonitor(directory, {}, new CountingApiModelLoader(null), {
+      stateStore,
+      request: { reportPath },
+    });
+
+    expect(report.diagnostics.map(({ code, severity }) => [code, severity])).toEqual([
+      ['Monitor/StateUnwritable', 'error'],
+    ]);
+    expect(report.diagnostics[0]?.message).toContain('the bucket refused the write');
+    expect(report.checks[0]?.status).toBe(MonitorCheckStatus.passed);
+    expect(readFileSync(reportPath, 'utf8')).toContain('Monitor/StateUnwritable');
+  });
+
+  it('raises StateConflict on a conflict outcome', async () => {
+    const handle = await startServer([routeOf('/ok', 200, 1)]);
+    const directory = writeMonitorDirectory({
+      'open.monitor.yml': requestCheck('open', `${handle.origin}/ok`),
+    });
+    const stateStore = new AnsweringStateStore({
+      isWritten: false,
+      problem: 'the generation changed',
+      isConflict: true,
+    });
+    const report = await runMonitor(directory, {}, new CountingApiModelLoader(null), {
+      stateStore,
+    });
+
+    expect(stateStore.writtenRevisions).toEqual(['generation-7']);
+    expect(report.diagnostics.map(({ code, severity }) => [code, severity])).toEqual([
+      ['Monitor/StateConflict', 'warning'],
+    ]);
+    expect(existsSync(join(directory, 'state.json'))).toBe(false);
+  });
+
+  it('writes no state when the store could not be read, so the stored state is not overwritten with an empty one', async () => {
+    const handle = await startServer([routeOf('/ok', 200, 1)]);
+    const directory = writeMonitorDirectory({
+      'open.monitor.yml': requestCheck('open', `${handle.origin}/ok`),
+    });
+    const stateStore = new UnreadableStateStore(true);
+    const report = await runMonitor(directory, {}, new CountingApiModelLoader(null), {
+      stateStore,
+    });
+
+    expect(stateStore.writes).toBe(0);
+    expect(report.diagnostics.map(({ code }) => code)).toEqual(['Monitor/StateUnreadable']);
+    expect(report.notifications).toEqual([]);
+    expect(report.checks[0]?.status).toBe(MonitorCheckStatus.passed);
+  });
+
+  it('overwrites a state whose content is invalid, as before', async () => {
+    const handle = await startServer([routeOf('/ok', 200, 1)]);
+    const directory = writeMonitorDirectory({
+      'open.monitor.yml': requestCheck('open', `${handle.origin}/ok`),
+    });
+    const stateStore = new UnreadableStateStore(false);
+    const report = await runMonitor(directory, {}, new CountingApiModelLoader(null), {
+      stateStore,
+    });
+
+    expect(stateStore.writes).toBe(1);
+    expect(report.diagnostics.map(({ code }) => code)).toEqual(['Monitor/StateUnreadable']);
+  });
+
+  it('labels the runner from runnerLabel', async () => {
+    const handle = await startServer([routeOf('/ok', 200, 1)]);
+    const directory = writeMonitorDirectory({
+      'open.monitor.yml': requestCheck('open', `${handle.origin}/ok`),
+    });
+    const reportPath = join(directory, 'run.html');
+    await runMonitor(directory, { GITHUB_ACTIONS: 'true' }, new CountingApiModelLoader(null), {
+      request: { reportPath, runnerLabel: runnerLabels.awsLambda },
+    });
+
+    const html = readFileSync(reportPath, 'utf8');
+    expect(html).toContain('AWS Lambda');
+    expect(html).not.toContain(runnerLabels.github);
+  });
+});

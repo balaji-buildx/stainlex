@@ -86,3 +86,36 @@ This amends the 2026-11-13 amendment; the text above stays as written. Each Pyth
 the conformance gate (`m5-python-conformance.e2e.spec.ts`), with the cell in `STAINLEX_PYTHON_VERSION` and
 `STAINLEX_PYDANTIC_MAJOR` (proposed names), which replace the unread `STAINLEX_MATRIX_PYTHON` and `_PYDANTIC`. Core
 reads them, the conformance driver and the target-python process specs follow them, and a bad value exits 2.
+
+## Amendment, 2026-12-11 (F48 task 905)
+
+This amends the §1 table; the text above stays as written. Five adapter suffixes go in `services/`:
+`*.http-requester.ts` (the monitor's `IHttpRequester`, e.g. `node.http-requester.ts`), `*.slack-notifier.ts` (its
+`ISlackNotifier`), `*.monitor-state-store.ts` (its `IMonitorStateStore`), `*.script-sandbox.ts` (its `IScriptSandbox`,
+the Deno adapter) and `*.timer.ts` (its `ITimer`). The placement checker has the five rows.
+
+`packages/monitor/sandbox/` is a shipped tree under the §0 runtime rule: the scripts there run inside the Deno sandbox,
+beside which `@stainlex/*` does not exist, so a file in it imports no `@stainlex/*` package and nothing outside
+`sandbox/`. The runtime ESLint block covers it. `packages/monitor/src/test-support/` holds only `*.spec-support.ts`
+files, the targets' rule: spec-only, never built into `dist`, never re-exported by `src/index.ts`; the package's
+`./test-support` export names it.
+
+## Amendment, 2026-12-12 (F48, M16 task 1009)
+
+This amends the §1 table; the text above stays as written. Five adapter suffixes of the serverless runners go in
+`services/` (M16 design §5.3): `*.monitor-file-source.ts` (the monitor's `IMonitorFileSource`), `*.run-report-store.ts`
+(its `IRunReportStore`), `*.validator-source.ts` (its `ISchemaValidatorSource`), `*.run-lease.ts` (its `IRunLease`)
+and `*.runner-environment.ts` (`IRunnerEnvironment` of `@stainlex/monitor-runners`, such as
+`process.runner-environment.ts`). Tasks 1004 to 1008 added the first four rows; task 1009 adds the fifth. The
+placement checker has the five rows.
+
+The allowed direct readers of `process.env` (beside `env.schema.ts` and `env.service.ts`) gain one file,
+`packages/monitor-runners/src/services/process.runner-environment.ts`, the Lambda runner's environment: core is not in
+that runtime. No other file of the package is exempt, its entries included.
+
+The packages the monitor's run path reaches, `config`, `conformance`, `openapi`, `diagnostics`, `sdk-model`,
+`source-positions`, `writer-kit` and `monitor`, declare `"sideEffects": false`, so the Workers runtime build drops the
+modules the run never reaches, with their Node built-ins. A module of these packages therefore has no top-level side
+effect: no global or prototype change, no registration, no import for effect alone. A module the run does reach imports
+no Node built-in (imported or `require`d) and names no `Buffer`, `process` or `setImmediate`; the runtime build's scan
+fails on any of them, and on `eval`, `new Function` and esbuild's `__require(`.

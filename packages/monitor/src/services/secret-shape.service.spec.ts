@@ -1,0 +1,50 @@
+import { describe, expect, it } from 'vitest';
+
+import { SecretShapeService } from './secret-shape.service.js';
+
+const secretShape = new SecretShapeService();
+
+describe('SecretShapeService', () => {
+  it.each(['Authorization', 'X-API-Key', 'password', 'sessionId', 'client_secret', 'Set-Cookie'])(
+    'knows %s as a secret name',
+    (name) => {
+      expect(secretShape.isSecretName(name)).toBe(true);
+    },
+  );
+
+  it.each(['Content-Type', 'Accept', 'cardId'])('does not know %s as a secret name', (name) => {
+    expect(secretShape.isSecretName(name)).toBe(false);
+  });
+
+  it.each([
+    'Bearer abc123',
+    'Basic dXNlcjpwYXNz',
+    'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.c2lnbmF0dXJl',
+    'sk_live_51HabcdEFGH',
+    'aZ3kP9xQ7mR2tW5yB8nC1vD4',
+  ])('knows %s as a secret value', (value) => {
+    expect(secretShape.isSecretValue(value, '')).toBe(true);
+  });
+
+  it.each([
+    'application/json',
+    'a plain sentence with spaces in it',
+    'aaaaaaaaaaaaaaaaaaaaaaaa',
+    '',
+    'cards.retrieve',
+  ])('does not know %j as a secret value', (value) => {
+    expect(secretShape.isSecretValue(value, '')).toBe(false);
+  });
+
+  it.each([
+    ['Content-Type', 'application/x-www-form-urlencoded'],
+    ['accept', 'application/vnd.example.cards+json;v=2'],
+  ])('never judges a %s value a secret by entropy alone', (name, value) => {
+    expect(secretShape.isSecretValue(value, '')).toBe(true);
+    expect(secretShape.isSecretValue(value, name)).toBe(false);
+  });
+
+  it('still knows a credential under a well-known header name', () => {
+    expect(secretShape.isSecretValue('Bearer abc123', 'content-type')).toBe(true);
+  });
+});

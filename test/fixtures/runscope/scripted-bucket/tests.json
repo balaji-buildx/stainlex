@@ -1,0 +1,197 @@
+[
+  {
+    "name": "signed-request",
+    "version": 1,
+    "exported_at": 1796947200,
+    "description": "A before script signs the request; an after script checks the body.",
+    "trigger_url": "https://api.runscope.com/radar/00000000-0000-4000-8000-000000000001/trigger",
+    "steps": [
+      {
+        "step_type": "request",
+        "method": "POST",
+        "url": "{{baseUrl}}/signed",
+        "note": "signed call",
+        "body": "{\"amount\":100}",
+        "form": {},
+        "args": {},
+        "auth": {},
+        "headers": {
+          "Content-Type": [
+            "application/json"
+          ],
+          "X-Signature": [
+            "{{signature}}"
+          ]
+        },
+        "fragment": "",
+        "variables": [],
+        "assertions": [
+          {
+            "source": "response_status",
+            "comparison": "equal",
+            "property": "",
+            "value": "200"
+          }
+        ],
+        "scripts": [
+          {
+            "value": "var data = JSON.parse(response.body);\nassert.equal(response.status, 200);\nassert.ok(data.accepted, \"request accepted\");\nvariables.set(\"requestId\", data.id);"
+          }
+        ],
+        "before_scripts": [
+          "var secret = \"sk_live_SENTINEL_20\";\nvar stamp = moment(\"2026-01-01T00:00:00Z\").unix();\nvariables.set(\"signature\", CryptoJS.HmacSHA256(request.body + stamp, secret).toString());\nlog(\"signed at \" + stamp);"
+        ]
+      },
+      {
+        "step_type": "request",
+        "method": "GET",
+        "url": "{{baseUrl}}/signed/sig-1",
+        "note": "follow up",
+        "body": "",
+        "form": {},
+        "args": {},
+        "auth": {},
+        "headers": {},
+        "fragment": "",
+        "variables": [],
+        "assertions": [
+          {
+            "source": "response_status",
+            "comparison": "equal",
+            "property": "",
+            "value": "200"
+          }
+        ],
+        "scripts": [
+          {
+            "value": "assert.equal(JSON.parse(response.body).id, variables.get(\"requestId\"));"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "collection-checks",
+    "version": 1,
+    "exported_at": 1796947200,
+    "description": "Underscore helpers over a list response.",
+    "trigger_url": "https://api.runscope.com/radar/00000000-0000-4000-8000-000000000002/trigger",
+    "steps": [
+      {
+        "step_type": "request",
+        "method": "GET",
+        "url": "{{baseUrl}}/items",
+        "note": "list items",
+        "body": "",
+        "form": {},
+        "args": {},
+        "auth": {},
+        "headers": {},
+        "fragment": "",
+        "variables": [],
+        "assertions": [
+          {
+            "source": "response_status",
+            "comparison": "equal",
+            "property": "",
+            "value": "200"
+          }
+        ],
+        "scripts": [
+          {
+            "value": "var items = JSON.parse(response.body).items;\nvar names = _.map(items, function (item) { return item.name; });\nassert.ok(_.contains(names, \"alpha\"), \"alpha is listed\");\nassert.equal(_.size(items), 3);\nvariables.set(\"firstName\", _.first(names));\nlog(names);"
+          }
+        ]
+      },
+      {
+        "step_type": "request",
+        "method": "GET",
+        "url": "{{baseUrl}}/items/alpha",
+        "note": "get first item",
+        "body": "",
+        "form": {},
+        "args": {},
+        "auth": {},
+        "headers": {},
+        "fragment": "",
+        "variables": [],
+        "assertions": [
+          {
+            "source": "response_status",
+            "comparison": "equal",
+            "property": "",
+            "value": "200"
+          }
+        ],
+        "scripts": [],
+        "before_scripts": [
+          "log(\"fetching \" + variables.get(\"firstName\"));"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "dates-and-hashes",
+    "version": 1,
+    "exported_at": 1796947200,
+    "description": "Moment and CryptoJS in an after script, a key in a before script.",
+    "trigger_url": "https://api.runscope.com/radar/00000000-0000-4000-8000-000000000003/trigger",
+    "steps": [
+      {
+        "step_type": "request",
+        "method": "GET",
+        "url": "{{baseUrl}}/report",
+        "note": "get report",
+        "body": "",
+        "form": {},
+        "args": {},
+        "auth": {},
+        "headers": {
+          "X-Report-Key": [
+            "{{reportKey}}"
+          ]
+        },
+        "fragment": "",
+        "variables": [],
+        "assertions": [
+          {
+            "source": "response_status",
+            "comparison": "equal",
+            "property": "",
+            "value": "200"
+          }
+        ],
+        "scripts": [
+          {
+            "value": "var report = JSON.parse(response.body);\nvar generated = moment(report.generatedAt);\nassert.ok(generated.isValid(), \"generatedAt is a date\");\nassert.equal(CryptoJS.MD5(report.body).toString(), report.digest);\nlog(generated.format(\"YYYY-MM-DD\"));"
+          }
+        ],
+        "before_scripts": [
+          "variables.set(\"reportKey\", \"sk_live_SENTINEL_21\");"
+        ]
+      },
+      {
+        "step_type": "request",
+        "method": "GET",
+        "url": "{{baseUrl}}/ping",
+        "note": "ping",
+        "body": "",
+        "form": {},
+        "args": {},
+        "auth": {},
+        "headers": {},
+        "fragment": "",
+        "variables": [],
+        "assertions": [
+          {
+            "source": "response_status",
+            "comparison": "equal",
+            "property": "",
+            "value": "200"
+          }
+        ],
+        "scripts": []
+      }
+    ]
+  }
+]

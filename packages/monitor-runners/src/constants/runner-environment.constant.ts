@@ -1,0 +1,26 @@
+/**
+ * The variables the serverless runners read, by role (F48, M16 appendix §D): the one copy the Lambda, Workers and
+ * Cloud Run entries and the deploy templates name them from.
+ *
+ * @remarks
+ * The names are the appendix's, "names to confirm". `environment` is the user's ruling of 2026-12-12: one optional
+ * named environment for every check of the deploy, as `--env` is on the CLI; unset, each check uses its own.
+ */
+export const runnerEnvironmentVariables = {
+  /** Lambda: the S3 bucket that holds the state and the reports (D.1). */
+  bucket: 'STAINLEX_MONITOR_BUCKET',
+  /** Lambda: the Deno binary in the layer, set only when the bundle has scripts (D.1). */
+  denoToolchain: 'STAINLEX_TOOLCHAIN_DENO',
+  /** Workers: the D1 binding that holds the state and the lease (D.2). */
+  stateDatabase: 'STAINLEX_MONITOR_DB',
+  /** Workers: the R2 binding that holds the reports (D.2). */
+  reportBucket: 'STAINLEX_MONITOR_REPORT_BUCKET',
+  /** Workers: the R2 bucket's own name, a `[vars]` value the Slack card shows; unset, the card names the binding. */
+  reportBucketName: 'STAINLEX_MONITOR_REPORT_BUCKET_NAME',
+  /** Cloud Run: the `gs://` path of the state file (D.3). */
+  statePath: 'STAINLEX_MONITOR_STATE',
+  /** Cloud Run: the `gs://` prefix of the reports (D.3). */
+  reportPrefix: 'STAINLEX_MONITOR_REPORTS',
+  /** Every runner: the named environment all checks run against; unset for each check's own. */
+  environment: 'STAINLEX_MONITOR_ENVIRONMENT',
+} as const;

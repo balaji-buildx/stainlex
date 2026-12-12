@@ -1,0 +1,463 @@
+[
+  {
+    "name": "every-step-type",
+    "version": 1,
+    "exported_at": 1796947200,
+    "description": "One step of every step_type the mapping page lists.",
+    "trigger_url": "https://api.runscope.com/radar/00000000-0000-4000-8000-000000000001/trigger",
+    "steps": [
+      {
+        "step_type": "request",
+        "method": "GET",
+        "url": "{{baseUrl}}/health",
+        "note": "request step",
+        "body": "",
+        "form": {},
+        "args": {},
+        "auth": {},
+        "headers": {},
+        "fragment": "",
+        "variables": [],
+        "assertions": [
+          {
+            "source": "response_status",
+            "comparison": "equal",
+            "property": "",
+            "value": "200"
+          }
+        ],
+        "scripts": []
+      },
+      {
+        "step_type": "pause",
+        "note": "pause step",
+        "duration": 5
+      },
+      {
+        "step_type": "condition",
+        "note": "condition step"
+      },
+      {
+        "step_type": "subtest",
+        "note": "subtest step"
+      },
+      {
+        "step_type": "ghost",
+        "note": "ghost inspector step"
+      },
+      {
+        "step_type": "mcp",
+        "note": "newer MCP step"
+      },
+      {
+        "step_type": "websocket",
+        "note": "newer WebSocket step"
+      },
+      {
+        "step_type": "curl",
+        "note": "newer cURL step"
+      },
+      {
+        "step_type": "incoming",
+        "note": "newer incoming request step"
+      }
+    ]
+  },
+  {
+    "name": "assertions-and-extractions",
+    "version": 1,
+    "exported_at": 1796947200,
+    "description": "Every assertion source, every comparison, every extraction source.",
+    "trigger_url": "https://api.runscope.com/radar/00000000-0000-4000-8000-000000000002/trigger",
+    "steps": [
+      {
+        "step_type": "request",
+        "method": "GET",
+        "url": "{{baseUrl}}/owners/owner-1",
+        "note": "json assertions",
+        "body": "",
+        "form": {},
+        "args": {},
+        "auth": {},
+        "headers": {},
+        "fragment": "",
+        "variables": [
+          {
+            "source": "response_json",
+            "property": "owner.id",
+            "name": "ownerId"
+          },
+          {
+            "source": "response_headers",
+            "property": "x-request-id",
+            "name": "requestId"
+          },
+          {
+            "source": "response_status",
+            "property": "",
+            "name": "lastStatus"
+          }
+        ],
+        "assertions": [
+          {
+            "source": "response_status",
+            "comparison": "equal",
+            "property": "",
+            "value": "200"
+          },
+          {
+            "source": "response_status",
+            "comparison": "equal_number",
+            "property": "",
+            "value": 200
+          },
+          {
+            "source": "response_time",
+            "comparison": "is_less_than_or_equal",
+            "property": "",
+            "value": 800
+          },
+          {
+            "source": "response_time",
+            "comparison": "is_less_than",
+            "property": "",
+            "value": 900
+          },
+          {
+            "source": "response_time",
+            "comparison": "is_greater_than",
+            "property": "",
+            "value": 0
+          },
+          {
+            "source": "response_time",
+            "comparison": "is_greater_than_or_equal",
+            "property": "",
+            "value": 0
+          },
+          {
+            "source": "response_json",
+            "comparison": "equal",
+            "property": "name",
+            "value": "Acme"
+          },
+          {
+            "source": "response_json",
+            "comparison": "not_equal",
+            "property": "name",
+            "value": "Other"
+          },
+          {
+            "source": "response_json",
+            "comparison": "is_empty",
+            "property": "empty",
+            "value": ""
+          },
+          {
+            "source": "response_json",
+            "comparison": "is_not_empty",
+            "property": "name",
+            "value": ""
+          },
+          {
+            "source": "response_json",
+            "comparison": "contains",
+            "property": "name",
+            "value": "cm"
+          },
+          {
+            "source": "response_json",
+            "comparison": "does_not_contain",
+            "property": "name",
+            "value": "zzz"
+          },
+          {
+            "source": "response_json",
+            "comparison": "has_key",
+            "property": "owner",
+            "value": "id"
+          },
+          {
+            "source": "response_json",
+            "comparison": "has_value",
+            "property": "tags",
+            "value": "a"
+          },
+          {
+            "source": "response_json",
+            "comparison": "is_null",
+            "property": "deleted",
+            "value": ""
+          },
+          {
+            "source": "response_json",
+            "comparison": "is_a_number",
+            "property": "count",
+            "value": ""
+          },
+          {
+            "source": "response_headers",
+            "comparison": "equal",
+            "property": "content-type",
+            "value": "application/json"
+          },
+          {
+            "source": "response_size",
+            "comparison": "is_less_than",
+            "property": "",
+            "value": 4096
+          }
+        ],
+        "scripts": []
+      },
+      {
+        "step_type": "request",
+        "method": "GET",
+        "url": "{{baseUrl}}/banner",
+        "note": "text body assertion",
+        "body": "",
+        "form": {},
+        "args": {},
+        "auth": {},
+        "headers": {},
+        "fragment": "",
+        "variables": [],
+        "assertions": [
+          {
+            "source": "response_text",
+            "comparison": "contains",
+            "property": "",
+            "value": "welcome"
+          }
+        ],
+        "scripts": []
+      },
+      {
+        "step_type": "request",
+        "method": "GET",
+        "url": "{{baseUrl}}/feed.xml",
+        "note": "xml body assertion",
+        "body": "",
+        "form": {},
+        "args": {},
+        "auth": {},
+        "headers": {},
+        "fragment": "",
+        "variables": [],
+        "assertions": [
+          {
+            "source": "response_xml",
+            "comparison": "equal",
+            "property": "/feed/title",
+            "value": "Fixture feed"
+          }
+        ],
+        "scripts": []
+      }
+    ]
+  },
+  {
+    "name": "auth-body-flags",
+    "version": 1,
+    "exported_at": 1796947200,
+    "description": "Four auth kinds, body kinds, query args and the flag fields.",
+    "trigger_url": "https://api.runscope.com/radar/00000000-0000-4000-8000-000000000003/trigger",
+    "steps": [
+      {
+        "step_type": "request",
+        "method": "GET",
+        "url": "{{baseUrl}}/basic",
+        "note": "basic auth",
+        "body": "",
+        "form": {},
+        "args": {},
+        "auth": {
+          "auth_type": "basic",
+          "username": "fixture-user",
+          "password": "sk_live_SENTINEL_1"
+        },
+        "headers": {},
+        "fragment": "",
+        "variables": [],
+        "assertions": [],
+        "scripts": []
+      },
+      {
+        "step_type": "request",
+        "method": "GET",
+        "url": "{{baseUrl}}/oauth1",
+        "note": "oauth 1.0",
+        "body": "",
+        "form": {},
+        "args": {},
+        "auth": {
+          "auth_type": "oauth1",
+          "consumer_key": "fixture-consumer",
+          "consumer_secret": "sk_live_SENTINEL_2",
+          "access_token": "fixture-access",
+          "token_secret": "sk_live_SENTINEL_3",
+          "signature_method": "HMAC-SHA1"
+        },
+        "headers": {},
+        "fragment": "",
+        "variables": [],
+        "assertions": [],
+        "scripts": []
+      },
+      {
+        "step_type": "request",
+        "method": "GET",
+        "url": "{{baseUrl}}/oauth2",
+        "note": "oauth 2.0",
+        "body": "",
+        "form": {},
+        "args": {},
+        "auth": {
+          "auth_type": "oauth2",
+          "access_token": "eyJhbGciOiJub25lIn0.eyJzdWIiOiJTRU5USU5FTCJ9.SENTINEL_SIG_4"
+        },
+        "headers": {},
+        "fragment": "",
+        "variables": [],
+        "assertions": [],
+        "scripts": []
+      },
+      {
+        "step_type": "request",
+        "method": "GET",
+        "url": "{{baseUrl}}/mutual-tls",
+        "note": "client certificate",
+        "body": "",
+        "form": {},
+        "args": {},
+        "auth": {
+          "auth_type": "client_certificate"
+        },
+        "headers": {},
+        "fragment": "",
+        "variables": [],
+        "assertions": [],
+        "scripts": []
+      },
+      {
+        "step_type": "request",
+        "method": "POST",
+        "url": "{{baseUrl}}/cards",
+        "note": "json body",
+        "body": "{\"number\":\"4242424242424242\",\"secret\":\"sk_live_SENTINEL_5\"}",
+        "form": {},
+        "args": {},
+        "auth": {},
+        "headers": {
+          "Content-Type": [
+            "application/json"
+          ],
+          "Authorization": [
+            "Bearer SENTINEL_BEARER_6"
+          ]
+        },
+        "fragment": "",
+        "variables": [],
+        "assertions": [],
+        "scripts": []
+      },
+      {
+        "step_type": "request",
+        "method": "POST",
+        "url": "{{baseUrl}}/forms",
+        "note": "form body",
+        "body": "",
+        "form": {
+          "name": [
+            "fixture"
+          ]
+        },
+        "args": {},
+        "auth": {},
+        "headers": {},
+        "fragment": "",
+        "variables": [],
+        "assertions": [],
+        "scripts": []
+      },
+      {
+        "step_type": "request",
+        "method": "POST",
+        "url": "{{baseUrl}}/uploads",
+        "note": "multipart body",
+        "body": "",
+        "form": {},
+        "args": {},
+        "auth": {},
+        "headers": {},
+        "fragment": "",
+        "variables": [],
+        "assertions": [],
+        "scripts": [],
+        "multipart_form": [
+          {
+            "name": "file",
+            "value": "fixture.txt"
+          }
+        ]
+      },
+      {
+        "step_type": "request",
+        "method": "GET",
+        "url": "{{baseUrl}}/search",
+        "note": "query args",
+        "body": "",
+        "form": {},
+        "args": {
+          "limit": [
+            "10"
+          ]
+        },
+        "auth": {},
+        "headers": {},
+        "fragment": "",
+        "variables": [],
+        "assertions": [],
+        "scripts": []
+      },
+      {
+        "step_type": "request",
+        "method": "GET",
+        "url": "{{baseUrl}}/skipped",
+        "note": "skipped and fragment",
+        "body": "",
+        "form": {},
+        "args": {},
+        "auth": {},
+        "headers": {},
+        "fragment": "shared-fragment",
+        "variables": [],
+        "assertions": [],
+        "scripts": [],
+        "skipped": true
+      },
+      {
+        "step_type": "request",
+        "method": "GET",
+        "url": "{{baseUrl}}/scripted",
+        "note": "step scripts",
+        "body": "",
+        "form": {},
+        "args": {},
+        "auth": {},
+        "headers": {},
+        "fragment": "",
+        "variables": [],
+        "assertions": [],
+        "scripts": [
+          {
+            "value": "assert.equal(response.status, 200);"
+          }
+        ],
+        "before_scripts": [
+          "variables.set(\"before\", \"1\");"
+        ]
+      }
+    ]
+  }
+]

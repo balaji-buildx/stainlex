@@ -1,0 +1,131 @@
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import type { IClock } from '@stainlex/writer-kit';
+import { afterEach, describe, expect, it } from 'vitest';
+
+import type { IRunscopeEnvironment } from '../interfaces/i-runscope-environment.js';
+import type { IRunscopeImportRun } from '../interfaces/i-runscope-import-run.js';
+import type { IRunscopeTestExport } from '../interfaces/i-runscope-test-export.js';
+import { runImportPipeline } from './runscope-import-pipeline.spec-support.js';
+
+const authChainBucket = join(
+  dirname(fileURLToPath(import.meta.url)),
+  '..',
+  '..',
+  '..',
+  '..',
+  'test',
+  'fixtures',
+  'runscope',
+  'auth-chain-bucket',
+);
+const fixedClock: IClock = { now: () => new Date('2026-12-11T00:00:00.000Z') };
+const directories: string[] = [];
+
+afterEach(() => {
+  for (const directory of directories.splice(0)) {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+/**
+ * Copies the auth-chain bucket to a scratch directory, lets the spec edit its tests, and plans its import.
+ *
+ * @param editTests - changes the parsed `tests.json` in place.
+ * @param addFiles - writes more export files into the copy.
+ * @returns the planned import.
+ */
+async function planEditedBucket(
+  editTests: (tests: IRunscopeTestExport[]) => void,
+  addFiles: (directory: string) => void = () => undefined,
+): Promise<IRunscopeImportRun> {
+  const directory = mkdtempSync(join(tmpdir(), 'stainlex-planner-'));
+  directories.push(directory);
+  cpSync(authChainBucket, directory, { recursive: true });
+  rmSync(join(directory, 'expected'), { recursive: true });
+  const testsPath = join(directory, 'tests.json');
+  const tests = JSON.parse(readFileSync(testsPath, 'utf8')) as IRunscopeTestExport[];
+  editTests(tests);
+  writeFileSync(testsPath, JSON.stringify(tests));
+  addFiles(directory);
+  return runImportPipeline(directory, fixedClock);
+}
+
+/** The text of one planned file. */
+function plannedText(run: IRunscopeImportRun, path: string): string {
+  return run.plannedFiles.find((file) => file.path === path)?.text ?? '';
+}
+
+describe('RunscopeImportPlannerService (final review B-I1 to B-I3)', () => {
+  it('moves a value a later check flags out of an earlier check too', async () => {
+    const laterFlagged = 'mysecretpassword12345';
+    const run = await planEditedBucket((tests) => {
+      const [first, , third] = tests;
+      if (first?.steps[1] !== undefined && third?.steps[1] !== undefined) {
+        first.steps[1].url = `{{baseUrl}}/profile?q=${laterFlagged}`;
+        third.steps[1].headers = { 'X-Api-Key': [laterFlagged] };
+      }
+    });
+
+    expect(run.plannedFiles.filter((file) => file.text.includes(laterFlagged))).toEqual([]);
+    expect(plannedText(run, 'token-then-resource.monitor.yml')).toContain(
+      '/profile?q={{env.RUNSCOPE_X_API_KEY}}',
+    );
+  });
+
+  it('writes a later environment of a taken name as -2 and points scheduled checks at it', async () => {
+    const run = await planEditedBucket(
+      () => undefined,
+      (directory) => {
+        const production = JSON.parse(
+          readFileSync(join(directory, 'environments', 'production.json'), 'utf8'),
+        ) as IRunscopeEnvironment;
+        const second: IRunscopeEnvironment = {
+          ...production,
+          id: 'env-production-2',
+          initial_variables: { region: 'eu' },
+        };
+        writeFileSync(
+          join(directory, 'environments', 'zz-production.json'),
+          JSON.stringify(second),
+        );
+        writeFileSync(
+          join(directory, 'schedules.json'),
+          JSON.stringify([{ environment_id: 'env-production-2', interval: '1h' }]),
+        );
+      },
+    );
+
+    const environments = plannedText(run, 'environments.yml');
+    expect(environments).toMatch(/^ {2}Production:$/mu);
+    expect(environments).toMatch(/^ {2}Production-2:$/mu);
+    expect(plannedText(run, 'basic-auth-admin.monitor.yml')).toContain('environment: Production-2');
+    expect(run.items.map(({ reason }) => reason)).toContain(
+      'An earlier environment is also named "Production", so this one is written as "Production-2".',
+    );
+  });
+
+  it('gives colliding and empty test names distinct check names, each named in the report', async () => {
+    const run = await planEditedBucket((tests) => {
+      const [first, second, third] = tests;
+      if (first !== undefined && second !== undefined && third !== undefined) {
+        first.name = 'Health';
+        second.name = 'health';
+        third.name = 'Привет';
+      }
+    });
+
+    expect(run.plannedFiles.map(({ path }) => path).slice(0, 3)).toEqual([
+      'health.monitor.yml',
+      'health-2.monitor.yml',
+      'test-3.monitor.yml',
+    ]);
+    const report = plannedText(run, 'runscope-import-report.md');
+    expect(report).toContain('The Runscope test "health" becomes the check health-2.');
+    expect(report).toContain('The Runscope test "Привет" becomes the check test-3.');
+    expect(run.fidelity.map(({ test }) => test).sort()).toEqual(['health', 'health-2', 'test-3']);
+  });
+});

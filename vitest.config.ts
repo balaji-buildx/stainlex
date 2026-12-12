@@ -18,6 +18,7 @@ const processSpecs = [
   'packages/core/src/services/integrated-tree-check.pyright.spec.ts',
   'packages/core/src/services/integrated-tree-check.go.spec.ts',
   'apps/cli/src/services/cli-program.service.spec.ts',
+  'apps/cli/src/services/cli-program.monitor-serve.spec.ts',
   'apps/cli/src/services/cli-program.acceptance.spec.ts',
   'apps/cli/src/services/cli-program.diff.spec.ts',
   'apps/cli/src/services/cli-program.release.spec.ts',
@@ -37,6 +38,10 @@ const processSpecs = [
   'packages/migrate/src/services/parity-runner.typescript.spec.ts',
   'packages/migrate/src/services/parity-runner.jest.spec.ts',
   'packages/migrate/src/services/adopt.acceptance.spec.ts',
+  'packages/monitor/src/services/deno.script-sandbox.spec.ts',
+  'packages/monitor/src/services/deno.script-sandbox.security.spec.ts',
+  'packages/monitor/src/services/step-executor.script.spec.ts',
+  'apps/cli/src/services/aws-lambda.deno.acceptance.spec.ts',
 ];
 
 /**

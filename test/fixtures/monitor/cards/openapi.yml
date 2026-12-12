@@ -1,0 +1,144 @@
+openapi: 3.0.3
+info:
+  title: Monitor Cards API
+  version: 1.0.0
+paths:
+  /cards:
+    get:
+      operationId: listCards
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+        - name: status
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The cards.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Card'
+    post:
+      operationId: createCard
+      security:
+        - ApiKeyAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - holder
+              properties:
+                holder:
+                  type: string
+                limit:
+                  type: integer
+      responses:
+        '200':
+          description: The card.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Card'
+  /cards/{card_id}:
+    get:
+      operationId: getCard
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: card_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The card.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Card'
+    delete:
+      operationId: deleteCard
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: card_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '204':
+          description: Deleted.
+  /cards/{card_id}/freeze:
+    post:
+      operationId: freezeCard
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: card_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        2XX:
+          description: The frozen card.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Card'
+  /accounts/{account_id}/cards:
+    get:
+      operationId: listAccountCards
+      security:
+        - BasicAuth: []
+      parameters:
+        - name: account_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The account's cards.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Card'
+components:
+  schemas:
+    Card:
+      type: object
+      required:
+        - id
+      properties:
+        id:
+          type: string
+        nickname:
+          type: string
+          nullable: true
+  securitySchemes:
+    ApiKeyAuth:
+      type: apiKey
+      in: header
+      name: X-Api-Key
+    BearerAuth:
+      type: http
+      scheme: bearer
+    BasicAuth:
+      type: http
+      scheme: basic

@@ -1,0 +1,115 @@
+# Imported from Runscope bucket coverage-bucket
+name: assertions-and-extractions
+description: Every assertion source, every comparison, every extraction source.
+environment: Production
+schedule:
+  every: 1m
+retries: 1
+steps:
+  - note: json assertions
+    request:
+      method: GET
+      url: "{{baseUrl}}/owners/owner-1"
+    assert:
+      - source: status
+        is: equals
+        value: 200
+      - source: status
+        is: equals
+        value: 200
+      - source: responseTime
+        is: lessThanOrEqual
+        value: 800
+      - source: responseTime
+        is: lessThan
+        value: 900
+      - source: responseTime
+        is: greaterThan
+        value: 0
+      - source: responseTime
+        is: greaterThanOrEqual
+        value: 0
+      - source: json
+        path: $.name
+        is: equals
+        value: Acme
+      - source: json
+        path: $.name
+        is: notEquals
+        value: Other
+      - source: json
+        path: $.empty
+        is: empty
+      - source: json
+        path: $.name
+        is: notEmpty
+      - source: json
+        path: $.name
+        is: contains
+        value: cm
+      - source: json
+        path: $.name
+        is: notContains
+        value: zzz
+      - source: json
+        path: $.owner
+        is: hasKey
+        value: id
+      - source: json
+        path: $.tags
+        is: hasValue
+        value: a
+      - source: json
+        path: $.deleted
+        is: isNull
+      - source: json
+        path: $.count
+        is: isNumber
+      - source: header
+        name: content-type
+        is: equals
+        value: application/json
+      - source: responseSize
+        is: lessThan
+        value: 4096
+    extract:
+      - from: json
+        path: $.owner.id
+        as: ownerId
+      - from: header
+        name: x-request-id
+        as: requestId
+      - from: status
+        as: lastStatus
+    scripts:
+      before: |-
+        {
+        log("environment script");
+        }
+        {
+        log("pre");
+        }
+      after: |-
+        log("post");
+  - note: text body assertion
+    request:
+      method: GET
+      url: "{{baseUrl}}/banner"
+    assert:
+      - source: text
+        is: contains
+        value: welcome
+    scripts:
+      before: |-
+        log("pre");
+      after: |-
+        log("post");
+  - note: xml body assertion
+    request:
+      method: GET
+      url: "{{baseUrl}}/feed.xml"
+    scripts:
+      before: |-
+        log("pre");
+      after: |-
+        log("post");

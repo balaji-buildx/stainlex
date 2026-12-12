@@ -1,0 +1,828 @@
+[
+  {
+    "name": "step_type:mcp",
+    "usedIn": [
+      "coverage-bucket"
+    ],
+    "rawSection": "raw 10 section 1.2; newer step type named in the product list; the export enum value is inferred from the product name",
+    "status": "UNCONFIRMED"
+  },
+  {
+    "name": "step_type:websocket",
+    "usedIn": [
+      "coverage-bucket"
+    ],
+    "rawSection": "raw 10 section 1.2; newer step type; the export enum value is inferred from the product name",
+    "status": "UNCONFIRMED"
+  },
+  {
+    "name": "step_type:curl",
+    "usedIn": [
+      "coverage-bucket"
+    ],
+    "rawSection": "raw 10 section 1.2; newer step type; the export enum value is inferred from the product name",
+    "status": "UNCONFIRMED"
+  },
+  {
+    "name": "step_type:incoming",
+    "usedIn": [
+      "coverage-bucket"
+    ],
+    "rawSection": "raw 10 section 1.2; newer step type \"incoming request\"; the export enum value is inferred",
+    "status": "UNCONFIRMED"
+  },
+  {
+    "name": "step.field:duration",
+    "usedIn": [
+      "coverage-bucket"
+    ],
+    "rawSection": "raw 10 section 1.2; the pause length key is not documented; inferred from the 1-180 s limit text",
+    "status": "UNCONFIRMED"
+  },
+  {
+    "name": "shape:step.headers",
+    "usedIn": [
+      "coverage-bucket",
+      "checkout-bucket",
+      "auth-chain-bucket",
+      "scripted-bucket"
+    ],
+    "rawSection": "raw 10 section 1.4; the gist lists the key only; a map of header name to an array of values is inferred",
+    "status": "UNCONFIRMED"
+  },
+  {
+    "name": "shape:step.form",
+    "usedIn": [
+      "coverage-bucket"
+    ],
+    "rawSection": "raw 10 section 1.4; the key is listed; a map of field name to an array of values is inferred",
+    "status": "UNCONFIRMED"
+  },
+  {
+    "name": "shape:step.multipart_form",
+    "usedIn": [
+      "coverage-bucket"
+    ],
+    "rawSection": "raw 10 section 1.4; the key is listed by the API detail; an array of { name, value } parts is inferred",
+    "status": "UNCONFIRMED"
+  },
+  {
+    "name": "shape:step.args",
+    "usedIn": [
+      "coverage-bucket"
+    ],
+    "rawSection": "raw 10 section 1.4; the key is listed and its meaning is UNCONFIRMED; a map of name to an array of values is inferred",
+    "status": "UNCONFIRMED"
+  },
+  {
+    "name": "shape:step.fragment",
+    "usedIn": [
+      "coverage-bucket"
+    ],
+    "rawSection": "raw 10 section 1.4; the key is listed and its meaning is UNCONFIRMED; a string is inferred",
+    "status": "UNCONFIRMED"
+  },
+  {
+    "name": "shape:step.skipped",
+    "usedIn": [
+      "coverage-bucket"
+    ],
+    "rawSection": "raw 10 section 1.4; the key is listed by the API detail; a boolean is inferred",
+    "status": "UNCONFIRMED"
+  },
+  {
+    "name": "shape:step.before_scripts",
+    "usedIn": [
+      "coverage-bucket",
+      "scripted-bucket"
+    ],
+    "rawSection": "raw 10 section 1.4; the key is listed by the API detail; an array of script strings is inferred",
+    "status": "UNCONFIRMED"
+  },
+  {
+    "name": "shape:step.scripts",
+    "usedIn": [
+      "coverage-bucket",
+      "checkout-bucket",
+      "auth-chain-bucket",
+      "scripted-bucket"
+    ],
+    "rawSection": "raw 10 section 1.4; the gist lists scripts[]{value}; the value as the script text is inferred",
+    "status": "UNCONFIRMED"
+  },
+  {
+    "name": "shape:step.body",
+    "usedIn": [
+      "coverage-bucket",
+      "checkout-bucket",
+      "auth-chain-bucket",
+      "scripted-bucket"
+    ],
+    "rawSection": "raw 10 section 1.4; the key is listed; a string (JSON text for JSON bodies) is inferred",
+    "status": "UNCONFIRMED"
+  },
+  {
+    "name": "shape:assertion.value",
+    "usedIn": [
+      "coverage-bucket",
+      "checkout-bucket",
+      "auth-chain-bucket",
+      "scripted-bucket"
+    ],
+    "rawSection": "raw 10 section 1.4; the value is a string for equal and a number for equal_number, from the confirmed enum names",
+    "status": "UNCONFIRMED"
+  },
+  {
+    "name": "assertion.source:response_headers",
+    "usedIn": [
+      "coverage-bucket"
+    ],
+    "rawSection": "raw 10 section 1.2; only response_status, response_json and response_time are seen as enum names; this one is inferred from the documented source list",
+    "status": "UNCONFIRMED"
+  },
+  {
+    "name": "assertion.source:response_text",
+    "usedIn": [
+      "coverage-bucket"
+    ],
+    "rawSection": "raw 10 section 1.2; only response_status, response_json and response_time are seen as enum names; this one is inferred from the documented source list",
+    "status": "UNCONFIRMED"
+  },
+  {
+    "name": "assertion.source:response_xml",
+    "usedIn": [
+      "coverage-bucket"
+    ],
+    "rawSection": "raw 10 section 1.2; only response_status, response_json and response_time are seen as enum names; this one is inferred from the documented source list",
+    "status": "UNCONFIRMED"
+  },
+  {
+    "name": "assertion.source:response_size",
+    "usedIn": [
+      "coverage-bucket"
+    ],
+    "rawSection": "raw 10 section 1.2; only response_status, response_json and response_time are seen as enum names; this one is inferred from the documented source list",
+    "status": "UNCONFIRMED"
+  },
+  {
+    "name": "assertion.comparison:not_equal",
+    "usedIn": [
+      "coverage-bucket"
+    ],
+    "rawSection": "raw 10 section 1.2; only equal, equal_number and is_less_than_or_equal are seen as enum names; this one is inferred from the documented comparison list",
+    "status": "UNCONFIRMED"
+  },
+  {
+    "name": "assertion.comparison:is_empty",
+    "usedIn": [
+      "coverage-bucket"
+    ],
+    "rawSection": "raw 10 section 1.2; only equal, equal_number and is_less_than_or_equal are seen as enum names; this one is inferred from the documented comparison list",
+    "status": "UNCONFIRMED"
+  },
+  {
+    "name": "assertion.comparison:is_not_empty",
+    "usedIn": [
+      "coverage-bucket"
+    ],
+    "rawSection": "raw 10 section 1.2; only equal, equal_number and is_less_than_or_equal are seen as enum names; this one is inferred from the documented comparison list",
+    "status": "UNCONFIRMED"
+  },
+  {
+    "name": "assertion.comparison:contains",
+    "usedIn": [
+      "coverage-bucket"
+    ],
+    "rawSection": "raw 10 section 1.2; only equal, equal_number and is_less_than_or_equal are seen as enum names; this one is inferred from the documented comparison list",
+    "status": "UNCONFIRMED"
+  },
+  {
+    "name": "assertion.comparison:does_not_contain",
+    "usedIn": [
+      "coverage-bucket"
+    ],
+    "rawSection": "raw 10 section 1.2; only equal, equal_number and is_less_than_or_equal are seen as enum names; this one is inferred from the documented comparison list",
+    "status": "UNCONFIRMED"
+  },
+  {
+    "name": "assertion.comparison:has_key",
+    "usedIn": [
+      "checkout-bucket",
+      "coverage-bucket"
+    ],
+    "rawSection": "raw 10 section 1.2; only equal, equal_number and is_less_than_or_equal are seen as enum names; this one is inferred from the documented comparison list",
+    "status": "UNCONFIRMED"
+  },
+  {
+    "name": "assertion.comparison:has_value",
+    "usedIn": [
+      "checkout-bucket",
+      "coverage-bucket"
+    ],
+    "rawSection": "raw 10 section 1.2; only equal, equal_number and is_less_than_or_equal are seen as enum names; this one is inferred from the documented comparison list",
+    "status": "UNCONFIRMED"
+  },
+  {
+    "name": "assertion.comparison:is_null",
+    "usedIn": [
+      "coverage-bucket"
+    ],
+    "rawSection": "raw 10 section 1.2; only equal, equal_number and is_less_than_or_equal are seen as enum names; this one is inferred from the documented comparison list",
+    "status": "UNCONFIRMED"
+  },
+  {
+    "name": "assertion.comparison:is_a_number",
+    "usedIn": [
+      "coverage-bucket"
+    ],
+    "rawSection": "raw 10 section 1.2; only equal, equal_number and is_less_than_or_equal are seen as enum names; this one is inferred from the documented comparison list",
+    "status": "UNCONFIRMED"
+  },
+  {
+    "name": "assertion.comparison:is_less_than",
+    "usedIn": [
+      "coverage-bucket"
+    ],
+    "rawSection": "raw 10 section 1.2; only equal, equal_number and is_less_than_or_equal are seen as enum names; this one is inferred from the documented comparison list",
+    "status": "UNCONFIRMED"
+  },
+  {
+    "name": "assertion.comparison:is_greater_than",
+    "usedIn": [
+      "coverage-bucket"
+    ],
+    "rawSection": "raw 10 section 1.2; only equal, equal_number and is_less_than_or_equal are seen as enum names; this one is inferred from the documented comparison list",
+    "status": "UNCONFIRMED"
+  },
+  {
+    "name": "assertion.comparison:is_greater_than_or_equal",
+    "usedIn": [
+      "coverage-bucket"
+    ],
+    "rawSection": "raw 10 section 1.2; only equal, equal_number and is_less_than_or_equal are seen as enum names; this one is inferred from the documented comparison list",
+    "status": "UNCONFIRMED"
+  },
+  {
+    "name": "extraction.source:response_headers",
+    "usedIn": [
+      "coverage-bucket"
+    ],
+    "rawSection": "raw 10 section 1.2; only response_json is seen; the header source name is inferred from the assertion source names",
+    "status": "UNCONFIRMED"
+  },
+  {
+    "name": "extraction.source:response_status",
+    "usedIn": [
+      "coverage-bucket"
+    ],
+    "rawSection": "raw 10 section 1.2; only response_json is seen; the status source name is inferred from the assertion source names",
+    "status": "UNCONFIRMED"
+  },
+  {
+    "name": "auth.type:basic",
+    "usedIn": [
+      "coverage-bucket",
+      "auth-chain-bucket"
+    ],
+    "rawSection": "raw 10 section 1.2; auth kinds are listed by name only; the auth_type key and this value are inferred",
+    "status": "UNCONFIRMED"
+  },
+  {
+    "name": "auth.type:oauth1",
+    "usedIn": [
+      "coverage-bucket"
+    ],
+    "rawSection": "raw 10 section 1.2; auth kinds are listed by name only; the auth_type key and this value are inferred",
+    "status": "UNCONFIRMED"
+  },
+  {
+    "name": "auth.type:oauth2",
+    "usedIn": [
+      "coverage-bucket"
+    ],
+    "rawSection": "raw 10 section 1.2; auth kinds are listed by name only; the auth_type key and this value are inferred",
+    "status": "UNCONFIRMED"
+  },
+  {
+    "name": "auth.type:client_certificate",
+    "usedIn": [
+      "coverage-bucket"
+    ],
+    "rawSection": "raw 10 section 1.2; auth kinds are listed by name only; the auth_type key and this value are inferred",
+    "status": "UNCONFIRMED"
+  },
+  {
+    "name": "shape:step.auth",
+    "usedIn": [
+      "coverage-bucket",
+      "auth-chain-bucket"
+    ],
+    "rawSection": "raw 10 section 1.2; the credential keys of each auth kind (username, password, consumer_key, access_token and so on) are inferred",
+    "status": "UNCONFIRMED"
+  },
+  {
+    "name": "environment.field:id",
+    "usedIn": [
+      "coverage-bucket",
+      "checkout-bucket",
+      "auth-chain-bucket",
+      "scripted-bucket"
+    ],
+    "rawSection": "raw 10 section 1.4; the gist has no environments; the id used by parent_environment_id is inferred",
+    "status": "UNCONFIRMED"
+  },
+  {
+    "name": "environment.field:name",
+    "usedIn": [
+      "coverage-bucket",
+      "checkout-bucket",
+      "auth-chain-bucket",
+      "scripted-bucket"
+    ],
+    "rawSection": "raw 10 section 1.4; the gist has no environments; the environment name key is inferred",
+    "status": "UNCONFIRMED"
+  },
+  {
+    "name": "shape:environment-export",
+    "usedIn": [
+      "coverage-bucket",
+      "checkout-bucket",
+      "auth-chain-bucket",
+      "scripted-bucket"
+    ],
+    "rawSection": "raw 10 section 1.4; one JSON object per environment under environments/, as the reader accepts an object with initial_variables",
+    "status": "UNCONFIRMED"
+  },
+  {
+    "name": "shape:bucket-export",
+    "usedIn": [
+      "coverage-bucket",
+      "checkout-bucket",
+      "auth-chain-bucket",
+      "scripted-bucket"
+    ],
+    "rawSection": "raw 10 section 1.4; a bucket is one tests.json holding an array of test exports, as the reader accepts an array of test exports",
+    "status": "UNCONFIRMED"
+  },
+  {
+    "name": "shape:environment.initial_variables",
+    "usedIn": [
+      "coverage-bucket",
+      "checkout-bucket",
+      "auth-chain-bucket",
+      "scripted-bucket"
+    ],
+    "rawSection": "raw 10 section 1.2; a map of variable name to string value is inferred",
+    "status": "UNCONFIRMED"
+  },
+  {
+    "name": "shape:environment.client_certificate",
+    "usedIn": [
+      "coverage-bucket"
+    ],
+    "rawSection": "raw 10 section 1.2; the key is listed; a { certificate, private_key } object is inferred",
+    "status": "UNCONFIRMED"
+  },
+  {
+    "name": "shape:environment.remote_agents",
+    "usedIn": [
+      "coverage-bucket"
+    ],
+    "rawSection": "raw 10 section 1.2; the key is listed; an array of { uuid } is inferred",
+    "status": "UNCONFIRMED"
+  },
+  {
+    "name": "shape:environment.regions",
+    "usedIn": [
+      "coverage-bucket"
+    ],
+    "rawSection": "raw 10 section 1.2; the key is listed; an array of region codes from the documented list is inferred",
+    "status": "UNCONFIRMED"
+  },
+  {
+    "name": "shape:environment.webhooks",
+    "usedIn": [
+      "coverage-bucket"
+    ],
+    "rawSection": "raw 10 section 1.3; the key is listed; an array of URLs is inferred",
+    "status": "UNCONFIRMED"
+  },
+  {
+    "name": "shape:environment.script_library",
+    "usedIn": [
+      "coverage-bucket"
+    ],
+    "rawSection": "raw 10 section 1.2; the key is listed; an array of library names is inferred",
+    "status": "UNCONFIRMED"
+  },
+  {
+    "name": "shape:environment.pre_request_scripts",
+    "usedIn": [
+      "coverage-bucket"
+    ],
+    "rawSection": "raw 10 section 1.2; the key is listed; an array of script strings is inferred",
+    "status": "UNCONFIRMED"
+  },
+  {
+    "name": "shape:environment.post_response_scripts",
+    "usedIn": [
+      "coverage-bucket"
+    ],
+    "rawSection": "raw 10 section 1.2; the key is listed; an array of script strings is inferred",
+    "status": "UNCONFIRMED"
+  },
+  {
+    "name": "shape:environment.script",
+    "usedIn": [
+      "coverage-bucket"
+    ],
+    "rawSection": "raw 10 section 1.2; the key is listed; a script string is inferred",
+    "status": "UNCONFIRMED"
+  },
+  {
+    "name": "shape:environment.integrations",
+    "usedIn": [
+      "coverage-bucket"
+    ],
+    "rawSection": "raw 10 section 1.3; the key is listed; an array of { integration_type, webhook_url } is inferred; the importer (task 953) also reads an optional id and description to name each Slack webhook variable, equally inferred",
+    "status": "UNCONFIRMED"
+  },
+  {
+    "name": "emails.notify_on:all",
+    "usedIn": [
+      "coverage-bucket"
+    ],
+    "rawSection": "raw 10 section 1.3; the emails object keys are listed; the notify_on values are inferred from the email trigger list",
+    "status": "UNCONFIRMED"
+  },
+  {
+    "name": "emails.notify_on:failures",
+    "usedIn": [
+      "coverage-bucket"
+    ],
+    "rawSection": "raw 10 section 1.3; the emails object keys are listed; the notify_on values are inferred from the email trigger list",
+    "status": "UNCONFIRMED"
+  },
+  {
+    "name": "emails.notify_on:threshold",
+    "usedIn": [
+      "coverage-bucket"
+    ],
+    "rawSection": "raw 10 section 1.3; the emails object keys are listed; the notify_on values are inferred from the email trigger list",
+    "status": "UNCONFIRMED"
+  },
+  {
+    "name": "emails.notify_on:recovered",
+    "usedIn": [
+      "coverage-bucket"
+    ],
+    "rawSection": "raw 10 section 1.3; the emails object keys are listed; the notify_on values are inferred from the email trigger list",
+    "status": "UNCONFIRMED"
+  },
+  {
+    "name": "integration.type:slack",
+    "usedIn": [
+      "coverage-bucket"
+    ],
+    "rawSection": "raw 10 section 1.3; integrations are named in the channel list; this integration_type value is inferred from the product name",
+    "status": "UNCONFIRMED"
+  },
+  {
+    "name": "integration.type:pagerduty",
+    "usedIn": [
+      "coverage-bucket"
+    ],
+    "rawSection": "raw 10 section 1.3; integrations are named in the channel list; this integration_type value is inferred from the product name",
+    "status": "UNCONFIRMED"
+  },
+  {
+    "name": "integration.type:victorops",
+    "usedIn": [
+      "coverage-bucket"
+    ],
+    "rawSection": "raw 10 section 1.3; integrations are named in the channel list; this integration_type value is inferred from the product name",
+    "status": "UNCONFIRMED"
+  },
+  {
+    "name": "integration.type:opsgenie",
+    "usedIn": [
+      "coverage-bucket"
+    ],
+    "rawSection": "raw 10 section 1.3; integrations are named in the channel list; this integration_type value is inferred from the product name",
+    "status": "UNCONFIRMED"
+  },
+  {
+    "name": "integration.type:servicenow",
+    "usedIn": [
+      "coverage-bucket"
+    ],
+    "rawSection": "raw 10 section 1.3; integrations are named in the channel list; this integration_type value is inferred from the product name",
+    "status": "UNCONFIRMED"
+  },
+  {
+    "name": "integration.type:msteams",
+    "usedIn": [
+      "coverage-bucket"
+    ],
+    "rawSection": "raw 10 section 1.3; integrations are named in the channel list; this integration_type value is inferred from the product name",
+    "status": "UNCONFIRMED"
+  },
+  {
+    "name": "integration.type:grove",
+    "usedIn": [
+      "coverage-bucket"
+    ],
+    "rawSection": "raw 10 section 1.3; integrations are named in the channel list; this integration_type value is inferred from the product name",
+    "status": "UNCONFIRMED"
+  },
+  {
+    "name": "integration.type:zapier",
+    "usedIn": [
+      "coverage-bucket"
+    ],
+    "rawSection": "raw 10 section 1.3; integrations are named in the channel list; this integration_type value is inferred from the product name",
+    "status": "UNCONFIRMED"
+  },
+  {
+    "name": "integration.type:datadog",
+    "usedIn": [
+      "coverage-bucket"
+    ],
+    "rawSection": "raw 10 section 1.3; integrations are named in the channel list; this integration_type value is inferred from the product name",
+    "status": "UNCONFIRMED"
+  },
+  {
+    "name": "integration.type:splunk-on-call",
+    "usedIn": [
+      "coverage-bucket"
+    ],
+    "rawSection": "raw 10 section 1.3; integrations are named in the channel list; this integration_type value is inferred from the product name",
+    "status": "UNCONFIRMED"
+  },
+  {
+    "name": "integration.type:hipchat",
+    "usedIn": [
+      "coverage-bucket"
+    ],
+    "rawSection": "raw 10 section 1.3; integrations are named in the channel list; this integration_type value is inferred from the product name",
+    "status": "UNCONFIRMED"
+  },
+  {
+    "name": "integration.type:newrelic",
+    "usedIn": [
+      "coverage-bucket"
+    ],
+    "rawSection": "raw 10 section 1.3; integrations are named in the channel list; this integration_type value is inferred from the product name",
+    "status": "UNCONFIRMED"
+  },
+  {
+    "name": "integration.type:jira",
+    "usedIn": [
+      "coverage-bucket"
+    ],
+    "rawSection": "raw 10 section 1.3; integrations are named in the channel list; this integration_type value is inferred from the product name",
+    "status": "UNCONFIRMED"
+  },
+  {
+    "name": "shape:schedules",
+    "usedIn": [
+      "coverage-bucket"
+    ],
+    "rawSection": "raw 10 section 1.2; schedules are an API resource whose export shape is not shown; schedules.json holds { schedule_uuid, environment_id, note, interval | cron }, inferred",
+    "status": "UNCONFIRMED"
+  },
+  {
+    "name": "shape:schedule.interval",
+    "usedIn": [
+      "coverage-bucket"
+    ],
+    "rawSection": "raw 10 section 1.2; the preset interval list is UNCONFIRMED; 30s, 1m, 1h and 1w spellings are inferred; the importer (task 953) also reads a count of s, m, h or d and 1mo for monthly, equally inferred",
+    "status": "UNCONFIRMED"
+  },
+  {
+    "name": "environment.field:pause",
+    "usedIn": [],
+    "rawSection": "raw 10 section 1.2; schedules can be paused per shared environment, but no export or API field for the pause is shown; the importer reads none and the row is not converted (mapping page section 8)",
+    "status": "UNCONFIRMED"
+  },
+  {
+    "name": "bucket.field:pause",
+    "usedIn": [],
+    "rawSection": "raw 10 section 1.3; a bucket-level pause mutes every notification channel, but no export or API field for it is shown; the importer reads none and the row is not converted (mapping page section 9)",
+    "status": "UNCONFIRMED"
+  },
+  {
+    "name": "shape:test.trigger_url",
+    "usedIn": [
+      "coverage-bucket",
+      "checkout-bucket",
+      "auth-chain-bucket",
+      "scripted-bucket"
+    ],
+    "rawSection": "raw 10 section 1.4; the key is listed; a radar trigger URL with a fake id is inferred from the documented trigger path",
+    "status": "UNCONFIRMED"
+  },
+  {
+    "name": "shim:_",
+    "usedIn": [
+      "scripted-bucket"
+    ],
+    "rawSection": "raw 11 section 4; library versions are documented; the global name is from examples and UNCONFIRMED as an exact binding",
+    "status": "UNCONFIRMED"
+  },
+  {
+    "name": "shim:moment",
+    "usedIn": [
+      "scripted-bucket"
+    ],
+    "rawSection": "raw 11 section 4; library versions are documented; the global name is from examples and UNCONFIRMED as an exact binding",
+    "status": "UNCONFIRMED"
+  },
+  {
+    "name": "shim:CryptoJS",
+    "usedIn": [
+      "scripted-bucket"
+    ],
+    "rawSection": "raw 11 section 4; library versions are documented; the global name is from examples and UNCONFIRMED as an exact binding",
+    "status": "UNCONFIRMED"
+  },
+  {
+    "name": "shim:variables.get",
+    "usedIn": [
+      "scripted-bucket"
+    ],
+    "rawSection": "raw 11 section 4; listed with the missing-name result UNCONFIRMED; the fixtures never read a missing name",
+    "status": "UNCONFIRMED"
+  },
+  {
+    "name": "shim:variables.set",
+    "usedIn": [
+      "coverage-bucket",
+      "scripted-bucket"
+    ],
+    "rawSection": "raw 11 section 4; listed with the value types UNCONFIRMED; the fixtures set strings only",
+    "status": "UNCONFIRMED"
+  },
+  {
+    "name": "shim:JSON",
+    "usedIn": [
+      "scripted-bucket"
+    ],
+    "rawSection": "raw 11 section 4; the json2.js library is listed; the JSON global name is UNCONFIRMED as an exact binding; the scripts call JSON.parse on response bodies",
+    "status": "UNCONFIRMED"
+  },
+  {
+    "name": "shape:script.underscore-members",
+    "usedIn": [
+      "scripted-bucket"
+    ],
+    "rawSection": "raw 11 section 4; Underscore 1.13.6 members map, contains, size and first are used on the strength of the library version; the shim does not enumerate them",
+    "status": "UNCONFIRMED"
+  },
+  {
+    "name": "shape:script.moment-and-cryptojs-members",
+    "usedIn": [
+      "scripted-bucket"
+    ],
+    "rawSection": "raw 11 section 4; moment(...).unix(), isValid(), format(), CryptoJS.HmacSHA256 and CryptoJS.MD5 are used on the strength of the library versions",
+    "status": "UNCONFIRMED"
+  },
+  {
+    "name": "shim.unconfirmed:rest of the Chai assert API",
+    "usedIn": [],
+    "rawSection": "raw 11 section 4; listed UNCONFIRMED in the shim member table; no fixture script uses it",
+    "status": "UNCONFIRMED"
+  },
+  {
+    "name": "shim.unconfirmed:expect",
+    "usedIn": [],
+    "rawSection": "raw 11 section 4; listed UNCONFIRMED in the shim member table; no fixture script uses it",
+    "status": "UNCONFIRMED"
+  },
+  {
+    "name": "shim.unconfirmed:should",
+    "usedIn": [],
+    "rawSection": "raw 11 section 4; listed UNCONFIRMED in the shim member table; no fixture script uses it",
+    "status": "UNCONFIRMED"
+  },
+  {
+    "name": "shim.unconfirmed:marknote",
+    "usedIn": [],
+    "rawSection": "raw 11 section 4; listed UNCONFIRMED in the shim member table; no fixture script uses it",
+    "status": "UNCONFIRMED"
+  },
+  {
+    "name": "shim.unconfirmed:console",
+    "usedIn": [],
+    "rawSection": "raw 11 section 4; listed UNCONFIRMED in the shim member table; no fixture script uses it",
+    "status": "UNCONFIRMED"
+  },
+  {
+    "name": "shim.unconfirmed:request and response in initial scripts",
+    "usedIn": [],
+    "rawSection": "raw 11 section 4; listed UNCONFIRMED in the shim member table; no fixture script uses it",
+    "status": "UNCONFIRMED"
+  },
+  {
+    "name": "shim.unconfirmed:pre-request failure or abort mechanism",
+    "usedIn": [],
+    "rawSection": "raw 11 section 4; listed UNCONFIRMED in the shim member table; no fixture script uses it",
+    "status": "UNCONFIRMED"
+  },
+  {
+    "name": "shim.unconfirmed:script error reporting, async and setTimeout",
+    "usedIn": [],
+    "rawSection": "raw 11 section 4; listed UNCONFIRMED in the shim member table; no fixture script uses it",
+    "status": "UNCONFIRMED"
+  },
+  {
+    "name": "shim.unconfirmed:get_secret missing-name behaviour",
+    "usedIn": [],
+    "rawSection": "raw 11 section 4; listed UNCONFIRMED in the shim member table; no fixture script uses it",
+    "status": "UNCONFIRMED"
+  },
+  {
+    "name": "shim.unconfirmed:encode_base64 and decode_base64 types",
+    "usedIn": [],
+    "rawSection": "raw 11 section 4; listed UNCONFIRMED in the shim member table; no fixture script uses it",
+    "status": "UNCONFIRMED"
+  },
+  {
+    "name": "shim.unconfirmed:variables.get missing-name result",
+    "usedIn": [],
+    "rawSection": "raw 11 section 4; listed UNCONFIRMED in the shim member table; no fixture script uses it",
+    "status": "UNCONFIRMED"
+  },
+  {
+    "name": "shim.unconfirmed:variables.set value types",
+    "usedIn": [],
+    "rawSection": "raw 11 section 4; listed UNCONFIRMED in the shim member table; no fixture script uses it",
+    "status": "UNCONFIRMED"
+  },
+  {
+    "name": "api.bucket.field:key",
+    "usedIn": [],
+    "rawSection": "raw 10 section 1.4; only the /buckets/{key} path is documented; the body's key field is inferred from it",
+    "status": "UNCONFIRMED"
+  },
+  {
+    "name": "api.bucket.field:name",
+    "usedIn": [],
+    "rawSection": "raw 10 section 1.4; the body's name field is inferred; the response wrapper is UNCONFIRMED",
+    "status": "UNCONFIRMED"
+  },
+  {
+    "name": "api.test-summary.field:id",
+    "usedIn": [],
+    "rawSection": "raw 10 section 1.4; only the .../tests/{id} path is documented; the list entry's id field is inferred from it",
+    "status": "UNCONFIRMED"
+  },
+  {
+    "name": "api.test-summary.field:name",
+    "usedIn": [],
+    "rawSection": "raw 10 section 1.4; the list entry's name field is inferred from the export's test name",
+    "status": "UNCONFIRMED"
+  },
+  {
+    "name": "api.base-url:https://api.runscope.com",
+    "usedIn": [],
+    "rawSection": "raw 10 section 1.4; the base URL is inferred",
+    "status": "UNCONFIRMED"
+  },
+  {
+    "name": "api.route:/buckets/{key}/tests",
+    "usedIn": [],
+    "rawSection": "raw 10 section 1.4; only the .../tests/{id} part of the known paths is documented; the bucket's test list route is inferred from it",
+    "status": "UNCONFIRMED"
+  },
+  {
+    "name": "api.route:/buckets/{key}/tests/{id}",
+    "usedIn": [],
+    "rawSection": "raw 10 section 1.4; the .../tests/{id} path is documented without its parent; read as the test detail (section 1.4 API detail adds before_scripts, skipped, multipart_form)",
+    "status": "UNCONFIRMED"
+  },
+  {
+    "name": "api.route:/buckets/{key}/environments",
+    "usedIn": [],
+    "rawSection": "raw 10 section 1.4; listed as a known path (Jentic); the environment list body shape is UNCONFIRMED",
+    "status": "UNCONFIRMED"
+  },
+  {
+    "name": "api.route:/buckets/{key}/tests/{id}/schedules",
+    "usedIn": [],
+    "rawSection": "raw 10 sections 1.2 and 1.4; schedules are an API resource counted per test, but no schedule route is documented; a test's schedule list below the .../tests/{id} path, as a bare array of schedules, is inferred",
+    "status": "UNCONFIRMED"
+  },
+  {
+    "name": "api.auth:bearer",
+    "usedIn": [],
+    "rawSection": "raw 10 section 1.4; the Authorization: Bearer header form is UNCONFIRMED",
+    "status": "UNCONFIRMED"
+  },
+  {
+    "name": "api.wrapper:data",
+    "usedIn": [],
+    "rawSection": "raw 10 section 1.4 leaves the wrapper open; final review B (2026-12-11) cites every response as the envelope {data, error, meta} with the payload under data: the Runscope API reference now hosted by BlazeMeter (https://api.blazemeter.com/api-monitoring/), the Trigger URL example of Runscope's integration docs (https://runscope.com/docs/api-testing/integrations/) and Runscope's OpenAPI schema (https://github.com/Runscope/runscope-api-examples/blob/master/schemas/runscope-openapi-v3.json); the client unwraps data and refuses a body without it; list paging (count) is checked live at task 903",
+    "status": "UNCONFIRMED"
+  }
+]

@@ -1,0 +1,32 @@
+# Imported from Runscope bucket scripted-bucket
+name: collection-checks
+description: Underscore helpers over a list response.
+environment: Shared
+steps:
+  - note: list items
+    request:
+      method: GET
+      url: "{{baseUrl}}/items"
+    assert:
+      - source: status
+        is: equals
+        value: 200
+    scripts:
+      after: |-
+        var items = JSON.parse(response.body).items;
+        var names = _.map(items, function (item) { return item.name; });
+        assert.ok(_.contains(names, "alpha"), "alpha is listed");
+        assert.equal(_.size(items), 3);
+        variables.set("firstName", _.first(names));
+        log(names);
+  - note: get first item
+    request:
+      method: GET
+      url: "{{baseUrl}}/items/alpha"
+    assert:
+      - source: status
+        is: equals
+        value: 200
+    scripts:
+      before: |-
+        log("fetching " + variables.get("firstName"));

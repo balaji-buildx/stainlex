@@ -19,6 +19,7 @@ import { ConformanceCommandService } from './conformance-command.service.js';
 import { DiffCommandService } from './diff-command.service.js';
 import { BuildCommandRegistrationService } from './build-command-registration.service.js';
 import { MigrateCommandService } from './migrate-command.service.js';
+import { MonitorCommandService } from './monitor-command.service.js';
 import { PreviewCommandService } from './preview-command.service.js';
 import { ReleaseCommandService } from './release-command.service.js';
 import type { DiagnosticsReporterService } from './diagnostics-reporter.service.js';
@@ -63,20 +64,8 @@ export class CommandRegistrationService {
   register(program: Command, commandRun: ICommandRun): void {
     const { stainlexCore } = commandRun;
     program.hook('preAction', (_program, actionCommand) => {
-      const isWatchingLint =
-        actionCommand.name() === 'lint' && actionCommand.opts<ILintCommandOptions>().watch;
-      const isWatchingPreview =
-        actionCommand.name() === 'preview' && actionCommand.opts<IPreviewCommandOptions>().watch;
-      if (
-        actionCommand.optsWithGlobals<ICliOptions>().format === OutputFormat.jsonl &&
-        !isWatchingLint &&
-        !isWatchingPreview
-      ) {
-        actionCommand.error('error: --format jsonl is for lint --watch and preview --watch only.', {
-          exitCode: ExitCode.usage,
-          code: 'stainlex.jsonlFormat',
-        });
-      }
+      this.refuseJsonl(actionCommand);
+      this.refuseJunit(actionCommand);
     });
     this.buildCommandRegistrationService.register(program, commandRun, (command, runCommand) =>
       this.runPipeline(commandRun, command, runCommand),
@@ -114,7 +103,64 @@ export class CommandRegistrationService {
       commandRun,
     );
     this.addWorkspaceCommands(program, commandRun);
+    new MonitorCommandService(this.diagnosticsReporterService, this.exitCodeService).register(
+      program,
+      commandRun,
+    );
     this.addLaterPhaseCommands(program);
+  }
+
+  /**
+   * Refuses `--format jsonl` off `lint --watch`, `preview --watch` and `monitor daemon`.
+   *
+   * @throws CommanderError, a usage error (exit `2`).
+   */
+  private refuseJsonl(actionCommand: Command): void {
+    const isWatchingLint =
+      actionCommand.name() === 'lint' && actionCommand.opts<ILintCommandOptions>().watch;
+    const isWatchingPreview =
+      actionCommand.name() === 'preview' && actionCommand.opts<IPreviewCommandOptions>().watch;
+    const isMonitorDaemon =
+      actionCommand.name() === 'daemon' && this.isMonitorCommand(actionCommand);
+    if (
+      actionCommand.optsWithGlobals<ICliOptions>().format === OutputFormat.jsonl &&
+      !isWatchingLint &&
+      !isWatchingPreview &&
+      !isMonitorDaemon
+    ) {
+      actionCommand.error(
+        'error: --format jsonl is for lint --watch, preview --watch and monitor daemon only.',
+        {
+          exitCode: ExitCode.usage,
+          code: 'stainlex.jsonlFormat',
+        },
+      );
+    }
+  }
+
+  /**
+   * Refuses `--format junit` off `monitor run` (F48, design §3.4).
+   *
+   * @throws CommanderError, a usage error (exit `2`).
+   */
+  private refuseJunit(actionCommand: Command): void {
+    const isMonitorRun = actionCommand.name() === 'run' && this.isMonitorCommand(actionCommand);
+    if (
+      actionCommand.optsWithGlobals<ICliOptions>().format === OutputFormat.junit &&
+      !isMonitorRun
+    ) {
+      actionCommand.error('error: --format junit is for monitor run only.', {
+        exitCode: ExitCode.usage,
+        code: 'stainlex.junitFormat',
+      });
+    }
+  }
+
+  /**
+   * Whether a command is a subcommand of `monitor`.
+   */
+  private isMonitorCommand(command: Command): boolean {
+    return command.parent?.name() === 'monitor';
   }
 
   /**

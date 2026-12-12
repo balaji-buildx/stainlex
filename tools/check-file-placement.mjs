@@ -57,7 +57,15 @@ const projectRoot = resolveProjectRoot();
  * `npm.registry-publisher.ts` (an `IRegistryPublisher` adapter, M6b task 579) and
  * `gitlab.review-request-host.ts` (an `IReviewRequestHost` adapter, M6b task 593) and
  * `typescript.test-value-type-reader.ts` (a target's `ITestValueTypeReader`, M5 task 473) and
- * `typescript.merge-grammar.ts` (an `IMergeGrammar` of the AST merge, M6 task 561).
+ * `typescript.merge-grammar.ts` (an `IMergeGrammar` of the AST merge, M6 task 561) and
+ * `node.http-requester.ts`, `node.slack-notifier.ts`, `file.monitor-state-store.ts`, `deno.script-sandbox.ts` and
+ * `node.timer.ts` (the monitor's adapters behind its ports, F48 task 905) and
+ * `file.run-report-store.ts` (the `IRunReportStore` adapter, M16 task 1005).
+ * `no.run-lease.ts` (the `IRunLease` that always grants, M16 task 1008).
+ * `ajv-compiling.validator-source.ts` and `precompiled.validator-source.ts` (the monitor's `ISchemaValidatorSource`,
+ * M16 task 1006).
+ * `process.runner-environment.ts` and `worker-binding.runner-environment.ts` (the serverless runners'
+ * `IRunnerEnvironment`, M16 task 1009).
  * `*.spec-support.ts` holds fixtures shared by specs, and sits in `services/` beside the specs that
  * load it.
  */
@@ -83,6 +91,16 @@ const folderBySuffix = [
   { suffix: '.compatibility-rules.ts', folder: 'services' },
   { suffix: '.test-value-type-reader.ts', folder: 'services' },
   { suffix: '.merge-grammar.ts', folder: 'services' },
+  { suffix: '.http-requester.ts', folder: 'services' },
+  { suffix: '.slack-notifier.ts', folder: 'services' },
+  { suffix: '.monitor-state-store.ts', folder: 'services' },
+  { suffix: '.monitor-file-source.ts', folder: 'services' },
+  { suffix: '.run-report-store.ts', folder: 'services' },
+  { suffix: '.run-lease.ts', folder: 'services' },
+  { suffix: '.script-sandbox.ts', folder: 'services' },
+  { suffix: '.timer.ts', folder: 'services' },
+  { suffix: '.validator-source.ts', folder: 'services' },
+  { suffix: '.runner-environment.ts', folder: 'services' },
   { suffix: '.spec-support.ts', folder: 'services' },
   { suffix: '.port.ts', folder: 'ports' },
   { suffix: '.enum.ts', folder: 'enums' },
@@ -118,16 +136,18 @@ const generatorPackageScope = '@stainlex/';
 /** A package's source: `packages/<pkg>/src`, `packages/targets/<target>/src` or `apps/<app>/src`. */
 const sourcePathPattern = /^(?:packages\/targets\/[^/]+|packages\/[^/]+|apps\/[^/]+)\/src\/(.+)$/;
 const targetSourcePathPattern = /^(packages\/targets\/[^/]+)\/src\//;
-// A target's test code, which the specs of other packages may build the target through.
-const targetTestSupportPathPattern = /^packages\/targets\/[^/]+\/src\/test-support\//;
+// A target's or the monitor's test code, which the specs of other packages may build the package through.
+const targetTestSupportPathPattern = /^packages\/(?:targets\/[^/]+|monitor)\/src\/test-support\//;
 /** The one kind of file a target's `src/test-support/` holds. */
 const specSupportSuffix = '.spec-support.ts';
 /** The package that must not import a target, and the prefix every target package's name has. */
 const artefactsSourcePath = 'packages/artefacts/src/';
 const targetPackagePrefix = '@stainlex/target-';
 const targetsPath = 'packages/targets/';
-// Group 1 is the tree's own path, group 2 its name (`runtime` or `conformance`).
-const shippedTreePathPattern = /^(packages\/targets\/[^/]+\/(runtime|conformance))\//;
+// Group 1 is the tree's own path, whose last segment names it (`runtime`, `conformance` or `sandbox`). The monitor's
+// `sandbox/` holds the scripts the Deno sandbox runs, which have no `@stainlex/*` beside them.
+const shippedTreePathPattern =
+  /^(packages\/(?:targets\/[^/]+\/(?:runtime|conformance)|monitor\/sandbox))\//;
 // `.fixtures` holds the conformance SDKs built from `packages/conformance/fixtures/` (D78): generated
 // output, not generator source.
 const skippedDirectories = new Set(['node_modules', 'dist', '.fixtures']);
@@ -307,11 +327,12 @@ async function findViolations(absolutePath, path, sourceMatch) {
  *
  * @param {string} absolutePath the file to check
  * @param {string} path its repo-relative path
- * @param {RegExpExecArray} treeMatch the match of `shippedTreePathPattern`: the tree's path and name
+ * @param {RegExpExecArray} treeMatch the match of `shippedTreePathPattern`, whose first group is the tree's path
  * @returns {Promise<string[]>} `<path>: <rule>` lines
  */
 async function findShippedTreeViolations(absolutePath, path, treeMatch) {
-  const [, treePath, treeName] = treeMatch;
+  const treePath = treeMatch[1];
+  const treeName = posix.basename(treePath);
   const source = await readFile(absolutePath, 'utf8');
   const found = [];
 
@@ -341,7 +362,10 @@ for (const directory of ['packages', 'apps']) {
     const treeMatch = shippedTreePathPattern.exec(path);
     // A conformance spec runs in the workspace, never beside an SDK, so it may import the runtime
     // classes it tests against. Runtime specs stay checked, as they always were.
-    const isConformanceSpec = treeMatch?.[2] === 'conformance' && path.endsWith('.spec.ts');
+    const isConformanceSpec =
+      treeMatch !== null &&
+      posix.basename(treeMatch[1]) === 'conformance' &&
+      path.endsWith('.spec.ts');
 
     if (treeMatch !== null) {
       if (!isConformanceSpec) {

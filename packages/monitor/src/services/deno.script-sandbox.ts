@@ -1,0 +1,250 @@
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import {
+  type IChildProcessOutcome,
+  type IChildProcessRequest,
+  type IProcessRunner,
+  type IToolchain,
+  ToolchainKind,
+} from '@stainlex/writer-kit';
+
+import {
+  allowedHostPattern,
+  denoHeapLimitExitCodes,
+  denoHeapLimitMarker,
+  denoHeapLimitSignals,
+  denoSeedCommand,
+  denoStartupAllowanceMs,
+  scriptHeapLimitMb,
+  scriptOutputLimitChars,
+} from '../constants/script-sandbox.constant.js';
+import { MonitorFailureKind } from '../enums/monitor-failure-kind.enum.js';
+import type { IScriptRunOutcome } from '../interfaces/i-script-run-outcome.js';
+import type { IScriptRunRequest } from '../interfaces/i-script-run-request.js';
+import type { IScriptShimResult } from '../interfaces/i-script-shim-result.js';
+import type { IScriptSandbox } from '../ports/script-sandbox.port.js';
+import { validateScriptShimResult } from '../schemas/script-shim-result.schema.js';
+
+/**
+ * The Runscope shim Deno runs: `packages/monitor/sandbox/runscope-shim.ts`, from `src/services/` or `dist/services/`.
+ * `monitor bundle` copies it into the Lambda layer.
+ */
+export const runscopeShimPath = fileURLToPath(
+  new URL('../../sandbox/runscope-shim.ts', import.meta.url),
+);
+
+/**
+ * The flags of every script run (design §10, spike 904): never prompt, load modules only from the seeded cache, read
+ * no `deno.json` and write no lock, and cap the V8 heap. No `--allow-*` flag but `--allow-net`, so the script may not
+ * read, write, run, read the environment, load FFI or query the system.
+ */
+const denoRunFlags: readonly string[] = [
+  'run',
+  '--no-prompt',
+  '--cached-only',
+  '--no-config',
+  '--no-lock',
+  `--v8-flags=--max-old-space-size=${String(scriptHeapLimitMb)}`,
+];
+
+/**
+ * Runs each before or after script in its own Deno process, behind the Runscope shim (F48, design §10, D136).
+ *
+ * @remarks
+ * The child is started through writer-kit's `IProcessRunner`, which production binds to core's one
+ * `ChildProcessService`, so `stop` and `kill` reach it. It is environment-isolated and gets only `DENO_DIR` and
+ * `NO_COLOR` on top of the few variables every child keeps, so no secret reaches the script but the variables the
+ * check hands it. Deno is resolved through `IToolchain` when a script runs, never when the sandbox is built, so a run
+ * with no script needs no Deno. Every failure is an outcome of kind `script`; only a missing Deno throws
+ * (`IToolchain.resolve`'s `ToolchainNotFoundException`, whose hint names `pnpm seed:deno`).
+ */
+export class DenoScriptSandbox implements IScriptSandbox {
+  private readonly denoDirectory: string;
+
+  /**
+   * @param processRunner - starts the Deno process.
+   * @param toolchain - finds the Deno executable, when the first script runs.
+   * @param denoDirectory - the cache holding the script libraries, as core's `EnvService.resolveDenoDirectory` reads
+   *   it from `STAINLEX_DENO_DIR`; a relative path is resolved against the working directory.
+   * @param shimPath - the Runscope shim Deno runs; {@link runscopeShimPath} unless the Lambda runner passes the one
+   *   in its layer.
+   */
+  constructor(
+    private readonly processRunner: IProcessRunner,
+    private readonly toolchain: IToolchain,
+    denoDirectory: string,
+    private readonly shimPath: string = runscopeShimPath,
+  ) {
+    this.denoDirectory = resolve(denoDirectory);
+  }
+
+  /**
+   * Runs one script in the sandbox.
+   *
+   * @param request - the source, its phase, the hosts it may reach, its context and its time limit.
+   * @returns the variables after the script, its assertions and log lines (not yet redacted: the caller holds the
+   *   redaction set), or the failure that stopped it, with the variables it was given.
+   */
+  async runScript(request: IScriptRunRequest): Promise<IScriptRunOutcome> {
+    const refusedHost = request.allowedHosts.find((host) => !allowedHostPattern.test(host));
+    if (refusedHost !== undefined) {
+      return toFailedOutcome(
+        request,
+        `the sandbox cannot allow the host ${JSON.stringify(refusedHost)}`,
+      );
+    }
+    const processOutcome = await this.processRunner.run(this.toProcessRequest(request));
+    return toScriptOutcome(request, processOutcome);
+  }
+
+  /**
+   * Builds the Deno command line for one script.
+   *
+   * @param request - the script.
+   * @returns the child process: `deno run <flags> [--allow-net=<hosts>] <shim>`, the script, its context and its time
+   *   limit on stdin. Its own timeout is the script's limit plus {@link denoStartupAllowanceMs}, cut to the check's
+   *   deadline.
+   */
+  private toProcessRequest(request: IScriptRunRequest): IChildProcessRequest {
+    const hosts = [...new Set(request.allowedHosts)].sort();
+    // No hosts, no flag: an empty `--allow-net` would allow every host.
+    const netFlags = hosts.length === 0 ? [] : [`--allow-net=${hosts.join(',')}`];
+    return {
+      command: this.toolchain.resolve(ToolchainKind.deno),
+      args: [...denoRunFlags, ...netFlags, this.shimPath],
+      cwd: dirname(this.shimPath),
+      environment: { DENO_DIR: this.denoDirectory, NO_COLOR: '1' },
+      timeoutMs: Math.min(request.timeoutMs + denoStartupAllowanceMs, request.deadlineMs),
+      outputLimitChars: scriptOutputLimitChars,
+      isEnvironmentIsolated: true,
+      stdin: JSON.stringify({
+        source: request.source,
+        context: request.context,
+        timeoutMs: request.timeoutMs,
+      }),
+    };
+  }
+}
+
+/**
+ * Reads how the script ended from how its Deno process ended.
+ *
+ * @param request - the script.
+ * @param processOutcome - the process's exit and output.
+ * @returns the shim's result, or a `script` failure when the process did not end with one.
+ */
+function toScriptOutcome(
+  request: IScriptRunRequest,
+  processOutcome: IChildProcessOutcome,
+): IScriptRunOutcome {
+  const processFailure = resolveProcessFailure(request, processOutcome);
+  if (processFailure !== null) {
+    return toFailedOutcome(request, processFailure);
+  }
+  const shimResult = parseShimResult(processOutcome.stdout);
+  if (shimResult === null) {
+    return toFailedOutcome(
+      request,
+      `the script stopped without a result: ${readFirstLine(processOutcome.stderr)}`,
+    );
+  }
+  const { variables, assertions, logLines, error } = shimResult;
+  const failure = error === null ? null : { kind: MonitorFailureKind.script, reason: error };
+  return { variables, assertions, logLines, failure };
+}
+
+/**
+ * Names why the process ended without a result, if it did.
+ *
+ * @param request - the script, for its time limit.
+ * @param processOutcome - the process's exit and output.
+ * @returns the failure's reason, or `null` when the process exited with `0` and its output fits the limit.
+ */
+function resolveProcessFailure(
+  request: IScriptRunRequest,
+  processOutcome: IChildProcessOutcome,
+): string | null {
+  const { spawnError, timedOut, exitCode, stderr, isOutputCut } = processOutcome;
+  if (spawnError !== null) {
+    return `Deno did not start: ${spawnError}`;
+  }
+  if (timedOut) {
+    return `the script ran past ${String(request.timeoutMs)} ms`;
+  }
+  if (isHeapLimitExit(processOutcome)) {
+    return `the script ran out of memory (${String(scriptHeapLimitMb)} MB heap)`;
+  }
+  if (stderr.includes('--cached-only')) {
+    return `Deno's cache lacks the script libraries; run \`${denoSeedCommand}\``;
+  }
+  if (isOutputCut) {
+    return `the script's output passed ${String(scriptOutputLimitChars)} characters`;
+  }
+  return exitCode === 0
+    ? null
+    : `Deno exited with ${String(exitCode ?? processOutcome.signal)}: ${readFirstLine(stderr)}`;
+}
+
+/**
+ * Tells whether V8 stopped the process at its heap limit.
+ *
+ * @param processOutcome - the process's exit and output.
+ * @returns `true` for one of {@link denoHeapLimitExitCodes} or {@link denoHeapLimitSignals}, or V8's out-of-memory
+ *   line on stderr.
+ */
+function isHeapLimitExit(processOutcome: IChildProcessOutcome): boolean {
+  const { exitCode, signal, stderr } = processOutcome;
+  return (
+    (exitCode !== null && denoHeapLimitExitCodes.includes(exitCode)) ||
+    (signal !== null && denoHeapLimitSignals.includes(signal)) ||
+    stderr.includes(denoHeapLimitMarker)
+  );
+}
+
+/**
+ * Parses and narrows the shim's stdout.
+ *
+ * @param stdout - everything the process wrote to stdout.
+ * @returns the result, or `null` when it is not JSON or not the shim's shape.
+ */
+function parseShimResult(stdout: string): IScriptShimResult | null {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(stdout);
+  } catch {
+    return null;
+  }
+  return validateScriptShimResult(parsed) ? parsed : null;
+}
+
+/**
+ * Builds the outcome of a script that did not finish.
+ *
+ * @param request - the script, whose variables are kept as they were.
+ * @param reason - why it failed, one line.
+ * @returns no assertions, no log lines and a `script` failure.
+ */
+function toFailedOutcome(request: IScriptRunRequest, reason: string): IScriptRunOutcome {
+  return {
+    variables: { ...request.context.variables },
+    assertions: [],
+    logLines: [],
+    failure: { kind: MonitorFailureKind.script, reason },
+  };
+}
+
+/**
+ * Reads the first non-blank line of a stream.
+ *
+ * @param text - what the process wrote.
+ * @returns the line, trimmed, or `no output`.
+ */
+function readFirstLine(text: string): string {
+  return (
+    text
+      .split('\n')
+      .map((line) => line.trim())
+      .find((line) => line !== '') ?? 'no output'
+  );
+}

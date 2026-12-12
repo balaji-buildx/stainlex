@@ -35,6 +35,13 @@ export const externalToolchains: Readonly<Record<ExternalToolchainKind, IExterna
     environmentVariable: 'STAINLEX_TOOLCHAIN_GO',
     installHint: 'Install Go from https://go.dev/dl.',
   },
+  deno: {
+    tool: 'Deno',
+    executableNames: ['deno'],
+    environmentVariable: 'STAINLEX_TOOLCHAIN_DENO',
+    installHint:
+      'Run `pnpm seed:deno` in a stainlex checkout, then set STAINLEX_TOOLCHAIN_DENO to the Deno it seeded and STAINLEX_DENO_DIR to the absolute path of its .cache/deno-dir; or install Deno from https://deno.com.',
+  },
   npm: {
     tool: 'npm',
     environmentVariable: 'STAINLEX_TOOLCHAIN_NPM',

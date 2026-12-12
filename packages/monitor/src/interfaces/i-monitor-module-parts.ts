@@ -1,0 +1,55 @@
+import type { IMonotonicClock } from '@stainlex/conformance';
+import type { IDiagnosticsModule } from '@stainlex/diagnostics';
+import type { SpecPointerService } from '@stainlex/openapi';
+import type { YamlSourceService } from '@stainlex/source-positions';
+import type { IClock } from '@stainlex/writer-kit';
+
+import type { IHttpRequester } from '../ports/http-requester.port.js';
+import type { IMonitorFileSource } from '../ports/monitor-file-source.port.js';
+import type { IMonitorStateStore } from '../ports/monitor-state-store.port.js';
+import type { IRunReportStore } from '../ports/run-report-store.port.js';
+import type { ISchemaValidatorSource } from '../ports/schema-validator-source.port.js';
+import type { IScriptSandbox } from '../ports/script-sandbox.port.js';
+import type { ISlackNotifier } from '../ports/slack-notifier.port.js';
+import type { ITimer } from '../ports/timer.port.js';
+import type { IApiModelLoader } from './i-api-model-loader.js';
+
+/**
+ * Everything `createMonitorModule` is built from (F48, appendix D.2): the ports bound to their adapters and the
+ * shared services core passes in.
+ *
+ * @remarks
+ * Core's `monitor.wiring.ts` binds every part; a spec replaces any of them through `ICoreOptions.monitorPartOverrides`.
+ */
+export interface IMonitorModuleParts {
+  /** The only source of the current time; it stamps the report, the state and the Slack text. */
+  clock: IClock;
+  /** Measures latency; never an instant. */
+  monotonicClock: IMonotonicClock;
+  /** Makes every HTTP exchange of a check step. */
+  httpRequester: IHttpRequester;
+  /** Posts each run's Slack messages. */
+  slackNotifier: ISlackNotifier;
+  /** Reads and writes the state file. */
+  stateStore: IMonitorStateStore;
+  /** Writes each run's HTML report and keeps the daemon's newest few. */
+  reportStore: IRunReportStore;
+  /** Runs the steps' before and after scripts. */
+  scriptSandbox: IScriptSandbox;
+  /** Lists and reads the monitors directory's files. */
+  fileSource: IMonitorFileSource;
+  /** The only way to wait. */
+  timer: ITimer;
+  /** Parses the check and environments files with source positions. */
+  yamlSourceService: YamlSourceService;
+  /** The one shared pointer service: the operation match and the schema check read the spec with it. */
+  specPointerService: SpecPointerService;
+  /** Collects and formats the `Monitor/*` diagnostics. */
+  diagnosticsModule: IDiagnosticsModule;
+  /** The stainlex version, which the import report names. */
+  generatorVersion: string;
+  /** Loads the SDK model and the raw spec for `call` steps, `matchesSchema` and `generate`. */
+  loadApiModel: IApiModelLoader;
+  /** Gives the check-file, environments-file, state and response-schema validators: compiled or pre-compiled. */
+  validatorSource: ISchemaValidatorSource;
+}

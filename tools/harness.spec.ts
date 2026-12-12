@@ -390,6 +390,94 @@ describe('check-file-placement', () => {
     );
   });
 
+  it('accepts node.http-requester.ts in services/', async () => {
+    const root = await createRepositoryWith(
+      'packages/monitor/src/services/node.http-requester.ts',
+      "import { request } from 'node:http';\n",
+    );
+
+    expect(runChecker('check-file-placement.mjs', root).status).toBe(0);
+  });
+
+  it('flags a monitor adapter outside services/', async () => {
+    const root = await createRepositoryWith(
+      'packages/monitor/src/node.timer.ts',
+      'export const timer = 1;\n',
+    );
+
+    const run = runChecker('check-file-placement.mjs', root);
+
+    expect(run.status).toBe(1);
+    expect(run.stdout).toContain(
+      'packages/monitor/src/node.timer.ts: *.timer.ts belongs in services/',
+    );
+  });
+
+  it('accepts s3.monitor-state-store.ts in services/', async () => {
+    const root = await createRepositoryWith(
+      'packages/monitor-runners/src/services/s3.monitor-state-store.ts',
+      'export const store = 1;\n',
+    );
+
+    expect(runChecker('check-file-placement.mjs', root).status).toBe(0);
+  });
+
+  it('accepts process.runner-environment.ts in services/, and flags one outside it', async () => {
+    const placed = await createRepositoryWith(
+      'packages/monitor-runners/src/services/process.runner-environment.ts',
+      'export const environment = 1;\n',
+    );
+    const misplaced = await createRepositoryWith(
+      'packages/monitor-runners/src/process.runner-environment.ts',
+      'export const environment = 1;\n',
+    );
+
+    const run = runChecker('check-file-placement.mjs', misplaced);
+
+    expect(runChecker('check-file-placement.mjs', placed).status).toBe(0);
+    expect(run.status).toBe(1);
+    expect(run.stdout).toContain(
+      'packages/monitor-runners/src/process.runner-environment.ts: *.runner-environment.ts belongs in services/',
+    );
+  });
+
+  it('refuses a sandbox file importing @stainlex/config', async () => {
+    const root = await createRepositoryWith(
+      'packages/monitor/sandbox/prelude.ts',
+      "import { loadConfig } from '@stainlex/config';\n",
+    );
+
+    const run = runChecker('check-file-placement.mjs', root);
+
+    expect(run.status).toBe(1);
+    expect(run.stdout).toContain(
+      "packages/monitor/sandbox/prelude.ts: a sandbox file may not import generator code, not '@stainlex/config'",
+    );
+  });
+
+  it('accepts a spec-support file in packages/monitor/src/test-support', async () => {
+    const root = await createRepositoryWith(
+      'packages/monitor/src/test-support/monitor.spec-support.ts',
+      "import { createConfigModule } from '@stainlex/config';\n",
+    );
+
+    expect(runChecker('check-file-placement.mjs', root).status).toBe(0);
+  });
+
+  it('refuses any other file there', async () => {
+    const root = await createRepositoryWith(
+      'packages/monitor/src/test-support/fake-clock.ts',
+      'export const clock = 1;\n',
+    );
+
+    const run = runChecker('check-file-placement.mjs', root);
+
+    expect(run.status).toBe(1);
+    expect(run.stdout).toContain(
+      "packages/monitor/src/test-support/fake-clock.ts: a target's src/test-support/ holds only *.spec-support.ts files",
+    );
+  });
+
   it("flags a target's production code importing its test support, and lets its specs and spec support import it", async () => {
     const production = await createRepositoryWith(
       'packages/targets/typescript/src/services/typescript.writer.ts',

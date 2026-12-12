@@ -109,6 +109,118 @@ describe('diagnosticCatalogue', () => {
       owner: 'F1',
     });
   });
+
+  it('catalogues Monitor/CheckFileInvalid at Error, owner F48', () => {
+    expect(diagnosticCatalogue).toContainEqual({
+      code: 'Monitor/CheckFileInvalid',
+      allowedSeverities: [DiagnosticSeverity.error],
+      owner: 'F48',
+    });
+  });
+
+  it('catalogues Monitor/RunscopeRequestFailed at Error, owner F48', () => {
+    expect(diagnosticCatalogue).toContainEqual({
+      code: 'Monitor/RunscopeRequestFailed',
+      allowedSeverities: [DiagnosticSeverity.error],
+      owner: 'F48',
+    });
+  });
+
+  it('catalogues Monitor/RunscopeTokenMissing at Error, owner F48', () => {
+    expect(diagnosticCatalogue).toContainEqual({
+      code: 'Monitor/RunscopeTokenMissing',
+      allowedSeverities: [DiagnosticSeverity.error],
+      owner: 'F48',
+    });
+  });
+
+  it('catalogues Monitor/GenerateMethodSkipped at Warning, owner F48', () => {
+    expect(diagnosticCatalogue).toContainEqual({
+      code: 'Monitor/GenerateMethodSkipped',
+      allowedSeverities: [DiagnosticSeverity.warning],
+      owner: 'F48',
+    });
+  });
+
+  it('catalogues Monitor/ReportFileUnwritable at Error, owner F48', () => {
+    expect(diagnosticCatalogue).toContainEqual({
+      code: 'Monitor/ReportFileUnwritable',
+      allowedSeverities: [DiagnosticSeverity.error],
+      owner: 'F48',
+    });
+  });
+
+  it('catalogues Monitor/EnvironmentUnknown at Error, owner F48', () => {
+    expect(diagnosticCatalogue).toContainEqual({
+      code: 'Monitor/EnvironmentUnknown',
+      allowedSeverities: [DiagnosticSeverity.error],
+      owner: 'F48',
+    });
+  });
+
+  it('catalogues Monitor/InitParameterIdCollision at Error, owner F48', () => {
+    expect(diagnosticCatalogue).toContainEqual({
+      code: 'Monitor/InitParameterIdCollision',
+      allowedSeverities: [DiagnosticSeverity.error],
+      owner: 'F48',
+    });
+  });
+
+  it('catalogues Monitor/BundleScriptUnsupported at Error, owner F48', () => {
+    expect(diagnosticCatalogue).toContainEqual({
+      code: 'Monitor/BundleScriptUnsupported',
+      allowedSeverities: [DiagnosticSeverity.error],
+      owner: 'F48',
+    });
+  });
+
+  it('catalogues Monitor/BundleTooLarge at Error, owner F48', () => {
+    expect(diagnosticCatalogue).toContainEqual({
+      code: 'Monitor/BundleTooLarge',
+      allowedSeverities: [DiagnosticSeverity.error],
+      owner: 'F48',
+    });
+  });
+
+  it('catalogues Monitor/BundleRuntimeMissing at Error, owner F48', () => {
+    expect(diagnosticCatalogue).toContainEqual({
+      code: 'Monitor/BundleRuntimeMissing',
+      allowedSeverities: [DiagnosticSeverity.error],
+      owner: 'F48',
+    });
+  });
+
+  it('catalogues Monitor/LiteralSecret at Warning and Error (Error when monitor bundle refuses it), owner F48', () => {
+    expect(diagnosticCatalogue).toContainEqual({
+      code: 'Monitor/LiteralSecret',
+      allowedSeverities: [DiagnosticSeverity.warning, DiagnosticSeverity.error],
+      owner: 'F48',
+    });
+  });
+
+  it('catalogues Monitor/RunLeaseHeld at Warning, owner F48', () => {
+    expect(diagnosticCatalogue).toContainEqual({
+      code: 'Monitor/RunLeaseHeld',
+      allowedSeverities: [DiagnosticSeverity.warning],
+      owner: 'F48',
+    });
+  });
+
+  it('catalogues Monitor/StateConflict at Warning, owner F48', () => {
+    expect(diagnosticCatalogue).toContainEqual({
+      code: 'Monitor/StateConflict',
+      allowedSeverities: [DiagnosticSeverity.warning],
+      owner: 'F48',
+    });
+  });
+
+  it('catalogues Monitor/StateUnwritable at Error, owner F48', () => {
+    expect(diagnosticCatalogue).toContainEqual({
+      code: 'Monitor/StateUnwritable',
+      allowedSeverities: [DiagnosticSeverity.error],
+      owner: 'F48',
+    });
+  });
 });
 
 describe('severityRank', () => {

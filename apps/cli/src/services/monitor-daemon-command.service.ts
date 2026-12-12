@@ -1,0 +1,65 @@
+import type { Command } from 'commander';
+
+import {
+  monitorDefaultCheckDirectory,
+  monitorDefaultStatePath,
+} from '../constants/monitor-command-defaults.constant.js';
+import type { ICliOptions } from '../interfaces/i-cli-options.js';
+import type { ICommandRun } from '../interfaces/i-command-run.js';
+import type { IMonitorCommandInputs } from '../interfaces/i-monitor-command-inputs.js';
+import type { IMonitorDaemonCommandOptions } from '../interfaces/i-monitor-daemon-command-options.js';
+import type { MonitorRunReporterService } from './monitor-run-reporter.service.js';
+
+/**
+ * Adds `stainlex monitor daemon` to the `monitor` group (F48, design §3.4, §8.3).
+ *
+ * @remarks
+ * Prints each completed run through `MonitorRunReporterService.reportRunLine`: one `jsonl` line or one summary line;
+ * a failed pass is one `error:` line on stderr, and the daemon goes on.
+ */
+export class MonitorDaemonCommandService {
+  /**
+   * @param monitorRunReporterService - prints each run's line.
+   */
+  constructor(private readonly monitorRunReporterService: MonitorRunReporterService) {}
+
+  /**
+   * Adds `daemon` with `--dir`, `--state`, `--environment` and `--label`: runs every check when it is due, until the
+   * first SIGINT or SIGTERM.
+   *
+   * @param monitor - the `monitor` command.
+   * @param commandRun - the run the command calls the monitor for, and whose signal ends it.
+   * @param inputs - fills the build source and the environment.
+   */
+  register(monitor: Command, commandRun: ICommandRun, inputs: IMonitorCommandInputs): void {
+    monitor
+      .command('daemon')
+      .description('Run every check when it is due, until interrupted.')
+      .option('--dir <dir>', 'the directory of the check files', monitorDefaultCheckDirectory)
+      .option('--state <file>', 'the state file', monitorDefaultStatePath)
+      .option('--environment <name>', "the environment to run in (default: each check's own)")
+      .option('--label <text>', 'the label the report and the Slack header carry')
+      .action(async (options: IMonitorDaemonCommandOptions, command: Command) => {
+        const globals = command.optsWithGlobals<ICliOptions>();
+        await commandRun.stainlexCore.monitor.daemon(
+          {
+            checkDirectory: options.dir,
+            statePath: options.state,
+            environmentName: options.environment ?? null,
+            label: options.label ?? null,
+            runnerIntervalMs: null,
+            runnerLabel: null,
+            isNotifying: true,
+            repositoryRoot: inputs.resolveRepositoryRoot(),
+            environment: inputs.resolveEnvironment(),
+            buildSource: inputs.toBuildSource(globals),
+          },
+          {
+            onRun: (report) => this.monitorRunReporterService.reportRunLine(report, globals.format),
+            onPassFailed: (message) => this.monitorRunReporterService.reportPassFailure(message),
+          },
+          commandRun.interruptSignal,
+        );
+      });
+  }
+}

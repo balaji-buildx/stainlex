@@ -187,7 +187,7 @@ describe('stainlex preview', () => {
 
     expect(exitCode).toBe(ExitCode.usage);
     expect(reporter.stderr).toContain(
-      '--format jsonl is for lint --watch and preview --watch only',
+      '--format jsonl is for lint --watch, preview --watch and monitor daemon only',
     );
   });
 });

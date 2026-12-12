@@ -12,7 +12,11 @@ import { ExitCode } from '../enums/exit-code.enum.js';
 import type { IJsonReport } from '../interfaces/i-json-report.js';
 import { workspaceStatusSchema } from '../schemas/workspace-status.schema.js';
 import { CliProgramService } from './cli-program.service.js';
-import { CapturingReporter, FakeHostProcess } from './cli-program.spec-support.js';
+import {
+  CapturingReporter,
+  FakeHostProcess,
+  uncalledWorkspaceWatchAndConformanceMethods,
+} from './cli-program.spec-support.js';
 import { ExitCodeService } from './exit-code.service.js';
 
 const fixtureDirectory = fileURLToPath(
@@ -274,6 +278,7 @@ describe('stainlex lint --watch', () => {
       releaseStatus: unused,
       preview: unused,
       watchPreview: unused,
+      monitor: uncalledWorkspaceWatchAndConformanceMethods.monitor,
       watchLint: async (_request, onOutcome, onFault, signal): Promise<void> => {
         watchCalls.push(signal);
         fixFlags.push(false);
@@ -412,7 +417,7 @@ describe('stainlex lint --watch', () => {
       );
 
       expect(run.exitCode).toBe(ExitCode.usage);
-      expect(run.stderr).toContain('lint --watch and preview --watch only');
+      expect(run.stderr).toContain('lint --watch, preview --watch and monitor daemon only');
       expect(watchCalls).toEqual([]);
     },
   );

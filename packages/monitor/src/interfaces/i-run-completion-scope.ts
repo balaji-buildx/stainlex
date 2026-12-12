@@ -1,0 +1,26 @@
+import type { ILoadedCheck } from './i-loaded-check.js';
+import type { IMonitorRunRequest } from './i-monitor-run-request.js';
+import type { IMonitorState } from './i-monitor-state.js';
+import type { ISlackRunLinks } from './i-slack-run-links.js';
+
+/**
+ * What `MonitorRunService` resolved before the checks ran and reads again after them, for design §5 steps 6–8 and
+ * the report file: transitions, notify, the state write (F48, task 941).
+ */
+export interface IRunCompletionScope {
+  /** The run's request. */
+  request: IMonitorRunRequest;
+  /** The checks that ran, after `names…` and `--due`, in load order. */
+  selected: readonly ILoadedCheck[];
+  /** The state the previous run left; empty when the file was missing or unreadable. */
+  previous: IMonitorState;
+  /** The store's revision of that state, which the state write passes back; `null` for the file store. */
+  previousRevision: string | null;
+  /**
+   * Whether the store could not be read (`IMonitorStateRead.isAccessFailure`), so `previous` is a stand-in: the run keeps the stored state as it is rather
+   * than overwrite it with one built on nothing.
+   */
+  isStateUnreadable: boolean;
+  /** The run's links, runner and environment, and its redaction set: every resolved secret of the selected checks. */
+  links: ISlackRunLinks;
+}

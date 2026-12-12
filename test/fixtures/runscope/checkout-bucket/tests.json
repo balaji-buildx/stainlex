@@ -1,0 +1,965 @@
+[
+  {
+    "name": "cart-lifecycle",
+    "version": 1,
+    "exported_at": 1796947200,
+    "description": "Create a cart, add and remove items.",
+    "trigger_url": "https://api.runscope.com/radar/00000000-0000-4000-8000-000000000001/trigger",
+    "steps": [
+      {
+        "step_type": "request",
+        "method": "POST",
+        "url": "{{baseUrl}}/carts",
+        "note": "create cart",
+        "body": "{\"currency\":\"GBP\"}",
+        "form": {},
+        "args": {},
+        "auth": {},
+        "headers": {
+          "Content-Type": [
+            "application/json"
+          ],
+          "X-Api-Key": [
+            "{{apiKey}}"
+          ]
+        },
+        "fragment": "",
+        "variables": [
+          {
+            "source": "response_json",
+            "property": "id",
+            "name": "cartId"
+          }
+        ],
+        "assertions": [
+          {
+            "source": "response_status",
+            "comparison": "equal",
+            "property": "",
+            "value": "201"
+          },
+          {
+            "source": "response_json",
+            "comparison": "equal",
+            "property": "currency",
+            "value": "GBP"
+          }
+        ],
+        "scripts": []
+      },
+      {
+        "step_type": "request",
+        "method": "POST",
+        "url": "{{baseUrl}}/carts/cart-1/items",
+        "note": "add item",
+        "body": "{\"sku\":\"sku-1\",\"quantity\":2}",
+        "form": {},
+        "args": {},
+        "auth": {},
+        "headers": {
+          "Content-Type": [
+            "application/json"
+          ],
+          "X-Api-Key": [
+            "{{apiKey}}"
+          ]
+        },
+        "fragment": "",
+        "variables": [
+          {
+            "source": "response_json",
+            "property": "itemId",
+            "name": "itemId"
+          }
+        ],
+        "assertions": [
+          {
+            "source": "response_status",
+            "comparison": "equal",
+            "property": "",
+            "value": "200"
+          },
+          {
+            "source": "response_json",
+            "comparison": "equal_number",
+            "property": "quantity",
+            "value": 2
+          }
+        ],
+        "scripts": []
+      },
+      {
+        "step_type": "request",
+        "method": "GET",
+        "url": "{{baseUrl}}/carts/cart-1",
+        "note": "get cart",
+        "body": "",
+        "form": {},
+        "args": {},
+        "auth": {},
+        "headers": {
+          "X-Api-Key": [
+            "{{apiKey}}"
+          ]
+        },
+        "fragment": "",
+        "variables": [],
+        "assertions": [
+          {
+            "source": "response_status",
+            "comparison": "equal",
+            "property": "",
+            "value": "200"
+          },
+          {
+            "source": "response_json",
+            "comparison": "equal_number",
+            "property": "total",
+            "value": 2000
+          },
+          {
+            "source": "response_time",
+            "comparison": "is_less_than_or_equal",
+            "property": "",
+            "value": 800
+          }
+        ],
+        "scripts": []
+      },
+      {
+        "step_type": "request",
+        "method": "DELETE",
+        "url": "{{baseUrl}}/carts/cart-1/items/item-1",
+        "note": "remove item",
+        "body": "",
+        "form": {},
+        "args": {},
+        "auth": {},
+        "headers": {
+          "X-Api-Key": [
+            "{{apiKey}}"
+          ]
+        },
+        "fragment": "",
+        "variables": [],
+        "assertions": [
+          {
+            "source": "response_status",
+            "comparison": "equal",
+            "property": "",
+            "value": "204"
+          }
+        ],
+        "scripts": []
+      },
+      {
+        "step_type": "request",
+        "method": "GET",
+        "url": "{{baseUrl}}/carts/cart-1",
+        "note": "get empty cart",
+        "body": "",
+        "form": {},
+        "args": {},
+        "auth": {},
+        "headers": {
+          "X-Api-Key": [
+            "{{apiKey}}"
+          ]
+        },
+        "fragment": "",
+        "variables": [],
+        "assertions": [
+          {
+            "source": "response_status",
+            "comparison": "equal",
+            "property": "",
+            "value": "200"
+          },
+          {
+            "source": "response_json",
+            "comparison": "equal_number",
+            "property": "total",
+            "value": 0
+          }
+        ],
+        "scripts": []
+      },
+      {
+        "step_type": "request",
+        "method": "GET",
+        "url": "{{baseUrl}}/carts",
+        "note": "list carts",
+        "body": "",
+        "form": {},
+        "args": {},
+        "auth": {},
+        "headers": {
+          "X-Api-Key": [
+            "{{apiKey}}"
+          ]
+        },
+        "fragment": "",
+        "variables": [],
+        "assertions": [
+          {
+            "source": "response_status",
+            "comparison": "equal",
+            "property": "",
+            "value": "200"
+          }
+        ],
+        "scripts": []
+      },
+      {
+        "step_type": "request",
+        "method": "GET",
+        "url": "{{baseUrl}}/carts/missing",
+        "note": "get missing cart",
+        "body": "",
+        "form": {},
+        "args": {},
+        "auth": {},
+        "headers": {
+          "X-Api-Key": [
+            "{{apiKey}}"
+          ]
+        },
+        "fragment": "",
+        "variables": [],
+        "assertions": [
+          {
+            "source": "response_status",
+            "comparison": "equal",
+            "property": "",
+            "value": "404"
+          }
+        ],
+        "scripts": []
+      },
+      {
+        "step_type": "request",
+        "method": "GET",
+        "url": "{{baseUrl}}/health",
+        "note": "health",
+        "body": "",
+        "form": {},
+        "args": {},
+        "auth": {},
+        "headers": {},
+        "fragment": "",
+        "variables": [],
+        "assertions": [
+          {
+            "source": "response_status",
+            "comparison": "equal",
+            "property": "",
+            "value": "200"
+          },
+          {
+            "source": "response_time",
+            "comparison": "is_less_than_or_equal",
+            "property": "",
+            "value": 800
+          }
+        ],
+        "scripts": []
+      }
+    ]
+  },
+  {
+    "name": "payment-flow",
+    "version": 1,
+    "exported_at": 1796947200,
+    "description": "Create and capture a payment.",
+    "trigger_url": "https://api.runscope.com/radar/00000000-0000-4000-8000-000000000002/trigger",
+    "steps": [
+      {
+        "step_type": "request",
+        "method": "POST",
+        "url": "{{baseUrl}}/payments",
+        "note": "create payment",
+        "body": "{\"amount\":2000,\"currency\":\"GBP\"}",
+        "form": {},
+        "args": {},
+        "auth": {},
+        "headers": {
+          "Content-Type": [
+            "application/json"
+          ],
+          "X-Api-Key": [
+            "{{apiKey}}"
+          ]
+        },
+        "fragment": "",
+        "variables": [
+          {
+            "source": "response_json",
+            "property": "id",
+            "name": "paymentId"
+          }
+        ],
+        "assertions": [
+          {
+            "source": "response_status",
+            "comparison": "equal",
+            "property": "",
+            "value": "201"
+          },
+          {
+            "source": "response_json",
+            "comparison": "equal",
+            "property": "status",
+            "value": "pending"
+          }
+        ],
+        "scripts": []
+      },
+      {
+        "step_type": "request",
+        "method": "GET",
+        "url": "{{baseUrl}}/payments/pay-1",
+        "note": "get payment",
+        "body": "",
+        "form": {},
+        "args": {},
+        "auth": {},
+        "headers": {
+          "X-Api-Key": [
+            "{{apiKey}}"
+          ]
+        },
+        "fragment": "",
+        "variables": [],
+        "assertions": [
+          {
+            "source": "response_status",
+            "comparison": "equal",
+            "property": "",
+            "value": "200"
+          },
+          {
+            "source": "response_json",
+            "comparison": "equal",
+            "property": "status",
+            "value": "pending"
+          }
+        ],
+        "scripts": []
+      },
+      {
+        "step_type": "request",
+        "method": "POST",
+        "url": "{{baseUrl}}/payments/pay-1/capture",
+        "note": "capture payment",
+        "body": "",
+        "form": {},
+        "args": {},
+        "auth": {},
+        "headers": {
+          "X-Api-Key": [
+            "{{apiKey}}"
+          ]
+        },
+        "fragment": "",
+        "variables": [],
+        "assertions": [
+          {
+            "source": "response_status",
+            "comparison": "equal",
+            "property": "",
+            "value": "200"
+          },
+          {
+            "source": "response_json",
+            "comparison": "equal",
+            "property": "status",
+            "value": "captured"
+          }
+        ],
+        "scripts": []
+      },
+      {
+        "step_type": "request",
+        "method": "GET",
+        "url": "{{baseUrl}}/payments/pay-1",
+        "note": "get captured payment",
+        "body": "",
+        "form": {},
+        "args": {},
+        "auth": {},
+        "headers": {
+          "X-Api-Key": [
+            "{{apiKey}}"
+          ]
+        },
+        "fragment": "",
+        "variables": [],
+        "assertions": [
+          {
+            "source": "response_status",
+            "comparison": "equal",
+            "property": "",
+            "value": "200"
+          },
+          {
+            "source": "response_json",
+            "comparison": "equal",
+            "property": "status",
+            "value": "captured"
+          }
+        ],
+        "scripts": []
+      },
+      {
+        "step_type": "request",
+        "method": "POST",
+        "url": "{{baseUrl}}/payments/pay-1/refunds",
+        "note": "refund payment",
+        "body": "{\"amount\":500}",
+        "form": {},
+        "args": {},
+        "auth": {},
+        "headers": {
+          "Content-Type": [
+            "application/json"
+          ],
+          "X-Api-Key": [
+            "{{apiKey}}"
+          ]
+        },
+        "fragment": "",
+        "variables": [
+          {
+            "source": "response_json",
+            "property": "id",
+            "name": "refundId"
+          }
+        ],
+        "assertions": [
+          {
+            "source": "response_status",
+            "comparison": "equal",
+            "property": "",
+            "value": "201"
+          },
+          {
+            "source": "response_json",
+            "comparison": "equal_number",
+            "property": "amount",
+            "value": 500
+          }
+        ],
+        "scripts": []
+      },
+      {
+        "step_type": "request",
+        "method": "GET",
+        "url": "{{baseUrl}}/payments/pay-1/refunds/ref-1",
+        "note": "get refund",
+        "body": "",
+        "form": {},
+        "args": {},
+        "auth": {},
+        "headers": {
+          "X-Api-Key": [
+            "{{apiKey}}"
+          ]
+        },
+        "fragment": "",
+        "variables": [],
+        "assertions": [
+          {
+            "source": "response_status",
+            "comparison": "equal",
+            "property": "",
+            "value": "200"
+          },
+          {
+            "source": "response_json",
+            "comparison": "equal",
+            "property": "id",
+            "value": "ref-1"
+          }
+        ],
+        "scripts": []
+      },
+      {
+        "step_type": "request",
+        "method": "GET",
+        "url": "{{baseUrl}}/payments",
+        "note": "list payments",
+        "body": "",
+        "form": {},
+        "args": {},
+        "auth": {},
+        "headers": {
+          "X-Api-Key": [
+            "{{apiKey}}"
+          ]
+        },
+        "fragment": "",
+        "variables": [],
+        "assertions": [
+          {
+            "source": "response_status",
+            "comparison": "equal",
+            "property": "",
+            "value": "200"
+          }
+        ],
+        "scripts": []
+      },
+      {
+        "step_type": "request",
+        "method": "GET",
+        "url": "{{baseUrl}}/payments/missing",
+        "note": "get missing payment",
+        "body": "",
+        "form": {},
+        "args": {},
+        "auth": {},
+        "headers": {
+          "X-Api-Key": [
+            "{{apiKey}}"
+          ]
+        },
+        "fragment": "",
+        "variables": [],
+        "assertions": [
+          {
+            "source": "response_status",
+            "comparison": "equal",
+            "property": "",
+            "value": "404"
+          }
+        ],
+        "scripts": []
+      }
+    ]
+  },
+  {
+    "name": "order-history",
+    "version": 1,
+    "exported_at": 1796947200,
+    "description": "Orders and receipts.",
+    "trigger_url": "https://api.runscope.com/radar/00000000-0000-4000-8000-000000000003/trigger",
+    "steps": [
+      {
+        "step_type": "request",
+        "method": "POST",
+        "url": "{{baseUrl}}/orders",
+        "note": "create order",
+        "body": "{\"cartId\":\"{{cartId}}\"}",
+        "form": {},
+        "args": {},
+        "auth": {},
+        "headers": {
+          "Content-Type": [
+            "application/json"
+          ],
+          "X-Api-Key": [
+            "{{apiKey}}"
+          ]
+        },
+        "fragment": "",
+        "variables": [
+          {
+            "source": "response_json",
+            "property": "id",
+            "name": "orderId"
+          }
+        ],
+        "assertions": [
+          {
+            "source": "response_status",
+            "comparison": "equal",
+            "property": "",
+            "value": "201"
+          }
+        ],
+        "scripts": []
+      },
+      {
+        "step_type": "request",
+        "method": "GET",
+        "url": "{{baseUrl}}/orders/ord-1",
+        "note": "get order",
+        "body": "",
+        "form": {},
+        "args": {},
+        "auth": {},
+        "headers": {
+          "X-Api-Key": [
+            "{{apiKey}}"
+          ]
+        },
+        "fragment": "",
+        "variables": [],
+        "assertions": [
+          {
+            "source": "response_status",
+            "comparison": "equal",
+            "property": "",
+            "value": "200"
+          },
+          {
+            "source": "response_json",
+            "comparison": "equal",
+            "property": "state",
+            "value": "placed"
+          }
+        ],
+        "scripts": []
+      },
+      {
+        "step_type": "request",
+        "method": "GET",
+        "url": "{{baseUrl}}/orders/ord-1/receipt",
+        "note": "get receipt",
+        "body": "",
+        "form": {},
+        "args": {},
+        "auth": {},
+        "headers": {
+          "X-Api-Key": [
+            "{{apiKey}}"
+          ]
+        },
+        "fragment": "",
+        "variables": [],
+        "assertions": [
+          {
+            "source": "response_status",
+            "comparison": "equal",
+            "property": "",
+            "value": "200"
+          },
+          {
+            "source": "response_json",
+            "comparison": "has_key",
+            "property": "lines",
+            "value": "0"
+          }
+        ],
+        "scripts": []
+      },
+      {
+        "step_type": "request",
+        "method": "GET",
+        "url": "{{baseUrl}}/orders",
+        "note": "list orders",
+        "body": "",
+        "form": {},
+        "args": {},
+        "auth": {},
+        "headers": {
+          "X-Api-Key": [
+            "{{apiKey}}"
+          ]
+        },
+        "fragment": "",
+        "variables": [],
+        "assertions": [
+          {
+            "source": "response_status",
+            "comparison": "equal",
+            "property": "",
+            "value": "200"
+          },
+          {
+            "source": "response_time",
+            "comparison": "is_less_than_or_equal",
+            "property": "",
+            "value": 800
+          }
+        ],
+        "scripts": []
+      },
+      {
+        "step_type": "request",
+        "method": "POST",
+        "url": "{{baseUrl}}/orders/ord-1/cancel",
+        "note": "cancel order",
+        "body": "",
+        "form": {},
+        "args": {},
+        "auth": {},
+        "headers": {
+          "X-Api-Key": [
+            "{{apiKey}}"
+          ]
+        },
+        "fragment": "",
+        "variables": [],
+        "assertions": [
+          {
+            "source": "response_status",
+            "comparison": "equal",
+            "property": "",
+            "value": "200"
+          },
+          {
+            "source": "response_json",
+            "comparison": "equal",
+            "property": "state",
+            "value": "cancelled"
+          }
+        ],
+        "scripts": []
+      },
+      {
+        "step_type": "request",
+        "method": "GET",
+        "url": "{{baseUrl}}/orders/ord-1",
+        "note": "get cancelled order",
+        "body": "",
+        "form": {},
+        "args": {},
+        "auth": {},
+        "headers": {
+          "X-Api-Key": [
+            "{{apiKey}}"
+          ]
+        },
+        "fragment": "",
+        "variables": [],
+        "assertions": [
+          {
+            "source": "response_status",
+            "comparison": "equal",
+            "property": "",
+            "value": "200"
+          },
+          {
+            "source": "response_json",
+            "comparison": "equal",
+            "property": "state",
+            "value": "cancelled"
+          }
+        ],
+        "scripts": []
+      }
+    ]
+  },
+  {
+    "name": "catalogue",
+    "version": 1,
+    "exported_at": 1796947200,
+    "description": "Products and stock.",
+    "trigger_url": "https://api.runscope.com/radar/00000000-0000-4000-8000-000000000004/trigger",
+    "steps": [
+      {
+        "step_type": "request",
+        "method": "GET",
+        "url": "{{baseUrl}}/products",
+        "note": "list products",
+        "body": "",
+        "form": {},
+        "args": {},
+        "auth": {},
+        "headers": {},
+        "fragment": "",
+        "variables": [],
+        "assertions": [
+          {
+            "source": "response_status",
+            "comparison": "equal",
+            "property": "",
+            "value": "200"
+          },
+          {
+            "source": "response_time",
+            "comparison": "is_less_than_or_equal",
+            "property": "",
+            "value": 800
+          }
+        ],
+        "scripts": []
+      },
+      {
+        "step_type": "request",
+        "method": "GET",
+        "url": "{{baseUrl}}/products/sku-1",
+        "note": "get product",
+        "body": "",
+        "form": {},
+        "args": {},
+        "auth": {},
+        "headers": {},
+        "fragment": "",
+        "variables": [
+          {
+            "source": "response_json",
+            "property": "priceId",
+            "name": "priceId"
+          }
+        ],
+        "assertions": [
+          {
+            "source": "response_status",
+            "comparison": "equal",
+            "property": "",
+            "value": "200"
+          },
+          {
+            "source": "response_json",
+            "comparison": "equal",
+            "property": "sku",
+            "value": "sku-1"
+          }
+        ],
+        "scripts": []
+      },
+      {
+        "step_type": "request",
+        "method": "GET",
+        "url": "{{baseUrl}}/prices/price-1",
+        "note": "get price",
+        "body": "",
+        "form": {},
+        "args": {},
+        "auth": {},
+        "headers": {},
+        "fragment": "",
+        "variables": [],
+        "assertions": [
+          {
+            "source": "response_status",
+            "comparison": "equal",
+            "property": "",
+            "value": "200"
+          },
+          {
+            "source": "response_json",
+            "comparison": "equal_number",
+            "property": "amount",
+            "value": 1000
+          }
+        ],
+        "scripts": []
+      },
+      {
+        "step_type": "request",
+        "method": "GET",
+        "url": "{{baseUrl}}/products/sku-1/stock",
+        "note": "get stock",
+        "body": "",
+        "form": {},
+        "args": {},
+        "auth": {},
+        "headers": {},
+        "fragment": "",
+        "variables": [],
+        "assertions": [
+          {
+            "source": "response_status",
+            "comparison": "equal",
+            "property": "",
+            "value": "200"
+          },
+          {
+            "source": "response_json",
+            "comparison": "equal_number",
+            "property": "available",
+            "value": 12
+          }
+        ],
+        "scripts": []
+      },
+      {
+        "step_type": "request",
+        "method": "GET",
+        "url": "{{baseUrl}}/products/missing",
+        "note": "get missing product",
+        "body": "",
+        "form": {},
+        "args": {},
+        "auth": {},
+        "headers": {},
+        "fragment": "",
+        "variables": [],
+        "assertions": [
+          {
+            "source": "response_status",
+            "comparison": "equal",
+            "property": "",
+            "value": "404"
+          }
+        ],
+        "scripts": []
+      },
+      {
+        "step_type": "request",
+        "method": "GET",
+        "url": "{{baseUrl}}/status",
+        "note": "status page",
+        "body": "",
+        "form": {},
+        "args": {},
+        "auth": {},
+        "headers": {},
+        "fragment": "",
+        "variables": [],
+        "assertions": [
+          {
+            "source": "response_status",
+            "comparison": "equal",
+            "property": "",
+            "value": "200"
+          }
+        ],
+        "scripts": []
+      },
+      {
+        "step_type": "request",
+        "method": "GET",
+        "url": "{{baseUrl}}/currencies",
+        "note": "currencies",
+        "body": "",
+        "form": {},
+        "args": {},
+        "auth": {},
+        "headers": {},
+        "fragment": "",
+        "variables": [],
+        "assertions": [
+          {
+            "source": "response_status",
+            "comparison": "equal",
+            "property": "",
+            "value": "200"
+          },
+          {
+            "source": "response_json",
+            "comparison": "has_value",
+            "property": "codes",
+            "value": "GBP"
+          }
+        ],
+        "scripts": []
+      },
+      {
+        "step_type": "request",
+        "method": "GET",
+        "url": "{{baseUrl}}/products/search",
+        "note": "search products",
+        "body": "",
+        "form": {},
+        "args": {},
+        "auth": {},
+        "headers": {},
+        "fragment": "",
+        "variables": [],
+        "assertions": [
+          {
+            "source": "response_status",
+            "comparison": "equal",
+            "property": "",
+            "value": "200"
+          }
+        ],
+        "scripts": []
+      }
+    ]
+  }
+]

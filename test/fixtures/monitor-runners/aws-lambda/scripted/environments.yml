@@ -1,0 +1,5 @@
+environments:
+  primary:
+    baseUrl: __PRIMARY_ORIGIN__
+  secondary:
+    baseUrl: __SECONDARY_ORIGIN__

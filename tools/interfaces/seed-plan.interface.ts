@@ -229,3 +229,73 @@ export interface IBaselineTestInstallPlan {
   /** `pnpm install --frozen-lockfile --ignore-scripts` from that lockfile, with `--offline` offline. */
   readonly installCommand: ISeedCommand;
 }
+
+/** One Deno release zip, as `tools/seeds/deno.json` pins it per platform. */
+export interface IDenoPlatform {
+  /** The Node `process.platform` it runs on, such as `win32`. */
+  readonly platform: string;
+  /** The Node `process.arch` it runs on, such as `x64`. */
+  readonly arch: string;
+  /** The release asset's file name, under the pinned release URL. */
+  readonly asset: string;
+  /** The SHA-256 of the zip, lower-case hex. */
+  readonly sha256: string;
+}
+
+/** One `npm:` script library, as `tools/seeds/deno.json` pins it. */
+export interface IDenoLibrary {
+  /** The specifier Deno resolves, such as `npm:chai@4.3.8`. */
+  readonly specifier: string;
+  /** The registry's `dist.integrity` (SHA-512, SRI) of the package tarball. */
+  readonly integrity: string;
+}
+
+/** `tools/seeds/deno.json`: the pinned Deno release and the four vendored script libraries. */
+export interface IDenoPins {
+  /** The Deno version, such as `2.9.8`. */
+  readonly version: string;
+  /** The release's download URL, without a trailing slash. */
+  readonly releaseUrl: string;
+  /** One zip per supported platform. */
+  readonly platforms: readonly IDenoPlatform[];
+  /** The libraries cached into `DENO_DIR`. */
+  readonly libraries: readonly IDenoLibrary[];
+}
+
+/** What `tools/seed-deno.mjs` will do, decided without running anything. */
+export interface IDenoSeedPlan {
+  /** The pinned Deno version. */
+  readonly version: string;
+  /** The zip's download URL for this machine. */
+  readonly archiveUrl: string;
+  /** The SHA-256 the downloaded zip must have. */
+  readonly archiveSha256: string;
+  /** Where the binary is placed, `.cache/deno/`. */
+  readonly binaryDirectory: string;
+  /** The seeded binary, `deno` or `deno.exe` under `binaryDirectory`. */
+  readonly executablePath: string;
+  /** The repo-local `DENO_DIR` the libraries are cached into, as `STAINLEX_DENO_DIR` names it. */
+  readonly denoDirectory: string;
+  /** The hash of the version, this platform's zip hash and the libraries; both directories are current when their markers hold it. */
+  readonly cacheKey: string;
+  /** The module importing every library, which `deno cache` resolves. */
+  readonly moduleSource: string;
+}
+
+/** The one entry of a Deno release zip, read from its central directory. */
+export interface IDenoZipEntry {
+  /** The entry's file name. */
+  readonly name: string;
+  /** Whether the zip marks it encrypted. */
+  readonly encrypted: boolean;
+  /** The compression method: 0 stored, 8 deflate. */
+  readonly method: number;
+  /** The declared CRC-32 of the uncompressed bytes. */
+  readonly crc: number;
+  /** The declared compressed size. */
+  readonly compressedSize: number;
+  /** The declared uncompressed size. */
+  readonly size: number;
+  /** Where its local header starts. */
+  readonly localOffset: number;
+}

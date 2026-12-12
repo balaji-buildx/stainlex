@@ -1,0 +1,141 @@
+import { DiagnosticSeverity, type IDiagnostic } from '@stainlex/diagnostics';
+
+import { MonitorCheckStatus } from '../enums/monitor-check-status.enum.js';
+import { MonitorNotificationStatus } from '../enums/monitor-notification-status.enum.js';
+import type { IMonitorCheckResult } from '../interfaces/i-monitor-check-result.js';
+import type { IMonitorRunReport } from '../interfaces/i-monitor-run-report.js';
+import type { IMonitorStepResult } from '../interfaces/i-monitor-step-result.js';
+import type { IRedactionSet } from '../interfaces/i-redaction-set.js';
+import type { IRunReportInput } from '../interfaces/i-run-report-input.js';
+import { SecretRedactionService } from './secret-redaction.service.js';
+
+/** The percentile `p95Ms` reports. */
+const p95Fraction = 0.95;
+
+/**
+ * Builds the run report (F48, design §5 step 9, appendix C.2) and the figures read from it.
+ */
+export class RunReportService {
+  /**
+   * @param redaction - removes the run's secrets from every report string.
+   */
+  constructor(private readonly redaction: SecretRedactionService = new SecretRedactionService()) {}
+
+  /**
+   * Builds the report.
+   *
+   * @remarks
+   * The input's strings must already be redacted ({@link redact}). The run fails when a check `failed` or was
+   * `skipped`, a diagnostic is an Error, or a notification `failed`.
+   *
+   * @param input - the label, the two instants, the results, the notifications and the diagnostics.
+   * @returns the report: instants as ISO 8601 UTC, checks sorted by name, keys in appendix C.2's order.
+   */
+  buildReport(input: IRunReportInput): IMonitorRunReport {
+    const checks = [...input.results].sort((a, b) =>
+      a.name < b.name ? -1 : Number(a.name > b.name),
+    );
+    return {
+      schemaVersion: 1,
+      label: input.label,
+      startedAt: input.startedAt.toISOString(),
+      finishedAt: input.finishedAt.toISOString(),
+      isFailing:
+        checks.some(({ status }) => status !== MonitorCheckStatus.passed) ||
+        input.diagnostics.some(({ severity }) => severity === DiagnosticSeverity.error) ||
+        input.notifications.some(({ status }) => status === MonitorNotificationStatus.failed),
+      checks,
+      notifications: [...input.notifications],
+      diagnostics: [...input.diagnostics],
+    };
+  }
+
+  /**
+   * The 95th percentile of how long the checks that ran took, by nearest rank: the value at rank `ceil(0.95 * n)`
+   * of the durations sorted ascending.
+   *
+   * @param results - the check results; `skipped` ones never ran and are left out.
+   * @returns the duration in milliseconds, or `null` when no check ran.
+   */
+  p95Ms(results: readonly IMonitorCheckResult[]): number | null {
+    const durations = results
+      .filter(({ status }) => status !== MonitorCheckStatus.skipped)
+      .map(({ durationMs }) => durationMs)
+      .sort((a, b) => a - b);
+    return durations[Math.ceil(p95Fraction * durations.length) - 1] ?? null;
+  }
+
+  /**
+   * Removes the run's secrets from every free-text string of a report's input (design §5 step 9).
+   *
+   * @remarks
+   * A check's `name` and `file` are kept as written: they are the keys Slack routing, the state file and the
+   * schedules join on, the name is schema-constrained and the path is the author's, so neither carries a secret.
+   *
+   * @param input - the input as the run produced it.
+   * @param set - the run's redaction set.
+   * @returns the same input with every label, reason, URL, excerpt, assertion text and diagnostic message
+   *   redacted.
+   */
+  redact(input: IRunReportInput, set: IRedactionSet): IRunReportInput {
+    const redact = (text: string): string => this.redaction.redact(text, set);
+    return {
+      label: redact(input.label),
+      startedAt: input.startedAt,
+      finishedAt: input.finishedAt,
+      results: input.results.map((result) => ({
+        ...result,
+        steps: result.steps.map((step) => this.redactStep(step, redact)),
+      })),
+      notifications: input.notifications.map((notification) => ({
+        ...notification,
+        webhook: redact(notification.webhook),
+        reason: notification.reason === null ? null : redact(notification.reason),
+      })),
+      diagnostics: input.diagnostics.map((diagnostic) => this.redactDiagnostic(diagnostic, redact)),
+    };
+  }
+
+  /** One step's strings, redacted. */
+  private redactStep(
+    step: IMonitorStepResult,
+    redact: (text: string) => string,
+  ): IMonitorStepResult {
+    return {
+      index: step.index,
+      label: redact(step.label),
+      status: step.status,
+      failure:
+        step.failure === null
+          ? null
+          : { kind: step.failure.kind, reason: redact(step.failure.reason) },
+      request:
+        step.request === null
+          ? null
+          : { method: redact(step.request.method), url: redact(step.request.url) },
+      response:
+        step.response === null
+          ? null
+          : { ...step.response, excerpt: redact(step.response.excerpt) },
+      assertions: step.assertions.map((assertion) => ({
+        description: redact(assertion.description),
+        status: assertion.status,
+        expected: redact(assertion.expected),
+        actual: redact(assertion.actual),
+      })),
+      extracted: step.extracted.map(redact),
+      logLines: step.logLines.map(redact),
+      scriptsRun: step.scriptsRun,
+      scriptsPassed: step.scriptsPassed,
+    };
+  }
+
+  /** A diagnostic's message and fix, redacted. */
+  private redactDiagnostic(diagnostic: IDiagnostic, redact: (text: string) => string): IDiagnostic {
+    return {
+      ...diagnostic,
+      message: redact(diagnostic.message),
+      fix: diagnostic.fix === null ? null : redact(diagnostic.fix),
+    };
+  }
+}

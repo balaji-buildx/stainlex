@@ -222,6 +222,40 @@ code, except at Fatal severity.
 | `Action/PushMergesRefused` | Note | `push` mode cannot integrate the push's merges one by one: a merged pull request with the action's own preview comment came with any other merged pull request, previewed or not, or its merge is not the pushed tip (names every one in commit order, marking those not previewed); or the push event lists 2048 or more commits, so it may be truncated. The run fails and neither `merge` nor `build` runs. Stainlex-only (M6b task 589, 2026-11-16; widened 2026-11-21) | [F40](f40-preview-builds-and-ci.md) |
 | `Action/PreviewCommentNotPosted` | Note | The fork-safe comment job posted nothing and did not fail: no comment document was found in `output_dir`, or no open pull request is still at the run's head commit (a newer push or a close overtook the run); names the reason. Stainlex-only (M6b task 589, 2026-11-16) | [F40](f40-preview-builds-and-ci.md) |
 | `Action/CommitMessageNotComputed` | Warning if the parent side of the diff does not build (located at the parent's first failure, with a fix naming F41's break detection); Note otherwise | `build` could not compute its commit message from the SDK model diff ([F38](f38-versioning-and-release.md)), so each generated commit carries the fixed `chore: update generated SDK` and the release type may be understated; names the reason. Raised on the repository's first commit (a full checkout with no parent to diff from, Note), when the parent side of the diff does not build, as on a push that fixes a broken config (Warning), and when the checkout side does not build, which fails the build anyway (Note). A shallow checkout without the parent fails with `buildBaseMissing` instead. Stainlex-only (M7 follow-up, 2026-12-06; Warning added in its fix round 1) | [F40](f40-preview-builds-and-ci.md) |
+| `Monitor/CheckFileInvalid` | Error | A check or environments file fails its schema or is not YAML; names the path and the rule | [F48](f48-stainlex-monitor.md) |
+| `Monitor/CheckNameDuplicate` | Error | A second file declares a name already used | [F48](f48-stainlex-monitor.md) |
+| `Monitor/JsonPathUnsupported` | Error | An assertion or extraction path is outside the subset | [F48](f48-stainlex-monitor.md) |
+| `Monitor/ScheduleInvalid` | Error | A duration or cron expression does not parse or is out of range | [F48](f48-stainlex-monitor.md) |
+| `Monitor/OperationUnknown` | Error | `call` names no method of the SDK model; names the nearest | [F48](f48-stainlex-monitor.md) |
+| `Monitor/OperationNotFound` | Warning | A `request` step with `matchesSchema` matches no spec path | [F48](f48-stainlex-monitor.md) |
+| `Monitor/ApiModelUnavailable` | Error | `call` or `matchesSchema` with no loadable spec and config | [F48](f48-stainlex-monitor.md) |
+| `Monitor/ResponseSchemaMissing` | Warning | The operation has no JSON schema for the received status | [F48](f48-stainlex-monitor.md) |
+| `Monitor/EnvironmentVariableMissing` | Error | A `{{env.NAME}}` the check uses is unset; the check is skipped | [F48](f48-stainlex-monitor.md) |
+| `Monitor/LiteralSecret` | Warning, Error | A literal value where a secret belongs (design §4): Warning for the loader and `monitor run`, Error when `monitor bundle` refuses it, since a deploy artefact never holds a literal secret (M16, 2026-12-12) | [F48](f48-stainlex-monitor.md) |
+| `Monitor/SlackWebhookMissing` | Error | `slack.webhook` is not an `{{env.NAME}}` reference | [F48](f48-stainlex-monitor.md) |
+| `Monitor/StateUnreadable` | Warning | The state file exists but does not parse or validate; treated as empty | [F48](f48-stainlex-monitor.md) |
+| `Monitor/ScheduleBelowRunnerMinimum` | Warning | `init --ci` with a check scheduled below the runner's 5 minutes | [F48](f48-stainlex-monitor.md) |
+| `Monitor/InitTargetExists` | Error | `init` would overwrite a file | [F48](f48-stainlex-monitor.md) |
+| `Monitor/InitParameterIdCollision` | Error | `init` for a serverless target finds an environment name it cannot use: two names that differ only in non-alphanumeric characters (one CloudFormation parameter id), a name with an empty or taken id, or a name that starts with `STAINLEX_MONITOR_DEPLOY_`, which the deploy script keeps for its own variables; nothing is written | [F48](f48-stainlex-monitor.md) |
+| `Monitor/ImportFileInvalid` | Error | An import file is not JSON or not a recognised Runscope shape | [F48](f48-stainlex-monitor.md) |
+| `Monitor/ImportTargetExists` | Error | The importer or generate would overwrite a file, or `monitor bundle --out` names a file or a directory that is not empty | [F48](f48-stainlex-monitor.md) |
+| `Monitor/RunscopeRequestFailed` | Error | A Runscope API request got no answer, an error status, or a body that is not the expected shape | [F48](f48-stainlex-monitor.md) |
+| `Monitor/RunscopeTokenMissing` | Error | `import runscope --bucket` found no token in the `--token-env` variable | [F48](f48-stainlex-monitor.md) |
+| `Monitor/GenerateMethodSkipped` | Warning | `monitor generate` left out a `list` or `retrieve` method it could not write a step for | [F48](f48-stainlex-monitor.md) |
+| `Monitor/ReportFileUnwritable` | Error | `monitor run` could not write the HTML run report; the run's result is still printed and the state kept | [F48](f48-stainlex-monitor.md) |
+| `Monitor/EnvironmentUnknown` | Error | The environment a check names (its own or `--environment`) is neither in `environments.yml` nor in the SDK model; the check is skipped | [F48](f48-stainlex-monitor.md) |
+| `Monitor/BundleScriptUnsupported` | Error | `monitor bundle --target cloudflare-workers` finds a `before` or `after` script; or an `aws-lambda` bundle with a script finds no Deno, no seeded `DENO_DIR`, or a Deno that is not a Linux x86-64 executable | [F48](f48-stainlex-monitor.md) |
+| `Monitor/BundleTooLarge` | Error | the AWS bundle's function and layer exceed 250 MB unzipped (L-QUO), or the Workers bundle exceeds the 64 MiB uncompressed script cap (W-LIM, G11) | [F48](f48-stainlex-monitor.md) |
+| `Monitor/BundleRuntimeMissing` | Error | `monitor bundle` finds no prebuilt runtime for the target in `@stainlex/monitor-runners`' `dist/runtime`: a broken install (name to confirm, 1060) | [F48](f48-stainlex-monitor.md) |
+| `Monitor/RunLeaseHeld` | Warning | a run could not take the run lease; it ran nothing | [F48](f48-stainlex-monitor.md) |
+| `Monitor/StateConflict` | Warning | the state changed since the run read it; this run's state was not written | [F48](f48-stainlex-monitor.md) |
+| `Monitor/StateUnwritable` | Error | the state store failed to write; the run's report and Slack stand | [F48](f48-stainlex-monitor.md) |
+
+2026-12-12: five serverless-runner codes added (M16, task 1003).
+
+2026-12-12 (M16 task 1011, review fix round 1): `Monitor/BundleRuntimeMissing` added; `Monitor/LiteralSecret` widened to Warning, Error for `monitor bundle`; the raise sites of `Monitor/BundleScriptUnsupported`, `Monitor/BundleTooLarge` and `Monitor/ImportTargetExists` widened.
+
+**Dated 2026-12-11 (F48).** The Monitor/* family: the 16 rows at the end of the table above, from the M13 design appendix §E; **dated 2026-12-11 (task 951)** `Monitor/RunscopeRequestFailed` and `Monitor/RunscopeTokenMissing` follow them, raised by the Runscope bucket pull; **dated 2026-12-11 (task 970)** `Monitor/GenerateMethodSkipped` follows, raised by `monitor generate` (the name is provisional, on the names page, task 990). **Dated 2026-12-11 (task 941)** `Monitor/ReportFileUnwritable` follows, raised by `monitor run` when the `--report-file` cannot be written (name provisional, task 990). **Dated 2026-12-11 (final review)** `Monitor/EnvironmentUnknown` follows, raised by `monitor run` pre-flight when a named environment resolves nowhere, instead of falling back to the spec's first server (name provisional, task 990).
 
 **Out of scope**
 - The meaning of each individual code. Each code is specified by the feature that raises it.

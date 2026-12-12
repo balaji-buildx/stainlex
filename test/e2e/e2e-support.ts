@@ -226,18 +226,20 @@ export function withoutCheckCommandFindings(result: IJsonReport): IJsonReport['d
  * @param cwd - where it runs.
  * @param args - the command line after `stainlex`.
  * @param timeoutMs - how long it may run; defaults to one child's limit.
+ * @param environment - variables to set on top of the inherited environment.
  * @returns how it ended and what it printed.
  */
 export function runCli(
   cwd: string,
   args: readonly string[],
   timeoutMs: number = childTimeoutMs,
+  environment: Readonly<Record<string, string>> = {},
 ): Promise<IChildProcessOutcome> {
   return childProcessService.run({
     command: process.execPath,
     args: [cliPath, ...args],
     cwd,
-    environment: {},
+    environment,
     timeoutMs,
     outputLimitChars: cliOutputLimitChars,
     isEnvironmentIsolated: false,

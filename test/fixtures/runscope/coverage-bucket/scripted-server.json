@@ -1,0 +1,200 @@
+[
+  {
+    "method": "GET",
+    "path": "/health",
+    "responses": [
+      {
+        "action": "respond",
+        "status": 200,
+        "body": {
+          "ok": true
+        }
+      }
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/owners/owner-1",
+    "responses": [
+      {
+        "action": "respond",
+        "status": 200,
+        "headers": {
+          "x-request-id": "req-1"
+        },
+        "body": {
+          "id": "owner-1",
+          "name": "Acme",
+          "tags": [
+            "a",
+            "b"
+          ],
+          "count": 3,
+          "deleted": null,
+          "empty": "",
+          "owner": {
+            "id": "o-9"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/banner",
+    "responses": [
+      {
+        "action": "respond",
+        "status": 200,
+        "headers": {
+          "content-type": "text/plain"
+        },
+        "rawBody": "welcome to the fixture"
+      }
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/feed.xml",
+    "responses": [
+      {
+        "action": "respond",
+        "status": 200,
+        "headers": {
+          "content-type": "application/xml"
+        },
+        "rawBody": "<feed><title>Fixture feed</title></feed>"
+      }
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/basic",
+    "responses": [
+      {
+        "action": "respond",
+        "status": 200,
+        "body": {
+          "ok": true
+        }
+      }
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/oauth1",
+    "responses": [
+      {
+        "action": "respond",
+        "status": 200,
+        "body": {
+          "ok": true
+        }
+      }
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/oauth2",
+    "responses": [
+      {
+        "action": "respond",
+        "status": 200,
+        "body": {
+          "ok": true
+        }
+      }
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/mutual-tls",
+    "responses": [
+      {
+        "action": "respond",
+        "status": 200,
+        "body": {
+          "ok": true
+        }
+      }
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/cards",
+    "responses": [
+      {
+        "action": "respond",
+        "status": 201,
+        "body": {
+          "id": "card-1"
+        }
+      }
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/forms",
+    "responses": [
+      {
+        "action": "respond",
+        "status": 200,
+        "body": {
+          "ok": true
+        }
+      }
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/uploads",
+    "responses": [
+      {
+        "action": "respond",
+        "status": 200,
+        "body": {
+          "ok": true
+        }
+      }
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/search",
+    "responses": [
+      {
+        "action": "respond",
+        "status": 200,
+        "body": {
+          "ok": true
+        }
+      }
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/skipped",
+    "responses": [
+      {
+        "action": "respond",
+        "status": 200,
+        "body": {
+          "ok": true
+        }
+      }
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/scripted",
+    "responses": [
+      {
+        "action": "respond",
+        "status": 200,
+        "body": {
+          "ok": true
+        }
+      }
+    ]
+  }
+]

@@ -436,7 +436,7 @@ Stainless's tiering, which capped the free plan at 25 endpoints and limited cust
 
 <!-- source: 02-spec/index.md -->
 
-## Stainlex specification — all 46 features
+## Stainlex specification — all 48 features
 
 Stainlex is an open-source SDK generator with the full functionality of Stainless and native
 `stainless.yml` migration. Each feature below has its own self-contained page. Every page lists:
@@ -579,12 +579,20 @@ documented key at exactly one owning feature.
 | **F44** | [Language server](f44-language-server.md) | platform | 3 | specified |
 | **F45** | [Docs site and API reference](f45-docs-site.md) | platform | 5 | specified |
 | **F46** | [Stainless migration](f46-stainless-migration.md) | platform | 2 | in-progress |
+| **F47** | [stainlex MCP server](f47-stainlex-mcp.md) | platform | 3 | specified |
+| **F48** | [stainlex monitor](f48-stainlex-monitor.md) | platform | 3 | specified |
 
 ---
 
 ### By build phase
 
 The sequencing rationale is in [build order](../05-roadmap/build-order.md).
+
+**D129 note (2026-12-09).** The user moved the MCP server and the CLI ahead of the Studio: phase 3 becomes F30, F31 and
+[F47](f47-stainlex-mcp.md) (new, D130), the Studio and language server phase 4, the remaining languages phase 5, and
+F29, F33 and F45 phase 6 ([decision log — phase 3](../06-decisions/decision-log-phase-3.md)). The F-pages' `phase:`
+front-matter, the table above and the groups below change together in M8, with the generated key-ownership constant
+([phase 3 plan](../07-implementation/phase-3-plan-v1.md)). F47 already carries phase 3. [F48](f48-stainlex-monitor.md) joins phase 3 and is built first (D132).
 
 **Phase 1 — Foundation and TypeScript** (23 features)
 [F1](f01-openapi-ingestion.md) [F2](f02-config-file.md) [F3](f03-editions.md) [F4](f04-diagnostics.md)
@@ -625,7 +633,7 @@ Status-note companion pages (dated notes split from the feature page, no status 
 | target | F20–F33 |
 | artefact | F34–F36 |
 | workflow | F37–F41 |
-| platform | F42–F46 |
+| platform | F42–F48 |
 
 **M3 close, status flips round 3 (2026-11-10, task 240, D86).** F8, F11 and F14 are `built` under ruling M74: every acceptance criterion passes and what each still lists is owned by phase 2 (F8: carried-only output on Go, Terraform, snippets and examples, `x-stainless-param`; F11: OD-43 `duplicateAuthHeader` lift; F14: `streamingMethodShape`, WebSocket kinds, the 401 replay, and `stream_event_model` as a config input for `stainlex adopt`). F15, F20 and F21 still wait on the CI runtime-matrix record.
 
@@ -1299,6 +1307,40 @@ code, except at Fatal severity.
 | `Action/PushMergesRefused` | Note | `push` mode cannot integrate the push's merges one by one: a merged pull request with the action's own preview comment came with any other merged pull request, previewed or not, or its merge is not the pushed tip (names every one in commit order, marking those not previewed); or the push event lists 2048 or more commits, so it may be truncated. The run fails and neither `merge` nor `build` runs. Stainlex-only (M6b task 589, 2026-11-16; widened 2026-11-21) | [F40](f40-preview-builds-and-ci.md) |
 | `Action/PreviewCommentNotPosted` | Note | The fork-safe comment job posted nothing and did not fail: no comment document was found in `output_dir`, or no open pull request is still at the run's head commit (a newer push or a close overtook the run); names the reason. Stainlex-only (M6b task 589, 2026-11-16) | [F40](f40-preview-builds-and-ci.md) |
 | `Action/CommitMessageNotComputed` | Warning if the parent side of the diff does not build (located at the parent's first failure, with a fix naming F41's break detection); Note otherwise | `build` could not compute its commit message from the SDK model diff ([F38](f38-versioning-and-release.md)), so each generated commit carries the fixed `chore: update generated SDK` and the release type may be understated; names the reason. Raised on the repository's first commit (a full checkout with no parent to diff from, Note), when the parent side of the diff does not build, as on a push that fixes a broken config (Warning), and when the checkout side does not build, which fails the build anyway (Note). A shallow checkout without the parent fails with `buildBaseMissing` instead. Stainlex-only (M7 follow-up, 2026-12-06; Warning added in its fix round 1) | [F40](f40-preview-builds-and-ci.md) |
+| `Monitor/CheckFileInvalid` | Error | A check or environments file fails its schema or is not YAML; names the path and the rule | [F48](f48-stainlex-monitor.md) |
+| `Monitor/CheckNameDuplicate` | Error | A second file declares a name already used | [F48](f48-stainlex-monitor.md) |
+| `Monitor/JsonPathUnsupported` | Error | An assertion or extraction path is outside the subset | [F48](f48-stainlex-monitor.md) |
+| `Monitor/ScheduleInvalid` | Error | A duration or cron expression does not parse or is out of range | [F48](f48-stainlex-monitor.md) |
+| `Monitor/OperationUnknown` | Error | `call` names no method of the SDK model; names the nearest | [F48](f48-stainlex-monitor.md) |
+| `Monitor/OperationNotFound` | Warning | A `request` step with `matchesSchema` matches no spec path | [F48](f48-stainlex-monitor.md) |
+| `Monitor/ApiModelUnavailable` | Error | `call` or `matchesSchema` with no loadable spec and config | [F48](f48-stainlex-monitor.md) |
+| `Monitor/ResponseSchemaMissing` | Warning | The operation has no JSON schema for the received status | [F48](f48-stainlex-monitor.md) |
+| `Monitor/EnvironmentVariableMissing` | Error | A `{{env.NAME}}` the check uses is unset; the check is skipped | [F48](f48-stainlex-monitor.md) |
+| `Monitor/LiteralSecret` | Warning, Error | A literal value where a secret belongs (design §4): Warning for the loader and `monitor run`, Error when `monitor bundle` refuses it, since a deploy artefact never holds a literal secret (M16, 2026-12-12) | [F48](f48-stainlex-monitor.md) |
+| `Monitor/SlackWebhookMissing` | Error | `slack.webhook` is not an `{{env.NAME}}` reference | [F48](f48-stainlex-monitor.md) |
+| `Monitor/StateUnreadable` | Warning | The state file exists but does not parse or validate; treated as empty | [F48](f48-stainlex-monitor.md) |
+| `Monitor/ScheduleBelowRunnerMinimum` | Warning | `init --ci` with a check scheduled below the runner's 5 minutes | [F48](f48-stainlex-monitor.md) |
+| `Monitor/InitTargetExists` | Error | `init` would overwrite a file | [F48](f48-stainlex-monitor.md) |
+| `Monitor/InitParameterIdCollision` | Error | `init` for a serverless target finds an environment name it cannot use: two names that differ only in non-alphanumeric characters (one CloudFormation parameter id), a name with an empty or taken id, or a name that starts with `STAINLEX_MONITOR_DEPLOY_`, which the deploy script keeps for its own variables; nothing is written | [F48](f48-stainlex-monitor.md) |
+| `Monitor/ImportFileInvalid` | Error | An import file is not JSON or not a recognised Runscope shape | [F48](f48-stainlex-monitor.md) |
+| `Monitor/ImportTargetExists` | Error | The importer or generate would overwrite a file, or `monitor bundle --out` names a file or a directory that is not empty | [F48](f48-stainlex-monitor.md) |
+| `Monitor/RunscopeRequestFailed` | Error | A Runscope API request got no answer, an error status, or a body that is not the expected shape | [F48](f48-stainlex-monitor.md) |
+| `Monitor/RunscopeTokenMissing` | Error | `import runscope --bucket` found no token in the `--token-env` variable | [F48](f48-stainlex-monitor.md) |
+| `Monitor/GenerateMethodSkipped` | Warning | `monitor generate` left out a `list` or `retrieve` method it could not write a step for | [F48](f48-stainlex-monitor.md) |
+| `Monitor/ReportFileUnwritable` | Error | `monitor run` could not write the HTML run report; the run's result is still printed and the state kept | [F48](f48-stainlex-monitor.md) |
+| `Monitor/EnvironmentUnknown` | Error | The environment a check names (its own or `--environment`) is neither in `environments.yml` nor in the SDK model; the check is skipped | [F48](f48-stainlex-monitor.md) |
+| `Monitor/BundleScriptUnsupported` | Error | `monitor bundle --target cloudflare-workers` finds a `before` or `after` script; or an `aws-lambda` bundle with a script finds no Deno, no seeded `DENO_DIR`, or a Deno that is not a Linux x86-64 executable | [F48](f48-stainlex-monitor.md) |
+| `Monitor/BundleTooLarge` | Error | the AWS bundle's function and layer exceed 250 MB unzipped (L-QUO), or the Workers bundle exceeds the 64 MiB uncompressed script cap (W-LIM, G11) | [F48](f48-stainlex-monitor.md) |
+| `Monitor/BundleRuntimeMissing` | Error | `monitor bundle` finds no prebuilt runtime for the target in `@stainlex/monitor-runners`' `dist/runtime`: a broken install (name to confirm, 1060) | [F48](f48-stainlex-monitor.md) |
+| `Monitor/RunLeaseHeld` | Warning | a run could not take the run lease; it ran nothing | [F48](f48-stainlex-monitor.md) |
+| `Monitor/StateConflict` | Warning | the state changed since the run read it; this run's state was not written | [F48](f48-stainlex-monitor.md) |
+| `Monitor/StateUnwritable` | Error | the state store failed to write; the run's report and Slack stand | [F48](f48-stainlex-monitor.md) |
+
+2026-12-12: five serverless-runner codes added (M16, task 1003).
+
+2026-12-12 (M16 task 1011, review fix round 1): `Monitor/BundleRuntimeMissing` added; `Monitor/LiteralSecret` widened to Warning, Error for `monitor bundle`; the raise sites of `Monitor/BundleScriptUnsupported`, `Monitor/BundleTooLarge` and `Monitor/ImportTargetExists` widened.
+
+**Dated 2026-12-11 (F48).** The Monitor/* family: the 16 rows at the end of the table above, from the M13 design appendix §E; **dated 2026-12-11 (task 951)** `Monitor/RunscopeRequestFailed` and `Monitor/RunscopeTokenMissing` follow them, raised by the Runscope bucket pull; **dated 2026-12-11 (task 970)** `Monitor/GenerateMethodSkipped` follows, raised by `monitor generate` (the name is provisional, on the names page, task 990). **Dated 2026-12-11 (task 941)** `Monitor/ReportFileUnwritable` follows, raised by `monitor run` when the `--report-file` cannot be written (name provisional, task 990). **Dated 2026-12-11 (final review)** `Monitor/EnvironmentUnknown` follows, raised by `monitor run` pre-flight when a named environment resolves nowhere, instead of falling back to the spec's first server (name provisional, task 990).
 
 **Out of scope**
 - The meaning of each individual code. Each code is specified by the feature that raises it.
@@ -9806,6 +9848,11 @@ next to the SDK at the same version.
    returns the configured metadata.
 5. No generated file references `stainless.com`, `stlmcp.com` or `api.stainless.com`.
 
+**2026-12-09 (phase 3 planning, [M9 design](../07-implementation/phase-3/m9-mcp-design-v1.md)): conflicts found.** Recorded for the user's rulings; the text above is unchanged until they rule.
+- **Deprecated keys.** This page says `enable_get_agentic_help_tool` and `host.stainless` "raise a Warning". The diagnostic catalogue allows only Note for `Config/Deprecated` (`stainless-diagnostics.constant.ts:26`) and for `Migration/HostedServiceKey` (`stainlex-diagnostics.constant.ts:24`), which the migrate key mapping already raises for `host.stainless`. M9 recommends Note for both (M9 design decision 6, pending).
+- **`mcp_server.publish.release`.** The MCP package ships as an `extra-files` entry of the SDK's single release-please package (the user's publish ruling, as isaacus does), so `publish.release.{branch, prerelease}` cannot differ from the SDK's values. A differing value raises the existing `Config/KeyNotApplicable` (Warning) naming the SDK's value; an equal one is honoured (M8 task 724, M9 decision 7).
+- **The docs dependency on F45.** "Built from the SDK's SDKJSON" is replaced by the minimal local docs index F31 owns ([D131](../06-decisions/decision-log-phase-3.md), proposed): `packages/docs-index` builds it from the SDK model, core writes it into the package, and F45 later builds SDKJSON on the same records. The `depends_on` change is made by the phase renumber (M8 task 713).
+
 ---
 
 **Depends on:** [F6](f06-resources-and-methods.md), [F20](f20-target-contract.md), [F21](f21-typescript.md),
@@ -12370,6 +12417,8 @@ Acceptance 1 is **already amended** to keep D36: the note of 2026-11-10 (task 50
 
 **Note, 2026-12-08 (M7 close, after task 520-G): an enabled `go` target needs an output path.** With the Go writer shipped, `build` selects an enabled `targets.go` like any shipped target, so a workspace file with no `targets.go.output_path` stops the whole build with `missingOutputPath` (exit `2`) before anything is written (`TargetBuildService.selectTargets`, `packages/core/src/services/target-build.service.ts`). This is D36's rule, unchanged; what is new is that it now reaches a config that enables Go. F42 stays `built`.
 
+**Note, 2026-12-09 (phase 3 planning, [D130](../06-decisions/decision-log-phase-3.md), proposed): `mcp`.** The table above maps Stainless's own `stl mcp` to "not applicable", because that command reached a hosted service. That stays true of the hosted command, but stainlex now has a local `mcp` command of its own: [F47](f47-stainlex-mcp.md) provides `stainlex mcp [--cwd <dir>]`, an MCP server over stdio that drives the same core as this CLI, with no account and no network. It is planned in phase 3, M11; its command row is added when it is built (M11 task 855).
+
 <!-- source: 02-spec/f43-studio.md -->
 
 ## F43 — Studio (self-hosted)
@@ -12834,6 +12883,302 @@ Until 628-W lands, the runbook's step 15 append keeps its UNCONFIRMED text.
 - **The 1021 config-input rows** (D122): the pass condition is judged only on the rules a real config can trigger. The 7 Anthropic-only rules are owned by phase 3, and the other 6 are at 0 on hypeman-ts since H5 ([output parity, 2](../04-migration/output-parity-2.md)).
 - Success metric M4 is not met at phase 2 (D121). The page stays `in-progress`, with every open entry owned by phase 3.
 
+<!-- source: 02-spec/f47-stainlex-mcp.md -->
+
+## F47 — stainlex MCP server
+
+**Area: platform · Phase 3 (D129) · Stainless parity: none (Stainless had no MCP server for its generator)**
+
+Stainlex is an open-source SDK generator that rebuilds Stainless and reads an unchanged `stainless.yml`
+natively. This feature is an **MCP server for the generator itself**: `stainlex mcp` lets a coding agent lint a
+config, explain a diagnostic, look up a `stainless.yml` key, check a migration and build an SDK through the same
+pipeline the [`stainlex` CLI](f42-stainlex-cli.md) calls. It is distinct from the MCP server stainlex generates
+for an API ([F31](f31-mcp-server.md)). Added by [D130](../06-decisions/decision-log-phase-3.md) (proposed).
+
+**Must do**
+- **Command.** `stainlex mcp [--cwd <dir>]` serves MCP over stdio. It needs no account and no network
+  ([P8](../01-principles/principles.md)).
+- **Read-only tools.** Each returns JSON and calls the existing core service, adding no behaviour of its own:
+
+| Tool | What it returns | Feature |
+|---|---|---|
+| `lint` | The diagnostics for a config and spec, as `stainlex lint --format json` prints them | [F4](f04-diagnostics.md) |
+| `explain_diagnostic` | A diagnostic code's severity, meaning, owner and fix, from the catalogue | [F4](f04-diagnostics.md) |
+| `lookup_config_key` | A `stainless.yml` key's meaning, owning feature, phase and honoured state | [F2](f02-config-file.md) |
+| `schema` | The bundled JSON schema, or one key's subtree | [F2](f02-config-file.md) |
+| `migrate_check` | The `stainlex migrate` report, without `--write` | [F46](f46-stainless-migration.md) |
+| `diff` | The public-surface diff and breaking changes between two builds | [F41](f41-breaking-change-detection.md) |
+| `release_status` | The pending release version and changelog | [F38](f38-versioning-and-release.md) |
+
+- **Write tools.** `build` writes to an explicit `outputPath` only. `init` and `migrate` with `write` are dry-run
+  unless the call sets `write: true`. None writes the integrated branch ([P5](../01-principles/principles.md)).
+- **Resources.** The principles, the key mapping and the diagnostics catalogue, as read-only MCP resources.
+- **Errors.** A pipeline Fatal returns as a tool error carrying the diagnostic code; it never crashes the server.
+- **Determinism.** The same inputs give the same tool output ([P3](../01-principles/principles.md)).
+
+**Acceptance**
+1. An MCP client over stdio lists every tool above, and each returns the same result as its CLI command on the
+   fixture workspace.
+2. `lint` on a config with an unknown key returns `Config/UndocumentedKey` with its location.
+3. `build` without `outputPath` is refused; with one, it writes only under that path.
+4. `migrate` without `write: true` writes nothing.
+5. With networking disabled, every tool succeeds on the fixture workspace.
+
+---
+
+**Depends on:** [F4](f04-diagnostics.md), [F9](f09-config-bootstrap.md), [F20](f20-target-contract.md),
+[F41](f41-breaking-change-detection.md), [F42](f42-stainlex-cli.md), [F46](f46-stainless-migration.md)
+**Applies:** [P3, P5, P8](../01-principles/principles.md) · **Catalogue:** [all features](index.md)
+
+<!-- source: 02-spec/f48-stainlex-monitor.md -->
+
+## F48 — stainlex monitor
+
+**Area: platform · Phase 3 (D132, built first) · Stainless parity: none (Stainless had no monitoring; replaces Runscope / BlazeMeter API Monitoring)**
+
+Stainlex is an open-source SDK generator that rebuilds Stainless and reads an unchanged `stainless.yml`
+natively. This feature is an **API monitor**: scheduled, multi-step checks that report to Slack. It has no UI.
+It is a CLI, `stainlex monitor`, built for AI agents to manage. It is the stainlex answer to Runscope, now "API
+Monitoring" inside BlazeMeter ([raw 10 §1.1](../99-method/raw/10-monitor-research.md)).
+
+**The pitch.** Your Runscope tests, as files in Git, running free in your own CI, posting to Slack, and checking
+that your API still matches its OpenAPI spec. One command imports a whole bucket.
+
+**Phase 1 has one job: convince Runscope users to switch.** It carries only what a switcher needs. Added by
+[D132](../06-decisions/decision-log-phase-3.md) (proposed). The decisions behind it are D132 to D137 in the same log.
+F48 is separate from [F35](f35-tests-and-mock-server.md), which keeps "acceptance tests against real APIs" out of
+scope ([raw 10 §3](../99-method/raw/10-monitor-research.md)).
+
+**Must do**
+
+- **Check files.** A check is a file `monitors/*.monitor.yml`. A bundled JSON schema validates it. Key names in the
+  example are illustrative; M13 fixes them.
+
+```yaml
+name: checkout-api
+schedule: { every: 1m }          # or { cron: "*/5 * * * *" }
+notify: failures                 # every-run | failures
+environment: production
+retries: 1
+steps:
+  - call: cards.retrieve         # SDK-model operation name
+    with: { cardId: "{{cardId}}" }
+    timeoutMs: 5000
+    assert:
+      - { source: status, is: equals, value: 200 }
+      - { source: responseTime, is: lessThan, value: 800 }
+      - { matchesSchema: true }  # the spec's response schema
+    extract:
+      - { from: json, path: "$.owner.id", as: ownerId }
+  - pause: 2s
+  - request: { method: GET, url: "{{baseUrl}}/owners/{{ownerId}}",
+               headers: { Authorization: "Bearer {{env.API_TOKEN}}" } }
+    assert:
+      - { source: json, path: "$.id", is: equals, value: "{{ownerId}}" }
+```
+
+- **Steps.** Each step is one of three kinds:
+  - `request`: a raw request with method, url or path, headers, query and body (JSON, form and multipart);
+  - `call`: an SDK-model operation such as `cards.retrieve`. The monitor builds the request from `IMethodModel`
+    (path, query, security), so it shares names with the generated SDK ([F6](f06-resources-and-methods.md));
+  - `pause`: wait a set time. Runscope's pause limit is 1–180 s in its guide and 1–120 s in its API reference
+    ([raw 10 §1.2](../99-method/raw/10-monitor-research.md)); stainlex takes one limit, set in M13.
+- **Environments and variables.**
+  - Base URLs come from the spec's servers or the config's environments ([F10](f10-client-and-environments.md)).
+  - Variables are `{{var}}`. Secrets are `{{env.NAME}}`, read from the process environment.
+  - Credentials come from the same env vars the SDK reads ([F11](f11-authentication.md)).
+  - **A secret value is never written to a file.** Not by the importer, not by `generate`, not by the state file.
+    The importer scans every imported literal (script source, request bodies, query, header and URL values,
+    environment values) for secret-shaped values: known key names, and token, JWT, high-entropy and `Bearer` shapes.
+    Each match becomes `{{env.NAME}}` and is listed in the import report under "secrets moved to env" (controller
+    ruling, 2026-12-10).
+- **Extraction.** A step can copy a value into a variable from a JSONPath, a header or the status. Later steps use
+  it as `{{var}}`. Runscope calls this variable extraction ([raw 10 §1.2](../99-method/raw/10-monitor-research.md)).
+- **Assertions.**
+  - Sources: status, header, JSON (JSONPath), text, response time and response size. Runscope also has an XML
+    source ([raw 10 §1.2](../99-method/raw/10-monitor-research.md)); whether phase 1 supports it is set in M13 and
+    the importer reports it if not.
+  - Comparison operators are Runscope's set: empty, not empty, equals, not equals, contains, not contains, has key,
+    has value, is null, is a number, less than, less than or equal, greater than, greater than or equal, and equals
+    (number). The export's enum names are only partly confirmed, so the importer maps what is confirmed and reports
+    the rest ([runscope-mapping](../04-migration/runscope-mapping.md)).
+  - `matchesSchema` checks the response against the spec's response schema. It catches spec drift, which no
+    maintained open-source tool now serves ([raw 10 §2](../99-method/raw/10-monitor-research.md)).
+  - Matching reuses `ValueMatcherService` where it fits ([raw 10 §3](../99-method/raw/10-monitor-research.md)).
+- **Timeouts and retries.** Each step has a timeout. A check has `retries` on failure. A retried pass is reported
+  as passed with a retry count ([F12](f12-retries-timeouts-idempotency.md) sets the SDK's defaults; the monitor
+  has its own).
+- **Schedules.** Each check has a cron or an interval. Runscope's intervals run from 30 s to daily, plus cron in
+  UTC; the exact preset list is UNCONFIRMED ([raw 10 §1.2](../99-method/raw/10-monitor-research.md)).
+- **Commands.** Each honours the global `--format pretty|json`. `run` also takes `junit`, and `daemon` prints one `jsonl` line per run.
+
+| Command | What it does |
+|---|---|
+| `stainlex monitor run [names…]` | Runs checks once and exits non-zero on failure. Keeps the state file |
+| `stainlex monitor daemon` | An in-process scheduler for 1-minute schedules. No overlapping runs; graceful shutdown. Ships as a Docker image ([F39](f39-publishing.md) pattern) |
+| `stainlex monitor init --ci github\|gitlab` | Writes a CI workflow: odd-minute cron, `workflow_dispatch`, `concurrency`, state in `actions/cache` |
+| `stainlex monitor import runscope` | Converts an export file, or pulls a bucket with the user's token (read-only). `--dry-run` writes nothing |
+| `stainlex monitor generate` | Builds deterministic smoke checks from the spec. No LLM inside ([D13](../06-decisions/decision-log.md)) |
+| `stainlex monitor explain <run>` | Gives an agent-readable explanation of a failed run |
+
+- **Slack.** One incoming-webhook message per run.
+  - **Compact:** one line per run, for example `✅ checkout-api · 12/12 passed · p95 840 ms`.
+  - **On failure, expanded:** the step, the assertion, expected against actual, and a short response excerpt.
+  - **Recovered:** sent when a failing check passes again.
+  - **Missed runs:** sent when the gap since the last run exceeds twice the interval.
+  - **`notify: every-run | failures`** is set per check.
+  - Incoming webhooks cannot edit or thread ([raw 10 §2](../99-method/raw/10-monitor-research.md)). A bot token
+    with threads and digests is a later phase. The webhook URL is a secret and is read from `{{env.NAME}}`.
+  - What Runscope's own Slack message contains is UNCONFIRMED ([raw 10 §1.3](../99-method/raw/10-monitor-research.md)),
+    so stainlex does not claim to match it.
+- **State file.** `--state <path>` holds the last result per check (for "recovered") and the last run time (for
+  "missed runs"). In GitHub Actions it persists through `actions/cache`; the daemon keeps it in a volume (D137). It
+  holds no secret and no response body.
+- **Scripts.** Runscope scripts run in a **Deno sandbox** behind a Runscope-compatible shim: `request`, `response`,
+  `variables.get/set`, `assert` through Chai, and `log`, with the vendored libraries. Runscope's own engine is
+  "V8-compatible 3.28" with Underscore, Chai, Moment and CryptoJS
+  ([raw 10 §1.2](../99-method/raw/10-monitor-research.md)). The sandbox has no write access and no subprocess.
+  Phase 3's MCP code tool reuses it (D136).
+- **P8 compliance.** Checks run in the customer's CI or on their server. Calling their API and their Slack is
+  their own traffic, not a phone-home ([P8](../01-principles/principles.md)). There is no hosted runner, no account
+  and no telemetry. `stainlex mcp` stays network-free ([F47](f47-stainlex-mcp.md), D130); monitor tools there need
+  an exception, added when F47 is built.
+- **Agent guide.** `docs/agents/monitor.md` (listed in [the agent guides](../../docs/agents/index.md)) tells an agent how to create, run, debug and schedule a monitor. Every
+  command is non-interactive. Failures carry stable `Monitor/*` diagnostic codes, added through
+  [F4](f04-diagnostics.md).
+- **Migration guide.** "Migrate from Runscope in 10 minutes", in the wiki and the README.
+
+**Hosted Runscope pieces and their stainlex replacements**
+
+| Runscope piece | stainlex replacement | Source |
+|---|---|---|
+| Hosted test editor (UI) | Files in `monitors/*.monitor.yml`, reviewed in Git | [raw 10 §1.6](../99-method/raw/10-monitor-research.md) |
+| Hosted scheduler and 19 cloud locations | A generated CI workflow, or `monitor daemon`. One location: wherever it runs | [raw 10 §1.2](../99-method/raw/10-monitor-research.md) |
+| Radar Agents (on-premises) | The daemon in the customer's own network | [raw 10 §1.2](../99-method/raw/10-monitor-research.md) |
+| Sandboxed JavaScript engine and libraries | Deno sandbox and shim | [raw 10 §1.2](../99-method/raw/10-monitor-research.md) |
+| Shared and test environments | Environments and `{{env.NAME}}` secrets | [raw 10 §1.2](../99-method/raw/10-monitor-research.md) |
+| Run history and result URLs | The state file, `--format json` or `junit`; history is a later phase. Result URLs are UNCONFIRMED in Runscope | [raw 10 §1.2](../99-method/raw/10-monitor-research.md) |
+| Slack, PagerDuty, Teams, webhooks, email | Slack incoming webhook; the rest are a later phase | [raw 10 §1.3](../99-method/raw/10-monitor-research.md) |
+| Trigger URLs for CI (paid) | `monitor run` in any CI, free | [raw 10 §1.4](../99-method/raw/10-monitor-research.md) |
+| Export JSON and REST API | `monitor import runscope` ([mapping](../04-migration/runscope-mapping.md)) | [raw 10 §1.4](../99-method/raw/10-monitor-research.md) |
+| Price: $79 to $599 per month | Free, with no request quota and no seats | [raw 10 §1.5](../99-method/raw/10-monitor-research.md) |
+
+**Out of scope for phase 1** (later phases, named in the plan)
+- Slack bot token with threads and daily digests.
+- PagerDuty, Teams, webhook and email notifications.
+- Postman collection import.
+- Multi-region runs through a CI runner matrix.
+- History and uptime reports (`monitor report`).
+- MCP tools inside `stainlex mcp`.
+- An opt-in hosted runner, which needs the pending P8 SaaS amendment (phase 3 of the monitor).
+
+**Evidence:** [raw 10](../99-method/raw/10-monitor-research.md): Runscope today (§1), the market (§2) and how the
+feature fits stainlex (§3). Mapping: [Runscope mapping](../04-migration/runscope-mapping.md).
+
+**Acceptance**
+1. Each synthetic Runscope fixture imports with at least 90% of steps converted unchanged, and every exception is
+   named in `runscope-import-report.md`. The user's real exports are re-run before the M15 close.
+2. Following the migration guide, an export reaches its first Slack message in under 10 minutes.
+3. The daemon holds a 1-minute schedule for 24 hours with no missed run. The GitHub workflow runs every 5 minutes,
+   and a gap is reported as "missed runs".
+4. Slack gets one message per run. A failure names the step, the assertion, expected against actual, and a response
+   excerpt. A recovery is reported.
+5. `matchesSchema` fails a run when a response field has drifted from the spec.
+6. An AI agent given only `docs/agents/monitor.md` creates, runs, debugs and schedules a monitor through the CLI.
+7. No secret value appears in any file the importer or `generate` produces.
+
+*Note 2026-12-10, proposed, pending the user's ruling (design U-4):* acceptance 1 is measured on two kinds of fixture.
+The coverage fixture must report every item, whatever its conversion; only the representative fixtures (checkout,
+auth-chain, scripted) are held to 90% unchanged. Line 1 above is not yet reworded.
+
+*Note 2026-12-11, observed (spike 904):* Deno 2.9.8 (x86_64-pc-windows-msvc, SHA-256 matches stack v6) run on Windows 11,
+offline after one online `deno cache` of the four pinned `npm:` packages into a repo-local `DENO_DIR`. WSL was skipped
+(only `docker-desktop` is installed). Design §10's flags hold, with no fallback needed:
+1. **`--cached-only` loads `npm:` specifiers from the seeded `DENO_DIR`.** `deno run --no-prompt --cached-only --no-config
+   --no-lock seed.ts` (imports `npm:chai@4.3.8`, `npm:moment@2.29.4`, `npm:underscore@1.13.6`, `npm:crypto-js@3.1.2`)
+   exits 0. Against an empty `DENO_DIR` it fails with `npm package not found in cache: "chai", --cached-only is specified`.
+2. **Modules load with no `--allow-read`.** The same command has no `--allow-*` flag at all and exits 0. The
+   fallback (read access to `DENO_DIR`) is not needed. With no flags, a script's own read, write, env and subprocess
+   calls each throw `NotCapable`.
+3. **`--allow-net=<host>` refuses a second host.** `--allow-net=127.0.0.1:18041`: a `fetch` to port 18041 succeeds and
+   one to 18042 throws `NotCapable: Requires net access to "127.0.0.1:18042"`. With no net flag both throw. An allow
+   entry with no port was not tested.
+4. **`--v8-flags=--max-old-space-size=128` bounds memory.** An allocate-until-failure loop dies with
+   `Fatal JavaScript out of memory: Reached heap limit` (exit 3) after about 96-128 MB; with no flag it reaches about
+   4 GB before the same failure. The bound is a process abort (exit 3), so 957 reports it as a script failure.
+5. **Startup per script**, 10 runs each, wall time including process spawn: a `console.log` script 96-133 ms
+   (median about 112 ms); the four-library import script 200-251 ms (median about 212 ms).
+Commands and full output: the task 904 report in the SDD ledger.
+
+*Note 2026-12-11, built (task 914):* `monitor run` takes `--format pretty|json|junit`, not `text` (design §17). `junit` is a new
+`OutputFormat` member that the CLI's `preAction` hook refuses on every command except `monitor run`; `jsonl` is accepted
+on `monitor daemon` as well as `lint --watch` and `preview --watch`.
+
+*Note 2026-12-12, approved by the maintainer the same day:* M16 adds serverless runners, so the same check files can
+run every minute in the user's own account on a provider other than production's: AWS Lambda with EventBridge
+Scheduler, Cloudflare Workers with Cron Triggers (Workers Paid; scripts refused, validators pre-compiled), and Google
+Cloud Run with Cloud Scheduler, through `monitor bundle`, `monitor init --target` and `monitor serve`. The user
+deploys; stainlex never deploys, hosts or phones home (D139, approved). Design:
+[M16 serverless runners design](../07-implementation/phase-3/m16-serverless-runners-design-v1.md); tasks 1000–1062:
+[M16 plan](../07-implementation/phase-3/m16-serverless-runners-plan-v1.md).
+
+*Note 2026-12-12, observed (spike 1002, G14 and G15):* (a) Ajv's standalone code (`ajv/dist/standalone`, Ajv 8.20, with
+`code: { source: true, esm: true }` on top of the run's options) emitted every schema probed: the check-file,
+environments-file, state and run-report schemas (local options add `allowUnionTypes`, as the Runscope compile does), the
+three response schemas of `packages/conformance/fixtures/basic` and the five of `test/fixtures/monitor/cards` (each
+through the OpenAPI translator, both 3.0, so the draft-07 `Ajv`), and a hand-made 3.1 schema through `Ajv2020`
+(`prefixItems`, `unevaluatedProperties`, `uniqueItems`). No schema failed to emit, so no `matchesSchema` skip is needed
+for these. The output holds no `new Function` or `eval`. Its only imports are two Ajv runtime helpers, written as CommonJS
+`require` calls even with `esm: true` (that option changes the exports only): `ajv/dist/runtime/ucs2length` (where a
+schema has `minLength`/`maxLength`; the check-file schema does) and `ajv/dist/runtime/equal` (`const`, `enum` of
+objects, `uniqueItems`). Patterns become `new RegExp(...)` constants, which Workers allow; an unknown `format` is
+ignored, as it is at run time with `strict: false`. Task 1009's helper must therefore rewrite those two `require` calls
+into static `import ... from 'ajv/dist/runtime/...'` (or a bundler resolves them), since `require` is not defined in an
+ES module. (b) The built SDK model holds no `Map` or `Set` anywhere (graph walked from `ISdkModel`; the build contexts
+that use them are not part of the result), so `apiModelMapFields` is the empty list, and `JSON.parse(JSON.stringify(model))`
+is deeply equal to the model for both fixtures, with no encoding. `ISpecDocument` has no `Map` or `Set` either, but two
+fields are not JSON data: `sourceFiles[].rawBytes` is a `Buffer` and `positions` is an object of functions
+(`positionOf`, `configOriginOf`). `path`, `bundledDocument`, `document` and `openapiVersion` round-trip exactly, and
+`call` steps and `matchesSchema` read only `bundledDocument` and `openapiVersion`; a snapshot therefore keeps those and
+drops `sourceFiles` and `positions`. S-8's fallback (refuse `call` steps for Workers) is not needed.
+
+*Note 2026-12-12, observed (task 1001, M16 G5):* the pinned Deno runs a script that uses all four vendored libraries with
+its binary and `DENO_DIR` read-only and only `/tmp` writable. Setup: a local linux/amd64 container (never a cloud) from the
+`deno` stage of `docker/monitor/Dockerfile` (Deno 2.9.8, downloaded from the `tools/seeds/deno.json` release URL and
+checked against its sha256, which the build enforces), plus `packages/monitor/sandbox/runscope-shim.ts` and the seeded
+`.cache/deno-dir`, both made read-only (`chmod -R a-w`), run as the non-root `node` user:
+
+```
+docker run --rm -i --network none --read-only --tmpfs /tmp --user node -e DENO_DIR=/opt/deno-dir IMAGE   deno run --no-prompt --cached-only --no-config --no-lock --v8-flags=--max-old-space-size=128 /shim/runscope-shim.ts < in.json
+```
+
+The script calls `moment`, `_`, `CryptoJS` and `chai` and sets variables from each. Observed: exit `0`, stderr empty,
+stdout `{"variables":{"m":"2026","u":"2,4","h":"0cc175b9c0f1b6a831c399e269772661","chai":"function"},"assertions":[],"logLines":[],"error":null}`.
+All four libraries load. Deno attempted no write: the run left only the test's own stderr file in `/tmp`, and a `touch`
+in `/opt/deno-dir` and in `/` each fails with `Read-only file system`, so a write would have shown on stderr as an error.
+Sizes unzipped: the Deno binary 96,055,992 bytes (**92 MB**, 91.6 MiB); `DENO_DIR` 108,415,976 bytes (**107 MB**,
+103.4 MiB; 1,221 files, including the SQLite analysis caches and their WAL files).
+
+**G5 answer:** yes, read-only works, so 1011 and 1021 need no copy of `DENO_DIR` to `/tmp`: they ship the binary and
+the cache read-only and point `DENO_DIR` at the cache. No fallback was taken. Had Deno needed to write, 1021 would copy
+`DENO_DIR` to `/tmp` once per cold start and the bundle summary would count its 107 MB against `/tmp`'s 512 MB minimum.
+Not tested here: Lambda's own runtime, its memory limit and its file ownership (the spike is the Linux layout only).
+
+*Note 2026-12-12, M16 built; sign-off pending (task 1062):* the serverless runners (AWS Lambda, Cloudflare Workers,
+GCP Cloud Run) are built and merged into `m13-monitor`, with main merged in. The staged gate is green on Windows: install,
+harness, lint, typecheck, build, toolchains, the unit, unit-process and e2e projects, determinism (36 fixtures identical
+to the 33ae744a baseline), `verify-wiki`, `generate-exports` and `check-phase-gate.py --self-test`. One unit check (M17)
+and 11 e2e tests failed on the first run; M17 was fixed by sharing one `specPointerService` instance, and the e2e
+failures were stale offline seeds, which passed after a seed refresh (6 files, 91 tests). The open items are on the
+[proof page](../07-implementation/phase-3/m16-serverless-runners-proof-v1.md). The maintainer's sign-off is pending.
+
+---
+
+**Depends on:** [F1](f01-openapi-ingestion.md), [F4](f04-diagnostics.md), [F6](f06-resources-and-methods.md),
+[F10](f10-client-and-environments.md), [F11](f11-authentication.md), [F12](f12-retries-timeouts-idempotency.md),
+[F20](f20-target-contract.md), [F35](f35-tests-and-mock-server.md), [F42](f42-stainlex-cli.md)
+**Applies:** [P1, P3, P8](../01-principles/principles.md) · **Catalogue:** [all features](index.md)
+
 
 
 ---
@@ -12944,6 +13289,8 @@ them experimental.
 4. **Each phase gets a versioned implementation plan** under [07-implementation](../07-implementation/index.md)
    before any code is written.
 
+**Dated note, 2026-12-10 ([D132](../06-decisions/decision-log-phase-3.md), proposed).** The monitor ([F48](../02-spec/f48-stainlex-monitor.md)) is built first, ahead of the rest of phase 3.
+
 <!-- source: 05-roadmap/success-criteria.md -->
 
 ## Success criteria
@@ -12996,6 +13343,8 @@ reason, so it can be challenged on its merits rather than revisited by accident.
 | **An LLM in the critical path** | Output must be deterministic ([P3](../01-principles/principles.md)). LLM assistance is an optional plugin, off by default ([D13](../06-decisions/decision-log.md)). |
 | **Customer-specific features found in some Stainless SDKs** (workload identity, OpenTelemetry, Realtime, stream accumulators, Bedrock) | These were hand-written by the SDK owners, not generated ([raw 02](../99-method/raw/02-sdk-runtime-and-targets.md)). They survive migration as custom code ([F37](../02-spec/f37-custom-code-preservation.md)). |
 | **Re-implementing Stainless's undocumented internals** | Only documented behaviour is a parity target ([D5](../06-decisions/decision-log.md)). Undocumented behaviour that a migration turns up is added deliberately, with evidence, never guessed. |
+
+**Dated note, 2026-12-10 ([D133](../06-decisions/decision-log-phase-3.md), proposed).** Importing Runscope test definitions is allowed for [F48](../02-spec/f48-stainlex-monitor.md). The non-goal "reading other vendors' configs" still covers SDK-generator configs (Speakeasy `gen.yaml`, Fern `generators.yml`, liblab).
 
 
 
@@ -13195,6 +13544,87 @@ All retrieved 2026-12-10.
 - https://github.com/hey-api/openapi-ts (README, LICENSE, releases)
 - https://registry.npmjs.org/@hey-api/openapi-ts
 - https://api.npmjs.org/downloads/point/last-week/@hey-api/openapi-ts
+
+### Monitor re-check (2026-12-10)
+
+Recorded in [D132](decision-log-phase-3.md) (proposed): **build stainlex monitor (F48) standalone.** Every claim below
+is from [raw 10](../99-method/raw/10-monitor-research.md) (§2 unless stated), which paraphrases vendor documentation retrieved 2026-12-10. Anything raw 10 marks
+UNCONFIRMED is marked here too. This section is separate from the SDK-generator rows above and does not change D8.
+
+#### The needs
+
+| Need | Meaning |
+|---|---|
+| M1 | Imports Runscope |
+| M2 | Checks are files in Git |
+| M3 | Runs in the customer's CI or on their server, no hosted service (P8) |
+| M4 | Slack per run |
+| M5 | Understands the OpenAPI spec and the SDK model (drift, generation) |
+| M6 | CLI and agent friendly |
+| M7 | Open source, licence-compatible with AGPL-3.0-or-later |
+
+#### Scores
+
+Y = met, P = partly, N = not met, U = UNCONFIRMED in raw 10.
+
+| Tool | M1 | M2 | M3 | M4 | M5 | M6 | M7 | Evidence |
+|---|---|---|---|---|---|---|---|---|
+| **Gatus** | N | Y | P | Y | N | P | Y | Apache-2.0 YAML daemon; Slack; `failure-threshold` 3, `success-threshold` 2, `send-on-resolved`. Suites are alpha and cannot alert; no one-shot mode |
+| **Hurl** | N | Y | P | N | N | Y | Y | Apache-2.0 plain-text CLI with captures, asserts and JUnit. No scheduler, no Slack |
+| **Step CI** | N | Y | P | N | P | Y | U | MPL-2.0; YAML, JSON or JS; `stepci generate <openapi>`. No scheduler, no Slack. MPL-2.0 against AGPL is not assessed in raw 10 |
+| **runn** | N | Y | P | N | P | U | Y | MIT; YAML runbooks with `steps[N]` and `test:`, validated against OpenAPI v3. No cron |
+| **openstatus** | N | P | Y | Y | N | Y | Y | AGPL-3.0; CLI with `--json`, Terraform, an MCP server, Slack, self-hosting. Hobby has 10-minute checks. No multi-step checks, no Runscope import |
+| **Checkly** | N | Y | N | Y | N | Y | N | Closed; TypeScript checks, `checkly test`/`trigger`/`deploy`; hosted runners; an MCP server (2026-06-25). No Runscope importer |
+| **Postman Monitors** | U | P | N | Y | P | P | N | Closed and hosted; collection JSON; generates collections from specs. The v6 importer accepted Runscope; whether it still does is UNCONFIRMED |
+| **BlazeMeter / Runscope** | Y | N | P | Y | P | N | N | The source product (§1). Tests cannot be kept in Git (§1.6); on-premises Radar Agents exist (§1.2); imports OpenAPI 3 and Swagger 2 (§1.4); paid from $79/mo (§1.5) |
+
+M1 is "N" for every tool because "no tool found has a maintained Runscope importer" (raw 10 §2). M5 is at best
+partial everywhere: Step CI generates workflows from a spec, runn validates live responses against OpenAPI, and
+Postman generates collections from specs, but none reads an SDK model, which is stainlex's own (raw 10 §3). Drift
+monitoring in production is largely unserved, with Optic archived on 2026-01-12 and Dredd on 2024-11-08.
+
+#### Reading
+
+- **Wrapping fails on M1 and M5, whichever tool is chosen.** The three open tools that run on the customer's side
+  (Hurl, Step CI, runn) have no scheduler and no Slack. Gatus has both but is a daemon with no one-shot mode and no
+  SDK model, and its multi-step suites cannot alert. openstatus is the closest on M3, M4 and M6 but has no multi-step
+  checks.
+- **The hosted tools fail M3 and M7 outright.** Checkly and Postman run on hosted runners and are closed.
+- **Combining tools would mean gluing three runtimes** (Hurl or Step CI to run, Gatus to schedule and alert, a custom
+  importer on top) and still lack the spec and SDK-model checks.
+- **stainlex already has the missing pieces:** the OpenAPI loader, the SDK model, the value matcher, the clock and
+  random ports, and the sync workflow pattern (raw 10 §3).
+
+#### Recommendation
+
+**Build standalone, and borrow ideas, not code.**
+
+| Idea | From | Used for |
+|---|---|---|
+| Failure and success thresholds, send-on-resolved | Gatus | Slack alerting rules, "recovered" |
+| Plain assertions on status, header, body and time, with captures | Hurl | The assertion and extraction vocabulary |
+| Validating live responses against OpenAPI v3 | runn | `matchesSchema` against the spec's response schema |
+
+- Reading the tools' documentation and designs is allowed. Copying code is not planned: Gatus and Hurl are Apache-2.0
+  and runn is MIT, but a monitor built on the SDK model gains nothing from their code, and Step CI's MPL-2.0 is
+  not assessed in raw 10 (U).
+- **Revisit if** openstatus adds multi-step checks and a Runscope importer, or a maintained Runscope importer appears
+  elsewhere. Raw 10 records neither today.
+- Raw 10 does not cover every tool's licence terms in full. Re-check before borrowing anything beyond ideas.
+
+#### Check against raw 10 §2 (2026-12-11)
+
+Task 900 re-checked every claim in the section above against [raw 10](../99-method/raw/10-monitor-research.md). The
+outcome stands: **build standalone; borrow ideas, not code** ([D132](decision-log-phase-3.md)). Two statements cite
+more than raw 10 records, and are read as follows:
+
+- **openstatus and multi-step checks.** The scores row, the "Reading" bullet and the "Revisit if" trigger say
+  openstatus has no multi-step checks. Raw 10 §2 records "no multi-step checks" only for Uptime Kuma, and is silent
+  for openstatus, so that claim is UNCONFIRMED. The M3, M4 and M6 scores for openstatus are unaffected. The "no
+  Runscope import" claim stands (raw 10 §2: no tool found has a maintained importer).
+- **"M1 is N for every tool".** Raw 10 §2 says no tool found has a maintained Runscope importer. It marks Postman
+  Monitors UNCONFIRMED (old v6 importer), and BlazeMeter / Runscope is the source product, so the scores row (U and Y
+  for those two) is the correct reading.
 
 <!-- source: 06-decisions/decision-log.md -->
 

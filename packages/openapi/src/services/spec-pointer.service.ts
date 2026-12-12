@@ -226,3 +226,12 @@ export class SpecPointerService {
     );
   }
 }
+
+/**
+ * The one `SpecPointerService` every module and runtime shares (M17).
+ *
+ * @remarks
+ * The service holds no state, so the CLI's openapi module and the serverless runner bundles, which
+ * cannot share a module instance, all read pointers through this one instance.
+ */
+export const specPointerService = new SpecPointerService();

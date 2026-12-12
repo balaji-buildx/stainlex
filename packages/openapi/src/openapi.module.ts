@@ -18,7 +18,7 @@ import { SpecConstructReportService } from './services/spec-construct-report.ser
 import { SpecDiagnosticService } from './services/spec-diagnostic.service.js';
 import { SpecLoaderService } from './services/spec-loader.service.js';
 import { SpecParserService } from './services/spec-parser.service.js';
-import { SpecPointerService } from './services/spec-pointer.service.js';
+import { type SpecPointerService, specPointerService } from './services/spec-pointer.service.js';
 import { SpecTopLevelMergeService } from './services/spec-top-level-merge.service.js';
 import { SpecTransformService } from './services/spec-transform.service.js';
 import { SpecValidationService } from './services/spec-validation.service.js';
@@ -49,7 +49,6 @@ export function createOpenapiModule(
   remoteDocumentFetcher: IRemoteDocumentFetcher,
 ): IOpenapiModule {
   const ajv = new Ajv({ allowUnionTypes: true, allErrors: true });
-  const specPointerService = new SpecPointerService();
   const transformTargetService = new TransformTargetService(specPointerService);
   const specDiagnosticService = new SpecDiagnosticService();
   const specParserService = new SpecParserService(

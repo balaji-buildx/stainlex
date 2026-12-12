@@ -1,0 +1,128 @@
+# Imported from Runscope bucket coverage-bucket
+name: auth-body-flags
+description: Four auth kinds, body kinds, query args and the flag fields.
+environment: Production
+schedule:
+  every: 1m
+retries: 1
+steps:
+  - note: basic auth
+    request:
+      method: GET
+      url: "{{baseUrl}}/basic"
+      headers:
+        Authorization: Basic {{env.RUNSCOPE_AUTH_BODY_FLAGS_STEP_0_BASIC_AUTH}}
+    scripts:
+      before: |-
+        {
+        log("environment script");
+        }
+        {
+        log("pre");
+        }
+      after: |-
+        log("post");
+  - note: oauth 1.0
+    request:
+      method: GET
+      url: "{{baseUrl}}/oauth1"
+    scripts:
+      before: |-
+        log("pre");
+      after: |-
+        log("post");
+  - note: oauth 2.0
+    request:
+      method: GET
+      url: "{{baseUrl}}/oauth2"
+    scripts:
+      before: |-
+        log("pre");
+      after: |-
+        log("post");
+  - note: client certificate
+    request:
+      method: GET
+      url: "{{baseUrl}}/mutual-tls"
+    scripts:
+      before: |-
+        log("pre");
+      after: |-
+        log("post");
+  - note: json body
+    request:
+      method: POST
+      url: "{{baseUrl}}/cards"
+      headers:
+        Content-Type: application/json
+        Authorization: "{{env.RUNSCOPE_AUTHORIZATION}}"
+      json:
+        number: "4242424242424242"
+        secret: "{{env.RUNSCOPE_SECRET}}"
+    scripts:
+      before: |-
+        log("pre");
+      after: |-
+        log("post");
+  - note: form body
+    request:
+      method: POST
+      url: "{{baseUrl}}/forms"
+      form:
+        name: fixture
+    scripts:
+      before: |-
+        log("pre");
+      after: |-
+        log("post");
+  - note: multipart body
+    request:
+      method: POST
+      url: "{{baseUrl}}/uploads"
+      multipart:
+        - name: file
+          value: fixture.txt
+    scripts:
+      before: |-
+        log("pre");
+      after: |-
+        log("post");
+  - note: query args
+    request:
+      method: GET
+      url: "{{baseUrl}}/search"
+      query:
+        limit: "10"
+    scripts:
+      before: |-
+        log("pre");
+      after: |-
+        log("post");
+  - note: skipped and fragment
+    request:
+      method: GET
+      url: "{{baseUrl}}/skipped"
+    scripts:
+      before: |-
+        log("pre");
+      after: |-
+        log("post");
+  - note: step scripts
+    request:
+      method: GET
+      url: "{{baseUrl}}/scripted"
+    scripts:
+      before: |-
+        {
+        log("pre");
+        }
+        {
+        variables.set("before", "1");
+        }
+      after: |-
+        {
+        log("post");
+        }
+        {
+        assert.equal(response.status, 200);
+        }
