@@ -40,6 +40,12 @@ describe('the D1 schema template', () => {
     expect(d1Statements.takeLease).toContain("id = 'run'");
   });
 
+  it('declares id the primary key of both tables, which ON CONFLICT(id) needs', () => {
+    expect(d1Statements.writeState).toContain('ON CONFLICT(id)');
+    expect(schema).toMatch(/monitorState \(\s*id TEXT PRIMARY KEY,/u);
+    expect(schema).toMatch(/monitorLease \(\s*id TEXT PRIMARY KEY,/u);
+  });
+
   it('seeds the one lease row the lease statements update', () => {
     expect(schema).toMatch(
       /INSERT OR IGNORE INTO monitorLease \(id, holder, expiresAt\) VALUES \('run', '', 0\);/u,

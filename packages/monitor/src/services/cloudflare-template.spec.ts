@@ -102,8 +102,22 @@ describe('the Cloudflare Workers files', () => {
 
   it('marks every unconfirmed field with its G row', () => {
     const { wrangler, schema } = writeFiles();
-    expect(wrangler).toMatch(/UNCONFIRMED/u);
-    expect(schema).toMatch(/UNCONFIRMED.*G8/u);
+    expect(wrangler).toMatch(/G13: the `compatibility_date`.*\n.*spellings/u);
+    expect(wrangler).toMatch(/G8: that the D1 schema's upsert/u);
+    expect(wrangler).toMatch(/UNCONFIRMED: the command spellings, raw 12 G13/u);
+    expect(schema).toMatch(/UNCONFIRMED \(raw 12 G8\)/u);
+  });
+
+  it('comments the database id placeholder where it stands', () => {
+    const { wrangler } = writeFiles();
+    expect(wrangler).toMatch(/^database_id = "REPLACE-[^"]*" # replace /mu);
+  });
+
+  it('keeps every SQL comment free of a semicolon, so a statement splitter cannot cut inside one', () => {
+    const { schema } = writeFiles();
+    const commentLines = schema.split('\n').filter((line) => line.startsWith('--'));
+    expect(commentLines.length).toBeGreaterThan(0);
+    expect(commentLines.filter((line) => line.includes(';'))).toEqual([]);
   });
 
   it('writes no secret value, no CR and no replacement character', () => {

@@ -44,7 +44,7 @@ cpu_ms = 30000
 [[d1_databases]]
 binding = "MONITOR_DB"
 database_name = "stainlex-monitor"
-database_id = "REPLACE-WITH-THE-ID-FROM-D1-CREATE"
+database_id = "REPLACE-WITH-THE-ID-FROM-D1-CREATE" # replace with the id `wrangler d1 create` printed
 
 [[r2_buckets]]
 binding = "MONITOR_REPORTS"
