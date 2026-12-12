@@ -21,3 +21,6 @@ export const gcpTokenExpirySkewMs = 60_000;
 
 /** The scheme of a Cloud Storage path. */
 export const gcsPathScheme = 'gs://';
+
+/** The generation `ifGenerationMatch` takes to write only when no live object of the name exists (G17). */
+export const gcsAbsentGeneration = '0';

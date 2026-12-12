@@ -12,16 +12,28 @@ export class FixedTokenProvider implements IGcpTokenProvider {
   }
 }
 
+/** A token provider whose token cannot be had, as when the metadata server is down. */
+export class FailingTokenProvider implements IGcpTokenProvider {
+  /** @returns a rejection naming the cause, as the real provider's. */
+  getToken(): Promise<string> {
+    return Promise.reject(new Error('The metadata server could not be reached: refused'));
+  }
+}
+
 /**
  * Builds the production Cloud Storage client over a loopback requester, pointed at a fake server.
  *
  * @param origin - the fake server's origin.
+ * @param tokenProvider - gives the token; a fixed one by default.
  * @returns the client.
  */
-export function createGcsClient(origin: string): JsonApiGcsObjectClient {
+export function createGcsClient(
+  origin: string,
+  tokenProvider: IGcpTokenProvider = new FixedTokenProvider(),
+): JsonApiGcsObjectClient {
   return new JsonApiGcsObjectClient(
     new LoopbackOnlyHttpRequester(new NodeHttpRequester(new FakeClock())),
-    new FixedTokenProvider(),
+    tokenProvider,
     origin,
   );
 }

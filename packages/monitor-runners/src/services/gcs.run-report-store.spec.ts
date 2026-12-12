@@ -3,15 +3,17 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { FakeGcsServer } from './fake-gcs-server.spec-support.js';
 import { GcsRunReportStore } from './gcs.run-report-store.js';
-import { createGcsClient } from './gcs.spec-support.js';
+import { createGcsClient, FailingTokenProvider } from './gcs.spec-support.js';
 
 describe('GcsRunReportStore (F48, M16 task 1040)', () => {
   let server: FakeGcsServer;
+  let origin: string;
   let store: GcsRunReportStore;
 
   beforeEach(async () => {
     server = new FakeGcsServer();
-    store = new GcsRunReportStore(createGcsClient(await server.start()));
+    origin = await server.start();
+    store = new GcsRunReportStore(createGcsClient(origin));
   });
 
   afterEach(async () => {
@@ -23,6 +25,22 @@ describe('GcsRunReportStore (F48, M16 task 1040)', () => {
 
     expect(server.textOf('report-bucket', 'reports/2026-01-01T00-00-00.000Z.html')).toBe(
       '<p>a</p>',
+    );
+  });
+
+  it('overwrites a report of the same name', async () => {
+    const path = 'gs://report-bucket/reports/2026-01-01T00-00-00.000Z.html';
+    await store.write(path, ['first']);
+    await store.write(path, ['second']);
+
+    expect(server.textOf('report-bucket', 'reports/2026-01-01T00-00-00.000Z.html')).toBe('second');
+  });
+
+  it('rejects with the cause, not an uncaught token error, when the token fails', async () => {
+    const failing = new GcsRunReportStore(createGcsClient(origin, new FailingTokenProvider()));
+
+    await expect(failing.write('gs://report-bucket/reports/a.html', ['x'])).rejects.toThrow(
+      /metadata server/,
     );
   });
 

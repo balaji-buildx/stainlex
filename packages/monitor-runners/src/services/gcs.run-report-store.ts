@@ -3,15 +3,12 @@ import { isRunReportName, type IRunReportStore } from '@stainlex/monitor';
 import type { IGcsObjectClient } from '../interfaces/i-gcs-object-client.js';
 import { parseGcsPath } from './gcs-path.function.js';
 
-/** The generation `ifGenerationMatch` takes to write only when no live object of the name exists (G17). */
-const absentGeneration = '0';
-
 /**
  * Keeps the HTML run reports as Cloud Storage objects (F48, M16 task 1040), for the Cloud Run runner.
  *
  * @remarks
- * An upload is whole or not at all, so no partial report exists. A report is created only if absent: its name is its
- * run's UTC start time, so a name that already exists is a repeat of the same run. Pruning keeps the newest run
+ * An upload is whole or not at all, so no partial report exists. A report is written over any object of its name, as
+ * the file and S3 stores do. Pruning keeps the newest run
  * reports directly under the prefix by name and never touches another object.
  */
 export class GcsRunReportStore implements IRunReportStore {
@@ -35,7 +32,7 @@ export class GcsRunReportStore implements IRunReportStore {
       name: location.name,
       body: [...chunks].join(''),
       contentType: 'text/html; charset=utf-8',
-      ifGenerationMatch: absentGeneration,
+      ifGenerationMatch: null,
     });
     if (!result.isWritten) {
       throw new Error(result.problem ?? 'The report was not written');

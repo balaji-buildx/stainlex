@@ -136,6 +136,7 @@ export class MonitorRunService {
         selected,
         previous: stateRead.state,
         previousRevision: stateRead.revision,
+        isStateUnreadable: stateRead.isAccessFailure === true,
         links: this.slackContext.resolveLinks(request, selected, redactionSet),
       },
       signal,
@@ -258,7 +259,7 @@ export class MonitorRunService {
       this.diagnostics.build(
         'Monitor/StateUnreadable',
         DiagnosticSeverity.warning,
-        `The state file cannot be read, so it is treated as empty: ${stateRead.problem}.`,
+        `The state cannot be read: ${stateRead.problem}. A state that cannot be reached is left as stored; one whose content is invalid is replaced.`,
         { file: statePath, line: 1, column: 1, keyPath: '' },
       ),
     ];

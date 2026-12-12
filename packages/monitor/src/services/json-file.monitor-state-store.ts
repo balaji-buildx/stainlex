@@ -6,7 +6,11 @@ import type { IMonitorStateRead } from '../interfaces/i-monitor-state-read.js';
 import type { IMonitorStateWriteOutcome } from '../interfaces/i-monitor-state-write-outcome.js';
 import type { IMonitorStateStore } from '../ports/monitor-state-store.port.js';
 import type { ISchemaValidatorSource } from '../ports/schema-validator-source.port.js';
-import { emptyState, MonitorStateCodec } from './monitor-state-codec.service.js';
+import {
+  emptyMonitorState,
+  parseMonitorStateText,
+  toMonitorStateText,
+} from './monitor-state-text.function.js';
 
 /**
  * Keeps the monitor's state in one JSON file (F48, design §7, appendix C.1): LF, two-space indent, checks sorted
@@ -17,12 +21,8 @@ import { emptyState, MonitorStateCodec } from './monitor-state-codec.service.js'
  * file system's error, as it threw before M16, so the CLI and the daemon behave as they did.
  */
 export class JsonFileMonitorStateStore implements IMonitorStateStore {
-  private readonly codec: MonitorStateCodec;
-
   /** @param validators - gives the state's validator. */
-  constructor(validators: ISchemaValidatorSource) {
-    this.codec = new MonitorStateCodec(validators);
-  }
+  constructor(private readonly validators: ISchemaValidatorSource) {}
 
   /**
    * Reads the state.
@@ -38,9 +38,9 @@ export class JsonFileMonitorStateStore implements IMonitorStateStore {
     } catch (error) {
       const isMissing = error instanceof Error && 'code' in error && error.code === 'ENOENT';
       const reason = error instanceof Error ? error.message : 'it cannot be read';
-      return { state: emptyState(), problem: isMissing ? null : reason, revision: null };
+      return { state: emptyMonitorState(), problem: isMissing ? null : reason, revision: null };
     }
-    return this.codec.decode(text, null);
+    return parseMonitorStateText(text, this.validators.state());
   }
 
   /**
@@ -58,7 +58,7 @@ export class JsonFileMonitorStateStore implements IMonitorStateStore {
   ): Promise<IMonitorStateWriteOutcome> {
     const temporaryPath = `${path}.tmp`;
     await mkdir(dirname(path), { recursive: true });
-    await writeFile(temporaryPath, this.codec.encode(state), 'utf8');
+    await writeFile(temporaryPath, toMonitorStateText(state), 'utf8');
     await rename(temporaryPath, path);
     return { isWritten: true, problem: null, isConflict: false };
   }

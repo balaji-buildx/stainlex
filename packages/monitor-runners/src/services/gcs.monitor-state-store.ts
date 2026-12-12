@@ -1,6 +1,7 @@
 import {
-  emptyState,
-  MonitorStateCodec,
+  emptyMonitorState,
+  parseMonitorStateText,
+  toMonitorStateText,
   type IMonitorState,
   type IMonitorStateRead,
   type IMonitorStateStore,
@@ -9,10 +10,8 @@ import {
 } from '@stainlex/monitor';
 
 import type { IGcsObjectClient } from '../interfaces/i-gcs-object-client.js';
+import { gcsAbsentGeneration } from '../constants/gcp-endpoint.constant.js';
 import { parseGcsPath } from './gcs-path.function.js';
-
-/** The generation `ifGenerationMatch` takes to write only when no live object of the name exists (G17). */
-const absentGeneration = '0';
 
 /**
  * Keeps the monitor's state in one Cloud Storage object (F48, M16 task 1040), for the Cloud Run runner.
@@ -24,42 +23,47 @@ const absentGeneration = '0';
  * false` with the problem, never a rejection, so the run raises `Monitor/StateUnwritable` and keeps its report.
  */
 export class GcsMonitorStateStore implements IMonitorStateStore {
-  private readonly codec: MonitorStateCodec;
-
   /**
    * @param client - makes the Cloud Storage calls.
    * @param validators - gives the state's validator.
    */
   constructor(
     private readonly client: IGcsObjectClient,
-    validators: ISchemaValidatorSource,
-  ) {
-    this.codec = new MonitorStateCodec(validators);
-  }
+    private readonly validators: ISchemaValidatorSource,
+  ) {}
 
   /**
    * Reads the state.
    *
    * @param path - the `gs://<bucket>/<object>` path of the state.
-   * @returns the state with the object's generation as revision; empty with no problem when the object is missing,
-   *   and empty with the problem when it cannot be read or parsed.
+   * @returns the state with the object's generation as revision, also when its content is invalid, so the next write
+   *   can replace it; empty with no problem when the object is missing; empty with the problem and `isAccessFailure`
+   *   when Cloud Storage or the token cannot be reached, and with the problem alone when the content is invalid.
    */
   async read(path: string): Promise<IMonitorStateRead> {
     const location = parseGcsPath(path);
     if (location === null || location.name === '') {
       return {
-        state: emptyState(),
+        state: emptyMonitorState(),
         problem: 'it is not a gs:// path of an object',
         revision: null,
       };
     }
     const object = await this.client.read(location.bucket, location.name);
     if (object.problem !== null) {
-      return { state: emptyState(), problem: object.problem, revision: null };
+      return {
+        state: emptyMonitorState(),
+        problem: object.problem,
+        revision: null,
+        isAccessFailure: true,
+      };
     }
     return object.text === null
-      ? { state: emptyState(), problem: null, revision: null }
-      : this.codec.decode(object.text, object.generation);
+      ? { state: emptyMonitorState(), problem: null, revision: null }
+      : {
+          ...parseMonitorStateText(object.text, this.validators.state()),
+          revision: object.generation,
+        };
   }
 
   /**
@@ -86,9 +90,9 @@ export class GcsMonitorStateStore implements IMonitorStateStore {
     const result = await this.client.write({
       bucket: location.bucket,
       name: location.name,
-      body: this.codec.encode(state),
+      body: toMonitorStateText(state),
       contentType: 'application/json',
-      ifGenerationMatch: revision ?? absentGeneration,
+      ifGenerationMatch: revision ?? gcsAbsentGeneration,
     });
     return {
       isWritten: result.isWritten,

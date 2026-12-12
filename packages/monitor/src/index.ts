@@ -18,7 +18,7 @@ export { ComparisonOperator } from './enums/comparison-operator.enum.js';
 export { ExtractionSource } from './enums/extraction-source.enum.js';
 export { FailureClass } from './enums/failure-class.enum.js';
 export { MonitorCheckStatus } from './enums/monitor-check-status.enum.js';
-export { MonitorCiProvider } from './enums/monitor-ci-provider.enum.js';
+export { MonitorRunnerTarget } from './enums/monitor-runner-target.enum.js';
 export { MonitorFailureKind } from './enums/monitor-failure-kind.enum.js';
 export { MonitorNotificationStatus } from './enums/monitor-notification-status.enum.js';
 export { MonitorNotifyMode } from './enums/monitor-notify-mode.enum.js';
@@ -90,6 +90,7 @@ export { PrecompiledValidatorSource } from './services/precompiled.validator-sou
 export { monitorCheckFileSchema } from './schemas/monitor-check-file.schema.js';
 export { monitorEnvironmentsFileSchema } from './schemas/monitor-environments-file.schema.js';
 export { daemonReportsKept, defaultStepTimeoutMs } from './constants/monitor-defaults.constant.js';
+export { isRunReportName } from './services/run-report-name.function.js';
 export {
   credentialShapePattern,
   jwtShapePattern,
@@ -194,8 +195,11 @@ export type { IScheduleInterval } from './interfaces/i-schedule-interval.js';
 export type { ITransitionInput } from './interfaces/i-transition-input.js';
 export { monitorStateSchema } from './schemas/monitor-state.schema.js';
 export { CheckTransitionService } from './services/check-transition.service.js';
-export { MonitorStateCodec, emptyState } from './services/monitor-state-codec.service.js';
-export { isRunReportName } from './services/run-report-name.function.js';
+export {
+  emptyMonitorState,
+  parseMonitorStateText,
+  toMonitorStateText,
+} from './services/monitor-state-text.function.js';
 export { JsonFileMonitorStateStore } from './services/json-file.monitor-state-store.js';
 export { FileRunReportStore } from './services/file.run-report-store.js';
 export type { ICallCredentials } from './interfaces/i-call-credentials.js';

@@ -4,7 +4,7 @@ import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { MonitorCiProvider } from '../enums/monitor-ci-provider.enum.js';
+import { MonitorRunnerTarget } from '../enums/monitor-runner-target.enum.js';
 import type { IMonitorWriteOutcome } from '../interfaces/i-monitor-write-outcome.js';
 import { buildCheckFileLoader, writeMonitorDirectory } from './check-file-loader.spec-support.js';
 import { CheckFileWriterService } from './check-file-writer.service.js';
@@ -31,7 +31,7 @@ interface IInitRun {
 /** Runs `init` in a new repository root over a monitors directory. */
 const run = (
   files: Readonly<Record<string, string>>,
-  ci = MonitorCiProvider.github,
+  ci = MonitorRunnerTarget.github,
   root = mkdtempSync(join(tmpdir(), 'stainlex-init-')),
 ): IInitRun => {
   const service = new MonitorInitService(
@@ -95,7 +95,7 @@ describe('the monitor workflow templates', () => {
       `        env:
 ${lines.join('')}`,
     );
-    const gitlab = run({ 'environments.yml': environments }, MonitorCiProvider.gitlab);
+    const gitlab = run({ 'environments.yml': environments }, MonitorRunnerTarget.gitlab);
     const text = readFileSync(join(gitlab.root, gitlab.outcome.writtenPaths[0] ?? ''), 'utf8');
     expect(text).toContain('API_KEY, BASE_URL, BASIC_AUTH');
   });
@@ -123,7 +123,7 @@ ${lines.join('')}`,
         '          retention-days: 7',
       ].join('\n'),
     );
-    const gitlab = run(quiet, MonitorCiProvider.gitlab);
+    const gitlab = run(quiet, MonitorRunnerTarget.gitlab);
     const gitlabText = readFileSync(
       join(gitlab.root, gitlab.outcome.writtenPaths[0] ?? ''),
       'utf8',
@@ -142,7 +142,7 @@ ${lines.join('')}`,
   it('never overwrites an existing workflow', () => {
     const first = run(quiet);
     const original = readFileSync(join(first.root, githubPath), 'utf8');
-    const second = run(quiet, MonitorCiProvider.github, first.root);
+    const second = run(quiet, MonitorRunnerTarget.github, first.root);
     expect(second.outcome.isFailing).toBe(true);
     expect(second.outcome.writtenPaths).toEqual([]);
     expect(second.outcome.diagnostics.map((diagnostic) => diagnostic.code)).toEqual([
@@ -167,7 +167,7 @@ ${lines.join('')}`,
 
   it('writes the same bytes on two runs', () => {
     const files = { ...quiet, 'b.monitor.yml': check('b', '{ every: 10m }', ['MID_KEY']) };
-    for (const ci of [MonitorCiProvider.github, MonitorCiProvider.gitlab]) {
+    for (const ci of [MonitorRunnerTarget.github, MonitorRunnerTarget.gitlab]) {
       const first = run(files, ci);
       const second = run(files, ci);
       const path = first.outcome.writtenPaths[0] ?? '';
@@ -177,7 +177,7 @@ ${lines.join('')}`,
   });
 
   it('writes a GitLab job that runs on schedules and caches the state', () => {
-    const { root, outcome } = run(quiet, MonitorCiProvider.gitlab);
+    const { root, outcome } = run(quiet, MonitorRunnerTarget.gitlab);
     const text = readFileSync(join(root, outcome.writtenPaths[0] ?? ''), 'utf8');
     expect(text).toContain(`- if: '$CI_PIPELINE_SOURCE == "schedule"'`);
     expect(text).toContain('key: stainlex-monitor-state');

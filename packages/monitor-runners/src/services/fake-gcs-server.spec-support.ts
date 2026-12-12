@@ -37,6 +37,10 @@ export class FakeGcsServer {
   tokensIssued = 0;
   /** The status the next write answers instead of acting, or `null`; spent by one write. */
   failNextWriteWith: number | null = null;
+  /** The status the next object read answers instead of acting, or `null`; spent by one read. */
+  failNextReadWith: number | null = null;
+  /** A body the metadata read answers instead of the object's metadata, or `null`. */
+  metadataBodyOverride: string | null = null;
   /** How many seconds each issued token lives. */
   tokenLifetimeSeconds = 3600;
 
@@ -164,6 +168,9 @@ export class FakeGcsServer {
   private answerObject(url: URL, method: string, response: ServerResponse): void {
     const [, bucket = '', encodedName = ''] = objectPathPattern.exec(url.pathname) ?? [];
     const name = decodeURIComponent(encodedName);
+    if (this.takeReadFailure(method, response)) {
+      return;
+    }
     const object = this.objects.get(`${bucket}/${name}`);
     if (object === undefined) {
       this.reply(response, 404, {});
@@ -173,8 +180,25 @@ export class FakeGcsServer {
     } else if (url.searchParams.get('alt') === 'media') {
       this.answerBytes(url, object, response);
     } else {
-      this.reply(response, 200, { name, generation: String(object.generation) });
+      this.answerMetadata(name, object, response);
     }
+  }
+
+  private answerMetadata(name: string, object: IFakeGcsObject, response: ServerResponse): void {
+    if (this.metadataBodyOverride === null) {
+      this.reply(response, 200, { name, generation: String(object.generation) });
+    } else {
+      response.writeHead(200).end(this.metadataBodyOverride);
+    }
+  }
+
+  private takeReadFailure(method: string, response: ServerResponse): boolean {
+    if (this.failNextReadWith === null || method !== 'GET') {
+      return false;
+    }
+    this.reply(response, this.failNextReadWith, {});
+    this.failNextReadWith = null;
+    return true;
   }
 
   private answerBytes(url: URL, object: IFakeGcsObject, response: ServerResponse): void {

@@ -12,7 +12,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { FakeGcsServer } from './fake-gcs-server.spec-support.js';
 import { GcsMonitorStateStore } from './gcs.monitor-state-store.js';
-import { createGcsClient } from './gcs.spec-support.js';
+import { createGcsClient, FailingTokenProvider } from './gcs.spec-support.js';
 
 const statePath = 'gs://state-bucket/monitor/monitor-state.json';
 const objectName = 'monitor/monitor-state.json';
@@ -35,14 +35,13 @@ function stateOf(name: string, failures: number): IMonitorState {
 
 describe('GcsMonitorStateStore (F48, M16 task 1040)', () => {
   let server: FakeGcsServer;
+  let origin: string;
   let store: GcsMonitorStateStore;
 
   beforeEach(async () => {
     server = new FakeGcsServer();
-    store = new GcsMonitorStateStore(
-      createGcsClient(await server.start()),
-      new AjvCompilingValidatorSource(),
-    );
+    origin = await server.start();
+    store = new GcsMonitorStateStore(createGcsClient(origin), new AjvCompilingValidatorSource());
   });
 
   afterEach(async () => {
@@ -106,13 +105,65 @@ describe('GcsMonitorStateStore (F48, M16 task 1040)', () => {
     expect(outcome.problem).not.toContain('secret-name');
   });
 
-  it('reads an unparseable object as empty state with a problem', async () => {
-    server.seed('state-bucket', objectName, 'not json');
+  it('reads an unparseable object as empty state with a problem and its generation, never its text', async () => {
+    const generation = server.seed('state-bucket', objectName, 'secret-body-text');
 
     const read = await store.read(statePath);
 
     expect(read.state).toEqual({ schemaVersion: 1, checks: [] });
-    expect(read.problem).toContain('not valid JSON');
+    expect(read.problem).toBe('it is not valid JSON');
+    expect(read.problem).not.toContain('secret-body-text');
+    expect(read.revision).toBe(generation);
+    expect(read.isAccessFailure).toBeUndefined();
+    const outcome = await store.write(statePath, stateOf('healed', 0), read.revision);
+    expect(outcome.isWritten).toBe(true);
+  });
+
+  it('reads a failed token as an access failure, never a rejection', async () => {
+    const failing = new GcsMonitorStateStore(
+      createGcsClient(origin, new FailingTokenProvider()),
+      new AjvCompilingValidatorSource(),
+    );
+
+    const read = await failing.read(statePath);
+
+    expect(read.isAccessFailure).toBe(true);
+    expect(read.problem).toContain('metadata server');
+    expect(read.revision).toBeNull();
+  });
+
+  it('reads an unreadable generation as an access failure without echoing the answer', async () => {
+    server.seed('state-bucket', objectName, '{}');
+    server.metadataBodyOverride = 'secret-body-text';
+
+    const read = await store.read(statePath);
+
+    expect(read.isAccessFailure).toBe(true);
+    expect(read.problem).not.toContain('secret-body-text');
+  });
+
+  it('reads a 5xx as an access failure', async () => {
+    server.seed('state-bucket', objectName, '{}');
+    server.metadataBodyOverride = null;
+    server.failNextReadWith = 503;
+
+    const read = await store.read(statePath);
+
+    expect(read.isAccessFailure).toBe(true);
+    expect(read.problem).toContain('503');
+  });
+
+  it('answers isWritten false, never a rejection, when the token fails on a write', async () => {
+    const failing = new GcsMonitorStateStore(
+      createGcsClient(origin, new FailingTokenProvider()),
+      new AjvCompilingValidatorSource(),
+    );
+
+    const outcome = await failing.write(statePath, stateOf('a', 0), null);
+
+    expect(outcome.isWritten).toBe(false);
+    expect(outcome.isConflict).toBe(false);
+    expect(outcome.problem).toContain('metadata server');
   });
 });
 

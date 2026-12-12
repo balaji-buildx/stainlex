@@ -10,6 +10,9 @@ export interface IGcsObjectWrite {
   body: string;
   /** The object's `Content-Type`. */
   contentType: string;
-  /** The generation the object must still have; `'0'` writes only when no live object of that name exists. */
-  ifGenerationMatch: string;
+  /**
+   * The generation the object must still have; `'0'` writes only when no live object of that name exists, and
+   * `null` writes over whatever is there.
+   */
+  ifGenerationMatch: string | null;
 }
