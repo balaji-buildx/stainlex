@@ -3,10 +3,11 @@
 # this private service once a minute; `monitor serve` runs the monitors that are due, keeping their state and reports
 # in one Cloud Storage bucket so a failure or a recovery is reported once.
 #
-# Do not apply this file by hand. `deploy-cloud-run.sh` copies it, fills the four upper-case words below (IMAGE_URL,
-# SERVICE_NAME, SERVICE_ACCOUNT_EMAIL, BUCKET_NAME) from the variables at its top and runs
-# `gcloud run services replace` on the copy. You deploy with your own Google Cloud credentials; stainlex never
-# deploys it, holds a credential or hosts a runner.
+# Do not apply this file by hand. `deploy-cloud-run.sh` copies it, fills the four `__MONITOR_DEPLOY_` tokens below
+# (IMAGE, SERVICE, SERVICE_ACCOUNT, BUCKET) from the variables at its top and runs `gcloud run services replace` on
+# the copy. You deploy with your own Google Cloud credentials; stainlex never deploys it, holds a credential or hosts
+# a runner. An environment name may not start with `MONITOR_DEPLOY_`: `init` refuses it, so no name can clash with
+# the script's own variables or these tokens.
 #
 # No value is ever written here: each environment name the checks read is mapped from the Secret Manager secret of
 # the same name (a secret id may hold letters, digits, `_` and `-`, so the environment name itself serves as the id).
@@ -23,7 +24,7 @@
 apiVersion: serving.knative.dev/v1
 kind: Service
 metadata:
-  name: SERVICE_NAME
+  name: __MONITOR_DEPLOY_SERVICE__
 spec:
   template:
     metadata:
@@ -33,14 +34,14 @@ spec:
     spec:
       containerConcurrency: 1
       timeoutSeconds: 300
-      serviceAccountName: SERVICE_ACCOUNT_EMAIL
+      serviceAccountName: __MONITOR_DEPLOY_SERVICE_ACCOUNT__
       containers:
-        - image: IMAGE_URL
+        - image: __MONITOR_DEPLOY_IMAGE__
           env:
             - name: STAINLEX_MONITOR_STATE
-              value: gs://BUCKET_NAME/state.json
+              value: gs://__MONITOR_DEPLOY_BUCKET__/state.json
             - name: STAINLEX_MONITOR_REPORTS
-              value: gs://BUCKET_NAME/reports
+              value: gs://__MONITOR_DEPLOY_BUCKET__/reports
             # Optional: run every check against one named environment, as `--env` does on the command line.
             # - name: MONITOR_ENVIRONMENT
             #   value: production

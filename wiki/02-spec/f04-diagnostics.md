@@ -236,7 +236,7 @@ code, except at Fatal severity.
 | `Monitor/StateUnreadable` | Warning | The state file exists but does not parse or validate; treated as empty | [F48](f48-stainlex-monitor.md) |
 | `Monitor/ScheduleBelowRunnerMinimum` | Warning | `init --ci` with a check scheduled below the runner's 5 minutes | [F48](f48-stainlex-monitor.md) |
 | `Monitor/InitTargetExists` | Error | `init` would overwrite a file | [F48](f48-stainlex-monitor.md) |
-| `Monitor/InitParameterIdCollision` | Error | `init --target aws-lambda` finds two environment names that differ only in non-alphanumeric characters, so they map to one CloudFormation parameter id; nothing is written | [F48](f48-stainlex-monitor.md) |
+| `Monitor/InitParameterIdCollision` | Error | `init` for a serverless target finds an environment name it cannot use: two names that differ only in non-alphanumeric characters (one CloudFormation parameter id), a name with an empty or taken id, or a name that starts with `MONITOR_DEPLOY_`, which the deploy script keeps for its own variables; nothing is written | [F48](f48-stainlex-monitor.md) |
 | `Monitor/ImportFileInvalid` | Error | An import file is not JSON or not a recognised Runscope shape | [F48](f48-stainlex-monitor.md) |
 | `Monitor/ImportTargetExists` | Error | The importer or generate would overwrite a file, or `monitor bundle --out` names a file or a directory that is not empty | [F48](f48-stainlex-monitor.md) |
 | `Monitor/RunscopeRequestFailed` | Error | A Runscope API request got no answer, an error status, or a body that is not the expected shape | [F48](f48-stainlex-monitor.md) |

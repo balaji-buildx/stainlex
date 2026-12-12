@@ -5,6 +5,7 @@ import {
   deployEnvironmentParameterIdSlot,
   deployEnvironmentRepeatBegin,
   deployEnvironmentRepeatEnd,
+  deployReservedNamePrefix,
   deployVersionSlot,
 } from '../constants/monitor-workflow.constant.js';
 
@@ -75,6 +76,15 @@ export class MonitorDeployTemplateService {
     return [...namesById.entries()]
       .filter(([id, group]) => group.length > 1 || id === '' || takenIds.has(id))
       .map(([, group]) => group);
+  }
+
+  /**
+   * @param names - the environment names the checks use.
+   * @returns the names that start with the reserved deploy prefix, one group each, since a deploy script's own
+   *   variables and tokens carry that prefix and a name beginning with it could read or replace one of them.
+   */
+  findReservedNames(names: readonly string[]): string[][] {
+    return names.filter((name) => name.startsWith(deployReservedNamePrefix)).map((name) => [name]);
   }
 
   /** @returns the logical ids the template names itself: its parameters and resources, bar the repeated id slot. */

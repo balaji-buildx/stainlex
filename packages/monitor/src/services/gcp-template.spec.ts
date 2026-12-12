@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -46,7 +46,7 @@ interface IWrittenGcpFiles {
 }
 
 /** Runs `init --target gcp-cloud-run` over a one-check directory and returns the three written files. */
-const writeFiles = (): IWrittenGcpFiles => {
+const writeFiles = (checkText: string = check): IWrittenGcpFiles => {
   const root = mkdtempSync(join(tmpdir(), 'stainlex-gcp-template-'));
   new MonitorInitService(
     buildCheckFileLoader(),
@@ -55,7 +55,7 @@ const writeFiles = (): IWrittenGcpFiles => {
     '1.2.3',
   ).init({
     ci: MonitorRunnerTarget.gcpCloudRun,
-    checkDirectory: writeMonitorDirectory({ 'a.monitor.yml': check }),
+    checkDirectory: writeMonitorDirectory({ 'a.monitor.yml': checkText }),
     outputPath: null,
   });
   return {
@@ -98,7 +98,7 @@ describe('the Cloud Run deploy files', () => {
     expect(scriptCode(script).join('\n')).not.toMatch(/--max-instances|--concurrency/u);
   });
 
-  it('maps each env name from Secret Manager, sorted, and writes no value', () => {
+  it('maps each env name from Secret Manager', () => {
     vi.stubEnv('ZED_KEY', sentinelSecret);
     const { service, script } = writeFiles();
     const variables = parseService(service).spec.template.spec.containers[0]?.env ?? [];
@@ -134,16 +134,17 @@ describe('the Cloud Run deploy files', () => {
     const grants = code.match(/gcloud run services add-iam-policy-binding(?:[^\n]*\\\n)*[^\n]*/gu);
     expect(grants).toHaveLength(1);
     expect(grants?.[0]).toContain('roles/run.invoker');
-    expect(grants?.[0]).toContain('serviceAccount:$' + '{SCHEDULER_ACCOUNT_EMAIL}');
+    expect(grants?.[0]).toContain('serviceAccount:$' + '{MONITOR_DEPLOY_SCHEDULER_ACCOUNT_EMAIL}');
     expect(code).toContain('--oidc-service-account-email');
     expect(code).toContain('--max-retry-attempts=0');
+    expect(code).toContain('--attempt-deadline=300s');
     expect(script).toMatch(/#[^\n]*retr/iu);
   });
 
   it('scopes the bucket grant to the one bucket with the object role', () => {
     const code = scriptCode(writeFiles().script).join('\n');
     expect(code).toContain(
-      'gcloud storage buckets add-iam-policy-binding "gs://$' + '{BUCKET_NAME}"',
+      'gcloud storage buckets add-iam-policy-binding "gs://$' + '{MONITOR_DEPLOY_BUCKET}"',
     );
     expect(code).toContain('roles/storage.objectUser');
     expect(code).not.toMatch(/roles\/storage\.(admin|objectAdmin)|roles\/(owner|editor)/u);
@@ -172,6 +173,41 @@ describe('the Cloud Run deploy files', () => {
     expect(service + script + dockerfile).not.toMatch(/\b(containerPort|--port|EXPOSE|PORT=)/u);
     expect(service).toContain('UNCONFIRMED');
     expect(script).toContain('UNCONFIRMED');
+  });
+
+  it('keeps an env name that is also a script variable its own secret and its own lines', () => {
+    const { service, script } = writeFiles(check.replace('ZED_KEY', 'REGION'));
+    const container = parseService(service).spec.template.spec.containers[0];
+    const variable = container?.env.find((entry) => entry.name === 'REGION');
+    expect(variable?.valueFrom?.secretKeyRef).toEqual({ name: 'REGION', key: 'latest' });
+    expect(container?.image).toBe('__MONITOR_DEPLOY_IMAGE__');
+    expect(script).toContain('ensure_secret REGION "$' + '{REGION:-}"');
+    expect(script).toMatch(/^MONITOR_DEPLOY_REGION="us-central1"$/mu);
+    expect(script).not.toMatch(/^REGION=/mu);
+    expect(parseService(service).metadata.name).toBe('__MONITOR_DEPLOY_SERVICE__');
+  });
+
+  it('refuses an env name that starts with MONITOR_DEPLOY_ and writes nothing', () => {
+    const root = mkdtempSync(join(tmpdir(), 'stainlex-gcp-reserved-'));
+    const outcome = new MonitorInitService(
+      buildCheckFileLoader(),
+      new ScheduleService(),
+      new CheckFileWriterService(root),
+      '1.2.3',
+    ).init({
+      ci: MonitorRunnerTarget.gcpCloudRun,
+      checkDirectory: writeMonitorDirectory({
+        'a.monitor.yml': check.replace('ZED_KEY', 'MONITOR_DEPLOY_X'),
+      }),
+      outputPath: null,
+    });
+    expect(outcome.isFailing).toBe(true);
+    expect(outcome.diagnostics.map((diagnostic) => diagnostic.code)).toEqual([
+      'Monitor/InitParameterIdCollision',
+    ]);
+    expect(outcome.diagnostics[0]?.message).toContain('MONITOR_DEPLOY_X');
+    expect(existsSync(join(root, 'service.yaml'))).toBe(false);
+    expect(existsSync(join(root, 'deploy-cloud-run.sh'))).toBe(false);
   });
 
   it('writes the same bytes on two runs', () => {
