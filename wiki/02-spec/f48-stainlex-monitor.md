@@ -198,6 +198,26 @@ deploys; stainlex never deploys, hosts or phones home (D139, approved). Design:
 [M16 serverless runners design](../07-implementation/phase-3/m16-serverless-runners-design-v1.md); tasks 1000–1062:
 [M16 plan](../07-implementation/phase-3/m16-serverless-runners-plan-v1.md).
 
+*Note 2026-12-12, observed (spike 1002, G14 and G15):* (a) Ajv's standalone code (`ajv/dist/standalone`, Ajv 8.20, with
+`code: { source: true, esm: true }` on top of the run's options) emitted every schema probed: the check-file,
+environments-file, state and run-report schemas (local options add `allowUnionTypes`, as the Runscope compile does), the
+three response schemas of `packages/conformance/fixtures/basic` and the five of `test/fixtures/monitor/cards` (each
+through the OpenAPI translator, both 3.0, so the draft-07 `Ajv`), and a hand-made 3.1 schema through `Ajv2020`
+(`prefixItems`, `unevaluatedProperties`, `uniqueItems`). No schema failed to emit, so no `matchesSchema` skip is needed
+for these. The output holds no `new Function` or `eval`. Its only imports are two Ajv runtime helpers, written as CommonJS
+`require` calls even with `esm: true` (that option changes the exports only): `ajv/dist/runtime/ucs2length` (where a
+schema has `minLength`/`maxLength`; the check-file schema does) and `ajv/dist/runtime/equal` (`const`, `enum` of
+objects, `uniqueItems`). Patterns become `new RegExp(...)` constants, which Workers allow; an unknown `format` is
+ignored, as it is at run time with `strict: false`. Task 1009's helper must therefore rewrite those two `require` calls
+into static `import ... from 'ajv/dist/runtime/...'` (or a bundler resolves them), since `require` is not defined in an
+ES module. (b) The built SDK model holds no `Map` or `Set` anywhere (graph walked from `ISdkModel`; the build contexts
+that use them are not part of the result), so `apiModelMapFields` is the empty list, and `JSON.parse(JSON.stringify(model))`
+is deeply equal to the model for both fixtures, with no encoding. `ISpecDocument` has no `Map` or `Set` either, but two
+fields are not JSON data: `sourceFiles[].rawBytes` is a `Buffer` and `positions` is an object of functions
+(`positionOf`, `configOriginOf`). `path`, `bundledDocument`, `document` and `openapiVersion` round-trip exactly, and
+`call` steps and `matchesSchema` read only `bundledDocument` and `openapiVersion`; a snapshot therefore keeps those and
+drops `sourceFiles` and `positions`. S-8's fallback (refuse `call` steps for Workers) is not needed.
+
 ---
 
 **Depends on:** [F1](f01-openapi-ingestion.md), [F4](f04-diagnostics.md), [F6](f06-resources-and-methods.md),
