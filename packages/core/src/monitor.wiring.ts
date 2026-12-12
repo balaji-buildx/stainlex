@@ -14,6 +14,14 @@ import {
   JsonFileMonitorStateStore,
   WebhookSlackNotifier,
 } from '@stainlex/monitor';
+import {
+  GcpMetadataTokenProvider,
+  GcsMonitorStateStore,
+  GcsRunReportStore,
+  JsonApiGcsObjectClient,
+  RoutingMonitorStateStore,
+  RoutingRunReportStore,
+} from '@stainlex/monitor-runners';
 import type { YamlSourceService } from '@stainlex/source-positions';
 
 import type { IBuildRequest } from './interfaces/i-build-request.js';
@@ -34,7 +42,7 @@ import { ToolchainService } from './services/toolchain.service.js';
  * @param options - the front end's clock and the spec-only `monitorPartOverrides`.
  * @returns the pipeline field.
  * @remarks
- * Each port is bound to its adapter. `monitorPartOverrides` is spread over the bound parts, so a spec's part wins; the Slack notifier
+ * Each port is bound to its adapter; the state and report stores route a `gs://` path to Cloud Storage and any other path to disk (M16 design §8). `monitorPartOverrides` is spread over the bound parts, so a spec's part wins; the Slack notifier
  * and the Runscope API client are built over the effective `httpRequester`, so an overriding requester reaches them.
  */
 export function createMonitorMethods(
@@ -47,13 +55,23 @@ export function createMonitorMethods(
   const monotonicClock = new GlobalMonotonicClock();
   const httpRequester = overrides.httpRequester ?? new NodeHttpRequester(monotonicClock);
   const validatorSource = new AjvCompilingValidatorSource();
+  const gcsClient = new JsonApiGcsObjectClient(
+    httpRequester,
+    new GcpMetadataTokenProvider(httpRequester, pipelineParts.clock),
+  );
   const parts: IMonitorModuleParts = {
     clock: pipelineParts.clock,
     monotonicClock,
     httpRequester,
     slackNotifier: new WebhookSlackNotifier(httpRequester),
-    stateStore: new JsonFileMonitorStateStore(validatorSource),
-    reportStore: new FileRunReportStore(),
+    stateStore: new RoutingMonitorStateStore(
+      new GcsMonitorStateStore(gcsClient, validatorSource),
+      new JsonFileMonitorStateStore(validatorSource),
+    ),
+    reportStore: new RoutingRunReportStore(
+      new GcsRunReportStore(gcsClient),
+      new FileRunReportStore(),
+    ),
     scriptSandbox: new DenoScriptSandbox(
       pipelineParts.childProcessService,
       new ToolchainService(new EnvService()),
