@@ -63,6 +63,18 @@ describe('ResponseSchemaService (F48, task 935)', () => {
     );
   });
 
+  it('resolves every response schema of every operation, as resolve does for its status', () => {
+    const schemas = service.resolveEvery(apiModel);
+    const pointers = schemas.map(({ pointer }) => pointer);
+
+    expect(new Set(pointers).size).toBe(pointers.length);
+    expect(pointers).toContain(
+      '/paths/~1cards~1{card_id}~1freeze/post/responses/2XX/content/application~1json/schema',
+    );
+    const getCard200 = service.resolve(apiModel, getCard, 200);
+    expect(schemas.find(({ pointer }) => pointer === getCard200?.pointer)).toEqual(getCard200);
+  });
+
   it('skips, never passes, when the status has no schema', () => {
     const remove = { specPointer: '/paths/~1cards~1{card_id}/delete' };
     expect(service.resolve(apiModel, remove, 204)).toBeNull();

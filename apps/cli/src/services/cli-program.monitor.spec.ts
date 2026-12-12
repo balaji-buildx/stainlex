@@ -1,10 +1,13 @@
 import type { IStainlexCore } from '@stainlex/core';
 import {
+  type IMonitorBundleOutcome,
+  type IMonitorBundleRequest,
   type IMonitorCore,
   type IMonitorDaemonRequest,
   type IMonitorInitRequest,
   type IMonitorRunReport,
   type IMonitorWriteOutcome,
+  MonitorBundleTarget,
   MonitorCheckUnknownException,
   monitorCheckFileSchema,
   monitorRunReportSchema,
@@ -48,6 +51,24 @@ const writtenOutcome: IMonitorWriteOutcome = {
   isFailing: false,
 };
 
+/** A Lambda bundle that was written. */
+const bundledOutcome: IMonitorBundleOutcome = {
+  plannedPaths: ['out/bundle-summary.json'],
+  writtenPaths: ['out/bundle-summary.json'],
+  diagnostics: [],
+  isFailing: false,
+  summary: {
+    checks: 2,
+    files: 3,
+    scripts: 1,
+    steps: 5,
+    target: MonitorBundleTarget.awsLambda,
+    unzippedBytes: 3 * 1024 * 1024,
+    validators: 4,
+    worstCaseRequests: 12,
+  },
+};
+
 /**
  * Runs one command line against a fake pipeline whose monitor answers like a built one, except for what `overrides`
  * replaces.
@@ -72,6 +93,7 @@ async function runCli(
     init: () => writtenOutcome,
     importRunscope: () => Promise.resolve({ ...writtenOutcome, reportText: '', fidelity: [] }),
     generate: () => Promise.resolve(writtenOutcome),
+    bundle: () => Promise.resolve({ ...writtenOutcome, summary: null }),
     explain: () => ({ checks: [] }),
     ...overrides,
   };
@@ -276,5 +298,52 @@ describe('stainlex monitor', () => {
     expect(dryRun.stdout).toBe('Would write monitors/a.yml\n');
     expect(refused.stdout).not.toContain('Would write');
     expect(refused.exitCode).toBe(ExitCode.failed);
+  });
+
+  it('prints the worst-case request count', async () => {
+    const { exitCode, stdout } = await runCli(
+      ['monitor', 'bundle', '--target', 'aws-lambda', '--out', 'out'],
+      { bundle: () => Promise.resolve(bundledOutcome) },
+    );
+
+    expect(exitCode).toBe(ExitCode.success);
+    expect(stdout).toBe(
+      'Wrote out/bundle-summary.json\n' +
+        'Bundled 2 checks (5 steps, 1 script, 4 validators) for aws-lambda: 3 files, 3.0 MiB unzipped; one run makes at most 12 outbound requests.\n',
+    );
+  });
+
+  it('passes the bundle request with the prebuilt runtimes and the default output directory', async () => {
+    const requests: IMonitorBundleRequest[] = [];
+
+    const { exitCode } = await runCli(['monitor', 'bundle', '--target', 'cloudflare-workers'], {
+      bundle: (request) => {
+        requests.push(request);
+        return Promise.resolve(bundledOutcome);
+      },
+    });
+
+    expect(exitCode).toBe(ExitCode.success);
+    expect(requests[0]).toMatchObject({
+      target: MonitorBundleTarget.cloudflareWorkers,
+      checkDirectory: 'monitors',
+      outputDirectory: 'dist/monitor-cloudflare-workers',
+    });
+    expect(requests[0]?.buildSource.startDirectory).toBe('/work');
+    expect(requests[0]?.runtimeDirectory.replaceAll('\\', '/')).toMatch(
+      /packages\/monitor-runners\/dist\/runtime$/,
+    );
+  });
+
+  it('requires --target for monitor bundle and exits 1 when the bundle is refused', async () => {
+    const missing = await runCli(['monitor', 'bundle']);
+    const refused = await runCli(['monitor', 'bundle', '--target', 'aws-lambda'], {
+      bundle: () =>
+        Promise.resolve({ ...bundledOutcome, writtenPaths: [], isFailing: true, summary: null }),
+    });
+
+    expect(missing.exitCode).toBe(ExitCode.usage);
+    expect(refused.exitCode).toBe(ExitCode.failed);
+    expect(refused.stdout).not.toContain('Bundled');
   });
 });

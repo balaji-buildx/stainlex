@@ -1,4 +1,4 @@
-import type { IAjvRuntimeHelpers } from '../interfaces/i-ajv-runtime-helpers.js';
+import type { IAjvRuntimeHelpers } from '@stainlex/monitor';
 
 /** The bundle target the stand-in data module names. */
 export const target: string;

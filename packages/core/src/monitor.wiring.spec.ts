@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -12,8 +12,10 @@ import {
   type IMonitorBuildSource,
   type IMonitorModuleParts,
   monitorCheckFileSchema,
+  MonitorBundleTarget,
   monitorRunReportSchema,
 } from '@stainlex/monitor';
+import { SecretSentinelScanner } from '@stainlex/monitor/test-support';
 import { Ajv } from 'ajv';
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -23,6 +25,11 @@ import { BuildService } from './services/build.service.js';
 
 /** The acme M0 fixture: a workspace, a config and a spec that build. */
 const acmeDirectory = fileURLToPath(new URL('../../../test/fixtures/acme/m0/', import.meta.url));
+
+/** The cards fixture: a config and a spec whose responses declare schemas. */
+const cardsDirectory = fileURLToPath(
+  new URL('../../../test/fixtures/monitor/cards/', import.meta.url),
+);
 
 /** The parts each `createMonitorModule` call was given, newest last. */
 const capturedParts: IMonitorModuleParts[] = [];
@@ -149,5 +156,54 @@ describe('createMonitorMethods (F48, task 912)', () => {
     expect(parts.httpRequester).toBe(httpRequester);
     expect(parts.clock).toBe(fixedOptions.clock);
     expect(buildMonitorParts(fixedOptions).httpRequester).not.toBe(httpRequester);
+  });
+
+  it('bundles with no secret value in any file: the sentinel scan of the output (M16 task 1011)', async () => {
+    const scanner = new SecretSentinelScanner(2);
+    vi.stubEnv('API_TOKEN', scanner.values[0] ?? '');
+    vi.stubEnv('SLACK_WEBHOOK', scanner.values[1] ?? '');
+    const root = mkdtempSync(join(temporaryRoot, 'bundle-'));
+    const checkDirectory = join(root, 'monitors');
+    mkdirSync(checkDirectory);
+    writeFileSync(
+      join(checkDirectory, 'cards.monitor.yml'),
+      [
+        'name: cards',
+        "slack: { webhook: '{{env.SLACK_WEBHOOK}}' }",
+        'steps:',
+        '  - request:',
+        '      method: GET',
+        '      path: /cards/c1',
+        "      headers: { authorization: 'Bearer {{env.API_TOKEN}}' }",
+        '    assert:',
+        '      - matchesSchema: true',
+        '',
+      ].join('\n'),
+    );
+    const runtimeDirectory = join(root, 'runtime');
+    mkdirSync(join(runtimeDirectory, 'aws-lambda'), { recursive: true });
+    writeFileSync(join(runtimeDirectory, 'aws-lambda', 'index.mjs'), 'export {};\n');
+    const outputDirectory = join(root, 'out');
+    try {
+      const outcome = await createStainlexCore(fixedOptions).monitor.bundle({
+        target: MonitorBundleTarget.awsLambda,
+        checkDirectory,
+        outputDirectory,
+        buildSource: createBuildSource(cardsDirectory),
+        runtimeDirectory,
+        toolchain: { resolve: () => join(root, 'no-deno') },
+        denoDirectory: join(root, 'no-deno-dir'),
+      });
+
+      expect(outcome.isFailing).toBe(false);
+      expect(outcome.summary?.validators).toBeGreaterThan(3);
+      const files = readdirSync(outputDirectory, { recursive: true, withFileTypes: true })
+        .filter((entry) => entry.isFile())
+        .map((entry) => join(entry.parentPath, entry.name));
+      expect(files).toHaveLength(3);
+      expect(await scanner.scanFiles(files)).toEqual([]);
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 });

@@ -79,12 +79,12 @@ const sharedOptions = {
 };
 
 /**
- * Lists what in a built Workers runtime Workers cannot run.
+ * Lists what in a built Workers runtime, or a bundle's data module (task 1011), Workers cannot run.
  *
  * @param {string} runtime the bundled text
  * @returns {string[]} one finding per problem, empty when the runtime is clean
  */
-function scanWorkersRuntime(runtime) {
+export function scanWorkersRuntime(runtime) {
   const builtins = [...runtime.matchAll(moduleSpecifierPattern)]
     .map((match) => match[1])
     .filter((specifier) => nodeBuiltins.has(specifier));

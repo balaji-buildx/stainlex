@@ -292,3 +292,18 @@ export type { IDaemonPassMemory } from './interfaces/i-daemon-pass-memory.js';
 export type { IDaemonPassScope } from './interfaces/i-daemon-pass-scope.js';
 export { ApiModelSnapshotService } from './services/api-model-snapshot.service.js';
 export { BundledApiModelLoader } from './services/bundled-api-model-loader.service.js';
+export { MonitorBundleTarget } from './enums/monitor-bundle-target.enum.js';
+export type { IMonitorBundleRequest } from './interfaces/i-monitor-bundle-request.js';
+export type { IMonitorBundleOutcome } from './interfaces/i-monitor-bundle-outcome.js';
+export type { IMonitorBundleSummary } from './interfaces/i-monitor-bundle-summary.js';
+export type { IMonitorDataModule } from './interfaces/i-monitor-data-module.js';
+export type { IAjvRuntimeHelpers } from './interfaces/i-ajv-runtime-helpers.js';
+export {
+  bundledCheckDirectory,
+  bundleDataModuleFileName,
+  bundleRuntimeFileName,
+} from './constants/monitor-bundle.constant.js';
+export { renderMonitorDataModule } from './services/monitor-data-module.function.js';
+export { resolveCommonJsDefault } from './services/common-js-default.function.js';
+export type { ICommonJsModule } from './interfaces/i-common-js-module.js';
+export { PrecompiledValidatorBuilderService } from './services/precompiled-validator-builder.service.js';
