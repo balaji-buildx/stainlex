@@ -141,9 +141,8 @@ Decided by the maintainer on 2026-12-12.
 
 1. **Names.** Rule on [the M16 names to confirm](m16-serverless-runners-names-to-confirm-v1.md) (about 130 names in 83
    rows, proposals only). The two naming rulings above are made; the rest of the page is open.
-2. **S-decisions and UNCONFIRMED provider facts.** The plan assumed the recommendation of every S-decision (S-1 to
-   S-11) when it was approved; S-5 was changed. The ledger does not record which two S-decisions remain open: not
-   recorded. Provider facts still open, from [raw 12](../../99-method/raw/12-serverless-runner-facts.md): rows G1
+2. **S-decisions and UNCONFIRMED provider facts.** The maintainer approved every S-decision (S-1 to S-11) with the
+   plan on 2026-12-12 (D139), changing S-5 (a report on every run); none is open. Provider facts still open, from [raw 12](../../99-method/raw/12-serverless-runner-facts.md): rows G1
    (the HTTP code of a throttled synchronous call), G4 (subprocesses on Lambda), G6 (`NoEcho`), G8 (D1
    `ON CONFLICT` upsert), G12 (`performance.now` granularity), G21 (the Lambda free tier being "always free") and G22
    (the S3 `PUT` price). Also marked UNCONFIRMED in the lanes: the Workers `compatibility_date` and `wrangler`
