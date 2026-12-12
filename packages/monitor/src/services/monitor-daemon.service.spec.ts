@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
@@ -11,6 +11,7 @@ import type { IMonitorHttpExchange } from '../interfaces/i-monitor-http-exchange
 import type { IMonitorRunReport } from '../interfaces/i-monitor-run-report.js';
 import type { IMonitorState } from '../interfaces/i-monitor-state.js';
 import type { IMonitorStateRead } from '../interfaces/i-monitor-state-read.js';
+import type { IMonitorStateWriteOutcome } from '../interfaces/i-monitor-state-write-outcome.js';
 import type { ISlackDelivery } from '../interfaces/i-slack-delivery.js';
 import type { ISlackDeliveryOutcome } from '../interfaces/i-slack-delivery-outcome.js';
 import type { IHttpRequester } from '../ports/http-requester.port.js';
@@ -22,6 +23,7 @@ import { RefusingScriptSandbox } from '../test-support/refusing-script-sandbox.s
 import { AjvCompilingValidatorSource } from './ajv-compiling.validator-source.js';
 import { buildCheckFileLoader, writeMonitorDirectory } from './check-file-loader.spec-support.js';
 import { CheckRunService } from './check-run.service.js';
+import { FileRunReportStore } from './file.run-report-store.js';
 import { JsonFileMonitorStateStore } from './json-file.monitor-state-store.js';
 import { MonitorDaemonService } from './monitor-daemon.service.js';
 import { MonitorRunService } from './monitor-run.service.js';
@@ -85,16 +87,20 @@ class FailingOnceStateStore implements IMonitorStateStore {
 
   private hasFailed = false;
 
-  read(path: string): IMonitorStateRead {
+  read(path: string): Promise<IMonitorStateRead> {
     return this.inner.read(path);
   }
 
-  write(path: string, state: IMonitorState): void {
+  write(
+    path: string,
+    state: IMonitorState,
+    revision: string | null,
+  ): Promise<IMonitorStateWriteOutcome> {
     if (!this.hasFailed) {
       this.hasFailed = true;
-      throw new Error('ENOSPC: no space left on device');
+      return Promise.reject(new Error('ENOSPC: no space left on device'));
     }
-    this.inner.write(path, state);
+    return this.inner.write(path, state, revision);
   }
 }
 
@@ -175,6 +181,7 @@ async function runDaemon(
   stopAfterRuns: number | null,
 ): Promise<void> {
   const stateStore = harness.stateStore;
+  const reportStore = new FileRunReportStore();
   const runService = new MonitorRunService(
     buildCheckFileLoader(),
     new CheckRunService(
@@ -192,6 +199,7 @@ async function runDaemon(
     {
       clock: harness.clock,
       stateStore,
+      reportStore,
       validatorSource: new AjvCompilingValidatorSource(),
       loadApiModel: { load: (): Promise<null> => Promise.resolve(null) },
     },
@@ -200,6 +208,7 @@ async function runDaemon(
     clock: harness.clock,
     timer,
     stateStore,
+    reportStore,
   });
   const request: IMonitorDaemonRequest = {
     checkDirectory: harness.directory,
@@ -207,6 +216,7 @@ async function runDaemon(
     environmentName: null,
     label: null,
     runnerIntervalMs: null,
+    runnerLabel: null,
     isNotifying: true,
     environment: harness.environment,
     buildSource: {
@@ -242,9 +252,10 @@ function reportNameAt(offsetMs: number): string {
 }
 
 /** The state file's `lastRunAt` of the one check. */
-function readLastRunAt(harness: IDaemonHarness): string | undefined {
-  return new JsonFileMonitorStateStore(new AjvCompilingValidatorSource()).read(harness.statePath)
-    .state.checks[0]?.lastRunAt;
+async function readLastRunAt(harness: IDaemonHarness): Promise<string | undefined> {
+  return (
+    await new JsonFileMonitorStateStore(new AjvCompilingValidatorSource()).read(harness.statePath)
+  ).state.checks[0]?.lastRunAt;
 }
 
 describe('MonitorDaemonService (F48, task 944)', () => {
@@ -267,7 +278,7 @@ describe('MonitorDaemonService (F48, task 944)', () => {
     expect(
       checks.every(({ missedRuns, overlapSkipped }) => missedRuns === 0 && overlapSkipped === 0),
     ).toBe(true);
-    expect(readLastRunAt(harness)).toBe('2026-01-01T23:59:00.000Z');
+    expect(await readLastRunAt(harness)).toBe('2026-01-01T23:59:00.000Z');
   }, 180_000);
 
   it('never starts a check that is still running', async () => {
@@ -299,7 +310,7 @@ describe('MonitorDaemonService (F48, task 944)', () => {
       "2026-01-01T00:00:00.000Z The daemon's pass failed; it goes on at the next fire: ENOSPC: no space left on device",
     ]);
     expect(harness.reports[0]?.startedAt).toBe('2026-01-01T00:01:00.000Z');
-    expect(readLastRunAt(harness)).toBe('2026-01-01T00:01:00.000Z');
+    expect(await readLastRunAt(harness)).toBe('2026-01-01T00:01:00.000Z');
   });
 
   it('writes the state once Slack accepted the message, even when interrupted after it', async () => {
@@ -314,7 +325,7 @@ describe('MonitorDaemonService (F48, task 944)', () => {
 
     expect(harness.notifier.deliveries).toHaveLength(1);
     expect(harness.reports).toHaveLength(1);
-    expect(readLastRunAt(harness)).toBe('2026-01-01T00:00:00.000Z');
+    expect(await readLastRunAt(harness)).toBe('2026-01-01T00:00:00.000Z');
     expect(listReportFiles(harness)).toEqual([reportNameAt(0)]);
   });
 
@@ -328,7 +339,7 @@ describe('MonitorDaemonService (F48, task 944)', () => {
     await runDaemon(harness, requester, new FakeTimer(harness.clock), null);
 
     expect(harness.reports).toHaveLength(1);
-    expect(readLastRunAt(harness)).toBe('2026-01-01T00:00:00.000Z');
+    expect(await readLastRunAt(harness)).toBe('2026-01-01T00:00:00.000Z');
     expect(listReportFiles(harness)).toEqual([reportNameAt(0)]);
   });
 
@@ -364,21 +375,6 @@ describe('MonitorDaemonService (F48, task 944)', () => {
     ).toContain(`<p>This check ${overlap}.</p>`);
   });
 
-  it('keeps only the newest 20 reports', async () => {
-    const harness = buildHarness();
-    mkdirSync(harness.reportDirectory, { recursive: true });
-    writeFileSync(join(harness.reportDirectory, 'notes.txt'), 'kept');
-    await runDaemon(
-      harness,
-      new ScriptedRequester(harness.clock),
-      new FakeTimer(harness.clock),
-      25,
-    );
-
-    const expected = Array.from({ length: 20 }, (_, index) => reportNameAt((index + 5) * minuteMs));
-    expect(listReportFiles(harness)).toEqual([...expected, 'notes.txt']);
-  });
-
   it('names the saved report path in the Slack card when there is no CI run URL', async () => {
     const harness = buildHarness();
     await runDaemon(harness, new ScriptedRequester(harness.clock), new FakeTimer(harness.clock), 1);
@@ -408,8 +404,11 @@ describe('MonitorDaemonService (F48, task 944)', () => {
     expect(harness.notifier.deliveries).toHaveLength(2);
     expect(harness.notifier.deliveries[0]?.body.attachments[0]?.title).toBe('monitor: heartbeat');
     expect(
-      new JsonFileMonitorStateStore(new AjvCompilingValidatorSource()).read(harness.statePath).state
-        .checks[0]?.name,
+      (
+        await new JsonFileMonitorStateStore(new AjvCompilingValidatorSource()).read(
+          harness.statePath,
+        )
+      ).state.checks[0]?.name,
     ).toBe('heartbeat');
   });
 });

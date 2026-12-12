@@ -6,10 +6,14 @@ import {
 } from '@stainlex/conformance';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
 import { Ajv } from 'ajv';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 
 import { SpecPointerService } from '@stainlex/openapi';
 
+import { runnerLabels } from '../constants/monitor-run-links.constant.js';
 import { MonitorCheckStatus } from '../enums/monitor-check-status.enum.js';
 import type { IApiModelLoader } from '../interfaces/i-api-model-loader.js';
 import type { IMonitorApiModel } from '../interfaces/i-monitor-api-model.js';
@@ -17,13 +21,18 @@ import type { IMonitorHttpExchange } from '../interfaces/i-monitor-http-exchange
 import type { IMonitorHttpRequest } from '../interfaces/i-monitor-http-request.js';
 import type { IMonitorRunReport } from '../interfaces/i-monitor-run-report.js';
 import type { IMonitorRunRequest } from '../interfaces/i-monitor-run-request.js';
+import type { IMonitorState } from '../interfaces/i-monitor-state.js';
+import type { IMonitorStateRead } from '../interfaces/i-monitor-state-read.js';
+import type { IMonitorStateWriteOutcome } from '../interfaces/i-monitor-state-write-outcome.js';
 import type { IHttpRequester } from '../ports/http-requester.port.js';
+import type { IMonitorStateStore } from '../ports/monitor-state-store.port.js';
 import { monitorRunReportSchema } from '../schemas/monitor-run-report.schema.js';
 import { FakeClock, FakeTimer } from '../test-support/fake-time.spec-support.js';
 import { LoopbackOnlyHttpRequester } from '../test-support/loopback-only.spec-support.js';
 import { AjvCompilingValidatorSource } from './ajv-compiling.validator-source.js';
 import { buildCheckFileLoader, writeMonitorDirectory } from './check-file-loader.spec-support.js';
 import { CheckRunService } from './check-run.service.js';
+import { FileRunReportStore } from './file.run-report-store.js';
 import { MonitorRunService } from './monitor-run.service.js';
 import { JsonFileMonitorStateStore } from './json-file.monitor-state-store.js';
 import { NodeHttpRequester } from './node.http-requester.js';
@@ -83,6 +92,35 @@ class ConcurrencyProbe implements IHttpRequester {
   }
 }
 
+/** What a spec changes in the run: the HTTP requester, the state store and request fields. */
+interface IRunMonitorOverrides {
+  requester?: IHttpRequester;
+  stateStore?: IMonitorStateStore;
+  request?: Partial<IMonitorRunRequest>;
+}
+
+/** The JSON file store's reads with a revision, and a write that answers with the outcome given, recording it. */
+class AnsweringStateStore implements IMonitorStateStore {
+  readonly writtenRevisions: Array<string | null> = [];
+
+  private readonly inner = new JsonFileMonitorStateStore(new AjvCompilingValidatorSource());
+
+  constructor(private readonly outcome: IMonitorStateWriteOutcome) {}
+
+  async read(path: string): Promise<IMonitorStateRead> {
+    return { ...(await this.inner.read(path)), revision: 'generation-7' };
+  }
+
+  write(
+    _path: string,
+    _state: IMonitorState,
+    revision: string | null,
+  ): Promise<IMonitorStateWriteOutcome> {
+    this.writtenRevisions.push(revision);
+    return Promise.resolve(this.outcome);
+  }
+}
+
 /** Starts a scripted server on the routes given. */
 async function startServer(routes: IScriptedRoute[]): Promise<IScriptedServerHandle> {
   const handle = await scriptedServer.start(routes);
@@ -138,11 +176,11 @@ async function runMonitor(
   directory: string,
   environment: Readonly<Record<string, string>>,
   loader: IApiModelLoader,
-  requester?: IHttpRequester,
+  overrides: IRunMonitorOverrides = {},
 ): Promise<IMonitorRunReport> {
   const clock = new FakeClock();
   const timer = new FakeTimer(clock);
-  const sender = requester ?? new LoopbackOnlyHttpRequester(new NodeHttpRequester(clock));
+  const sender = overrides.requester ?? new LoopbackOnlyHttpRequester(new NodeHttpRequester(clock));
   const service = new MonitorRunService(
     buildCheckFileLoader(),
     new CheckRunService(
@@ -154,7 +192,9 @@ async function runMonitor(
     new NotificationService(new WebhookSlackNotifier(sender), timer, new SecretRedactionService()),
     {
       clock,
-      stateStore: new JsonFileMonitorStateStore(new AjvCompilingValidatorSource()),
+      stateStore:
+        overrides.stateStore ?? new JsonFileMonitorStateStore(new AjvCompilingValidatorSource()),
+      reportStore: new FileRunReportStore(),
       loadApiModel: loader,
       validatorSource: new AjvCompilingValidatorSource(),
     },
@@ -167,6 +207,7 @@ async function runMonitor(
     environmentName: null,
     label: null,
     runnerIntervalMs: null,
+    runnerLabel: null,
     isNotifying: false,
     reportPath: null,
     overlapSkippedByName: new Map(),
@@ -178,6 +219,7 @@ async function runMonitor(
       isVerbose: false,
       allowRemoteRefs: false,
     },
+    ...overrides.request,
   };
   const report = await service.run(request, new AbortController().signal);
   expect(reportValidator(report), JSON.stringify(reportValidator.errors)).toBe(true);
@@ -343,7 +385,7 @@ describe('MonitorRunService (F48, task 936)', () => {
       writeMonitorDirectory(files),
       {},
       new CountingApiModelLoader(null),
-      probe,
+      { requester: probe },
     );
     expect(probe.maxInFlight).toBe(4);
     expect(report.checks.map(({ name }) => name)).toEqual([
@@ -372,5 +414,79 @@ describe('MonitorRunService (F48, task 936)', () => {
       MonitorCheckStatus.skipped,
     ]);
     expect(report.isFailing).toBe(true);
+  });
+
+  it('writes a report on a run that sent no message', async () => {
+    const handle = await startServer([routeOf('/ok', 200, 1)]);
+    const directory = writeMonitorDirectory({
+      'open.monitor.yml': requestCheck('open', `${handle.origin}/ok`),
+    });
+    const reportPath = join(directory, 'reports', 'run.html');
+    const report = await runMonitor(directory, {}, new CountingApiModelLoader(null), {
+      request: { reportPath },
+    });
+
+    expect(report.notifications).toEqual([]);
+    expect(readFileSync(reportPath, 'utf8')).toContain('<h1>Monitor run: monitor</h1>');
+  });
+
+  it('raises StateUnwritable and keeps the report when the state write fails', async () => {
+    const handle = await startServer([routeOf('/ok', 200, 1)]);
+    const directory = writeMonitorDirectory({
+      'open.monitor.yml': requestCheck('open', `${handle.origin}/ok`),
+    });
+    const reportPath = join(directory, 'run.html');
+    const stateStore = new AnsweringStateStore({
+      isWritten: false,
+      problem: 'the bucket refused the write',
+      isConflict: false,
+    });
+    const report = await runMonitor(directory, {}, new CountingApiModelLoader(null), {
+      stateStore,
+      request: { reportPath },
+    });
+
+    expect(report.diagnostics.map(({ code, severity }) => [code, severity])).toEqual([
+      ['Monitor/StateUnwritable', 'error'],
+    ]);
+    expect(report.diagnostics[0]?.message).toContain('the bucket refused the write');
+    expect(report.checks[0]?.status).toBe(MonitorCheckStatus.passed);
+    expect(readFileSync(reportPath, 'utf8')).toContain('Monitor/StateUnwritable');
+  });
+
+  it('raises StateConflict on a conflict outcome', async () => {
+    const handle = await startServer([routeOf('/ok', 200, 1)]);
+    const directory = writeMonitorDirectory({
+      'open.monitor.yml': requestCheck('open', `${handle.origin}/ok`),
+    });
+    const stateStore = new AnsweringStateStore({
+      isWritten: false,
+      problem: 'the generation changed',
+      isConflict: true,
+    });
+    const report = await runMonitor(directory, {}, new CountingApiModelLoader(null), {
+      stateStore,
+    });
+
+    expect(stateStore.writtenRevisions).toEqual(['generation-7']);
+    expect(report.diagnostics.map(({ code, severity }) => [code, severity])).toEqual([
+      ['Monitor/StateConflict', 'warning'],
+    ]);
+    expect(existsSync(join(directory, 'state.json'))).toBe(false);
+  });
+
+  it('labels the runner from runnerLabel', async () => {
+    const handle = await startServer([routeOf('/ok', 200, 1)]);
+    const directory = writeMonitorDirectory({
+      'open.monitor.yml': requestCheck('open', `${handle.origin}/ok`),
+    });
+    const reportPath = join(directory, 'run.html');
+    await runMonitor(directory, { GITHUB_ACTIONS: 'true' }, new CountingApiModelLoader(null), {
+      request: { reportPath, runnerLabel: runnerLabels.awsLambda },
+    });
+
+    const html = readFileSync(reportPath, 'utf8');
+    expect(html).toContain('AWS Lambda');
+    expect(html).not.toContain(runnerLabels.github);
   });
 });

@@ -14,6 +14,8 @@ export interface IRunCompletionScope {
   selected: readonly ILoadedCheck[];
   /** The state the previous run left; empty when the file was missing or unreadable. */
   previous: IMonitorState;
+  /** The store's revision of that state, which the state write passes back; `null` for the file store. */
+  previousRevision: string | null;
   /** The run's links, runner and environment, and its redaction set: every resolved secret of the selected checks. */
   links: ISlackRunLinks;
 }

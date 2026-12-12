@@ -57,8 +57,8 @@ export class SlackRunContextService {
    * @param redactionSet - the run's secrets, removed from every value the message or report shows.
    * @returns `viewRunUrl` from GitHub's `<server>/<repo>/actions/runs/<id>` or GitLab's `<job>/artifacts/browse`,
    *   else `null`, and `null` under `--no-report-file` (no artifact to show); `editCheckBaseUrl` from the commit's
-   *   tree on the same host, else `null`; each check's repository path; the report path; the runner label; and
-   *   `--environment`, else the one environment every selected check names, else `null`.
+   *   tree on the same host, else `null`; each check's repository path; the report path; the runner label, the
+   *   request's when set, else detected from the environment; and `--environment`, else the one environment every selected check names, else `null`.
    */
   resolveLinks(
     request: IMonitorRunRequest,
@@ -90,7 +90,7 @@ export class SlackRunContextService {
         ]),
       editCheckPaths: this.resolveRepositoryPaths(request, checks),
       reportPath: request.reportPath,
-      runnerLabel: this.resolveRunnerLabel(environment),
+      runnerLabel: this.resolveRunnerLabel(request),
       environmentName: request.environmentName ?? this.resolveSharedEnvironment(checks),
       redactionSet,
     };
@@ -121,8 +121,15 @@ export class SlackRunContextService {
     );
   }
 
-  /** `GitHub Actions`, `GitLab CI`, else the host's name from the environment, else `local`. */
-  private resolveRunnerLabel(environment: Readonly<Record<string, string>>): string {
+  /**
+   * The request's `runnerLabel` when set (a serverless runner's), else `GitHub Actions`, `GitLab CI`, else the host's
+   * name from the environment, else `local`.
+   */
+  private resolveRunnerLabel(request: IMonitorRunRequest): string {
+    if (request.runnerLabel !== null) {
+      return request.runnerLabel;
+    }
+    const environment = request.environment;
     if (environment[githubRunVariables.isActions] === ciFlagOn) {
       return runnerLabels.github;
     }
