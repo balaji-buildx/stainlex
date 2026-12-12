@@ -10,7 +10,7 @@ import type { IMonitorApiModel } from '../interfaces/i-monitor-api-model.js';
  */
 export class ApiModelSnapshotService {
   /**
-   * Keeps the model and, of the spec, the documents a run reads.
+   * Keeps the model and, of the spec, the documents a run reads (the typed document trimmed to its servers).
    *
    * @param apiModel - the model and spec a build produced.
    * @returns the snapshot, safe to pass to `JSON.stringify`.
@@ -19,7 +19,11 @@ export class ApiModelSnapshotService {
     return {
       model: apiModel.model,
       bundledDocument: apiModel.spec.bundledDocument,
-      document: apiModel.spec.document,
+      document: {
+        openapi: apiModel.spec.document.openapi,
+        info: apiModel.spec.document.info,
+        servers: apiModel.spec.document.servers,
+      },
       openapiVersion: apiModel.spec.openapiVersion,
     };
   }

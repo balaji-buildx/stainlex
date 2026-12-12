@@ -1,14 +1,20 @@
 import { createConformanceModule, ScriptedAction } from '@stainlex/conformance';
+import { KeyPathService } from '@stainlex/config';
 import { SpecPointerService } from '@stainlex/openapi';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import { MonitorStepStatus } from '../enums/monitor-step-status.enum.js';
 import type { IApiModelSnapshot } from '../interfaces/i-api-model-snapshot.js';
+import type { ILoadedCheck } from '../interfaces/i-loaded-check.js';
 import type { IMonitorApiModel } from '../interfaces/i-monitor-api-model.js';
+import type { IPreflightScope } from '../interfaces/i-preflight-scope.js';
 import type { IMonitorStepConfig } from '../interfaces/i-monitor-step-config.js';
 import { FakeClock, FakeTimer } from '../test-support/fake-time.spec-support.js';
 import { LoopbackOnlyHttpRequester } from '../test-support/loopback-only.spec-support.js';
+import { CheckFileDiagnosticService } from './check-file-diagnostic.service.js';
+import { buildCheckFileLoader, writeMonitorDirectory } from './check-file-loader.spec-support.js';
+import { CheckPreflightService } from './check-preflight.service.js';
 import { ApiModelSnapshotService } from './api-model-snapshot.service.js';
 import { BundledApiModelLoader } from './bundled-api-model-loader.service.js';
 import { NodeHttpRequester } from './node.http-requester.js';
@@ -20,12 +26,23 @@ const { scriptedServer } = createConformanceModule(
   createSourcePositionsModule().yamlSourceService,
   { run: () => Promise.reject(new Error('this spec runs no driver')) },
 );
+const preflights = new CheckPreflightService(new CheckFileDiagnosticService(new KeyPathService()));
 const snapshots = new ApiModelSnapshotService();
 let apiModel: IMonitorApiModel;
 
 beforeAll(async () => {
   apiModel = await buildCardsApiModel();
 });
+
+/** Loads the one check of a check-file text. */
+function loadCheck(lines: readonly string[]): ILoadedCheck {
+  const directory = writeMonitorDirectory({ 'flow.monitor.yml': [...lines, ''].join('\n') });
+  const [check] = buildCheckFileLoader().load(directory).checks;
+  if (check === undefined) {
+    throw new Error('the check file did not load');
+  }
+  return check;
+}
 
 /** Writes the snapshot as the bundle does and reads it back. */
 function roundTrip(model: IMonitorApiModel): IMonitorApiModel {
@@ -38,10 +55,36 @@ describe('ApiModelSnapshotService (F48, task 1010)', () => {
     const decoded = roundTrip(apiModel);
     expect(decoded.model).toEqual(apiModel.model);
     expect(decoded.spec.bundledDocument).toEqual(apiModel.spec.bundledDocument);
-    expect(decoded.spec.document).toEqual(apiModel.spec.document);
+    expect(decoded.spec.document.servers).toEqual(apiModel.spec.document.servers);
     expect(decoded.spec.openapiVersion).toBe(apiModel.spec.openapiVersion);
     expect(decoded.spec.sourceFiles).toEqual([]);
     expect(decoded.spec.positions.positionOf('/paths')).toBeNull();
+  });
+
+  it('keeps no paths or components of the typed document, and the server fallback still resolves', () => {
+    const snapshot = snapshots.toSnapshot(apiModel);
+    expect(Object.keys(snapshot.document).sort()).toEqual(['info', 'openapi', 'servers']);
+    const serverModel: IMonitorApiModel = {
+      model: {
+        ...apiModel.model,
+        client: { ...apiModel.model.client, environments: [] },
+      },
+      spec: {
+        ...apiModel.spec,
+        document: { ...apiModel.spec.document, servers: [{ url: 'https://spec.invalid' }] },
+      },
+    };
+    const check = loadCheck(['name: flow', 'steps:', '  - request: { method: GET, path: /cards }']);
+    const scope = (model: IMonitorApiModel): IPreflightScope => ({
+      environment: {},
+      environmentName: null,
+      environmentsFile: null,
+      apiModel: model,
+    });
+    const fromBuilt = preflights.preflight(check, scope(serverModel)).baseUrl;
+    const fromSnapshot = preflights.preflight(check, scope(roundTrip(serverModel))).baseUrl;
+    expect(fromBuilt).not.toBeNull();
+    expect(fromSnapshot).toBe(fromBuilt);
   });
 
   it('writes the same snapshot bytes twice', async () => {

@@ -15,8 +15,11 @@ export interface IApiModelSnapshot {
   model: ISdkModel;
   /** The spec's bundled data, where `call` steps find their operation and `matchesSchema` its response schema. */
   bundledDocument: IJsonObject;
-  /** The spec's typed subset, whose `servers` the preflight reads. */
-  document: IOpenApiDocument;
+  /**
+   * The spec's typed document trimmed to what a run reads: the preflight falls back to its first `servers` entry for
+   * the base URL. `paths` and `components` are left out, since `bundledDocument` already carries them.
+   */
+  document: Pick<IOpenApiDocument, 'openapi' | 'info' | 'servers'>;
   /** The spec's major.minor version, which picks the response schema dialect. */
   openapiVersion: '3.0' | '3.1';
 }

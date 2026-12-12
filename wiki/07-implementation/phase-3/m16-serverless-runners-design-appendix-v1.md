@@ -133,6 +133,8 @@ and is dropped): the snapshot is plain JSON of the model and, of the spec, only 
 validators' `ajv/dist/runtime/ucs2length` and `equal` requires become ES-module imports bundled into the runtime
 (1009).
 
+**Dated 2026-12-12 (controller ruling, task 1010 review):** the snapshot also keeps `document` trimmed to `{ openapi, info, servers }`, because check-preflight reads `document.servers` for the first-server fallback.
+
 ### B.3 Pre-compiled validators
 
 `PrecompiledValidatorBuilder.build(sources): string` emits one ES module through Ajv's standalone code with these
