@@ -16,8 +16,9 @@ const authorizationHeader = 'Authorization';
  *
  * @remarks
  * No credential is ever read into the result: Basic auth becomes `Authorization: Basic {{env.NAME}}`, where the
- * variable holds the encoded credential the user sets, and every other kind is `manual`. The `auth_type` key and its
- * values are UNCONFIRMED (`auth.type:*`, `shape:step.auth`).
+ * variable holds the encoded credential the user sets, and every other kind is `manual`. The Basic shape
+ * (`auth_type: basic`, `username`, `password`) is confirmed by a real export; the other `auth_type` values are
+ * UNCONFIRMED (`auth.type:*`, `shape:step.auth`).
  */
 export class RunscopeAuthMapperService {
   /**
@@ -64,7 +65,7 @@ export class RunscopeAuthMapperService {
 
   private mapBasicAuth(site: IImportSite, ownerName: string): IMappedValue<Record<string, string>> {
     const variable = this.importSecretService.toEnvironmentName(`${ownerName} basic auth`);
-    const reason = `Basic auth becomes an ${authorizationHeader} header reading {{env.${variable}}}; the username and password are never copied. The auth type "basic" and its keys are UNCONFIRMED (auth.type:basic, shape:step.auth).`;
+    const reason = `Basic auth becomes an ${authorizationHeader} header reading {{env.${variable}}}; the username and password are never copied.`;
     const action = `Set ${variable} to the base64 of the Runscope username and password joined by a colon.`;
     return {
       value: { [authorizationHeader]: `Basic {{env.${variable}}}` },

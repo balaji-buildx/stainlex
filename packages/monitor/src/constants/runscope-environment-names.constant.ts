@@ -4,7 +4,10 @@ import type { IManualConversion } from '../interfaces/i-manual-conversion.js';
 /** The action of an item converted on an UNCONFIRMED Runscope name, as the step mappers word it. */
 export const runscopeConfirmNameAction = 'Confirm the name against a real Runscope export.';
 
-/** The Basic auth `auth_type` value; UNCONFIRMED (`auth.type:basic`). */
+/**
+ * The Basic auth `auth_type` value, with `username` and `password` beside it; confirmed by a real 2019 bucket export
+ * (mapping page, dated 2026-12-12).
+ */
 export const runscopeBasicAuthType = 'basic';
 
 /**

@@ -78,7 +78,6 @@ describe('RunscopeAssertionMapperService, sources (mapping page section 2)', () 
 
   it.each([
     ['response_headers', AssertionSource.header, 'assertion.source:response_headers'],
-    ['response_text', AssertionSource.text, 'assertion.source:response_text'],
     ['response_size', AssertionSource.responseSize, 'assertion.source:response_size'],
   ])(
     'maps the UNCONFIRMED source %s by its documented name and records the assumption',
@@ -90,6 +89,13 @@ describe('RunscopeAssertionMapperService, sources (mapping page section 2)', () 
       expect(flagged?.sourcePath).toBe('/steps/0/source');
     },
   );
+
+  it('maps response_text to text as confirmed by a real export, with no action', () => {
+    const mapped = map({ source: 'response_text', comparison: 'contains', value: 'ok' });
+    expect(mapped.value?.source).toBe(AssertionSource.text);
+    expect(mapped.items.every((item) => item.action === null)).toBe(true);
+    expect(mapped.items.map((item) => item.reason).join(' ')).not.toContain('UNCONFIRMED');
+  });
 
   it('reports an XML body source as manual', () => {
     const mapped = map({ source: 'response_xml', comparison: 'equal', value: 'x' });
@@ -155,16 +161,18 @@ describe('RunscopeAssertionMapperService, comparisons (mapping page section 3)',
     ['equal', ComparisonOperator.equals, true],
     ['equal_number', ComparisonOperator.equals, true],
     ['is_less_than_or_equal', ComparisonOperator.lessThanOrEqual, true],
-    ['not_equal', ComparisonOperator.notEquals, false],
+    ['not_equal', ComparisonOperator.notEquals, true],
+    ['empty', ComparisonOperator.empty, true],
     ['is_empty', ComparisonOperator.empty, false],
+    ['not_empty', ComparisonOperator.notEmpty, true],
     ['is_not_empty', ComparisonOperator.notEmpty, false],
-    ['contains', ComparisonOperator.contains, false],
+    ['contains', ComparisonOperator.contains, true],
     ['does_not_contain', ComparisonOperator.notContains, false],
     ['has_key', ComparisonOperator.hasKey, false],
-    ['has_value', ComparisonOperator.hasValue, false],
+    ['has_value', ComparisonOperator.hasValue, true],
     ['is_null', ComparisonOperator.isNull, false],
-    ['is_a_number', ComparisonOperator.isNumber, false],
-    ['is_less_than', ComparisonOperator.lessThan, false],
+    ['is_a_number', ComparisonOperator.isNumber, true],
+    ['is_less_than', ComparisonOperator.lessThan, true],
     ['is_greater_than', ComparisonOperator.greaterThan, false],
     ['is_greater_than_or_equal', ComparisonOperator.greaterThanOrEqual, false],
   ];
@@ -180,7 +188,7 @@ describe('RunscopeAssertionMapperService, comparisons (mapping page section 3)',
     }
   });
 
-  it.each(['is_empty', 'is_not_empty', 'is_null', 'is_a_number'])(
+  it.each(['empty', 'is_empty', 'not_empty', 'is_not_empty', 'is_null', 'is_a_number'])(
     'writes no value for %s',
     (name) => {
       const mapped = map({ source: 'response_json', comparison: name, property: 'n', value: '' });

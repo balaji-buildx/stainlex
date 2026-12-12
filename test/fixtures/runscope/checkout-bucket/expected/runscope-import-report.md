@@ -295,6 +295,7 @@ Imported 2026-12-11 by stainlex 0.0.0 from checkout-bucket/tests.json, environme
 - `cart-lifecycle` step 6: The value "404" is written as the number 404. — `/steps/6/assertions/0/value`
 - `catalogue` step 6: The value "200" is written as the number 200. — `/steps/6/assertions/0/value`
 - `payment-flow` step 6: The value "200" is written as the number 200. — `/steps/6/assertions/0/value`
+- `catalogue` step 6: "has_value" is hasValue. — `/steps/6/assertions/1/comparison`
 - `catalogue` step 6: The property "codes" is written as the JSONPath $.codes. — `/steps/6/assertions/1/property`
 - `catalogue` step 6: "response_json" is json. — `/steps/6/assertions/1/source`
 - `cart-lifecycle` step 6: The header "X-Api-Key" is kept. — `/steps/6/headers/X-Api-Key`
@@ -351,7 +352,6 @@ Imported 2026-12-11 by stainlex 0.0.0 from checkout-bucket/tests.json, environme
 - `/environments/Production/variables/merchantToken`: A secret-shaped value moved to {{env.RUNSCOPE_MERCHANT_TOKEN}}. Set the environment variable RUNSCOPE_MERCHANT_TOKEN where the check runs.
 - `/environments/Production/variables/webhookSecret`: A secret-shaped value moved to {{env.RUNSCOPE_WEBHOOK_SECRET}}. Set the environment variable RUNSCOPE_WEBHOOK_SECRET where the check runs.
 - `/steps/2/assertions/1/comparison` (`order-history` step 2): "has_key" is UNCONFIRMED (assertion.comparison:has_key); matched to hasKey by the documented name. Confirm the name against a real Runscope export.
-- `/steps/6/assertions/1/comparison` (`catalogue` step 6): "has_value" is UNCONFIRMED (assertion.comparison:has_value); matched to hasValue by the documented name. Confirm the name against a real Runscope export.
 
 ## Secrets moved to env
 

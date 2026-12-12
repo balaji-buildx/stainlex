@@ -1,6 +1,7 @@
 /**
- * The Runscope `step_type` values raw 10 section 1.2 names. `request` is the only one confirmed by an export; the
- * newer types are in `runscopeNewerStepTypes`.
+ * The Runscope `step_type` values raw 10 section 1.2 names. `request` and `subtest` are confirmed by an export (the
+ * example gist, and a real 2019 bucket export, mapping page dated 2026-12-12); the newer types are in
+ * `runscopeNewerStepTypes`.
  */
 export enum RunscopeStepType {
   /** An HTTP request. */

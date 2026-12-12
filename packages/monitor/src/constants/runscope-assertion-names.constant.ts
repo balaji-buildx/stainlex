@@ -5,7 +5,8 @@ import type { IRunscopeNameMapping } from '../interfaces/i-runscope-name-mapping
 
 /**
  * Assertion source names (mapping page section 2). `response_status`, `response_json` and `response_time` are
- * confirmed; the rest are UNCONFIRMED (`assertion.source:*` in `fixture-assumptions.json`).
+ * confirmed by raw 10, and `response_text` by a real 2019 bucket export (mapping page, dated 2026-12-12); the rest
+ * are UNCONFIRMED (`assertion.source:*` in `fixture-assumptions.json`).
  */
 export const runscopeAssertionSources: ReadonlyMap<
   string,
@@ -15,7 +16,7 @@ export const runscopeAssertionSources: ReadonlyMap<
   ['response_json', { target: AssertionSource.json, confirmed: true }],
   ['response_time', { target: AssertionSource.responseTime, confirmed: true }],
   ['response_headers', { target: AssertionSource.header, confirmed: false }],
-  ['response_text', { target: AssertionSource.text, confirmed: false }],
+  ['response_text', { target: AssertionSource.text, confirmed: true }],
   ['response_size', { target: AssertionSource.responseSize, confirmed: false }],
 ]);
 
@@ -23,8 +24,10 @@ export const runscopeAssertionSources: ReadonlyMap<
 export const runscopeXmlSource = 'response_xml';
 
 /**
- * Comparison names (mapping page section 3). `equal`, `equal_number` and `is_less_than_or_equal` are confirmed;
- * the rest are UNCONFIRMED (`assertion.comparison:*`), matched by the documented operator.
+ * Comparison names (mapping page section 3). `equal`, `equal_number` and `is_less_than_or_equal` are confirmed by
+ * raw 10, and `not_equal`, `contains`, `is_a_number`, `is_less_than`, `empty`, `not_empty` and `has_value` by real
+ * exports (mapping page, dated 2026-12-12); the rest are UNCONFIRMED (`assertion.comparison:*`), matched by the
+ * documented operator.
  */
 export const runscopeComparisons: ReadonlyMap<
   string,
@@ -33,16 +36,18 @@ export const runscopeComparisons: ReadonlyMap<
   ['equal', { target: ComparisonOperator.equals, confirmed: true }],
   ['equal_number', { target: ComparisonOperator.equals, confirmed: true }],
   ['is_less_than_or_equal', { target: ComparisonOperator.lessThanOrEqual, confirmed: true }],
-  ['not_equal', { target: ComparisonOperator.notEquals, confirmed: false }],
+  ['not_equal', { target: ComparisonOperator.notEquals, confirmed: true }],
+  ['empty', { target: ComparisonOperator.empty, confirmed: true }],
   ['is_empty', { target: ComparisonOperator.empty, confirmed: false }],
+  ['not_empty', { target: ComparisonOperator.notEmpty, confirmed: true }],
   ['is_not_empty', { target: ComparisonOperator.notEmpty, confirmed: false }],
-  ['contains', { target: ComparisonOperator.contains, confirmed: false }],
+  ['contains', { target: ComparisonOperator.contains, confirmed: true }],
   ['does_not_contain', { target: ComparisonOperator.notContains, confirmed: false }],
   ['has_key', { target: ComparisonOperator.hasKey, confirmed: false }],
-  ['has_value', { target: ComparisonOperator.hasValue, confirmed: false }],
+  ['has_value', { target: ComparisonOperator.hasValue, confirmed: true }],
   ['is_null', { target: ComparisonOperator.isNull, confirmed: false }],
-  ['is_a_number', { target: ComparisonOperator.isNumber, confirmed: false }],
-  ['is_less_than', { target: ComparisonOperator.lessThan, confirmed: false }],
+  ['is_a_number', { target: ComparisonOperator.isNumber, confirmed: true }],
+  ['is_less_than', { target: ComparisonOperator.lessThan, confirmed: true }],
   ['is_greater_than', { target: ComparisonOperator.greaterThan, confirmed: false }],
   ['is_greater_than_or_equal', { target: ComparisonOperator.greaterThanOrEqual, confirmed: false }],
 ]);

@@ -35,6 +35,25 @@ and in the report means a semantic change, such as a 30 s interval rounded up or
 difference is stated once, in the report's engine note, not per script. "Needs attention" is independent of the grade:
 it lists every item with an action, such as a moved secret to set or an UNCONFIRMED name to confirm.
 
+**Dated 2026-12-12: names confirmed by a real export.** A real Runscope export of 33 tests in two bucket files,
+exported 2019-12-05 (`exported_at` 1575567199), from [github.com/alapanme/Runscope-Test-Export](https://github.com/alapanme/Runscope-Test-Export)
+(no licence, so its files are read as evidence only and never copied into this repository), confirms these export
+names: the comparisons `equal`, `equal_number`, `not_equal`, `contains`, `is_a_number`, `is_less_than` and `empty`;
+the assertion sources `response_status`, `response_json`, `response_text` and `response_time`; Basic auth as
+`{auth_type: "basic", username, password}`; and the subtest step keys `test_uuid`, `bucket_key`, `environment_uuid`,
+`use_parent_environment` and `params`. It also shows `version` as the string `"1.0"`, `description` and
+`trigger_token` as `null`, `assertions[].value` as `null` for `is_a_number` and `empty`, and `scripts` and
+`before_scripts` entries as plain strings. 31 further public exports from 17 sources (fetched 2026-12-12; among them
+the Okta SCIM suites in `okta/okta-developer-docs` and `oktadev/okta-scim-beta`, the `RapidSoftwareSolutions`
+Marketplace packages, `postmanlabs/runscope-to-postman` and public gists; read as evidence, none copied here) add `not_empty`
+(134 uses, `value: null`, mapped to `notEmpty`) and `has_value` (37 uses) to the confirmed comparisons, header values
+written as a plain string as well as an array, a variable `name` of `null`, and `null` for `multipart_form`. The BlazeMeter test-detail spec
+(<https://help.blazemeter.com/apidocs/api-monitoring/tests_test_detail.htm>, retrieved 2026-12-12) agrees that
+`version` is `"1.0"`, `description` may be `null` and `exported_at` is in epoch seconds. Where
+[raw 10](../99-method/raw/10-monitor-research.md) lists any of these names as UNCONFIRMED, this evidence supersedes
+those rows; raw 10 itself is not edited. Every other UNCONFIRMED name below stays UNCONFIRMED. Real exports write
+`empty` and `not_empty`, where the synthetic fixtures guessed `is_empty` and `is_not_empty`; the importer reads both.
+
 ## 1. Steps
 
 | Runscope field or value | stainlex monitor equivalent | Conversion | Source |
@@ -63,20 +82,21 @@ it lists every item with an action, such as a moved secret to set or an UNCONFIR
 | `response_json` (JSON body) | `json` with a JSONPath | with changes | [§1.2](../99-method/raw/10-monitor-research.md) |
 | `response_time` | `responseTime` | exact | [§1.2](../99-method/raw/10-monitor-research.md) |
 | Header | `header` | UNCONFIRMED enum name; maps by documented source name | [§1.2](../99-method/raw/10-monitor-research.md) |
-| Text body | `text` | UNCONFIRMED enum name; maps by documented source name | [§1.2](../99-method/raw/10-monitor-research.md) |
+| Text body | `text` | exact (`response_text`, confirmed 2026-12-12) | [§1.2](../99-method/raw/10-monitor-research.md), real export |
 | Response size | `responseSize` | UNCONFIRMED enum name; maps by documented source name | [§1.2](../99-method/raw/10-monitor-research.md) |
 | XML body | Reported unless M13 adds an XML source | manual | [§1.2](../99-method/raw/10-monitor-research.md) |
 | Any source name not listed above | Reported with the value found | manual | UNCONFIRMED |
 
-Only `response_status`, `response_json` and `response_time` are confirmed as export enum names
-([§1.2](../99-method/raw/10-monitor-research.md)). The others are matched from the documented source list and
-flagged in the report until a real export confirms them.
+`response_status`, `response_json` and `response_time` are confirmed as export enum names
+([§1.2](../99-method/raw/10-monitor-research.md)), and `response_text` by a real export (dated note above). The others
+are matched from the documented source list and flagged in the report until a real export confirms them.
 
 ## 3. Comparison operators
 
-The documented operators are in [§1.2](../99-method/raw/10-monitor-research.md). Only `equal`, `equal_number` and
-`is_less_than_or_equal` are confirmed as export names. The other names are UNCONFIRMED, so the importer matches them
-by the documented operator and reports any name it does not recognise.
+The documented operators are in [§1.2](../99-method/raw/10-monitor-research.md). `equal`, `equal_number` and
+`is_less_than_or_equal` are confirmed as export names by raw 10, and `not_equal`, `contains`, `is_a_number`,
+`is_less_than`, `empty`, `not_empty` and `has_value` by real exports (dated note above). The other names are UNCONFIRMED, so the importer
+matches them by the documented operator and reports any name it does not recognise.
 
 | Runscope operator | stainlex monitor equivalent | Conversion | Source |
 |---|---|---|---|

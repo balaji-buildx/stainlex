@@ -13172,6 +13172,15 @@ and 11 e2e tests failed on the first run; M17 was fixed by sharing one `specPoin
 failures were stale offline seeds, which passed after a seed refresh (6 files, 91 tests). The open items are on the
 [proof page](../07-implementation/phase-3/m16-serverless-runners-proof-v1.md). The maintainer's sign-off is pending.
 
+*Note 2026-12-12, import hardening:* a real Runscope export (33 tests, exported 2019-12-05, from
+[github.com/alapanme/Runscope-Test-Export](https://github.com/alapanme/Runscope-Test-Export); no licence, so used as
+evidence only and never copied) failed `monitor import runscope` on four shapes: a string `version`, `null` values,
+plain-string scripts and `null` optional strings; 31 further public exports from 17 sources add plain-string header
+values and `null` variable names. The reader now accepts them, and the comparison, source, Basic auth and subtest names
+they show are confirmed, citing them and the BlazeMeter test-detail spec
+(<https://help.blazemeter.com/apidocs/api-monitoring/tests_test_detail.htm>, retrieved 2026-12-12). The confirmed list
+is the dated note on the [Runscope mapping](../04-migration/runscope-mapping.md) page.
+
 ---
 
 **Depends on:** [F1](f01-openapi-ingestion.md), [F4](f04-diagnostics.md), [F6](f06-resources-and-methods.md),

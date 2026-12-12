@@ -25,7 +25,7 @@ describe('RunscopeAuthMapperService (mapping page section 7)', () => {
       conversion: ImportConversion.exact,
     });
     expect(mapped.items[0]?.action).toContain('RUNSCOPE_CHECKOUT_STEP_0_BASIC_AUTH');
-    expect(mapped.items[0]?.reason).toContain('auth.type:basic');
+    expect(mapped.items[0]?.reason).not.toContain('UNCONFIRMED');
   });
 
   it('never writes a Basic password', () => {
