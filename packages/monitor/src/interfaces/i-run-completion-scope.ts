@@ -17,7 +17,7 @@ export interface IRunCompletionScope {
   /** The store's revision of that state, which the state write passes back; `null` for the file store. */
   previousRevision: string | null;
   /**
-   * Whether reading the state failed, so `previous` is a stand-in: the run keeps the stored state as it is rather
+   * Whether the store could not be read (`IMonitorStateRead.isAccessFailure`), so `previous` is a stand-in: the run keeps the stored state as it is rather
    * than overwrite it with one built on nothing.
    */
   isStateUnreadable: boolean;

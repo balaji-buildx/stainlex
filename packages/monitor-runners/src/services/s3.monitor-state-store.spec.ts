@@ -96,6 +96,7 @@ describe('S3MonitorStateStore', () => {
 
     expect(read.state).toEqual({ schemaVersion: 1, checks: [] });
     expect(read.problem).toBe('Error: Access Denied');
+    expect(read.isAccessFailure).toBe(true);
     expect(read.problem).not.toContain('body-text');
     expect(outcome).toEqual({
       isWritten: false,
@@ -119,6 +120,7 @@ describe('S3MonitorStateStore', () => {
     const read = await new S3MonitorStateStore(client, validators).read(statePath);
 
     expect(read.problem).toBe('it is not valid JSON');
+    expect(read.isAccessFailure).toBeUndefined();
     expect(read.problem).not.toContain('secret-body-text');
   });
 

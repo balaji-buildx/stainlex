@@ -42,8 +42,8 @@ export class RunPersistenceService {
   constructor(private readonly parts: Pick<IMonitorModuleParts, 'stateStore' | 'reportStore'>) {}
 
   /**
-   * Writes the state, then the HTML report when the request names a report path. A run whose state read failed
-   * writes no state: the stored one stays, and the run's `Monitor/StateUnreadable` diagnostic says why.
+   * Writes the state, then the HTML report when the request names a report path. A run whose store could not
+   * be read writes no state: the stored one stays, and the run's `Monitor/StateUnreadable` diagnostic says why.
    *
    * @param input - the run's redacted report input, transitions and notifications applied.
    * @param nextState - the state to keep.

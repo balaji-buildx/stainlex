@@ -48,7 +48,12 @@ export class S3MonitorStateStore implements IMonitorStateStore {
       const { bucket, key } = parseS3Location(path);
       text = await this.client.getObject(bucket, key);
     } catch (error) {
-      return { state: emptyMonitorState(), problem: describeFailure(error), revision: null };
+      return {
+        state: emptyMonitorState(),
+        problem: describeFailure(error),
+        revision: null,
+        isAccessFailure: true,
+      };
     }
     if (text === null) {
       return { state: emptyMonitorState(), problem: null, revision: null };
