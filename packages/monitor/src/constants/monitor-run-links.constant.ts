@@ -41,10 +41,16 @@ export const gitlabRunVariables = {
 /** The variables, in order, whose value names the host outside CI (the daemon's runner label). */
 export const hostLabelVariables: readonly string[] = ['HOSTNAME', 'COMPUTERNAME'];
 
-/** The Slack card's and the HTML report's `Runner` value for each runner. */
+/**
+ * The Slack card's and the HTML report's `Runner` value for each runner; the serverless runners' entries pass theirs
+ * as `runnerLabel` (M16 design §10).
+ */
 export const runnerLabels = {
   github: 'GitHub Actions',
   gitlab: 'GitLab CI',
+  awsLambda: 'AWS Lambda',
+  cloudflareWorkers: 'Cloudflare Workers',
+  gcpCloudRun: 'Google Cloud Run',
   /** Outside CI, when no host variable is set. */
   unknownHost: 'local',
 } as const;

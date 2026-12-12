@@ -7,6 +7,7 @@ import type { IClock } from '@stainlex/writer-kit';
 import type { IHttpRequester } from '../ports/http-requester.port.js';
 import type { IMonitorFileSource } from '../ports/monitor-file-source.port.js';
 import type { IMonitorStateStore } from '../ports/monitor-state-store.port.js';
+import type { IRunReportStore } from '../ports/run-report-store.port.js';
 import type { ISchemaValidatorSource } from '../ports/schema-validator-source.port.js';
 import type { IScriptSandbox } from '../ports/script-sandbox.port.js';
 import type { ISlackNotifier } from '../ports/slack-notifier.port.js';
@@ -31,6 +32,8 @@ export interface IMonitorModuleParts {
   slackNotifier: ISlackNotifier;
   /** Reads and writes the state file. */
   stateStore: IMonitorStateStore;
+  /** Writes each run's HTML report and keeps the daemon's newest few. */
+  reportStore: IRunReportStore;
   /** Runs the steps' before and after scripts. */
   scriptSandbox: IScriptSandbox;
   /** Lists and reads the monitors directory's files. */

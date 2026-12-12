@@ -1,10 +1,10 @@
-import { existsSync, readdirSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
 import {
   daemonReportDirectoryName,
   daemonReportsKept,
   daemonRescanIntervalMs,
+  reportFileUnwritableCode,
 } from '../constants/monitor-defaults.constant.js';
 import type { IDaemonPassMemory } from '../interfaces/i-daemon-pass-memory.js';
 import type { IDaemonPassScope } from '../interfaces/i-daemon-pass-scope.js';
@@ -16,11 +16,9 @@ import type { IMonitorRunListener } from '../interfaces/i-monitor-run-listener.j
 import type { IMonitorRunReport } from '../interfaces/i-monitor-run-report.js';
 import type { CheckFileLoaderService } from './check-file-loader.service.js';
 import type { MonitorRunService } from './monitor-run.service.js';
+import { toRunReportName } from './run-report-name.function.js';
 import { ScheduleService } from './schedule.service.js';
 import { SecretRedactionService } from './secret-redaction.service.js';
-
-/** A report file the daemon wrote: its UTC start time with `:` as `-`, so the name is valid on every OS and sorts by time. */
-const daemonReportNamePattern = /^\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}\.\d{3}Z\.html$/;
 
 /**
  * Runs every scheduled check when it is due, until the signal aborts (`monitor daemon`, F48, design §8.3).
@@ -46,12 +44,16 @@ export class MonitorDaemonService {
   /**
    * @param runService - runs the due checks once, sends to Slack and writes the state and the report.
    * @param loader - reads the check files, for their schedules.
-   * @param parts - the clock, the timer and the state store, which holds each check's `lastRunAt`.
+   * @param parts - the clock, the timer, the state store, which holds each check's `lastRunAt`, and the report store,
+   *   which keeps the newest reports.
    */
   constructor(
     private readonly runService: MonitorRunService,
     private readonly loader: CheckFileLoaderService,
-    private readonly parts: Pick<IMonitorModuleParts, 'clock' | 'timer' | 'stateStore'>,
+    private readonly parts: Pick<
+      IMonitorModuleParts,
+      'clock' | 'timer' | 'stateStore' | 'reportStore'
+    >,
   ) {}
 
   /**
@@ -127,7 +129,7 @@ export class MonitorDaemonService {
       }
     }
     const now = this.parts.clock.now().getTime();
-    const nextFires = this.resolveNextFires(schedules, scope.request.statePath, memory);
+    const nextFires = await this.resolveNextFires(schedules, scope.request.statePath, memory);
     const dueNames = [...nextFires]
       .filter(([, fire]) => fire === null || fire.getTime() <= now)
       .map(([name]) => name);
@@ -149,15 +151,14 @@ export class MonitorDaemonService {
    * @returns by check name, the first fire after `lastRunAt` that is later than the check's covered time; `null` for
    *   a check that has never run and is not covered, which is due now.
    */
-  private resolveNextFires(
+  private async resolveNextFires(
     schedules: ReadonlyMap<string, ILoadedSchedule>,
     statePath: string,
     memory: IDaemonPassMemory,
-  ): Map<string, Date | null> {
+  ): Promise<Map<string, Date | null>> {
+    const { state } = await this.parts.stateStore.read(statePath);
     const lastRunByName = new Map(
-      this.parts.stateStore
-        .read(statePath)
-        .state.checks.map((entry) => [entry.name, new Date(entry.lastRunAt)]),
+      state.checks.map((entry) => [entry.name, new Date(entry.lastRunAt)]),
     );
     const nextFires = new Map<string, Date | null>();
     for (const [name, schedule] of schedules) {
@@ -197,7 +198,8 @@ export class MonitorDaemonService {
   }
 
   /**
-   * Runs the named checks once, saving the report under the state file's folder.
+   * Runs the named checks once, saving the report under the state file's folder through the report store, then
+   * keeping the newest {@link daemonReportsKept} there.
    *
    * @returns the run's report when it completed (its state written), else `null` for an abandoned run.
    */
@@ -208,39 +210,30 @@ export class MonitorDaemonService {
   ): Promise<IMonitorRunReport | null> {
     const { request, signal } = scope;
     const reportDirectory = join(dirname(request.statePath), daemonReportDirectoryName);
-    const reportPath = join(
-      reportDirectory,
-      `${this.parts.clock.now().toISOString().replaceAll(':', '-')}.html`,
-    );
+    const reportPath = join(reportDirectory, toRunReportName(this.parts.clock.now()));
     const report = await this.runService.run(
       { ...request, names: dueNames, isDueOnly: false, reportPath, overlapSkippedByName },
       signal,
     );
-    if (signal.aborted && !this.isStateWritten(report, request.statePath)) {
+    if (signal.aborted && !(await this.isStateWritten(report, request.statePath))) {
       return null;
     }
-    if (existsSync(reportPath)) {
-      this.deleteOldReports(reportDirectory);
+    const isReportWritten = !report.diagnostics.some(
+      ({ code }) => code === reportFileUnwritableCode,
+    );
+    if (isReportWritten) {
+      await this.parts.reportStore.prune(reportDirectory, daemonReportsKept);
     }
     return report;
   }
 
   /** Whether the run wrote its state: a check of the report has the run's start as its `lastRunAt`. */
-  private isStateWritten(report: IMonitorRunReport, statePath: string): boolean {
+  private async isStateWritten(report: IMonitorRunReport, statePath: string): Promise<boolean> {
     const names = new Set(report.checks.map(({ name }) => name));
-    return this.parts.stateStore
-      .read(statePath)
-      .state.checks.some((entry) => names.has(entry.name) && entry.lastRunAt === report.startedAt);
-  }
-
-  /** Deletes all but the newest {@link daemonReportsKept} of the daemon's report files; other files are left alone. */
-  private deleteOldReports(reportDirectory: string): void {
-    const reportNames = readdirSync(reportDirectory)
-      .filter((name) => daemonReportNamePattern.test(name))
-      .sort();
-    for (const name of reportNames.slice(0, -daemonReportsKept)) {
-      rmSync(join(reportDirectory, name), { force: true });
-    }
+    const { state } = await this.parts.stateStore.read(statePath);
+    return state.checks.some(
+      (entry) => names.has(entry.name) && entry.lastRunAt === report.startedAt,
+    );
   }
 
   /**

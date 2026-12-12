@@ -5,6 +5,7 @@ import {
   DenoScriptSandbox,
   GlobalMonotonicClock,
   GlobalTimer,
+  FileRunReportStore,
   type IMonitorApiModel,
   type IMonitorBuildSource,
   type IMonitorModuleParts,
@@ -52,6 +53,7 @@ export function createMonitorMethods(
     httpRequester,
     slackNotifier: new WebhookSlackNotifier(httpRequester),
     stateStore: new JsonFileMonitorStateStore(validatorSource),
+    reportStore: new FileRunReportStore(),
     scriptSandbox: new DenoScriptSandbox(
       pipelineParts.childProcessService,
       new ToolchainService(new EnvService()),

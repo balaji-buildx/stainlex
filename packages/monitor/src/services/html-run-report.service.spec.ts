@@ -10,6 +10,7 @@ import { MonitorStepStatus } from '../enums/monitor-step-status.enum.js';
 import type { IMonitorRunReport } from '../interfaces/i-monitor-run-report.js';
 import type { ISlackRunLinks } from '../interfaces/i-slack-run-links.js';
 import { SecretSentinelScanner } from '../test-support/secret-sentinel.spec-support.js';
+import { FileRunReportStore } from './file.run-report-store.js';
 import { HtmlRunReportService } from './html-run-report.service.js';
 
 const directories: string[] = [];
@@ -85,12 +86,12 @@ const report: IMonitorRunReport = {
   diagnostics: [],
 };
 
-/** Writes the report into a new directory and returns the file's bytes. */
+/** Renders the report, writes it through the file store into a new directory and returns the file's bytes. */
 async function writeReport(): Promise<Buffer> {
   const directory = mkdtempSync(join(tmpdir(), 'stainlex-html-report-'));
   directories.push(directory);
   const path = join(directory, 'nested', 'report.html');
-  await new HtmlRunReportService().write(path, report, [], links);
+  await new FileRunReportStore().write(path, new HtmlRunReportService().render(report, [], links));
   return readFileSync(path);
 }
 

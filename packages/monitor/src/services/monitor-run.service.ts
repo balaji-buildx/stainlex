@@ -24,8 +24,8 @@ import { CheckFileDiagnosticService } from './check-file-diagnostic.service.js';
 import { CheckPreflightService } from './check-preflight.service.js';
 import type { CheckRunService } from './check-run.service.js';
 import { CheckTransitionService } from './check-transition.service.js';
-import { HtmlRunReportService } from './html-run-report.service.js';
 import type { NotificationService } from './notification.service.js';
+import { RunPersistenceService } from './run-persistence.service.js';
 import { RunReportService } from './run-report.service.js';
 import { ScheduleService } from './schedule.service.js';
 import { SecretRedactionService } from './secret-redaction.service.js';
@@ -59,18 +59,18 @@ export class MonitorRunService {
 
   private readonly slackContext = new SlackRunContextService();
 
-  private readonly htmlReports = new HtmlRunReportService();
-
   private readonly reports = new RunReportService();
 
   private readonly redaction = new SecretRedactionService();
+
+  private readonly persistence: RunPersistenceService;
 
   /**
    * @param loader - reads the check files.
    * @param checkRunner - runs each check.
    * @param notifications - delivers the run's Slack messages.
-   * @param parts - the clock that stamps the report and the state, the state store, the SDK model loader and the
-   *   validator source.
+   * @param parts - the clock that stamps the report and the state, the state and report stores, the SDK model loader
+   *   and the validator source.
    */
   constructor(
     private readonly loader: CheckFileLoaderService,
@@ -78,9 +78,11 @@ export class MonitorRunService {
     private readonly notifications: NotificationService,
     private readonly parts: Pick<
       IMonitorModuleParts,
-      'clock' | 'stateStore' | 'loadApiModel' | 'validatorSource'
+      'clock' | 'stateStore' | 'reportStore' | 'loadApiModel' | 'validatorSource'
     >,
-  ) {}
+  ) {
+    this.persistence = new RunPersistenceService(parts);
+  }
 
   /**
    * Runs the selected checks once.
@@ -96,7 +98,7 @@ export class MonitorRunService {
     const startedAt = this.parts.clock.now();
     const load = this.loader.load(request.checkDirectory);
     const named = this.selectNamed(load.checks, request.names);
-    const stateRead = this.parts.stateStore.read(request.statePath);
+    const stateRead = await this.parts.stateStore.read(request.statePath);
     const selected = request.isDueOnly
       ? this.schedules.selectDue(named, stateRead.state, request.names, startedAt)
       : named;
@@ -136,6 +138,7 @@ export class MonitorRunService {
         request,
         selected,
         previous: stateRead.state,
+        previousRevision: stateRead.revision,
         links: this.slackContext.resolveLinks(request, selected, redactionSet),
       },
       signal,
@@ -143,7 +146,8 @@ export class MonitorRunService {
   }
 
   /**
-   * Design §5 steps 6–8 and the report file: transitions, notify, the state write, then the HTML report.
+   * Design §5 steps 6–8 and the report file: transitions, notify, then the state and the HTML report through
+   * {@link RunPersistenceService}.
    *
    * @returns the final report, with `recovered`, `missedRuns` and the notifications set.
    */
@@ -175,54 +179,12 @@ export class MonitorRunService {
     if (signal.aborted && !isMessageAccepted) {
       return report;
     }
-    this.parts.stateStore.write(
-      scope.request.statePath,
+    return this.persistence.persist(
+      { ...transitioned, notifications },
       this.transitions.toNextState(scope.previous, report.checks, now, intervals),
-    );
-    if (scope.request.reportPath === null) {
-      return report;
-    }
-    const failure = await this.writeReportFile(
-      scope.request.reportPath,
-      report,
       transitions,
       scope,
     );
-    return failure === null
-      ? report
-      : this.reports.buildReport({
-          ...transitioned,
-          notifications,
-          diagnostics: [...transitioned.diagnostics, failure],
-        });
-  }
-
-  /**
-   * Writes the HTML run report; a failure never loses the run.
-   *
-   * @returns `null` once written, else a `Monitor/ReportFileUnwritable` Error naming the path and the cause.
-   */
-  private async writeReportFile(
-    path: string,
-    report: IMonitorRunReport,
-    transitions: readonly ICheckTransition[],
-    scope: IRunCompletionScope,
-  ): Promise<IDiagnostic | null> {
-    try {
-      await this.htmlReports.write(path, report, transitions, scope.links);
-      return null;
-    } catch (error) {
-      const cause = error instanceof Error ? error.message : String(error);
-      return this.diagnostics.build(
-        'Monitor/ReportFileUnwritable',
-        DiagnosticSeverity.error,
-        this.redaction.redact(
-          `The run report file cannot be written: ${cause}.`,
-          scope.links.redactionSet,
-        ),
-        { file: path, line: 1, column: 1, keyPath: '' },
-      );
-    }
   }
 
   /**
