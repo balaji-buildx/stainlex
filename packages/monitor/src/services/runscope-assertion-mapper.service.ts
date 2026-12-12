@@ -2,7 +2,6 @@ import { wholeTemplatePattern } from '../constants/monitor-literal.constant.js';
 import { runscopeConfirmNameAction } from '../constants/runscope-environment-names.constant.js';
 import {
   numericAssertionSources,
-  orderedOperators,
   runscopeAssertionSources,
   runscopeComparisons,
   runscopeNumberEqualName,
@@ -17,6 +16,7 @@ import type { IMappedValue } from '../interfaces/i-mapped-value.js';
 import type { IMonitorAssertionConfig } from '../interfaces/i-monitor-assertion-config.js';
 import type { IRunscopeAssertion } from '../interfaces/i-runscope-assertion.js';
 import type { IRunscopeNameMapping } from '../interfaces/i-runscope-name-mapping.js';
+import { ComparisonService } from './comparison.service.js';
 import type { ImportItemBuilderService } from './import-item-builder.service.js';
 import type { RunscopePathMapperService } from './runscope-path-mapper.service.js';
 
@@ -25,6 +25,9 @@ type AssertionDetail = Pick<IMonitorAssertionConfig, 'path' | 'name' | 'value'>;
 
 /** Maps a Runscope assertion to an `assert` entry (mapping page sections 2 and 3). */
 export class RunscopeAssertionMapperService {
+  /** The runner's comparisons: the one definition of an ordered operator and of a number (fix round 5). */
+  private readonly comparison = new ComparisonService();
+
   /**
    * @param itemBuilder - builds the items.
    * @param pathMapper - maps the `property`.
@@ -218,8 +221,8 @@ export class RunscopeAssertionMapperService {
     if (assertion.comparison !== runscopeNumberEqualName || !isTemplate) {
       return null;
     }
-    const reason = `The value ${value} is kept; equals compares a JSON number with it as a number at run time.`;
-    return { value: { value }, items: [this.itemBuilder.exact(at, reason)] };
+    const reason = `The value ${value} is kept: it is compared as a number when the response holds a JSON number, and as text otherwise (a JSON string "05" does not equal 5), where Runscope's equal_number may compare numbers.`;
+    return { value: { value }, items: [this.itemBuilder.withChanges(at, reason)] };
   }
 
   /**
@@ -229,12 +232,14 @@ export class RunscopeAssertionMapperService {
   private isNumericComparison(source: AssertionSource, operator: ComparisonOperator): boolean {
     const isEquality =
       operator === ComparisonOperator.equals || operator === ComparisonOperator.notEquals;
-    return orderedOperators.has(operator) || (isEquality && numericAssertionSources.has(source));
+    return (
+      this.comparison.isOrdering(operator) || (isEquality && numericAssertionSources.has(source))
+    );
   }
 
+  /** The value as a number by the runner's rule (`ComparisonService.readNumber`), so `0x10` stays text. */
   private toFiniteNumber(value: string | number): number | null {
-    const asNumber = typeof value === 'string' && value.trim() === '' ? Number.NaN : Number(value);
-    return Number.isFinite(asNumber) ? asNumber : null;
+    return this.comparison.readNumber(value) ?? null;
   }
 
   private reportNotANumber(value: string | number, at: IImportSite): IMappedValue<AssertionDetail> {

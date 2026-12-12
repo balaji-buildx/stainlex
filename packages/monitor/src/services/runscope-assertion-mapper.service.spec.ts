@@ -142,7 +142,17 @@ describe('RunscopeAssertionMapperService, comparisons (mapping page section 3)',
     },
   );
 
-  it('keeps an equal_number value that is one template, compared as a number at run time', () => {
+  it.each(['0x10', '0b1', '1e', 'abc'])(
+    'keeps %j of an ordered comparison as written: not a decimal by the runner rule (fix round 5)',
+    (value) => {
+      expect(
+        map({ source: 'response_json', comparison: 'is_less_than', property: 'n', value }).value
+          ?.value,
+      ).toBe(value);
+    },
+  );
+
+  it('keeps an equal_number value that is one template, with changes, compared as a number at run time', () => {
     const mapped = map({
       source: 'response_json',
       comparison: 'equal_number',
@@ -155,7 +165,9 @@ describe('RunscopeAssertionMapperService, comparisons (mapping page section 3)',
       is: ComparisonOperator.equals,
       value: '{{numberOfCardsExpected}}',
     });
-    expect(mapped.items.every((item) => item.conversion === ImportConversion.exact)).toBe(true);
+    expect(mapped.items.find((item) => item.sourcePath === '/steps/0/value')?.conversion).toBe(
+      ImportConversion.withChanges,
+    );
   });
 
   it('reports an equal_number value that is not a number as manual', () => {
