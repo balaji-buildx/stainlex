@@ -12,6 +12,10 @@ import type { IRunscopeTestFidelity } from '../interfaces/i-runscope-test-fideli
 const engineNote =
   "Scripts run in Deno behind a Runscope-compatible shim, not on Runscope's V8 3.28 engine, so their behaviour can differ.";
 
+/** What to do about subtest targets the import lacks, in plain words (fix round 2, the coordinator's ruling). */
+const subtestTargetFix =
+  'These subtests run tests this import does not include, so the checks that use them cannot run yet. Export the whole bucket (Export Now on the bucket dashboard) so subtest targets are included; or import the target test too, in the same run, and each use step points at it instead of the stub.';
+
 /** The line a section prints when it has nothing to list. */
 const emptySection = 'None.';
 
@@ -175,10 +179,17 @@ export class RunscopeImportReportService {
 
   /** Each subtest target not in the import: its uuid, its bucket and the stub check written for it. */
   private renderStubs(stubs: readonly IRunscopeSubtestTarget[]): string[] {
-    return stubs.map(
-      ({ uuid, bucketKey, checkName }) =>
-        `- \`${uuid}\` in bucket \`${bucketKey}\`: import this test; the stub \`${checkName}.monitor.yml\` stands in for it until then.`,
-    );
+    if (stubs.length === 0) {
+      return [];
+    }
+    return [
+      subtestTargetFix,
+      '',
+      ...stubs.map(
+        ({ uuid, bucketKey, checkName }) =>
+          `- \`${uuid}\` in bucket \`${bucketKey}\`: import this test; the stub \`${checkName}.monitor.yml\` stands in for it until then.`,
+      ),
+    ];
   }
 
   /** The environment variable and where it is used; never a value. */

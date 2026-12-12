@@ -92,9 +92,9 @@ export class RunscopeSubtestMapperService {
     if (target.isImported) {
       return this.itemBuilder.withChanges(at, reason);
     }
-    return this.itemBuilder.withChanges(
+    return this.itemBuilder.manual(
       at,
-      `${reason} Runscope test ${target.uuid} (bucket ${target.bucketKey}) is not in this import, so ${target.checkName} is a stub.`,
+      `${reason} Runscope test ${target.uuid} (bucket ${target.bucketKey}) is not in this import, so ${target.checkName} is a stub and the check cannot run until it is imported.`,
       `Import Runscope test ${target.uuid} from bucket ${target.bucketKey}, then replace the stub ${target.checkName}.monitor.yml with its check, keeping the name, or point this use at the imported check.`,
     );
   }

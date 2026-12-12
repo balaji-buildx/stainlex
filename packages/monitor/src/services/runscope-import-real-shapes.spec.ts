@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import type { IClock } from '@stainlex/writer-kit';
 import { afterAll, describe, expect, it } from 'vitest';
 
+import type { IRunscopeImportOutcome } from '../interfaces/i-runscope-import-outcome.js';
 import { createRunscopeImportService } from '../runscope-import.wiring.js';
 import { SecretSentinelScanner } from '../test-support/secret-sentinel.spec-support.js';
 import { buildCheckFileLoader } from './check-file-loader.spec-support.js';
@@ -113,25 +114,56 @@ const tests = [
   },
 ];
 
-describe('the Runscope import gate on real export shapes (F48, 2026-12-12)', () => {
-  it('imports, writes no secret, converts at least 90% of steps, and lists the subtest stub', async () => {
-    const exportPath = join(directory, 'Project API Tests.json');
-    writeFileSync(exportPath, JSON.stringify(tests, null, 4));
-    const outputDirectory = join(directory, 'monitors');
+/** The subtest's target, hand-built: a bucket export holds it, its trigger uuid the subtest's `test_uuid`. */
+const targetTest = {
+  trigger_url: `https://api.runscope.com/radar/${missingUuid}/trigger`,
+  name: 'Create User',
+  version: '1.0',
+  exported_at: 1575567199,
+  description: null,
+  steps: [
+    requestStep('POST', 'users.json', {
+      auth: {},
+      'auth.username': undefined,
+      'auth.password': undefined,
+      variables: [{ source: 'response_json', property: 'Email', name: 'userEmail' }],
+    }),
+  ],
+};
 
-    const outcome = await createRunscopeImportService({
-      clock: fixedClock,
-      httpRequester: { send: () => Promise.reject(new Error('a file import sends nothing')) },
-      generatorVersion: '0.0.0',
-    }).importRunscope({
-      filePaths: [exportPath],
-      bucketKey: null,
-      tokenVariable: 'RUNSCOPE_ACCESS_TOKEN',
-      apiBaseUrl: 'http://127.0.0.1:9',
-      outputDirectory,
-      isDryRun: false,
-      environment: {},
-    });
+/** Imports the tests as one export file into a new folder, as the CLI does, writing every file. */
+async function importTests(
+  exportTests: readonly object[],
+  folder: string,
+): Promise<{ outcome: IRunscopeImportOutcome; outputDirectory: string }> {
+  const exportPath = join(directory, `${folder}.json`);
+  writeFileSync(exportPath, JSON.stringify(exportTests, null, 4));
+  const outputDirectory = join(directory, folder);
+  const outcome = await createRunscopeImportService({
+    clock: fixedClock,
+    httpRequester: { send: () => Promise.reject(new Error('a file import sends nothing')) },
+    generatorVersion: '0.0.0',
+  }).importRunscope({
+    filePaths: [exportPath],
+    bucketKey: null,
+    tokenVariable: 'RUNSCOPE_ACCESS_TOKEN',
+    apiBaseUrl: 'http://127.0.0.1:9',
+    outputDirectory,
+    isDryRun: false,
+    environment: {},
+  });
+  return { outcome, outputDirectory };
+}
+
+/** The steps, and those converted (unchanged or with changes), across every test. */
+const countConverted = (outcome: IRunscopeImportOutcome): [number, number] => [
+  outcome.fidelity.reduce((sum, test) => sum + test.steps, 0),
+  outcome.fidelity.reduce((sum, test) => sum + test.unchanged + test.withChanges, 0),
+];
+
+describe('the Runscope import gate on real export shapes (F48, 2026-12-12)', () => {
+  it('imports, writes no secret, grades a subtest whose target is missing manual, and lists its stub', async () => {
+    const { outcome, outputDirectory } = await importTests(tests, 'partial');
 
     expect(outcome.diagnostics).toEqual([]);
     const written = readdirSync(outputDirectory).sort();
@@ -145,17 +177,11 @@ describe('the Runscope import gate on real export shapes (F48, 2026-12-12)', () 
     expect(await sentinels.scanFiles(written.map((name) => join(outputDirectory, name)))).toEqual(
       [],
     );
-
-    const steps = outcome.fidelity.reduce((sum, test) => sum + test.steps, 0);
-    const converted = outcome.fidelity.reduce(
-      (sum, test) => sum + test.unchanged + test.withChanges,
-      0,
-    );
-    expect(steps).toBe(10);
-    expect(converted / steps).toBeGreaterThanOrEqual(0.9);
+    expect(countConverted(outcome)).toEqual([10, 9]);
 
     const report = readFileSync(join(outputDirectory, 'runscope-import-report.md'), 'utf8');
     expect(report).toContain('## Subtest targets to import');
+    expect(report).toContain('Export the whole bucket (Export Now on the bucket dashboard)');
     expect(report).toContain(`\`${missingUuid}\` in bucket \`otherbucket1\``);
     const caller = readFileSync(
       join(outputDirectory, 'create-project-200-successful.monitor.yml'),
@@ -167,5 +193,19 @@ describe('the Runscope import gate on real export shapes (F48, 2026-12-12)', () 
     const load = buildCheckFileLoader().load(outputDirectory);
     expect(load.diagnostics.filter(({ code }) => code !== 'Monitor/LiteralSecret')).toEqual([]);
     expect(load.checks.map((check) => check.file.name)).toContain('create-project-200-successful');
+  });
+
+  it('converts every step of the whole bucket, the subtest target included, with no stub', async () => {
+    const { outcome, outputDirectory } = await importTests([targetTest, ...tests], 'whole');
+
+    expect(outcome.diagnostics).toEqual([]);
+    expect(countConverted(outcome)).toEqual([11, 11]);
+    expect(readdirSync(outputDirectory)).not.toContain(`runscope-test-${missingUuid}.monitor.yml`);
+    const caller = readFileSync(
+      join(outputDirectory, 'create-project-200-successful.monitor.yml'),
+      'utf8',
+    );
+    expect(caller).toContain('use: create-user');
+    expect(buildCheckFileLoader().load(outputDirectory).checks).toHaveLength(3);
   });
 });

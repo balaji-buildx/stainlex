@@ -57,11 +57,11 @@ describe('RunscopeSubtestMapperService (F48, 2026-12-12)', () => {
     expect(mapped.items.some((item) => item.conversion === ImportConversion.manual)).toBe(false);
   });
 
-  it('maps a subtest of a test not in the import to use: its stub, naming the test to import', () => {
+  it('maps a subtest of a test not in the import to use: its stub, manual, naming the test to import', () => {
     const mapped = map(subtest({ test_uuid: missingUuid, bucket_key: 'bucket2' }));
     expect(mapped.value).toEqual({ use: `runscope-test-${missingUuid}` });
     const target = mapped.items.find((item) => item.sourcePath === '/steps/0/test_uuid');
-    expect(target?.conversion).toBe(ImportConversion.withChanges);
+    expect(target?.conversion).toBe(ImportConversion.manual);
     expect(target?.action).toContain(missingUuid);
     expect(target?.action).toContain('bucket2');
   });
