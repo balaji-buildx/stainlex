@@ -135,6 +135,7 @@ Imported 2026-12-11 by stainlex 0.0.0 from checkout-bucket/tests.json, environme
 - `payment-flow` step 2: The value "200" is written as the number 200. — `/steps/2/assertions/0/value`
 - `cart-lifecycle` step 2: "equal_number" is equals. — `/steps/2/assertions/1/comparison`
 - `catalogue` step 2: "equal_number" is equals. — `/steps/2/assertions/1/comparison`
+- `order-history` step 2: "has_key" is hasKey. — `/steps/2/assertions/1/comparison`
 - `payment-flow` step 2: "equal" is equals. — `/steps/2/assertions/1/comparison`
 - `cart-lifecycle` step 2: The property "total" is written as the JSONPath $.total. — `/steps/2/assertions/1/property`
 - `catalogue` step 2: The property "amount" is written as the JSONPath $.amount. — `/steps/2/assertions/1/property`
@@ -351,7 +352,6 @@ Imported 2026-12-11 by stainlex 0.0.0 from checkout-bucket/tests.json, environme
 - `/environments/Production/variables/apiKey`: A secret-shaped value moved to {{env.RUNSCOPE_API_KEY}}. Set the environment variable RUNSCOPE_API_KEY where the check runs.
 - `/environments/Production/variables/merchantToken`: A secret-shaped value moved to {{env.RUNSCOPE_MERCHANT_TOKEN}}. Set the environment variable RUNSCOPE_MERCHANT_TOKEN where the check runs.
 - `/environments/Production/variables/webhookSecret`: A secret-shaped value moved to {{env.RUNSCOPE_WEBHOOK_SECRET}}. Set the environment variable RUNSCOPE_WEBHOOK_SECRET where the check runs.
-- `/steps/2/assertions/1/comparison` (`order-history` step 2): "has_key" is UNCONFIRMED (assertion.comparison:has_key); matched to hasKey by the documented name. Confirm the name against a real Runscope export.
 
 ## Subtest targets to import
 

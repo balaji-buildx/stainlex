@@ -52,8 +52,10 @@ Imported 2026-12-11 by stainlex 0.0.0 from coverage-bucket/tests.json, environme
 - `assertions-and-extractions` step 0: "contains" is contains. — `/steps/0/assertions/10/comparison`
 - `assertions-and-extractions` step 0: The property "name" is written as the JSONPath $.name. — `/steps/0/assertions/10/property`
 - `assertions-and-extractions` step 0: "response_json" is json. — `/steps/0/assertions/10/source`
+- `assertions-and-extractions` step 0: "does_not_contain" is notContains. — `/steps/0/assertions/11/comparison`
 - `assertions-and-extractions` step 0: The property "name" is written as the JSONPath $.name. — `/steps/0/assertions/11/property`
 - `assertions-and-extractions` step 0: "response_json" is json. — `/steps/0/assertions/11/source`
+- `assertions-and-extractions` step 0: "has_key" is hasKey. — `/steps/0/assertions/12/comparison`
 - `assertions-and-extractions` step 0: The property "owner" is written as the JSONPath $.owner. — `/steps/0/assertions/12/property`
 - `assertions-and-extractions` step 0: "response_json" is json. — `/steps/0/assertions/12/source`
 - `assertions-and-extractions` step 0: "has_value" is hasValue. — `/steps/0/assertions/13/comparison`
@@ -66,12 +68,16 @@ Imported 2026-12-11 by stainlex 0.0.0 from coverage-bucket/tests.json, environme
 - `assertions-and-extractions` step 0: "response_json" is json. — `/steps/0/assertions/15/source`
 - `assertions-and-extractions` step 0: "equal" is equals. — `/steps/0/assertions/16/comparison`
 - `assertions-and-extractions` step 0: The header name "content-type" is kept. — `/steps/0/assertions/16/property`
+- `assertions-and-extractions` step 0: "response_headers" is header. — `/steps/0/assertions/16/source`
 - `assertions-and-extractions` step 0: "is_less_than" is lessThan. — `/steps/0/assertions/17/comparison`
+- `assertions-and-extractions` step 0: "response_size" is responseSize. — `/steps/0/assertions/17/source`
 - `assertions-and-extractions` step 0: "is_less_than_or_equal" is lessThanOrEqual. — `/steps/0/assertions/2/comparison`
 - `assertions-and-extractions` step 0: "response_time" is responseTime. — `/steps/0/assertions/2/source`
 - `assertions-and-extractions` step 0: "is_less_than" is lessThan. — `/steps/0/assertions/3/comparison`
 - `assertions-and-extractions` step 0: "response_time" is responseTime. — `/steps/0/assertions/3/source`
+- `assertions-and-extractions` step 0: "is_greater_than" is greaterThan. — `/steps/0/assertions/4/comparison`
 - `assertions-and-extractions` step 0: "response_time" is responseTime. — `/steps/0/assertions/4/source`
+- `assertions-and-extractions` step 0: "is_greater_than_or_equal" is greaterThanOrEqual. — `/steps/0/assertions/5/comparison`
 - `assertions-and-extractions` step 0: "response_time" is responseTime. — `/steps/0/assertions/5/source`
 - `assertions-and-extractions` step 0: "equal" is equals. — `/steps/0/assertions/6/comparison`
 - `assertions-and-extractions` step 0: The property "name" is written as the JSONPath $.name. — `/steps/0/assertions/6/property`
@@ -224,13 +230,7 @@ Imported 2026-12-11 by stainlex 0.0.0 from coverage-bucket/tests.json, environme
 - `/schedules/3`: The schedule is not written: a check takes one schedule, and an earlier one was taken. Copy the check file with this schedule, or drop the schedule.
 - `/schedules/3/interval`: The interval "1w" becomes cron "0 0 * * 0" (UTC); Runscope's anchor day and time and the spelling are UNCONFIRMED (shape:schedule.interval). Set the cron to the day and time the test ran in Runscope.
 - `/schedules/4`: The schedule is not written: a check takes one schedule, and an earlier one was taken. Copy the check file with this schedule, or drop the schedule.
-- `/steps/0/assertions/11/comparison` (`assertions-and-extractions` step 0): "does_not_contain" is UNCONFIRMED (assertion.comparison:does_not_contain); matched to notContains by the documented name. Confirm the name against a real Runscope export.
-- `/steps/0/assertions/12/comparison` (`assertions-and-extractions` step 0): "has_key" is UNCONFIRMED (assertion.comparison:has_key); matched to hasKey by the documented name. Confirm the name against a real Runscope export.
 - `/steps/0/assertions/14/comparison` (`assertions-and-extractions` step 0): "is_null" is UNCONFIRMED (assertion.comparison:is_null); matched to isNull by the documented name. Confirm the name against a real Runscope export.
-- `/steps/0/assertions/16/source` (`assertions-and-extractions` step 0): "response_headers" is UNCONFIRMED (assertion.source:response_headers); matched to header by the documented name. Confirm the name against a real Runscope export.
-- `/steps/0/assertions/17/source` (`assertions-and-extractions` step 0): "response_size" is UNCONFIRMED (assertion.source:response_size); matched to responseSize by the documented name. Confirm the name against a real Runscope export.
-- `/steps/0/assertions/4/comparison` (`assertions-and-extractions` step 0): "is_greater_than" is UNCONFIRMED (assertion.comparison:is_greater_than); matched to greaterThan by the documented name. Confirm the name against a real Runscope export.
-- `/steps/0/assertions/5/comparison` (`assertions-and-extractions` step 0): "is_greater_than_or_equal" is UNCONFIRMED (assertion.comparison:is_greater_than_or_equal); matched to greaterThanOrEqual by the documented name. Confirm the name against a real Runscope export.
 - `/steps/0/assertions/8/comparison` (`assertions-and-extractions` step 0): "is_empty" is UNCONFIRMED (assertion.comparison:is_empty); matched to empty by the documented name. Confirm the name against a real Runscope export.
 - `/steps/0/assertions/9/comparison` (`assertions-and-extractions` step 0): "is_not_empty" is UNCONFIRMED (assertion.comparison:is_not_empty); matched to notEmpty by the documented name. Confirm the name against a real Runscope export.
 - `/steps/0/auth` (`auth-body-flags` step 0): Basic auth becomes an Authorization header reading {{env.RUNSCOPE_AUTH_BODY_FLAGS_STEP_0_BASIC_AUTH}}; the username and password are never copied. Set RUNSCOPE_AUTH_BODY_FLAGS_STEP_0_BASIC_AUTH to the base64 of the Runscope username and password joined by a colon.

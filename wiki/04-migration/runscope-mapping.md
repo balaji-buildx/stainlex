@@ -95,21 +95,26 @@ test's `id` (API pulls) and its `trigger_url` uuid; which one exports use stays 
 | `response_status` (status code) | `status` | exact | [§1.2](../99-method/raw/10-monitor-research.md) |
 | `response_json` (JSON body) | `json` with a JSONPath | with changes | [§1.2](../99-method/raw/10-monitor-research.md) |
 | `response_time` | `responseTime` | exact | [§1.2](../99-method/raw/10-monitor-research.md) |
-| Header | `header` | UNCONFIRMED enum name; maps by documented source name | [§1.2](../99-method/raw/10-monitor-research.md) |
+| Header | `header` | exact (`response_headers`, confirmed 2026-12-12, fix round 1) | [§1.2](../99-method/raw/10-monitor-research.md), real export |
 | Text body | `text` | exact (`response_text`, confirmed 2026-12-12) | [§1.2](../99-method/raw/10-monitor-research.md), real export |
-| Response size | `responseSize` | UNCONFIRMED enum name; maps by documented source name | [§1.2](../99-method/raw/10-monitor-research.md) |
+| Response size | `responseSize` | exact (`response_size`, confirmed 2026-12-12, fix round 1) | [§1.2](../99-method/raw/10-monitor-research.md), real export |
 | XML body | Reported unless M13 adds an XML source | manual | [§1.2](../99-method/raw/10-monitor-research.md) |
 | Any source name not listed above | Reported with the value found | manual | UNCONFIRMED |
 
 `response_status`, `response_json` and `response_time` are confirmed as export enum names
-([§1.2](../99-method/raw/10-monitor-research.md)), and `response_text` by a real export (dated note above). The others
-are matched from the documented source list and flagged in the report until a real export confirms them.
+([§1.2](../99-method/raw/10-monitor-research.md)), and `response_text`, `response_headers` and `response_size` by real
+exports (dated note above; `response_headers` and `response_size` in `postmanlabs/runscope-to-postman`
+`test/runscope2.json`, `response_headers` also in `benjithompson/drivelink-demo` `gateway-health.json`). The XML source
+`response_xml`, also seen once, stays reported.
 
 ## 3. Comparison operators
 
 The documented operators are in [§1.2](../99-method/raw/10-monitor-research.md). `equal`, `equal_number` and
 `is_less_than_or_equal` are confirmed as export names by raw 10, and `not_equal`, `contains`, `is_a_number`,
-`is_less_than`, `empty`, `not_empty` and `has_value` by real exports (dated note above). The other names are UNCONFIRMED, so the importer
+`is_less_than`, `empty`, `not_empty` and `has_value` by real exports (dated note above). Fix round 1 (2026-12-12) adds
+`does_not_contain`, `has_key`, `is_greater_than` and `is_greater_than_or_equal`, each seen in
+`postmanlabs/runscope-to-postman` `test/runscope2.json` (MIT; a converter's test file in the export shape). The other
+names (`is_empty`, `is_not_empty`, `is_null`) are UNCONFIRMED, so the importer
 matches them by the documented operator and reports any name it does not recognise.
 
 | Runscope operator | stainlex monitor equivalent | Conversion | Source |
