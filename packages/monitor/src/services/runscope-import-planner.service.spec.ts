@@ -154,7 +154,9 @@ describe('RunscopeImportPlannerService (final review B-I1 to B-I3)', () => {
     const report = plannedText(run, 'runscope-import-report.md');
     expect(report).toContain('## Subtest targets to import');
     expect(report).toContain(`\`${missingUuid}\` in bucket \`other1\``);
-    expect(report).toContain('Import the target test in the same run');
+    expect(report).toContain(
+      "Import the target test, then point each `use:` at the imported check's name",
+    );
     const subtestItems = run.items.filter(
       (item) => item.testName === 'token-then-resource' && (item.stepIndex ?? 9) < 2,
     );
@@ -163,6 +165,32 @@ describe('RunscopeImportPlannerService (final review B-I1 to B-I3)', () => {
       ImportConversion.manual,
     ]);
     expect(run.fidelity.map(({ test }) => test)).not.toContain(`runscope-test-${missingUuid}`);
+  });
+
+  it('stubs a subtest whose target is in the import but under another trigger uuid and no id, and says how to link it (fix round 5)', async () => {
+    const run = await planEditedBucket((tests) => {
+      const [first, second] = tests;
+      if (first !== undefined && second !== undefined) {
+        second.trigger_url =
+          'https://api.runscope.com/radar/00000000-0000-4000-8000-0000000000f7/trigger';
+        first.steps.unshift({
+          step_type: 'subtest',
+          test_uuid: '00000000-0000-4000-8000-0000000000e9',
+          bucket_key: 'auth1',
+        });
+      }
+    });
+
+    const stub = 'runscope-test-00000000-0000-4000-8000-0000000000e9';
+    expect(run.plannedFiles.map(({ path }) => path)).toContain(`${stub}.monitor.yml`);
+    const report = plannedText(run, 'runscope-import-report.md');
+    expect(report).toContain(
+      "Import the target test, then point each `use:` at the imported check's name, or replace the stub file with the imported check and set its `name:` to the stub's name.",
+    );
+    expect(report).toContain(
+      'Importing the target in the same run or exporting the whole bucket (Export Now on the bucket dashboard) may link it automatically (UNCONFIRMED',
+    );
+    expect(report).toContain(`a replacement keeps \`name: ${stub}\``);
   });
 
   it('matches a subtest by the test id the API detail carries, as the BlazeMeter spec shows', async () => {

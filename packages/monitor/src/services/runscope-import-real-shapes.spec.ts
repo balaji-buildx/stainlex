@@ -208,7 +208,9 @@ describe('the Runscope import gate on real export shapes (F48, 2026-12-12)', () 
 
     const report = readFileSync(join(outputDirectory, 'runscope-import-report.md'), 'utf8');
     expect(report).toContain('## Subtest targets to import');
-    expect(report).toContain('Import the target test in the same run');
+    expect(report).toContain(
+      "Import the target test, then point each `use:` at the imported check's name",
+    );
     expect(report).toContain(`\`${missingUuid}\` in bucket \`otherbucket1\``);
     const caller = readFileSync(join(outputDirectory, 'create-widget.monitor.yml'), 'utf8');
     expect(caller).toContain(`use: runscope-test-${missingUuid}`);

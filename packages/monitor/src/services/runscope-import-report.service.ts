@@ -14,7 +14,7 @@ const engineNote =
 
 /** What to do about subtest targets the import lacks, in plain words (fix round 2, the coordinator's ruling). */
 const subtestTargetFix =
-  "These subtests run tests this import does not include, so the checks that use them cannot run yet. Import the target test in the same run, or import it and replace the stub file with its check, keeping the stub's name. Exporting the whole bucket (Export Now on the bucket dashboard) may also resolve a stub, but whether a subtest's test_uuid matches its target's trigger URL in an export is UNCONFIRMED.";
+  "These subtests run tests this import could not match, so the checks that use them cannot run yet. Import the target test, then point each `use:` at the imported check's name, or replace the stub file with the imported check and set its `name:` to the stub's name. A `use:` step finds a check by its `name:`, not by its file name. Importing the target in the same run or exporting the whole bucket (Export Now on the bucket dashboard) may link it automatically (UNCONFIRMED: it relies on the subtest's test_uuid matching the target test's id or trigger URL).";
 
 /** The line a section prints when it has nothing to list. */
 const emptySection = 'None.';
@@ -187,7 +187,7 @@ export class RunscopeImportReportService {
       '',
       ...stubs.map(
         ({ uuid, bucketKey, checkName }) =>
-          `- \`${uuid}\` in bucket \`${bucketKey}\`: import this test; the stub \`${checkName}.monitor.yml\` stands in for it until then.`,
+          `- \`${uuid}\` in bucket \`${bucketKey}\`: the stub \`${checkName}.monitor.yml\` stands in for it; a replacement keeps \`name: ${checkName}\`.`,
       ),
     ];
   }

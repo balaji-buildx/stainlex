@@ -166,7 +166,7 @@ export class RunscopeImportPlannerService {
     const { uuid, bucketKey, checkName } = target;
     const check: IMonitorCheckFile = {
       name: checkName,
-      description: `Stub for Runscope test ${uuid} in bucket ${bucketKey}, which this import did not include.`,
+      description: `Stub for Runscope test ${uuid} in bucket ${bucketKey}, which this import could not match to a test.`,
       steps: [
         {
           name: `${checkName} is a placeholder: import that test`,
@@ -177,8 +177,8 @@ export class RunscopeImportPlannerService {
     };
     const header = [
       `Imported from Runscope bucket ${bucketSlug}`,
-      `Stub: import Runscope test ${uuid} from bucket ${bucketKey}, then replace this file with its check,`,
-      `keeping the name ${checkName}, or point each "use: ${checkName}" at the imported check.`,
+      `Stub: import Runscope test ${uuid} from bucket ${bucketKey}, then point each "use: ${checkName}" at the`,
+      `imported check's name, or replace this file with the imported check and set its name: to ${checkName}.`,
     ].join('\n');
     return {
       path: `${checkName}.monitor.yml`,
