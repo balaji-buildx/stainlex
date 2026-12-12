@@ -61,6 +61,16 @@ const workersForbiddenPatterns = [
   },
 ];
 
+/**
+ * A comment, or a one-line string literal, in bundled text. The forbidden patterns are tested with every comment and
+ * every string that holds whitespace blanked, because those are prose: `yaml`'s browser build names `Buffer` only in a
+ * comment and an error message (M16 task 1031). A string without whitespace may be a global read through brackets,
+ * such as `globalThis["process"]`, so it stays scanned. A regex literal holding `//` or a quote can blank the rest of
+ * its own line; the module specifiers are always read from the unblanked text.
+ */
+const proseOrCommentPattern =
+  /\/\*[\s\S]*?\*\/|\/\/[^\n]*|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'/g;
+
 // A CommonJS dependency calls `require` for a Node built-in, which an ES module does not have, so the Lambda runtime
 // defines it. The import is aliased, because a bundled module may import `createRequire` under its own name.
 const lambdaCommonJsShim = [
@@ -88,10 +98,13 @@ export function scanWorkersRuntime(runtime) {
   const builtins = [...runtime.matchAll(moduleSpecifierPattern)]
     .map((match) => match[1])
     .filter((specifier) => nodeBuiltins.has(specifier));
+  const code = runtime.replace(proseOrCommentPattern, (match) =>
+    match.startsWith('/') || /\s/.test(match) ? ' ' : match,
+  );
   return [
     ...[...new Set(builtins)].map((specifier) => `imports the Node built-in "${specifier}"`),
     ...workersForbiddenPatterns
-      .filter(({ pattern }) => pattern.test(runtime))
+      .filter(({ pattern }) => pattern.test(code))
       .map(({ finding }) => finding),
   ];
 }

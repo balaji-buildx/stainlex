@@ -1,0 +1,258 @@
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+import {
+  AjvCompilingValidatorSource,
+  MonitorBundleTarget,
+  PrecompiledValidatorBuilderService,
+  renderMonitorDataModule,
+  type IAjvRuntimeHelpers,
+  type IHttpRequester,
+  type IMonitorDataModule,
+  type IMonitorHttpExchange,
+} from '@stainlex/monitor';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+
+import { ajvRuntimeHelpers } from '../constants/ajv-runtime-helpers.constant.js';
+import type { IMonitorWorkerEnv } from '../interfaces/i-monitor-worker-env.js';
+import type { IWorkersScheduledModule } from '../interfaces/i-workers-scheduled-module.js';
+import { createWorkersModule } from './cloudflare-workers.handler-factory.js';
+import { InMemoryD1Database } from './in-memory-d1.spec-support.js';
+import { InMemoryR2Bucket } from './in-memory-r2.spec-support.js';
+import { buildSpecCheckFile } from './spec-check-file.spec-support.js';
+import type { ISpecWorkerRig } from './spec-worker-rig.spec-support.js';
+
+const slackHook = 'https://hooks.slack.test/services/T000/B000/secret-token';
+const controller = { cron: '* * * * *', type: 'scheduled', scheduledTime: 0 };
+const reportKeyPattern = /^reports\/\d{4}-\d{2}-\d{2}T[\d-]+\.\d{3}Z\.html$/;
+let scratchDirectory = '';
+let precompiledData: IMonitorDataModule;
+
+/** Narrows an imported data module to `IMonitorDataModule`. */
+function isDataModule(value: unknown): value is IMonitorDataModule {
+  return typeof value === 'object' && value !== null && 'createPrecompiledValidators' in value;
+}
+
+/** A data module over check files whose validators are the real pre-compiled ones `monitor bundle` writes. */
+function bundleData(
+  checks: readonly string[],
+  extraFiles = precompiledData.files,
+): IMonitorDataModule {
+  return {
+    ...precompiledData,
+    files: [
+      ...checks.map((text, index) => ({ path: `monitors/check-${index}.monitor.yml`, text })),
+      ...extraFiles,
+    ],
+  };
+}
+
+/** The Worker's bindings over memory, with the given variables beside them. */
+function createRig(variables: Record<string, string> = {}): ISpecWorkerRig {
+  const database = new InMemoryD1Database();
+  const bucket = new InMemoryR2Bucket();
+  const env: IMonitorWorkerEnv = { MONITOR_DB: database, MONITOR_REPORTS: bucket, ...variables };
+  return { env, database, bucket, sent: [] };
+}
+
+/** An HTTP requester that records each request into the rig and answers it. */
+function createRequester(rig: ISpecWorkerRig, status = 200): IHttpRequester {
+  return {
+    send: (request): Promise<IMonitorHttpExchange> => {
+      rig.sent.push(request);
+      return Promise.resolve({
+        status: request.url === slackHook ? 200 : status,
+        headers: {},
+        body: new Uint8Array(),
+        timeMs: 1,
+        failure: null,
+      });
+    },
+  };
+}
+
+/** Answers one cron trigger and waits for the work it handed to `waitUntil`. */
+async function invoke(module: IWorkersScheduledModule, env: IMonitorWorkerEnv): Promise<number> {
+  const waited: Array<Promise<void>> = [];
+  module.scheduled(controller, env, {
+    waitUntil: (promise) => {
+      waited.push(promise.then(() => undefined));
+    },
+  });
+  await Promise.all(waited);
+  return waited.length;
+}
+
+beforeAll(async () => {
+  scratchDirectory = await mkdtemp(join(tmpdir(), 'workers-handler-'));
+  const modulePath = join(scratchDirectory, 'monitor-data.mjs');
+  await writeFile(
+    modulePath,
+    renderMonitorDataModule({
+      target: MonitorBundleTarget.cloudflareWorkers,
+      cliVersion: '1.2.3',
+      files: [],
+      apiModel: null,
+      validatorFactorySource: new PrecompiledValidatorBuilderService().build([]).factorySource,
+      hasScripts: false,
+    }),
+  );
+  const imported: unknown = await import(pathToFileURL(modulePath).href);
+  if (!isDataModule(imported)) {
+    throw new Error('the rendered data module has no validator factory');
+  }
+  precompiledData = imported;
+});
+
+afterAll(async () => {
+  await rm(scratchDirectory, { recursive: true });
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
+
+describe('createWorkersModule (F48, M16 task 1031)', () => {
+  it("runs the bundle's due checks once under the D1 lease, kept alive through waitUntil", async () => {
+    const rig = createRig();
+    const module = createWorkersModule(
+      bundleData([buildSpecCheckFile({ name: 'a' })]),
+      createRequester(rig),
+    );
+
+    expect(await invoke(module, rig.env)).toBe(1);
+    await invoke(module, rig.env);
+
+    expect(rig.sent.map(({ url }) => url)).toEqual(['https://example.test/ok']);
+    expect(rig.database.document).toContain('"a"');
+    expect(rig.database.leaseHolder).toMatch(/^Cloudflare Workers-/);
+    expect(rig.database.leaseExpiresAt).toBe(0);
+    expect([...rig.bucket.objects.keys()].every((key) => reportKeyPattern.test(key))).toBe(true);
+  });
+
+  it('runs every check in the environment the deploy names', async () => {
+    const rig = createRig({ MONITOR_ENVIRONMENT: 'staging' });
+    const environments = 'environments:\n  staging:\n    baseUrl: https://staging.example.test\n';
+    const data = bundleData(
+      [buildSpecCheckFile({ name: 'a', path: '/ok' })],
+      [{ path: 'monitors/environments.yml', text: environments }],
+    );
+
+    await invoke(createWorkersModule(data, createRequester(rig)), rig.env);
+
+    expect(rig.sent.map(({ url }) => url)).toEqual(['https://staging.example.test/ok']);
+  });
+
+  it('keeps the newest 20 reports after 25 runs', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const rig = createRig();
+    const module = createWorkersModule(
+      bundleData([buildSpecCheckFile({ name: 'a' })]),
+      createRequester(rig),
+    );
+    const firstRunMs = Date.parse('2026-12-12T00:00:00.000Z');
+
+    for (let run = 0; run < 25; run += 1) {
+      vi.setSystemTime(firstRunMs + run * 60_000);
+      await invoke(module, rig.env);
+    }
+
+    const kept = [...rig.bucket.objects.keys()].sort();
+    expect(kept).toHaveLength(20);
+    expect(kept[0]).toBe('reports/2026-12-12T00-05-00.000Z.html');
+    expect(kept[19]).toBe('reports/2026-12-12T00-24-00.000Z.html');
+  });
+
+  it('names the report r2://<bucket>/reports/<time>.html on the card', async () => {
+    const rig = createRig({ SLACK_HOOK: slackHook });
+    const data = bundleData([buildSpecCheckFile({ name: 'a', isRouted: true })]);
+
+    await invoke(createWorkersModule(data, createRequester(rig, 500)), rig.env);
+
+    const [reportKey] = [...rig.bucket.objects.keys()];
+    expect(reportKey).toMatch(reportKeyPattern);
+    const card = rig.sent.find(({ url }) => url === slackHook);
+    expect(new TextDecoder().decode(card?.body)).toContain(`r2://MONITOR_REPORTS/${reportKey}`);
+  });
+
+  it('runs with the precompiled validators only', async () => {
+    const compiling = [
+      vi.spyOn(AjvCompilingValidatorSource.prototype, 'checkFile'),
+      vi.spyOn(AjvCompilingValidatorSource.prototype, 'environmentsFile'),
+      vi.spyOn(AjvCompilingValidatorSource.prototype, 'state'),
+      vi.spyOn(AjvCompilingValidatorSource.prototype, 'responseSchema'),
+    ];
+    const rig = createRig();
+    const data = bundleData([buildSpecCheckFile({ name: 'a' })]);
+    const factory = vi.fn((helpers: IAjvRuntimeHelpers) =>
+      data.createPrecompiledValidators(helpers),
+    );
+
+    await invoke(
+      createWorkersModule({ ...data, createPrecompiledValidators: factory }, createRequester(rig)),
+      rig.env,
+    );
+    await invoke(
+      createWorkersModule({ ...data, createPrecompiledValidators: factory }, createRequester(rig)),
+      rig.env,
+    );
+
+    expect(factory.mock.calls).toEqual([[ajvRuntimeHelpers], [ajvRuntimeHelpers]]);
+    expect(compiling.every((spy) => spy.mock.calls.length === 0)).toBe(true);
+    expect(rig.sent.map(({ url }) => url)).toEqual(['https://example.test/ok']);
+    expect(rig.database.document).toContain('"a"');
+  });
+
+  it('runs nothing, posts nothing and writes nothing while another run holds the lease', async () => {
+    const rig = createRig({ SLACK_HOOK: slackHook });
+    rig.database.leaseHolder = 'another run';
+    rig.database.leaseExpiresAt = Date.now() + 60_000;
+    const data = bundleData([buildSpecCheckFile({ name: 'a', isRouted: true, status: 500 })]);
+
+    await invoke(createWorkersModule(data, createRequester(rig)), rig.env);
+
+    expect(rig.sent).toEqual([]);
+    expect(rig.bucket.objects.size).toBe(0);
+    expect(rig.database.document).toBeNull();
+    expect(rig.database.leaseHolder).toBe('another run');
+  });
+
+  it('refuses a script at run time', async () => {
+    const rig = createRig();
+    const data = bundleData([buildSpecCheckFile({ name: 'a', script: 'log(1)' })]);
+
+    await invoke(createWorkersModule(data, createRequester(rig)), rig.env);
+
+    expect(rig.sent).toEqual([]);
+    expect(rig.database.document).toContain('"failed"');
+  });
+
+  it('keeps the stored state when D1 cannot be read', async () => {
+    const rig = createRig();
+    rig.database.document = 'kept';
+    rig.database.isFailingReads = true;
+
+    await invoke(
+      createWorkersModule(bundleData([buildSpecCheckFile({ name: 'a' })]), createRequester(rig)),
+      rig.env,
+    );
+
+    expect(rig.database.document).toBe('kept');
+  });
+
+  it('fails the run, naming the binding, when wrangler.toml leaves the D1 or R2 binding out', async () => {
+    const rig = createRig();
+    const module = createWorkersModule(bundleData([]), createRequester(rig));
+
+    await expect(invoke(module, { MONITOR_REPORTS: rig.bucket })).rejects.toThrow(
+      'MONITOR_DB is not bound',
+    );
+    await expect(invoke(module, { MONITOR_DB: rig.database })).rejects.toThrow(
+      'MONITOR_REPORTS is not bound',
+    );
+    expect(rig.sent).toEqual([]);
+  });
+});
