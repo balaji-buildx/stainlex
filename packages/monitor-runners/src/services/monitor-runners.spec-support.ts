@@ -4,3 +4,5 @@
  */
 export { FakeGcsServer } from './fake-gcs-server.spec-support.js';
 export { createGcsClient } from './gcs.spec-support.js';
+export { InMemoryS3ObjectClient } from './in-memory-s3.spec-support.js';
+export { buildMonitorRuntimes } from '../../tools/bundle-monitor-runtimes.mjs';

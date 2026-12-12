@@ -1,4 +1,4 @@
-import type { IMonitorBundleOutcome, IMonitorDataModule } from '@stainlex/monitor';
+import type { IMonitorBundleOutcome } from '@stainlex/monitor';
 
 /** The bundle an AWS acceptance spec built with `monitor bundle` into a scratch directory (a test fixture shape). */
 export interface ILambdaAcceptanceBundle {
@@ -6,8 +6,6 @@ export interface ILambdaAcceptanceBundle {
   directory: string;
   /** What `monitor bundle` answered; the bundle is written only when it did not fail. */
   outcome: IMonitorBundleOutcome;
-  /** The bundle's own `function/monitor-data.mjs`, imported from disk. */
-  data: IMonitorDataModule;
 }
 
 /** The seeded Deno a scripted bundle's layer is copied from. */
@@ -32,4 +30,14 @@ export interface ILambdaAcceptanceBundleRequest {
   name: string;
   /** The seeded Deno when a check has a script; `null` for a bundle with none. */
   deno: ILambdaAcceptanceDeno | null;
+}
+
+/** A local S3 endpoint over an in-memory bucket, which the bundled handler's real `S3Client` is pointed at. */
+export interface ILambdaAcceptanceS3 {
+  /** `http://127.0.0.1:<port>`: the value of `AWS_ENDPOINT_URL_S3`. */
+  origin: string;
+  /** The bucket's content, by `<bucket>/<key>`. */
+  objects: ReadonlyMap<string, string>;
+  /** Stops the endpoint. */
+  stop: () => Promise<void>;
 }

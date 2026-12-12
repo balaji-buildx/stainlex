@@ -3,33 +3,30 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { GlobalMonotonicClock, NodeHttpRequester } from '@stainlex/monitor';
 import {
   createScriptedServer,
-  LoopbackOnlyHttpRequester,
   ScriptedAction,
   type IScriptedServerHandle,
 } from '@stainlex/monitor/test-support';
+import { runnerEnvironmentVariables } from '@stainlex/monitor-runners';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
-import { runnerEnvironmentVariables } from './constants/runner-environment.constant.js';
-import { createLambdaHandler } from './services/aws-lambda.handler-factory.js';
 import {
   buildLambdaAcceptanceBundle,
   buildScratchRuntimes,
-} from './services/aws-lambda-acceptance.spec-support.js';
-import { InMemoryS3ObjectClient } from './services/in-memory-s3.spec-support.js';
-import { NodeChildProcessRunner } from './services/node-child.process-runner.js';
-import { ProcessRunnerEnvironment } from './services/process.runner-environment.js';
+  importBundledHandler,
+  startS3Endpoint,
+  stubS3Environment,
+} from './aws-lambda-acceptance.spec-support.js';
 
 /** The checkout, where `pnpm seed:deno` (task 911) puts Deno and its cache. */
-const repositoryRoot = fileURLToPath(new URL('../../../', import.meta.url));
+const repositoryRoot = fileURLToPath(new URL('../../../../', import.meta.url));
 const seededDeno = join(repositoryRoot, '.cache', 'deno', 'deno');
 const seededDenoDirectory = join(repositoryRoot, '.cache', 'deno-dir');
 
 /** The scripted check fixture: its `before` script sets the variable its request path reads. */
 const scriptedChecks = fileURLToPath(
-  new URL('../../../test/fixtures/monitor-runners/aws-lambda/scripted/', import.meta.url),
+  new URL('../../../../test/fixtures/monitor-runners/aws-lambda/scripted/', import.meta.url),
 );
 
 /**
@@ -47,7 +44,6 @@ const readOnlyFileMode = 0o444;
 const executableMode = 0o555;
 const writableMode = 0o755;
 const stops: Array<() => Promise<void>> = [];
-const environment = new ProcessRunnerEnvironment();
 
 /**
  * Sets a mode on a directory and everything under it: children before parents, so a read-only directory never blocks
@@ -114,19 +110,16 @@ describe.skipIf(!isLinuxX64 || isRoot)(
       setModes(layerDirectory, readOnlyDirectoryMode, readOnlyFileMode);
       chmodSync(join(layerDirectory, 'bin', 'deno'), executableMode);
       const denoDirectory = join(layerDirectory, 'deno-dir');
-      vi.stubEnv(runnerEnvironmentVariables.bucket, bucket);
-      vi.stubEnv(runnerEnvironmentVariables.denoToolchain, join(layerDirectory, 'bin', 'deno'));
-      const handler = createLambdaHandler(bundle.data, environment, {
-        s3Client: new InMemoryS3ObjectClient(),
-        httpRequester: new LoopbackOnlyHttpRequester(
-          new NodeHttpRequester(new GlobalMonotonicClock()),
-        ),
-        processRunner: new NodeChildProcessRunner(environment),
+      const s3 = await startS3Endpoint();
+      stops.push(() => s3.stop());
+      stubS3Environment(s3.origin, bucket, {
+        [runnerEnvironmentVariables.denoToolchain]: join(layerDirectory, 'bin', 'deno'),
       });
+      const handler = await importBundledHandler(bundle.directory);
 
       const summary = await handler();
 
-      expect(bundle.data.hasScripts).toBe(true);
+      expect(bundle.outcome.summary?.scripts).toBe(1);
       expect(summary).toEqual({ checks: 1, failed: 0, messagesSent: 0, isLeaseHeld: false });
       expect(target.listRecordedRequests().map(({ path }) => path)).toEqual(['/items/7']);
       expect(() => writeFileSync(join(denoDirectory, 'probe'), 'x')).toThrow();

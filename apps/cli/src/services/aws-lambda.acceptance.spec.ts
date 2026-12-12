@@ -1,40 +1,39 @@
 import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 
 import { createStainlexCore } from '@stainlex/core';
 import {
-  GlobalMonotonicClock,
+  AjvCompilingValidatorSource,
+  MonitorCheckStatus,
   MonitorRunnerTarget,
-  NodeHttpRequester,
-  type IMonitorDataModule,
+  parseMonitorStateText,
   type IMonitorWriteOutcome,
   type IRunOnceSummary,
   type ISlackWebhookBody,
 } from '@stainlex/monitor';
+import { runnerEnvironmentVariables } from '@stainlex/monitor-runners';
 import {
   createScriptedServer,
-  LoopbackOnlyHttpRequester,
   ScriptedAction,
   SecretSentinelScanner,
   type IScriptedServerHandle,
 } from '@stainlex/monitor/test-support';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
-import { runnerEnvironmentVariables } from './constants/runner-environment.constant.js';
-import { createLambdaHandler } from './services/aws-lambda.handler-factory.js';
+import type { ILambdaAcceptanceS3 } from '../interfaces/i-lambda-acceptance-bundle.js';
 import {
   buildLambdaAcceptanceBundle,
   buildScratchRuntimes,
-} from './services/aws-lambda-acceptance.spec-support.js';
-import { InMemoryS3ObjectClient } from './services/in-memory-s3.spec-support.js';
-import { NodeChildProcessRunner } from './services/node-child.process-runner.js';
-import { ProcessRunnerEnvironment } from './services/process.runner-environment.js';
+  importBundledHandler,
+  startS3Endpoint,
+  stubS3Environment,
+} from './aws-lambda-acceptance.spec-support.js';
 
 /** The check fixture: one check on a 1-minute schedule, with an environments file of two named environments. */
 const statusChecks = fileURLToPath(
-  new URL('../../../test/fixtures/monitor-runners/aws-lambda/status/', import.meta.url),
+  new URL('../../../../test/fixtures/monitor-runners/aws-lambda/status/', import.meta.url),
 );
 
 const bucket = 'acceptance-bucket';
@@ -43,7 +42,6 @@ const aMinuteMs = 60_000;
 const scratchRoot = mkdtempSync(join(tmpdir(), 'stainlex-m16-aws-acceptance-'));
 const stops: Array<() => Promise<void>> = [];
 const sentinels = new SecretSentinelScanner(2);
-const environment = new ProcessRunnerEnvironment();
 
 let runtimeDirectory = '';
 
@@ -77,41 +75,22 @@ async function startSlack(count: number): Promise<IScriptedServerHandle> {
   return handle;
 }
 
-/**
- * Sets the function's variables for one test; `afterEach` restores them.
- *
- * @param variables - the variables the Lambda would have, besides the bucket.
- */
-function stubFunctionEnvironment(variables: Readonly<Record<string, string>>): void {
-  vi.stubEnv(runnerEnvironmentVariables.bucket, bucket);
-  for (const [name, value] of Object.entries(variables)) {
-    vi.stubEnv(name, value);
-  }
+/** Starts the local S3 the bundled handler's `S3Client` talks to. */
+async function startS3(): Promise<ILambdaAcceptanceS3> {
+  const s3 = await startS3Endpoint();
+  stops.push(() => s3.stop());
+  return s3;
 }
 
 /**
- * Builds the handler over the bundle's data module, the in-memory S3 and loopback-only HTTP.
+ * Writes `template.yaml` with `monitor init --target aws-lambda` under `<directory>/deploy`.
  *
- * @param s3Client - the in-memory bucket.
- * @param data - the bundle's data module.
- * @returns the handler.
- */
-function createAcceptanceHandler(
-  s3Client: InMemoryS3ObjectClient,
-  data: IMonitorDataModule,
-): () => Promise<IRunOnceSummary> {
-  return createLambdaHandler(data, environment, {
-    s3Client,
-    httpRequester: new LoopbackOnlyHttpRequester(new NodeHttpRequester(new GlobalMonotonicClock())),
-    processRunner: new NodeChildProcessRunner(environment),
-  });
-}
-
-/**
- * Writes `template.yaml` with `monitor init --target aws-lambda`, whose writer is rooted at the working directory, so
- * the working directory is the scratch directory for the call.
+ * @remarks
+ * `monitor init` roots its writer at the working directory and refuses an absolute or outside `--output`, so the
+ * working directory is the scratch directory for the call. This holds because the `unit` project runs each file in its
+ * own forks-pool process and a file's tests run one after another; it would not under worker threads or `concurrent`.
  *
- * @param directory - the scratch directory; the file goes to `<directory>/deploy/template.yaml`.
+ * @param directory - the scratch directory.
  * @returns what `init` answered.
  */
 function writeDeployTemplate(directory: string): IMonitorWriteOutcome {
@@ -138,6 +117,13 @@ function readSlackBodies(slack: IScriptedServerHandle): ISlackWebhookBody[] {
     .map(({ body }): ISlackWebhookBody => JSON.parse(body) as ISlackWebhookBody);
 }
 
+/** Lists the text of every file under a directory. */
+function readTreeTexts(directory: string): string[] {
+  return readdirSync(directory, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) => readFileSync(join(entry.parentPath, entry.name), 'utf8'));
+}
+
 beforeAll(async () => {
   runtimeDirectory = await buildScratchRuntimes(scratchRoot);
 });
@@ -157,6 +143,7 @@ describe('the AWS Lambda runner, end to end (F48, M16 task 1023)', () => {
     const primary = await startTarget([200]);
     const secondary = await startTarget([500, 200]);
     const slack = await startSlack(2);
+    const s3 = await startS3();
     const bundle = await buildLambdaAcceptanceBundle({
       scratchRoot,
       runtimeDirectory,
@@ -165,13 +152,12 @@ describe('the AWS Lambda runner, end to end (F48, M16 task 1023)', () => {
       name: 'status-bundle-1',
       deno: null,
     });
-    stubFunctionEnvironment({
+    stubS3Environment(s3.origin, bucket, {
       SLACK_HOOK: `${slack.origin}/hook`,
       API_TOKEN: sentinels.values[0] ?? '',
       [runnerEnvironmentVariables.environment]: 'secondary',
     });
-    const s3Client = new InMemoryS3ObjectClient();
-    const handler = createAcceptanceHandler(s3Client, bundle.data);
+    const handler = await importBundledHandler(bundle.directory);
     vi.useFakeTimers({ toFake: ['Date'] });
 
     vi.setSystemTime(firstRunAt);
@@ -189,21 +175,32 @@ describe('the AWS Lambda runner, end to end (F48, M16 task 1023)', () => {
     expect(recoveredCard?.attachments).toHaveLength(1);
     expect(recoveredCard?.attachments[0]?.title).toContain('status');
     expect(recoveredCard?.attachments[0]?.text).not.toBe(failureCard?.attachments[0]?.text);
-    const keys = [...s3Client.objects.keys()].sort();
-    expect(keys).toEqual([
+    expect([...s3.objects.keys()].sort()).toEqual([
       `${bucket}/monitor-state.json`,
       `${bucket}/reports/2026-12-12T10-00-00.000Z.html`,
       `${bucket}/reports/2026-12-12T10-01-00.000Z.html`,
     ]);
-    const bundledRuntime: unknown = await import(
-      pathToFileURL(join(bundle.directory, 'function', 'index.mjs')).href
+    const stored = parseMonitorStateText(
+      s3.objects.get(`${bucket}/monitor-state.json`) ?? '',
+      new AjvCompilingValidatorSource().state(),
     );
-    expect(bundledRuntime).toHaveProperty('handler');
+    expect(stored.problem).toBeNull();
+    expect(stored.state.checks).toEqual([
+      expect.objectContaining({
+        name: 'status',
+        lastStatus: MonitorCheckStatus.passed,
+        lastRunAt: '2026-12-12T10:01:00.000Z',
+        consecutiveFailures: 0,
+        failingSince: null,
+      }),
+    ]);
   });
 
   it('m16-aws-acceptance-3', async () => {
     const primary = await startTarget([500]);
     const slack = await startSlack(1);
+    const s3 = await startS3();
+    const webhook = `${slack.origin}/hook`;
     const bundle = await buildLambdaAcceptanceBundle({
       scratchRoot,
       runtimeDirectory,
@@ -212,12 +209,11 @@ describe('the AWS Lambda runner, end to end (F48, M16 task 1023)', () => {
       name: 'status-bundle-3',
       deno: null,
     });
-    stubFunctionEnvironment({
-      SLACK_HOOK: `${slack.origin}/hook`,
+    stubS3Environment(s3.origin, bucket, {
+      SLACK_HOOK: webhook,
       API_TOKEN: sentinels.values[0] ?? '',
     });
-    const s3Client = new InMemoryS3ObjectClient();
-    const handler = createAcceptanceHandler(s3Client, bundle.data);
+    const handler: () => Promise<IRunOnceSummary> = await importBundledHandler(bundle.directory);
     const template = join(scratchRoot, 'deploy');
     const init = writeDeployTemplate(scratchRoot);
 
@@ -229,13 +225,13 @@ describe('the AWS Lambda runner, end to end (F48, M16 task 1023)', () => {
     expect(JSON.stringify(primary.listRecordedRequests()[0]?.headers)).toContain(
       sentinels.values[0] ?? '',
     );
-    const bundled = readdirSync(bundle.directory, { recursive: true, withFileTypes: true })
-      .filter((entry) => entry.isFile())
-      .map((entry) => join(entry.parentPath, entry.name));
-    expect(bundled.length).toBeGreaterThan(0);
-    expect(await sentinels.scanFiles([...bundled, join(template, 'template.yaml')])).toEqual([]);
-    expect(sentinels.scanTexts([...s3Client.objects.values()])).toEqual([]);
-    expect(sentinels.scanTexts(slack.listRecordedRequests().map(({ body }) => body))).toEqual([]);
-    expect(readFileSync(join(template, 'template.yaml'), 'utf8')).not.toContain('sk_live_');
+    expect(slack.listRecordedRequests()).toHaveLength(1);
+    const files = [...readTreeTexts(bundle.directory), ...readTreeTexts(template)];
+    const stored = [...s3.objects.values()];
+    const slackTexts = slack.listRecordedRequests().map(({ body }) => body);
+    expect(files.length).toBeGreaterThan(0);
+    expect(stored).toHaveLength(2);
+    expect(sentinels.scanTexts([...files, ...stored, ...slackTexts])).toEqual([]);
+    expect([...files, ...stored].filter((text) => text.includes(webhook))).toEqual([]);
   });
 });
