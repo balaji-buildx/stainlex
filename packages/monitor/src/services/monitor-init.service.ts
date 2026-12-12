@@ -8,6 +8,7 @@ import {
   cronIntervalReference,
   environmentBlockSlot,
   environmentNoteSlot,
+  deployReservedNamePrefix,
   installCommandSlot,
   monitorWorkflowTargets,
   runnerMinimumIntervalMs,
@@ -68,9 +69,12 @@ export class MonitorInitService {
       text: this.readTemplate(file.templateFileName),
     }));
     const collidingNames = target.isServerless
-      ? templates.flatMap(({ text }) =>
-          this.monitorDeployTemplateService.findParameterIdCollisions(text, names),
-        )
+      ? [
+          ...this.monitorDeployTemplateService.findReservedNames(names),
+          ...templates.flatMap(({ text }) =>
+            this.monitorDeployTemplateService.findParameterIdCollisions(text, names),
+          ),
+        ]
       : [];
     if (collidingNames.length > 0) {
       const diagnostics = [
@@ -216,7 +220,7 @@ export class MonitorInitService {
     return this.buildDiagnostic(
       'Monitor/InitParameterIdCollision',
       DiagnosticSeverity.error,
-      `The environment names ${names.join(', ')} cannot each become a distinct CloudFormation parameter id: an id keeps only letters and digits, may not be empty and may not repeat another name's id or one the template already uses. Nothing was written. Rename them in the checks.`,
+      `The environment names ${names.join(', ')} cannot be used in the deploy files: a CloudFormation parameter id keeps only letters and digits, may not be empty and may not repeat another name's id or one the template already uses, and no name may start with ${deployReservedNamePrefix}, which the deploy script keeps for its own variables. Nothing was written. Rename them in the checks.`,
     );
   }
 

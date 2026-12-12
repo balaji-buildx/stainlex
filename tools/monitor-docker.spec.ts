@@ -100,3 +100,31 @@ describe('the monitor daemon image files', () => {
     expect(compose).toMatch(/^\s+platform: linux\/amd64$/mu);
   });
 });
+
+const cloudRunDockerfile = readRepositoryFile(
+  'packages/monitor/templates/gcp-Dockerfile.cloud-run',
+);
+
+/** The Cloud Run Dockerfile's instruction lines: comments and blank lines dropped. */
+const cloudRunInstructions = cloudRunDockerfile
+  .split('\n')
+  .filter((line) => line.trim() !== '' && !line.trimStart().startsWith('#'))
+  .join('\n');
+
+describe('the Cloud Run image template', () => {
+  it('derives from the monitor image and adds the checks', () => {
+    expect(cloudRunInstructions).toContain('FROM stainlex-monitor\n');
+    expect(cloudRunInstructions).toContain('COPY --chown=node:node monitors /work/monitors');
+  });
+
+  it('starts monitor serve with the variables expanded', () => {
+    expect(cloudRunInstructions).toContain(
+      'ENTRYPOINT ["sh", "-c", "exec node /app/apps/cli/dist/main.js monitor serve --state \\"$STAINLEX_MONITOR_STATE\\" --report-prefix \\"$STAINLEX_MONITOR_REPORTS\\""]',
+    );
+    expect(cloudRunInstructions.match(/^ENTRYPOINT /gmu)).toHaveLength(1);
+  });
+
+  it('bakes no secret and sets no port', () => {
+    expect(cloudRunInstructions).not.toMatch(/\b(ENV|ARG|EXPOSE)\b/u);
+  });
+});
