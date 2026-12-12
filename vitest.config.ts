@@ -18,6 +18,7 @@ const processSpecs = [
   'packages/core/src/services/integrated-tree-check.pyright.spec.ts',
   'packages/core/src/services/integrated-tree-check.go.spec.ts',
   'apps/cli/src/services/cli-program.service.spec.ts',
+  'apps/cli/src/services/cli-program.monitor-serve.spec.ts',
   'apps/cli/src/services/cli-program.acceptance.spec.ts',
   'apps/cli/src/services/cli-program.diff.spec.ts',
   'apps/cli/src/services/cli-program.release.spec.ts',
