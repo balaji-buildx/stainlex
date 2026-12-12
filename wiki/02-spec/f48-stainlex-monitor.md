@@ -198,6 +198,28 @@ deploys; stainlex never deploys, hosts or phones home (D139, approved). Design:
 [M16 serverless runners design](../07-implementation/phase-3/m16-serverless-runners-design-v1.md); tasks 1000–1062:
 [M16 plan](../07-implementation/phase-3/m16-serverless-runners-plan-v1.md).
 
+*Note 2026-12-12, observed (task 1001, M16 G5):* the pinned Deno runs a script that uses all four vendored libraries with
+its binary and `DENO_DIR` read-only and only `/tmp` writable. Setup: a local linux/amd64 container (never a cloud) from the
+`deno` stage of `docker/monitor/Dockerfile` (Deno 2.9.8, downloaded from the `tools/seeds/deno.json` release URL and
+checked against its sha256, which the build enforces), plus `packages/monitor/sandbox/runscope-shim.ts` and the seeded
+`.cache/deno-dir`, both made read-only (`chmod -R a-w`), run as the non-root `node` user:
+
+```
+docker run --rm -i --network none --read-only --tmpfs /tmp --user node -e DENO_DIR=/opt/deno-dir IMAGE   deno run --no-prompt --cached-only --no-config --no-lock --v8-flags=--max-old-space-size=128 /shim/runscope-shim.ts < in.json
+```
+
+The script calls `moment`, `_`, `CryptoJS` and `chai` and sets variables from each. Observed: exit `0`, stderr empty,
+stdout `{"variables":{"m":"2026","u":"2,4","h":"0cc175b9c0f1b6a831c399e269772661","chai":"function"},"assertions":[],"logLines":[],"error":null}`.
+All four libraries load. Deno attempted no write: the run left only the test's own stderr file in `/tmp`, and a `touch`
+in `/opt/deno-dir` and in `/` each fails with `Read-only file system`, so a write would have shown on stderr as an error.
+Sizes unzipped: the Deno binary 96,055,992 bytes (**92 MB**, 91.6 MiB); `DENO_DIR` 108,415,976 bytes (**107 MB**,
+103.4 MiB; 1,221 files, including the SQLite analysis caches and their WAL files).
+
+**G5 answer:** yes, read-only works, so 1011 and 1021 need no copy of `DENO_DIR` to `/tmp`: they ship the binary and
+the cache read-only and point `DENO_DIR` at the cache. No fallback was taken. Had Deno needed to write, 1021 would copy
+`DENO_DIR` to `/tmp` once per cold start and the bundle summary would count its 107 MB against `/tmp`'s 512 MB minimum.
+Not tested here: Lambda's own runtime, its memory limit and its file ownership (the spike is the Linux layout only).
+
 ---
 
 **Depends on:** [F1](f01-openapi-ingestion.md), [F4](f04-diagnostics.md), [F6](f06-resources-and-methods.md),
