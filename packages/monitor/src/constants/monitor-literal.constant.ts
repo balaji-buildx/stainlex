@@ -30,7 +30,7 @@ export const formBodyPattern = /^[\w.~%+[\]-]+=[^&]*(?:&[\w.~%+[\]-]+=[^&]*)*$/u
 export const formContentType = 'application/x-www-form-urlencoded';
 
 /**
- * A value that is exactly one `{{name}}` or `{{env.NAME}}` template. An assertion value of this shape that resolves
- * to a finite decimal is compared as a number (2026-12-12).
+ * A value that is exactly one `{{name}}` or `{{env.NAME}}` template. The Runscope importer uses it to keep a templated
+ * `equal_number` value as written, graded with changes; the runner gives it no special meaning.
  */
 export const wholeTemplatePattern = /^\{\{\s*(?:env\.)?[A-Za-z_][A-Za-z0-9_]*\s*\}\}$/;

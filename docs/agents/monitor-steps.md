@@ -56,9 +56,10 @@ steps:
 ## `equals` with a number in the response
 
 `equals` compares a JSON number in the response with a text `value` as numbers: `{ source: json, path: $.remaining,
-is: equals, value: "{{count}}" }` holds for `"remaining": 5` when `count` is `5`. Every other comparison is as before:
-text against text stays text (`"01234"` does not equal `"1234"`), and `contains`, `hasKey`, `notEquals` and header
-`equals` read the value as text.
+is: equals, value: "{{count}}" }` holds for `"remaining": 5` when `count` is `5`. Every operator built on `equals`
+follows the same rule: `notEquals`, `contains` on an array and `hasValue`. Text against text stays text (`"01234"` does
+not equal `"1234"`), and `contains` and `notContains` on a string, `hasKey` and header `equals` read the value as
+text.
 
 ## Diagnostics
 

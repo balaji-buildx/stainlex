@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { MonitorCheckStatus } from '../enums/monitor-check-status.enum.js';
 import { MonitorFailureKind } from '../enums/monitor-failure-kind.enum.js';
 import { MonitorStepStatus } from '../enums/monitor-step-status.enum.js';
+import type { IBundledFile } from '../interfaces/i-bundled-file.js';
 import type { IMonitorHttpExchange } from '../interfaces/i-monitor-http-exchange.js';
 import type { IMonitorHttpRequest } from '../interfaces/i-monitor-http-request.js';
 import type { IMonitorRunOnceRequest } from '../interfaces/i-monitor-run-once-request.js';
@@ -70,7 +71,7 @@ function runUseChecks(requests: IMonitorHttpRequest[]): Promise<IMonitorRunRepor
 
 /** Runs the given check files once over memory, every request answered 200 with a token, recording each. */
 async function runChecks(
-  files: ReadonlyArray<{ path: string; text: string }>,
+  files: readonly IBundledFile[],
   requests: IMonitorHttpRequest[],
 ): Promise<IMonitorRunReport> {
   const clock = new FakeClock();
@@ -153,7 +154,7 @@ describe('a use step at run time (F48, 2026-12-12)', () => {
   });
 
   /** One hourly check file, from its body lines. */
-  const fileOf = (name: string, lines: readonly string[]): { path: string; text: string } => ({
+  const fileOf = (name: string, lines: readonly string[]): IBundledFile => ({
     path: `monitors/${name}.monitor.yml`,
     text: [`name: ${name}`, 'schedule: { every: 1h }', ...lines, ''].join('\n'),
   });

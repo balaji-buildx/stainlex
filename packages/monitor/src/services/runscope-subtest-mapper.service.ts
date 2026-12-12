@@ -100,15 +100,16 @@ export class RunscopeSubtestMapperService {
   }
 
   /**
-   * Another environment than the caller's, which only `use_parent_environment: false` asks for: with `true`, the
-   * subtest runs in the caller's environment and `environment_uuid` is not used (read from the field's name; fix
-   * round 4), so nothing is reported. A `use` step always runs in the caller's environment.
+   * Another environment than the caller's, which only `use_parent_environment: false` asks for (manual). With `true`,
+   * the subtest runs in the caller's environment and `environment_uuid` is not used: that reading of the field's
+   * name is UNCONFIRMED (fix round 4), so a non-empty `environment_uuid` under `true` is listed, `exact`, with the
+   * value found (fix round 5), and an empty one is silent. A `use` step always runs in the caller's environment.
    */
   private reportEnvironment(step: IRunscopeStep, site: IImportSite): IImportItem[] {
-    if (step.use_parent_environment !== false) {
-      return [];
-    }
     const environment = step.environment_uuid ?? '';
+    if (step.use_parent_environment !== false) {
+      return environment === '' ? [] : [this.reportIgnoredEnvironment(environment, site)];
+    }
     const named =
       environment === '' ? 'an environment the export does not name' : `environment ${environment}`;
     return [
@@ -118,6 +119,15 @@ export class RunscopeSubtestMapperService {
         'Set the variables the used check needs before the use step, or give this check that environment.',
       ),
     ];
+  }
+
+  /** The `environment_uuid` a subtest with `use_parent_environment: true` names, read as not used (UNCONFIRMED). */
+  private reportIgnoredEnvironment(environment: string, site: IImportSite): IImportItem {
+    return this.itemBuilder.exact(
+      this.itemBuilder.child(site, 'environment_uuid'),
+      `The subtest names environment ${environment} with use_parent_environment: true; it is read as not used, so the use step runs in this check's environment. That reading is UNCONFIRMED.`,
+      "Check in Runscope that this subtest runs in the calling test's environment.",
+    );
   }
 
   private reportAssertion(assertion: IRunscopeAssertion, at: IImportSite): IImportItem {
