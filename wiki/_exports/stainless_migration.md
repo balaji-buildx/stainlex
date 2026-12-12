@@ -2658,11 +2658,14 @@ Marketplace packages, `postmanlabs/runscope-to-postman` and public gists; read a
 (134 uses, `value: null`, mapped to `notEmpty`) and `has_value` (37 uses) to the confirmed comparisons, header values
 written as a plain string as well as an array, a variable `name` of `null`, and `null` for `multipart_form`.
 They also showed the secret scan moving benign values: JIRA body keys such as `propertyKey` and `fieldKey`, camel-case
-URL path segments, image URLs and `{{random_int(1,20)}}`. So a name now counts as secret-shaped by `key` only after a
-credential word (`apiKey`, `X-API-Key`, `access_key`), `auth` no longer counts inside `author`, and a value counts by
-entropy only when it is one run of URL-safe or base64 characters with a digit and a letter. Credential names,
-`Bearer` and `Basic` values, JWTs and prefixed tokens are moved as before, so no secret value is written (F48
-acceptance 7). Runscope's built-in template functions, of which only `random_int` is seen
+URL path segments, image URLs and `{{random_int(1,20)}}`. Fix round 3 (2026-12-12, after a review found a narrower
+rule writing real keys) keeps detection at least as strong as before: the base names (`auth`, `token`, `secret`,
+`password`, `cookie`, `session`, `signature`) and `key` after a credential word are secret whatever the value; any
+other name with `key` (`merchantKey`, `x-functions-key`, a query `?key=`) is secret when its value is a token of 12 or
+more non-blank characters with a digit; and the entropy test (20 or more characters, no whitespace, 4 bits per
+character) skips only URLs, camel-case words and whole template-function calls. So `propertyKey: comment-prop` stays,
+and hex keys and symbol-laden passwords move. When in doubt a value is moved: a false positive costs one environment
+variable. The gate spec plants these shapes and asserts none is written (F48 acceptance 7). Runscope's built-in template functions, of which only `random_int` is seen
 (`{{random_int(1,20)}}`, `{{random_int(2,6)}}`), have no stainlex equivalent: check-file templates read only
 `{{name}}` and `{{env.NAME}}`. The importer lists each call under "Needs attention" and grades the step manual (fix round 1: it
 would send the call as text), saying to compute the value in a before script instead. The BlazeMeter test-detail spec

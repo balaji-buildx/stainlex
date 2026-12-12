@@ -102,7 +102,7 @@ export class LiteralSecretScannerService {
     return (
       value !== '' &&
       isLiteral &&
-      (this.secretShapeService.isSecretName(name) ||
+      (this.secretShapeService.isSecretName(name, value) ||
         this.secretShapeService.isSecretValue(
           value,
           this.secretShapeService.toHeaderName(candidate),

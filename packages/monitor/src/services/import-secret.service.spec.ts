@@ -535,6 +535,34 @@ describe('ImportSecretService and benign values real exports hold (2026-12-12)',
   });
 });
 
+describe('ImportSecretService, the review probes (fix round 3)', () => {
+  it('moves a hex functions key, a hex ?key=, a password with symbols and a hex merchantKey', () => {
+    const probes = [
+      '9f86d081884c7d659a2feaa0c55ad015',
+      '9f86d081884c7d659a2feaa0c55ad016',
+      'S3cr3t!Passw0rd#2024xyz',
+      'a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6',
+    ];
+    const [functionsKey = '', queryKey = '', password = '', merchantKey = ''] = probes;
+    const file = checkOf([
+      {
+        request: {
+          method: 'POST',
+          url: `https://maps.example.test/geo?key=${queryKey}`,
+          headers: { 'x-functions-key': functionsKey },
+          json: { pwd: password, merchantKey },
+        },
+      },
+    ]);
+
+    const outcome = importSecret.moveSecrets(file, noEnvironments);
+
+    const written = JSON.stringify(outcome.file);
+    expect(probes.filter((probe) => written.includes(probe))).toEqual([]);
+    expect(outcome.movedSecrets).toHaveLength(4);
+  });
+});
+
 describe('ImportSecretService and basicAuth (2026-12-12)', () => {
   it('keeps templated basicAuth values and moves a literal password', () => {
     const file = checkOf([

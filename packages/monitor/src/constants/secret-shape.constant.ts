@@ -1,16 +1,27 @@
 /**
- * Key, header and variable names that hold a secret (design §11, ruled 2026-12-10). Narrowed 2026-12-12 against real
- * Runscope exports: `key` counts only after a credential word (`apiKey`, `X-API-Key`, `access_key`), so a JIRA
- * `propertyKey` or `fieldKey` is not a secret, and `auth` does not count in `author` or `authority`.
+ * Key, header and variable names that hold a secret whatever their value (design §11, ruled 2026-12-10): the base
+ * words, and `key` after a credential word (`apiKey`, `X-API-Key`, `access_key`, `secretKey`).
  */
 export const secretNamePattern =
-  /auth(?!or(?!iz))|token|secret|password|cookie|session|signature|(?:api|access|private|client|app|consumer|subscription|signing|encryption|master|license)[-_ ]?key/i;
+  /auth|token|secret|password|cookie|session|signature|(?:api|access|private|client|app|consumer|subscription|signing|encryption|master|license)[-_ ]?key/i;
+
+/** Any other name with `key` in it (`merchantKey`, `x-functions-key`, `propertyKey`), secret by its value (`keyedSecretValuePattern`). */
+export const keyNamePattern = /key/i;
 
 /**
- * The shape a secret judged by entropy alone has (2026-12-12): one run of URL-safe or base64 characters with at least
- * one digit and one letter. A camel-case word, a URL or a piece of text is long and varied, but not a credential.
+ * The value a `keyNamePattern` name holds when it is a secret (fix round 3, 2026-12-12): a token of 12 or more
+ * characters with no whitespace and at least one digit, so `merchantKey: a1b2…` is moved and a JIRA
+ * `propertyKey: comment-prop` is not.
  */
-export const secretTokenShapePattern = /^(?=.*\d)(?=.*[A-Za-z])[\w+/=.~-]+$/;
+export const keyedSecretValuePattern = /^(?=.*\d)\S{12,}$/;
+
+/**
+ * Long values the entropy test never judges a secret (fix round 3, 2026-12-12): a URL, whose secret parts the URL
+ * walk judges one by one; a camel-case word such as a path segment `moveScreenFieldByNeighbours`; and a whole
+ * Runscope template function call such as `{{random_int(1,20)}}`.
+ */
+export const nonSecretLongValuePattern =
+  /^[a-z][a-z0-9+.-]*:\/\/|^[a-z]+(?:[A-Z][a-z]+)+$|^\{\{\s*[A-Za-z_]\w*\([^{}]*\)\s*\}\}$/;
 
 /** A `Bearer` or `Basic` credential. */
 export const credentialShapePattern = /^(?:Bearer|Basic)\s+\S+$/i;

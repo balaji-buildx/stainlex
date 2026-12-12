@@ -48,7 +48,7 @@ export class ImportSecretService {
     if (value === '' || !this.isLiteral(value)) {
       return SecretVerdict.plain;
     }
-    if (this.secretShapeService.isSecretName(name)) {
+    if (this.secretShapeService.isSecretName(name, value)) {
       return SecretVerdict.secretName;
     }
     return this.secretShapeService.isSecretValue(value, headerName)

@@ -8,6 +8,7 @@ describe('SecretShapeService', () => {
   it.each([
     'Authorization',
     'Authentication',
+    'author',
     'X-API-Key',
     'apiKey',
     'api_key',
@@ -18,23 +19,29 @@ describe('SecretShapeService', () => {
     'sessionId',
     'client_secret',
     'Set-Cookie',
-  ])('knows %s as a secret name', (name) => {
-    expect(secretShape.isSecretName(name)).toBe(true);
+  ])('knows %s as a secret name, whatever its value', (name) => {
+    expect(secretShape.isSecretName(name, 'x')).toBe(true);
   });
 
   it.each([
-    'Content-Type',
-    'Accept',
-    'cardId',
-    'key',
-    'propertyKey',
-    'fieldKey',
-    'roleKey',
-    'userKey',
-    'monkey',
-    'author',
-  ])('does not know %s as a secret name', (name) => {
-    expect(secretShape.isSecretName(name)).toBe(false);
+    ['x-functions-key', '9f86d081884c7d659a2feaa0c55ad015'],
+    ['merchantKey', 'a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6'],
+    ['key', '9f86d081884c7d659a2feaa0c55ad016'],
+    ['propertyKey', 'p4ssw0rd-like-1'],
+  ])('knows %s as a secret name when its value is token-shaped', (name, value) => {
+    expect(secretShape.isSecretName(name, value)).toBe(true);
+  });
+
+  it.each([
+    ['Content-Type', 'application/json'],
+    ['cardId', 'c_123456789012'],
+    ['propertyKey', 'comment-prop'],
+    ['fieldKey', 'description'],
+    ['userKey', 'admin'],
+    ['key', 'test-workflow-property'],
+    ['roleKey', 'jira-software'],
+  ])('does not know %s: %j as a secret name', (name, value) => {
+    expect(secretShape.isSecretName(name, value)).toBe(false);
   });
 
   it.each([
@@ -44,6 +51,7 @@ describe('SecretShapeService', () => {
     'sk_live_51HabcdEFGH',
     'aZ3kP9xQ7mR2tW5yB8nC1vD4',
     'dXNlcjpwYXNzd29yZDEyMzQ1Ng==',
+    'S3cr3t!Passw0rd#2024xyz',
   ])('knows %s as a secret value', (value) => {
     expect(secretShape.isSecretValue(value, '')).toBe(true);
   });
@@ -56,7 +64,6 @@ describe('SecretShapeService', () => {
     'cards.retrieve',
     'moveScreenFieldByNeighbours',
     'https://logo.clearbit.com/jira.atlassian.com?s=128',
-    "||'holder':|'type':'group','parameter':'administrators'|",
     '{{random_int(1,20)}}',
   ])('does not know %j as a secret value', (value) => {
     expect(secretShape.isSecretValue(value, '')).toBe(false);
