@@ -82,6 +82,10 @@ describe('JsonFileMonitorStateStore (F48, task 937)', () => {
     expect(outcome.problem).toContain('not valid JSON');
     writeFileSync(path, '{"schemaVersion":2,"checks":[]}');
     expect((await store.read(path)).problem).toContain('state format');
+    writeFileSync(path, 'secret-body-text');
+    const echoed = await store.read(path);
+    expect(echoed.problem).toBe('it is not valid JSON');
+    expect(echoed.problem).not.toContain('secret-body-text');
   });
 
   it('never writes a response body or a secret', async () => {

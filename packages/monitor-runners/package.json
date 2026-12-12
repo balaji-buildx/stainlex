@@ -16,6 +16,7 @@
     "test": "vitest run --root ../.. --project unit --project unit-process packages/monitor-runners/"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "3.1185.0",
     "@stainlex/conformance": "workspace:*",
     "@stainlex/monitor": "workspace:*",
     "@stainlex/writer-kit": "workspace:*",

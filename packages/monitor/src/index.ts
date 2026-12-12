@@ -89,7 +89,8 @@ export { AjvCompilingValidatorSource } from './services/ajv-compiling.validator-
 export { PrecompiledValidatorSource } from './services/precompiled.validator-source.js';
 export { monitorCheckFileSchema } from './schemas/monitor-check-file.schema.js';
 export { monitorEnvironmentsFileSchema } from './schemas/monitor-environments-file.schema.js';
-export { defaultStepTimeoutMs } from './constants/monitor-defaults.constant.js';
+export { daemonReportsKept, defaultStepTimeoutMs } from './constants/monitor-defaults.constant.js';
+export { isRunReportName } from './services/run-report-name.function.js';
 export {
   credentialShapePattern,
   jwtShapePattern,
@@ -194,6 +195,11 @@ export type { IScheduleInterval } from './interfaces/i-schedule-interval.js';
 export type { ITransitionInput } from './interfaces/i-transition-input.js';
 export { monitorStateSchema } from './schemas/monitor-state.schema.js';
 export { CheckTransitionService } from './services/check-transition.service.js';
+export {
+  emptyMonitorState,
+  parseMonitorStateText,
+  toMonitorStateText,
+} from './services/monitor-state-text.function.js';
 export { JsonFileMonitorStateStore } from './services/json-file.monitor-state-store.js';
 export { FileRunReportStore } from './services/file.run-report-store.js';
 export type { ICallCredentials } from './interfaces/i-call-credentials.js';
