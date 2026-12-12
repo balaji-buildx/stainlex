@@ -1,4 +1,3 @@
-
 import { DomainException } from '@stainlex/diagnostics';
 
 import { httpStatusText } from '../constants/http-status-text.constant.js';

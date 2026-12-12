@@ -82,4 +82,25 @@ describe('SlackRunContextService', () => {
     );
     expect(outside.editCheckPaths.size).toBe(0);
   });
+
+  it('gives no link to a relative check path that climbs out of the root', () => {
+    const links = service.resolveLinks(
+      buildRequest('api', 'api'),
+      loadChecks('../monitors'),
+      redactionSet,
+    );
+    expect(links.editCheckPaths.size).toBe(0);
+  });
+
+  it('keeps a relative check path that folds back inside the root', () => {
+    const links = service.resolveLinks(
+      buildRequest('api', 'api'),
+      loadChecks('x/../monitors'),
+      redactionSet,
+    );
+    expect([...links.editCheckPaths.values()]).toEqual([
+      'monitors/a.monitor.yml',
+      'monitors/sub/b.monitor.yml',
+    ]);
+  });
 });

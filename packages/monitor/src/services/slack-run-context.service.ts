@@ -120,19 +120,31 @@ export class SlackRunContextService {
     );
   }
 
-  /** The segments of a path, `\` read as `/`, with `.` and `..` folded away; a root segment (`""` or `C:`) leads. */
+  /**
+   * The segments of a path, `\` read as `/`, with `.` and `..` folded away. An absolute path leads with its root
+   * segment (`""` or `C:`), which `..` never removes; a relative path keeps a `..` that climbs above its start, so it
+   * never matches a root.
+   */
   private splitSegments(path: string): string[] {
+    const isAbsolute = absolutePattern.test(path);
     const segments: string[] = [];
     for (const part of path.replaceAll('\\', '/').split('/')) {
       if (part === '..') {
-        if (segments.length > 1) {
-          segments.pop();
-        }
+        this.climb(segments, isAbsolute);
       } else if (part !== '.' && (part !== '' || segments.length === 0)) {
         segments.push(part);
       }
     }
     return segments;
+  }
+
+  /** One `..`: drops the last segment, but never an absolute path's root; a relative path past its start keeps it. */
+  private climb(segments: string[], isAbsolute: boolean): void {
+    if (segments.length > (isAbsolute ? 1 : 0) && segments.at(-1) !== '..') {
+      segments.pop();
+    } else if (!isAbsolute) {
+      segments.push('..');
+    }
   }
 
   /**

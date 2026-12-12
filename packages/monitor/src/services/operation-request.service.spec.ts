@@ -85,10 +85,10 @@ describe('OperationRequestService', () => {
       'accounts.cards.list',
       { account_id: 'a1' },
       apiModel,
-      cardsStepContext(apiModel, { CARDS_USER: 'usér', CARDS_PASS: 'päss:wörd' }),
+      cardsStepContext(apiModel, { CARDS_USER: 'usÃ©r', CARDS_PASS: 'pÃ¤ss:wÃ¶rd' }),
     );
     expect(built.request?.headers.authorization).toBe(
-      `Basic ${Buffer.from('usér:päss:wörd').toString('base64')}`,
+      `Basic ${Buffer.from('usÃ©r:pÃ¤ss:wÃ¶rd').toString('base64')}`,
     );
   });
 
