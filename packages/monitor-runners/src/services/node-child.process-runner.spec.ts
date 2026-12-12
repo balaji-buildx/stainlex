@@ -61,6 +61,15 @@ describe('NodeChildProcessRunner', () => {
     expect(outcome.outputHead).toBe('0123');
   });
 
+  it('never splits a surrogate pair when it cuts the output', async () => {
+    const outcome = await runner.run(
+      toNodeRequest('process.stdout.write("ab\u{1F600}cd")', { outputLimitChars: 3 }),
+    );
+
+    expect(outcome.stdout).toBe('cd');
+    expect(outcome.outputHead).toBe('ab');
+  });
+
   it('kills a child that runs past its time limit', async () => {
     const outcome = await runner.run(
       toNodeRequest('setTimeout(() => undefined, 60000)', { timeoutMs: 200 }),

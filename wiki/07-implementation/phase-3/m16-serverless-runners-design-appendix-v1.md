@@ -99,6 +99,8 @@ Only the members the adapters call; the real clients are bound in the entries, t
 `IRunOnceSummary` (new): `checks`, `failed`, `messagesSent`, `isLeaseHeld`. The entries read their bucket names and
 table names from environment variables named in §D (names to confirm).
 
+**Dated 2026-12-12 (controller, review of 1021).** The Lambda `handler` takes no event parameter, so there is no `IScheduledInvocation`: a scheduled invocation carries nothing the run reads. The Lambda timer is `GlobalTimer` (1007, P3), not `NodeTimer`; the Lambda parts also use `GlobalClock`, `GlobalMonotonicClock` and `GlobalRandom`.
+
 ## §B. The bundle
 
 ### B.1 Layout

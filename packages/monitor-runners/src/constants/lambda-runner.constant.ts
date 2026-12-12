@@ -25,7 +25,7 @@ const layerDirectory = posix.dirname(posix.dirname(lambdaLayerPaths.denoBinary))
  * `lambdaLayerPaths` so the bundle's layout stays the one copy.
  */
 export const lambdaLayerMount = {
-  /** From the Deno binary to the mount: `../..`. */
+  /** From the Deno binary's own path (not its directory) to the mount: resolve the binary's path against it. */
   fromDenoBinary: posix.relative(lambdaLayerPaths.denoBinary, layerDirectory),
   /** The seeded `DENO_DIR`, from the mount. */
   denoDirectory: posix.relative(layerDirectory, lambdaLayerPaths.denoDirectory),

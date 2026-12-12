@@ -1,4 +1,4 @@
-import { dirname, join, resolve } from 'node:path';
+import { join, resolve } from 'node:path';
 
 import {
   BundledApiModelLoader,
@@ -51,7 +51,7 @@ function createScriptSandbox(
   if (config.denoPath === null) {
     return new RefusingScriptSandbox();
   }
-  const layerMount = resolve(dirname(config.denoPath), lambdaLayerMount.fromDenoBinary);
+  const layerMount = resolve(config.denoPath, lambdaLayerMount.fromDenoBinary);
   return new DenoScriptSandbox(
     adapters.processRunner,
     new EnvToolchain(config.denoPath),

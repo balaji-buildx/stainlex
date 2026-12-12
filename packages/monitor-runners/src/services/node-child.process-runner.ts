@@ -49,11 +49,11 @@ export class NodeChildProcessRunner implements IProcessRunner {
         return;
       }
       child.stdout?.setEncoding('utf8').on('data', (chunk: string) => {
-        outcome.stdout = (outcome.stdout + chunk).slice(-request.outputLimitChars);
+        outcome.stdout = keepTail(outcome.stdout + chunk, request.outputLimitChars);
         appendCombinedOutput(outcome, chunk, request.outputLimitChars);
       });
       child.stderr?.setEncoding('utf8').on('data', (chunk: string) => {
-        outcome.stderr = (outcome.stderr + chunk).slice(-request.outputLimitChars);
+        outcome.stderr = keepTail(outcome.stderr + chunk, request.outputLimitChars);
         appendCombinedOutput(outcome, chunk, request.outputLimitChars);
       });
       const timer = setTimeout(() => {
@@ -113,6 +113,30 @@ export class NodeChildProcessRunner implements IProcessRunner {
 }
 
 /**
+ * Keeps the end of a text, never starting it with half of a surrogate pair.
+ *
+ * @param text - what a stream has written so far.
+ * @param limitChars - how much to keep.
+ * @returns at most the last `limitChars` characters.
+ */
+function keepTail(text: string, limitChars: number): string {
+  const tail = text.slice(-limitChars);
+  return /^[\uDC00-\uDFFF]/.test(tail) ? tail.slice(1) : tail;
+}
+
+/**
+ * Keeps the start of a text, never ending it with half of a surrogate pair.
+ *
+ * @param text - what a stream has written so far.
+ * @param limitChars - how much to keep.
+ * @returns at most the first `limitChars` characters.
+ */
+function keepHead(text: string, limitChars: number): string {
+  const head = text.slice(0, limitChars);
+  return text.length > limitChars && /[\uD800-\uDBFF]$/.test(head) ? head.slice(0, -1) : head;
+}
+
+/**
  * Adds a chunk to the combined output's head and tail, and records whether anything was dropped.
  *
  * @param outcome - the outcome being filled.
@@ -125,8 +149,8 @@ function appendCombinedOutput(
   limitChars: number,
 ): void {
   const combined = outcome.output + chunk;
-  outcome.outputHead = (outcome.outputHead + chunk).slice(0, limitChars);
+  outcome.outputHead = keepHead(outcome.outputHead + chunk, limitChars);
   outcome.outputChars += chunk.length;
-  outcome.output = combined.slice(-limitChars);
+  outcome.output = keepTail(combined, limitChars);
   outcome.isOutputCut = outcome.isOutputCut || outcome.output.length < combined.length;
 }

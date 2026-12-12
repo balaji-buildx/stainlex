@@ -1,3 +1,5 @@
+import { resolve } from 'node:path';
+
 import {
   AjvCompilingValidatorSource,
   MonitorBundleTarget,
@@ -13,7 +15,8 @@ import type {
 import { describe, expect, it } from 'vitest';
 
 import { runnerEnvironmentVariables } from '../constants/runner-environment.constant.js';
-import type { ILambdaRunnerAdapters } from '../interfaces/i-lambda-runner-adapters.js';
+import type { ISpecCheckOptions } from './spec-check-options.spec-support.js';
+import type { ISpecLambdaAdapters } from './spec-lambda-adapters.spec-support.js';
 import type { IRunnerEnvironment } from '../ports/runner-environment.port.js';
 import { createLambdaHandler } from './aws-lambda.handler-factory.js';
 import { InMemoryS3ObjectClient } from './in-memory-s3.spec-support.js';
@@ -27,14 +30,7 @@ function fakeEnvironment(variables: Record<string, string>): IRunnerEnvironment 
 }
 
 /** A check that GETs one URL and asserts the status, with an optional Slack route and script. */
-function check(options: {
-  name: string;
-  url?: string;
-  path?: string;
-  status?: number;
-  isRouted?: boolean;
-  script?: string;
-}): string {
+function check(options: ISpecCheckOptions): string {
   return [
     `name: ${options.name}`,
     'schedule: { every: 1h }',
@@ -73,13 +69,10 @@ function fakeData(checks: readonly string[], hasScripts = false): IMonitorDataMo
 }
 
 /** The adapters over memory: the requests sent are recorded, every one answered with `status`. */
-function fakeAdapters(status = 200): {
-  adapters: ILambdaRunnerAdapters;
-  s3Client: InMemoryS3ObjectClient;
-  sent: IMonitorHttpRequest[];
-} {
+function fakeAdapters(status = 200): ISpecLambdaAdapters {
   const s3Client = new InMemoryS3ObjectClient();
   const sent: IMonitorHttpRequest[] = [];
+  const processRequests: IChildProcessRequest[] = [];
   const httpRequester: IHttpRequester = {
     send: (request) => {
       sent.push(request);
@@ -93,10 +86,23 @@ function fakeAdapters(status = 200): {
     },
   };
   const processRunner: IProcessRunner = {
-    run: (request: IChildProcessRequest): Promise<IChildProcessOutcome> =>
-      Promise.reject(new Error(`no process may start: ${request.command}`)),
+    run: (request: IChildProcessRequest): Promise<IChildProcessOutcome> => {
+      processRequests.push(request);
+      return Promise.resolve({
+        exitCode: null,
+        signal: null,
+        timedOut: false,
+        spawnError: 'recorded, not started',
+        stdout: '',
+        stderr: '',
+        output: '',
+        outputHead: '',
+        outputChars: 0,
+        isOutputCut: false,
+      });
+    },
   };
-  return { adapters: { s3Client, httpRequester, processRunner }, s3Client, sent };
+  return { adapters: { s3Client, httpRequester, processRunner }, s3Client, sent, processRequests };
 }
 
 const baseVariables = { [runnerEnvironmentVariables.bucket]: bucket };
@@ -199,6 +205,22 @@ describe('createLambdaHandler (F48, M16 task 1021)', () => {
     expect(build({ STAINLEX_MONITOR_BUCKET: 'secret-bucket/with-slash' })).not.toThrow(
       /secret-bucket/,
     );
+  });
+
+  it('runs a script on the layer mounted at /opt', async () => {
+    const { adapters, processRequests } = fakeAdapters();
+    const handler = createLambdaHandler(
+      fakeData([check({ name: 'a', script: 'log(1)' })], true),
+      fakeEnvironment({ ...baseVariables, STAINLEX_TOOLCHAIN_DENO: '/opt/bin/deno' }),
+      adapters,
+    );
+
+    await handler();
+
+    const [request] = processRequests;
+    expect(request?.command).toBe('/opt/bin/deno');
+    expect(request?.environment).toMatchObject({ DENO_DIR: resolve('/opt/deno-dir') });
+    expect(request?.args.at(-1)).toBe(resolve('/opt/sandbox/runscope-shim.ts'));
   });
 
   it('fails the cold start when the bundle has scripts and Deno is not named', () => {
