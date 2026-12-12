@@ -176,6 +176,24 @@ Then give the workflow your secrets:
 A check scheduled more often than every 5 minutes raises `Monitor/ScheduleBelowRunnerMinimum`: CI cannot run that
 fast. If the scheduler ever stops, nothing runs and nothing is sent; stainlex cannot alert on its own silence.
 
+### Or run it off your production cloud
+
+If production and the monitor share one cloud account, an outage there silences both. stainlex can run the same checks
+on AWS Lambda, Cloudflare Workers or GCP Cloud Run instead of CI. It writes the files; you run every deploy command
+yourself (stainlex never deploys, hosts or phones home):
+
+```sh
+stainlex monitor bundle --target cloudflare-workers
+stainlex monitor init --target cloudflare-workers
+```
+
+Use `aws-lambda` for Lambda; Cloud Run needs `monitor init --target gcp-cloud-run` and no bundle. **Imported Runscope
+scripts need Deno, which Workers do not support**: `monitor bundle --target cloudflare-workers` refuses them
+(`Monitor/BundleScriptUnsupported`), so use Lambda or Cloud Run for those. Every runner fires once a minute and takes
+the same `{{env.NAME}}` secrets. Costs, limits and the commands per provider are in
+[Run your monitor off your production cloud](../../docs/agents/monitor-off-production-cloud.md); a short form is in the
+[agent guide](../../docs/agents/monitor.md) section 7.
+
 ## 7. The first Slack message
 
 By default stainlex posts when a check fails, and again when it recovers. Run the workflow with a check that
