@@ -195,7 +195,7 @@ describe('RunscopeImportPlannerService (final review B-I1 to B-I3)', () => {
       testName: 'token-then-resource',
       stepIndex: 0,
       sourcePath: '/steps/0/url',
-      conversion: ImportConversion.withChanges,
+      conversion: ImportConversion.manual,
     });
     expect(found[0]?.action).toContain('variables.set');
     expect(

@@ -14,8 +14,8 @@ import { buildCheckFileLoader } from './check-file-loader.spec-support.js';
  * showed (a 2019 bucket export and 31 public exports, read as evidence and never copied). A string `version`, `null`
  * description, assertion values, trigger token, variable name and `multipart_form`, plain-string scripts and header
  * values, `not_empty`, a subtest of a test the import lacks, Basic auth built from variables, and one literal Basic
- * password planted as a sentinel. One step's extraction has a `null` name and is reported as manual, as in the public
- * exports (3 of about 600 steps), so the ten steps convert at 90%.
+ * password planted as a sentinel. One step's extraction has a `null` name, as in the public exports (3 of about 600
+ * steps); it is left out with changes, since nothing could read it.
  */
 
 const sentinels = new SecretSentinelScanner(1);

@@ -253,9 +253,9 @@ export class RunscopeStepMapperService {
     ];
     return texts.flatMap(({ at, text }) =>
       [...text.matchAll(runscopeTemplateFunctionPattern)].map(([call]) =>
-        this.itemBuilder.withChanges(
+        this.itemBuilder.manual(
           at,
-          `The template ${call} calls a Runscope built-in function; stainlex templates read only {{name}} and {{env.NAME}}, so it is sent as written.`,
+          `The template ${call} calls a Runscope built-in function; stainlex templates read only {{name}} and {{env.NAME}}, so it is sent as written and the step needs an edit.`,
           'Compute the value in a before script, set it with variables.set, and read it as {{name}}.',
         ),
       ),

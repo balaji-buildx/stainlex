@@ -21,9 +21,9 @@ export class RunscopeExtractionMapperService {
   ) {}
 
   /**
-   * Maps one extraction. The name becomes `as`; a missing or empty name, which nothing could read, and a source name
-   * not on the mapping page are `manual`, and an UNCONFIRMED source is matched by its documented name with the
-   * assumption recorded.
+   * Maps one extraction. The name becomes `as`; a missing or empty name, which nothing could read, is left out with
+   * changes (fix round 1: the check still runs unedited); a source name not on the mapping page is `manual`, and an
+   * UNCONFIRMED source is matched by its documented name with the assumption recorded.
    *
    * @param variable - the Runscope variable.
    * @param site - the variable's site.
@@ -67,10 +67,9 @@ export class RunscopeExtractionMapperService {
 
   /** The finding for an extraction with no variable name: nothing could read it, so it is not written. */
   private reportUnnamed(site: IImportSite): IImportItem {
-    return this.itemBuilder.manual(
+    return this.itemBuilder.withChanges(
       this.itemBuilder.child(site, 'name'),
-      'The extraction has no variable name, so no later step can read it.',
-      'Name the variable in Runscope and import again, or add the extraction by hand.',
+      'The extraction has no variable name, so no step could read it; it is left out, and the check runs as before.',
     );
   }
 

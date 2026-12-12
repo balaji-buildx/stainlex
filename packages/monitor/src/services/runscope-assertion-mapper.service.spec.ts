@@ -235,7 +235,7 @@ describe('RunscopeExtractionMapperService (mapping page section 4)', () => {
     expect(extract('response_json', 'x').value?.as).toBe('myVar');
   });
 
-  it.each([null, ''])('reports a variable named %j as manual and writes no extraction', (name) => {
+  it.each([null, ''])('leaves out a variable named %j with changes, no action', (name) => {
     const mapped = extractionMapper.mapExtraction(
       { source: 'response_json', property: '', name },
       stepSite,
@@ -244,7 +244,8 @@ describe('RunscopeExtractionMapperService (mapping page section 4)', () => {
     expect(mapped.items).toHaveLength(1);
     expect(mapped.items[0]).toMatchObject({
       sourcePath: '/steps/0/name',
-      conversion: ImportConversion.manual,
+      conversion: ImportConversion.withChanges,
+      action: null,
     });
   });
 

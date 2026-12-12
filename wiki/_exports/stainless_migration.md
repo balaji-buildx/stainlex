@@ -2664,8 +2664,8 @@ entropy only when it is one run of URL-safe or base64 characters with a digit an
 `Bearer` and `Basic` values, JWTs and prefixed tokens are moved as before, so no secret value is written (F48
 acceptance 7). Runscope's built-in template functions, of which only `random_int` is seen
 (`{{random_int(1,20)}}`, `{{random_int(2,6)}}`), have no stainlex equivalent: check-file templates read only
-`{{name}}` and `{{env.NAME}}`. The importer lists each call under "Needs attention" (with changes) and says to compute
-the value in a before script instead. The BlazeMeter test-detail spec
+`{{name}}` and `{{env.NAME}}`. The importer lists each call under "Needs attention" and grades the step manual (fix round 1: it
+would send the call as text), saying to compute the value in a before script instead. The BlazeMeter test-detail spec
 (<https://help.blazemeter.com/apidocs/api-monitoring/tests_test_detail.htm>, retrieved 2026-12-12) agrees that
 `version` is `"1.0"`, `description` may be `null` and `exported_at` is in epoch seconds. Where
 [raw 10](../99-method/raw/10-monitor-research.md) lists any of these names as UNCONFIRMED, this evidence supersedes
@@ -2746,7 +2746,7 @@ matches them by the documented operator and reports any name it does not recogni
 |---|---|---|---|
 | `variables[].source: response_json` | Extraction from a JSONPath | with changes | [§1.2](../99-method/raw/10-monitor-research.md) |
 | `variables[].property` | The JSONPath, header name or similar | exact | [§1.4](../99-method/raw/10-monitor-research.md) |
-| `variables[].name` | The variable name, used as `{{name}}`. A `null` or empty name (seen in real exports) is manual and not written | exact | [§1.2](../99-method/raw/10-monitor-research.md) |
+| `variables[].name` | The variable name, used as `{{name}}`. A `null` or empty name (seen in real exports) is left out with changes: nothing could read it, so the check runs as before | exact | [§1.2](../99-method/raw/10-monitor-research.md) |
 | Other extraction sources (header, status) | Extraction from a header or the status. Enum names UNCONFIRMED | with changes | [§1.2](../99-method/raw/10-monitor-research.md) |
 | `{{var}}` references | `{{var}}` | exact | [§1.2](../99-method/raw/10-monitor-research.md) |
 
