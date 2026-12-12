@@ -11,6 +11,7 @@ import type { ICliOptions } from '../interfaces/i-cli-options.js';
 import type { ICommandRun } from '../interfaces/i-command-run.js';
 import type { IMonitorCommandInputs } from '../interfaces/i-monitor-command-inputs.js';
 import type { IMonitorServeCommandOptions } from '../interfaces/i-monitor-serve-command-options.js';
+import type { MonitorRunReporterService } from './monitor-run-reporter.service.js';
 import { MonitorServeService } from './monitor-serve.service.js';
 
 /**
@@ -23,8 +24,12 @@ import { MonitorServeService } from './monitor-serve.service.js';
 export class MonitorServeCommandService {
   /**
    * @param envService - reads `PORT` and `MONITOR_ENVIRONMENT`.
+   * @param monitorRunReporterService - prints a failed run's line, as the daemon prints a failed pass.
    */
-  constructor(private readonly envService: EnvService) {}
+  constructor(
+    private readonly envService: EnvService,
+    private readonly monitorRunReporterService: MonitorRunReporterService,
+  ) {}
 
   /**
    * Adds `serve` with `--dir`, `--state`, `--report-prefix`, `--port` and `--label`: answers `POST /run` by running
@@ -56,16 +61,20 @@ export class MonitorServeCommandService {
       .option('--label <text>', 'the label the report and the Slack header carry')
       .action(async (options: IMonitorServeCommandOptions, command: Command) => {
         const globals = command.optsWithGlobals<ICliOptions>();
-        await new MonitorServeService(commandRun.stainlexCore.monitor, {
-          checkDirectory: options.dir,
-          statePath: options.state,
-          reportDirectory: options.reportPrefix ?? null,
-          environment: inputs.resolveEnvironment(),
-          runnerLabel: runnerLabels.gcpCloudRun,
-          environmentName: this.envService.resolveMonitorEnvironmentName(),
-          label: options.label ?? null,
-          buildSource: inputs.toBuildSource(globals),
-        }).serve(options.port ?? this.envService.resolvePort(), commandRun.interruptSignal);
+        await new MonitorServeService(
+          commandRun.stainlexCore.monitor,
+          {
+            checkDirectory: options.dir,
+            statePath: options.state,
+            reportDirectory: options.reportPrefix ?? null,
+            environment: inputs.resolveEnvironment(),
+            runnerLabel: runnerLabels.gcpCloudRun,
+            environmentName: this.envService.resolveMonitorEnvironmentName(),
+            label: options.label ?? null,
+            buildSource: inputs.toBuildSource(globals),
+          },
+          (line) => this.monitorRunReporterService.reportPassFailure(line),
+        ).serve(options.port ?? this.envService.resolvePort(), commandRun.interruptSignal);
       });
   }
 

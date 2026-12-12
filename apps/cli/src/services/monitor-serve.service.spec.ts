@@ -45,12 +45,14 @@ afterEach(async () => {
 /** Starts the service on a free port and answers it. */
 async function startServing(
   runOnce: (signal: AbortSignal) => Promise<IMonitorRunReport>,
+  failures: string[] = [],
 ): Promise<string> {
   const controller = new AbortController();
   controllers.push(controller);
   const service = new MonitorServeService(
     { runOnce: (_request, signal): Promise<IMonitorRunReport> => runOnce(signal) },
     request,
+    (line) => failures.push(line),
   );
   const listening = new Promise<number>((resolve) => {
     servers.push(service.serve(0, controller.signal, resolve));
@@ -94,15 +96,57 @@ describe('MonitorServeService (F48, M16 task 1041)', () => {
     expect(runOnce).not.toHaveBeenCalled();
   });
 
-  it('answers 500 without the error text when the run fails, and runs again after', async () => {
+  it('answers 500 and reports one redacted line when the run fails', async () => {
     const runOnce = vi
       .fn<(signal: AbortSignal) => Promise<IMonitorRunReport>>()
-      .mockRejectedValueOnce(new Error('token=secret-value'))
+      .mockRejectedValueOnce(new TypeError('token=secret-value'))
       .mockResolvedValue(emptyReport);
-    const origin = await startServing(runOnce);
+    const failures: string[] = [];
+    const origin = await startServing(runOnce, failures);
     const failed = await fetch(`${origin}/run`, { method: 'POST' });
     expect(failed.status).toBe(500);
     expect(await failed.text()).not.toContain('secret-value');
+    expect(failures).toEqual(['The run failed: TypeError.']);
     expect((await fetch(`${origin}/run`, { method: 'POST' })).status).toBe(200);
+    expect(failures).toHaveLength(1);
+  });
+
+  it('reports no line for a run abandoned on shutdown', async () => {
+    const failures: string[] = [];
+    const runOnce = vi.fn(
+      (signal: AbortSignal) =>
+        new Promise<IMonitorRunReport>((_resolve, reject) => {
+          signal.addEventListener('abort', () => reject(new Error('aborted')));
+        }),
+    );
+    const origin = await startServing(runOnce, failures);
+    const pending = fetch(`${origin}/run`, { method: 'POST' }).catch(() => null);
+    await vi.waitFor(() => expect(runOnce).toHaveBeenCalledTimes(1));
+    controllers[0]?.abort();
+    await pending;
+    await Promise.all(servers.splice(0));
+    expect(failures).toEqual([]);
+  });
+
+  it('keeps answering after an answer handler throws', async () => {
+    const broken: IMonitorRunReport = {
+      ...emptyReport,
+      get checks(): IMonitorRunReport['checks'] {
+        throw new Error('broken report');
+      },
+    };
+    const runOnce = vi
+      .fn<(signal: AbortSignal) => Promise<IMonitorRunReport>>()
+      .mockResolvedValueOnce(broken)
+      .mockResolvedValue(emptyReport);
+    const origin = await startServing(runOnce);
+    await fetch(`${origin}/run`, { method: 'POST' }).catch(() => null);
+    expect((await fetch(`${origin}/run`, { method: 'POST' })).status).toBe(200);
+  });
+
+  it('drains a body sent with POST /run', async () => {
+    const origin = await startServing(() => Promise.resolve(emptyReport));
+    const response = await fetch(`${origin}/run`, { method: 'POST', body: 'x'.repeat(1_000_000) });
+    expect(response.status).toBe(200);
   });
 });

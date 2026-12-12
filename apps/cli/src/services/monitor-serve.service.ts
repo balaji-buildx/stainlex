@@ -1,5 +1,6 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 
+import { DomainException } from '@stainlex/diagnostics';
 import {
   type IMonitorCore,
   type IMonitorRunOnceRequest,
@@ -29,10 +30,13 @@ export class MonitorServeService {
   /**
    * @param monitor - the monitor whose `runOnce` runs the checks, state and reports kept where `request` names.
    * @param request - what every call runs: the same due checks of one directory.
+   * @param onRunFailed - told, with one secret-free line, of a run that rejected without being aborted (the daemon's
+   *   `reportPassFailure` path).
    */
   constructor(
     private readonly monitor: Pick<IMonitorCore, 'runOnce'>,
     private readonly request: IMonitorRunOnceRequest,
+    private readonly onRunFailed: (line: string) => void,
   ) {}
 
   /**
@@ -67,7 +71,7 @@ export class MonitorServeService {
     const closed = new Promise<void>((resolve) => {
       server.close(() => resolve());
     });
-    await this.inFlight;
+    await this.inFlight?.catch(() => undefined);
     server.closeAllConnections();
     await closed;
   }
@@ -78,6 +82,7 @@ export class MonitorServeService {
     response: ServerResponse,
     signal: AbortSignal,
   ): Promise<void> {
+    request.resume();
     if (request.method !== 'POST' || request.url?.split('?')[0] !== monitorServeRunPath) {
       response.writeHead(404).end();
       return;
@@ -90,12 +95,25 @@ export class MonitorServeService {
       (report) => {
         this.answer(response, 200, summariseRunOnce(report));
       },
-      () => {
+      (error: Error) => {
+        if (!signal.aborted) {
+          this.onRunFailed(`The run failed: ${this.describeFailure(error)}.`);
+        }
         this.answer(response, 500, { error: monitorServeRunFailedMessage });
       },
     );
-    await this.inFlight;
-    this.inFlight = null;
+    try {
+      await this.inFlight;
+    } catch {
+      response.destroy();
+    } finally {
+      this.inFlight = null;
+    }
+  }
+
+  /** The secret-free name of a failure: a `DomainException`'s code, else the error's `name`; never its message. */
+  private describeFailure(error: Error): string {
+    return error instanceof DomainException ? error.code : error.name;
   }
 
   /** Writes one JSON answer. */

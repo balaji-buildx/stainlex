@@ -77,7 +77,11 @@ export class MonitorCommandService {
       commandRun,
       inputs,
     );
-    new MonitorServeCommandService(this.envService).register(monitor, commandRun, inputs);
+    new MonitorServeCommandService(this.envService, this.monitorRunReporterService).register(
+      monitor,
+      commandRun,
+      inputs,
+    );
     new MonitorInitCommandService(this.monitorReporterService, this.exitCodeService).register(
       monitor,
       commandRun,
