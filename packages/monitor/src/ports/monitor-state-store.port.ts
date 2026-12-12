@@ -8,6 +8,10 @@ import type { IMonitorStateWriteOutcome } from '../interfaces/i-monitor-state-wr
  *
  * @remarks
  * The CLI and the daemon bind `JsonFileMonitorStateStore` (task 937), which writes to `<file>.tmp` and renames.
+ * A failed write may reach the run two ways. A file store rejects with the file system's error, as it did before
+ * M16, so the CLI's run and the daemon's pass fail as they did. A serverless store answers `isWritten: false` with
+ * the problem instead, which the run raises as `Monitor/StateConflict` or `Monitor/StateUnwritable`, keeping its
+ * report and Slack.
  */
 export interface IMonitorStateStore {
   /**

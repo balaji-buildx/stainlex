@@ -28,6 +28,12 @@ export const daemonReportDirectoryName = 'reports';
 /** How many of its HTML reports the daemon keeps, newest first; older ones are deleted, so disk use stays bounded. */
 export const daemonReportsKept = 20;
 
+/**
+ * The diagnostic code raised when a run's HTML report cannot be written; the daemon prunes its reports only when a
+ * run did not raise it.
+ */
+export const reportFileUnwritableCode = 'Monitor/ReportFileUnwritable';
+
 /** The most redirects one request follows before its step fails as `network` (final review C-I1). */
 export const maxRedirects = 5;
 

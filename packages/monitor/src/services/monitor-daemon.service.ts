@@ -4,6 +4,7 @@ import {
   daemonReportDirectoryName,
   daemonReportsKept,
   daemonRescanIntervalMs,
+  reportFileUnwritableCode,
 } from '../constants/monitor-defaults.constant.js';
 import type { IDaemonPassMemory } from '../interfaces/i-daemon-pass-memory.js';
 import type { IDaemonPassScope } from '../interfaces/i-daemon-pass-scope.js';
@@ -218,7 +219,7 @@ export class MonitorDaemonService {
       return null;
     }
     const isReportWritten = !report.diagnostics.some(
-      ({ code }) => code === 'Monitor/ReportFileUnwritable',
+      ({ code }) => code === reportFileUnwritableCode,
     );
     if (isReportWritten) {
       await this.parts.reportStore.prune(reportDirectory, daemonReportsKept);

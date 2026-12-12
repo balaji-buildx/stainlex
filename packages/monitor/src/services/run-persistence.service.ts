@@ -1,6 +1,7 @@
 import { KeyPathService } from '@stainlex/config';
 import { DiagnosticSeverity, type IDiagnostic } from '@stainlex/diagnostics';
 
+import { reportFileUnwritableCode } from '../constants/monitor-defaults.constant.js';
 import type { ICheckTransition } from '../interfaces/i-check-transition.js';
 import type { IMonitorModuleParts } from '../interfaces/i-monitor-module-parts.js';
 import type { IMonitorRunReport } from '../interfaces/i-monitor-run-report.js';
@@ -127,7 +128,7 @@ export class RunPersistenceService {
     } catch (error) {
       const cause = error instanceof Error ? error.message : String(error);
       return this.diagnostics.build(
-        'Monitor/ReportFileUnwritable',
+        reportFileUnwritableCode,
         DiagnosticSeverity.error,
         this.redaction.redact(
           `The run report file cannot be written: ${cause}.`,
