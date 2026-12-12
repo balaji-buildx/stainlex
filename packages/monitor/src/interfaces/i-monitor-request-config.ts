@@ -1,5 +1,6 @@
 import type { JsonValue } from '@stainlex/config';
 
+import type { IMonitorBasicAuthConfig } from './i-monitor-basic-auth-config.js';
 import type { IMonitorMultipartPartConfig } from './i-monitor-multipart-part-config.js';
 
 /**
@@ -15,6 +16,11 @@ export interface IMonitorRequestConfig {
   path?: string;
   /** Request headers, templated. */
   headers?: Record<string, string>;
+  /**
+   * Basic auth built at run time from templated `username` and `password` (2026-12-12). It sets `authorization`
+   * over the environment's headers; a step header of that name wins.
+   */
+  basicAuth?: IMonitorBasicAuthConfig;
   /** Query parameters, templated. */
   query?: Record<string, string>;
   /** A JSON body. */

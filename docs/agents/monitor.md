@@ -74,7 +74,7 @@ stainlex monitor run --no-notify
 - `timeoutMs` is the default per step, 1 to 120000, default 30000.
 
 A `request` step takes `method` (GET, POST, PUT, PATCH, DELETE, HEAD or OPTIONS), exactly one of `url` (absolute) or
-`path` (joined to `{{baseUrl}}`), `headers`, `query`, and at most one body: `json`, `form`, `multipart` or `text`. A
+`path` (joined to `{{baseUrl}}`), `headers`, `basicAuth` ([monitor-steps](monitor-steps.md)), `query`, and at most one body: `json`, `form`, `multipart` or `text`. A
 `pause` step is a duration from `1s` to `180s`, such as `pause: 5s`. A step can also carry `name`, `note`, `timeoutMs`,
 `assert` and `extract`. A redirect to a host the check does not name fails the step as `network`.
 

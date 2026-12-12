@@ -53,7 +53,7 @@ interface IMonitorRequestConfig {
   method: string;                       // GET POST PUT PATCH DELETE HEAD OPTIONS
   url?: string;                         // absolute, templated; exactly one of url, path
   path?: string;                        // joined to {{baseUrl}}
-  headers?: Record<string, string>;
+  headers?: Record<string, string>;     // basicAuth?: { username; password } (templates) added 2026-12-12, F48
   query?: Record<string, string>;
   json?: JsonValue;                     // at most one of json, form, multipart, text
   form?: Record<string, string>;

@@ -535,6 +535,27 @@ describe('ImportSecretService and benign values real exports hold (2026-12-12)',
   });
 });
 
+describe('ImportSecretService and basicAuth (2026-12-12)', () => {
+  it('keeps templated basicAuth values and moves a literal password', () => {
+    const file = checkOf([
+      {
+        request: {
+          method: 'GET',
+          url: 'https://api.example.com/me',
+          basicAuth: { username: '{{userEmail}}', password: 'hunter2' },
+        },
+      },
+    ]);
+
+    const outcome = importSecret.moveSecrets(file, noEnvironments);
+
+    expect(outcome.file.steps[0]?.request?.basicAuth).toEqual({
+      username: '{{userEmail}}',
+      password: '{{env.RUNSCOPE_PASSWORD}}',
+    });
+  });
+});
+
 describe('ImportSecretService and short name-flagged values', () => {
   it('moves a short name-flagged value only at its own site', () => {
     const file = checkOf([

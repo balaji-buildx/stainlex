@@ -172,7 +172,7 @@ The full shape of an environment export is UNCONFIRMED: the example export has n
 
 | Runscope field or value | stainlex monitor equivalent | Conversion | Source |
 |---|---|---|---|
-| Basic auth | A request header built from `{{env.NAME}}` values | with changes | [§1.2](../99-method/raw/10-monitor-research.md) |
+| Basic auth | A request header built from `{{env.NAME}}` values. Dated 2026-12-12: when the username or password holds a `{{…}}` template (a real export's `{{userEmail}}`), the step gets `request.basicAuth` with the templates, and the header is built at run time; literal credentials stay one `{{env.NAME}}` header, never written | with changes | [§1.2](../99-method/raw/10-monitor-research.md) |
 | OAuth 2.0 | Reported in phase 1. The token is fetched by an earlier `request` step and extracted | manual | [§1.2](../99-method/raw/10-monitor-research.md) |
 | OAuth 1.0 | Not supported | manual | [§1.2](../99-method/raw/10-monitor-research.md) |
 | Client certificates | Not supported in phase 1 | manual | [§1.2](../99-method/raw/10-monitor-research.md) |

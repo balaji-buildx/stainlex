@@ -64,6 +64,8 @@ steps:
     `use_parent_environment: true`), and what they extract is visible to the steps after. A `use` step takes only
     `name` and `note`. An unknown check raises `Monitor/UsedCheckUnknown` and a cycle `Monitor/UsedCheckCycle`, each
     through [F4](f04-diagnostics.md).
+  A `request` may also carry `basicAuth: { username, password }` (2026-12-12): templates the `Authorization: Basic`
+  header is built from at run time, so an imported Runscope Basic auth that reads `{{variables}}` keeps reading them.
 - **Environments and variables.**
   - Base URLs come from the spec's servers or the config's environments ([F10](f10-client-and-environments.md)).
   - Variables are `{{var}}`. Secrets are `{{env.NAME}}`, read from the process environment.

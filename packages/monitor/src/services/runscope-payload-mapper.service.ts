@@ -24,15 +24,18 @@ export class RunscopePayloadMapperService {
   ) {}
 
   /**
-   * Maps a request step's `headers` and `auth` to the request's headers. A header the step sets itself wins over
-   * the one its auth builds.
+   * Maps a request step's `headers` and `auth` to the request's headers and `basicAuth`. A header the step sets
+   * itself wins over the one its auth builds.
    *
    * @param step - the Runscope step.
    * @param site - the step's site; the auth variable is named after its test and step.
-   * @returns the headers, or `null` when the step sends none.
+   * @returns the headers and `basicAuth`, or `null` when the step sends neither.
    */
-  mapStepHeaders(step: IRunscopeStep, site: IImportSite): IMappedValue<Record<string, string>> {
-    const auth = this.authMapper.mapAuth(
+  mapStepHeaders(
+    step: IRunscopeStep,
+    site: IImportSite,
+  ): IMappedValue<Pick<IMonitorRequestConfig, 'headers' | 'basicAuth'>> {
+    const auth = this.authMapper.mapStepAuth(
       step.auth,
       this.itemBuilder.child(site, 'auth'),
       `${site.testName} step ${String(site.stepIndex)}`,
@@ -42,7 +45,14 @@ export class RunscopePayloadMapperService {
     if (auth.value === null && headers.value === null) {
       return { value: null, items };
     }
-    return { value: { ...auth.value, ...headers.value }, items };
+    const merged = { ...auth.value?.headers, ...headers.value };
+    return {
+      value: {
+        ...(Object.keys(merged).length > 0 && { headers: merged }),
+        ...(auth.value?.basicAuth !== undefined && { basicAuth: auth.value.basicAuth }),
+      },
+      items,
+    };
   }
 
   /**

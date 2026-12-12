@@ -280,6 +280,10 @@ export class CheckFileWriterService {
       url: request.url,
       path: request.path,
       headers: request.headers,
+      basicAuth: request.basicAuth && {
+        username: request.basicAuth.username,
+        password: request.basicAuth.password,
+      },
       query: request.query,
       json: request.json,
       form: request.form,

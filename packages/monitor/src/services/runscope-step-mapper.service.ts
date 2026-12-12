@@ -169,7 +169,7 @@ export class RunscopeStepMapperService {
     return {
       value: {
         ...target.value,
-        ...(headers.value !== null && { headers: headers.value }),
+        ...headers.value,
         ...(query.value !== null && { query: query.value }),
         ...body.value,
       },

@@ -4,6 +4,7 @@ import {
 } from '../constants/runscope-environment-names.constant.js';
 import type { IImportSite } from '../interfaces/i-import-site.js';
 import type { IMappedValue } from '../interfaces/i-mapped-value.js';
+import type { IMonitorRequestConfig } from '../interfaces/i-monitor-request-config.js';
 import type { IRunscopeAuth } from '../interfaces/i-runscope-auth.js';
 import type { ImportItemBuilderService } from './import-item-builder.service.js';
 import type { ImportSecretService } from './import-secret.service.js';
@@ -61,6 +62,37 @@ export class RunscopeAuthMapperService {
     }
     const reason = `${conversion.reason} The auth type "${authType}" is UNCONFIRMED (auth.type:${authType}). Credentials are never copied.`;
     return { value: null, items: [this.itemBuilder.manual(site, reason, conversion.action)] };
+  }
+
+  /**
+   * Maps a step's `auth` (F48, 2026-12-12). Basic auth whose username or password holds a `{{…}}` template becomes
+   * `basicAuth` with the templates as written, so the header is built at run time from the variables; a literal
+   * password in it is moved to `{{env.NAME}}` by the secret pass. Any other auth maps as {@link mapAuth} does.
+   *
+   * @param auth - the step's Runscope auth.
+   * @param site - the site of the `auth` object.
+   * @param ownerName - names the variable of literal Basic credentials: the test and step.
+   * @returns `basicAuth`, or the `Authorization` header in `headers`, or `null`, with the items.
+   */
+  mapStepAuth(
+    auth: IRunscopeAuth | undefined,
+    site: IImportSite,
+    ownerName: string,
+  ): IMappedValue<Pick<IMonitorRequestConfig, 'headers' | 'basicAuth'>> {
+    if (auth !== undefined && this.isTemplatedBasicAuth(auth)) {
+      const reason =
+        'Basic auth built from variables becomes basicAuth: the Authorization header is built at run time from the username and password templates.';
+      const basicAuth = { username: auth.username ?? '', password: auth.password ?? '' };
+      return { value: { basicAuth }, items: [this.itemBuilder.exact(site, reason)] };
+    }
+    const mapped = this.mapAuth(auth, site, ownerName);
+    return { value: mapped.value === null ? null : { headers: mapped.value }, items: mapped.items };
+  }
+
+  /** Whether the auth is Basic with a `{{…}}` template in its username or password. */
+  private isTemplatedBasicAuth(auth: IRunscopeAuth): boolean {
+    const texts = [auth.username ?? '', auth.password ?? ''];
+    return auth.auth_type === runscopeBasicAuthType && texts.some((text) => text.includes('{{'));
   }
 
   private mapBasicAuth(site: IImportSite, ownerName: string): IMappedValue<Record<string, string>> {

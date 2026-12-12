@@ -1,7 +1,7 @@
 ---
-title: stainlex monitor, reusing steps, a guide for AI agents
+title: stainlex monitor, reusing steps and Basic auth, a guide for AI agents
 ---
-# stainlex monitor: reusing steps
+# stainlex monitor: reusing steps and Basic auth
 
 This page extends [the monitor guide](monitor.md), section 2. Read that first.
 
@@ -29,6 +29,26 @@ steps:
   timeouts. Every `{{env.NAME}}` the used check reads must be set for this check to run.
 - In reports each used step is numbered in this check's run and labelled `login / <its label>`.
 - A `use` inside a used check is expanded too.
+
+## `basicAuth` on a request
+
+`basicAuth` builds the `Authorization: Basic` header at run time from a username and a password, each a template:
+
+```yaml
+steps:
+  - request:
+      method: GET
+      url: https://api.example.test/me
+      basicAuth:
+        username: "{{userEmail}}"
+        password: "{{env.API_PASSWORD}}"
+```
+
+- The header is `Basic` and the base64 of the resolved `username:password` (UTF-8). A `{{name}}` with no value fails
+  the step as `unresolvedVariable` before anything is sent.
+- It replaces an `Authorization` header the environment sets; an `Authorization` in the step's own `headers` wins.
+- The password is a secret: write `{{env.NAME}}` or a variable, never a literal (`Monitor/LiteralSecret`). The
+  header's value is never printed.
 
 ## Diagnostics
 

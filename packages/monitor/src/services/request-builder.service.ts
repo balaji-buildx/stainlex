@@ -12,6 +12,8 @@ const jsonContentType = 'application/json';
 /** The content type of a URL-encoded form body; the script view splits such a body into `form` (task 959). */
 export const formContentType = 'application/x-www-form-urlencoded';
 const contentTypeHeader = 'content-type';
+/** The header `basicAuth` sets, lower case as every header is sent. */
+const authorizationHeader = 'authorization';
 
 /**
  * Turns a `request` step into the one HTTP request to send (F48, design §5): the URL, query, headers and body,
@@ -43,7 +45,7 @@ export class RequestBuilderService {
       return resolved.text;
     };
     const url = this.buildUrl(step, context, resolve, unresolved);
-    const headers = this.mergeHeaders(context, step.headers, resolve);
+    const headers = this.mergeHeaders(context, step, resolve);
     const body = await this.encodeBody(step, context, resolve, unresolved);
     if (
       body.contentType !== null &&
@@ -92,21 +94,43 @@ export class RequestBuilderService {
   }
 
   /**
-   * The identifying defaults, then the environment's headers, then the step's, each name lower case so a later one
-   * replaces an earlier one.
+   * The identifying defaults, then the environment's headers, then the `basicAuth` header, then the step's, each name
+   * lower case so a later one replaces an earlier one.
    */
   private mergeHeaders(
     context: IStepContext,
-    stepHeaders: Record<string, string> | undefined,
+    step: IMonitorRequestConfig,
     resolve: ResolveText,
   ): Record<string, string> {
     const headers: Record<string, string> = {};
-    for (const source of [context.defaultHeaders, context.environmentHeaders, stepHeaders ?? {}]) {
+    const sources = [
+      context.defaultHeaders,
+      context.environmentHeaders,
+      this.buildBasicAuthHeader(step, resolve),
+      step.headers ?? {},
+    ];
+    for (const source of sources) {
       for (const [name, value] of Object.entries(source)) {
         headers[name.toLowerCase()] = resolve(value);
       }
     }
     return headers;
+  }
+
+  /**
+   * `authorization: Basic` and the base64 of the UTF-8 `username:password`, both resolved; none without `basicAuth`.
+   * The value holds no template, so resolving it again in {@link mergeHeaders} leaves it as it is.
+   */
+  private buildBasicAuthHeader(
+    step: IMonitorRequestConfig,
+    resolve: ResolveText,
+  ): Record<string, string> {
+    if (step.basicAuth === undefined) {
+      return {};
+    }
+    const credential = `${resolve(step.basicAuth.username)}:${resolve(step.basicAuth.password)}`;
+    const bytes = new TextEncoder().encode(credential);
+    return { [authorizationHeader]: `Basic ${btoa(String.fromCharCode(...bytes))}` };
   }
 
   /** The body the step names, encoded; none for a step with no body field. */

@@ -68,6 +68,8 @@ export class CheckEnvironmentNameService {
   private listRequestTexts(request: IMonitorRequestConfig): string[] {
     return [
       ...this.listMapValues(request.headers),
+      request.basicAuth?.username ?? '',
+      request.basicAuth?.password ?? '',
       ...this.listMapValues(request.query),
       ...this.listMapValues(request.form),
       ...(request.multipart ?? []).flatMap((part) => [part.value, part.fileName ?? '']),

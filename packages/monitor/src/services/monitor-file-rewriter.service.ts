@@ -112,6 +112,20 @@ export class MonitorFileRewriterService {
     if (request.headers !== undefined) {
       rewritten.headers = this.rewriteMap(request.headers, [...at, 'headers'], replace);
     }
+    if (request.basicAuth !== undefined) {
+      rewritten.basicAuth = {
+        username: replace({
+          name: 'username',
+          value: request.basicAuth.username,
+          segments: [...at, 'basicAuth', 'username'],
+        }),
+        password: replace({
+          name: 'password',
+          value: request.basicAuth.password,
+          segments: [...at, 'basicAuth', 'password'],
+        }),
+      };
+    }
     if (request.query !== undefined) {
       rewritten.query = this.rewriteMap(request.query, [...at, 'query'], replace);
     }

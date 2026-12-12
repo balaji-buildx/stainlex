@@ -56,6 +56,12 @@ const monitorRequestSchema: SchemaObject = {
     url: { type: 'string', minLength: 1 },
     path: { type: 'string', minLength: 1 },
     headers: stringMapSchema,
+    basicAuth: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['username', 'password'],
+      properties: { username: { type: 'string' }, password: { type: 'string' } },
+    },
     query: stringMapSchema,
     json: {},
     form: stringMapSchema,
