@@ -47,7 +47,13 @@ the assertion sources `response_status`, `response_json`, `response_text` and `r
 the Okta SCIM suites in `okta/okta-developer-docs` and `oktadev/okta-scim-beta`, the `RapidSoftwareSolutions`
 Marketplace packages, `postmanlabs/runscope-to-postman` and public gists; read as evidence, none copied here) add `not_empty`
 (134 uses, `value: null`, mapped to `notEmpty`) and `has_value` (37 uses) to the confirmed comparisons, header values
-written as a plain string as well as an array, a variable `name` of `null`, and `null` for `multipart_form`. The BlazeMeter test-detail spec
+written as a plain string as well as an array, a variable `name` of `null`, and `null` for `multipart_form`.
+They also showed the secret scan moving benign values: JIRA body keys such as `propertyKey` and `fieldKey`, camel-case
+URL path segments, image URLs and `{{random_int(1,20)}}`. So a name now counts as secret-shaped by `key` only after a
+credential word (`apiKey`, `X-API-Key`, `access_key`), `auth` no longer counts inside `author`, and a value counts by
+entropy only when it is one run of URL-safe or base64 characters with a digit and a letter. Credential names,
+`Bearer` and `Basic` values, JWTs and prefixed tokens are moved as before, so no secret value is written (F48
+acceptance 7). The BlazeMeter test-detail spec
 (<https://help.blazemeter.com/apidocs/api-monitoring/tests_test_detail.htm>, retrieved 2026-12-12) agrees that
 `version` is `"1.0"`, `description` may be `null` and `exported_at` is in epoch seconds. Where
 [raw 10](../99-method/raw/10-monitor-research.md) lists any of these names as UNCONFIRMED, this evidence supersedes

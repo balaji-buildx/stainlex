@@ -1,5 +1,16 @@
-/** Key, header and variable names that hold a secret (design §11, ruled 2026-12-10). */
-export const secretNamePattern = /auth|token|secret|password|key|cookie|session|signature/i;
+/**
+ * Key, header and variable names that hold a secret (design §11, ruled 2026-12-10). Narrowed 2026-12-12 against real
+ * Runscope exports: `key` counts only after a credential word (`apiKey`, `X-API-Key`, `access_key`), so a JIRA
+ * `propertyKey` or `fieldKey` is not a secret, and `auth` does not count in `author` or `authority`.
+ */
+export const secretNamePattern =
+  /auth(?!or(?!iz))|token|secret|password|cookie|session|signature|(?:api|access|private|client|app|consumer|subscription|signing|encryption|master|license)[-_ ]?key/i;
+
+/**
+ * The shape a secret judged by entropy alone has (2026-12-12): one run of URL-safe or base64 characters with at least
+ * one digit and one letter. A camel-case word, a URL or a piece of text is long and varied, but not a credential.
+ */
+export const secretTokenShapePattern = /^(?=.*\d)(?=.*[A-Za-z])[\w+/=.~-]+$/;
 
 /** A `Bearer` or `Basic` credential. */
 export const credentialShapePattern = /^(?:Bearer|Basic)\s+\S+$/i;

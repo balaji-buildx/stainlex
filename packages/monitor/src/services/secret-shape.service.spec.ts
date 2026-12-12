@@ -5,14 +5,35 @@ import { SecretShapeService } from './secret-shape.service.js';
 const secretShape = new SecretShapeService();
 
 describe('SecretShapeService', () => {
-  it.each(['Authorization', 'X-API-Key', 'password', 'sessionId', 'client_secret', 'Set-Cookie'])(
-    'knows %s as a secret name',
-    (name) => {
-      expect(secretShape.isSecretName(name)).toBe(true);
-    },
-  );
+  it.each([
+    'Authorization',
+    'Authentication',
+    'X-API-Key',
+    'apiKey',
+    'api_key',
+    'accessKey',
+    'privateKey',
+    'password',
+    'jiraPassword',
+    'sessionId',
+    'client_secret',
+    'Set-Cookie',
+  ])('knows %s as a secret name', (name) => {
+    expect(secretShape.isSecretName(name)).toBe(true);
+  });
 
-  it.each(['Content-Type', 'Accept', 'cardId'])('does not know %s as a secret name', (name) => {
+  it.each([
+    'Content-Type',
+    'Accept',
+    'cardId',
+    'key',
+    'propertyKey',
+    'fieldKey',
+    'roleKey',
+    'userKey',
+    'monkey',
+    'author',
+  ])('does not know %s as a secret name', (name) => {
     expect(secretShape.isSecretName(name)).toBe(false);
   });
 
@@ -22,6 +43,7 @@ describe('SecretShapeService', () => {
     'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.c2lnbmF0dXJl',
     'sk_live_51HabcdEFGH',
     'aZ3kP9xQ7mR2tW5yB8nC1vD4',
+    'dXNlcjpwYXNzd29yZDEyMzQ1Ng==',
   ])('knows %s as a secret value', (value) => {
     expect(secretShape.isSecretValue(value, '')).toBe(true);
   });
@@ -32,13 +54,17 @@ describe('SecretShapeService', () => {
     'aaaaaaaaaaaaaaaaaaaaaaaa',
     '',
     'cards.retrieve',
+    'moveScreenFieldByNeighbours',
+    'https://logo.clearbit.com/jira.atlassian.com?s=128',
+    "||'holder':|'type':'group','parameter':'administrators'|",
+    '{{random_int(1,20)}}',
   ])('does not know %j as a secret value', (value) => {
     expect(secretShape.isSecretValue(value, '')).toBe(false);
   });
 
   it.each([
-    ['Content-Type', 'application/x-www-form-urlencoded'],
-    ['accept', 'application/vnd.example.cards+json;v=2'],
+    ['Content-Type', 'multipart/form-data-7Hq2Lx9Rb4'],
+    ['accept', 'application/vnd.example.cards2+json'],
   ])('never judges a %s value a secret by entropy alone', (name, value) => {
     expect(secretShape.isSecretValue(value, '')).toBe(true);
     expect(secretShape.isSecretValue(value, name)).toBe(false);

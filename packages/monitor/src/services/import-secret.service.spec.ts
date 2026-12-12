@@ -491,6 +491,50 @@ describe('ImportSecretService', () => {
   });
 });
 
+describe('ImportSecretService and benign values real exports hold (2026-12-12)', () => {
+  it('keeps names that only end in Key, camel-case path segments, URLs and template functions as written', () => {
+    const file = checkOf([
+      {
+        request: {
+          method: 'POST',
+          url: 'https://rapidapi.example/connect/JIRA/moveScreenFieldByNeighbours?count={{random_int(1,20)}}',
+          json: {
+            propertyKey: 'comment-prop',
+            fieldKey: 'description',
+            userKey: 'admin',
+            key: 'test-workflow-property',
+            image: 'https://logo.clearbit.com/jira.atlassian.com?s=128',
+          },
+        },
+      },
+    ]);
+
+    const outcome = importSecret.moveSecrets(file, noEnvironments);
+
+    expect(outcome.file).toEqual(file);
+    expect(outcome.movedSecrets).toEqual([]);
+  });
+
+  it('still moves a credential: by a credential name, and a token by its shape under any name', () => {
+    const file = checkOf([
+      {
+        request: {
+          method: 'POST',
+          url: `https://api.example.com/x/${highEntropy}`,
+          json: { apiKey: 'short', jiraPassword: 'hunter2', propertyKey: firstSentinel },
+        },
+      },
+    ]);
+
+    const outcome = importSecret.moveSecrets(file, noEnvironments);
+
+    expect(sentinels.scanTexts([JSON.stringify(outcome.file)])).toEqual([]);
+    expect(JSON.stringify(outcome.file)).not.toContain(highEntropy);
+    expect(JSON.stringify(outcome.file)).not.toContain('hunter2');
+    expect(outcome.movedSecrets).toHaveLength(4);
+  });
+});
+
 describe('ImportSecretService and short name-flagged values', () => {
   it('moves a short name-flagged value only at its own site', () => {
     const file = checkOf([
