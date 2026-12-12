@@ -76,6 +76,14 @@ describe('RunscopeSubtestMapperService (F48, 2026-12-12)', () => {
     );
   });
 
+  it('reports nothing about environment_uuid when use_parent_environment is true (fix round 4)', () => {
+    const mapped = map(subtest({ use_parent_environment: true, environment_uuid: 'env-9' }));
+    expect(mapped.items.map((item) => item.sourcePath)).not.toContain(
+      '/steps/0/use_parent_environment',
+    );
+    expect(mapped.items.some((item) => item.action !== null)).toBe(false);
+  });
+
   it('sets a renamed variable on the use step, so the steps after run unedited', () => {
     const mapped = map(
       subtest({

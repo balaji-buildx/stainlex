@@ -99,17 +99,23 @@ export class RunscopeSubtestMapperService {
     );
   }
 
-  /** Another environment than the caller's: the used steps run in the caller's here. */
+  /**
+   * Another environment than the caller's, which only `use_parent_environment: false` asks for: with `true`, the
+   * subtest runs in the caller's environment and `environment_uuid` is not used (read from the field's name; fix
+   * round 4), so nothing is reported. A `use` step always runs in the caller's environment.
+   */
   private reportEnvironment(step: IRunscopeStep, site: IImportSite): IImportItem[] {
-    const environment = step.environment_uuid ?? '';
-    if (step.use_parent_environment !== false && environment === '') {
+    if (step.use_parent_environment !== false) {
       return [];
     }
+    const environment = step.environment_uuid ?? '';
+    const named =
+      environment === '' ? 'an environment the export does not name' : `environment ${environment}`;
     return [
       this.itemBuilder.manual(
         this.itemBuilder.child(site, 'use_parent_environment'),
-        `Runscope ran the subtest in its own environment ${environment === '' ? '(not named)' : environment}; a use step runs in this check's environment, so the used steps may lack its variables.`,
-        'Set the variables the used check needs before the use step.',
+        `Runscope ran this subtest in its own ${named} (use_parent_environment: false); a use step runs in this check's environment, so the used steps may lack that environment's variables.`,
+        'Set the variables the used check needs before the use step, or give this check that environment.',
       ),
     ];
   }
