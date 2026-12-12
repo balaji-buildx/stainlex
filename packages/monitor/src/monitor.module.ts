@@ -1,20 +1,20 @@
 import type { IMonitorCore } from './interfaces/i-monitor-core.js';
 import type { IMonitorModuleParts } from './interfaces/i-monitor-module-parts.js';
+import type { IMonitorRunnerParts } from './interfaces/i-monitor-runner-parts.js';
 import { createCheckFileLoader } from './check-file-loader.wiring.js';
 import { createMonitorInitService } from './monitor-init.wiring.js';
+import { createMonitorRunner } from './monitor-run.wiring.js';
 import { createRunscopeImportService } from './runscope-import.wiring.js';
+import { runMonitorOnce } from './run-monitor-once.function.js';
 import { monitorCheckFileSchema } from './schemas/monitor-check-file.schema.js';
 import { monitorRunReportSchema } from './schemas/monitor-run-report.schema.js';
 import { GenerateChainService } from './services/generate-chain.service.js';
 import { GenerateStepBuilderService } from './services/generate-step-builder.service.js';
 import { MonitorExplainService } from './services/monitor-explain.service.js';
 import { MonitorGenerateService } from './services/monitor-generate.service.js';
-import { CheckRunService } from './services/check-run.service.js';
+import { GlobalRandom } from './services/global.random.js';
 import { MonitorDaemonService } from './services/monitor-daemon.service.js';
-import { MonitorRunService } from './services/monitor-run.service.js';
-import { NotificationService } from './services/notification.service.js';
-import { SecretRedactionService } from './services/secret-redaction.service.js';
-import { StepExecutorService } from './services/step-executor.service.js';
+import { NoRunLease } from './services/no.run-lease.js';
 
 /**
  * Builds the monitor from its parts (F48, design §3.3, appendix D.2): the one entry core's `monitor.wiring.ts` calls.
@@ -38,27 +38,18 @@ export function createMonitorModule(parts: IMonitorModuleParts): IMonitorCore {
     parts.validatorSource,
   );
   const monitorExplainService = new MonitorExplainService();
-  const monitorRunService = new MonitorRunService(
-    checkFileLoader,
-    new CheckRunService(
-      new StepExecutorService(
-        parts.httpRequester,
-        parts.timer,
-        parts.scriptSandbox,
-        parts.specPointerService,
-      ),
-      parts.timer,
-      parts.monotonicClock,
-      parts.generatorVersion,
-    ),
-    new NotificationService(parts.slackNotifier, parts.timer, new SecretRedactionService()),
-    parts,
-  );
+  const runnerParts: IMonitorRunnerParts = {
+    ...parts,
+    runLease: new NoRunLease(),
+    random: new GlobalRandom(),
+  };
+  const monitorRunService = createMonitorRunner(runnerParts);
   const monitorDaemonService = new MonitorDaemonService(monitorRunService, checkFileLoader, parts);
   return {
     checkFileSchema: monitorCheckFileSchema,
     runReportSchema: monitorRunReportSchema,
     run: (request, signal) => monitorRunService.run(request, signal),
+    runOnce: (request, signal) => runMonitorOnce(request, runnerParts, signal),
     daemon: (request, onRun, signal) => monitorDaemonService.run(request, onRun, signal),
     init: (request) => initService.init(request),
     importRunscope: (request) => runscopeImportService.importRunscope(request),

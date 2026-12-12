@@ -1,0 +1,13 @@
+/**
+ * What a runner entry returns for one scheduled run (F48, M16 appendix §A.4): the totals of its report.
+ */
+export interface IRunOnceSummary {
+  /** How many checks ran, skipped ones included. */
+  checks: number;
+  /** How many of them ended `failed`. */
+  failed: number;
+  /** How many Slack messages were delivered. */
+  messagesSent: number;
+  /** Whether the run did nothing because another run held the lease. */
+  isLeaseHeld: boolean;
+}

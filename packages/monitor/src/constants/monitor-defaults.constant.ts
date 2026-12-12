@@ -42,3 +42,12 @@ export const redirectStatuses: ReadonlySet<number> = new Set([301, 302, 303, 307
 
 /** The redirect statuses that re-send a `POST` as `GET` with no body, as `fetch` does; a 303 does so for any method. */
 export const redirectPostToGetStatuses: ReadonlySet<number> = new Set([301, 302]);
+
+/** The diagnostic code of a run that did nothing because another run held the lease; the run summary reads it. */
+export const runLeaseHeldCode = 'Monitor/RunLeaseHeld';
+
+/** The runner interval of a serverless run, one minute: its schedule's finest grain, so a due check is never late. */
+export const serverlessRunnerIntervalMs = 60_000;
+
+/** The report's label when `--label` is not given. */
+export const defaultRunLabel = 'monitor';

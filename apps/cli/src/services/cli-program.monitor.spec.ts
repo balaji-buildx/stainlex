@@ -63,6 +63,7 @@ async function runCli(
     checkFileSchema: monitorCheckFileSchema,
     runReportSchema: monitorRunReportSchema,
     run: () => Promise.resolve(passingReport),
+    runOnce: () => Promise.resolve(passingReport),
     daemon: (request) => {
       daemonRequests.push(request);
       return Promise.resolve();

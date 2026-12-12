@@ -5,6 +5,14 @@
  * type of the check file, the state, the run report and `IMonitorCore` (appendix §A, §C.1, §C.2 and §D).
  */
 export { createMonitorModule } from './monitor.module.js';
+export { createMonitorRunner } from './monitor-run.wiring.js';
+export { runMonitorOnce } from './run-monitor-once.function.js';
+export { summariseRunOnce } from './services/run-once-summary.function.js';
+export { NoRunLease } from './services/no.run-lease.js';
+export type { IRunLease } from './ports/run-lease.port.js';
+export type { IMonitorRunnerParts } from './interfaces/i-monitor-runner-parts.js';
+export type { IMonitorRunOnceRequest } from './interfaces/i-monitor-run-once-request.js';
+export type { IRunOnceSummary } from './interfaces/i-run-once-summary.js';
 export { AssertionSource } from './enums/assertion-source.enum.js';
 export { ComparisonOperator } from './enums/comparison-operator.enum.js';
 export { ExtractionSource } from './enums/extraction-source.enum.js';

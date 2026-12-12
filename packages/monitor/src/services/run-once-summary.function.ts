@@ -1,0 +1,24 @@
+import { runLeaseHeldCode } from '../constants/monitor-defaults.constant.js';
+import { MonitorCheckStatus } from '../enums/monitor-check-status.enum.js';
+import { MonitorNotificationStatus } from '../enums/monitor-notification-status.enum.js';
+import type { IMonitorRunReport } from '../interfaces/i-monitor-run-report.js';
+import type { IRunOnceSummary } from '../interfaces/i-run-once-summary.js';
+
+/**
+ * Folds a run report into the totals a runner entry returns (F48, M16 appendix §A.4), shared by the AWS and
+ * Cloudflare entries and `monitor serve`.
+ *
+ * @param report - the run's report.
+ * @returns the check count, the failed count (`failed` only; a skipped check is not counted), the delivered Slack
+ *   messages, and whether the lease was held.
+ */
+export function summariseRunOnce(report: IMonitorRunReport): IRunOnceSummary {
+  return {
+    checks: report.checks.length,
+    failed: report.checks.filter(({ status }) => status === MonitorCheckStatus.failed).length,
+    messagesSent: report.notifications.filter(
+      ({ status }) => status === MonitorNotificationStatus.sent,
+    ).length,
+    isLeaseHeld: report.diagnostics.some(({ code }) => code === runLeaseHeldCode),
+  };
+}

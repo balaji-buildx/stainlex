@@ -82,6 +82,7 @@ export const uncalledWorkspaceWatchAndConformanceMethods: Pick<
     checkFileSchema: {},
     runReportSchema: {},
     run: failUncalled,
+    runOnce: failUncalled,
     daemon: failUncalled,
     init: failUncalled,
     importRunscope: failUncalled,
