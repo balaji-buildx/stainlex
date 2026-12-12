@@ -23,7 +23,7 @@ import { MonitorServeService } from './monitor-serve.service.js';
  */
 export class MonitorServeCommandService {
   /**
-   * @param envService - reads `PORT` and `MONITOR_ENVIRONMENT`.
+   * @param envService - reads `PORT` and `STAINLEX_MONITOR_ENVIRONMENT`.
    * @param monitorRunReporterService - prints a failed run's line, as the daemon prints a failed pass.
    */
   constructor(

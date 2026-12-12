@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { InMemoryR2Bucket } from './in-memory-r2.spec-support.js';
 import { R2RunReportStore } from './r2.run-report-store.js';
 
-const directory = 'r2://MONITOR_REPORTS/reports';
+const directory = 'r2://STAINLEX_MONITOR_REPORT_BUCKET/reports';
 const reportKey = (index: number): string =>
   `reports/2026-12-12T${String(Math.floor(index / 60)).padStart(2, '0')}-${String(index % 60).padStart(2, '0')}-00.000Z.html`;
 
@@ -12,10 +12,10 @@ describe('R2RunReportStore (F48, M16 task 1031)', () => {
   it('writes the report whole as HTML under its key', async () => {
     const bucket = new InMemoryR2Bucket();
 
-    await new R2RunReportStore(bucket).write(`r2://MONITOR_REPORTS/${reportKey(0)}`, [
-      '<html>',
-      'run',
-    ]);
+    await new R2RunReportStore(bucket).write(
+      `r2://STAINLEX_MONITOR_REPORT_BUCKET/${reportKey(0)}`,
+      ['<html>', 'run'],
+    );
 
     expect(bucket.objects.get(reportKey(0))).toBe('<html>run');
     expect(bucket.contentTypes.get(reportKey(0))).toBe('text/html; charset=utf-8');
@@ -44,7 +44,7 @@ describe('R2RunReportStore (F48, M16 task 1031)', () => {
     await expect(store.write('s3://bucket/reports/a.html', ['<html>'])).rejects.toThrow(
       'The report path is not an r2://<bucket>/<key> path',
     );
-    await expect(store.prune('r2://MONITOR_REPORTS', 20)).rejects.toThrow(
+    await expect(store.prune('r2://STAINLEX_MONITOR_REPORT_BUCKET', 20)).rejects.toThrow(
       'The report path is not an r2://<bucket>/<key> path',
     );
   });
@@ -54,7 +54,9 @@ describe('R2RunReportStore (F48, M16 task 1031)', () => {
     bucket.failure = new Error('R2 unavailable');
 
     await expect(
-      new R2RunReportStore(bucket).write(`r2://MONITOR_REPORTS/${reportKey(0)}`, ['<html>']),
+      new R2RunReportStore(bucket).write(`r2://STAINLEX_MONITOR_REPORT_BUCKET/${reportKey(0)}`, [
+        '<html>',
+      ]),
     ).rejects.toThrow('R2 unavailable');
   });
 });

@@ -2,7 +2,7 @@ import { runnerEnvironmentVariables } from '../constants/runner-environment.cons
 
 /**
  * Reads the named environment every check of a serverless run uses (F48, M16 appendix §D, the user's ruling of
- * 2026-12-12): `MONITOR_ENVIRONMENT`, as `--env` is on the CLI. Shared by the Lambda and Workers entries, and free of
+ * 2026-12-12): `STAINLEX_MONITOR_ENVIRONMENT`, as `--env` is on the CLI. Shared by the Lambda and Workers entries, and free of
  * Node, so every runner reads it the same way.
  *
  * @param variables - the runner's variables, from `IRunnerEnvironment`.

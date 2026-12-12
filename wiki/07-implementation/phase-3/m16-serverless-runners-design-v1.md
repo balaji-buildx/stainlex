@@ -25,6 +25,8 @@ canonical copy. The tasks are on the [M16 plan](m16-serverless-runners-plan-v1.m
 > through one adapter file, the only file added to ESLint's allowed direct environment readers (beside
 > `EnvService`), and the Workers entry passes its `env` binding object through a second adapter. D139 is approved.
 
+> **Dated 2026-12-12 (the maintainer, rename).** Every monitor environment variable now carries the `STAINLEX_MONITOR_` prefix and the D1 tables are `_stainlex_<name>` in snake_case: `MONITOR_ENVIRONMENT` is `STAINLEX_MONITOR_ENVIRONMENT`, `MONITOR_DB` is `STAINLEX_MONITOR_DB`, the R2 binding `MONITOR_REPORTS` is `STAINLEX_MONITOR_REPORT_BUCKET`, `MONITOR_REPORTS_BUCKET` is `STAINLEX_MONITOR_REPORT_BUCKET_NAME`, `MONITOR_DEPLOY_*` is `STAINLEX_MONITOR_DEPLOY_*`, `STAINLEX_RUNNER_INTERVAL` is `STAINLEX_MONITOR_RUNNER_INTERVAL`, and the tables `monitorState` and `monitorLease` are `_stainlex_monitor_state` and `_stainlex_monitor_lease` (columns unchanged). Where this page names a variable or table, it names the new one.
+
 The design argues from the code at `m13-monitor` `a3542b27`, read on 2026-12-12: `packages/monitor/src` (the five
 ports, `createMonitorModule`, `check-file-loader.wiring.ts`, `MonitorRunService`, `MonitorDaemonService`,
 `HtmlRunReportService`, `SlackRunContextService`, `JsonFileMonitorStateStore`, `CheckFileSchemaService`,
@@ -377,5 +379,5 @@ Recommendations in bold; the plan assumes them until ruled.
 `monitor bundle`, `monitor serve`, `--target`, `MonitorRunnerTarget`, `@stainlex/monitor-runners`,
 `IMonitorFileSource`, `IRunReportStore`, `ISchemaValidatorSource`, `IRunLease`, `runMonitorOnce`,
 `createMonitorRunner`, `IRunnerEnvironment`, `ProcessRunnerEnvironment`, `WorkerBindingRunnerEnvironment`,
-`monitor-data.mjs`, the D1 tables `monitorState` and `monitorLease`, the five new
+`monitor-data.mjs`, the D1 tables `_stainlex_monitor_state` and `_stainlex_monitor_lease`, the five new
 `Monitor/*` codes, and the runner labels. Task 1060 adds them to a names page with alternatives.

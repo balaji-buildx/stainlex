@@ -126,7 +126,7 @@ export class MonitorBundleRefusalService {
   /**
    * How much the bundle needs the SDK model. `required` follows `monitor run`: a check that would load it in its own
    * environment (`CheckPreflightService.requiresApiModel`). `optional` covers a base-URL reader whose own environment
-   * gives a base URL, which a deploy-time `MONITOR_ENVIRONMENT` may replace.
+   * gives a base URL, which a deploy-time `STAINLEX_MONITOR_ENVIRONMENT` may replace.
    *
    * @param load - the loaded checks and the environments file.
    * @returns the need.

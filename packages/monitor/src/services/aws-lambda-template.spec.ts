@@ -143,20 +143,20 @@ describe('the AWS SAM template', () => {
     ]);
   });
 
-  it('names the runner variables as the one copy does and leaves MONITOR_ENVIRONMENT commented', () => {
+  it('names the runner variables as the one copy does and leaves STAINLEX_MONITOR_ENVIRONMENT commented', () => {
     const text = writeTemplate();
     for (const name of [
       'STAINLEX_MONITOR_BUCKET',
       'STAINLEX_TOOLCHAIN_DENO',
-      'MONITOR_ENVIRONMENT',
+      'STAINLEX_MONITOR_ENVIRONMENT',
     ]) {
       expect(runnerEnvironmentConstant).toContain(`'${name}'`);
       expect(text).toContain(name);
     }
-    expect(text).toContain('# MONITOR_ENVIRONMENT:');
+    expect(text).toContain('# STAINLEX_MONITOR_ENVIRONMENT:');
     const variables =
       parseTemplate(text).Resources.MonitorFunction.Properties.Environment.Variables;
-    expect(variables).not.toHaveProperty('MONITOR_ENVIRONMENT');
+    expect(variables).not.toHaveProperty('STAINLEX_MONITOR_ENVIRONMENT');
     expect(variables).toHaveProperty('STAINLEX_MONITOR_BUCKET');
   });
 

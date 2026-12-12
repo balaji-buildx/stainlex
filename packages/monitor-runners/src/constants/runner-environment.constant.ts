@@ -12,15 +12,15 @@ export const runnerEnvironmentVariables = {
   /** Lambda: the Deno binary in the layer, set only when the bundle has scripts (D.1). */
   denoToolchain: 'STAINLEX_TOOLCHAIN_DENO',
   /** Workers: the D1 binding that holds the state and the lease (D.2). */
-  stateDatabase: 'MONITOR_DB',
+  stateDatabase: 'STAINLEX_MONITOR_DB',
   /** Workers: the R2 binding that holds the reports (D.2). */
-  reportBucket: 'MONITOR_REPORTS',
+  reportBucket: 'STAINLEX_MONITOR_REPORT_BUCKET',
   /** Workers: the R2 bucket's own name, a `[vars]` value the Slack card shows; unset, the card names the binding. */
-  reportBucketName: 'MONITOR_REPORTS_BUCKET',
+  reportBucketName: 'STAINLEX_MONITOR_REPORT_BUCKET_NAME',
   /** Cloud Run: the `gs://` path of the state file (D.3). */
   statePath: 'STAINLEX_MONITOR_STATE',
   /** Cloud Run: the `gs://` prefix of the reports (D.3). */
   reportPrefix: 'STAINLEX_MONITOR_REPORTS',
   /** Every runner: the named environment all checks run against; unset for each check's own. */
-  environment: 'MONITOR_ENVIRONMENT',
+  environment: 'STAINLEX_MONITOR_ENVIRONMENT',
 } as const;

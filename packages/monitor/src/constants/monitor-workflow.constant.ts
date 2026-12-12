@@ -93,4 +93,4 @@ export const deployEnvironmentRepeatEnd = '__ENVIRONMENT_NAMES_END__';
  * The prefix a deploy script's own variables and substitution tokens carry. An environment name that starts with it
  * is refused, so no name can read or replace one of the script's own values.
  */
-export const deployReservedNamePrefix = 'MONITOR_DEPLOY_';
+export const deployReservedNamePrefix = 'STAINLEX_MONITOR_DEPLOY_';

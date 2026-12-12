@@ -134,7 +134,9 @@ describe('the Cloud Run deploy files', () => {
     const grants = code.match(/gcloud run services add-iam-policy-binding(?:[^\n]*\\\n)*[^\n]*/gu);
     expect(grants).toHaveLength(1);
     expect(grants?.[0]).toContain('roles/run.invoker');
-    expect(grants?.[0]).toContain('serviceAccount:$' + '{MONITOR_DEPLOY_SCHEDULER_ACCOUNT_EMAIL}');
+    expect(grants?.[0]).toContain(
+      'serviceAccount:$' + '{STAINLEX_MONITOR_DEPLOY_SCHEDULER_ACCOUNT_EMAIL}',
+    );
     expect(code).toContain('--oidc-service-account-email');
     expect(code).toContain('--max-retry-attempts=0');
     expect(code).toContain('--attempt-deadline=300s');
@@ -144,28 +146,28 @@ describe('the Cloud Run deploy files', () => {
   it('scopes the bucket grant to the one bucket with the object role', () => {
     const code = scriptCode(writeFiles().script).join('\n');
     expect(code).toContain(
-      'gcloud storage buckets add-iam-policy-binding "gs://$' + '{MONITOR_DEPLOY_BUCKET}"',
+      'gcloud storage buckets add-iam-policy-binding "gs://$' + '{STAINLEX_MONITOR_DEPLOY_BUCKET}"',
     );
     expect(code).toContain('roles/storage.objectUser');
     expect(code).not.toMatch(/roles\/storage\.(admin|objectAdmin)|roles\/(owner|editor)/u);
     expect(code).not.toContain('add-iam-policy-binding "projects');
   });
 
-  it('names the runner variables as the one copy does and leaves MONITOR_ENVIRONMENT commented', () => {
+  it('names the runner variables as the one copy does and leaves STAINLEX_MONITOR_ENVIRONMENT commented', () => {
     const { service } = writeFiles();
     for (const name of [
       'STAINLEX_MONITOR_STATE',
       'STAINLEX_MONITOR_REPORTS',
-      'MONITOR_ENVIRONMENT',
+      'STAINLEX_MONITOR_ENVIRONMENT',
     ]) {
       expect(runnerEnvironmentConstant).toContain(`'${name}'`);
       expect(service).toContain(name);
     }
-    expect(service).toContain('# - name: MONITOR_ENVIRONMENT');
+    expect(service).toContain('# - name: STAINLEX_MONITOR_ENVIRONMENT');
     const names = (parseService(service).spec.template.spec.containers[0]?.env ?? []).map(
       (variable) => variable.name,
     );
-    expect(names).not.toContain('MONITOR_ENVIRONMENT');
+    expect(names).not.toContain('STAINLEX_MONITOR_ENVIRONMENT');
   });
 
   it('never hard-codes a port, and marks unconfirmed fields', () => {
@@ -180,14 +182,14 @@ describe('the Cloud Run deploy files', () => {
     const container = parseService(service).spec.template.spec.containers[0];
     const variable = container?.env.find((entry) => entry.name === 'REGION');
     expect(variable?.valueFrom?.secretKeyRef).toEqual({ name: 'REGION', key: 'latest' });
-    expect(container?.image).toBe('__MONITOR_DEPLOY_IMAGE__');
+    expect(container?.image).toBe('__STAINLEX_MONITOR_DEPLOY_IMAGE__');
     expect(script).toContain('ensure_secret REGION "$' + '{REGION:-}"');
-    expect(script).toMatch(/^MONITOR_DEPLOY_REGION="us-central1"$/mu);
+    expect(script).toMatch(/^STAINLEX_MONITOR_DEPLOY_REGION="us-central1"$/mu);
     expect(script).not.toMatch(/^REGION=/mu);
-    expect(parseService(service).metadata.name).toBe('__MONITOR_DEPLOY_SERVICE__');
+    expect(parseService(service).metadata.name).toBe('__STAINLEX_MONITOR_DEPLOY_SERVICE__');
   });
 
-  it('refuses an env name that starts with MONITOR_DEPLOY_ and writes nothing', () => {
+  it('refuses an env name that starts with STAINLEX_MONITOR_DEPLOY_ and writes nothing', () => {
     const root = mkdtempSync(join(tmpdir(), 'stainlex-gcp-reserved-'));
     const outcome = new MonitorInitService(
       buildCheckFileLoader(),
@@ -197,7 +199,7 @@ describe('the Cloud Run deploy files', () => {
     ).init({
       ci: MonitorRunnerTarget.gcpCloudRun,
       checkDirectory: writeMonitorDirectory({
-        'a.monitor.yml': check.replace('ZED_KEY', 'MONITOR_DEPLOY_X'),
+        'a.monitor.yml': check.replace('ZED_KEY', 'STAINLEX_MONITOR_DEPLOY_X'),
       }),
       outputPath: null,
     });
@@ -205,7 +207,7 @@ describe('the Cloud Run deploy files', () => {
     expect(outcome.diagnostics.map((diagnostic) => diagnostic.code)).toEqual([
       'Monitor/InitParameterIdCollision',
     ]);
-    expect(outcome.diagnostics[0]?.message).toContain('MONITOR_DEPLOY_X');
+    expect(outcome.diagnostics[0]?.message).toContain('STAINLEX_MONITOR_DEPLOY_X');
     expect(existsSync(join(root, 'service.yaml'))).toBe(false);
     expect(existsSync(join(root, 'deploy-cloud-run.sh'))).toBe(false);
   });

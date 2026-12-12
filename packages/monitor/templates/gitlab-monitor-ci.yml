@@ -4,7 +4,7 @@
 #
 # Create the schedule in the project's CI/CD schedules settings (UNCONFIRMED, like every fact about GitLab CI used
 # here: the `rules` condition, the `cache` and `artifacts` keys, the schedule settings). The job keeps the HTML run
-# report for 7 days; the Slack card's "View full run" opens the job's artifacts. Set STAINLEX_RUNNER_INTERVAL below to the
+# report for 7 days; the Slack card's "View full run" opens the job's artifacts. Set STAINLEX_MONITOR_RUNNER_INTERVAL below to the
 # interval of that schedule; a monitor that runs more often than the schedule fires cannot be honoured.
 #
 # The install line needs the published @stainlex/cli release (task 992); until then replace it with a local
@@ -15,7 +15,7 @@ stainlex-monitor:
   rules:
     - if: '$CI_PIPELINE_SOURCE == "schedule"'
   variables:
-    STAINLEX_RUNNER_INTERVAL: 5m
+    STAINLEX_MONITOR_RUNNER_INTERVAL: 5m
     # Scripted checks (Runscope scripts) need Deno and its library cache; stainlex never downloads either at run
     # time. Until the release bundles them (task 992), run `pnpm seed:deno` in a stainlex checkout and set the
     # absolute paths it seeded:
@@ -26,7 +26,7 @@ stainlex-monitor:
     paths:
       - .stainlex/
   script:
-    - __INSTALL_COMMAND__ monitor run --due --runner-interval "$STAINLEX_RUNNER_INTERVAL" --state .stainlex/monitor-state.json
+    - __INSTALL_COMMAND__ monitor run --due --runner-interval "$STAINLEX_MONITOR_RUNNER_INTERVAL" --state .stainlex/monitor-state.json
   artifacts:
     when: always
     paths:

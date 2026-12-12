@@ -182,6 +182,6 @@ ${lines.join('')}`,
     expect(text).toContain(`- if: '$CI_PIPELINE_SOURCE == "schedule"'`);
     expect(text).toContain('key: stainlex-monitor-state');
     expect(text).toContain('ALPHA_KEY, ZED_KEY');
-    expect(text).toContain('--runner-interval "$STAINLEX_RUNNER_INTERVAL"');
+    expect(text).toContain('--runner-interval "$STAINLEX_MONITOR_RUNNER_INTERVAL"');
   });
 });

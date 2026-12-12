@@ -29,26 +29,35 @@ const readSchemaColumns = (): Map<string, string[]> => {
 describe('the D1 schema template', () => {
   it('matches the D1 statements the store runs', () => {
     const tables = readSchemaColumns();
-    expect([...tables.keys()].sort()).toEqual(['monitorLease', 'monitorState']);
-    expect(tables.get('monitorState')).toEqual(['id', 'document', 'updatedAt']);
-    expect(tables.get('monitorLease')).toEqual(['id', 'holder', 'expiresAt']);
+    expect([...tables.keys()].sort()).toEqual([
+      '_stainlex_monitor_lease',
+      '_stainlex_monitor_state',
+    ]);
+    expect(tables.get('_stainlex_monitor_state')).toEqual(['id', 'document', 'updatedAt']);
+    expect(tables.get('_stainlex_monitor_lease')).toEqual(['id', 'holder', 'expiresAt']);
 
-    expect(d1Statements.readState).toContain('FROM monitorState');
-    expect(d1Statements.writeState).toContain('INTO monitorState (id, document, updatedAt)');
-    expect(d1Statements.takeLease).toContain('UPDATE monitorLease SET holder = ?1, expiresAt = ?2');
-    expect(d1Statements.giveBackLease).toContain('UPDATE monitorLease SET expiresAt = 0');
+    expect(d1Statements.readState).toContain('FROM _stainlex_monitor_state');
+    expect(d1Statements.writeState).toContain(
+      'INTO _stainlex_monitor_state (id, document, updatedAt)',
+    );
+    expect(d1Statements.takeLease).toContain(
+      'UPDATE _stainlex_monitor_lease SET holder = ?1, expiresAt = ?2',
+    );
+    expect(d1Statements.giveBackLease).toContain(
+      'UPDATE _stainlex_monitor_lease SET expiresAt = 0',
+    );
     expect(d1Statements.takeLease).toContain("id = 'run'");
   });
 
   it('declares id the primary key of both tables, which ON CONFLICT(id) needs', () => {
     expect(d1Statements.writeState).toContain('ON CONFLICT(id)');
-    expect(schema).toMatch(/monitorState \(\s*id TEXT PRIMARY KEY,/u);
-    expect(schema).toMatch(/monitorLease \(\s*id TEXT PRIMARY KEY,/u);
+    expect(schema).toMatch(/_stainlex_monitor_state \(\s*id TEXT PRIMARY KEY,/u);
+    expect(schema).toMatch(/_stainlex_monitor_lease \(\s*id TEXT PRIMARY KEY,/u);
   });
 
   it('seeds the one lease row the lease statements update', () => {
     expect(schema).toMatch(
-      /INSERT OR IGNORE INTO monitorLease \(id, holder, expiresAt\) VALUES \('run', '', 0\);/u,
+      /INSERT OR IGNORE INTO _stainlex_monitor_lease \(id, holder, expiresAt\) VALUES \('run', '', 0\);/u,
     );
   });
 });

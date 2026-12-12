@@ -73,10 +73,10 @@ describe('EnvService', () => {
     expect(new EnvService().resolvePort()).toBe(9090);
   });
 
-  it('reads MONITOR_ENVIRONMENT, and null when it is unset or empty', () => {
-    vi.stubEnv('MONITOR_ENVIRONMENT', '');
+  it('reads STAINLEX_MONITOR_ENVIRONMENT, and null when it is unset or empty', () => {
+    vi.stubEnv('STAINLEX_MONITOR_ENVIRONMENT', '');
     expect(new EnvService().resolveMonitorEnvironmentName()).toBeNull();
-    vi.stubEnv('MONITOR_ENVIRONMENT', 'production');
+    vi.stubEnv('STAINLEX_MONITOR_ENVIRONMENT', 'production');
     expect(new EnvService().resolveMonitorEnvironmentName()).toBe('production');
   });
 });

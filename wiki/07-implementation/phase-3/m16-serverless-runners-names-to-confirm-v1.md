@@ -1,7 +1,7 @@
 ---
 title: M16 serverless runners names to confirm (v1)
 version: 1
-status: ready for the maintainer's confirmation, 2026-12-12
+status: environment variables and D1 tables decided by the maintainer 2026-12-12; the rest awaits confirmation
 milestone: M16
 ---
 
@@ -9,7 +9,7 @@ milestone: M16
 
 Every new **stainlex** `monitor` name that M16 shipped (F48), with the current choice, alternatives and a
 recommendation, for the maintainer to rule on ([design §19](m16-serverless-runners-design-v1.md), task 1060). Naming is
-suggest-and-confirm: nothing here is final and no code was renamed. The names were collected from the code at
+suggest-and-confirm: nothing here is final except where marked "decided by the maintainer 2026-12-12" (the environment variables and the D1 tables, which are renamed in the code). The names were collected from the code at
 `mon-lane-2` (BASE 89128119) and from the "names for 1060" notes in the task reports, and each was grepped to confirm
 it exists. The M13 names are on [their own page](m13-monitor-names-to-confirm-v1.md). The rules are in
 [naming conventions](../conventions/naming-conventions-v1.md): a name says what it holds or does; a function starts
@@ -39,9 +39,10 @@ should be settled **before** the first release; the **code** names cost only a r
 
 | Name | Where | Alternatives | Recommendation |
 |---|---|---|---|
-| `MONITOR_ENVIRONMENT` | `runner-environment.constant.ts`; the templates | `STAINLEX_MONITOR_ENVIRONMENT`; `STAINLEX_ENVIRONMENT` | Rename to `STAINLEX_MONITOR_ENVIRONMENT`, or keep. The bare `MONITOR_` prefix can clash with a user's own variables on a shared Lambda or Worker; the `STAINLEX_` prefix is the project's. Costs a template edit now, a user edit later |
-| `MONITOR_REPORTS_BUCKET` | same | `STAINLEX_MONITOR_REPORTS_BUCKET`; `MONITOR_REPORT_BUCKET` | Same ruling as `MONITOR_ENVIRONMENT`: decide the prefix once for both |
-| `MONITOR_DEPLOY_*` (`deployReservedNamePrefix`) | `monitor-workflow.constant.ts`; `gcp-deploy-cloud-run.sh` | `STAINLEX_DEPLOY_*` | Same ruling. These are the deploy script's own variables, and an environment name that starts with the prefix is refused, so the prefix is part of what a user can and cannot name an environment |
+| `STAINLEX_MONITOR_ENVIRONMENT` (was `MONITOR_ENVIRONMENT`) | `runner-environment.constant.ts`; the templates | `STAINLEX_ENVIRONMENT` | Decided by the maintainer 2026-12-12: every monitor variable carries the `STAINLEX_MONITOR_` prefix, so none clashes with a user's own variable on a shared Lambda or Worker |
+| `STAINLEX_MONITOR_REPORT_BUCKET_NAME` (was `MONITOR_REPORTS_BUCKET`) | same | `STAINLEX_MONITOR_REPORTS_BUCKET` | Decided by the maintainer 2026-12-12. The R2 binding is `STAINLEX_MONITOR_REPORT_BUCKET` (was `MONITOR_REPORTS`) and the D1 binding is `STAINLEX_MONITOR_DB` (was `MONITOR_DB`). Cloud Run's `STAINLEX_MONITOR_REPORTS` is a different variable (a report prefix) and is unchanged |
+| `STAINLEX_MONITOR_DEPLOY_*` (was `MONITOR_DEPLOY_*`; `deployReservedNamePrefix`) | `monitor-workflow.constant.ts`; `gcp-deploy-cloud-run.sh` | `STAINLEX_DEPLOY_*` | Decided by the maintainer 2026-12-12. These are the deploy script's own variables, and `init` refuses an environment name that starts with the prefix (`Monitor/InitParameterIdCollision`) |
+| `STAINLEX_MONITOR_RUNNER_INTERVAL` (was `STAINLEX_RUNNER_INTERVAL`) | `gitlab-monitor-ci.yml` | `STAINLEX_CI_INTERVAL` | Decided by the maintainer 2026-12-12: same prefix rule |
 | `STAINLEX_TOOLCHAIN_DENO` | `env.toolchain.ts` | `STAINLEX_DENO_BIN` | Keep. It is the M13 name and follows the toolchain family; `EnvToolchain` reads it |
 | `STAINLEX_DENO_DIR` | same | `STAINLEX_DENO_CACHE` | Keep. M13 name; `bundle` reads it as `denoDirectory` |
 
@@ -128,7 +129,7 @@ the **storage**, which is what differs in behaviour, so the rail-name rule is me
 | `bundledBuildSource` | `bundled-runner.constant.ts` | `bundledSdkBuildSource` | Keep |
 | `bundledReportsPrefix` | same | `bundledReportsDirectory` | Keep. It is a key prefix in a bucket, not a directory |
 | `monitorRuntimeDirectory` | `monitor-runtime-directory.constant.ts` | `bundledRuntimesDirectory` | Keep. It is where `bundle` finds the built runtimes |
-| D1 tables `monitorState`, `monitorLease` | `d1-statements.constant.ts`; `cloudflare-monitor-d1-schema.sql` | `runState`, `runLease` | Keep. Singular rows (`id = 'state'`, `'run'`), camelCase as the project requires. They are in the user's D1 once deployed |
+| D1 tables `_stainlex_monitor_state`, `_stainlex_monitor_lease` (were `monitorState`, `monitorLease`) | `d1-statements.constant.ts`; `cloudflare-monitor-d1-schema.sql` | `runState`, `runLease` | Decided by the maintainer 2026-12-12: snake_case, `_stainlex_` prefix. Columns keep their names. Singular rows (`id = 'state'`, `'run'`) |
 | `monitor-data.mjs` | the bundle's data module | `monitor-bundle.mjs` | Keep. It holds data only; the runtime is a separate file |
 | `@stainlex/monitor-runners` | package | `@stainlex/monitor-serverless` | Keep. It holds the three runners and the adapters they share |
 
@@ -161,9 +162,9 @@ the **storage**, which is what differs in behaviour, so the rail-name rule is me
 
 | Ruling | Why it must come early |
 |---|---|
-| the `MONITOR_` prefix on `MONITOR_ENVIRONMENT`, `MONITOR_REPORTS_BUCKET` and `MONITOR_DEPLOY_*` | already in the shipped templates; users copy them |
+| the `STAINLEX_MONITOR_` prefix on the environment variables (decided 2026-12-12) | already in the shipped templates; users copy them |
 | the seven `Monitor/*` codes (keep all) | stable, user-visible, matched by alert rules |
-| the D1 table names `monitorState` and `monitorLease` | created in the user's database by the schema file |
+| the D1 table names `_stainlex_monitor_state` and `_stainlex_monitor_lease` (decided 2026-12-12) | created in the user's database by the schema file |
 | dropping the `--ci` alias | breaking once released |
 | the slot tokens (keep all) | only the templates change, so this one is cheap whenever it is made |
 

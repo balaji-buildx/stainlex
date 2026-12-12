@@ -29,10 +29,10 @@ Cloud Run needs no bundle: its image runs `monitor serve`, which answers `POST /
 | Scripts | yes, in a Linux x64 Deno layer | no: `monitor bundle` refuses them | yes, Deno in the image |
 | Secrets | masked SAM parameters become function variables | `wrangler secret put NAME` | Secret Manager, by name |
 | No overlap | reserved concurrency 1, no retries, late fires dropped | a D1 lease | max instances 1, concurrency 1 |
-| Needs | `sam validate` first; bundle on Linux x64 or set `STAINLEX_TOOLCHAIN_DENO` | Paid plan, 30 s CPU (raw 12 G11); `MONITOR_REPORTS_BUCKET` names the R2 bucket on the card | private service, Cloud Scheduler OIDC, retries 0 (`monitor serve` answers 500 on a failed run); `MONITOR_DEPLOY_*` inputs, so no environment name may start with that |
+| Needs | `sam validate` first; bundle on Linux x64 or set `STAINLEX_TOOLCHAIN_DENO` | Paid plan, 30 s CPU (raw 12 G11); `STAINLEX_MONITOR_REPORT_BUCKET_NAME` names the R2 bucket on the card | private service, Cloud Scheduler OIDC, retries 0 (`monitor serve` answers 500 on a failed run); `STAINLEX_MONITOR_DEPLOY_*` inputs, so no environment name may start with that |
 
 - **One-minute floor.** Each runner fires once a minute (design §4; Workers' floor UNCONFIRMED); a check's own
-  `schedule` still rules. **`MONITOR_ENVIRONMENT`** (optional) runs every check in one named environment, like `--environment`.
+  `schedule` still rules. **`STAINLEX_MONITOR_ENVIRONMENT`** (optional) runs every check in one named environment, like `--environment`.
 - **Refusals.** `monitor bundle` stops on a literal secret, on a check that needs the SDK model (`call:`, `matchesSchema`, a spec base URL) when it
   cannot be built, and on a bundle over the size cap (250 MB on Lambda, checked as 262,144,000 bytes; 64 MiB on
   Workers: design §6, raw 12 G11).
@@ -46,7 +46,7 @@ monitor guide, section 9.
 
 | Code | Severity | Fix |
 |---|---|---|
-| `Monitor/InitParameterIdCollision` | Error | Two environment names map to one SAM parameter id, or a name begins with `MONITOR_DEPLOY_`. Rename one. |
+| `Monitor/InitParameterIdCollision` | Error | Two environment names map to one SAM parameter id, or a name begins with `STAINLEX_MONITOR_DEPLOY_`. Rename one. |
 | `Monitor/ApiModelUnavailable` | Error | A check needs the SDK model in its own environment and it could not be built. Pass `--spec` and `--config`, or run from the project. |
 | `Monitor/BundleScriptUnsupported` | Error | The target cannot run a script: Workers has no Deno, and a Lambda bundle needs a Linux x64 Deno. Use Lambda with one, Cloud Run, or CI. |
 | `Monitor/BundleTooLarge` | Error | The bundle is over the target's size cap. Remove checks or the Deno layer. |
