@@ -1,15 +1,12 @@
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 
-import type { IMonitorCheckState } from '../interfaces/i-monitor-check-state.js';
 import type { IMonitorState } from '../interfaces/i-monitor-state.js';
 import type { IMonitorStateRead } from '../interfaces/i-monitor-state-read.js';
 import type { IMonitorStateWriteOutcome } from '../interfaces/i-monitor-state-write-outcome.js';
 import type { IMonitorStateStore } from '../ports/monitor-state-store.port.js';
 import type { ISchemaValidatorSource } from '../ports/schema-validator-source.port.js';
-
-/** The empty state: what a missing or unreadable file reads as. */
-const emptyState = (): IMonitorState => ({ schemaVersion: 1, checks: [] });
+import { emptyState, MonitorStateCodec } from './monitor-state-codec.service.js';
 
 /**
  * Keeps the monitor's state in one JSON file (F48, design §7, appendix C.1): LF, two-space indent, checks sorted
@@ -20,8 +17,12 @@ const emptyState = (): IMonitorState => ({ schemaVersion: 1, checks: [] });
  * file system's error, as it threw before M16, so the CLI and the daemon behave as they did.
  */
 export class JsonFileMonitorStateStore implements IMonitorStateStore {
+  private readonly codec: MonitorStateCodec;
+
   /** @param validators - gives the state's validator. */
-  constructor(private readonly validators: ISchemaValidatorSource) {}
+  constructor(validators: ISchemaValidatorSource) {
+    this.codec = new MonitorStateCodec(validators);
+  }
 
   /**
    * Reads the state.
@@ -39,7 +40,7 @@ export class JsonFileMonitorStateStore implements IMonitorStateStore {
       const reason = error instanceof Error ? error.message : 'it cannot be read';
       return { state: emptyState(), problem: isMissing ? null : reason, revision: null };
     }
-    return this.parse(text);
+    return this.codec.decode(text, null);
   }
 
   /**
@@ -55,52 +56,10 @@ export class JsonFileMonitorStateStore implements IMonitorStateStore {
     state: IMonitorState,
     _revision: string | null,
   ): Promise<IMonitorStateWriteOutcome> {
-    const ordered: IMonitorState = {
-      schemaVersion: 1,
-      checks: state.checks
-        .map((check) => this.orderKeys(check))
-        .sort((left, right) => (left.name < right.name ? -1 : 1)),
-    };
     const temporaryPath = `${path}.tmp`;
     await mkdir(dirname(path), { recursive: true });
-    await writeFile(temporaryPath, `${JSON.stringify(ordered, null, 2)}\n`, 'utf8');
+    await writeFile(temporaryPath, this.codec.encode(state), 'utf8');
     await rename(temporaryPath, path);
     return { isWritten: true, problem: null, isConflict: false };
-  }
-
-  private parse(text: string): IMonitorStateRead {
-    let document: unknown;
-    try {
-      document = JSON.parse(text);
-    } catch (error) {
-      const reason = error instanceof Error ? error.message : 'unparseable';
-      return { state: emptyState(), problem: `it is not valid JSON: ${reason}`, revision: null };
-    }
-    const validate = this.validators.state();
-    if (validate(document)) {
-      return { state: document, problem: null, revision: null };
-    }
-    const faults = (validate.errors ?? [])
-      .map(
-        (fault) =>
-          `${fault.instancePath === '' ? 'the file' : fault.instancePath} ${fault.message ?? 'is invalid'}`,
-      )
-      .join('; ');
-    return {
-      state: emptyState(),
-      problem: `it does not match the state format: ${faults}`,
-      revision: null,
-    };
-  }
-
-  private orderKeys(check: IMonitorCheckState): IMonitorCheckState {
-    return {
-      name: check.name,
-      lastRunAt: check.lastRunAt,
-      lastStatus: check.lastStatus,
-      consecutiveFailures: check.consecutiveFailures,
-      failingSince: check.failingSince,
-      scheduleIntervalMs: check.scheduleIntervalMs,
-    };
   }
 }

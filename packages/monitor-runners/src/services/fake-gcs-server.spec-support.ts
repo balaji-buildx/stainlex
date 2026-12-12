@@ -1,0 +1,200 @@
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
+import type { AddressInfo } from 'node:net';
+
+/** One object the fake keeps. */
+interface IFakeGcsObject {
+  text: string;
+  generation: number;
+}
+
+/** One request the fake received, with the headers a spec asserts on. */
+export interface IFakeGcsRequest {
+  method: string;
+  path: string;
+  query: URLSearchParams;
+  authorization: string | undefined;
+  metadataFlavor: string | undefined;
+}
+
+const tokenPath = '/computeMetadata/v1/instance/service-accounts/default/token';
+const objectPathPattern = /^\/storage\/v1\/b\/([^/]+)\/o\/(.+)$/;
+const listPathPattern = /^\/storage\/v1\/b\/([^/]+)\/o$/;
+const uploadPathPattern = /^\/upload\/storage\/v1\/b\/([^/]+)\/o$/;
+
+/**
+ * An in-memory stand-in for the Cloud Storage JSON API and the Cloud Run metadata server, on a loopback port, so no
+ * spec reaches real GCP (M16 task 1040, G17 and G18).
+ *
+ * @remarks
+ * It enforces `ifGenerationMatch` as Cloud Storage does: `0` writes only when no object of that name exists, any
+ * other value only while the object still has that generation, and a failure answers 412 and keeps the object. It
+ * records every request, so a spec can assert on the calls made.
+ */
+export class FakeGcsServer {
+  /** Every request received, in arrival order. */
+  readonly requests: IFakeGcsRequest[] = [];
+  /** How many tokens the metadata path has given. */
+  tokensIssued = 0;
+  /** The status the next write answers instead of acting, or `null`; spent by one write. */
+  failNextWriteWith: number | null = null;
+  /** How many seconds each issued token lives. */
+  tokenLifetimeSeconds = 3600;
+
+  private readonly objects = new Map<string, IFakeGcsObject>();
+  private generationCounter = 0;
+  private readonly server: Server = createServer((request, response) => {
+    void this.handle(request, response);
+  });
+
+  /** @returns the origin, `http://127.0.0.1:<port>`, once the server is listening. */
+  async start(): Promise<string> {
+    await new Promise<void>((resolve) => {
+      this.server.listen(0, '127.0.0.1', resolve);
+    });
+    return `http://127.0.0.1:${(this.server.address() as AddressInfo).port}`;
+  }
+
+  /** Stops the server. */
+  async stop(): Promise<void> {
+    this.server.closeAllConnections();
+    await new Promise<void>((resolve) => {
+      this.server.close(() => {
+        resolve();
+      });
+    });
+  }
+
+  /**
+   * Puts an object in place, as if an earlier run had written it.
+   *
+   * @param bucket - the bucket.
+   * @param name - the object's name.
+   * @param text - the object's text.
+   * @returns the generation it was given.
+   */
+  seed(bucket: string, name: string, text: string): string {
+    this.generationCounter += 1;
+    this.objects.set(`${bucket}/${name}`, { text, generation: this.generationCounter });
+    return String(this.generationCounter);
+  }
+
+  /**
+   * @param bucket - the bucket.
+   * @param name - the object's name.
+   * @returns the object's text, or `undefined` when it is missing.
+   */
+  textOf(bucket: string, name: string): string | undefined {
+    return this.objects.get(`${bucket}/${name}`)?.text;
+  }
+
+  /**
+   * @param bucket - the bucket.
+   * @param prefix - the names' common start.
+   * @returns the names under the prefix, sorted.
+   */
+  namesUnder(bucket: string, prefix: string): string[] {
+    return [...this.objects.keys()]
+      .filter((key) => key.startsWith(`${bucket}/${prefix}`))
+      .map((key) => key.slice(bucket.length + 1))
+      .sort();
+  }
+
+  private async handle(request: IncomingMessage, response: ServerResponse): Promise<void> {
+    const url = new URL(request.url ?? '/', 'http://fake');
+    const method = request.method ?? 'GET';
+    this.requests.push({
+      method,
+      path: url.pathname,
+      query: url.searchParams,
+      authorization: request.headers.authorization,
+      metadataFlavor: request.headers['metadata-flavor'] as string | undefined,
+    });
+    const body = await this.readBody(request);
+    if (url.pathname === tokenPath) {
+      this.answerToken(request, response);
+    } else if (uploadPathPattern.test(url.pathname) && method === 'POST') {
+      this.answerUpload(url, body, response);
+    } else if (listPathPattern.test(url.pathname)) {
+      this.answerList(url, response);
+    } else if (objectPathPattern.test(url.pathname)) {
+      this.answerObject(url, method, response);
+    } else {
+      this.reply(response, 404, {});
+    }
+  }
+
+  private answerToken(request: IncomingMessage, response: ServerResponse): void {
+    if (request.headers['metadata-flavor'] !== 'Google') {
+      this.reply(response, 403, {});
+      return;
+    }
+    this.tokensIssued += 1;
+    this.reply(response, 200, {
+      access_token: `token-${this.tokensIssued}`,
+      expires_in: this.tokenLifetimeSeconds,
+      token_type: 'Bearer',
+    });
+  }
+
+  private answerUpload(url: URL, body: string, response: ServerResponse): void {
+    const bucket = uploadPathPattern.exec(url.pathname)?.[1] ?? '';
+    const name = url.searchParams.get('name') ?? '';
+    if (this.failNextWriteWith !== null) {
+      const status = this.failNextWriteWith;
+      this.failNextWriteWith = null;
+      this.reply(response, status, {});
+      return;
+    }
+    const existing = this.objects.get(`${bucket}/${name}`);
+    const expected = url.searchParams.get('ifGenerationMatch');
+    const currentGeneration = existing === undefined ? '0' : String(existing.generation);
+    if (expected !== null && expected !== currentGeneration) {
+      this.reply(response, 412, {});
+      return;
+    }
+    this.reply(response, 200, { name, generation: this.seed(bucket, name, body) });
+  }
+
+  private answerList(url: URL, response: ServerResponse): void {
+    const bucket = listPathPattern.exec(url.pathname)?.[1] ?? '';
+    const names = this.namesUnder(bucket, url.searchParams.get('prefix') ?? '');
+    this.reply(response, 200, { items: names.map((name) => ({ name })) });
+  }
+
+  private answerObject(url: URL, method: string, response: ServerResponse): void {
+    const [, bucket = '', encodedName = ''] = objectPathPattern.exec(url.pathname) ?? [];
+    const name = decodeURIComponent(encodedName);
+    const object = this.objects.get(`${bucket}/${name}`);
+    if (object === undefined) {
+      this.reply(response, 404, {});
+    } else if (method === 'DELETE') {
+      this.objects.delete(`${bucket}/${name}`);
+      response.writeHead(204).end();
+    } else if (url.searchParams.get('alt') === 'media') {
+      this.answerBytes(url, object, response);
+    } else {
+      this.reply(response, 200, { name, generation: String(object.generation) });
+    }
+  }
+
+  private answerBytes(url: URL, object: IFakeGcsObject, response: ServerResponse): void {
+    const expected = url.searchParams.get('ifGenerationMatch');
+    if (expected !== null && expected !== String(object.generation)) {
+      this.reply(response, 412, {});
+    } else {
+      response.writeHead(200, { 'content-type': 'text/plain' }).end(object.text);
+    }
+  }
+
+  private reply(response: ServerResponse, status: number, body: object): void {
+    response.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(body));
+  }
+
+  private async readBody(request: IncomingMessage): Promise<string> {
+    const chunks: Buffer[] = [];
+    for await (const chunk of request) {
+      chunks.push(chunk as Buffer);
+    }
+    return Buffer.concat(chunks).toString('utf8');
+  }
+}
