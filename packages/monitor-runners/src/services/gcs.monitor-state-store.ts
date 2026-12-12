@@ -19,7 +19,7 @@ import { parseGcsPath } from './gcs-path.function.js';
  * @remarks
  * The `revision` is the object's generation. A write sends it as `ifGenerationMatch` (`0` when the read found no
  * object), so a run that lost a race to a newer state writes nothing and the store answers `isConflict`; the newer
- * state stays. The bytes equal the file store's, from the same `MonitorStateCodec`. A failed write is `isWritten:
+ * state stays. The bytes equal the file store's, from the shared `toMonitorStateText`. A failed write is `isWritten:
  * false` with the problem, never a rejection, so the run raises `Monitor/StateUnwritable` and keeps its report.
  */
 export class GcsMonitorStateStore implements IMonitorStateStore {
