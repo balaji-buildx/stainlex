@@ -14,6 +14,7 @@ import {
   type IScriptedServerHandle,
 } from '../../packages/conformance/src/index.js';
 import { diagnosticCatalogue } from '../../packages/diagnostics/src/index.js';
+import { MonitorRunnerTarget } from '../../packages/monitor/src/index.js';
 import { runCli, testTimeoutMs } from './e2e-support.js';
 
 /**
@@ -25,7 +26,11 @@ const guidePath = fileURLToPath(new URL('../../docs/agents/monitor.md', import.m
 const migrationGuidePath = fileURLToPath(
   new URL('../../wiki/04-migration/runscope-migration-guide.md', import.meta.url),
 );
+const serverlessPagePath = fileURLToPath(
+  new URL('../../docs/agents/monitor-serverless.md', import.meta.url),
+);
 const guide = readFileSync(guidePath, 'utf8');
+const serverlessPage = readFileSync(serverlessPagePath, 'utf8');
 const migrationGuide = readFileSync(migrationGuidePath, 'utf8');
 const { scriptedServer } = createConformanceModule(
   createSourcePositionsModule().yamlSourceService,
@@ -106,12 +111,35 @@ describe('the monitor agent guide (F48, task 972)', () => {
     testTimeoutMs,
   );
 
+  it(
+    'parses every stainlex command line in the serverless runner page against the real program',
+    async () => {
+      const lines = guideCommandLines(serverlessPage);
+      expect(lines.length).toBeGreaterThanOrEqual(6);
+      for (const args of lines) {
+        const outcome = await parseCommandLineOnly(args, scratchDirectory);
+        expect({ args, ...outcome }).toEqual({ args, exitCode: ExitCode.success, stderr: '' });
+      }
+    },
+    testTimeoutMs,
+  );
+
   it('names every Monitor diagnostic code', () => {
     const codes = diagnosticCatalogue
       .map((definition) => definition.code)
       .filter((code) => code.startsWith('Monitor/'));
     expect(codes.length).toBeGreaterThanOrEqual(19);
-    const unnamed = codes.filter((code) => !guide.includes(`\`${code}\``));
+    const unnamed = codes.filter((code) => !`${guide}${serverlessPage}`.includes(`\`${code}\``));
+    expect(unnamed).toEqual([]);
+  });
+
+  it('names every --target value', () => {
+    const targets = Object.values(MonitorRunnerTarget);
+    expect(targets).toContain('aws-lambda');
+    const pages = `${guide}${serverlessPage}`;
+    const unnamed = targets.filter(
+      (target) => !pages.includes(`--target ${target}`) && !pages.includes(`--ci ${target}`),
+    );
     expect(unnamed).toEqual([]);
   });
 

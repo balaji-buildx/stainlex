@@ -286,7 +286,7 @@ The classes are decided by fixed rules, so the same report always gives the same
 
 ## 7. Schedule it
 
-Each check's `schedule` says when it is due; something must start `monitor run` often enough: a CI schedule or the daemon.
+Each check's `schedule` says when it is due; something must start `monitor run`: CI, the daemon or a [serverless runner](monitor-serverless.md).
 
 ### In CI
 
