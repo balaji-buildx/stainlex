@@ -1,6 +1,6 @@
 ---
 title: Decision log — phase 3
-count: 10
+count: 11
 date: 2026-12-10
 ---
 
@@ -31,6 +31,8 @@ the rest is proposed. Each entry says what it costs if wrong.
 - **D137** keeps monitor state in a local state file, persisted by `actions/cache` or a daemon volume (proposed).
 - **D138** settles the MCP tension: monitor tools join `stainlex mcp` later as a separate open-world group, outside
   F47 acceptance 5 (proposed).
+- **D139** holds that serverless runners in the user's own cloud account (AWS Lambda, Cloudflare Workers, Cloud
+  Run) keep P8: stainlex ships bundles and deploy files and the user deploys them (proposed, 2026-12-12).
 
 ---
 
@@ -230,3 +232,23 @@ the customer's API and Slack.
 open-world.
 
 **Cost if wrong.** Low. The exception is documented now and built when F47 is; it touches no phase 1 code.
+
+### D139 — Serverless runners in the user's own account keep P8 (proposed)
+
+Dated 2026-12-12. M16 lets `stainlex monitor` run on AWS Lambda, Cloudflare Workers or Google Cloud Run, so the
+monitor does not share a cloud account with the production it watches
+([M16 design](../07-implementation/phase-3/m16-serverless-runners-design-v1.md)).
+
+- Stainlex ships a bundle (`monitor bundle`), deploy files (`monitor init --target`) and an HTTP entry for the
+  existing image (`monitor serve`). **The user deploys them with their own credentials.**
+- State and reports stay in the user's own S3, D1, R2 or Cloud Storage. Secrets go through each provider's secret
+  mechanism, never into a file.
+- Stainlex never deploys, holds credentials, hosts a runner or sends telemetry; every request goes to a host the
+  user's check names, the user's Slack webhook, or the user's own store.
+
+**Why.** P8 forbids a stainlex-hosted service, not the user's own infrastructure; D135 already runs the monitor in the
+user's CI and Docker, and a serverless account is the same kind of place. The user ruled on building the three
+runners on 2026-12-12.
+
+**Cost if wrong.** Low. The runners are optional deploy targets over the same check files; removing one removes its
+files and adapters and changes nothing else.
