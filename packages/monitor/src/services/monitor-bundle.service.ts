@@ -1,19 +1,24 @@
-import { cpSync, existsSync, readdirSync, statSync } from 'node:fs';
+import { closeSync, cpSync, existsSync, openSync, readdirSync, readSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 import { DiagnosticSeverity, type IDiagnostic } from '@stainlex/diagnostics';
 
-import { bundleTargetLayouts } from '../constants/monitor-bundle.constant.js';
+import {
+  bundleRefusedWarningCodes,
+  bundleTargetLayouts,
+  lambdaLayerPaths,
+  linuxX64ElfHeader,
+} from '../constants/monitor-bundle.constant.js';
 import type { MonitorBundleTarget } from '../enums/monitor-bundle-target.enum.js';
 import type { IApiModelLoader } from '../interfaces/i-api-model-loader.js';
 import type { ICheckFileLoad } from '../interfaces/i-check-file-load.js';
 import type { ILoadedCheck } from '../interfaces/i-loaded-check.js';
+import type { IMonitorApiModel } from '../interfaces/i-monitor-api-model.js';
 import type { IMonitorBuildSource } from '../interfaces/i-monitor-build-source.js';
 import type { IMonitorBundleOutcome } from '../interfaces/i-monitor-bundle-outcome.js';
 import type { IMonitorBundlePlan } from '../interfaces/i-monitor-bundle-plan.js';
 import type { IMonitorBundleRequest } from '../interfaces/i-monitor-bundle-request.js';
 import type { IMonitorBundleSummary } from '../interfaces/i-monitor-bundle-summary.js';
-import type { IPreflightScope } from '../interfaces/i-preflight-scope.js';
 import type { CheckFileDiagnosticService } from './check-file-diagnostic.service.js';
 import type { CheckFileLoaderService } from './check-file-loader.service.js';
 import { CheckFileWriterService } from './check-file-writer.service.js';
@@ -31,11 +36,14 @@ const mebibyte = 1024 * 1024;
  * `stainlex monitor bundle`.
  *
  * @remarks
- * Every refusal is decided before anything is written: a check-file Error, a script on Workers, an SDK model a check
- * needs but that cannot be built, a bundle over the runner's size limit, or an output directory that is not absent or
- * empty. Then the text files go through `CheckFileWriterService.writeAll`, which never overwrites a file, and the
- * runtime and the Lambda layer are copied with `cpSync`, which never overwrites either. No environment is read: every
- * secret stays the `{{env.NAME}}` reference the check files hold.
+ * Every refusal is decided before anything is written: a check-file Error or a literal secret (a Warning the bundle
+ * raises to an Error), a script on Workers, a Lambda layer Deno that is not a Linux x86-64 executable, an SDK model a
+ * `call` or `matchesSchema` needs but that cannot be built, a bundle over the runner's size limit, or an output
+ * directory that is not absent or empty. Then the text files go through `CheckFileWriterService.writeAll`, which
+ * never overwrites a file, and the runtime and the Lambda layer are copied with `cpSync`, which never overwrites
+ * either. No environment is read: every secret stays the `{{env.NAME}}` reference the check files hold. The SDK model
+ * is read whatever environment the deploy names: a `call` or `matchesSchema` needs it, and a check that reads a base
+ * URL gets it when it can be built.
  */
 export class MonitorBundleService {
   private readonly checkPreflightService: CheckPreflightService;
@@ -65,27 +73,107 @@ export class MonitorBundleService {
    */
   async bundle(request: IMonitorBundleRequest): Promise<IMonitorBundleOutcome> {
     const load = this.checkFileLoaderService.load(request.checkDirectory);
-    const isLoadFailing = load.diagnostics.some(
+    const loadDiagnostics = load.diagnostics.map((diagnostic) => this.toBundleSeverity(diagnostic));
+    const isLoadFailing = loadDiagnostics.some(
       ({ severity }) => severity === DiagnosticSeverity.error,
     );
     const scriptRefusals = isLoadFailing ? [] : this.findScriptRefusals(request.target, load);
     if (isLoadFailing || scriptRefusals.length > 0) {
-      return this.refuse([...load.diagnostics, ...scriptRefusals]);
+      return this.refuse([...loadDiagnostics, ...scriptRefusals]);
     }
-    const isApiModelNeeded = this.isApiModelNeeded(load);
-    const apiModel = isApiModelNeeded ? await this.apiModelLoader.load(request.buildSource) : null;
-    if (isApiModelNeeded && apiModel === null) {
-      return this.refuse([...load.diagnostics, this.toApiModelUnavailable(request.buildSource)]);
+    const apiModel = await this.readApiModel(load, request.buildSource);
+    if (apiModel === null && this.isApiModelRequired(load)) {
+      return this.refuse([...loadDiagnostics, this.toApiModelUnavailable(request.buildSource)]);
     }
     const plan = this.monitorBundlePlanService.plan(request, load, apiModel);
     const planRefusals = [
+      ...this.findDenoRefusal(plan),
       ...this.findSizeRefusal(plan.summary),
       ...this.findOccupiedOutput(request.outputDirectory),
     ];
     if (planRefusals.length > 0) {
-      return this.refuse([...load.diagnostics, ...planRefusals]);
+      return this.refuse([...loadDiagnostics, ...planRefusals]);
     }
-    return this.write(request.outputDirectory, plan, load.diagnostics);
+    return this.write(request.outputDirectory, plan, loadDiagnostics);
+  }
+
+  /**
+   * Builds the SDK model when any check reads it, whatever environment the deploy names.
+   *
+   * @param load - the loaded checks.
+   * @param buildSource - where the model comes from.
+   * @returns the model, or `null` when no check reads it or it cannot be built.
+   */
+  private async readApiModel(
+    load: ICheckFileLoad,
+    buildSource: IMonitorBuildSource,
+  ): Promise<IMonitorApiModel | null> {
+    const isRead = this.isApiModelRequired(load) || this.isBaseUrlRead(load);
+    return isRead ? this.apiModelLoader.load(buildSource) : null;
+  }
+
+  /** Whether any check has a `call` step or a `matchesSchema` assertion, which read the model in every environment. */
+  private isApiModelRequired(load: ICheckFileLoad): boolean {
+    return load.checks.some((check) => this.checkPreflightService.readsApiModel(check));
+  }
+
+  /**
+   * Whether any check reads a base URL, which an environment without one takes from the spec. The bundle bakes no
+   * environment, so the model is carried whatever environment the deploy names.
+   */
+  private isBaseUrlRead(load: ICheckFileLoad): boolean {
+    return load.checks.some((check) => this.checkPreflightService.readsBaseUrl(check));
+  }
+
+  /**
+   * Raises a Warning `monitor bundle` refuses to an Error (`bundleRefusedWarningCodes`): a literal secret never reaches
+   * a deploy artefact. The catalogue severity, and `monitor run`'s, stay Warning.
+   *
+   * @param diagnostic - one of the load's diagnostics.
+   * @returns it unchanged, or as an Error saying the bundle refuses it.
+   */
+  private toBundleSeverity(diagnostic: IDiagnostic): IDiagnostic {
+    return bundleRefusedWarningCodes.includes(diagnostic.code)
+      ? {
+          ...diagnostic,
+          severity: DiagnosticSeverity.error,
+          message: `${diagnostic.message} monitor bundle refuses it: a deploy artefact never holds a literal secret.`,
+        }
+      : diagnostic;
+  }
+
+  /**
+   * `Monitor/BundleScriptUnsupported` when the Lambda layer's Deno is not a Linux x86-64 executable, which the
+   * `x86_64` function runs (M16 ruling 2026-12-12). The seeded Deno is the build machine's own, so a bundle built on
+   * Windows or macOS would ship a binary Lambda cannot start.
+   */
+  private findDenoRefusal(plan: IMonitorBundlePlan): IDiagnostic[] {
+    const deno = plan.copies.find(({ path }) => path === lambdaLayerPaths.denoBinary);
+    if (deno === undefined || this.isLinuxX64Executable(deno.source)) {
+      return [];
+    }
+    return [
+      this.toError(
+        'Monitor/BundleScriptUnsupported',
+        `The Deno at ${deno.source} is not a Linux x86-64 executable, and the aws-lambda layer runs the checks' scripts on Linux x86-64. Build the bundle on Linux x64 (for example in CI), or point STAINLEX_TOOLCHAIN_DENO at a Linux x64 Deno.`,
+      ),
+    ];
+  }
+
+  /** Whether a file starts with the ELF header of a 64-bit little-endian x86-64 executable. */
+  private isLinuxX64Executable(path: string): boolean {
+    const header = new Uint8Array(linuxX64ElfHeader.length);
+    const descriptor = openSync(path, 'r');
+    try {
+      readSync(descriptor, header, 0, header.length, 0);
+    } finally {
+      closeSync(descriptor);
+    }
+    const machine = new DataView(header.buffer).getUint16(linuxX64ElfHeader.machineOffset, true);
+    return (
+      linuxX64ElfHeader.identity.every((byte, index) => header[index] === byte) &&
+      machine === linuxX64ElfHeader.machine
+    );
   }
 
   /**
@@ -155,20 +243,6 @@ export class MonitorBundleService {
     );
   }
 
-  /**
-   * Whether any check needs the SDK model in its own environment (`CheckPreflightService.requiresApiModel`): a `call`,
-   * a `matchesSchema`, or a base URL the environments file does not give. The bundle bakes no environment.
-   */
-  private isApiModelNeeded(load: ICheckFileLoad): boolean {
-    const scope: IPreflightScope = {
-      environment: {},
-      environmentName: null,
-      environmentsFile: load.environments,
-      apiModel: null,
-    };
-    return load.checks.some((check) => this.checkPreflightService.requiresApiModel(check, scope));
-  }
-
   /** `Monitor/BundleTooLarge` when the bundle is over its runner's limit. */
   private findSizeRefusal(summary: IMonitorBundleSummary): IDiagnostic[] {
     const layout = bundleTargetLayouts[summary.target];
@@ -203,7 +277,7 @@ export class MonitorBundleService {
   private toApiModelUnavailable(buildSource: IMonitorBuildSource): IDiagnostic {
     return this.toError(
       'Monitor/ApiModelUnavailable',
-      `A check needs the SDK model (a call step, a matchesSchema assertion or a base URL from the spec), and it could not be built from ${buildSource.startDirectory}, so nothing was bundled. Fix the config or spec errors reported above.`,
+      `A check needs the SDK model (a call step or a matchesSchema assertion), and it could not be built from ${buildSource.startDirectory}, so nothing was bundled. Fix the config or spec errors reported above.`,
     );
   }
 

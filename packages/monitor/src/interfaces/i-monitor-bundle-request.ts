@@ -17,7 +17,7 @@ export interface IMonitorBundleRequest {
   checkDirectory: string;
   /** The directory the bundle is written to (`--out`); it must be absent or empty. */
   outputDirectory: string;
-  /** Where the SDK model comes from, when a check needs it (a `call`, `matchesSchema` or a base URL from the spec). */
+  /** Where the SDK model comes from, when a check reads it (a `call`, `matchesSchema` or a base URL from the spec). */
   buildSource: IMonitorBuildSource;
   /**
    * The directory of the prebuilt runtimes, `@stainlex/monitor-runners`' `dist/runtime`: it holds

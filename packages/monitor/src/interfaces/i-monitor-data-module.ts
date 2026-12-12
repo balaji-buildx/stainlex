@@ -19,7 +19,11 @@ export interface IMonitorDataModule {
   readonly cliVersion: string;
   /** Every check file and `environments.yml`, each under `bundledCheckDirectory`, sorted by path. */
   readonly files: readonly IBundledFile[];
-  /** The SDK-model snapshot (appendix §B.2); `null` when no check needs the model. */
+  /**
+   * The SDK-model snapshot (appendix §B.2), whatever environment the deploy names: carried when a check has a `call`
+   * or `matchesSchema`, or reads a base URL, which an environment without one takes from the spec. `null` when no
+   * check reads the model, or only base URLs do and it could not be built.
+   */
   readonly apiModel: IApiModelSnapshot | null;
   /**
    * Builds the pre-compiled validators (appendix §B.3): Ajv's standalone code, with each of its runtime helpers read

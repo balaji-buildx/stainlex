@@ -13,6 +13,7 @@ import { pathToFileURL } from 'node:url';
 import { SpecPointerService } from '@stainlex/openapi';
 import { YamlSourceService } from '@stainlex/source-positions';
 import type { IToolchain } from '@stainlex/writer-kit';
+import { DiagnosticSeverity } from '@stainlex/diagnostics';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import { MonitorBundleTarget } from '../enums/monitor-bundle-target.enum.js';
@@ -57,6 +58,42 @@ steps:
       - matchesSchema: true
 `;
 
+/** A check whose request joins a `path`: `prod` gives a base URL, `staging` does not, so only `staging` reads the model. */
+const pathCheck = `name: paths
+environment: prod
+steps:
+  - request: { method: GET, path: /cards/c1 }
+`;
+
+/** An environments file whose `staging` has no base URL. */
+const environmentsFile = `environments:
+  prod: { baseUrl: https://api.example.com }
+  staging: {}
+`;
+
+/** A check holding a literal secret, which the loader only warns about. */
+const literalSecretCheck = `name: leaky
+steps:
+  - request:
+      method: GET
+      url: https://api.example.com/a
+      headers:
+        authorization: 'Bearer sk_live_51HcRzHJzJ3eYpQwXq8AbCdEfGhIjKlMnOp'
+`;
+
+/**
+ * The start of an ELF executable: the magic, 64-bit, little-endian, an executable, and `e_machine`.
+ *
+ * @param machine - `e_machine`, `0x3E` for x86-64.
+ */
+function toElfHeader(machine: number): Buffer {
+  const header = Buffer.alloc(64);
+  header.set([0x7f, 0x45, 0x4c, 0x46, 2, 1, 1], 0);
+  header.writeUInt16LE(2, 16);
+  header.writeUInt16LE(machine, 18);
+  return header;
+}
+
 /** Reports a fixed size for every path on disk, so a size refusal needs no large bundle. */
 class FixedSizeService extends BundleSizeService {
   constructor(private readonly bytes: number) {
@@ -88,6 +125,7 @@ interface IBundleRunOptions {
   apiModel?: IMonitorApiModel | null;
   sizeService?: BundleSizeService;
   outputDirectory?: string;
+  denoBinary?: string;
 }
 
 const scratch = mkdtempSync(join(tmpdir(), 'stainlex-bundle-'));
@@ -105,7 +143,7 @@ beforeAll(async () => {
     );
   }
   const denoBinary = join(scratch, 'deno');
-  writeFileSync(denoBinary, 'fake deno');
+  writeFileSync(denoBinary, toElfHeader(0x3e));
   const denoDirectory = join(scratch, 'deno-dir');
   mkdirSync(join(denoDirectory, 'npm'), { recursive: true });
   writeFileSync(join(denoDirectory, 'npm', 'registry.json'), '{}');
@@ -144,6 +182,9 @@ async function runBundle(options: IBundleRunOptions): Promise<IBundleRun> {
       allowRemoteRefs: false,
     },
     ...inputs,
+    ...(options.denoBinary === undefined
+      ? {}
+      : { toolchain: { resolve: (): string => options.denoBinary ?? '' } }),
   });
   return { outputDirectory, outcome };
 }
@@ -273,8 +314,8 @@ describe('MonitorBundleService (F48, M16 task 1011)', () => {
       'layer/deno-dir/npm/registry.json',
       'layer/sandbox/runscope-shim.ts',
     ]);
-    expect(readFileSync(join(scripted.outputDirectory, 'layer', 'bin', 'deno'), 'utf8')).toBe(
-      'fake deno',
+    expect(readFileSync(join(scripted.outputDirectory, 'layer', 'bin', 'deno'))).toEqual(
+      toElfHeader(0x3e),
     );
     const data = await importDataModule(
       join(scripted.outputDirectory, 'function', 'monitor-data.mjs'),
@@ -374,5 +415,69 @@ describe('MonitorBundleService (F48, M16 task 1011)', () => {
 
     expect(codesOf(outcome)).toEqual(['Monitor/ApiModelUnavailable']);
     expect(existsSync(outputDirectory)).toBe(false);
+  });
+
+  it('refuses a Deno that is not a Linux x86-64 executable and writes nothing', async () => {
+    const windowsDeno = join(scratch, 'deno.exe');
+    writeFileSync(windowsDeno, Buffer.concat([Buffer.from('MZ'), Buffer.alloc(62)]));
+    const armDeno = join(scratch, 'deno-arm64');
+    writeFileSync(armDeno, toElfHeader(0xb7));
+
+    const windows = await runBundle({
+      target: MonitorBundleTarget.awsLambda,
+      checks: { 'scripted.monitor.yml': scriptedCheck },
+      denoBinary: windowsDeno,
+    });
+    const arm = await runBundle({
+      target: MonitorBundleTarget.awsLambda,
+      checks: { 'scripted.monitor.yml': scriptedCheck },
+      denoBinary: armDeno,
+    });
+
+    for (const { outcome, outputDirectory } of [windows, arm]) {
+      expect(codesOf(outcome)).toEqual(['Monitor/BundleScriptUnsupported']);
+      expect(outcome.diagnostics[0]?.message).toMatch(/Linux x86-64.*STAINLEX_TOOLCHAIN_DENO/);
+      expect(existsSync(outputDirectory)).toBe(false);
+    }
+  });
+
+  it('accepts a Linux x86-64 ELF Deno', async () => {
+    const { outcome } = await runBundle({
+      target: MonitorBundleTarget.awsLambda,
+      checks: { 'scripted.monitor.yml': scriptedCheck },
+    });
+
+    expect(outcome.isFailing).toBe(false);
+    expect(outcome.writtenPaths.some((path) => path.endsWith('layer/bin/deno'))).toBe(true);
+  });
+
+  it('refuses a literal secret as an Error and writes nothing', async () => {
+    const { outputDirectory, outcome } = await runBundle({
+      target: MonitorBundleTarget.cloudflareWorkers,
+      checks: { 'leaky.monitor.yml': literalSecretCheck },
+    });
+
+    expect(outcome.isFailing).toBe(true);
+    const literal = outcome.diagnostics.find(({ code }) => code === 'Monitor/LiteralSecret');
+    expect(literal?.severity).toBe(DiagnosticSeverity.error);
+    expect(existsSync(outputDirectory)).toBe(false);
+  });
+
+  it('carries the SDK model for a check that reads it only under another environment', async () => {
+    const built = await runBundle({
+      target: MonitorBundleTarget.cloudflareWorkers,
+      checks: { 'paths.monitor.yml': pathCheck, 'environments.yml': environmentsFile },
+      apiModel: cardsApiModel,
+    });
+    const unavailable = await runBundle({
+      target: MonitorBundleTarget.cloudflareWorkers,
+      checks: { 'paths.monitor.yml': pathCheck, 'environments.yml': environmentsFile },
+      apiModel: null,
+    });
+
+    const data = await importDataModule(join(built.outputDirectory, 'monitor-data.mjs'));
+    expect(data.apiModel).not.toBeNull();
+    expect(data.apiModel?.openapiVersion).toBe(cardsApiModel.spec.openapiVersion);
+    expect(unavailable.outcome.isFailing).toBe(false);
   });
 });

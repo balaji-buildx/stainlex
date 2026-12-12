@@ -164,8 +164,14 @@ export class CheckPreflightService {
     ];
   }
 
-  /** Whether a step calls an SDK method or validates a response against the spec. */
-  private readsApiModel(check: ILoadedCheck): boolean {
+  /**
+   * Whether a step calls an SDK method or validates a response against the spec: the check reads the model in every
+   * environment. `monitor bundle` reads it too.
+   *
+   * @param check - the loaded check.
+   * @returns `true` for a `call` step or a `matchesSchema` assertion.
+   */
+  readsApiModel(check: ILoadedCheck): boolean {
     return check.steps.some(
       ({ config }) =>
         config.call !== undefined ||
@@ -173,8 +179,14 @@ export class CheckPreflightService {
     );
   }
 
-  /** Whether a request step joins a `path` to `{{baseUrl}}` or names `{{baseUrl}}` in its URL. */
-  private readsBaseUrl(check: ILoadedCheck): boolean {
+  /**
+   * Whether a request step joins a `path` to `{{baseUrl}}` or names `{{baseUrl}}` in its URL: the check reads the
+   * spec's first server in any environment that gives no base URL. `monitor bundle` reads it too.
+   *
+   * @param check - the loaded check.
+   * @returns `true` when a request reads the base URL.
+   */
+  readsBaseUrl(check: ILoadedCheck): boolean {
     return check.steps.some(({ config: { request } }) => {
       if (request === undefined) {
         return false;

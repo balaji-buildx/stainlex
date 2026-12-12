@@ -19,6 +19,27 @@ export const bundleRuntimeFileName = 'index.mjs';
 /** What the bundle holds, written at the output directory's root (design §6 step 7). */
 export const bundleSummaryFileName = 'bundle-summary.json';
 
+/**
+ * The Warnings `monitor bundle` raises to Errors (M16 ruling 2026-12-12): a deploy artefact never carries a literal
+ * secret. `monitor run` keeps them Warnings, and their catalogue severity is unchanged.
+ */
+export const bundleRefusedWarningCodes: readonly string[] = ['Monitor/LiteralSecret'];
+
+/**
+ * The start of a Linux x86-64 executable, which the Lambda layer's Deno must be (M16 ruling 2026-12-12): the ELF
+ * magic, the 64-bit class, little-endian data, and `e_machine` `EM_X86_64` at byte 18.
+ */
+export const linuxX64ElfHeader = {
+  /** How many bytes are read: up to and including `e_machine`. */
+  length: 20,
+  /** The magic `0x7F 'E' 'L' 'F'`, then `ELFCLASS64` and `ELFDATA2LSB`. */
+  identity: [0x7f, 0x45, 0x4c, 0x46, 2, 1],
+  /** Where `e_machine` sits. */
+  machineOffset: 18,
+  /** `EM_X86_64`. */
+  machine: 0x3e,
+} as const;
+
 /** Where the Lambda layer's parts go, relative to the output directory (appendix §B.1). */
 export const lambdaLayerPaths = {
   /** The seeded Deno, Linux x64 (`tools/seeds/deno.json`). */
