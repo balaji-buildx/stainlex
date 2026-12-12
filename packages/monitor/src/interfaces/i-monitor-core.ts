@@ -34,7 +34,7 @@ export interface IMonitorCore {
   run(request: IMonitorRunRequest, signal: AbortSignal): Promise<IMonitorRunReport>;
 
   /**
-   * Runs the due checks once, the entry every serverless runner and `monitor serve` call (M16 appendix §A.2).
+   * Runs the due checks once, the entry every serverless runner and `monitor serve` call (M16 appendix Â§A.2).
    *
    * @param request - the check directory, the state path, the report directory, the environment and the runner label.
    * @param signal - interrupts the run, as for {@link run}.

@@ -4,7 +4,10 @@
 export interface IRunOnceSummary {
   /** How many checks ran, skipped ones included. */
   checks: number;
-  /** How many of them ended `failed`. */
+  /**
+   * How many of them ended `failed`. Skipped checks are not counted, so `0` does not mean the run passed: read
+   * `IMonitorRunReport.isFailing` for that.
+   */
   failed: number;
   /** How many Slack messages were delivered. */
   messagesSent: number;

@@ -190,12 +190,12 @@ const request: IMonitorRunOnceRequest = {
   },
 };
 
-const unscheduled = [{ path: 'monitors/a.monitor.yml', text: requestCheck('a', '1h') }];
+const hourlyCheck = [{ path: 'monitors/a.monitor.yml', text: requestCheck('a', '1h') }];
 
 describe('runMonitorOnce (F48, M16 task 1008)', () => {
   it('runs a request check from an in-memory file source without touching the disk', async () => {
     const reportStore = new MemoryReportStore();
-    const { parts, requests } = buildParts(unscheduled, { reportStore });
+    const { parts, requests } = buildParts(hourlyCheck, { reportStore });
     const report = await runMonitorOnce(request, parts, new AbortController().signal);
     expect(report.checks.map(({ name, status }) => [name, status])).toEqual([
       ['a', MonitorCheckStatus.passed],
@@ -209,7 +209,7 @@ describe('runMonitorOnce (F48, M16 task 1008)', () => {
     const lease = new RecordingLease(false);
     const stateStore = new MemoryStateStore();
     const reportStore = new MemoryReportStore();
-    const { parts, requests, posts } = buildParts(unscheduled, {
+    const { parts, requests, posts } = buildParts(hourlyCheck, {
       runLease: lease,
       stateStore,
       reportStore,
@@ -226,9 +226,44 @@ describe('runMonitorOnce (F48, M16 task 1008)', () => {
     expect(lease.calls).toHaveLength(1);
   });
 
+  it('gives the lease back after a successful run', async () => {
+    const lease = new RecordingLease(true);
+    const { parts } = buildParts(hourlyCheck, { runLease: lease });
+    await runMonitorOnce(request, parts, new AbortController().signal);
+    expect(lease.calls.map((call) => call.split(' ')[0])).toEqual(['take', 'giveBack']);
+  });
+
+  it('writes no report when reportDirectory is null', async () => {
+    const reportStore = new MemoryReportStore();
+    const { parts } = buildParts(hourlyCheck, { reportStore });
+    await runMonitorOnce(
+      { ...request, reportDirectory: null },
+      parts,
+      new AbortController().signal,
+    );
+    expect(reportStore.writtenPaths).toEqual([]);
+    expect(reportStore.prunes).toEqual([]);
+  });
+
+  it("surfaces the run's error when giving the lease back also fails", async () => {
+    const { parts } = buildParts(hourlyCheck, {
+      runLease: {
+        take: () => Promise.resolve(true),
+        giveBack: () => Promise.reject(new Error('lease store down')),
+      },
+      stateStore: {
+        read: () => Promise.reject(new Error('the state store is down')),
+        write: () => Promise.reject(new Error('the state store is down')),
+      },
+    });
+    await expect(runMonitorOnce(request, parts, new AbortController().signal)).rejects.toThrow(
+      'the state store is down',
+    );
+  });
+
   it('gives the lease back when the run throws', async () => {
     const lease = new RecordingLease(true);
-    const { parts } = buildParts(unscheduled, {
+    const { parts } = buildParts(hourlyCheck, {
       runLease: lease,
       stateStore: {
         read: () => Promise.reject(new Error('the state store is down')),

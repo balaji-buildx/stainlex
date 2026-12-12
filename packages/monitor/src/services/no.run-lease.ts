@@ -10,6 +10,8 @@ import type { IRunLease } from '../ports/run-lease.port.js';
  */
 export class NoRunLease implements IRunLease {
   /**
+   * Grants the lease to any holder.
+   *
    * @returns `true`: the lease is always granted.
    */
   take(): Promise<boolean> {
@@ -17,6 +19,8 @@ export class NoRunLease implements IRunLease {
   }
 
   /**
+   * Gives nothing back, as nothing was held.
+   *
    * @returns once done; there is nothing to give back.
    */
   giveBack(): Promise<void> {

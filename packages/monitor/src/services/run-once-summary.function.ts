@@ -9,7 +9,8 @@ import type { IRunOnceSummary } from '../interfaces/i-run-once-summary.js';
  * Cloudflare entries and `monitor serve`.
  *
  * @param report - the run's report.
- * @returns the check count, the failed count (`failed` only; a skipped check is not counted), the delivered Slack
+ * @returns the check count, the failed count (`failed` only; a skipped check is not counted, so `failed: 0` does not
+ *   mean the run passed: see `report.isFailing`), the delivered Slack
  *   messages, and whether the lease was held.
  */
 export function summariseRunOnce(report: IMonitorRunReport): IRunOnceSummary {

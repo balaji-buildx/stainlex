@@ -25,6 +25,9 @@ import { toRunReportName } from './services/run-report-name.function.js';
  * @param signal - interrupts the run, as for `MonitorRunService.run`.
  * @returns the run's report. When another run holds the lease, a report with no results and a `Monitor/RunLeaseHeld`
  *   Warning: nothing ran, nothing was posted and nothing was written.
+ * @remarks
+ * A `giveBack` that fails is ignored, so it never replaces the run's error or discards a finished report.
+ *
  * @throws what the run throws (`MonitorCheckUnknownException` aside, which `names: []` rules out); the lease is given
  *   back first.
  */
@@ -69,7 +72,8 @@ export async function runMonitorOnce(
     }
     return report;
   } finally {
-    await parts.runLease.giveBack(holder);
+    // A failed give-back must not hide the run's own error or lose its report; a lease expires on its own.
+    await parts.runLease.giveBack(holder).catch(() => undefined);
   }
 }
 
