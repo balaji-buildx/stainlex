@@ -48,15 +48,18 @@ export class RunscopePayloadMapperService {
   /**
    * Maps `headers`. A header with several values is joined with `, `, as HTTP defines for repeated fields.
    *
-   * @param headers - header name to values.
+   * @param headers - header name to values, or to one value written as a plain string.
    * @param site - the step's site.
    * @returns the headers, or `null` when the step has none.
    */
   mapHeaders(
-    headers: Record<string, string[]> | undefined,
+    headers: Record<string, string | string[]> | undefined,
     site: IImportSite,
   ): IMappedValue<Record<string, string>> {
-    const entries = Object.entries(headers ?? {});
+    const entries = Object.entries(headers ?? {}).map(([name, written]): [string, string[]] => [
+      name,
+      typeof written === 'string' ? [written] : written,
+    ]);
     if (entries.length === 0) {
       return { value: null, items: [] };
     }
@@ -90,12 +93,12 @@ export class RunscopePayloadMapperService {
   /**
    * Maps `args` to `query`. The meaning of `args` is UNCONFIRMED.
    *
-   * @param args - argument name to values.
+   * @param args - argument name to values; `null` is read as absent.
    * @param site - the step's site.
    * @returns the query, or `null` when the step has none.
    */
   mapQuery(
-    args: Record<string, string[]> | undefined,
+    args: Record<string, string[]> | null | undefined,
     site: IImportSite,
   ): IMappedValue<Record<string, string>> {
     return this.mapSingleValued(args, site, 'args');
@@ -215,7 +218,7 @@ export class RunscopePayloadMapperService {
   }
 
   private mapSingleValued(
-    map: Record<string, string[]> | undefined,
+    map: Record<string, string[]> | null | undefined,
     site: IImportSite,
     key: string,
   ): IMappedValue<Record<string, string>> {

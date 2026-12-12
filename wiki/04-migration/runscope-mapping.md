@@ -59,14 +59,14 @@ those rows; raw 10 itself is not edited. Every other UNCONFIRMED name below stay
 | Runscope field or value | stainlex monitor equivalent | Conversion | Source |
 |---|---|---|---|
 | `step_type: request` | `request` step | exact | [§1.2](../99-method/raw/10-monitor-research.md) |
-| `step_type: pause` | `pause` step. Runscope's limit is 1–180 s (guide) or 1–120 s (API reference), a conflict | with changes | [§1.2](../99-method/raw/10-monitor-research.md) |
+| `step_type: pause` | `pause` step. Runscope's limit is 1–180 s (guide) or 1–120 s (API reference), a conflict. A pause in range is the same wait (graded exact, 2026-12-12) | exact | [§1.2](../99-method/raw/10-monitor-research.md) |
 | `step_type: condition` | No equivalent in phase 1 | manual | [§1.2](../99-method/raw/10-monitor-research.md) |
 | `step_type: subtest` | No equivalent in phase 1 | manual | [§1.2](../99-method/raw/10-monitor-research.md) |
 | Conditional loop (at most 100 iterations or 11 minutes) | No equivalent in phase 1 | manual | [§1.2](../99-method/raw/10-monitor-research.md) |
 | Ghost Inspector step | Not supported. It needs a connected account | manual | [§1.2](../99-method/raw/10-monitor-research.md) |
 | Newer steps: MCP, WebSocket, cURL, incoming request | Not supported in phase 1. A cURL step may be convertible to `request`; UNCONFIRMED | manual | [§1.2](../99-method/raw/10-monitor-research.md) |
 | `method`, `url` | `request.method`, `request.url` | exact | [§1.4](../99-method/raw/10-monitor-research.md) |
-| `headers` | `request.headers` | exact | [§1.4](../99-method/raw/10-monitor-research.md) |
+| `headers` | `request.headers`. A value written as one string, not an array (seen in real exports), is read as one value | exact | [§1.4](../99-method/raw/10-monitor-research.md) |
 | `body` | `request.json` when the body parses as JSON, else `request.text` (the check file has no `body` key) | with changes | [§1.4](../99-method/raw/10-monitor-research.md) |
 | `form`, `multipart_form` | `request` form and multipart bodies. File upload content is UNCONFIRMED | with changes | [§1.4](../99-method/raw/10-monitor-research.md) |
 | `args` | `request.query`. The meaning of `args` is UNCONFIRMED | with changes | [§1.4](../99-method/raw/10-monitor-research.md) |
@@ -119,7 +119,7 @@ matches them by the documented operator and reports any name it does not recogni
 |---|---|---|---|
 | `variables[].source: response_json` | Extraction from a JSONPath | with changes | [§1.2](../99-method/raw/10-monitor-research.md) |
 | `variables[].property` | The JSONPath, header name or similar | exact | [§1.4](../99-method/raw/10-monitor-research.md) |
-| `variables[].name` | The variable name, used as `{{name}}` | exact | [§1.2](../99-method/raw/10-monitor-research.md) |
+| `variables[].name` | The variable name, used as `{{name}}`. A `null` or empty name (seen in real exports) is manual and not written | exact | [§1.2](../99-method/raw/10-monitor-research.md) |
 | Other extraction sources (header, status) | Extraction from a header or the status. Enum names UNCONFIRMED | with changes | [§1.2](../99-method/raw/10-monitor-research.md) |
 | `{{var}}` references | `{{var}}` | exact | [§1.2](../99-method/raw/10-monitor-research.md) |
 

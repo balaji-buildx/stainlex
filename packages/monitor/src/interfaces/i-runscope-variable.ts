@@ -7,6 +7,6 @@ export interface IRunscopeVariable {
   source: string;
   /** The JSON path, header name or similar. */
   property?: string;
-  /** The variable that receives the value. */
-  name: string;
+  /** The variable that receives the value; a real export may write `null`, and the extraction is then not written. */
+  name: string | null;
 }

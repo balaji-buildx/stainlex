@@ -6,7 +6,7 @@ Imported 2026-12-11 by stainlex 0.0.0 from coverage-bucket/tests.json, environme
 |---|---|---|---|---|---|
 | assertions-and-extractions | 3 | 2 | 0 | 1 | 66.7% |
 | auth-body-flags | 10 | 5 | 1 | 4 | 50.0% |
-| every-step-type | 9 | 1 | 1 | 7 | 11.1% |
+| every-step-type | 9 | 2 | 0 | 7 | 22.2% |
 
 ## Converted
 
@@ -103,6 +103,7 @@ Imported 2026-12-11 by stainlex 0.0.0 from coverage-bucket/tests.json, environme
 - `assertions-and-extractions` step 0: The variable is used as {{lastStatus}}. — `/steps/0/variables/2/name`
 - `assertions-and-extractions` step 1: "contains" is contains. — `/steps/1/assertions/0/comparison`
 - `assertions-and-extractions` step 1: "response_text" is text. — `/steps/1/assertions/0/source`
+- `every-step-type` step 1: The pause is written as 5s, the same wait. Runscope's limit is 1 to 180 s in the guide and 1 to 120 s in the API reference; stainlex accepts 1 to 180 s. — `/steps/1/duration`
 - `assertions-and-extractions` step 1: The method is GET. — `/steps/1/method`
 - `auth-body-flags` step 1: The method is GET. — `/steps/1/method`
 - `assertions-and-extractions` step 1: The note is kept as the step note. — `/steps/1/note`
@@ -167,7 +168,6 @@ Imported 2026-12-11 by stainlex 0.0.0 from coverage-bucket/tests.json, environme
 - import settings: 1 variable(s) are written to environments.yml; a secret-shaped value moves to {{env.NAME}} (shape:environment.initial_variables is UNCONFIRMED). — `/environments/7/initial_variables`
 - import settings: The shared environment "Shared" is merged under this one; this one's values win. — `/environments/7/parent_environment_id`
 - import settings: 1 variable(s) are written to environments.yml; a secret-shaped value moves to {{env.NAME}} (shape:environment.initial_variables is UNCONFIRMED). — `/environments/8/initial_variables`
-- `every-step-type` step 1: The pause is written as 5s. Runscope's limit is 1 to 180 s in the guide and 1 to 120 s in the API reference; stainlex accepts 1 to 180 s. — `/steps/1/duration`
 - `auth-body-flags` step 6: The part is written as a text part; file upload content is UNCONFIRMED. — `/steps/6/multipart_form/0`
 
 ## Needs attention

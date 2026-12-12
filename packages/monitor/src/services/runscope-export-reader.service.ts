@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 
+import { isJsonObject, isJsonValue, type JsonValue } from '@stainlex/config';
 import type { ErrorObject } from 'ajv';
 
 import { ImportFileInvalidException } from '../exceptions/import-file-invalid.exception.js';
@@ -28,6 +29,21 @@ const acceptedShapes =
 const isTestList = (
   list: readonly IRunscopeTestExport[] | readonly IRunscopeSchedule[],
 ): list is IRunscopeTestExport[] => list.every((entry) => 'steps' in entry);
+
+/**
+ * @param value - the value of a key the interfaces do not list.
+ * @returns whether it holds nothing: `null`, `""`, `[]` or `{}`, as real exports write `binary_body`, `graphql_body`
+ *   and `data`. Such a key changes nothing, so it is not reported.
+ */
+const isEmptyValue = (value: JsonValue | undefined): boolean => {
+  if (value === null || value === '') {
+    return true;
+  }
+  if (Array.isArray(value)) {
+    return value.length === 0;
+  }
+  return isJsonObject(value) && Object.keys(value).length === 0;
+};
 
 /**
  * @param key - an object key.
@@ -130,7 +146,8 @@ export class RunscopeExportReaderService {
    *
    * @param path - the file, or the API route a pull read the content from.
    * @param file - its validated content.
-   * @returns each key the interfaces do not list, by JSON Pointer.
+   * @returns each key the interfaces do not list, by JSON Pointer; a key that holds nothing (`isEmptyValue`) is left
+   *   out.
    */
   findUnknownFields(path: string, file: IRunscopeExportFile): IRunscopeUnknownField[] {
     let validate = validateStrictRunscopeEnvironment;
@@ -142,16 +159,27 @@ export class RunscopeExportReaderService {
       validate = validateStrictRunscopeTestExport;
     }
     validate(file);
-    return (validate.errors ?? []).flatMap((error) =>
-      error.keyword === 'additionalProperties' &&
-      typeof error.params.additionalProperty === 'string'
-        ? [
-            {
-              source: path,
-              pointer: `${error.instancePath}/${escapeToken(error.params.additionalProperty)}`,
-            },
-          ]
-        : [],
-    );
+    return (validate.errors ?? []).flatMap((error) => this.toUnknownField(path, error));
+  }
+
+  /**
+   * @param path - the file, or the API route.
+   * @param error - one strict-validation error, with its data (`verbose`).
+   * @returns the unlisted key the error names, by JSON Pointer; nothing for another kind of error or a key that holds
+   *   nothing.
+   */
+  private toUnknownField(path: string, error: ErrorObject): IRunscopeUnknownField[] {
+    if (
+      error.keyword !== 'additionalProperties' ||
+      typeof error.params.additionalProperty !== 'string'
+    ) {
+      return [];
+    }
+    const key = error.params.additionalProperty;
+    const holder = error.data;
+    if (isJsonValue(holder) && isJsonObject(holder) && isEmptyValue(holder[key])) {
+      return [];
+    }
+    return [{ source: path, pointer: `${error.instancePath}/${escapeToken(key)}` }];
   }
 }

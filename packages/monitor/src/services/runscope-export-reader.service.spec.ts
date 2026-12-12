@@ -163,6 +163,31 @@ describe('RunscopeExportReaderService', () => {
     expect(source.unknownFields).toEqual([]);
   });
 
+  it('reads the shapes public exports add, and reports no unknown key that holds nothing', () => {
+    const publicShaped = {
+      ...realShapedExport,
+      steps: [
+        {
+          step_type: 'request',
+          method: 'GET',
+          url: '{{baseUrl}}/Users',
+          headers: { Authorization: '{{auth}}', Accept: ['application/json'] },
+          variables: [{ source: 'response_json', property: '', name: null }],
+          multipart_form: null,
+          args: null,
+          binary_body: null,
+          graphql_body: {},
+          data: '',
+          trace: [],
+        },
+      ],
+    };
+    const path = writeJson('public.json', publicShaped);
+    const source = reader.read([path]);
+    expect(source.tests).toEqual([publicShaped]);
+    expect(source.unknownFields).toEqual([]);
+  });
+
   it('still reads a numeric version and object-form scripts', () => {
     const source = reader.read([writeJson('deck.json', { ...gistExport, version: 1 })]);
     expect(source.tests[0]?.steps[0]?.scripts).toEqual([{ value: 'log(1);' }]);

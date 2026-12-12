@@ -240,6 +240,19 @@ describe('RunscopeExtractionMapperService (mapping page section 4)', () => {
     expect(extract('response_json', 'x').value?.as).toBe('myVar');
   });
 
+  it.each([null, ''])('reports a variable named %j as manual and writes no extraction', (name) => {
+    const mapped = extractionMapper.mapExtraction(
+      { source: 'response_json', property: '', name },
+      stepSite,
+    );
+    expect(mapped.value).toBeNull();
+    expect(mapped.items).toHaveLength(1);
+    expect(mapped.items[0]).toMatchObject({
+      sourcePath: '/steps/0/name',
+      conversion: ImportConversion.manual,
+    });
+  });
+
   it('maps a header extraction by its documented name and records the assumption', () => {
     const mapped = extract('response_headers', 'x-request-id');
     expect(mapped.value).toEqual({

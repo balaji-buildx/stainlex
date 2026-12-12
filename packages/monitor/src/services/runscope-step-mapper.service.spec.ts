@@ -22,10 +22,13 @@ describe('RunscopeStepMapperService, step types (mapping page section 1)', () =>
     );
   });
 
-  it('maps step_type pause to a pause step with changes', () => {
+  it('maps step_type pause to a pause step as exact: the same wait', () => {
     const mapped = map({ step_type: 'pause', duration: 5, note: 'wait' });
     expect(mapped.value).toEqual({ pause: '5s', note: 'wait' });
-    expect(mapped.items[0]?.conversion).toBe(ImportConversion.withChanges);
+    expect(conversions({ step_type: 'pause', duration: 5, note: 'wait' })).toEqual([
+      ImportConversion.exact,
+      ImportConversion.exact,
+    ]);
     expect(mapped.items[0]?.reason).toContain('1 to 120');
   });
 
@@ -96,6 +99,20 @@ describe('RunscopeStepMapperService, request fields (mapping page section 1)', (
     expect(
       repeated.items.find((item) => item.sourcePath === '/steps/0/headers/Accept')?.conversion,
     ).toBe(ImportConversion.withChanges);
+  });
+
+  it('maps a header written as a plain string, as a real export does, as exact', () => {
+    const mapped = map({ ...request, headers: { Authorization: '{{auth}}', Accept: ['a'] } });
+    expect(mapped.value?.request?.headers).toEqual({ Authorization: '{{auth}}', Accept: 'a' });
+    expect(
+      mapped.items.find((item) => item.sourcePath === '/steps/0/headers/Authorization')?.conversion,
+    ).toBe(ImportConversion.exact);
+  });
+
+  it('reads a null multipart_form and null args as absent', () => {
+    const mapped = map({ ...request, multipart_form: null, args: null });
+    expect(mapped.value).toEqual({ request: { method: 'GET', url: '{{baseUrl}}/health' } });
+    expect(mapped.items.every((item) => item.conversion === ImportConversion.exact)).toBe(true);
   });
 
   it('maps a JSON body to json and a non-JSON body to text', () => {

@@ -98,8 +98,8 @@ export class RunscopeStepMapperService {
         items: [this.itemBuilder.manual(at, reason, 'Set the pause by hand.')],
       };
     }
-    const reason = `The pause is written as ${duration}s. Runscope's limit is 1 to 180 s in the guide and 1 to 120 s in the API reference; stainlex accepts 1 to 180 s.`;
-    const items = [this.itemBuilder.withChanges(at, reason), ...this.mapNote(step, site)];
+    const reason = `The pause is written as ${duration}s, the same wait. Runscope's limit is 1 to 180 s in the guide and 1 to 120 s in the API reference; stainlex accepts 1 to 180 s.`;
+    const items = [this.itemBuilder.exact(at, reason), ...this.mapNote(step, site)];
     return { value: { pause: `${duration}s`, ...this.noteOf(step) }, items };
   }
 

@@ -24,14 +24,20 @@ export interface IRunscopeStep {
   body?: string;
   /** Form fields, field name to values. The value shape is UNCONFIRMED (`shape:step.form`). */
   form?: Record<string, string[]>;
-  /** Multipart parts. Added by the API detail (raw 10 section 1.4); the part shape is UNCONFIRMED. */
-  multipart_form?: IRunscopeMultipartPart[];
-  /** Query arguments, name to values. The value shape is UNCONFIRMED (`shape:step.args`). */
-  args?: Record<string, string[]>;
+  /**
+   * Multipart parts. Added by the API detail (raw 10 section 1.4); the part shape is UNCONFIRMED. A real export may
+   * write `null`, read as absent.
+   */
+  multipart_form?: IRunscopeMultipartPart[] | null;
+  /** Query arguments, name to values. The value shape is UNCONFIRMED (`shape:step.args`); `null` is read as absent. */
+  args?: Record<string, string[]> | null;
   /** The step's auth. */
   auth?: IRunscopeAuth;
-  /** Request headers, name to values. The value shape is UNCONFIRMED (`shape:step.headers`). */
-  headers?: Record<string, string[]>;
+  /**
+   * Request headers, name to values. The value shape is UNCONFIRMED (`shape:step.headers`); real exports write an
+   * array, and some a plain string.
+   */
+  headers?: Record<string, string | string[]>;
   /** The URL fragment. */
   fragment?: string;
   /** Whether the step is skipped. Added by the API detail (raw 10 section 1.4). */

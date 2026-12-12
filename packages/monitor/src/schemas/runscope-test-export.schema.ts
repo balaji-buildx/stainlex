@@ -13,11 +13,17 @@ const text: SchemaObject = { type: 'string' };
 /** An array of strings. */
 const textList: SchemaObject = { type: 'array', items: text };
 
-/** A string, or `null`, which a real export writes for an absent value (`description`, `trigger_token`). */
+/** A string, or `null`, which a real export writes for an absent value (`description`, a variable `name`). */
 const nullableText: SchemaObject = { type: ['string', 'null'] };
 
 /** A map of name to an array of strings (headers, form, args); the value shape is UNCONFIRMED. */
 const listMap: SchemaObject = { type: 'object', additionalProperties: textList };
+
+/** A step's `headers`: each value an array of strings, or one string, as some real exports write it. */
+const headerMap: SchemaObject = {
+  type: 'object',
+  additionalProperties: { type: ['string', 'array'], items: text },
+};
 
 /** A map of name to a string (`initial_variables`). */
 const textMap: SchemaObject = { type: 'object', additionalProperties: text };
@@ -76,18 +82,18 @@ const stepSchema = (isLenient: boolean): SchemaObject =>
       body: text,
       form: listMap,
       multipart_form: {
-        type: 'array',
+        type: ['array', 'null'],
         items: objectSchema(isLenient, { name: text, value: text }),
       },
-      args: listMap,
+      args: { ...listMap, type: ['object', 'null'] },
       auth: authSchema(isLenient),
-      headers: listMap,
+      headers: headerMap,
       fragment: text,
       skipped: { type: 'boolean' },
       duration: { type: 'number' },
       variables: {
         type: 'array',
-        items: objectSchema(isLenient, { source: text, property: text, name: text }, [
+        items: objectSchema(isLenient, { source: text, property: text, name: nullableText }, [
           'source',
           'name',
         ]),
@@ -213,7 +219,8 @@ const runscopeTestSummarySchema: SchemaObject = {
   properties: { id: text, name: text },
 };
 
-const ajv = new Ajv({ allErrors: true, allowUnionTypes: true });
+/** `verbose` keeps each error's data, so the reader can pass over an unlisted key that holds nothing. */
+const ajv = new Ajv({ allErrors: true, allowUnionTypes: true, verbose: true });
 
 /**
  * Narrows a parsed export file: a test export, an array of them, an environment, or an array of schedules
