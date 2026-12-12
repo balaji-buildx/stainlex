@@ -286,6 +286,9 @@ importers:
       '@stainlex/monitor':
         specifier: workspace:*
         version: link:../monitor
+      '@stainlex/monitor-runners':
+        specifier: workspace:*
+        version: link:../monitor-runners
       '@stainlex/openapi':
         specifier: workspace:*
         version: link:../openapi
