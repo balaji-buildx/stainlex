@@ -1316,19 +1316,31 @@ code, except at Fatal severity.
 | `Monitor/ApiModelUnavailable` | Error | `call` or `matchesSchema` with no loadable spec and config | [F48](f48-stainlex-monitor.md) |
 | `Monitor/ResponseSchemaMissing` | Warning | The operation has no JSON schema for the received status | [F48](f48-stainlex-monitor.md) |
 | `Monitor/EnvironmentVariableMissing` | Error | A `{{env.NAME}}` the check uses is unset; the check is skipped | [F48](f48-stainlex-monitor.md) |
-| `Monitor/LiteralSecret` | Warning | A literal value where a secret belongs (design §4) | [F48](f48-stainlex-monitor.md) |
+| `Monitor/LiteralSecret` | Warning, Error | A literal value where a secret belongs (design §4): Warning for the loader and `monitor run`, Error when `monitor bundle` refuses it, since a deploy artefact never holds a literal secret (M16, 2026-12-12) | [F48](f48-stainlex-monitor.md) |
 | `Monitor/SlackWebhookMissing` | Error | `slack.webhook` is not an `{{env.NAME}}` reference | [F48](f48-stainlex-monitor.md) |
 | `Monitor/StateUnreadable` | Warning | The state file exists but does not parse or validate; treated as empty | [F48](f48-stainlex-monitor.md) |
 | `Monitor/ScheduleBelowRunnerMinimum` | Warning | `init --ci` with a check scheduled below the runner's 5 minutes | [F48](f48-stainlex-monitor.md) |
 | `Monitor/InitTargetExists` | Error | `init` would overwrite a file | [F48](f48-stainlex-monitor.md) |
+| `Monitor/InitParameterIdCollision` | Error | `init` for a serverless target finds an environment name it cannot use: two names that differ only in non-alphanumeric characters (one CloudFormation parameter id), a name with an empty or taken id, or a name that starts with `STAINLEX_MONITOR_DEPLOY_`, which the deploy script keeps for its own variables; nothing is written | [F48](f48-stainlex-monitor.md) |
 | `Monitor/ImportFileInvalid` | Error | An import file is not JSON or not a recognised Runscope shape | [F48](f48-stainlex-monitor.md) |
-| `Monitor/ImportTargetExists` | Error | The importer or generate would overwrite a file | [F48](f48-stainlex-monitor.md) |
+| `Monitor/ImportTargetExists` | Error | The importer or generate would overwrite a file, or `monitor bundle --out` names a file or a directory that is not empty | [F48](f48-stainlex-monitor.md) |
 | `Monitor/RunscopeRequestFailed` | Error | A Runscope API request got no answer, an error status, or a body that is not the expected shape | [F48](f48-stainlex-monitor.md) |
 | `Monitor/RunscopeTokenMissing` | Error | `import runscope --bucket` found no token in the `--token-env` variable | [F48](f48-stainlex-monitor.md) |
 | `Monitor/GenerateMethodSkipped` | Warning | `monitor generate` left out a `list` or `retrieve` method it could not write a step for | [F48](f48-stainlex-monitor.md) |
 | `Monitor/ReportFileUnwritable` | Error | `monitor run` could not write the HTML run report; the run's result is still printed and the state kept | [F48](f48-stainlex-monitor.md) |
+| `Monitor/EnvironmentUnknown` | Error | The environment a check names (its own or `--environment`) is neither in `environments.yml` nor in the SDK model; the check is skipped | [F48](f48-stainlex-monitor.md) |
+| `Monitor/BundleScriptUnsupported` | Error | `monitor bundle --target cloudflare-workers` finds a `before` or `after` script; or an `aws-lambda` bundle with a script finds no Deno, no seeded `DENO_DIR`, or a Deno that is not a Linux x86-64 executable | [F48](f48-stainlex-monitor.md) |
+| `Monitor/BundleTooLarge` | Error | the AWS bundle's function and layer exceed 250 MB unzipped (L-QUO), or the Workers bundle exceeds the 64 MiB uncompressed script cap (W-LIM, G11) | [F48](f48-stainlex-monitor.md) |
+| `Monitor/BundleRuntimeMissing` | Error | `monitor bundle` finds no prebuilt runtime for the target in `@stainlex/monitor-runners`' `dist/runtime`: a broken install (name to confirm, 1060) | [F48](f48-stainlex-monitor.md) |
+| `Monitor/RunLeaseHeld` | Warning | a run could not take the run lease; it ran nothing | [F48](f48-stainlex-monitor.md) |
+| `Monitor/StateConflict` | Warning | the state changed since the run read it; this run's state was not written | [F48](f48-stainlex-monitor.md) |
+| `Monitor/StateUnwritable` | Error | the state store failed to write; the run's report and Slack stand | [F48](f48-stainlex-monitor.md) |
 
-**Dated 2026-12-11 (F48).** The Monitor/* family: the 16 rows at the end of the table above, from the M13 design appendix §E; **dated 2026-12-11 (task 951)** `Monitor/RunscopeRequestFailed` and `Monitor/RunscopeTokenMissing` follow them, raised by the Runscope bucket pull; **dated 2026-12-11 (task 970)** `Monitor/GenerateMethodSkipped` follows, raised by `monitor generate` (the name is provisional, on the names page, task 990). **Dated 2026-12-11 (task 941)** `Monitor/ReportFileUnwritable` follows, raised by `monitor run` when the `--report-file` cannot be written (name provisional, task 990).
+2026-12-12: five serverless-runner codes added (M16, task 1003).
+
+2026-12-12 (M16 task 1011, review fix round 1): `Monitor/BundleRuntimeMissing` added; `Monitor/LiteralSecret` widened to Warning, Error for `monitor bundle`; the raise sites of `Monitor/BundleScriptUnsupported`, `Monitor/BundleTooLarge` and `Monitor/ImportTargetExists` widened.
+
+**Dated 2026-12-11 (F48).** The Monitor/* family: the 16 rows at the end of the table above, from the M13 design appendix §E; **dated 2026-12-11 (task 951)** `Monitor/RunscopeRequestFailed` and `Monitor/RunscopeTokenMissing` follow them, raised by the Runscope bucket pull; **dated 2026-12-11 (task 970)** `Monitor/GenerateMethodSkipped` follows, raised by `monitor generate` (the name is provisional, on the names page, task 990). **Dated 2026-12-11 (task 941)** `Monitor/ReportFileUnwritable` follows, raised by `monitor run` when the `--report-file` cannot be written (name provisional, task 990). **Dated 2026-12-11 (final review)** `Monitor/EnvironmentUnknown` follows, raised by `monitor run` pre-flight when a named environment resolves nowhere, instead of falling back to the spec's first server (name provisional, task 990).
 
 **Out of scope**
 - The meaning of each individual code. Each code is specified by the feature that raises it.
@@ -13031,7 +13043,7 @@ steps:
   their own traffic, not a phone-home ([P8](../01-principles/principles.md)). There is no hosted runner, no account
   and no telemetry. `stainlex mcp` stays network-free ([F47](f47-stainlex-mcp.md), D130); monitor tools there need
   an exception, added when F47 is built.
-- **Agent guide.** `docs/agents/monitor.md` tells an agent how to create, run, debug and schedule a monitor. Every
+- **Agent guide.** `docs/agents/monitor.md` (listed in [the agent guides](../../docs/agents/index.md)) tells an agent how to create, run, debug and schedule a monitor. Every
   command is non-interactive. Failures carry stable `Monitor/*` diagnostic codes, added through
   [F4](f04-diagnostics.md).
 - **Migration guide.** "Migrate from Runscope in 10 minutes", in the wiki and the README.
@@ -13101,6 +13113,56 @@ Commands and full output: the task 904 report in the SDD ledger.
 *Note 2026-12-11, built (task 914):* `monitor run` takes `--format pretty|json|junit`, not `text` (design §17). `junit` is a new
 `OutputFormat` member that the CLI's `preAction` hook refuses on every command except `monitor run`; `jsonl` is accepted
 on `monitor daemon` as well as `lint --watch` and `preview --watch`.
+
+*Note 2026-12-12, approved by the maintainer the same day:* M16 adds serverless runners, so the same check files can
+run every minute in the user's own account on a provider other than production's: AWS Lambda with EventBridge
+Scheduler, Cloudflare Workers with Cron Triggers (Workers Paid; scripts refused, validators pre-compiled), and Google
+Cloud Run with Cloud Scheduler, through `monitor bundle`, `monitor init --target` and `monitor serve`. The user
+deploys; stainlex never deploys, hosts or phones home (D139, approved). Design:
+[M16 serverless runners design](../07-implementation/phase-3/m16-serverless-runners-design-v1.md); tasks 1000–1062:
+[M16 plan](../07-implementation/phase-3/m16-serverless-runners-plan-v1.md).
+
+*Note 2026-12-12, observed (spike 1002, G14 and G15):* (a) Ajv's standalone code (`ajv/dist/standalone`, Ajv 8.20, with
+`code: { source: true, esm: true }` on top of the run's options) emitted every schema probed: the check-file,
+environments-file, state and run-report schemas (local options add `allowUnionTypes`, as the Runscope compile does), the
+three response schemas of `packages/conformance/fixtures/basic` and the five of `test/fixtures/monitor/cards` (each
+through the OpenAPI translator, both 3.0, so the draft-07 `Ajv`), and a hand-made 3.1 schema through `Ajv2020`
+(`prefixItems`, `unevaluatedProperties`, `uniqueItems`). No schema failed to emit, so no `matchesSchema` skip is needed
+for these. The output holds no `new Function` or `eval`. Its only imports are two Ajv runtime helpers, written as CommonJS
+`require` calls even with `esm: true` (that option changes the exports only): `ajv/dist/runtime/ucs2length` (where a
+schema has `minLength`/`maxLength`; the check-file schema does) and `ajv/dist/runtime/equal` (`const`, `enum` of
+objects, `uniqueItems`). Patterns become `new RegExp(...)` constants, which Workers allow; an unknown `format` is
+ignored, as it is at run time with `strict: false`. Task 1009's helper must therefore rewrite those two `require` calls
+into static `import ... from 'ajv/dist/runtime/...'` (or a bundler resolves them), since `require` is not defined in an
+ES module. (b) The built SDK model holds no `Map` or `Set` anywhere (graph walked from `ISdkModel`; the build contexts
+that use them are not part of the result), so `apiModelMapFields` is the empty list, and `JSON.parse(JSON.stringify(model))`
+is deeply equal to the model for both fixtures, with no encoding. `ISpecDocument` has no `Map` or `Set` either, but two
+fields are not JSON data: `sourceFiles[].rawBytes` is a `Buffer` and `positions` is an object of functions
+(`positionOf`, `configOriginOf`). `path`, `bundledDocument`, `document` and `openapiVersion` round-trip exactly, and
+`call` steps and `matchesSchema` read only `bundledDocument` and `openapiVersion`; a snapshot therefore keeps those and
+drops `sourceFiles` and `positions`. S-8's fallback (refuse `call` steps for Workers) is not needed.
+
+*Note 2026-12-12, observed (task 1001, M16 G5):* the pinned Deno runs a script that uses all four vendored libraries with
+its binary and `DENO_DIR` read-only and only `/tmp` writable. Setup: a local linux/amd64 container (never a cloud) from the
+`deno` stage of `docker/monitor/Dockerfile` (Deno 2.9.8, downloaded from the `tools/seeds/deno.json` release URL and
+checked against its sha256, which the build enforces), plus `packages/monitor/sandbox/runscope-shim.ts` and the seeded
+`.cache/deno-dir`, both made read-only (`chmod -R a-w`), run as the non-root `node` user:
+
+```
+docker run --rm -i --network none --read-only --tmpfs /tmp --user node -e DENO_DIR=/opt/deno-dir IMAGE   deno run --no-prompt --cached-only --no-config --no-lock --v8-flags=--max-old-space-size=128 /shim/runscope-shim.ts < in.json
+```
+
+The script calls `moment`, `_`, `CryptoJS` and `chai` and sets variables from each. Observed: exit `0`, stderr empty,
+stdout `{"variables":{"m":"2026","u":"2,4","h":"0cc175b9c0f1b6a831c399e269772661","chai":"function"},"assertions":[],"logLines":[],"error":null}`.
+All four libraries load. Deno attempted no write: the run left only the test's own stderr file in `/tmp`, and a `touch`
+in `/opt/deno-dir` and in `/` each fails with `Read-only file system`, so a write would have shown on stderr as an error.
+Sizes unzipped: the Deno binary 96,055,992 bytes (**92 MB**, 91.6 MiB); `DENO_DIR` 108,415,976 bytes (**107 MB**,
+103.4 MiB; 1,221 files, including the SQLite analysis caches and their WAL files).
+
+**G5 answer:** yes, read-only works, so 1011 and 1021 need no copy of `DENO_DIR` to `/tmp`: they ship the binary and
+the cache read-only and point `DENO_DIR` at the cache. No fallback was taken. Had Deno needed to write, 1021 would copy
+`DENO_DIR` to `/tmp` once per cold start and the bundle summary would count its 107 MB against `/tmp`'s 512 MB minimum.
+Not tested here: Lambda's own runtime, its memory limit and its file ownership (the spike is the Linux layout only).
 
 ---
 
@@ -13454,6 +13516,26 @@ their existence was not verified.
 - https://www.stainless.com/blog/announcing-the-stainless-sdk-generator ([archive](https://web.archive.org/web/2026*/https://www.stainless.com/blog/announcing-the-stainless-sdk-generator))
 - https://thenewstack.io/anthropic-stainless-sdk-acquisition/ ([archive](https://web.archive.org/web/2026*/https://thenewstack.io/anthropic-stainless-sdk-acquisition/))
 - https://thenewstack.io/cloudflare-forge-anthropic-stainless/ ([archive](https://web.archive.org/web/2026*/https://thenewstack.io/cloudflare-forge-anthropic-stainless/))
+
+### Addition (2026-12-10): Hey API
+
+Hey API was missing from both passes. It is checked here against the same needs, N1 to N6, from its own material.
+**D8 is unaffected**: it fails N1 and N3.
+
+| Tool | Licence / model | N1 `stainless.yml` | N2 targets | N3 repo adoption | N5 self-hosted | Notes |
+|---|---|---|---|---|---|---|
+| **Hey API** (`@hey-api/openapi-ts`) | MIT, open source; the licence of generated code is not documented | **No** (a code search finds the word only in its website's sponsor data) | TypeScript only. Python SDKs with Pydantic models are listed as "coming soon" with an early-access signup; no Go. 20+ plugins: Zod, Valibot, TanStack Query, Fastify, schemas, transformers, mocks; Fetch, Axios, Angular, Next.js and Nuxt clients. No MCP, CLI, Terraform or docs output found | **No.** The output folder is emptied on every run; its docs say custom files can't be kept there unless `clean` is turned off, and warn that this may break the output | Yes (`npx`, Node 22 or later) | The most-downloaded tool here: about 8.8 million npm downloads in the week to 2026-12-09, about 5,600 stars, and named users including Vercel. Latest npm release 0.99.0 on 2026-06-22. Its docs mention a hosted spec registry at `app.heyapi.dev`; what it costs was not checked (UNCONFIRMED). It leads for TypeScript-only teams that want validators or query hooks from a plain OpenAPI spec |
+
+#### Sources
+
+All retrieved 2026-12-10.
+
+- https://heyapi.dev
+- https://heyapi.dev/docs/openapi/typescript/configuration/output (custom files and `clean`)
+- https://heyapi.dev/openapi-ts/plugins
+- https://github.com/hey-api/openapi-ts (README, LICENSE, releases)
+- https://registry.npmjs.org/@hey-api/openapi-ts
+- https://api.npmjs.org/downloads/point/last-week/@hey-api/openapi-ts
 
 ### Monitor re-check (2026-12-10)
 
