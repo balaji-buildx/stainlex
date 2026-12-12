@@ -36,3 +36,4 @@ the user's approval, then its task plans.
 | [M16 serverless runners plan v1](m16-serverless-runners-plan-v1.md) | Tasks 1000–1062: global constraints, review focus, the task index and order, and the seams (1000–1012). Draft. |
 | [M16 serverless runners plan, tasks 2 v1](m16-serverless-runners-plan-tasks-2-v1.md) | The AWS, Cloudflare and GCP lanes (1020–1043), the docs (1050–1051), the close (1060–1062) and the self-review. Draft. |
 | [M16 serverless runners names to confirm v1](m16-serverless-runners-names-to-confirm-v1.md) | Every new M16 name (commands, env vars, slots, diagnostic codes, run path, stores, bundle) with alternatives and a recommendation, for the maintainer to confirm (task 1060). Draft. |
+| [M16 serverless runners proof v1](m16-serverless-runners-proof-v1.md) | Each M16 appendix §F acceptance row with its test, run, commit and date; the Workers CPU measurement; the 2026-12-12 rulings; open items awaiting the maintainer (task 1061). Draft. |
