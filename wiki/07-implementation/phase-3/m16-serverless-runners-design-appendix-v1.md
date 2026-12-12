@@ -38,6 +38,9 @@ interface is `I`-prefixed, one per file in `interfaces/`, with detailed JSDoc; e
   input narrowed at once (M13 global constraints).
 - `IResponseValidatorLookup` (new): `validator: IDocumentValidator<JsonValue> | null`, `reason: string | null`; a
   `null` validator makes `matchesSchema` skip with `reason`, never pass.
+- **Dated 2026-12-12 (controller, pre-flight P5).** `IDocumentValidator<T>` is Ajv's `ValidateFunction` shape, not a
+  method pair: callable `(document: unknown): document is T` with `readonly errors?: readonly ErrorObject[] | null`.
+  Both sources return Ajv's function or the standalone export unwrapped.
 
 ### A.2 The run entry
 
@@ -61,6 +64,13 @@ plus the two runner-only parts and nothing is declared twice. `runMonitorOnce`:
 
 `IMonitorDaemonRequest` gains `runnerLabel: string | null` (§10 of the design). Every run writes its report, as the
 CLI and the daemon already do (decision S-5 as changed, 2026-12-12), so `IMonitorRunRequest` gains no field.
+
+**Dated 2026-12-12 (controller, pre-flight P4, P9, P12).** `IMonitorDaemonRequest` also gains `repositoryRoot: string`,
+the root edit paths are relative to (the bundled runners pass the check directory). `IRunOnceSummary` and
+`summariseRunOnce` live beside `runMonitorOnce` (1008). `IMonitorCore` gains `runOnce(request: IMonitorRunOnceRequest,
+signal: AbortSignal): Promise<IMonitorRunReport>`, wired over the module's parts with `NoRunLease`; `monitor serve`
+calls it. `IMonitorRunnerParts`' `clock`, `monotonicClock` and `random` are bound on the runners to `GlobalClock`,
+`GlobalMonotonicClock` and `GlobalRandom` (1007, P3).
 
 ### A.3 Runner client interfaces (`runners/interfaces/`)
 
@@ -112,6 +122,12 @@ table names from environment variables named in §D (names to confirm).
 field written as a sorted entry array and named in `apiModelMapFields` (a constant, the one list both directions
 read). Spike 1002 lists those fields from the code; a field added later without an entry fails
 `it('round-trips the SDK model of the basic fixture')`.
+
+**Dated 2026-12-12 (controller, spike 1002).** No `Map` or `Set` field needs encoding (`apiModelMapFields` is empty
+and is dropped): the snapshot is plain JSON of the model and, of the spec, only `bundledDocument` and
+`openapiVersion`; `sourceFiles` and `positions` are not JSON and the run does not read them. The standalone
+validators' `ajv/dist/runtime/ucs2length` and `equal` requires become ES-module imports bundled into the runtime
+(1009).
 
 ### B.3 Pre-compiled validators
 

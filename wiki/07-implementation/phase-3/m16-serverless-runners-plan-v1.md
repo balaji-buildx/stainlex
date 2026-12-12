@@ -105,6 +105,15 @@ Each failure mode is pinned by a named test; a reviewer checks the test exists a
   - **Cloudflare:** 1030 → 1031 → 1032 → 1033; 1030, 1031 and 1032 also after 1000.
   - **GCP:** 1040 → 1041 → 1042 → 1043; 1040 and 1042 also after 1000.
 - **Close:** 1050 and 1051 after 1023, 1033 and 1043; 1060 and 1061 after them; 1062 last.
+- **Dated 2026-12-12 (controller, pre-flight P17).** The controller serialises the dated notes on F48 (1001, then
+  1002; done) and merges 1011 before 1012, or 1012 rebases: both edit `monitor-command.service.ts`, the monitor
+  `index.ts` and core's wiring; 1009 and 1010 both edit `index.ts`. Trivial merges, in that order.
+- **Dated 2026-12-12 (controller, pre-flight P14).** Each task adds only its own placement row: 1004
+  `.monitor-file-source.ts`, 1005 `.run-report-store.ts`, 1006 `.validator-source.ts`, 1008 `.run-lease.ts`, 1009
+  `.runner-environment.ts`. "The existing specs unchanged" in 1004–1009 means unchanged in their assertions; their
+  constructor and `await` call sites are updated (`json-file.monitor-state-store.spec.ts`,
+  `monitor-daemon.service.spec.ts`, `monitor-run.service.spec.ts`, `monitor.module.spec.ts`,
+  `check-file-loader.spec-support.ts` and any other caller of a changed signature).
 
 **Estimate.** 22–34 agent hours for 30 tasks, calibrated on M13's 45–70 for 62: one L-sized task (1011) and three
 lanes of four that run in parallel.
@@ -173,6 +182,8 @@ lanes of four that run in parallel.
   existing loader specs unchanged; the determinism compare.
 - **Commit:** `feat(monitor): read check files through a file-source port (F48)`. **Depends on:** —.
   **Consumes:** `CheckFileLoaderService`, `CheckFileReaderService`. **Produces:** `IMonitorFileSource`, both adapters.
+- **Dated 2026-12-12 (controller, pre-flight P14).** Files: only the `.monitor-file-source.ts` placement row;
+  `check-file-loader.spec-support.ts` passes a file source to `createCheckFileLoader`.
 
 ### Task 1005: the async state store and the report store (M)
 - **Files.** `ports/monitor-state-store.port.ts` (async, appendix §A.1); `interfaces/i-monitor-state-read.ts`
@@ -193,6 +204,14 @@ lanes of four that run in parallel.
 - **Commit:** `feat(monitor): async state and report stores (F48)`. **Depends on:** 1003, 1004. **Consumes:**
   `MonitorRunService`, `MonitorDaemonService`, `HtmlRunReportService`. **Produces:** the two ports for 1020, 1030,
   1031, 1040.
+- **Dated 2026-12-12 (controller, pre-flight P7).** `monitor-run.service.ts` is at 294 of ESLint's 300 counted lines:
+  Files gain `services/run-persistence.service.ts` (name to confirm, 1060), which takes the state write, the report
+  write (today's `writeReportFile`) and the `StateConflict`, `StateUnwritable` and `ReportFileUnwritable` diagnostics
+  out of `MonitorRunService`. The file stays at or under 300 counted lines; lint is the gate.
+- **Dated 2026-12-12 (controller, pre-flight P8).** Files gain `constants/monitor-run-links.constant.ts`: the existing
+  `runnerLabels` gains `awsLambda: 'AWS Lambda'`, `cloudflareWorkers: 'Cloudflare Workers'`, `gcpCloudRun: 'Google
+  Cloud Run'`, exported from `@stainlex/monitor`; no second labels constant anywhere.
+- **Dated 2026-12-12 (controller, pre-flight P14).** Files: the `.run-report-store.ts` placement row is this task's.
 
 ### Task 1006: `ISchemaValidatorSource` (M)
 - **Files.** `ports/schema-validator-source.port.ts`; `interfaces/i-document-validator.ts`,
@@ -208,6 +227,17 @@ lanes of four that run in parallel.
   `matchesSchema` specs unchanged.
 - **Commit:** `feat(monitor): a validator source for compiled or bundled schemas (F48)`. **Depends on:** 1002, 1005.
   **Consumes:** `ResponseSchemaService`, `OpenapiSchemaTranslatorService`. **Produces:** both sources for 1008, 1011.
+- **Dated 2026-12-12 (controller, pre-flight P5).** `IDocumentValidator<T>` is Ajv's own `ValidateFunction` shape
+  (appendix §A.1 note): callable, `(document: unknown): document is T`, with `readonly errors?: readonly ErrorObject[]
+  | null`. Both sources return Ajv's function, or the standalone module's export, unwrapped; no wrapper class.
+- **Dated 2026-12-12 (controller, pre-flight P6).** Files gain: `interfaces/i-check-run-context.ts` and
+  `i-step-context.ts` (their `ajv` and `schemaCache` fields become `validatorSource: ISchemaValidatorSource` and a
+  per-run lookup cache by pointer); `check-run.service.ts`, `step-executor.service.ts`, `monitor-run.service.ts` (no
+  `new ResponseSchemaService` with `createAjv`), `check-file-loader.wiring.ts` (`CheckFileSchemaService` takes the
+  source), `monitor-init.wiring.ts`, `monitor.module.ts`, `operation-model.spec-support.ts` and the specs that build
+  those. `ResponseSchemaService` is split: resolving the schema stays in it; creating `Ajv`/`Ajv2020` and compiling
+  moves into `AjvCompilingValidatorSource`, the only file on the run path that imports Ajv at run time, so the Workers
+  runtime never reaches `new Function`. Size stays M, at the top of its range.
 
 ### Task 1007: a run path with no Node built-ins (S)
 - **Files.** `services/comparison.service.ts` (`isDeepStrictEqual` → `services/json-value-equality.function.ts`,
@@ -221,6 +251,21 @@ lanes of four that run in parallel.
   (`GlobalTimer`); the M13 comparison, script and Slack-context specs unchanged.
 - **Commit:** `refactor(monitor): keep the run path free of Node built-ins (F48)`. **Depends on:** 1006.
   **Produces:** `GlobalTimer`, the production `RefusingScriptSandbox`.
+- **Dated 2026-12-12 (controller, pre-flight P2).** Files gain `services/operation-credential.service.ts`: basic-auth
+  base64 through `TextEncoder` and `btoa`, not `Buffer` (Workers have no `Buffer`). Test: `it('encodes basic
+  credentials without Buffer')`, byte-equal to today's header.
+- **Dated 2026-12-12 (controller, pre-flight P3).** Files gain `services/global.clock.ts` (`GlobalClock implements
+  IClock`, `new Date()`), `services/global.monotonic-clock.ts` (`GlobalMonotonicClock implements IMonotonicClock`,
+  `performance.now()`) and `services/global.random.ts` (`GlobalRandom implements IRandom`, `crypto.getRandomValues`),
+  beside `GlobalTimer`; every runner entry (Lambda too) uses these three. On Workers the monotonic clock is read only
+  around an HTTP exchange, where it has advanced through I/O (ledger ruling; raw 12 G12). Names go to 1060. Tests:
+  `it('reads the current time')`, `it('measures an awaited interval')`, `it('draws distinct values')`.
+- **Dated 2026-12-12 (controller, pre-flight P4).** `IMonitorDaemonRequest` (so also the run request) gains
+  `repositoryRoot: string`: the root that `editCheckPaths` are made relative to. The CLI and core compute it as today
+  (`GITHUB_WORKSPACE`, else `CI_PROJECT_DIR`, else the start directory, through `resolve`) when they build the
+  request; `SlackRunContextService` only does `/`-string relativisation against it; the bundled runners pass the check
+  directory. Test: the M13 Slack-link specs stay green byte for byte (run them), plus `it('makes edit paths relative
+  to repositoryRoot without node:path')`.
 
 ### Task 1008: the run entry (M)
 - **Files.** `monitor-run.wiring.ts` (`createMonitorRunner`); `run-monitor-once.function.ts`;
@@ -234,6 +279,17 @@ lanes of four that run in parallel.
   interval')`; the M13 suite and the determinism compare.
 - **Commit:** `feat(monitor): one run entry for every runtime (F48)`. **Depends on:** 1007. **Consumes:**
   `MonitorRunService`. **Produces:** `runMonitorOnce`, `createMonitorRunner`, `IRunLease` for 1009–1043.
+- **Dated 2026-12-12 (controller, pre-flight P9).** Files gain `interfaces/i-run-once-summary.ts` (`IRunOnceSummary`:
+  `checks`, `failed`, `messagesSent`, `isLeaseHeld`) and `services/run-once-summary.function.ts`
+  (`summariseRunOnce(report): IRunOnceSummary`), here rather than in 1021: the CLI, AWS and Cloudflare all use it.
+  Test: `it('folds a report into its summary')`.
+- **Dated 2026-12-12 (controller, pre-flight P12).** `IMonitorCore` gains `runOnce(request: IMonitorRunOnceRequest,
+  signal: AbortSignal): Promise<IMonitorRunReport>`; `createMonitorModule` wires `runMonitorOnce` over its own parts
+  with `NoRunLease`; `monitor serve` (1041) calls it. Files gain `interfaces/i-monitor-core.ts`. Test: `it('runs once
+  through IMonitorCore.runOnce')`. `createMonitorRunner` returns `MonitorRunService` only; the daemon keeps building
+  its own loader (a second loader instance, harmless). `IMonitorRunOnceRequest.buildSource` is a fixed placeholder on
+  the bundled runners (their model comes from `BundledApiModelLoader`), and `repositoryRoot` (P4) is the check
+  directory.
 
 ### Task 1009: the `@stainlex/monitor-runners` package (M)
 - **Files.** `packages/monitor-runners/package.json` (`type: module`, dependencies `@stainlex/monitor`,
@@ -253,6 +309,22 @@ lanes of four that run in parallel.
   `it('refuses process.env in any monitor-runners file but process.runner-environment.ts')` (ESLint on fixtures).
 - **Commit:** `feat(monitor): the monitor-runners package and its runtime builds (F48)`. **Depends on:** 1008.
   **Produces:** the package and `dist/runtime/*` for 1011, 1021, 1031.
+- **Dated 2026-12-12 (controller, pre-flight P1).** Files gain `"sideEffects": false` in the `package.json` of
+  `config`, `conformance`, `openapi`, `diagnostics`, `sdk-model`, `source-positions`, `writer-kit` and `monitor`, each
+  after a grep for top-level side effects, so esbuild drops their `node:` modules from the Workers runtime; a package
+  that cannot take it gets a narrow esbuild resolve plugin instead. Build the Workers runtime first and read the scan.
+- **Dated 2026-12-12 (controller, pre-flight P2).** The scan also fails on a `Buffer` identifier.
+- **Dated 2026-12-12 (controller, pre-flight P8).** Files gain `src/ports/runner-environment.port.ts`
+  (`IRunnerEnvironment`, appendix §A.3) and `src/constants/runner-environment.constant.ts` (the variable names of
+  appendix §D, one copy), moved here from 1021 so the parallel lanes have them at lane start.
+- **Dated 2026-12-12 (controller, pre-flight P14).** Placement: only the `.runner-environment.ts` row; the other four
+  are 1004, 1005, 1006 and 1008's.
+- **Dated 2026-12-12 (controller, pre-flight P15).** `tools/bundle-monitor-runtimes.mjs` exports
+  `buildMonitorRuntimes(outDirectory: string): Promise<void>` with a `tools/bundle-monitor-runtimes.d.mts`, so 1023
+  and 1033 build into a temp directory.
+- **Dated 2026-12-12 (controller, spike 1002).** Ajv's standalone output `require`s `ajv/dist/runtime/ucs2length` and
+  `ajv/dist/runtime/equal`: the build converts them to ES-module imports bundled into the runtime. Test: `it('resolves
+  the Ajv runtime helpers inside the Workers runtime')`.
 
 ### Task 1010: the SDK-model snapshot (M)
 - **Files.** `services/api-model-snapshot.service.ts` (`toSnapshot`, `fromSnapshot`, appendix §B.2);
@@ -263,6 +335,10 @@ lanes of four that run in parallel.
   `it('runs a call step from the snapshot as from the built model')`.
 - **Commit:** `feat(monitor): an SDK-model snapshot for bundled runners (F48)`. **Depends on:** 1002.
   **Consumes:** `IMonitorApiModel`, the basic conformance fixture. **Produces:** the snapshot for 1011.
+- **Dated 2026-12-12 (controller, spike 1002).** `apiModelMapFields` is empty: the model round-trips as plain JSON, so
+  no Map encoding and no constant file (drop `constants/api-model-map-fields.constant.ts`). The snapshot keeps the
+  model and, of `ISpecDocument`, only `bundledDocument` and `openapiVersion`; `sourceFiles` and `positions` are not
+  JSON and are not read by the run, so `fromSnapshot` sets them empty. Appendix §B.2 note.
 
 ### Task 1011: `monitor bundle` (L)
 - **Files.** `services/monitor-bundle.service.ts` (`bundle(request: IMonitorBundleRequest):
@@ -279,6 +355,15 @@ lanes of four that run in parallel.
   count')`; the sentinel scan of the output.
 - **Commit:** `feat(monitor): monitor bundle for Lambda and Workers (F48)`. **Depends on:** 1001, 1009, 1010.
   **Produces:** the bundles every AWS and Cloudflare acceptance test loads.
+- **Dated 2026-12-12 (controller, pre-flight P11).** `IMonitorBundleRequest` gains `runtimeDirectory` (the prebuilt
+  runtime, from `@stainlex/monitor-runners`), `denoBinaryPath` and `denoDirectory` (`null` when no check has a script)
+  and `cliVersion`; the CLI command resolves them (it has `EnvService`, core's toolchain and the runners dependency).
+  The bundle writes its text files through `writeAll` into an absent or empty directory, then copies the runtime, the
+  Deno binary and the cache with `cpSync`. Test: `it('refuses a non-empty output directory')`.
+- **Dated 2026-12-12 (controller, spike 1001; raw 12 G11).** Deno is 92 MB and the seeded `DENO_DIR` 107 MB (199 MB of
+  Lambda's 250 MB): the size check sums the function and the layer, no `/tmp` copy is needed. The Workers bundle is
+  also checked against the 64 MiB uncompressed script cap, with `Monitor/BundleTooLarge`. Test: `it('refuses a Workers
+  bundle over 64 MiB with BundleTooLarge')`.
 
 ### Task 1012: `monitor init --target` (M)
 - **Files.** `enums/monitor-ci-provider.enum.ts` → `monitor-runner-target.enum.ts` (`MonitorRunnerTarget`, the two
@@ -292,3 +377,8 @@ lanes of four that run in parallel.
   `it('refuses to overwrite any of a target's files')`; the M13 init specs unchanged.
 - **Commit:** `feat(monitor): monitor init --target for serverless runners (F48)`. **Depends on:** 1008.
   **Produces:** the init plumbing 1022, 1032, 1042 fill.
+- **Dated 2026-12-12 (controller, pre-flight P13).** No shared `monitor-init-template.spec.ts`: each lane owns its
+  spec (`aws-lambda-template.spec.ts` in 1022, `cloudflare-template.spec.ts` in 1032, `gcp-template.spec.ts` in 1042,
+  all in `packages/monitor/src/services/`). `monitor-workflow.constant.ts` owns the mapping from each template file to
+  its output name (`cloudflare-monitor-d1-schema.sql` → `monitor-d1-schema.sql`, and so on).
+
