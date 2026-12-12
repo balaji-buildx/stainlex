@@ -1,5 +1,3 @@
-import { isDeepStrictEqual } from 'node:util';
-
 import { matcherPatternFlags } from '../constants/scenario-patterns.constant.js';
 import type { IValueMatcher } from '../interfaces/i-value-matcher.js';
 
@@ -16,7 +14,7 @@ import type { IValueMatcher } from '../interfaces/i-value-matcher.js';
  * exactly one value that equals, or matches; `sameAs` needs the whole list to equal the same name's
  * list on recorded request `n` (arrival order), so it also passes when both lack the name. Every
  * `pattern` is compiled with {@link matcherPatternFlags}, as the loader compiles it, so load time and
- * compare time agree.
+ * compare time agree. No Node built-in: the monitor's assertions run this on Cloudflare Workers too (M16 task 1009).
  */
 export class ValueMatcherService {
   /**
@@ -60,7 +58,8 @@ export class ValueMatcherService {
     const isMet =
       matcher.sameAs === undefined
         ? this.isMet(matcher, values)
-        : isDeepStrictEqual(values, sameAsValues);
+        : values.length === sameAsValues.length &&
+          values.every((value, index) => value === sameAsValues[index]);
     if (isMet) {
       return null;
     }

@@ -413,6 +413,34 @@ describe('check-file-placement', () => {
     );
   });
 
+  it('accepts s3.monitor-state-store.ts in services/', async () => {
+    const root = await createRepositoryWith(
+      'packages/monitor-runners/src/services/s3.monitor-state-store.ts',
+      'export const store = 1;\n',
+    );
+
+    expect(runChecker('check-file-placement.mjs', root).status).toBe(0);
+  });
+
+  it('accepts process.runner-environment.ts in services/, and flags one outside it', async () => {
+    const placed = await createRepositoryWith(
+      'packages/monitor-runners/src/services/process.runner-environment.ts',
+      'export const environment = 1;\n',
+    );
+    const misplaced = await createRepositoryWith(
+      'packages/monitor-runners/src/process.runner-environment.ts',
+      'export const environment = 1;\n',
+    );
+
+    const run = runChecker('check-file-placement.mjs', misplaced);
+
+    expect(runChecker('check-file-placement.mjs', placed).status).toBe(0);
+    expect(run.status).toBe(1);
+    expect(run.stdout).toContain(
+      'packages/monitor-runners/src/process.runner-environment.ts: *.runner-environment.ts belongs in services/',
+    );
+  });
+
   it('refuses a sandbox file importing @stainlex/config', async () => {
     const root = await createRepositoryWith(
       'packages/monitor/sandbox/prelude.ts',

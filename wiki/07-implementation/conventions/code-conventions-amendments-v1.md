@@ -99,3 +99,22 @@ beside which `@stainlex/*` does not exist, so a file in it imports no `@stainlex
 `sandbox/`. The runtime ESLint block covers it. `packages/monitor/src/test-support/` holds only `*.spec-support.ts`
 files, the targets' rule: spec-only, never built into `dist`, never re-exported by `src/index.ts`; the package's
 `./test-support` export names it.
+
+## Amendment, 2026-12-12 (F48, M16 task 1009)
+
+This amends the §1 table; the text above stays as written. Five adapter suffixes of the serverless runners go in
+`services/` (M16 design §5.3): `*.monitor-file-source.ts` (the monitor's `IMonitorFileSource`), `*.run-report-store.ts`
+(its `IRunReportStore`), `*.validator-source.ts` (its `ISchemaValidatorSource`), `*.run-lease.ts` (its `IRunLease`)
+and `*.runner-environment.ts` (`IRunnerEnvironment` of `@stainlex/monitor-runners`, such as
+`process.runner-environment.ts`). Tasks 1004 to 1008 added the first four rows; task 1009 adds the fifth. The
+placement checker has the five rows.
+
+The allowed direct readers of `process.env` (beside `env.schema.ts` and `env.service.ts`) gain one file,
+`packages/monitor-runners/src/services/process.runner-environment.ts`, the Lambda runner's environment: core is not in
+that runtime. No other file of the package is exempt, its entries included.
+
+The packages the monitor's run path reaches, `config`, `conformance`, `openapi`, `diagnostics`, `sdk-model`,
+`source-positions`, `writer-kit` and `monitor`, declare `"sideEffects": false`, so the Workers runtime build drops the
+modules the run never reaches, with their Node built-ins. A module of these packages therefore has no top-level side
+effect: no global or prototype change, no registration, no import for effect alone. A module the run does reach imports
+no Node built-in and names no `Buffer`; the runtime build's scan fails on either, and on `eval` and `new Function`.
