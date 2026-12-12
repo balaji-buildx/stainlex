@@ -117,4 +117,21 @@ describe('CheckFileLoaderService, use steps (F48, 2026-12-12)', () => {
     const files = load.diagnostics.map(({ location }) => location.config?.file.slice(-13));
     expect(new Set(files)).toEqual(new Set(['b.monitor.yml', 'c.monitor.yml']));
   });
+
+  it('accepts an extraction from the text body, which takes no path or name', () => {
+    const directory = writeMonitorDirectory({
+      'a.monitor.yml': checkOf('a', [
+        '  - request: { method: GET, url: "https://api.example.test/" }',
+        '    extract: [{ from: text, as: body }]',
+      ]),
+      'b.monitor.yml': checkOf('b', [
+        '  - request: { method: GET, url: "https://api.example.test/" }',
+        '    extract: [{ from: text, path: $.x, as: body }]',
+      ]),
+    });
+
+    const load = loader.load(directory);
+
+    expect(load.checks.map((check) => check.file.name)).toEqual(['a']);
+  });
 });

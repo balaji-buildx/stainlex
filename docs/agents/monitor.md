@@ -90,7 +90,7 @@ evaluated, so one report shows all that failed. The JSON path subset is `$`, `.n
 filters, wildcards and recursive descent raise `Monitor/JsonPathUnsupported`.
 
 **Extraction** saves a value for later steps: `extract: [{ from: json, path: $.id, as: cardId }]`, then `{{cardId}}`.
-`from` is `json`, `header` (with `name`) or `status`.
+`from` is `json`, `header` (with `name`), `status` or `text` (the whole body).
 
 **`matchesSchema`** checks the response body against the response schema the OpenAPI spec gives that operation. It
 needs stainlex to find your spec and config (the global `--spec` and `--config` flags, or the usual discovery), so it

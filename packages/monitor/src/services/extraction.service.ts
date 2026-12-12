@@ -14,6 +14,7 @@ const sourceOf: Readonly<Record<ExtractionSource, AssertionSource>> = {
   [ExtractionSource.json]: AssertionSource.json,
   [ExtractionSource.header]: AssertionSource.header,
   [ExtractionSource.status]: AssertionSource.status,
+  [ExtractionSource.text]: AssertionSource.text,
 };
 
 /**

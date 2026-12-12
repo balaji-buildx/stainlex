@@ -31,6 +31,13 @@ describe('ExtractionService', () => {
     });
   });
 
+  it('extracts the whole body as text (2026-12-12)', () => {
+    expect(extraction.extract({ from: ExtractionSource.text, as: 'body' }, exchange)).toEqual({
+      as: 'body',
+      value: '{"id":7,"name":"n"}',
+    });
+  });
+
   it('extracts a header case-insensitively', () => {
     expect(
       extraction.extract(

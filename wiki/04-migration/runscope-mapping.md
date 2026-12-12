@@ -137,6 +137,7 @@ matches them by the documented operator and reports any name it does not recogni
 | Runscope field or value | stainlex monitor equivalent | Conversion | Source |
 |---|---|---|---|
 | `variables[].source: response_json` | Extraction from a JSONPath | with changes | [§1.2](../99-method/raw/10-monitor-research.md) |
+| Text body extraction, `response_text` (fix round 2, 2026-12-12; gist heitortsergent/d07b5ad3) | `from: text`, the whole body as text, a new extraction source | exact | real export |
 | `variables[].property` | The JSONPath, header name or similar | exact | [§1.4](../99-method/raw/10-monitor-research.md) |
 | `variables[].name` | The variable name, used as `{{name}}`. A `null` or empty name (seen in real exports) is left out with changes: nothing could read it, so the check runs as before | exact | [§1.2](../99-method/raw/10-monitor-research.md) |
 | Other extraction sources (header, status) | Extraction from a header or the status. Enum names UNCONFIRMED | with changes | [§1.2](../99-method/raw/10-monitor-research.md) |

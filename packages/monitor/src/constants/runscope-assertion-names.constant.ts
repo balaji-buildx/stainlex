@@ -72,7 +72,8 @@ export const numericAssertionSources: ReadonlySet<AssertionSource> = new Set([
 ]);
 
 /**
- * Extraction source names (mapping page section 4). `response_json` is confirmed; the others are UNCONFIRMED
+ * Extraction source names (mapping page section 4). `response_json` is confirmed, and `response_text` (the whole body,
+ * `from: text`) by a real export (gist heitortsergent/d07b5ad3, 2026-12-12); the others are UNCONFIRMED
  * (`extraction.source:*`).
  */
 export const runscopeExtractionSources: ReadonlyMap<
@@ -82,6 +83,7 @@ export const runscopeExtractionSources: ReadonlyMap<
   ['response_json', { target: ExtractionSource.json, confirmed: true }],
   ['response_headers', { target: ExtractionSource.header, confirmed: false }],
   ['response_status', { target: ExtractionSource.status, confirmed: false }],
+  ['response_text', { target: ExtractionSource.text, confirmed: true }],
 ]);
 
 /** The newer step types, UNCONFIRMED (`step_type:*`): reported, not converted (mapping page section 1). */

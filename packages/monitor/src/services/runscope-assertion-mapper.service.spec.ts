@@ -261,6 +261,12 @@ describe('RunscopeExtractionMapperService (mapping page section 4)', () => {
     ).toBe(true);
   });
 
+  it('maps a response_text extraction to from: text, confirmed by a real export', () => {
+    const mapped = extract('response_text', undefined);
+    expect(mapped.value).toEqual({ from: ExtractionSource.text, as: 'myVar' });
+    expect(mapped.items.every((item) => item.action === null)).toBe(true);
+  });
+
   it('maps a status extraction with no path', () => {
     const mapped = extract('response_status', '');
     expect(mapped.value).toEqual({ from: ExtractionSource.status, as: 'myVar' });
@@ -270,8 +276,8 @@ describe('RunscopeExtractionMapperService (mapping page section 4)', () => {
   });
 
   it('reports an unknown extraction source as manual with the value found', () => {
-    const mapped = extract('response_text', undefined);
+    const mapped = extract('response_xml', undefined);
     expect(mapped.value).toBeNull();
-    expect(mapped.items[0]?.reason).toContain('response_text');
+    expect(mapped.items[0]?.reason).toContain('response_xml');
   });
 });
