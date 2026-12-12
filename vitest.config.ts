@@ -40,6 +40,7 @@ const processSpecs = [
   'packages/monitor/src/services/deno.script-sandbox.spec.ts',
   'packages/monitor/src/services/deno.script-sandbox.security.spec.ts',
   'packages/monitor/src/services/step-executor.script.spec.ts',
+  'packages/monitor-runners/src/aws-lambda.deno.acceptance.spec.ts',
 ];
 
 /**

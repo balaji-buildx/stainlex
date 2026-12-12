@@ -1,0 +1,11 @@
+name: scripted
+schedule: { every: 1m }
+environment: primary
+steps:
+  - request:
+      method: GET
+      path: '/items/{{itemId}}'
+    scripts:
+      before: "variables.set('itemId', '7');"
+    assert:
+      - { source: status, is: equals, value: 200 }

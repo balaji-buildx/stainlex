@@ -1,0 +1,12 @@
+name: status
+schedule: { every: 1m }
+environment: primary
+slack: { webhook: '{{env.SLACK_HOOK}}' }
+steps:
+  - request:
+      method: GET
+      path: /ok
+      headers:
+        authorization: 'Bearer {{env.API_TOKEN}}'
+    assert:
+      - { source: status, is: equals, value: 200 }
