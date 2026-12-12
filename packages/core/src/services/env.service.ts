@@ -47,7 +47,7 @@ export class EnvService {
   }
 
   /**
-   * Reads the named environment every check of a serverless deploy runs against (`MONITOR_ENVIRONMENT`).
+   * Reads the named environment every check of a serverless deploy runs against (`STAINLEX_MONITOR_ENVIRONMENT`).
    *
    * @returns the variable's value, or `null` when it is unset or empty, so each check uses its own.
    */

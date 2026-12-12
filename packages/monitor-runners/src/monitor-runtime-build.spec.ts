@@ -242,7 +242,7 @@ describe('the monitor runtime build', () => {
     if (isWorkersRuntime(runtime)) {
       runtime.default.scheduled(
         { cron: '* * * * *', type: 'scheduled', scheduledTime: 0 },
-        { MONITOR_DB: database, MONITOR_REPORTS: bucket },
+        { STAINLEX_MONITOR_DB: database, STAINLEX_MONITOR_REPORT_BUCKET: bucket },
         { waitUntil: (promise) => waited.push(promise.then(() => undefined)) },
       );
     }

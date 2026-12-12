@@ -5,7 +5,7 @@ export enum BundleApiModelNeed {
   /** No check reads it. */
   none = 'none',
   /**
-   * A check reads it only under an environment other than its own, which a deploy-time `MONITOR_ENVIRONMENT` may name:
+   * A check reads it only under an environment other than its own, which a deploy-time `STAINLEX_MONITOR_ENVIRONMENT` may name:
    * carried when it builds, never a refusal.
    */
   optional = 'optional',

@@ -8,15 +8,16 @@
  */
 export const d1Statements = {
   /** Reads the state document. */
-  readState: "SELECT document FROM monitorState WHERE id = 'state'",
+  readState: "SELECT document FROM _stainlex_monitor_state WHERE id = 'state'",
   /** Replaces the state document: `?1` the document, `?2` the epoch milliseconds. */
   writeState:
-    "INSERT INTO monitorState (id, document, updatedAt) VALUES ('state', ?1, ?2) ON CONFLICT(id) DO UPDATE SET document = excluded.document, updatedAt = excluded.updatedAt",
+    "INSERT INTO _stainlex_monitor_state (id, document, updatedAt) VALUES ('state', ?1, ?2) ON CONFLICT(id) DO UPDATE SET document = excluded.document, updatedAt = excluded.updatedAt",
   /** Takes the lease when it has expired: `?1` the holder, `?2` its deadline, `?3` now. */
   takeLease:
-    "UPDATE monitorLease SET holder = ?1, expiresAt = ?2 WHERE id = 'run' AND expiresAt <= ?3",
+    "UPDATE _stainlex_monitor_lease SET holder = ?1, expiresAt = ?2 WHERE id = 'run' AND expiresAt <= ?3",
   /** Frees the lease when the holder still holds it: `?1` the holder. */
-  giveBackLease: "UPDATE monitorLease SET expiresAt = 0 WHERE id = 'run' AND holder = ?1",
+  giveBackLease:
+    "UPDATE _stainlex_monitor_lease SET expiresAt = 0 WHERE id = 'run' AND holder = ?1",
 } as const;
 
 /** How long a taken lease lasts: 15 minutes, the Worker's wall limit (appendix §C.2). */

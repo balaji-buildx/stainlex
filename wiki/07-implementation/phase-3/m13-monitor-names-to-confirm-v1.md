@@ -80,7 +80,7 @@ names follow and cost only a refactor. The rules are in [naming conventions](../
 | `RUNSCOPE_<OWNER>_BASIC_AUTH` | moved Basic-auth secret | `STAINLEX_<OWNER>_BASIC_AUTH` | an example in the migration guide, not a code constant: the report gives the exact name |
 | `STAINLEX_DENO_DIR` | Deno cache for the script sandbox | `STAINLEX_DENO_CACHE` | the `STAINLEX_` prefix is the project's; the image sets it to `/opt/deno-dir` |
 | `STAINLEX_TOOLCHAIN_DENO` | path of the Deno binary | `STAINLEX_DENO_BIN` | follows the toolchain family in `external-toolchains.constant.ts` |
-| `STAINLEX_RUNNER_INTERVAL` | GitLab template variable | `STAINLEX_CI_INTERVAL` | set to the pipeline schedule's interval and passed as `--runner-interval`; a CI variable, not read by the CLI |
+| `STAINLEX_MONITOR_RUNNER_INTERVAL` | GitLab template variable | `STAINLEX_CI_INTERVAL` | set to the pipeline schedule's interval and passed as `--runner-interval`; a CI variable, not read by the CLI |
 
 The `RUNSCOPE_` prefix is kept on moved secrets so a Runscope user recognises them. The alternative is one
 `STAINLEX_MONITOR_` family; that is cleaner but is a rename the user must do by hand after import.

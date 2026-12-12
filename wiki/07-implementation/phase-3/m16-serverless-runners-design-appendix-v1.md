@@ -16,6 +16,8 @@ interface is `I`-prefixed, one per file in `interfaces/`, with detailed JSDoc; e
 > writes its report, newest 20 kept per runner); §A.3 adds `IRunnerEnvironment` and its two adapters; §A.4's entries
 > read their environment through it.
 
+> **Dated 2026-12-12 (the maintainer, rename).** Every monitor environment variable now carries the `STAINLEX_MONITOR_` prefix and the D1 tables are `_stainlex_<name>` in snake_case: `MONITOR_ENVIRONMENT` is `STAINLEX_MONITOR_ENVIRONMENT`, `MONITOR_DB` is `STAINLEX_MONITOR_DB`, the R2 binding `MONITOR_REPORTS` is `STAINLEX_MONITOR_REPORT_BUCKET`, `MONITOR_REPORTS_BUCKET` is `STAINLEX_MONITOR_REPORT_BUCKET_NAME`, `MONITOR_DEPLOY_*` is `STAINLEX_MONITOR_DEPLOY_*`, `STAINLEX_RUNNER_INTERVAL` is `STAINLEX_MONITOR_RUNNER_INTERVAL`, and the tables `monitorState` and `monitorLease` are `_stainlex_monitor_state` and `_stainlex_monitor_lease` (columns unchanged). Where this page names a variable or table, it names the new one.
+
 ## §A. Signatures
 
 ### A.1 Ports
@@ -184,17 +186,17 @@ The M13 state format, unchanged. S3: `s3://<bucket>/monitor-state.json`. Cloud S
 `gs://<bucket>/monitor-state.json`. D1, `monitor-d1-schema.sql`:
 
 ```
-CREATE TABLE IF NOT EXISTS monitorState (
+CREATE TABLE IF NOT EXISTS _stainlex_monitor_state (
   id TEXT PRIMARY KEY,            -- always 'state'
   document TEXT NOT NULL,         -- the state JSON, as the file store writes it
   updatedAt INTEGER NOT NULL      -- epoch milliseconds, from IClock
 );
-CREATE TABLE IF NOT EXISTS monitorLease (
+CREATE TABLE IF NOT EXISTS _stainlex_monitor_lease (
   id TEXT PRIMARY KEY,            -- always 'run'
   holder TEXT NOT NULL,
   expiresAt INTEGER NOT NULL
 );
-INSERT OR IGNORE INTO monitorLease (id, holder, expiresAt) VALUES ('run', '', 0);
+INSERT OR IGNORE INTO _stainlex_monitor_lease (id, holder, expiresAt) VALUES ('run', '', 0);
 ```
 
 SQLite has no JSON column type, so `document` is the JSON text the file store writes, validated on read by the
@@ -202,10 +204,10 @@ pre-compiled `state` validator. Column names are camelCase.
 
 ### C.2 The D1 lease
 
-- **Take:** `UPDATE monitorLease SET holder = ?1, expiresAt = ?2 WHERE id = 'run' AND expiresAt <= ?3` with the
+- **Take:** `UPDATE _stainlex_monitor_lease SET holder = ?1, expiresAt = ?2 WHERE id = 'run' AND expiresAt <= ?3` with the
   holder, `now + 900_000` (15 min, W-LIM's wall limit) and `now`; granted when the result's `changes` is 1.
-- **Give back:** `UPDATE monitorLease SET expiresAt = 0 WHERE id = 'run' AND holder = ?1`.
-- **State write:** `INSERT INTO monitorState (id, document, updatedAt) VALUES ('state', ?1, ?2) ON CONFLICT(id) DO
+- **Give back:** `UPDATE _stainlex_monitor_lease SET expiresAt = 0 WHERE id = 'run' AND holder = ?1`.
+- **State write:** `INSERT INTO _stainlex_monitor_state (id, document, updatedAt) VALUES ('state', ?1, ?2) ON CONFLICT(id) DO
   UPDATE SET document = excluded.document, updatedAt = excluded.updatedAt` (upsert support in D1 UNCONFIRMED, §G).
 
 ### C.3 Reports
@@ -236,7 +238,7 @@ after task 1000 records its source, else with an `UNCONFIRMED` comment.
 ### D.2 `wrangler.toml` and `monitor-d1-schema.sql`
 
 - `main = "index.mjs"`, a compatibility date (U), `[triggers] crons = ["* * * * *"]` (W-CRON), the D1 binding
-  `MONITOR_DB` and the R2 binding `MONITOR_REPORTS` (keys (U)), `[limits] cpu_ms` (U, W-LIM's 30 s default unless
+  `STAINLEX_MONITOR_DB` and the R2 binding `STAINLEX_MONITOR_REPORT_BUCKET` (keys (U)), `[limits] cpu_ms` (U, W-LIM's 30 s default unless
   task 1033's measure says more).
 - A comment lists `wrangler d1 create`, `wrangler d1 execute --file monitor-d1-schema.sql` and one
   `wrangler secret put NAME` per environment name (commands (U)).

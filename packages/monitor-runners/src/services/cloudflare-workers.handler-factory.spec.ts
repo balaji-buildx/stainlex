@@ -53,7 +53,11 @@ function bundleData(
 function createRig(variables: Record<string, string> = {}): ISpecWorkerRig {
   const database = new InMemoryD1Database();
   const bucket = new InMemoryR2Bucket();
-  const env: IMonitorWorkerEnv = { MONITOR_DB: database, MONITOR_REPORTS: bucket, ...variables };
+  const env: IMonitorWorkerEnv = {
+    STAINLEX_MONITOR_DB: database,
+    STAINLEX_MONITOR_REPORT_BUCKET: bucket,
+    ...variables,
+  };
   return { env, database, bucket, sent: [] };
 }
 
@@ -136,7 +140,7 @@ describe('createWorkersModule (F48, M16 task 1031)', () => {
   });
 
   it('runs every check in the environment the deploy names', async () => {
-    const rig = createRig({ MONITOR_ENVIRONMENT: 'staging' });
+    const rig = createRig({ STAINLEX_MONITOR_ENVIRONMENT: 'staging' });
     const environments = 'environments:\n  staging:\n    baseUrl: https://staging.example.test\n';
     const data = bundleData(
       [buildSpecCheckFile({ name: 'a', path: '/ok' })],
@@ -169,7 +173,10 @@ describe('createWorkersModule (F48, M16 task 1031)', () => {
   });
 
   it('names the report r2://<bucket>/reports/<time>.html on the card', async () => {
-    const rig = createRig({ SLACK_HOOK: slackHook, MONITOR_REPORTS_BUCKET: 'acme-reports' });
+    const rig = createRig({
+      SLACK_HOOK: slackHook,
+      STAINLEX_MONITOR_REPORT_BUCKET_NAME: 'acme-reports',
+    });
     const data = bundleData([buildSpecCheckFile({ name: 'a', isRouted: true })]);
 
     await invoke(createWorkersModule(data, createRequester(rig, 500)), rig.env);
@@ -188,7 +195,9 @@ describe('createWorkersModule (F48, M16 task 1031)', () => {
 
     const [reportKey] = [...rig.bucket.objects.keys()];
     const card = rig.sent.find(({ url }) => url === slackHook);
-    expect(new TextDecoder().decode(card?.body)).toContain(`r2://MONITOR_REPORTS/${reportKey}`);
+    expect(new TextDecoder().decode(card?.body)).toContain(
+      `r2://STAINLEX_MONITOR_REPORT_BUCKET/${reportKey}`,
+    );
   });
 
   it('runs with the precompiled validators only', async () => {
@@ -263,11 +272,11 @@ describe('createWorkersModule (F48, M16 task 1031)', () => {
     const rig = createRig();
     const module = createWorkersModule(bundleData([]), createRequester(rig));
 
-    await expect(invoke(module, { MONITOR_REPORTS: rig.bucket })).rejects.toThrow(
-      'MONITOR_DB is not bound',
+    await expect(invoke(module, { STAINLEX_MONITOR_REPORT_BUCKET: rig.bucket })).rejects.toThrow(
+      'STAINLEX_MONITOR_DB is not bound',
     );
-    await expect(invoke(module, { MONITOR_DB: rig.database })).rejects.toThrow(
-      'MONITOR_REPORTS is not bound',
+    await expect(invoke(module, { STAINLEX_MONITOR_DB: rig.database })).rejects.toThrow(
+      'STAINLEX_MONITOR_REPORT_BUCKET is not bound',
     );
     expect(errorLog.mock.calls).toEqual([
       ['Monitor run failed: Error'],
@@ -278,7 +287,7 @@ describe('createWorkersModule (F48, M16 task 1031)', () => {
 
   it('refuses a reports bucket name that holds a slash, without echoing it', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    const rig = createRig({ MONITOR_REPORTS_BUCKET: 'secret-bucket/with-slash' });
+    const rig = createRig({ STAINLEX_MONITOR_REPORT_BUCKET_NAME: 'secret-bucket/with-slash' });
     const module = createWorkersModule(
       bundleData([buildSpecCheckFile({ name: 'a' })]),
       createRequester(rig),
@@ -287,7 +296,7 @@ describe('createWorkersModule (F48, M16 task 1031)', () => {
     const run = invoke(module, rig.env);
 
     await expect(run).rejects.toThrow(
-      'MONITOR_REPORTS_BUCKET is not a bucket name: it must hold no "/"',
+      'STAINLEX_MONITOR_REPORT_BUCKET_NAME is not a bucket name: it must hold no "/"',
     );
     await expect(run).rejects.not.toThrow(/secret-bucket/);
     expect(rig.sent).toEqual([]);

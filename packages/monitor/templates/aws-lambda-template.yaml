@@ -70,7 +70,7 @@ Resources:
           # Part of the layer block above: a layer's `bin` is on `/opt/bin` (raw 12 G4).
           STAINLEX_TOOLCHAIN_DENO: /opt/bin/deno
           # Optional: run every check against one named environment, as `--env` does on the command line.
-          # MONITOR_ENVIRONMENT: production
+          # STAINLEX_MONITOR_ENVIRONMENT: production
           # __ENVIRONMENT_NAMES_BEGIN__
           __ENVIRONMENT_NAME__:
             Ref: __ENVIRONMENT_PARAMETER_ID__

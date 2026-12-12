@@ -97,11 +97,11 @@ design weighs it against, **not a quote**: prices differ by region and change.
 
 - **Secrets.** `init --target` reads your checks and lists each `{{env.NAME}}` and Slack webhook as a secret slot. It
   never writes a value (design §7). Give each its value yourself, in the provider's secret store, under the same name.
-- **One environment per deploy.** `MONITOR_ENVIRONMENT` is optional. When set, every check in that deploy runs in the
+- **One environment per deploy.** `STAINLEX_MONITOR_ENVIRONMENT` is optional. When set, every check in that deploy runs in the
   one named environment, the same as `--environment` on the command line. Each deploy file lists it, commented out.
 - **Base URLs.** An environment's `baseUrl` in `monitors/environments.yml` cannot use `{{env.X}}` today: the run takes
   it as written (`packages/monitor/src/services/check-preflight.service.ts`, `resolveBaseUrl`). Write the URL out, or
-  keep one environment per deploy and select it with `MONITOR_ENVIRONMENT`.
+  keep one environment per deploy and select it with `STAINLEX_MONITOR_ENVIRONMENT`.
 - **What the bundle refuses.** `monitor bundle` stops, and writes nothing, when a check file holds a literal secret
   (`Monitor/LiteralSecret`), when a check needs the SDK model in its own environment (a `call:` step, `matchesSchema`,
   or a base URL only the spec gives) and the model cannot be built (`Monitor/ApiModelUnavailable`), or when the bundle
@@ -173,7 +173,7 @@ reference. Replace `SLACK_WEBHOOK_URL` with your own names.
   `cpu_ms = 30000`.
 - **No scripts.** Workers cannot run a Deno script. `monitor bundle` refuses a check with one
   (`Monitor/BundleScriptUnsupported`) and writes nothing. Use Lambda or Cloud Run for those checks.
-- **Reports bucket name.** `MONITOR_REPORTS_BUCKET` in `wrangler.toml` names the real R2 bucket, so the Slack card shows
+- **Reports bucket name.** `STAINLEX_MONITOR_REPORT_BUCKET_NAME` in `wrangler.toml` names the real R2 bucket, so the Slack card shows
   `r2://stainlex-monitor-reports/...` and not the binding's name. Keep it equal to `bucket_name`.
 - **Subrequests.** A Worker may make 10,000 outbound requests a run on Paid and 50 on Free (raw 12 G11); compare it
   with the worst case the bundle prints.
@@ -200,7 +200,7 @@ This writes `service.yaml`, `deploy-cloud-run.sh` and `Dockerfile.cloud-run`. Th
 stainlex monitor serve --state gs://BUCKET/monitor-state.json --report-prefix gs://BUCKET/reports
 ```
 
-Edit the `MONITOR_DEPLOY_*` values at the top of `deploy-cloud-run.sh` (project, region, bucket, names), export each
+Edit the `STAINLEX_MONITOR_DEPLOY_*` values at the top of `deploy-cloud-run.sh` (project, region, bucket, names), export each
 environment name as a variable holding its value, and run the script with your own `gcloud` login:
 
 ```sh
@@ -217,7 +217,7 @@ bash deploy-cloud-run.sh
   its report and Slack message.
 - **Secrets come from Secret Manager,** one secret per environment name, mapped by name. A secret is read when an
   instance starts, so add a version and deploy a new revision (raw 12 G19).
-- **`MONITOR_DEPLOY_` is reserved.** The script's own inputs start with it, so `init` refuses an environment name that
+- **`STAINLEX_MONITOR_DEPLOY_` is reserved.** The script's own inputs start with it, so `init` refuses an environment name that
   does, as `Monitor/InitParameterIdCollision`.
 - **Scripts work,** because Deno is in the image.
 - **The bill.** See section 3: the cold start counts toward vCPU-seconds (raw 12 G20).
@@ -260,6 +260,6 @@ steps:
 | `Monitor/BundleScriptUnsupported` | A script on Workers, or no Linux x64 Deno for a Lambda layer. | Use Lambda or Cloud Run, or bundle on Linux x64. |
 | `Monitor/BundleTooLarge` | The bundle is over the size cap. | Remove checks, or the Deno layer. |
 | `Monitor/LiteralSecret` | A check file holds a secret. | Move it to `{{env.NAME}}` and rotate it. |
-| `Monitor/InitParameterIdCollision` | Two environment names clash, or one starts with `MONITOR_DEPLOY_`. | Rename it. |
+| `Monitor/InitParameterIdCollision` | Two environment names clash, or one starts with `STAINLEX_MONITOR_DEPLOY_`. | Rename it. |
 | `Monitor/StateUnwritable` | The runner could not write its state. | Check the bucket or database and the role's rights. |
 | Nothing arrives | The schedule or the account stopped. | Section 8: the heartbeat, and a second runner. |

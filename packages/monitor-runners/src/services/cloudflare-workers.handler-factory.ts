@@ -94,7 +94,7 @@ function createWorkersRunnerParts(
 }
 
 /**
- * Reads where the reports go: the report path the Slack card shows names the bucket by `MONITOR_REPORTS_BUCKET`, or
+ * Reads where the reports go: the report path the Slack card shows names the bucket by `STAINLEX_MONITOR_REPORT_BUCKET_NAME`, or
  * by the binding when the deploy leaves that unset or empty.
  *
  * @param variables - the Worker's string variables.
@@ -118,7 +118,7 @@ function readReportDirectory(variables: Readonly<Record<string, string>>): strin
  * @param httpRequester - makes every request.
  * @returns the run's totals.
  * @throws Error naming the binding or variable, never a value, when the D1 or R2 binding is missing or
- *   `MONITOR_REPORTS_BUCKET` is not a bucket name; nothing has run then.
+ *   `STAINLEX_MONITOR_REPORT_BUCKET_NAME` is not a bucket name; nothing has run then.
  */
 async function runScheduled(
   data: IMonitorDataModule,

@@ -302,7 +302,7 @@ runs `monitor run --due --runner-interval 5m`, and uploads the HTML run report a
 on GitHub, 7 days). It uses the install line from section 1, so it needs a published release.
 
 On GitLab, pasting the job is not enough: create a pipeline schedule in the project's CI/CD settings, and set the job's
-`STAINLEX_RUNNER_INTERVAL` variable to that schedule's interval. Without the schedule nothing runs.
+`STAINLEX_MONITOR_RUNNER_INTERVAL` variable to that schedule's interval. Without the schedule nothing runs.
 
 Add every secret the checks use (`{{env.NAME}}`) to the CI system's secrets under the same name. CI schedulers run at
 most every 5 minutes, so a check scheduled below that raises `Monitor/ScheduleBelowRunnerMinimum`.

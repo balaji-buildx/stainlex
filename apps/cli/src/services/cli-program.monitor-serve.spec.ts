@@ -235,7 +235,7 @@ describe('stainlex monitor serve (F48, M16 task 1041)', () => {
     const local = await startTarget();
     const staging = await startTarget();
     const { core } = await startCore();
-    vi.stubEnv('MONITOR_ENVIRONMENT', 'staging');
+    vi.stubEnv('STAINLEX_MONITOR_ENVIRONMENT', 'staging');
     const environments = [
       'environments:',
       `  local: { baseUrl: ${local.origin} }`,

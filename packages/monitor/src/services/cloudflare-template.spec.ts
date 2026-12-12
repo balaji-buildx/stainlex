@@ -87,26 +87,33 @@ describe('the Cloudflare Workers files', () => {
     ]);
   });
 
-  it('binds D1 and R2 by the names the one copy holds, and leaves MONITOR_ENVIRONMENT commented', () => {
+  it('binds D1 and R2 by the names the one copy holds, and leaves STAINLEX_MONITOR_ENVIRONMENT commented', () => {
     const { wrangler } = writeFiles();
-    for (const name of ['MONITOR_DB', 'MONITOR_REPORTS', 'MONITOR_ENVIRONMENT']) {
+    for (const name of [
+      'STAINLEX_MONITOR_DB',
+      'STAINLEX_MONITOR_REPORT_BUCKET',
+      'STAINLEX_MONITOR_ENVIRONMENT',
+    ]) {
       expect(runnerEnvironmentConstant).toContain(`'${name}'`);
       expect(wrangler).toContain(name);
     }
-    expect(wrangler).toMatch(/^binding = "MONITOR_DB"$/mu);
-    expect(wrangler).toMatch(/^binding = "MONITOR_REPORTS"$/mu);
+    expect(wrangler).toMatch(/^binding = "STAINLEX_MONITOR_DB"$/mu);
+    expect(wrangler).toMatch(/^binding = "STAINLEX_MONITOR_REPORT_BUCKET"$/mu);
     expect(wrangler).toMatch(/^\[vars\]$/mu);
-    expect(wrangler).toMatch(/^# MONITOR_ENVIRONMENT = /mu);
-    expect(wrangler).not.toMatch(/^MONITOR_ENVIRONMENT/mu);
+    expect(wrangler).toMatch(/^# STAINLEX_MONITOR_ENVIRONMENT = /mu);
+    expect(wrangler).not.toMatch(/^STAINLEX_MONITOR_ENVIRONMENT/mu);
   });
 
   it('names the reports bucket in [vars] as the bucket it binds, for the Slack card', () => {
     const { wrangler } = writeFiles();
-    expect(runnerEnvironmentConstant).toContain("'MONITOR_REPORTS_BUCKET'");
+    expect(runnerEnvironmentConstant).toContain("'STAINLEX_MONITOR_REPORT_BUCKET_NAME'");
     const bucketName = /^bucket_name = "([^"]+)"$/mu.exec(wrangler)?.[1];
     expect(bucketName).toBe('stainlex-monitor-reports');
     expect(wrangler).toMatch(
-      new RegExp(`^\\[vars\\]\\n(?:#.*\\n)*MONITOR_REPORTS_BUCKET = "${bucketName ?? ''}"`, 'mu'),
+      new RegExp(
+        `^\\[vars\\]\\n(?:#.*\\n)*STAINLEX_MONITOR_REPORT_BUCKET_NAME = "${bucketName ?? ''}"`,
+        'mu',
+      ),
     );
   });
 
