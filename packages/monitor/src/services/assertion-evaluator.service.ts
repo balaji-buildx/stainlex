@@ -2,7 +2,6 @@ import { ValueMatcherService } from '@stainlex/conformance';
 import type { JsonValue } from '@stainlex/config';
 
 import { maxTextLength } from '../constants/monitor-defaults.constant.js';
-import { wholeTemplatePattern } from '../constants/monitor-literal.constant.js';
 import { AssertionSource } from '../enums/assertion-source.enum.js';
 import { ComparisonOperator } from '../enums/comparison-operator.enum.js';
 import { MonitorStepStatus } from '../enums/monitor-step-status.enum.js';
@@ -75,20 +74,9 @@ export class AssertionEvaluatorService {
     };
   }
 
-  /**
-   * The templated `value`; only a string carries templates. A value that is one template and nothing else, and that
-   * resolves to a finite decimal, is that number (2026-12-12), so `equals` compares it as one, as Runscope's
-   * `equal_number` with `{{count}}` does.
-   */
+  /** The templated `value`; only a string carries templates. */
   private resolveExpected(value: ExpectedValue, scope: IVariableScope): ExpectedValue {
-    if (typeof value !== 'string') {
-      return value;
-    }
-    const text = this.templates.resolve(value, scope).text;
-    const asNumber = wholeTemplatePattern.test(value)
-      ? this.comparison.readNumber(text)
-      : undefined;
-    return asNumber ?? text;
+    return typeof value === 'string' ? this.templates.resolve(value, scope).text : value;
   }
 
   /** Whether the comparison holds; a header `equals` goes through the value matcher. */

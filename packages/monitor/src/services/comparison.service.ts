@@ -102,13 +102,20 @@ export class ComparisonService {
     return isJsonObject(actual) && Object.keys(actual).length === 0;
   }
 
-  /** A number `expected` compares numerically; a string actual compares to the string form; else strict equality. */
+  /**
+   * A number `expected` compares numerically; a number actual against a string `expected` compares to the number
+   * the string reads as (2026-12-12, so `{{count}}` holding `5` equals a JSON `5`); a string actual compares to the
+   * string form; else strict equality.
+   */
   private isEqual(actual: JsonValue | undefined, expected: ExpectedValue): boolean {
     if (actual === undefined || expected === undefined) {
       return false;
     }
     if (typeof expected === 'number') {
       return this.readNumber(actual) === expected;
+    }
+    if (typeof actual === 'number' && typeof expected === 'string') {
+      return this.readNumber(expected) === actual;
     }
     if (typeof actual === 'string') {
       return actual === String(expected);

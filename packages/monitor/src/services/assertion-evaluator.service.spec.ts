@@ -49,20 +49,90 @@ function onJson(
 const holds = MonitorStepStatus.passed;
 const fails = MonitorStepStatus.failed;
 
-describe('AssertionEvaluatorService, a value that is one template (2026-12-12)', () => {
-  it('compares a number in the body to a template that resolves to a number, as a number', () => {
-    expect(onJson('{"v":42}', ComparisonOperator.equals, '{{id}}')).toBe(MonitorStepStatus.passed);
-    expect(onJson('{"v":43}', ComparisonOperator.equals, '{{id}}')).toBe(MonitorStepStatus.failed);
-    expect(onJson('{"v":"42"}', ComparisonOperator.equals, '{{id}}')).toBe(
-      MonitorStepStatus.passed,
-    );
+/** The status of one assertion with the variable `v` set, on an exchange with a JSON body and headers. */
+function withV(
+  v: string,
+  assertion: IMonitorAssertionConfig,
+  body: string,
+  headers: Record<string, string> = {},
+): MonitorStepStatus {
+  return evaluator.evaluate(
+    assertion,
+    exchangeOf(body, headers),
+    { ...scope, extracted: { v } },
+    redaction,
+  ).status;
+}
+
+describe('AssertionEvaluatorService, a number actual and a templated value (fix round 3)', () => {
+  it('compares a JSON number to a string value as a number', () => {
+    expect(onJson('{"v":42}', ComparisonOperator.equals, '{{id}}')).toBe(holds);
+    expect(onJson('{"v":43}', ComparisonOperator.equals, '{{id}}')).toBe(fails);
+    expect(onJson('{"v":"42"}', ComparisonOperator.equals, '{{id}}')).toBe(holds);
   });
 
-  it('keeps a template among other text as text', () => {
-    expect(onJson('{"v":"id-42"}', ComparisonOperator.equals, 'id-{{id}}')).toBe(
-      MonitorStepStatus.passed,
-    );
-    expect(onJson('{"v":42}', ComparisonOperator.equals, '{{id}} ')).toBe(MonitorStepStatus.failed);
+  it.each([
+    [
+      'json equals, zip 01234 against "1234"',
+      '01234',
+      { source: AssertionSource.json, path: '$.z', is: ComparisonOperator.equals, value: '{{v}}' },
+      '{"z":"1234"}',
+      {},
+      fails,
+    ],
+    [
+      'json equals, 20-digit ids one apart',
+      '12345678901234567890',
+      { source: AssertionSource.json, path: '$.z', is: ComparisonOperator.equals, value: '{{v}}' },
+      '{"z":"12345678901234567891"}',
+      {},
+      fails,
+    ],
+    [
+      'text contains "007" in abc7',
+      '007',
+      { source: AssertionSource.text, is: ComparisonOperator.contains, value: '{{v}}' },
+      'abc7',
+      {},
+      fails,
+    ],
+    [
+      'json hasKey "1.0"',
+      '1.0',
+      { source: AssertionSource.json, path: '$', is: ComparisonOperator.hasKey, value: '{{v}}' },
+      '{"1.0":1}',
+      {},
+      holds,
+    ],
+    [
+      'header equals "007"',
+      '007',
+      {
+        source: AssertionSource.header,
+        name: 'x-v',
+        is: ComparisonOperator.equals,
+        value: '{{v}}',
+      },
+      '{}',
+      { 'x-v': '007' },
+      holds,
+    ],
+    [
+      'json notEquals "1.0" against "1"',
+      '1.0',
+      {
+        source: AssertionSource.json,
+        path: '$.z',
+        is: ComparisonOperator.notEquals,
+        value: '{{v}}',
+      },
+      '{"z":"1"}',
+      {},
+      holds,
+    ],
+  ])('%s', (...row) => {
+    const [, v, assertion, body, headers, expected] = row;
+    expect(withV(v, assertion, body, headers)).toBe(expected);
   });
 });
 

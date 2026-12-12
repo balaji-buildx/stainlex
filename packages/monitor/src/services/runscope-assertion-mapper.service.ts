@@ -217,7 +217,7 @@ export class RunscopeAssertionMapperService {
     if (assertion.comparison !== runscopeNumberEqualName || !isTemplate) {
       return null;
     }
-    const reason = `The value ${value} is kept; a value that is one template is compared as a number at run time.`;
+    const reason = `The value ${value} is kept; equals compares a JSON number with it as a number at run time.`;
     return { value: { value }, items: [this.itemBuilder.exact(at, reason)] };
   }
 
