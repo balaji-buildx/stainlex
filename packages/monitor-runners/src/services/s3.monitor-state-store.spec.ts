@@ -2,14 +2,11 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { Ajv } from 'ajv';
 import {
   JsonFileMonitorStateStore,
   MonitorCheckStatus,
-  monitorStateSchema,
-  type IDocumentValidator,
+  AjvCompilingValidatorSource,
   type IMonitorState,
-  type ISchemaValidatorSource,
 } from '@stainlex/monitor';
 import { afterEach, describe, expect, it } from 'vitest';
 
@@ -17,16 +14,7 @@ import { InMemoryS3ObjectClient } from './in-memory-s3.spec-support.js';
 import { S3MonitorStateStore } from './s3.monitor-state-store.js';
 
 const statePath = 's3://monitor-state/prod/state.json';
-const stateValidator = new Ajv({ strict: false }).compile<IMonitorState>(monitorStateSchema);
-const unused = (): never => {
-  throw new Error('this spec reads only the state validator');
-};
-const validators: ISchemaValidatorSource = {
-  checkFile: unused,
-  environmentsFile: unused,
-  state: (): IDocumentValidator<IMonitorState> => stateValidator,
-  responseSchema: unused,
-};
+const validators = new AjvCompilingValidatorSource();
 const directories: string[] = [];
 
 const unsortedState: IMonitorState = {
@@ -122,6 +110,16 @@ describe('S3MonitorStateStore', () => {
     const read = await store.read('/tmp/state.json');
 
     expect(read.problem).toBe('Error: the location is not of the form s3://<bucket>/<key>');
+  });
+
+  it('reports content that is not JSON as the problem without echoing it', async () => {
+    const client = new InMemoryS3ObjectClient();
+    client.objects.set('monitor-state/prod/state.json', 'secret-body-text');
+
+    const read = await new S3MonitorStateStore(client, validators).read(statePath);
+
+    expect(read.problem).toBe('it is not valid JSON');
+    expect(read.problem).not.toContain('secret-body-text');
   });
 
   it('reports content that is not a state as the problem without echoing it', async () => {

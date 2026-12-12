@@ -90,7 +90,7 @@ export { PrecompiledValidatorSource } from './services/precompiled.validator-sou
 export { monitorCheckFileSchema } from './schemas/monitor-check-file.schema.js';
 export { monitorEnvironmentsFileSchema } from './schemas/monitor-environments-file.schema.js';
 export { daemonReportsKept, defaultStepTimeoutMs } from './constants/monitor-defaults.constant.js';
-export { isRunReportName, toRunReportName } from './services/run-report-name.function.js';
+export { isRunReportName } from './services/run-report-name.function.js';
 export {
   credentialShapePattern,
   jwtShapePattern,

@@ -1,4 +1,4 @@
-import { daemonReportsKept, toRunReportName } from '@stainlex/monitor';
+import { daemonReportsKept } from '@stainlex/monitor';
 import { describe, expect, it } from 'vitest';
 
 import { InMemoryS3ObjectClient } from './in-memory-s3.spec-support.js';
@@ -6,7 +6,7 @@ import { S3RunReportStore } from './s3.run-report-store.js';
 
 const directory = 's3://monitor-state/prod/reports';
 const reportKey = (index: number): string =>
-  `prod/reports/${toRunReportName(new Date(Date.UTC(2026, 11, 12, 0, index)))}`;
+  `prod/reports/2026-12-12T00-${String(index).padStart(2, '0')}-00.000Z.html`;
 
 describe('S3RunReportStore', () => {
   it('keeps the newest 20 reports after 25 runs', async () => {

@@ -49,13 +49,9 @@ export function parseMonitorStateText(
   let document: unknown;
   try {
     document = JSON.parse(text);
-  } catch (error) {
-    const reason = error instanceof Error ? error.message : 'unparseable';
-    return {
-      state: emptyMonitorState(),
-      problem: `it is not valid JSON: ${reason}`,
-      revision: null,
-    };
+  } catch {
+    // The engine's message quotes part of the text, and a stored object's text never goes in a problem.
+    return { state: emptyMonitorState(), problem: 'it is not valid JSON', revision: null };
   }
   if (validate(document)) {
     return { state: document, problem: null, revision: null };
@@ -63,7 +59,7 @@ export function parseMonitorStateText(
   const faults = (validate.errors ?? [])
     .map(
       (fault) =>
-        `${fault.instancePath === '' ? 'the file' : fault.instancePath} ${fault.message ?? 'is invalid'}`,
+        `${fault.instancePath === '' ? 'the state' : fault.instancePath} ${fault.message ?? 'is invalid'}`,
     )
     .join('; ');
   return {

@@ -34,8 +34,12 @@ describe('AwsSdkS3ObjectClient', () => {
     const sdk = new S3Client({ region: 'eu-west-2' });
     const send = vi
       .spyOn(sdk, 'send')
-      .mockResolvedValueOnce({ Contents: [{ Key: 'a' }], NextContinuationToken: 'next' } as never)
-      .mockResolvedValueOnce({ Contents: [{ Key: 'b' }] } as never);
+      .mockResolvedValueOnce({
+        $metadata: {},
+        Contents: [{ Key: 'a' }],
+        NextContinuationToken: 'next',
+      } as never)
+      .mockResolvedValueOnce({ $metadata: {}, Contents: [{ Key: 'b' }] } as never);
 
     const keys = await new AwsSdkS3ObjectClient(sdk).listKeys('bucket', 'reports/');
 

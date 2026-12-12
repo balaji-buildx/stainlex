@@ -121,6 +121,24 @@ class AnsweringStateStore implements IMonitorStateStore {
   }
 }
 
+/** A store whose read fails with a problem and which counts the writes it is asked for. */
+class UnreadableStateStore implements IMonitorStateStore {
+  writes = 0;
+
+  read(_path: string): Promise<IMonitorStateRead> {
+    return Promise.resolve({
+      state: { schemaVersion: 1, checks: [] },
+      problem: 'the bucket answered 503',
+      revision: null,
+    });
+  }
+
+  write(): Promise<IMonitorStateWriteOutcome> {
+    this.writes += 1;
+    return Promise.resolve({ isWritten: true, problem: null, isConflict: false });
+  }
+}
+
 /** Starts a scripted server on the routes given. */
 async function startServer(routes: IScriptedRoute[]): Promise<IScriptedServerHandle> {
   const handle = await scriptedServer.start(routes);
@@ -474,6 +492,22 @@ describe('MonitorRunService (F48, task 936)', () => {
       ['Monitor/StateConflict', 'warning'],
     ]);
     expect(existsSync(join(directory, 'state.json'))).toBe(false);
+  });
+
+  it('writes no state after a failed read, so the stored state is not overwritten with an empty one', async () => {
+    const handle = await startServer([routeOf('/ok', 200, 1)]);
+    const directory = writeMonitorDirectory({
+      'open.monitor.yml': requestCheck('open', `${handle.origin}/ok`),
+    });
+    const stateStore = new UnreadableStateStore();
+    const report = await runMonitor(directory, {}, new CountingApiModelLoader(null), {
+      stateStore,
+    });
+
+    expect(stateStore.writes).toBe(0);
+    expect(report.diagnostics.map(({ code }) => code)).toEqual(['Monitor/StateUnreadable']);
+    expect(report.notifications).toEqual([]);
+    expect(report.checks[0]?.status).toBe(MonitorCheckStatus.passed);
   });
 
   it('labels the runner from runnerLabel', async () => {
