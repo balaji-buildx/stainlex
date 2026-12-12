@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { DiagnosticSeverity, type IDiagnostic } from '@stainlex/diagnostics';
@@ -11,25 +12,30 @@ import {
   monitorWorkflowTargets,
   runnerMinimumIntervalMs,
 } from '../constants/monitor-workflow.constant.js';
-import { MonitorCiProvider } from '../enums/monitor-ci-provider.enum.js';
+import { MonitorRunnerTarget } from '../enums/monitor-runner-target.enum.js';
 import type { ICheckFileLoad } from '../interfaces/i-check-file-load.js';
 import type { ILoadedCheck } from '../interfaces/i-loaded-check.js';
 import type { IMonitorInitRequest } from '../interfaces/i-monitor-init-request.js';
+import type { IPlannedFile } from '../interfaces/i-planned-file.js';
 import type { IMonitorWriteOutcome } from '../interfaces/i-monitor-write-outcome.js';
 import type { CheckFileLoaderService } from './check-file-loader.service.js';
 import type { CheckFileWriterService } from './check-file-writer.service.js';
+import { MonitorDeployTemplateService } from './monitor-deploy-template.service.js';
 import type { ScheduleService } from './schedule.service.js';
 
 /**
- * Writes the scheduled CI workflow of `monitor init --ci` (F48, design §8.3, appendix §G).
+ * Writes the deploy files of `monitor init --target` (F48, design §8.3, appendix §G; M16 design §7): the scheduled
+ * CI workflow, or a serverless runner's files.
  *
  * @remarks
  * The output is a pure function of the templates, the stainlex version and the environment names of the checks and
  * `environments.yml`, sorted,
  * so two runs write the same bytes. No secret value is ever read or written: each name appears only as a
- * `secrets.NAME` reference (GitHub) or in a comment (GitLab).
+ * `secrets.NAME` reference (GitHub) or in a comment (GitLab); the serverless templates fill only names too.
  */
 export class MonitorInitService {
+  private readonly monitorDeployTemplateService = new MonitorDeployTemplateService();
+
   /**
    * @param checkFileLoaderService - reads the checks whose environment names and schedules the workflow serves.
    * @param scheduleService - gives a cron check's interval.
@@ -45,28 +51,53 @@ export class MonitorInitService {
   ) {}
 
   /**
-   * Writes the workflow for a CI provider.
+   * Writes the files of a target.
    *
-   * @param request - the provider, the checks' directory and the output path.
-   * @returns the outcome. Loader diagnostics and one `Monitor/ScheduleBelowRunnerMinimum` warning per check under
-   *   five minutes are included; a file already at the path raises `Monitor/InitTargetExists` and nothing is written.
+   * @param request - the target, the checks' directory and the output path.
+   * @returns the outcome. Loader diagnostics and, for a CI provider, one `Monitor/ScheduleBelowRunnerMinimum`
+   *   warning per check under five minutes are included; any of the target's files already existing raises
+   *   `Monitor/InitTargetExists` naming it and nothing is written.
    */
   init(request: IMonitorInitRequest): IMonitorWriteOutcome {
     const load = this.checkFileLoaderService.load(request.checkDirectory);
     const target = monitorWorkflowTargets[request.ci];
-    const path = request.outputPath ?? target.defaultPath;
-    const text = this.fillTemplate(request.ci, this.collectEnvironmentNames(load));
-    const outcome = this.checkFileWriterService.writeAll([{ path, text, check: null }], false);
+    const names = this.collectEnvironmentNames(load);
+    const files = target.files.map((file): IPlannedFile => ({
+      path: this.resolveOutputPath(target.isServerless, file.defaultPath, request.outputPath),
+      text: this.fillTemplate(request.ci, file.templateFileName, names),
+      check: null,
+    }));
+    const outcome = this.checkFileWriterService.writeAll(files, false);
+    const belowMinimum = target.isServerless
+      ? []
+      : load.checks.flatMap((check) => this.warnIfBelowMinimum(check));
     const diagnostics = [
       ...load.diagnostics,
-      ...load.checks.flatMap((check) => this.warnIfBelowMinimum(check)),
-      ...outcome.diagnostics.map((diagnostic) => this.toInitDiagnostic(diagnostic, path)),
+      ...belowMinimum,
+      ...outcome.diagnostics.map((diagnostic) => this.toInitDiagnostic(diagnostic)),
     ];
     return {
       ...outcome,
       diagnostics,
       isFailing: diagnostics.some((diagnostic) => diagnostic.severity === DiagnosticSeverity.error),
     };
+  }
+
+  /**
+   * @param isServerless - whether `--output` is a directory (serverless) or the workflow file (CI).
+   * @param defaultPath - the file's default path.
+   * @param outputPath - `--output`, or `null`.
+   * @returns where the file is written.
+   */
+  private resolveOutputPath(
+    isServerless: boolean,
+    defaultPath: string,
+    outputPath: string | null,
+  ): string {
+    if (outputPath === null) {
+      return defaultPath;
+    }
+    return isServerless ? posix.join(outputPath, defaultPath) : outputPath;
   }
 
   /** @returns every environment name the checks and `environments.yml` use, sorted and without repeats. */
@@ -79,24 +110,31 @@ export class MonitorInitService {
   }
 
   /**
-   * @param ci - the provider.
+   * @param ci - the target.
+   * @param templateFileName - the template to read.
    * @param names - the sorted environment names.
    * @returns the template with its slots filled, LF.
    */
-  private fillTemplate(ci: MonitorCiProvider, names: readonly string[]): string {
+  private fillTemplate(
+    ci: MonitorRunnerTarget,
+    templateFileName: string,
+    names: readonly string[],
+  ): string {
     const template = readFileSync(
-      fileURLToPath(
-        new URL(`../../templates/${monitorWorkflowTargets[ci].templateFileName}`, import.meta.url),
-      ),
+      fileURLToPath(new URL(`../../templates/${templateFileName}`, import.meta.url)),
       'utf8',
-    ).replaceAll('\r\n', '\n');
+    );
+    if (monitorWorkflowTargets[ci].isServerless) {
+      return this.monitorDeployTemplateService.fill(template, names, this.cliVersion);
+    }
     const environmentSlot =
-      ci === MonitorCiProvider.github ? environmentBlockSlot : environmentNoteSlot;
+      ci === MonitorRunnerTarget.github ? environmentBlockSlot : environmentNoteSlot;
     const environment =
-      ci === MonitorCiProvider.github
+      ci === MonitorRunnerTarget.github
         ? this.renderSecretsBlock(names)
         : this.renderVariablesNote(names);
     return template
+      .replaceAll('\r\n', '\n')
       .replace(`${environmentSlot}\n`, environment === '' ? '' : `${environment}\n`)
       .replaceAll(installCommandSlot, `npx --yes @stainlex/cli@${this.cliVersion}`);
   }
@@ -138,11 +176,12 @@ export class MonitorInitService {
     ];
   }
 
-  /** @returns the writer's refusal as `Monitor/InitTargetExists`; any other diagnostic unchanged. */
-  private toInitDiagnostic(diagnostic: IDiagnostic, path: string): IDiagnostic {
+  /** @returns the writer's refusal as `Monitor/InitTargetExists` naming the file; any other diagnostic unchanged. */
+  private toInitDiagnostic(diagnostic: IDiagnostic): IDiagnostic {
     if (diagnostic.code !== 'Monitor/ImportTargetExists') {
       return diagnostic;
     }
+    const path = diagnostic.message.slice(0, diagnostic.message.indexOf(' already exists'));
     return this.buildDiagnostic(
       'Monitor/InitTargetExists',
       DiagnosticSeverity.error,

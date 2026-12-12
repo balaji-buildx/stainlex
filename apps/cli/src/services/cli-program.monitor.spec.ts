@@ -2,6 +2,7 @@ import type { IStainlexCore } from '@stainlex/core';
 import {
   type IMonitorCore,
   type IMonitorDaemonRequest,
+  type IMonitorInitRequest,
   type IMonitorRunReport,
   type IMonitorWriteOutcome,
   MonitorCheckUnknownException,
@@ -207,7 +208,44 @@ describe('stainlex monitor', () => {
     expect(exitCode).toBe(ExitCode.failed);
   });
 
-  it('requires --ci for monitor init', async () => {
+  it('accepts --ci github as --target github', async () => {
+    const requests: IMonitorInitRequest[] = [];
+    const init: IMonitorCore['init'] = (request) => {
+      requests.push(request);
+      return writtenOutcome;
+    };
+
+    const viaCi = await runCli(['monitor', 'init', '--ci', 'github'], { init });
+    const viaTarget = await runCli(['monitor', 'init', '--target', 'github'], { init });
+
+    expect(viaCi.exitCode).toBe(ExitCode.success);
+    expect(viaTarget.exitCode).toBe(ExitCode.success);
+    expect(requests).toHaveLength(2);
+    expect(requests[0]).toEqual(requests[1]);
+    expect(requests[0]?.ci).toBe('github');
+  });
+
+  it('passes a serverless --target and --output to monitor init', async () => {
+    const requests: IMonitorInitRequest[] = [];
+    await runCli(['monitor', 'init', '--target', 'gcp-cloud-run', '--output', 'deploy'], {
+      init: (request) => {
+        requests.push(request);
+        return writtenOutcome;
+      },
+    });
+
+    expect(requests).toEqual([
+      { ci: 'gcp-cloud-run', checkDirectory: 'monitors', outputPath: 'deploy' },
+    ]);
+  });
+
+  it('rejects an unknown --target for monitor init', async () => {
+    const { exitCode } = await runCli(['monitor', 'init', '--target', 'heroku']);
+
+    expect(exitCode).toBe(ExitCode.usage);
+  });
+
+  it('requires --target (or --ci) for monitor init', async () => {
     const { exitCode } = await runCli(['monitor', 'init']);
 
     expect(exitCode).toBe(ExitCode.usage);

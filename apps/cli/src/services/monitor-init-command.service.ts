@@ -1,4 +1,4 @@
-import { MonitorCiProvider } from '@stainlex/monitor';
+import { MonitorRunnerTarget } from '@stainlex/monitor';
 import { type Command, Option } from 'commander';
 
 import { monitorDefaultCheckDirectory } from '../constants/monitor-command-defaults.constant.js';
@@ -22,8 +22,8 @@ export class MonitorInitCommandService {
   ) {}
 
   /**
-   * Adds `init --ci github|gitlab [--dir <dir>] [--output <file>]`: writes the scheduled CI workflow, never over a
-   * file.
+   * Adds `init --target <target> [--dir <dir>] [--output <path>]`, with `--ci` as an alias of `--target`: writes the
+   * target's deploy files (the scheduled CI workflow, or a serverless runner's files), never over a file.
    *
    * @param monitor - the `monitor` command.
    * @param commandRun - the run the command calls the monitor for and records its exit code on.
@@ -31,18 +31,27 @@ export class MonitorInitCommandService {
   register(monitor: Command, commandRun: ICommandRun): void {
     monitor
       .command('init')
-      .description('Write the scheduled CI workflow that runs the checks, never over a file.')
+      .description('Write the deploy files that run the checks on a schedule, never over a file.')
       .addOption(
-        new Option('--ci <provider>', 'the CI system to write the workflow for')
-          .choices(Object.values(MonitorCiProvider))
-          .makeOptionMandatory(),
+        new Option('--target <target>', 'what to write the deploy files for').choices(
+          Object.values(MonitorRunnerTarget),
+        ),
+      )
+      .addOption(
+        new Option('--ci <target>', 'an alias of --target')
+          .choices(Object.values(MonitorRunnerTarget))
+          .hideHelp(),
       )
       .option('--dir <dir>', 'the directory of the check files', monitorDefaultCheckDirectory)
       .option('--output <file>', "where to write the workflow (default: the provider's path)")
       .action((options: IMonitorInitCommandOptions, command: Command) => {
         const { format } = command.optsWithGlobals<ICliOptions>();
+        const target = options.target ?? options.ci;
+        if (target === undefined) {
+          command.error("required option '--target <target>' not specified");
+        }
         const outcome = commandRun.stainlexCore.monitor.init({
-          ci: options.ci,
+          ci: target,
           checkDirectory: options.dir,
           outputPath: options.output ?? null,
         });
