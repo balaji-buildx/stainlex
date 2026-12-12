@@ -103,6 +103,31 @@ describe('monitor init for the serverless targets', () => {
     expect(existsSync(join(root, output, 'monitor-d1-schema.sql'))).toBe(false);
   });
 
+  it('refuses two environment names that share one CloudFormation parameter id, and writes nothing', () => {
+    const root = newRoot();
+    const clashing = check.replace(
+      "x-0: '{{env.ZED_KEY}}'",
+      "x-0: '{{env.A_B}}'\n        x-1: '{{env.AB}}'",
+    );
+    const outcome = new MonitorInitService(
+      buildCheckFileLoader(),
+      new ScheduleService(),
+      new CheckFileWriterService(root),
+      '1.2.3',
+    ).init({
+      ci: MonitorRunnerTarget.awsLambda,
+      checkDirectory: writeMonitorDirectory({ 'a.monitor.yml': clashing }),
+      outputPath: null,
+    });
+    expect(outcome.isFailing).toBe(true);
+    expect(outcome.writtenPaths).toEqual([]);
+    expect(outcome.diagnostics.map((diagnostic) => diagnostic.code)).toEqual([
+      'Monitor/InitParameterIdCollision',
+    ]);
+    expect(outcome.diagnostics[0]?.message).toContain('AB, A_B');
+    expect(existsSync(join(root, 'template.yaml'))).toBe(false);
+  });
+
   it('writes the same bytes twice', () => {
     for (const [target, files] of Object.entries(serverlessFiles)) {
       const first = newRoot();

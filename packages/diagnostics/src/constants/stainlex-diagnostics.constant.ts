@@ -140,6 +140,7 @@ export const stainlexDiagnostics: readonly IDiagnosticDefinition[] = [
   { code: 'Monitor/StateUnreadable', allowedSeverities: [DiagnosticSeverity.warning], owner: 'F48' },
   { code: 'Monitor/ScheduleBelowRunnerMinimum', allowedSeverities: [DiagnosticSeverity.warning], owner: 'F48' },
   { code: 'Monitor/InitTargetExists', allowedSeverities: [DiagnosticSeverity.error], owner: 'F48' },
+  { code: 'Monitor/InitParameterIdCollision', allowedSeverities: [DiagnosticSeverity.error], owner: 'F48' },
   { code: 'Monitor/ImportFileInvalid', allowedSeverities: [DiagnosticSeverity.error], owner: 'F48' },
   { code: 'Monitor/ImportTargetExists', allowedSeverities: [DiagnosticSeverity.error], owner: 'F48' },
   { code: 'Monitor/RunscopeRequestFailed', allowedSeverities: [DiagnosticSeverity.error], owner: 'F48' },

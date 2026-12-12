@@ -17,8 +17,7 @@
 #   `EventInvokeConfig` (raw 12 names only the function's asynchronous-invoke configuration).
 # - G3: that `s3:ListBucket` makes a missing state key answer 404, not 403 (it is confirmed for GetObject).
 # - G4: that a function may spawn the Deno binary from a layer.
-# - The basic execution managed policy, the Scheduler role's trust and invoke action, the CloudFormation
-#   parameter logical-id rule (alphanumeric only, so a name with an underscore needs renaming), and the SAM keys
+# - The basic execution managed policy, the Scheduler role's trust and invoke action, and the SAM keys
 #   `ReservedConcurrentExecutions`, `Architectures`, `LayerVersion`.
 #
 # Overlap: Lambda holds no run lease (the Lambda entry uses `NoRunLease`). Three guards stand instead: reserved
@@ -36,7 +35,7 @@ Parameters:
     AllowedValues: [ENABLED, DISABLED]
     Description: Set to DISABLED to pause every monitor without deleting the stack.
   # __ENVIRONMENT_NAMES_BEGIN__
-  __ENVIRONMENT_NAME__:
+  __ENVIRONMENT_PARAMETER_ID__:
     Type: String
     NoEcho: true
   # __ENVIRONMENT_NAMES_END__
@@ -72,7 +71,7 @@ Resources:
           # MONITOR_ENVIRONMENT: production
           # __ENVIRONMENT_NAMES_BEGIN__
           __ENVIRONMENT_NAME__:
-            Ref: __ENVIRONMENT_NAME__
+            Ref: __ENVIRONMENT_PARAMETER_ID__
           # __ENVIRONMENT_NAMES_END__
 
   # DELETE this resource when the bundle has no `layer/` directory (see the Layers block above).

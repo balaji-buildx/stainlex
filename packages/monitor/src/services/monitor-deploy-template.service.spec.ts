@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
   deployEnvironmentNameSlot,
+  deployEnvironmentParameterIdSlot,
   deployEnvironmentRepeatBegin,
   deployEnvironmentRepeatEnd,
   deployVersionSlot,
@@ -79,6 +80,31 @@ x
         '1.2.3',
       ),
     ).toThrow(deployEnvironmentRepeatBegin);
+  });
+
+  it('writes the name without non-alphanumeric characters where the id slot is', () => {
+    const template = `# ${deployEnvironmentRepeatBegin}
+${deployEnvironmentParameterIdSlot}: ${deployEnvironmentNameSlot}
+# ${deployEnvironmentRepeatEnd}
+`;
+    expect(service.fill(template, ['CARDS_TOKEN', 'a-b.c'], '1.2.3')).toBe(
+      'CARDSTOKEN: CARDS_TOKEN\nabc: a-b.c\n',
+    );
+  });
+
+  it('finds the names that would share one parameter id', () => {
+    const template = `# ${deployEnvironmentRepeatBegin}
+${deployEnvironmentParameterIdSlot}
+# ${deployEnvironmentRepeatEnd}
+`;
+    expect(service.findParameterIdCollisions(template, ['A_B', 'AB', 'C'])).toEqual([
+      ['A_B', 'AB'],
+    ]);
+    expect(service.findParameterIdCollisions(template, ['A_B', 'C_D'])).toEqual([]);
+  });
+
+  it('finds no collision in a template that has no id slot', () => {
+    expect(service.findParameterIdCollisions('x\n', ['A_B', 'AB'])).toEqual([]);
   });
 
   it('leaves an empty template empty', () => {

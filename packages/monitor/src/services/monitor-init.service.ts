@@ -62,9 +62,22 @@ export class MonitorInitService {
     const load = this.checkFileLoaderService.load(request.checkDirectory);
     const target = monitorWorkflowTargets[request.ci];
     const names = this.collectEnvironmentNames(load);
-    const files = target.files.map((file): IPlannedFile => ({
+    const templates = target.files.map((file) => this.readTemplate(file.templateFileName));
+    const collidingNames = target.isServerless
+      ? templates.flatMap((template) =>
+          this.monitorDeployTemplateService.findParameterIdCollisions(template, names),
+        )
+      : [];
+    if (collidingNames.length > 0) {
+      const diagnostics = [
+        ...load.diagnostics,
+        ...collidingNames.map((group) => this.buildCollisionDiagnostic(group)),
+      ];
+      return { plannedPaths: [], writtenPaths: [], diagnostics, isFailing: true };
+    }
+    const files = target.files.map((file, index): IPlannedFile => ({
       path: this.resolveOutputPath(target.isServerless, file.defaultPath, request.outputPath),
-      text: this.fillTemplate(request.ci, file.templateFileName, names),
+      text: this.fillTemplate(request.ci, templates[index] ?? '', names),
       check: null,
     }));
     const existingPaths = this.checkFileWriterService.findExistingPaths(files);
@@ -116,19 +129,15 @@ export class MonitorInitService {
 
   /**
    * @param ci - the target.
-   * @param templateFileName - the template to read.
+   * @param template - the template text.
    * @param names - the sorted environment names.
    * @returns the template with its slots filled, LF.
    */
   private fillTemplate(
     ci: MonitorRunnerTarget,
-    templateFileName: string,
+    template: string,
     names: readonly string[],
   ): string {
-    const template = readFileSync(
-      fileURLToPath(new URL(`../../templates/${templateFileName}`, import.meta.url)),
-      'utf8',
-    );
     if (monitorWorkflowTargets[ci].isServerless) {
       return this.monitorDeployTemplateService.fill(template, names, this.cliVersion);
     }
@@ -142,6 +151,14 @@ export class MonitorInitService {
       .replaceAll('\r\n', '\n')
       .replace(`${environmentSlot}\n`, environment === '' ? '' : `${environment}\n`)
       .replaceAll(installCommandSlot, `npx --yes @stainlex/cli@${this.cliVersion}`);
+  }
+
+  /** @returns the text of a template file. */
+  private readTemplate(templateFileName: string): string {
+    return readFileSync(
+      fileURLToPath(new URL(`../../templates/${templateFileName}`, import.meta.url)),
+      'utf8',
+    );
   }
 
   /** @returns the run step's `env:` block mapping each name from `secrets`, or `''` for none. */
@@ -187,6 +204,15 @@ export class MonitorInitService {
       'Monitor/InitTargetExists',
       DiagnosticSeverity.error,
       `${path} already exists and was not overwritten. Delete it or choose another path with --output.`,
+    );
+  }
+
+  /** @returns the `Monitor/InitParameterIdCollision` error naming the environment names that share one id. */
+  private buildCollisionDiagnostic(names: readonly string[]): IDiagnostic {
+    return this.buildDiagnostic(
+      'Monitor/InitParameterIdCollision',
+      DiagnosticSeverity.error,
+      `The environment names ${names.join(', ')} map to one CloudFormation parameter id (letters and digits only), so nothing was written. Rename one of them in the checks.`,
     );
   }
 

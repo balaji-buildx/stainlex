@@ -24,6 +24,7 @@ steps:
       headers:
         x-0: '{{env.ZED_KEY}}'
         x-1: '{{env.ALPHA_KEY}}'
+        x-2: '{{env.CARDS_TOKEN}}'
 `;
 
 /** The one copy of the variable names, which the deploy templates must repeat as text. */
@@ -76,8 +77,9 @@ describe('the AWS SAM template', () => {
     const template = parseTemplate(writeTemplate());
     const parameters = Object.entries(template.Parameters);
     expect(parameters.map(([name]) => name).filter((name) => name !== 'ScheduleState')).toEqual([
-      'ALPHA_KEY',
-      'ZED_KEY',
+      'ALPHAKEY',
+      'CARDSTOKEN',
+      'ZEDKEY',
     ]);
     for (const [name, parameter] of parameters) {
       if (name !== 'ScheduleState') {
@@ -85,9 +87,17 @@ describe('the AWS SAM template', () => {
       }
     }
     expect(template.Resources.MonitorFunction.Properties.Environment.Variables).toMatchObject({
-      ALPHA_KEY: { Ref: 'ALPHA_KEY' },
-      ZED_KEY: { Ref: 'ZED_KEY' },
+      ALPHA_KEY: { Ref: 'ALPHAKEY' },
+      CARDS_TOKEN: { Ref: 'CARDSTOKEN' },
+      ZED_KEY: { Ref: 'ZEDKEY' },
     });
+  });
+
+  it('gives every parameter a CloudFormation-safe id', () => {
+    const template = parseTemplate(writeTemplate());
+    for (const id of Object.keys(template.Parameters)) {
+      expect(id).toMatch(/^[A-Za-z0-9]+$/u);
+    }
   });
 
   it('writes no secret value', () => {

@@ -1,5 +1,6 @@
 import {
   deployEnvironmentNameSlot,
+  deployEnvironmentParameterIdSlot,
   deployEnvironmentRepeatBegin,
   deployEnvironmentRepeatEnd,
   deployVersionSlot,
@@ -9,7 +10,8 @@ import {
  * Fills the slots of a serverless runner's deploy template (F48 M16, design §7).
  *
  * @remarks
- * Two slots exist: the stainlex version, and a block of lines repeated once per environment name. Only names are
+ * Two slots exist: the stainlex version, and a block of lines repeated once per environment name, in which the
+ * name and its CloudFormation-safe id can both be written. Only names are
  * ever written, never a value (design §7): each template renders a name as a parameter, a `wrangler secret put` line
  * or a `--set-secrets` mapping. The result is LF and a pure function of its inputs, so two runs write the same bytes.
  */
@@ -36,9 +38,7 @@ export class MonitorDeployTemplateService {
       } else if (line.includes(deployEnvironmentRepeatEnd)) {
         const openBlock = this.requireOpenBlock(block);
         for (const name of names) {
-          filled.push(
-            ...openBlock.map((blockLine) => blockLine.replaceAll(deployEnvironmentNameSlot, name)),
-          );
+          filled.push(...openBlock.map((blockLine) => this.fillName(blockLine, name)));
         }
         block = null;
       } else {
@@ -47,6 +47,38 @@ export class MonitorDeployTemplateService {
     }
     this.requireClosedBlock(block);
     return filled.join('\n');
+  }
+
+  /**
+   * Finds the environment names that would share one parameter id in a template that uses the id slot.
+   *
+   * @param template - the template text.
+   * @param names - the environment names the checks use.
+   * @returns each group of two or more names whose ids (the name without non-alphanumeric characters) are equal,
+   *   such as `['AB', 'A_B']`; empty when the template has no id slot or every id is its own.
+   */
+  findParameterIdCollisions(template: string, names: readonly string[]): string[][] {
+    if (!template.includes(deployEnvironmentParameterIdSlot)) {
+      return [];
+    }
+    const namesById = new Map<string, string[]>();
+    for (const name of names) {
+      const id = this.toParameterId(name);
+      namesById.set(id, [...(namesById.get(id) ?? []), name]);
+    }
+    return [...namesById.values()].filter((group) => group.length > 1);
+  }
+
+  /** @returns the line with the name slot filled by the name and the id slot by its parameter id. */
+  private fillName(line: string, name: string): string {
+    return line
+      .replaceAll(deployEnvironmentNameSlot, name)
+      .replaceAll(deployEnvironmentParameterIdSlot, this.toParameterId(name));
+  }
+
+  /** @returns the name with every character other than a letter or a digit removed. */
+  private toParameterId(name: string): string {
+    return name.replaceAll(/[^A-Za-z0-9]/gu, '');
   }
 
   /** @returns a new empty block, after checking that none is still open. */
