@@ -1,14 +1,25 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import { createStainlexCore, type IStainlexCore } from '@stainlex/core';
 import {
   AjvCompilingValidatorSource,
   JsonFileMonitorStateStore,
   FileRunReportStore,
+  MonitorCheckStatus,
   NodeHttpRequester,
+  parseMonitorStateText,
 } from '@stainlex/monitor';
 import {
   createScriptedServer,
@@ -17,6 +28,7 @@ import {
   type IScriptedServerHandle,
   LoopbackOnlyHttpRequester,
   ScriptedAction,
+  SecretSentinelScanner,
 } from '@stainlex/monitor/test-support';
 import { createGcsClient, FakeGcsServer } from '@stainlex/monitor-runners/test-support';
 import {
@@ -31,6 +43,20 @@ import { CliProgramService } from './cli-program.service.js';
 import { CapturingReporter, FakeHostProcess } from './cli-program.spec-support.js';
 import { ExitCodeService } from './exit-code.service.js';
 
+/** The checkout, where `pnpm seed:deno` puts Deno and its cache. */
+const repositoryRoot = fileURLToPath(new URL('../../../../', import.meta.url));
+const seededDeno = join(
+  repositoryRoot,
+  '.cache',
+  'deno',
+  process.platform === 'win32' ? 'deno.exe' : 'deno',
+);
+const seededDenoDirectory = join(repositoryRoot, '.cache', 'deno-dir');
+const driftFixture = join(repositoryRoot, 'test', 'fixtures', 'monitor', 'drift');
+const webhookVariable = 'F48_SLACK_WEBHOOK';
+const tokenVariable = 'F48_API_TOKEN';
+const scanner = new SecretSentinelScanner(1);
+const [apiToken = ''] = scanner.values;
 const now = new Date('2026-12-12T10:00:00.000Z');
 const directories: string[] = [];
 const stops: Array<() => Promise<void>> = [];
@@ -56,8 +82,26 @@ async function pickFreePort(): Promise<number> {
   return typeof address === 'object' && address !== null ? address.port : 0;
 }
 
+/** The real core and the fake Cloud Storage it keeps its state and reports in, with the clock the run reads. */
+interface ICoreHarness {
+  core: IStainlexCore;
+  gcs: FakeGcsServer;
+  clock: FakeClock;
+}
+
+/** One field of a Slack card. */
+interface ISlackField {
+  title: string;
+  value: string;
+}
+
+/** One recorded Slack webhook body, the part this spec reads. */
+interface ISlackBody {
+  attachments: Array<{ fields: ISlackField[] }>;
+}
+
 /** Starts the Cloud Storage fake and the real core, whose stores route `gs://` paths to it. */
-async function startCore(): Promise<{ core: IStainlexCore; gcs: FakeGcsServer }> {
+async function startCore(): Promise<ICoreHarness> {
   const gcs = new FakeGcsServer();
   const origin = await gcs.start();
   stops.push(() => gcs.stop());
@@ -83,7 +127,7 @@ async function startCore(): Promise<{ core: IStainlexCore; gcs: FakeGcsServer }>
       ),
     },
   });
-  return { core, gcs };
+  return { core, gcs, clock };
 }
 
 /** Writes a check that GETs `url` (a full URL or a path of the environment's base URL), and `extra` files. */
@@ -235,4 +279,285 @@ describe('stainlex monitor serve (F48, M16 task 1041)', () => {
     expect(gcs.namesUnder('bucket', 'reports/')).toEqual([]);
     expect(gcs.requests.filter(({ method }) => method === 'POST' || method === 'PUT')).toEqual([]);
   });
+});
+
+/** Writes check files, and the files they need beside them, into a fresh directory. */
+function writeCheckFiles(files: Readonly<Record<string, string>>): string {
+  const root = mkdtempSync(join(tmpdir(), 'stainlex-monitor-serve-'));
+  directories.push(root);
+  for (const [name, text] of Object.entries(files)) {
+    writeFileSync(join(root, name), text);
+  }
+  return root;
+}
+
+/** Starts a scripted server whose `POST /hook` accepts `count` Slack messages. */
+async function startSlack(count: number): Promise<IScriptedServerHandle> {
+  const handle = await createScriptedServer().start([
+    {
+      method: 'POST',
+      path: '/hook',
+      responses: Array.from({ length: count }, () => ({
+        action: ScriptedAction.respond,
+        status: 200,
+        body: 'ok',
+      })),
+    },
+  ]);
+  stops.push(() => handle.stop());
+  return handle;
+}
+
+/** The check that GETs `<origin>/health`, sends the sentinel token, and posts to the Slack webhook. */
+function healthCheckText(origin: string): string {
+  return [
+    'name: health',
+    'schedule: { every: 1m }',
+    'retries: 0',
+    'slack:',
+    `  webhook: '{{env.${webhookVariable}}}'`,
+    'steps:',
+    '  - request:',
+    '      method: GET',
+    `      url: ${origin}/health`,
+    '      headers:',
+    `        authorization: 'Bearer {{env.${tokenVariable}}}'`,
+    '    assert:',
+    '      - { source: json, path: "$.status", is: equals, value: ok }',
+    '',
+  ].join('\n');
+}
+
+/** The `Status` field of the card a Slack body carries. */
+function readCardStatus(body: string): string | undefined {
+  const [card] = (JSON.parse(body) as ISlackBody).attachments;
+  return card?.fields.find((field) => field.title === 'Status')?.value;
+}
+
+/** Reads the stored state with the validator `monitor serve` uses. */
+function readStoredState(gcs: FakeGcsServer): ReturnType<typeof parseMonitorStateText> {
+  return parseMonitorStateText(
+    gcs.textOf('bucket', 'state.json') ?? '',
+    new AjvCompilingValidatorSource().state(),
+  );
+}
+
+/** Every text a run leaves in Cloud Storage: the state and each report. */
+function readStoredTexts(gcs: FakeGcsServer): string[] {
+  return [
+    gcs.textOf('bucket', 'state.json') ?? '',
+    ...gcs.namesUnder('bucket', 'reports/').map((name) => gcs.textOf('bucket', name) ?? ''),
+  ];
+}
+
+describe('stainlex monitor serve, Cloud Run acceptance (F48, M16 task 1043)', () => {
+  it('m16-cloud-run-acceptance-1: POST /run twice: failure then recovered, the generation advanced', async () => {
+    const passing = { action: ScriptedAction.respond, status: 200, body: { status: 'ok' } };
+    const failing = {
+      action: ScriptedAction.respond,
+      status: 200,
+      body: { status: 'degraded', token: apiToken },
+    };
+    const target = await createScriptedServer().start([
+      { method: 'GET', path: '/health', responses: [failing, passing] },
+    ]);
+    stops.push(() => target.stop());
+    const slack = await startSlack(2);
+    const webhookUrl = `${slack.origin}/hook`;
+    vi.stubEnv(webhookVariable, webhookUrl);
+    vi.stubEnv(tokenVariable, apiToken);
+    const { core, gcs, clock } = await startCore();
+    const hostProcess = new FakeHostProcess();
+    const directory = writeCheckFiles({ 'health.monitor.yml': healthCheckText(target.origin) });
+    const { origin, exitCode } = await startServe(core, directory, hostProcess);
+
+    const failedRun = await fetch(`${origin}/run`, { method: 'POST' });
+    const failedBody = await failedRun.text();
+    const stateAfterFailure = readStoredState(gcs).state.checks;
+    clock.advance(60_000);
+    const recoveredRun = await fetch(`${origin}/run`, { method: 'POST' });
+    const recoveredBody = await recoveredRun.text();
+
+    expect(failedRun.status).toBe(200);
+    expect(JSON.parse(failedBody)).toEqual({
+      checks: 1,
+      failed: 1,
+      messagesSent: 1,
+      isLeaseHeld: false,
+    });
+    expect(stateAfterFailure).toEqual([
+      {
+        name: 'health',
+        lastRunAt: now.toISOString(),
+        lastStatus: MonitorCheckStatus.failed,
+        consecutiveFailures: 1,
+        failingSince: now.toISOString(),
+        scheduleIntervalMs: 60_000,
+      },
+    ]);
+    expect(recoveredRun.status).toBe(200);
+    expect(JSON.parse(recoveredBody)).toEqual({
+      checks: 1,
+      failed: 0,
+      messagesSent: 1,
+      isLeaseHeld: false,
+    });
+    expect(readStoredState(gcs).state.checks).toEqual([
+      {
+        name: 'health',
+        lastRunAt: new Date(now.getTime() + 60_000).toISOString(),
+        lastStatus: MonitorCheckStatus.passed,
+        consecutiveFailures: 0,
+        failingSince: null,
+        scheduleIntervalMs: 60_000,
+      },
+    ]);
+    const posts = slack.listRecordedRequests();
+    expect(posts.map((post) => readCardStatus(post.body))).toEqual([
+      'Failed',
+      expect.stringMatching(/^Recovered/),
+    ]);
+    const stateWrites = gcs.requests.filter(
+      ({ method, query }) => method === 'POST' && query.get('name') === 'state.json',
+    );
+    expect(stateWrites.map(({ query }) => query.get('ifGenerationMatch'))).toEqual([
+      '0',
+      expect.stringMatching(/^[1-9]\d*$/),
+    ]);
+    expect(gcs.namesUnder('bucket', 'reports/')).toHaveLength(2);
+    const stored = readStoredTexts(gcs);
+    const exposed = [...stored, failedBody, recoveredBody, ...posts.map((post) => post.body)];
+    expect(scanner.scanTexts(exposed)).toEqual([]);
+    expect(
+      [...stored, failedBody, recoveredBody].filter((text) => text.includes(webhookUrl)),
+    ).toEqual([]);
+    hostProcess.emit('SIGTERM');
+    await exitCode;
+  });
+
+  it('m16-cloud-run-acceptance-2: a second POST /run answers 429; a changed generation gives StateConflict and no overwrite', async () => {
+    const target = await createScriptedServer().start([
+      {
+        method: 'GET',
+        path: '/ok',
+        responses: [{ action: ScriptedAction.delayHeaders, status: 200, delayMs: 600, body: {} }],
+      },
+    ]);
+    stops.push(() => target.stop());
+    const { core, gcs } = await startCore();
+    const hostProcess = new FakeHostProcess();
+    const { origin, exitCode } = await startServe(
+      core,
+      writeChecks(`${target.origin}/ok`),
+      hostProcess,
+    );
+
+    const firstRun = fetch(`${origin}/run`, { method: 'POST' });
+    await vi.waitFor(() => expect(target.listRecordedRequests()).toHaveLength(1));
+    const secondRun = await fetch(`${origin}/run`, { method: 'POST' });
+    const concurrentText = 'written by another runner';
+    gcs.seed('bucket', 'state.json', concurrentText);
+    const firstResponse = await firstRun;
+
+    expect(secondRun.status).toBe(429);
+    expect(target.listRecordedRequests()).toHaveLength(1);
+    expect(firstResponse.status).toBe(200);
+    expect(gcs.textOf('bucket', 'state.json')).toBe(concurrentText);
+    const [reportName = ''] = gcs.namesUnder('bucket', 'reports/');
+    expect(gcs.textOf('bucket', reportName)).toContain('Monitor/StateConflict');
+    hostProcess.emit('SIGTERM');
+    await exitCode;
+  });
+
+  it.skipIf(!existsSync(seededDeno))(
+    'm16-cloud-run-acceptance-3: a scripted check and a matchesSchema check pass through monitor serve',
+    async () => {
+      vi.stubEnv('STAINLEX_TOOLCHAIN_DENO', seededDeno);
+      vi.stubEnv('STAINLEX_DENO_DIR', seededDenoDirectory);
+      const target = await createScriptedServer().start([
+        {
+          method: 'GET',
+          path: '/items/7',
+          responses: [{ action: ScriptedAction.respond, status: 200, body: {} }],
+        },
+        {
+          method: 'GET',
+          path: '/accounts/a1',
+          responses: [
+            { action: ScriptedAction.respond, status: 200, body: { owner: { id: 'abc' } } },
+          ],
+        },
+      ]);
+      stops.push(() => target.stop());
+      const directory = writeCheckFiles({
+        'scripted.monitor.yml': [
+          'name: scripted',
+          'schedule: { every: 1h }',
+          'steps:',
+          '  - request:',
+          '      method: GET',
+          `      url: ${target.origin}/items/{{itemId}}`,
+          '    scripts:',
+          '      before: "variables.set(\'itemId\', String(6 + 1));"',
+          '      after: "assert.equal(response.status, 200); log(\'script-ran\');"',
+          '',
+        ].join('\n'),
+        'schema.monitor.yml': [
+          'name: schema',
+          'schedule: { every: 1h }',
+          'environment: production',
+          'steps:',
+          '  - request:',
+          '      method: GET',
+          '      path: /accounts/a1',
+          '    assert:',
+          '      - matchesSchema: true',
+          '',
+        ].join('\n'),
+      });
+      copyFileSync(join(driftFixture, 'openapi.yml'), join(directory, 'openapi.yml'));
+      writeFileSync(
+        join(directory, 'stainless.yml'),
+        readFileSync(join(driftFixture, 'stainless.yml'), 'utf8').replace(
+          '__ORIGIN__',
+          target.origin,
+        ),
+      );
+      const { core, gcs } = await startCore();
+      const hostProcess = new FakeHostProcess();
+      const { origin, exitCode } = await startServe(core, directory, hostProcess, [
+        '--config',
+        join(directory, 'stainless.yml'),
+        '--spec',
+        join(directory, 'openapi.yml'),
+      ]);
+
+      const response = await fetch(`${origin}/run`, { method: 'POST' });
+
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({
+        checks: 2,
+        failed: 0,
+        messagesSent: 0,
+        isLeaseHeld: false,
+      });
+      expect(
+        target
+          .listRecordedRequests()
+          .map((request) => request.path)
+          .sort(),
+      ).toEqual(['/accounts/a1', '/items/7']);
+      expect(
+        readStoredState(gcs).state.checks.map((check) => [check.name, check.lastStatus]),
+      ).toEqual([
+        ['schema', MonitorCheckStatus.passed],
+        ['scripted', MonitorCheckStatus.passed],
+      ]);
+      const [reportName = ''] = gcs.namesUnder('bucket', 'reports/');
+      expect(gcs.textOf('bucket', reportName)).toContain('script-ran');
+      hostProcess.emit('SIGTERM');
+      await exitCode;
+    },
+    60_000,
+  );
 });
