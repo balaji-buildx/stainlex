@@ -1,9 +1,15 @@
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
 import {
   AjvCompilingValidatorSource,
+  JsonFileMonitorStateStore,
   MonitorCheckStatus,
+  toMonitorStateText,
   type IMonitorState,
 } from '@stainlex/monitor';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 
 import { D1MonitorStateStore } from './d1.monitor-state-store.js';
 import { D1RunLease } from './d1.run-lease.js';
@@ -29,7 +35,77 @@ function buildStore(database: InMemoryD1Database): D1MonitorStateStore {
   return new D1MonitorStateStore(database, new AjvCompilingValidatorSource(), { now: () => now });
 }
 
+const directories: string[] = [];
+
+const unsortedState: IMonitorState = {
+  schemaVersion: 1,
+  checks: [
+    {
+      scheduleIntervalMs: 60_000,
+      failingSince: null,
+      consecutiveFailures: 0,
+      lastStatus: MonitorCheckStatus.passed,
+      lastRunAt: now.toISOString(),
+      name: 'zeta',
+    },
+    {
+      name: 'alpha',
+      lastRunAt: now.toISOString(),
+      lastStatus: MonitorCheckStatus.passed,
+      consecutiveFailures: 0,
+      failingSince: null,
+      scheduleIntervalMs: 60_000,
+    },
+  ],
+};
+
+afterEach(async () => {
+  await Promise.all(directories.splice(0).map((directory) => rm(directory, { recursive: true })));
+});
+
 describe('D1MonitorStateStore', () => {
+  it('writes the same bytes as the file store', async () => {
+    const database = new InMemoryD1Database();
+    const directory = await mkdtemp(join(tmpdir(), 'd1-state-'));
+    directories.push(directory);
+    const filePath = join(directory, 'state.json');
+
+    await buildStore(database).write('monitor-state.json', unsortedState, null);
+    await new JsonFileMonitorStateStore(new AjvCompilingValidatorSource()).write(
+      filePath,
+      unsortedState,
+      null,
+    );
+
+    expect(database.document).toBe(toMonitorStateText(unsortedState));
+    expect(database.document).toBe(await readFile(filePath, 'utf8'));
+  });
+
+  it('reads a row that is not JSON as empty state without echoing it', async () => {
+    const database = new InMemoryD1Database();
+    database.document = 'secret-body-text';
+
+    const read = await buildStore(database).read('monitor-state.json');
+
+    expect(read.problem).toBe('it is not valid JSON');
+    expect(read.problem).not.toContain('secret-body-text');
+    expect(read.isAccessFailure).toBeUndefined();
+  });
+
+  it('flags an access failure when D1 cannot be read', async () => {
+    const database = new InMemoryD1Database();
+    database.isFailingReads = true;
+
+    const read = await buildStore(database).read('monitor-state.json');
+
+    expect(read).toEqual({
+      state: { schemaVersion: 1, checks: [] },
+      problem: 'D1_ERROR: unavailable',
+      revision: null,
+      isAccessFailure: true,
+    });
+  });
+
   it('reads a missing object as empty state with no problem', async () => {
     const read = await buildStore(new InMemoryD1Database()).read('monitor-state.json');
 
@@ -56,6 +132,7 @@ describe('D1MonitorStateStore', () => {
 
     expect(read.state.checks).toEqual([]);
     expect(read.problem).toContain('does not match the state format');
+    expect(read.isAccessFailure).toBeUndefined();
   });
 
   it('answers not written, never a conflict, when D1 rejects the write', async () => {

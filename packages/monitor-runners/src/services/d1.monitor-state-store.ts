@@ -1,17 +1,17 @@
-import type {
-  IMonitorState,
-  IMonitorStateRead,
-  IMonitorStateStore,
-  IMonitorStateWriteOutcome,
-  ISchemaValidatorSource,
+import {
+  emptyMonitorState,
+  parseMonitorStateText,
+  toMonitorStateText,
+  type IMonitorState,
+  type IMonitorStateRead,
+  type IMonitorStateStore,
+  type IMonitorStateWriteOutcome,
+  type ISchemaValidatorSource,
 } from '@stainlex/monitor';
 import type { IClock } from '@stainlex/writer-kit';
 
 import { d1Statements } from '../constants/d1-statements.constant.js';
 import type { ID1Database } from '../interfaces/i-d1-database.js';
-
-/** The empty state: what a missing or unreadable row reads as. */
-const emptyState = (): IMonitorState => ({ schemaVersion: 1, checks: [] });
 
 /**
  * Keeps the monitor's state in one D1 row (F48, M16 appendix §C.1 and §C.2): the JSON text the file store writes,
@@ -38,8 +38,9 @@ export class D1MonitorStateStore implements IMonitorStateStore {
    * Reads the state.
    *
    * @param _path - ignored: there is one state row.
-   * @returns the state; empty with no problem when the row is missing, and empty with the problem when it cannot be
-   *   read, parsed or validated. The problem names the cause, never the content.
+   * @returns the state; empty with no problem when the row is missing, empty with the problem when the row does not
+   *   parse or validate (the run overwrites it), and empty with the problem and `isAccessFailure` when D1 cannot be
+   *   read (the run keeps the stored state). The problem names the cause, never the content.
    */
   async read(_path: string): Promise<IMonitorStateRead> {
     let text: string | null;
@@ -47,15 +48,16 @@ export class D1MonitorStateStore implements IMonitorStateStore {
       text = await this.database.prepare(d1Statements.readState).first<string>('document');
     } catch (error) {
       return {
-        state: emptyState(),
+        state: emptyMonitorState(),
         problem: this.describe(error, 'it cannot be read'),
         revision: null,
+        isAccessFailure: true,
       };
     }
     if (text === null) {
-      return { state: emptyState(), problem: null, revision: null };
+      return { state: emptyMonitorState(), problem: null, revision: null };
     }
-    return this.parse(text);
+    return parseMonitorStateText(text, this.validators.state());
   }
 
   /**
@@ -71,7 +73,7 @@ export class D1MonitorStateStore implements IMonitorStateStore {
     state: IMonitorState,
     _revision: string | null,
   ): Promise<IMonitorStateWriteOutcome> {
-    const document = `${JSON.stringify(state, null, 2)}\n`;
+    const document = toMonitorStateText(state);
     try {
       await this.database
         .prepare(d1Statements.writeState)
@@ -85,31 +87,6 @@ export class D1MonitorStateStore implements IMonitorStateStore {
       };
     }
     return { isWritten: true, problem: null, isConflict: false };
-  }
-
-  private parse(text: string): IMonitorStateRead {
-    let document: unknown;
-    try {
-      document = JSON.parse(text);
-    } catch (error) {
-      const reason = this.describe(error, 'unparseable');
-      return { state: emptyState(), problem: `it is not valid JSON: ${reason}`, revision: null };
-    }
-    const validate = this.validators.state();
-    if (validate(document)) {
-      return { state: document, problem: null, revision: null };
-    }
-    const faults = (validate.errors ?? [])
-      .map(
-        (fault) =>
-          `${fault.instancePath === '' ? 'the row' : fault.instancePath} ${fault.message ?? 'is invalid'}`,
-      )
-      .join('; ');
-    return {
-      state: emptyState(),
-      problem: `it does not match the state format: ${faults}`,
-      revision: null,
-    };
   }
 
   private describe(error: unknown, fallback: string): string {

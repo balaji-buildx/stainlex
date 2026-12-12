@@ -10,12 +10,16 @@ import type { ID1Statement } from '../interfaces/i-d1-statement.js';
 export class InMemoryD1Database implements ID1Database {
   /** The state document, or `null` before the first write. */
   document: string | null = null;
-  /** The lease row, as `monitor-d1-schema.sql` seeds it. */
-  lease = { holder: '', expiresAt: 0 };
+  /** The lease holder, as `monitor-d1-schema.sql` seeds it. */
+  leaseHolder = '';
+  /** The lease deadline in epoch milliseconds, as the schema seeds it. */
+  leaseExpiresAt = 0;
   /** Rows written so far, the free tier's counter. */
   rowsWritten = 0;
   /** Makes every state write reject, as D1 does when it is unavailable. */
   isFailingWrites = false;
+  /** Makes every state read reject, as D1 does when it is unavailable. */
+  isFailingReads = false;
 
   /**
    * Prepares one of the known statements.
@@ -34,9 +38,20 @@ export class InMemoryD1Database implements ID1Database {
   private statement(sql: string, values: Array<string | number>): ID1Statement {
     return {
       bind: (...bound) => this.statement(sql, bound),
-      first: <T>() => Promise.resolve(this.document as T | null),
+      first: <T>(column: string) => this.readColumn<T>(sql, column),
       run: () => this.execute(sql, values),
     };
+  }
+
+  private readColumn<T>(sql: string, column: string): Promise<T | null> {
+    if (this.isFailingReads) {
+      return Promise.reject(new Error('D1_ERROR: unavailable'));
+    }
+    if (sql !== d1Statements.readState || column !== 'document') {
+      return Promise.reject(new Error(`InMemoryD1Database cannot read ${column} with: ${sql}`));
+    }
+    // The spec fake holds the one text column as a string, which is the T the store asks for.
+    return Promise.resolve(this.document as T | null);
   }
 
   private execute(sql: string, values: Array<string | number>): Promise<ID1RunResult> {
@@ -60,23 +75,24 @@ export class InMemoryD1Database implements ID1Database {
   }
 
   private takeLease(holder: string, expiresAt: number, now: number): ID1RunResult {
-    const isFree = this.lease.expiresAt <= now;
+    const isFree = this.leaseExpiresAt <= now;
     if (isFree) {
-      this.lease = { holder, expiresAt };
+      this.leaseHolder = holder;
+      this.leaseExpiresAt = expiresAt;
     }
     return this.result(isFree ? 1 : 0);
   }
 
   private giveBackLease(holder: string): ID1RunResult {
-    const isHolder = this.lease.holder === holder;
+    const isHolder = this.leaseHolder === holder;
     if (isHolder) {
-      this.lease = { holder, expiresAt: 0 };
+      this.leaseExpiresAt = 0;
     }
     return this.result(isHolder ? 1 : 0);
   }
 
   private result(changes: number): ID1RunResult {
     this.rowsWritten += changes;
-    return { success: true, meta: { changes, rows_written: changes } };
+    return { meta: { changes } };
   }
 }
