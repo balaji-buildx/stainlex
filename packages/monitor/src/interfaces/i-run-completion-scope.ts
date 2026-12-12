@@ -16,6 +16,11 @@ export interface IRunCompletionScope {
   previous: IMonitorState;
   /** The store's revision of that state, which the state write passes back; `null` for the file store. */
   previousRevision: string | null;
+  /**
+   * Whether the store could not be read (`IMonitorStateRead.isAccessFailure`), so `previous` is a stand-in: the run keeps the stored state as it is rather
+   * than overwrite it with one built on nothing.
+   */
+  isStateUnreadable: boolean;
   /** The run's links, runner and environment, and its redaction set: every resolved secret of the selected checks. */
   links: ISlackRunLinks;
 }

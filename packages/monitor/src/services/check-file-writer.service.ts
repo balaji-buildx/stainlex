@@ -173,12 +173,20 @@ export class CheckFileWriterService {
    *   already refused.
    */
   private findExistingTargets(files: readonly IPlannedFile[]): IDiagnostic[] {
+    return this.findExistingPaths(files).map((path) => this.toExistsDiagnostic(path));
+  }
+
+  /**
+   * @param files - the planned files.
+   * @returns the planned paths that already exist, in order. Paths outside the target are skipped.
+   */
+  findExistingPaths(files: readonly IPlannedFile[]): string[] {
     return files
       .filter((file) => {
         const resolvedPath = this.resolveInside(file.path);
         return resolvedPath !== null && existsSync(resolvedPath);
       })
-      .map((file) => this.toExistsDiagnostic(file.path));
+      .map((file) => file.path);
   }
 
   /**

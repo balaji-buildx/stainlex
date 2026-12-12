@@ -1,8 +1,8 @@
-export { ajvRuntimeHelpers } from './constants/ajv-runtime-helpers.constant.js';
-
 /**
  * The Cloudflare Workers entry (M16 appendix §A.4), a placeholder until task 1031 builds it: the runtime build bundles
  * this file to `dist/runtime/cloudflare-workers/index.mjs`, whose default export's `scheduled` the cron trigger calls.
+ * The default export is the runtime's only export: workerd reads every named export of the main module as an
+ * entrypoint.
  */
 export default {
   /**

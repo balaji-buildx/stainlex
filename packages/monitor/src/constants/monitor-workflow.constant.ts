@@ -1,17 +1,53 @@
-import { MonitorCiProvider } from '../enums/monitor-ci-provider.enum.js';
+import { MonitorRunnerTarget } from '../enums/monitor-runner-target.enum.js';
 import type { IMonitorWorkflowTarget } from '../interfaces/i-monitor-workflow-target.js';
 
-/** The template and default path of each CI provider (appendix §G). */
-export const monitorWorkflowTargets: Readonly<Record<MonitorCiProvider, IMonitorWorkflowTarget>> = {
-  [MonitorCiProvider.github]: {
-    templateFileName: 'github-monitor-workflow.yml',
-    defaultPath: '.github/workflows/stainlex-monitor.yml',
-  },
-  [MonitorCiProvider.gitlab]: {
-    templateFileName: 'gitlab-monitor-ci.yml',
-    defaultPath: 'stainlex-monitor.gitlab-ci.yml',
-  },
-};
+/**
+ * The template files and default paths of each target (appendix §G; M16 design §7). Each template's name carries its
+ * target's prefix; its default path is the name `init` writes it as.
+ */
+export const monitorWorkflowTargets: Readonly<Record<MonitorRunnerTarget, IMonitorWorkflowTarget>> =
+  {
+    [MonitorRunnerTarget.github]: {
+      isServerless: false,
+      files: [
+        {
+          templateFileName: 'github-monitor-workflow.yml',
+          defaultPath: '.github/workflows/stainlex-monitor.yml',
+        },
+      ],
+    },
+    [MonitorRunnerTarget.gitlab]: {
+      isServerless: false,
+      files: [
+        {
+          templateFileName: 'gitlab-monitor-ci.yml',
+          defaultPath: 'stainlex-monitor.gitlab-ci.yml',
+        },
+      ],
+    },
+    [MonitorRunnerTarget.awsLambda]: {
+      isServerless: true,
+      files: [{ templateFileName: 'aws-lambda-template.yaml', defaultPath: 'template.yaml' }],
+    },
+    [MonitorRunnerTarget.cloudflareWorkers]: {
+      isServerless: true,
+      files: [
+        { templateFileName: 'cloudflare-wrangler.toml', defaultPath: 'wrangler.toml' },
+        {
+          templateFileName: 'cloudflare-monitor-d1-schema.sql',
+          defaultPath: 'monitor-d1-schema.sql',
+        },
+      ],
+    },
+    [MonitorRunnerTarget.gcpCloudRun]: {
+      isServerless: true,
+      files: [
+        { templateFileName: 'gcp-service.yaml', defaultPath: 'service.yaml' },
+        { templateFileName: 'gcp-deploy-cloud-run.sh', defaultPath: 'deploy-cloud-run.sh' },
+        { templateFileName: 'gcp-Dockerfile.cloud-run', defaultPath: 'Dockerfile.cloud-run' },
+      ],
+    },
+  };
 
 /** The slot every template has for the command that runs stainlex. */
 export const installCommandSlot = '__INSTALL_COMMAND__';
@@ -30,3 +66,18 @@ export const runnerMinimumIntervalMs = 300_000;
  * exact for a regular cron and an approximation for an irregular one.
  */
 export const cronIntervalReference = new Date(0);
+
+/** The serverless templates' slot for the stainlex version that pins their install line, filled everywhere it appears. */
+export const deployVersionSlot = '__STAINLEX_VERSION__';
+
+/** The token a serverless template line carries where one environment name goes, inside a repeated block. */
+export const deployEnvironmentNameSlot = '__ENVIRONMENT_NAME__';
+
+/**
+ * The marker that opens a serverless template's repeated block, written on a line of its own (as a comment, so the
+ * template stays valid in its language). The lines up to the end marker are repeated once per environment name.
+ */
+export const deployEnvironmentRepeatBegin = '__ENVIRONMENT_NAMES_BEGIN__';
+
+/** The marker that closes a serverless template's repeated block, on a line of its own. */
+export const deployEnvironmentRepeatEnd = '__ENVIRONMENT_NAMES_END__';

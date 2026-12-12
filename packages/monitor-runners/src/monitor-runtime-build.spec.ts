@@ -1,11 +1,11 @@
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { copyFile, mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { buildMonitorRuntimes, buildWorkersRuntime } from '../tools/bundle-monitor-runtimes.mjs';
-import type { IMonitorRuntimeExports } from './interfaces/i-monitor-runtime-exports.js';
+import type * as AjvHelpersEntry from './fixtures/ajv-helpers.entry.js';
 
 const fixturesDirectory = fileURLToPath(new URL('./fixtures/', import.meta.url));
 const runtimeTargets = ['aws-lambda', 'cloudflare-workers'];
@@ -18,9 +18,28 @@ async function createScratchDirectory(): Promise<string> {
   return directory;
 }
 
-/** Narrows an imported runtime to the Ajv helpers it exports. */
-function isRuntimeWithHelpers(value: unknown): value is IMonitorRuntimeExports {
-  return typeof value === 'object' && value !== null && 'ajvRuntimeHelpers' in value;
+/** Narrows the imported runtime of `fixtures/ajv-helpers.entry.ts` to that entry's exports. */
+function isAjvHelpersRuntime(value: unknown): value is typeof AjvHelpersEntry {
+  return typeof value === 'object' && value !== null && 'default' in value;
+}
+
+/**
+ * Builds a fixture entry as a Workers runtime and expects the build to fail.
+ *
+ * @param entryName - the fixture entry's file name.
+ * @param finding - what the failure must name.
+ */
+async function expectWorkersBuildToFail(entryName: string, finding: RegExp): Promise<void> {
+  const outFile = join(await createScratchDirectory(), 'index.mjs');
+  await expect(buildWorkersRuntime(join(fixturesDirectory, entryName), outFile)).rejects.toThrow(
+    finding,
+  );
+}
+
+/** Imports a built runtime module by its path. */
+async function importRuntime(path: string): Promise<unknown> {
+  const runtime: unknown = await import(pathToFileURL(path).href);
+  return runtime;
 }
 
 afterEach(async () => {
@@ -29,11 +48,16 @@ afterEach(async () => {
 
 describe('the monitor runtime build', () => {
   it('fails the build on a node: import in the Workers runtime', async () => {
-    const outFile = join(await createScratchDirectory(), 'index.mjs');
+    await expectWorkersBuildToFail('node-import.entry.ts', /imports the Node built-in "node:path"/);
+  });
 
-    await expect(
-      buildWorkersRuntime(join(fixturesDirectory, 'node-import.entry.ts'), outFile),
-    ).rejects.toThrow(/imports the Node built-in "node:path"/);
+  it("fails the build on a bundled CommonJS module's require of a Node built-in", async () => {
+    await expectWorkersBuildToFail('cjs-require.entry.ts', /imports the Node built-in "fs"/);
+    await expectWorkersBuildToFail('cjs-require.entry.ts', /calls __require\(\)/);
+  });
+
+  it('fails the build on the Node process global', async () => {
+    await expectWorkersBuildToFail('process-global.entry.ts', /names process/);
   });
 
   it('keeps the run path of @stainlex/monitor free of Node built-ins, eval, new Function and Buffer', async () => {
@@ -65,23 +89,37 @@ describe('the monitor runtime build', () => {
 
   it('resolves the Ajv runtime helpers inside the Workers runtime', async () => {
     const outDirectory = await createScratchDirectory();
+    const outFile = join(outDirectory, 'index.mjs');
+    await buildWorkersRuntime(join(fixturesDirectory, 'ajv-helpers.entry.ts'), outFile);
+    await copyFile(
+      join(fixturesDirectory, 'monitor-data.mjs'),
+      join(outDirectory, 'monitor-data.mjs'),
+    );
+
+    const runtime = await importRuntime(outFile);
+
+    // Ajv's helpers carry their own `require("ajv/…")` text as a string for its code generator; only a module load
+    // of Ajv would need a `node_modules` the runtime does not have.
+    expect(await readFile(outFile, 'utf8')).not.toMatch(
+      /(?:\bfrom\s*|\bimport\(\s*|(?<!['"])\brequire\(\s*)["']ajv/,
+    );
+    expect(isAjvHelpersRuntime(runtime)).toBe(true);
+    if (isAjvHelpersRuntime(runtime)) {
+      const { validateCheckFile } = runtime.default;
+      expect(validateCheckFile('a\u{1F600}', ['a', 'b'])).toBe(true);
+      expect(validateCheckFile('abc', ['a', 'b'])).toBe(false);
+      expect(validateCheckFile('a', ['b', 'a'])).toBe(false);
+    }
+  });
+
+  it('exports only the handler from each runtime', async () => {
+    const outDirectory = await createScratchDirectory();
     await buildMonitorRuntimes(outDirectory);
 
-    for (const target of runtimeTargets) {
-      const path = join(outDirectory, target, 'index.mjs');
-      const runtime: unknown = await import(pathToFileURL(path).href);
+    const lambda = await importRuntime(join(outDirectory, 'aws-lambda', 'index.mjs'));
+    const workers = await importRuntime(join(outDirectory, 'cloudflare-workers', 'index.mjs'));
 
-      // Ajv's helpers carry their own `require("ajv/…")` text as a string for its code generator; only a module load
-      // of Ajv would need a `node_modules` the runtime does not have.
-      expect(await readFile(path, 'utf8')).not.toMatch(
-        /(?:\bfrom\s*|\bimport\(\s*|(?<!['"])\brequire\(\s*)["']ajv/,
-      );
-      expect(isRuntimeWithHelpers(runtime)).toBe(true);
-      if (isRuntimeWithHelpers(runtime)) {
-        expect(runtime.ajvRuntimeHelpers.ucs2length('a\u{1F600}')).toBe(2);
-        expect(runtime.ajvRuntimeHelpers.equal({ list: [1, 2] }, { list: [1, 2] })).toBe(true);
-        expect(runtime.ajvRuntimeHelpers.equal({ list: [1] }, { list: [2] })).toBe(false);
-      }
-    }
+    expect(Object.keys(lambda ?? {})).toEqual(['handler']);
+    expect(Object.keys(workers ?? {})).toEqual(['default']);
   });
 });

@@ -7,7 +7,8 @@
 // Workspace packages resolve under the `source` condition, as the tests do, so no package has to be built first. The
 // generator packages on the run path declare `"sideEffects": false`, which lets esbuild drop the modules the run never
 // reaches, and with them their Node built-ins. The Workers runtime is then scanned: Workers (without `nodejs_compat`)
-// has no Node built-ins and no `Buffer`, and refuses `eval` and `new Function`, so any of those fails the build.
+// has no Node built-ins (imported or `require`d), no `Buffer`, `process` or `setImmediate`, and refuses `eval` and
+// `new Function`, so any of those fails the build.
 //
 // Usage: node tools/bundle-monitor-runtimes.mjs   (from packages/monitor-runners; `pnpm build` runs it)
 
@@ -29,8 +30,11 @@ const nodeBuiltins = new Set(
   builtinModules.flatMap((name) => [name, `node:${name.replace(/^node:/, '')}`]),
 );
 
-/** Every module specifier of an `import`, `export … from`, `import()` or `require()` in bundled output. */
-const moduleSpecifierPattern = /(?:\bfrom|\bimport|\brequire\()\s*\(?\s*["']([^"']+)["']/g;
+/**
+ * Every module specifier of an `import`, `export … from`, `import()` or `require()` in bundled output. `require(` has no
+ * leading word boundary, so esbuild's `__require(` (a CommonJS dependency's `require` inside an ES module) matches too.
+ */
+const moduleSpecifierPattern = /(?:\bfrom|\bimport|require\()\s*\(?\s*["']([^"']+)["']/g;
 
 /** What the Workers runtime may not hold besides a Node built-in import, and why. */
 const workersForbiddenPatterns = [
@@ -39,6 +43,21 @@ const workersForbiddenPatterns = [
   {
     pattern: /\bBuffer\b/,
     finding: 'names Buffer, which Workers has not got without nodejs_compat',
+  },
+  {
+    pattern: /(?<![.\w$])process\b/,
+    finding: 'names process, which Workers has not got without nodejs_compat',
+  },
+  {
+    pattern: /\bsetImmediate\b/,
+    finding: 'names setImmediate, which Workers has not got without nodejs_compat',
+  },
+  // esbuild's stand-in for a CommonJS dependency's `require` of a module it left external, which throws
+  // `Dynamic require of … is not supported` on Workers. Its own `__commonJS` helper declares a `function __require()`,
+  // which is not a call.
+  {
+    pattern: /(?<!function\s)__require\(/,
+    finding: 'calls __require(), which throws on Workers',
   },
 ];
 
