@@ -94,6 +94,16 @@ Only the members the adapters call; the real clients are bound in the entries, t
   `*.spec-support.ts` (the rule of `tools/check-file-placement.mjs`), not in a `test-support/` folder as the plan's task
   files say.
 
+- **Dated 2026-12-12 (controller, task 1040 fix round 1).** `IGcsObjectClient.write` takes one `IGcsObjectWrite` (`bucket`,
+`name`, `body`, `contentType`, `ifGenerationMatch: string | null`), because A.3's four positional arguments plus the
+`contentType` a media upload needs make five, over the four-parameter cap; `null` omits the precondition, as the report
+store does. `IGcsObjectRead` and `IGcsWriteResult` also carry a `problem: string | null` member. The client never
+rejects from `read` or `write`: a token failure or an unreadable answer is a `problem`, which the state store reports
+as `isAccessFailure` (read) or `isWritten: false` (write). Three calls go beyond G17 and are UNCONFIRMED until
+cited: the read pinned to the generation (`objects.get` with `alt=media&ifGenerationMatch=<generation>`),
+`objects.list` (`GET .../o?prefix=&pageToken=`, `items[].name`, `nextPageToken`) and `objects.delete`
+(`DELETE .../o/<encoded name>`, 404 taken as gone). Raw 12 is not edited; task 1000's source check confirms them.
+
 ### A.4 Entries (`runners/`)
 
 | File | Export | Behaviour |
