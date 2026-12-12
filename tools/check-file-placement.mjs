@@ -64,6 +64,8 @@ const projectRoot = resolveProjectRoot();
  * `no.run-lease.ts` (the `IRunLease` that always grants, M16 task 1008).
  * `ajv-compiling.validator-source.ts` and `precompiled.validator-source.ts` (the monitor's `ISchemaValidatorSource`,
  * M16 task 1006).
+ * `process.runner-environment.ts` and `worker-binding.runner-environment.ts` (the serverless runners'
+ * `IRunnerEnvironment`, M16 task 1009).
  * `*.spec-support.ts` holds fixtures shared by specs, and sits in `services/` beside the specs that
  * load it.
  */
@@ -98,6 +100,7 @@ const folderBySuffix = [
   { suffix: '.script-sandbox.ts', folder: 'services' },
   { suffix: '.timer.ts', folder: 'services' },
   { suffix: '.validator-source.ts', folder: 'services' },
+  { suffix: '.runner-environment.ts', folder: 'services' },
   { suffix: '.spec-support.ts', folder: 'services' },
   { suffix: '.port.ts', folder: 'ports' },
   { suffix: '.enum.ts', folder: 'enums' },
