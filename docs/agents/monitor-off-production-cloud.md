@@ -87,8 +87,9 @@ design weighs it against, **not a quote**: prices differ by region and change.
 - **Reports add requests.** Every run writes an HTML report and keeps the newest 20 per runner: one write, one list and
   at most one delete a run (design §10, §13.8). Their object prices are in the Cloud Storage and R2 rows above.
 - **Workers CPU.** The cron limit is 30 s of CPU on Paid, and waiting on the network does not count (raw 12 G11). One
-  run of 100 checks measured **124 to 187 ms of CPU in Node** on a developer laptop (task 1033, in
-  `apps/cli/src/services/cloudflare-workers.acceptance.spec.ts`). That is a Node measurement, **not** a Workers one:
+  run of 100 checks measured **124 to 187 ms of CPU in Node**, measured by stainlex's Workers acceptance test on a
+  developer laptop, 2026-12-12; the [M16 proof page](../../wiki/07-implementation/phase-3/m16-serverless-runners-proof-v1.md)
+  records it. That is a stainlex measurement in Node, **not** a provider figure or a Workers one:
   Workers' timers do not advance during CPU-only work (raw 12 G12), so measure on Workers before you rely on it.
 - **Workers Free is not supported.** Its 10 ms of CPU a run cannot parse and run a check file (raw 12 G11).
 
@@ -98,12 +99,14 @@ design weighs it against, **not a quote**: prices differ by region and change.
   never writes a value (design §7). Give each its value yourself, in the provider's secret store, under the same name.
 - **One environment per deploy.** `MONITOR_ENVIRONMENT` is optional. When set, every check in that deploy runs in the
   one named environment, the same as `--environment` on the command line. Each deploy file lists it, commented out.
-- **Base URLs.** An environment's `baseUrl` in `monitors/environments.yml` cannot use `{{env.X}}` today. Write the URL
-  out, or keep one environment per deploy and select it with `MONITOR_ENVIRONMENT`.
+- **Base URLs.** An environment's `baseUrl` in `monitors/environments.yml` cannot use `{{env.X}}` today: the run takes
+  it as written (`packages/monitor/src/services/check-preflight.service.ts`, `resolveBaseUrl`). Write the URL out, or
+  keep one environment per deploy and select it with `MONITOR_ENVIRONMENT`.
 - **What the bundle refuses.** `monitor bundle` stops, and writes nothing, when a check file holds a literal secret
-  (`Monitor/LiteralSecret`), when a check could only be skipped at run time (for example a missing `{{env.NAME}}`), or
-  when the bundle is over the size cap: 250 MB unzipped on Lambda (raw 12 G4), 64 MiB on Workers (raw 12 G11). The size
-  one is `Monitor/BundleTooLarge`. These stop a bad deploy before you make it.
+  (`Monitor/LiteralSecret`), when a check needs the SDK model in its own environment (a `call:` step, `matchesSchema`,
+  or a base URL only the spec gives) and the model cannot be built (`Monitor/ApiModelUnavailable`), or when the bundle
+  is over the size cap: 250 MB unzipped on Lambda (AWS's published limit, which stainlex checks as 262,144,000 bytes;
+  raw 12 G4), 64 MiB on Workers (raw 12 G11). The size one is `Monitor/BundleTooLarge`. These stop a bad deploy before you make it.
 - **Reports.** "View full run" is not a public link. The Slack card names where the report was saved, as
   `s3://BUCKET/reports/TIME.html`, `r2://BUCKET/reports/TIME.html` or `gs://BUCKET/reports/TIME.html` (design §10), and
   you open it with your own console access.
@@ -140,7 +143,7 @@ Run `sam validate` before you deploy. `sam deploy --guided` asks for one value p
 - **AWS credentials are in the environment.** The function's own AWS credential variables are present in its
   environment, as on any Lambda. Your checks read only the variables they reference with `{{env.NAME}}`, and those
   values are hidden in Slack and in reports. Do not write a check that echoes the whole environment.
-- **Size and time.** The function and its layers may not exceed 250 MB unzipped, and a function may run up to 1,800
+- **Size and time.** The function and its layers may not exceed 250 MB unzipped (262,144,000 bytes as stainlex checks it), and a function may run up to 1,800
   seconds (raw 12 G4). The template uses 512 MB and a 300 second timeout.
 
 ## 6. Cloudflare Workers

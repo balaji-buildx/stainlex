@@ -33,8 +33,9 @@ Cloud Run needs no bundle: its image runs `monitor serve`, which answers `POST /
 
 - **One-minute floor.** Each runner fires once a minute (design §4; Workers' floor UNCONFIRMED); a check's own
   `schedule` still rules. **`MONITOR_ENVIRONMENT`** (optional) runs every check in one named environment, like `--environment`.
-- **Refusals.** `monitor bundle` stops on a literal secret, on a check that could only be skipped at run time, and on a
-  bundle over the size cap (250 MB on Lambda, 64 MiB on Workers: design §6, raw 12 G11).
+- **Refusals.** `monitor bundle` stops on a literal secret, on a check that needs the SDK model (`call:`, `matchesSchema`, a spec base URL) when it
+  cannot be built, and on a bundle over the size cap (250 MB on Lambda, checked as 262,144,000 bytes; 64 MiB on
+  Workers: design §6, raw 12 G11).
 - **Lambda credentials.** The function's AWS credential variables are in its environment; checks read only the
   variables they name, and those values are hidden in Slack and reports.
 
@@ -46,6 +47,7 @@ monitor guide, section 9.
 | Code | Severity | Fix |
 |---|---|---|
 | `Monitor/InitParameterIdCollision` | Error | Two environment names map to one SAM parameter id, or a name begins with `MONITOR_DEPLOY_`. Rename one. |
+| `Monitor/ApiModelUnavailable` | Error | A check needs the SDK model in its own environment and it could not be built. Pass `--spec` and `--config`, or run from the project. |
 | `Monitor/BundleScriptUnsupported` | Error | The target cannot run a script: Workers has no Deno, and a Lambda bundle needs a Linux x64 Deno. Use Lambda with one, Cloud Run, or CI. |
 | `Monitor/BundleTooLarge` | Error | The bundle is over the target's size cap. Remove checks or the Deno layer. |
 | `Monitor/BundleRuntimeMissing` | Error | The prebuilt runtime is missing from the CLI install. Reinstall stainlex. |

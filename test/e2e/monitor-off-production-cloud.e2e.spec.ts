@@ -18,7 +18,7 @@ const figurePattern =
   /\$\d|\d[\d,.]*\s?(?:MB|MiB|GiB|GB-s|vCPU-seconds|ms|s of CPU|s CPU|million|minutes|seconds|%)(?![A-Za-z])|\b\d[\d,]*\s+(?:runs|rows|jobs|requests|outbound)\b/u;
 
 /** What a figure may cite. */
-const sourcePattern = /design §\d|raw 12 G\d+|UNCONFIRMED|cloudflare-workers\.acceptance\.spec/u;
+const sourcePattern = /design §\d|raw 12 G\d+|UNCONFIRMED|M16 proof page/u;
 
 /** The page's prose units outside fenced blocks and front matter: each table row, list item and paragraph. */
 function proseUnits(text: string): string[] {
