@@ -49,6 +49,19 @@ constraints and the review focus are on the main page and bind every task here. 
   no scripts')`; `it('names the report s3://<bucket>/reports/<time>.html on the card')`.
 - **Commit:** `feat(monitor): the AWS Lambda runner (F48)`. **Depends on:** 1020. **Consumes:** `runMonitorOnce`,
   the bundle. **Produces:** the Lambda runtime 1023 loads.
+- **Dated 2026-12-12 (controller, pre-flight P8, P9).** `ports/runner-environment.port.ts` and
+  `constants/runner-environment.constant.ts` are 1009's, `IRunOnceSummary` is 1008's, and the labels are the existing
+  `runnerLabels` (1005): Files drop `constants/runner-labels.constant.ts` and `interfaces/i-run-once-summary.ts`.
+- **Dated 2026-12-12 (controller, pre-flight P10).** Files gain `services/node-child.process-runner.ts`
+  (`NodeChildProcessRunner implements IProcessRunner`; suffix to confirm, 1060), `services/env.toolchain.ts`
+  (`EnvToolchain implements IToolchain`, Deno from `STAINLEX_TOOLCHAIN_DENO`) and
+  `packages/monitor/src/services/deno.script-sandbox.ts` (a `shimPath` constructor parameter, default today's
+  module-relative path; the entry passes the layer's `sandbox/runscope-shim.ts`). The sandbox's M13 security specs
+  stay green. Test: `it('runs the shim from the given path')`.
+- **Dated 2026-12-12 (controller, pre-flight P3).** The entry uses `GlobalClock`, `GlobalMonotonicClock` and
+  `GlobalRandom` (1007).
+- **Dated 2026-12-12 (controller, spike 1001).** Deno runs from the read-only layer with no write: the `/tmp` copy
+  fallback is dropped.
 
 ### Task 1022: `template.yaml` (M)
 - **Files.** `packages/monitor/templates/aws-lambda-template.yaml`; `services/monitor-init-template.spec.ts` cases.
@@ -59,6 +72,14 @@ constraints and the review focus are on the main page and bind every task here. 
   one-minute rate')`; `it('scopes the role to the one bucket')`; `it('writes the same bytes on two runs')`.
 - **Commit:** `feat(monitor): the SAM template for the Lambda runner (F48)`. **Depends on:** 1000, 1012.
   **Produces:** the AWS deploy file.
+- **Dated 2026-12-12 (controller, pre-flight P13).** Tests go in
+  `packages/monitor/src/services/aws-lambda-template.spec.ts` (this task creates it).
+- **Dated 2026-12-12 (controller, ledger ruling; raw 12 G1, G2).** Lambda re-queues a throttled async invocation for
+  up to 6 hours by default, so `template.yaml` adds an `EventInvokeConfig` with `MaximumRetryAttempts: 0` and a
+  `MaximumEventAgeInSeconds` no longer than the schedule interval (60). Reserved concurrency 1 stays; the ruling names
+  the run lease as the overlap guard for a late duplicate fire (cost if wrong: a late duplicate fire, refused by the
+  lease), so the Lambda entry's `NoRunLease` (appendix §A.4) is for the controller to confirm against it. Test:
+  `it('drops a throttled fire instead of queueing it')`.
 
 ### Task 1023: AWS acceptance (M)
 - **Files.** `aws-lambda.acceptance.spec.ts`; a check fixture under `test/fixtures/monitor-runners/`.
@@ -66,6 +87,8 @@ constraints and the review focus are on the main page and bind every task here. 
   temp directory, the handler imported from it, a `NodeScriptedServer` target and Slack, the in-memory S3.
 - **Commit:** `test(monitor): AWS Lambda runner acceptance (F48)`. **Depends on:** 1021, 1022. **Produces:** the
   AWS proof lines for 1061.
+- **Dated 2026-12-12 (controller, pre-flight P15).** The spec builds the runtimes in `beforeAll` by calling 1009's
+  `buildMonitorRuntimes` into a temp directory, then runs `monitor bundle` against it; no prior `pnpm build`.
 
 ## Lane Cloudflare — Workers and Cron Triggers (1030–1033)
 
@@ -95,6 +118,12 @@ constraints and the review focus are on the main page and bind every task here. 
   <time>.html on the card')`; `it('runs with the precompiled validators only')`.
 - **Commit:** `feat(monitor): the Cloudflare Workers runner (F48)`. **Depends on:** 1000, 1030. **Produces:** the
   Workers runtime 1033 loads.
+- **Dated 2026-12-12 (controller, pre-flight P8, P9, P3).** The port, the variable names and `IRunOnceSummary` come
+  from 1009 and 1008; the label is `runnerLabels.cloudflareWorkers`; the clock, monotonic clock and random are 1007's
+  `Global*` adapters.
+- **Dated 2026-12-12 (controller, ledger ruling; raw 12 G12).** Nothing inside the Worker times work with
+  `performance.now` beyond the requester's I/O-bound latency: no CPU or duration measurement in the entry or its
+  tests.
 
 ### Task 1032: `wrangler.toml` and the D1 schema (S)
 - **Files.** `packages/monitor/templates/cloudflare-wrangler.toml`, `cloudflare-monitor-d1-schema.sql`;
@@ -104,6 +133,10 @@ constraints and the review focus are on the main page and bind every task here. 
   the store runs')`; `it('writes the same bytes on two runs')`.
 - **Commit:** `feat(monitor): wrangler config and D1 schema for the Workers runner (F48)`. **Depends on:** 1000,
   1012, 1030.
+- **Dated 2026-12-12 (controller, pre-flight P13).** Tests go in
+  `packages/monitor/src/services/cloudflare-template.spec.ts` (created here). `it('matches the D1 statements the store
+  runs')` moves to `packages/monitor-runners/src/services/ d1-statements.spec.ts`, reading the SQL template by path,
+  so no `packages/monitor` spec imports the runners package (no cycle).
 
 ### Task 1033: Cloudflare acceptance (M)
 - **Files.** `cloudflare-workers.acceptance.spec.ts`.
@@ -112,6 +145,9 @@ constraints and the review focus are on the main page and bind every task here. 
   hosts loopback); plus `it('measures the run's CPU time in Node for 100 fixture checks')`, which records the figure
   in the ledger for `[limits]` (design §13 item 2) and asserts nothing about Workers.
 - **Commit:** `test(monitor): Cloudflare Workers runner acceptance (F48)`. **Depends on:** 1031, 1032.
+- **Dated 2026-12-12 (controller, pre-flight P15).** The spec builds the runtimes in `beforeAll` with 1009's
+  `buildMonitorRuntimes` into a temp directory. The CPU figure is measured in Node only, never with `performance.now`
+  inside the Worker (ledger ruling).
 
 ## Lane GCP — Cloud Run and Cloud Scheduler (1040–1043)
 
@@ -127,6 +163,11 @@ constraints and the review focus are on the main page and bind every task here. 
   `it('keeps the newest 20 reports after 25 runs')`.
 - **Commit:** `feat(monitor): Cloud Storage state and report stores (F48)`. **Depends on:** 1000, 1005.
   **Produces:** the stores for 1041.
+- **Dated 2026-12-12 (controller, pre-flight P12).** Files gain `services/routing.monitor-state-store.ts`
+  (`RoutingMonitorStateStore`) and `services/routing.run-report-store.ts` (`RoutingRunReportStore`), in
+  `@stainlex/monitor-runners`: each sends a `gs://` path to the Cloud Storage store and any other path to the file
+  store, because core builds its parts once and the path arrives later in the request. Core binds them (1041). Tests:
+  `it('routes a gs:// path to Cloud Storage and a file path to disk')`.
 
 ### Task 1041: `monitor serve` (M)
 - **Files.** `apps/cli/src/services/monitor-serve-command.service.ts`, `interfaces/i-monitor-serve-command-options.ts`;
@@ -138,6 +179,10 @@ constraints and the review focus are on the main page and bind every task here. 
   `it('answers 404 to any other path')`; `it('abandons the run on SIGTERM and writes nothing')`.
 - **Commit:** `feat(monitor): monitor serve for Cloud Run (F48)`. **Depends on:** 1040. **Produces:** the entry
   1042 and 1043 use.
+- **Dated 2026-12-12 (controller, pre-flight P12).** `monitor serve` calls `IMonitorCore.runOnce` (1008); no
+  `IMonitorCore.serve`. Files gain `packages/core/package.json` and its tsconfig references
+  (`@stainlex/monitor-runners`), core's `monitor.wiring.ts` binding the two routing stores (1040),
+  `EnvService.resolvePort()` (the `PORT` variable, default 8080, raw 12 G16), and `pnpm-lock.yaml`.
 
 ### Task 1042: the Cloud Run deploy files (S)
 - **Files.** `packages/monitor/templates/gcp-service.yaml`, `gcp-deploy-cloud-run.sh`, `gcp-Dockerfile.cloud-run`;
@@ -147,6 +192,13 @@ constraints and the review focus are on the main page and bind every task here. 
   `it('makes the service private and grants only the scheduler invoker')`; `it('writes the same bytes on two
   runs')`.
 - **Commit:** `feat(monitor): Cloud Run deploy files (F48)`. **Depends on:** 1000, 1012, 1041.
+- **Dated 2026-12-12 (controller, pre-flight P13).** Tests go in `packages/monitor/src/services/gcp-template.spec.ts`
+  (created here).
+- **Dated 2026-12-12 (controller, pre-flight P16).** The base image's `ENTRYPOINT` is exec form, which does not expand
+  variables, so `Dockerfile.cloud-run` replaces it whole in shell form: `ENTRYPOINT ["sh", "-c", "exec node
+  /app/apps/cli/dist/main.js monitor serve --state \"$STAINLEX_MONITOR_STATE\" --report-prefix
+  \"$STAINLEX_MONITOR_REPORTS\""]`. `tools/monitor-docker.spec.ts` asserts it: `it('starts monitor serve with the
+  variables expanded')`.
 
 ### Task 1043: GCP acceptance (M)
 - **Files.** `apps/cli/src/services/cli-program.monitor-serve.spec.ts` (in `processSpecs`).
@@ -175,6 +227,8 @@ constraints and the review focus are on the main page and bind every task here. 
 - **Tests.** `python tools/verify-wiki.py`; `it('cites a source or UNCONFIRMED for every provider figure')` (a
   docs spec over the page's numbers).
 - **Commit:** `docs(monitor): run your monitor off your production cloud (F48)`. **Depends on:** 1050.
+- **Dated 2026-12-12 (controller, ledger note; raw 12 G20).** The cost section states that Cloud Run's request-based
+  billing counts the cold start toward vCPU-seconds.
 
 ## Close (1060–1062)
 
