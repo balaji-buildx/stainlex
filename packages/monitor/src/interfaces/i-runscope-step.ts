@@ -35,6 +35,10 @@ export interface IRunscopeStep {
   args?: Record<string, string[]> | null;
   /** The step's auth. */
   auth?: IRunscopeAuth;
+  /** A copy of `auth.username` a real export writes beside `auth`; not read, since `auth` holds the same value. */
+  'auth.username'?: string;
+  /** A copy of `auth.password` a real export writes beside `auth`; not read, since `auth` holds the same value. */
+  'auth.password'?: string;
   /**
    * Request headers, name to values. The value shape is UNCONFIRMED (`shape:step.headers`); real exports write an
    * array, and some a plain string.

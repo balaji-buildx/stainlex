@@ -43,7 +43,8 @@ the assertion sources `response_status`, `response_json`, `response_text` and `r
 `{auth_type: "basic", username, password}`; and the subtest step keys `test_uuid`, `bucket_key`, `environment_uuid`,
 `use_parent_environment` and `params`. It also shows `version` as the string `"1.0"`, `description` and
 `trigger_token` as `null`, `assertions[].value` as `null` for `is_a_number` and `empty`, and `scripts` and
-`before_scripts` entries as plain strings. 31 further public exports from 17 sources (fetched 2026-12-12; among them
+`before_scripts` entries as plain strings. Request steps also carry `auth.username` and `auth.password`, copies of
+`auth`'s keys, which the importer accepts and does not read. 31 further public exports from 17 sources (fetched 2026-12-12; among them
 the Okta SCIM suites in `okta/okta-developer-docs` and `oktadev/okta-scim-beta`, the `RapidSoftwareSolutions`
 Marketplace packages, `postmanlabs/runscope-to-postman` and public gists; read as evidence, none copied here) add `not_empty`
 (134 uses, `value: null`, mapped to `notEmpty`) and `has_value` (37 uses) to the confirmed comparisons, header values

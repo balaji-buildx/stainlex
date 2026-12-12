@@ -87,6 +87,8 @@ const stepSchema = (isLenient: boolean): SchemaObject =>
       },
       args: { ...listMap, type: ['object', 'null'] },
       auth: authSchema(isLenient),
+      'auth.username': text,
+      'auth.password': text,
       headers: headerMap,
       fragment: text,
       skipped: { type: 'boolean' },
