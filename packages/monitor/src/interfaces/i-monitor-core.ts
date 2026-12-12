@@ -1,5 +1,7 @@
 import type { SchemaObject } from 'ajv';
 
+import type { IMonitorBundleOutcome } from './i-monitor-bundle-outcome.js';
+import type { IMonitorBundleRequest } from './i-monitor-bundle-request.js';
 import type { IMonitorDaemonRequest } from './i-monitor-daemon-request.js';
 import type { IMonitorExplanation } from './i-monitor-explanation.js';
 import type { IMonitorGenerateRequest } from './i-monitor-generate-request.js';
@@ -80,6 +82,17 @@ export interface IMonitorCore {
    * @returns what was written and the diagnostics.
    */
   generate(request: IMonitorGenerateRequest): Promise<IMonitorWriteOutcome>;
+
+  /**
+   * Writes a deployable bundle of the check directory for AWS Lambda or Cloudflare Workers, never over a file
+   * (`monitor bundle`, M16 design §6).
+   *
+   * @param request - the target, the check directory, the output directory, the build source, the prebuilt runtimes
+   *   and the seeded Deno.
+   * @returns the paths written, the diagnostics (`Monitor/BundleScriptUnsupported`, `Monitor/BundleTooLarge` and the
+   *   load's own among them) and the bundle's summary; a refused bundle writes nothing.
+   */
+  bundle(request: IMonitorBundleRequest): Promise<IMonitorBundleOutcome>;
 
   /**
    * Explains each failed check of a run report (`monitor explain`, design §12).

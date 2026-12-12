@@ -2,6 +2,7 @@ import type { IMonitorCore } from './interfaces/i-monitor-core.js';
 import type { IMonitorModuleParts } from './interfaces/i-monitor-module-parts.js';
 import type { IMonitorRunnerParts } from './interfaces/i-monitor-runner-parts.js';
 import { createCheckFileLoader } from './check-file-loader.wiring.js';
+import { createMonitorBundleService } from './monitor-bundle.wiring.js';
 import { createMonitorInitService } from './monitor-init.wiring.js';
 import { createMonitorRunner } from './monitor-run.wiring.js';
 import { createRunscopeImportService } from './runscope-import.wiring.js';
@@ -23,7 +24,7 @@ import { NoRunLease } from './services/no.run-lease.js';
  * @returns the monitor `IStainlexCore.monitor` exposes.
  * @remarks
  * The two schemas, `run` (with its state store, transitions and Slack notification, task 941), `daemon` (task 944),
- * `init`, `import runscope`, `generate` and `explain` are all served (pre-flight C3).
+ * `init`, `import runscope`, `generate`, `bundle` (M16) and `explain` are all served (pre-flight C3).
  */
 export function createMonitorModule(parts: IMonitorModuleParts): IMonitorCore {
   const initService = createMonitorInitService(parts);
@@ -38,6 +39,7 @@ export function createMonitorModule(parts: IMonitorModuleParts): IMonitorCore {
     parts.validatorSource,
   );
   const monitorExplainService = new MonitorExplainService();
+  const monitorBundleService = createMonitorBundleService(parts);
   const runnerParts: IMonitorRunnerParts = {
     ...parts,
     runLease: new NoRunLease(),
@@ -54,6 +56,7 @@ export function createMonitorModule(parts: IMonitorModuleParts): IMonitorCore {
     init: (request) => initService.init(request),
     importRunscope: (request) => runscopeImportService.importRunscope(request),
     generate: (request) => monitorGenerateService.generate(request),
+    bundle: (request) => monitorBundleService.bundle(request),
     explain: (report) => monitorExplainService.explain(report),
   };
 }

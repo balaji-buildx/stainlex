@@ -311,13 +311,13 @@ F48)
 | `Monitor/ApiModelUnavailable` | Error | `call` or `matchesSchema` with no loadable spec and config |
 | `Monitor/ResponseSchemaMissing` | Warning | The operation has no JSON schema for the received status |
 | `Monitor/EnvironmentVariableMissing` | Error | A `{{env.NAME}}` the check uses is unset; the check is skipped |
-| `Monitor/LiteralSecret` | Warning | A literal value where a secret belongs (design §4) |
+| `Monitor/LiteralSecret` | Warning, Error | A literal value where a secret belongs (design §4); Error when `monitor bundle` refuses it (M16, dated 2026-12-12) |
 | `Monitor/SlackWebhookMissing` | Error | `slack.webhook` is not an `{{env.NAME}}` reference |
 | `Monitor/StateUnreadable` | Warning | The state file exists but does not parse or validate; treated as empty |
 | `Monitor/ScheduleBelowRunnerMinimum` | Warning | `init --ci` with a check scheduled below the runner's 5 minutes |
 | `Monitor/InitTargetExists` | Error | `init` would overwrite a file |
 | `Monitor/ImportFileInvalid` | Error | An import file is not JSON or not a recognised Runscope shape |
-| `Monitor/ImportTargetExists` | Error | The importer would overwrite a file |
+| `Monitor/ImportTargetExists` | Error | The importer would overwrite a file; also generate, and a non-empty `monitor bundle --out` (M16, dated 2026-12-12) |
 
 ## §F. The import pipeline and the fixtures
 
