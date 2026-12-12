@@ -470,6 +470,7 @@ describe('f48-acceptance-7', () => {
           environmentName: null,
           label: null,
           runnerIntervalMs: null,
+          runnerLabel: null,
           isNotifying: true,
           environment: {
             ...secretValues,

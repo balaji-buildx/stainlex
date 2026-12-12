@@ -1,8 +1,3 @@
-import { createWriteStream, mkdirSync, renameSync, rmSync } from 'node:fs';
-import { dirname } from 'node:path';
-import { Readable } from 'node:stream';
-import { pipeline } from 'node:stream/promises';
-
 import {
   htmlEntities,
   htmlReportStyle,
@@ -24,12 +19,12 @@ import { SlackCardService } from './slack-card.service.js';
 const htmlSpecialCharacters = /[&<>"']/g;
 
 /**
- * Writes the self-contained HTML run report `monitor run` saves for "View full run" (F48, the 2026-12-11 note):
- * one file, no script, no external asset, inline CSS, LF.
+ * Renders the self-contained HTML run report `monitor run` saves for "View full run" (F48, the 2026-12-11 note):
+ * one document, no script, no external asset, inline CSS, LF.
  *
  * @remarks
- * Streamed check by check from the run report already in memory, through `fs.createWriteStream`: no template
- * engine, no DOM, no second copy of the report. Every value is redacted against the run's set, then HTML-escaped.
+ * Rendered check by check from the run report already in memory, as chunks an `IRunReportStore` streams (M16 design
+ * §10): no template engine, no DOM, no second copy of the report. Every value is redacted against the run's set, then HTML-escaped.
  * Deterministic: the same report, transitions and links give the same bytes.
  */
 export class HtmlRunReportService {
@@ -39,41 +34,18 @@ export class HtmlRunReportService {
   ) {}
 
   /**
-   * Writes the report file, replacing it whole: streamed to `<path>.tmp`, then renamed, so a crash or a failed write
-   * never leaves half a report for CI to upload.
+   * Renders the report: the header, one chunk per check in the report's order, the diagnostics and the tail.
    *
-   * @param path - where to write; its directory is created when missing.
    * @param report - the run report, already redacted.
    * @param transitions - what changed for each check, for the `Recovered (after <k> failed runs)` status.
    * @param links - the runner, the environment and the redaction set.
-   * @returns once the file is in place; rejects when it cannot be written, after removing the temporary file.
+   * @returns the document's chunks, rendered as they are read; an `IRunReportStore` writes them.
    */
-  async write(
-    path: string,
+  *render(
     report: IMonitorRunReport,
     transitions: readonly ICheckTransition[],
     links: ISlackRunLinks,
-  ): Promise<void> {
-    const temporaryPath = `${path}.tmp`;
-    try {
-      mkdirSync(dirname(path), { recursive: true });
-      await pipeline(
-        Readable.from(this.renderChunks(report, transitions, links)),
-        createWriteStream(temporaryPath, { encoding: 'utf8' }),
-      );
-      renameSync(temporaryPath, path);
-    } catch (error) {
-      rmSync(temporaryPath, { force: true });
-      throw error;
-    }
-  }
-
-  /** The header, one chunk per check in the report's order, the diagnostics and the tail. */
-  private *renderChunks(
-    report: IMonitorRunReport,
-    transitions: readonly ICheckTransition[],
-    links: ISlackRunLinks,
-  ): Generator<string> {
+  ): Iterable<string> {
     yield this.renderHeader(report, links);
     const transitionByName = new Map(
       transitions.map((transition) => [transition.checkName, transition]),

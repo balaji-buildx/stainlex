@@ -46,40 +46,45 @@ afterEach(() => {
 });
 
 describe('JsonFileMonitorStateStore (F48, task 937)', () => {
-  it('reads an absent file as an empty state with no problem', () => {
-    expect(new JsonFileMonitorStateStore().read(statePath())).toEqual({
+  it('reads an absent file as an empty state with no problem', async () => {
+    expect(await new JsonFileMonitorStateStore().read(statePath())).toEqual({
       state: { schemaVersion: 1, checks: [] },
       problem: null,
+      revision: null,
     });
   });
 
-  it('round-trips, sorts checks by name and leaves no temporary file', () => {
+  it('round-trips, sorts checks by name and leaves no temporary file', async () => {
     const path = statePath();
     const store = new JsonFileMonitorStateStore();
-    store.write(path, state);
+    expect(await store.write(path, state, null)).toEqual({
+      isWritten: true,
+      problem: null,
+      isConflict: false,
+    });
     const text = readFileSync(path, 'utf8');
     expect(text.endsWith('}\n')).toBe(true);
     expect(text).not.toContain('\r');
-    expect(store.read(path).state.checks.map((check) => check.name)).toEqual(['a', 'b']);
+    expect((await store.read(path)).state.checks.map((check) => check.name)).toEqual(['a', 'b']);
     expect(existsSync(`${path}.tmp`)).toBe(false);
   });
 
-  it('returns StateUnreadable for a truncated file and an empty state', () => {
+  it('returns StateUnreadable for a truncated file and an empty state', async () => {
     const path = statePath();
     const store = new JsonFileMonitorStateStore();
-    store.write(path, state);
+    await store.write(path, state, null);
     writeFileSync(path, readFileSync(path, 'utf8').slice(0, 40));
-    const outcome = store.read(path);
+    const outcome = await store.read(path);
     expect(outcome.state).toEqual({ schemaVersion: 1, checks: [] });
     expect(outcome.problem).toContain('not valid JSON');
     writeFileSync(path, '{"schemaVersion":2,"checks":[]}');
-    expect(store.read(path).problem).toContain('state format');
+    expect((await store.read(path)).problem).toContain('state format');
   });
 
-  it('never writes a response body or a secret', () => {
+  it('never writes a response body or a secret', async () => {
     const path = statePath();
     const scanner = new SecretSentinelScanner();
-    new JsonFileMonitorStateStore().write(path, state);
-    return expect(scanner.scanFiles([path])).resolves.toEqual([]);
+    await new JsonFileMonitorStateStore().write(path, state, null);
+    await expect(scanner.scanFiles([path])).resolves.toEqual([]);
   });
 });

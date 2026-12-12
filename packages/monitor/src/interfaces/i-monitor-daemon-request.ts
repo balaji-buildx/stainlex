@@ -22,6 +22,11 @@ export interface IMonitorDaemonRequest {
   isNotifying: boolean;
   /** The process environment core passes in, which `{{env.NAME}}` reads (appendix §H row 4). */
   environment: Readonly<Record<string, string>>;
+  /**
+   * The Slack card's and the HTML report's `Runner` value, such as `AWS Lambda` from a serverless runner's entry
+   * (M16 design §10); `null` under the CLI, which detects CI or the host from the environment.
+   */
+  runnerLabel: string | null;
   /** Where the SDK model comes from, for `call` steps and `matchesSchema`. */
   buildSource: IMonitorBuildSource;
 }

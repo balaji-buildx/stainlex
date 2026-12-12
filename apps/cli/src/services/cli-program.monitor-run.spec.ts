@@ -267,6 +267,7 @@ describe('stainlex monitor run (F48, task 941)', () => {
           environmentName: null,
           label: null,
           runnerIntervalMs: null,
+          runnerLabel: null,
           isNotifying: false,
           environment: {},
           buildSource: {

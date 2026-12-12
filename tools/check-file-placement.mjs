@@ -59,7 +59,8 @@ const projectRoot = resolveProjectRoot();
  * `typescript.test-value-type-reader.ts` (a target's `ITestValueTypeReader`, M5 task 473) and
  * `typescript.merge-grammar.ts` (an `IMergeGrammar` of the AST merge, M6 task 561) and
  * `node.http-requester.ts`, `node.slack-notifier.ts`, `file.monitor-state-store.ts`, `deno.script-sandbox.ts` and
- * `node.timer.ts` (the monitor's adapters behind its ports, F48 task 905).
+ * `node.timer.ts` (the monitor's adapters behind its ports, F48 task 905) and
+ * `file.run-report-store.ts` (the `IRunReportStore` adapter, M16 task 1005).
  * `*.spec-support.ts` holds fixtures shared by specs, and sits in `services/` beside the specs that
  * load it.
  */
@@ -88,6 +89,7 @@ const folderBySuffix = [
   { suffix: '.http-requester.ts', folder: 'services' },
   { suffix: '.slack-notifier.ts', folder: 'services' },
   { suffix: '.monitor-state-store.ts', folder: 'services' },
+  { suffix: '.run-report-store.ts', folder: 'services' },
   { suffix: '.script-sandbox.ts', folder: 'services' },
   { suffix: '.timer.ts', folder: 'services' },
   { suffix: '.spec-support.ts', folder: 'services' },
