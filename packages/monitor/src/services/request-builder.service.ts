@@ -29,7 +29,7 @@ export class RequestBuilderService {
    *
    * @remarks
    * The URL is `url`, else `{{baseUrl}}` and `path` joined with one slash. Headers are the identifying defaults, the
-   * environment's, then the step's, names compared without case (sent lower case). `json` and `form` set their content type unless the
+   * environment's, the `basicAuth` header, then the step's, names compared without case (sent lower case). `json` and `form` set their content type unless the
    * step names one; `multipart` always uses the boundary `FormData` picks; `text` is sent as given. The timeout is
    * the context's default; the executor applies the step's own.
    *

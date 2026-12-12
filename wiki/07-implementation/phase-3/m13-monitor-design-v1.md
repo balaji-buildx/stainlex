@@ -137,7 +137,7 @@ Full interfaces: appendix §A. Summary:
   SDK's parameter names. `pause` is a duration from `1s` to `180s` (the larger of Runscope's two limits, raw 10 §1.2).
 - **Assertions.** `{ source, path | name, is, value }` with sources `status`, `header`, `json`, `text`,
   `responseTime`, `responseSize`, and the 14 operators of the mapping page §3; or `{ matchesSchema: true }`.
-- **Extraction.** `{ from: json | header | status, path | name, as }`.
+- **Extraction.** `{ from: json | header | status, path | name, as }`; `from: text` (the whole body) added 2026-12-12 (F48).
 - **Scripts.** `scripts: { before, after }`, inline JavaScript, written only by the importer (or by hand), run in
   the sandbox (§10).
 - **Check level.** `name` (unique, `[a-z0-9-]+`), `description`, `environment`, `schedule: { every } | { cron }`,

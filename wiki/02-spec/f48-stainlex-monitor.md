@@ -75,7 +75,7 @@ steps:
     environment values) for secret-shaped values: known key names, and token, JWT, high-entropy and `Bearer` shapes.
     Each match becomes `{{env.NAME}}` and is listed in the import report under "secrets moved to env" (controller
     ruling, 2026-12-10).
-- **Extraction.** A step can copy a value into a variable from a JSONPath, a header or the status. Later steps use
+- **Extraction.** A step can copy a value into a variable from a JSONPath, a header, the status or (2026-12-12) the whole text body. Later steps use
   it as `{{var}}`. Runscope calls this variable extraction ([raw 10 §1.2](../99-method/raw/10-monitor-research.md)).
 - **Assertions.**
   - Sources: status, header, JSON (JSONPath), text, response time and response size. Runscope also has an XML

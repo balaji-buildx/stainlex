@@ -85,7 +85,7 @@ enum ComparisonOperator { empty = 'empty', notEmpty = 'notEmpty', equals = 'equa
   isNumber = 'isNumber', lessThan = 'lessThan', lessThanOrEqual = 'lessThanOrEqual', greaterThan = 'greaterThan',
   greaterThanOrEqual = 'greaterThanOrEqual' }
 interface IMonitorExtractionConfig { from: ExtractionSource; path?: string; name?: string; as: string }
-enum ExtractionSource { json = 'json', header = 'header', status = 'status' }
+enum ExtractionSource { json = 'json', header = 'header', status = 'status', text = 'text' } // text: whole body, 2026-12-12
 ```
 
 ### A.4 Operator semantics (stainlex's; Runscope's are UNCONFIRMED beyond their names, raw 10 §1.2)
@@ -96,7 +96,7 @@ The **actual** is: `status` a number; `header` the string, or missing; `json` th
 | Operator | Holds when |
 |---|---|
 | `empty` / `notEmpty` | actual is `""`, `[]`, `{}`, `null` or missing / is not |
-| `equals` / `notEquals` | a number `value`: both read as finite numbers and equal (Runscope's `equal_number`); otherwise strict JSON equality, a string actual compared to the string form / the negation |
+| `equals` / `notEquals` | a number `value`: both read as finite numbers and equal (Runscope's `equal_number`); a number actual and a string `value`: the string read as a number (2026-12-12, F48); otherwise strict JSON equality, a string actual compared to the string form / the negation |
 | `contains` / `notContains` | string actual: substring; array: an element equal by `equals`; anything else fails / the negation, missing passes |
 | `hasKey` | object actual with own key `value` |
 | `hasValue` | object or array actual with a member equal by `equals` |
