@@ -48,7 +48,7 @@ export async function runMonitorOnce(
       {
         checkDirectory: request.checkDirectory,
         statePath: request.statePath,
-        environmentName: null,
+        environmentName: request.environmentName,
         label: request.label,
         runnerIntervalMs: serverlessRunnerIntervalMs,
         isNotifying: true,

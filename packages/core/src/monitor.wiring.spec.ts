@@ -14,6 +14,7 @@ import {
   monitorCheckFileSchema,
   monitorRunReportSchema,
 } from '@stainlex/monitor';
+import { RoutingMonitorStateStore, RoutingRunReportStore } from '@stainlex/monitor-runners';
 import { Ajv } from 'ajv';
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -149,5 +150,28 @@ describe('createMonitorMethods (F48, task 912)', () => {
     expect(parts.httpRequester).toBe(httpRequester);
     expect(parts.clock).toBe(fixedOptions.clock);
     expect(buildMonitorParts(fixedOptions).httpRequester).not.toBe(httpRequester);
+  });
+
+  it('binds the routing stores, so a gs:// path reaches Cloud Storage and a file path stays on disk (M16 task 1041)', async () => {
+    const send = vi.fn<IHttpRequester['send']>();
+    const parts = buildMonitorParts({
+      ...fixedOptions,
+      monitorPartOverrides: { httpRequester: { send } },
+    });
+    expect(parts.stateStore).toBeInstanceOf(RoutingMonitorStateStore);
+    expect(parts.reportStore).toBeInstanceOf(RoutingRunReportStore);
+    send.mockResolvedValue({
+      status: 500,
+      headers: {},
+      body: new Uint8Array(),
+      timeMs: 0,
+      failure: null,
+    });
+    const cloudRead = await parts.stateStore.read('gs://bucket/state.json');
+    expect(cloudRead.isAccessFailure).toBe(true);
+    expect(send).toHaveBeenCalled();
+    send.mockClear();
+    await parts.stateStore.read(join(temporaryRoot, 'absent-state.json'));
+    expect(send).not.toHaveBeenCalled();
   });
 });

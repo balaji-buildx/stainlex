@@ -129,6 +129,7 @@ describe('createMonitorModule (F48, task 912)', () => {
         reportDirectory: null,
         environment: {},
         runnerLabel: 'monitor serve',
+        environmentName: null,
         label: null,
         buildSource: {
           startDirectory: '.',

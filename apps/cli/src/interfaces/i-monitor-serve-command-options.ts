@@ -1,0 +1,15 @@
+/**
+ * The flags of `stainlex monitor serve`, as commander parses them (F48, M16 design §8).
+ */
+export interface IMonitorServeCommandOptions {
+  /** `--dir`: the directory of the check files. */
+  dir: string;
+  /** `--state`: a state file, or a `gs://<bucket>/<object>` path. */
+  state: string;
+  /** `--report-prefix`: a report directory, or a `gs://<bucket>/<prefix>` path; absent writes no report. */
+  reportPrefix?: string;
+  /** `--port`: the port to listen on; absent for the `PORT` variable. */
+  port?: number;
+  /** `--label <text>`: the label the report and the Slack header carry; absent for the default. */
+  label?: string;
+}

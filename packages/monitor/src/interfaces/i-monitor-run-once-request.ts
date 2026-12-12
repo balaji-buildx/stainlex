@@ -5,7 +5,7 @@ import type { IMonitorBuildSource } from './i-monitor-build-source.js';
  *
  * @remarks
  * Every run selects the due checks, at a one-minute runner interval, and posts to Slack: a scheduled invocation has
- * no flags. `environmentName` is `null` (each check's own) and the repository root is `checkDirectory`.
+ * no flags. The repository root is `checkDirectory`.
  */
 export interface IMonitorRunOnceRequest {
   /** The directory of the check files; a bundled path on the serverless runners. */
@@ -18,6 +18,8 @@ export interface IMonitorRunOnceRequest {
   environment: Readonly<Record<string, string>>;
   /** The Slack card's and the report's `Runner` value, such as `AWS Lambda`. */
   runnerLabel: string;
+  /** The environment every check runs against, as `--env` names it on the CLI; `null` for each check's own. */
+  environmentName: string | null;
   /** The `--label` the report and the Slack header carry, or `null` for the default. */
   label: string | null;
   /** A fixed placeholder on the bundled runners, whose model comes from `BundledApiModelLoader`. */

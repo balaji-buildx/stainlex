@@ -8,6 +8,9 @@
       "source": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./test-support": {
+      "source": "./src/services/monitor-runners.spec-support.ts"
     }
   },
   "scripts": {

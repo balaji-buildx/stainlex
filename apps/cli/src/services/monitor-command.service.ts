@@ -3,7 +3,11 @@ import { resolve } from 'node:path';
 import type { Command } from 'commander';
 
 import { EnvService } from '@stainlex/core';
-import { githubRunVariables, gitlabRunVariables, type IMonitorBuildSource } from '@stainlex/monitor';
+import {
+  githubRunVariables,
+  gitlabRunVariables,
+  type IMonitorBuildSource,
+} from '@stainlex/monitor';
 
 import type { ICliOptions } from '../interfaces/i-cli-options.js';
 import type { ICommandRun } from '../interfaces/i-command-run.js';
@@ -18,6 +22,7 @@ import { MonitorInitCommandService } from './monitor-init-command.service.js';
 import { MonitorReporterService } from './monitor-reporter.service.js';
 import { MonitorRunReporterService } from './monitor-run-reporter.service.js';
 import { MonitorRunCommandService } from './monitor-run-command.service.js';
+import { MonitorServeCommandService } from './monitor-serve-command.service.js';
 import { MonitorSchemaCommandService } from './monitor-schema-command.service.js';
 
 /**
@@ -48,7 +53,7 @@ export class MonitorCommandService {
   }
 
   /**
-   * Adds `monitor` and its seven subcommands to the program.
+   * Adds `monitor` and its eight subcommands to the program.
    *
    * @param program - the program with its global flags.
    * @param commandRun - the run the subcommands call the monitor for and record their exit code on.
@@ -72,6 +77,7 @@ export class MonitorCommandService {
       commandRun,
       inputs,
     );
+    new MonitorServeCommandService(this.envService).register(monitor, commandRun, inputs);
     new MonitorInitCommandService(this.monitorReporterService, this.exitCodeService).register(
       monitor,
       commandRun,
