@@ -67,11 +67,14 @@ export class DenoScriptSandbox implements IScriptSandbox {
    * @param toolchain - finds the Deno executable, when the first script runs.
    * @param denoDirectory - the cache holding the script libraries, as core's `EnvService.resolveDenoDirectory` reads
    *   it from `STAINLEX_DENO_DIR`; a relative path is resolved against the working directory.
+   * @param shimPath - the Runscope shim Deno runs; {@link runscopeShimPath} unless the Lambda runner passes the one
+   *   in its layer.
    */
   constructor(
     private readonly processRunner: IProcessRunner,
     private readonly toolchain: IToolchain,
     denoDirectory: string,
+    private readonly shimPath: string = runscopeShimPath,
   ) {
     this.denoDirectory = resolve(denoDirectory);
   }
@@ -109,8 +112,8 @@ export class DenoScriptSandbox implements IScriptSandbox {
     const netFlags = hosts.length === 0 ? [] : [`--allow-net=${hosts.join(',')}`];
     return {
       command: this.toolchain.resolve(ToolchainKind.deno),
-      args: [...denoRunFlags, ...netFlags, runscopeShimPath],
-      cwd: dirname(runscopeShimPath),
+      args: [...denoRunFlags, ...netFlags, this.shimPath],
+      cwd: dirname(this.shimPath),
       environment: { DENO_DIR: this.denoDirectory, NO_COLOR: '1' },
       timeoutMs: Math.min(request.timeoutMs + denoStartupAllowanceMs, request.deadlineMs),
       outputLimitChars: scriptOutputLimitChars,

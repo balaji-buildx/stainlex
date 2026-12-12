@@ -302,6 +302,7 @@ export {
   bundledCheckDirectory,
   bundleDataModuleFileName,
   bundleRuntimeFileName,
+  lambdaLayerPaths,
 } from './constants/monitor-bundle.constant.js';
 export { renderMonitorDataModule } from './services/monitor-data-module.function.js';
 export { resolveCommonJsDefault } from './services/common-js-default.function.js';

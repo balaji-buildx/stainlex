@@ -1,0 +1,211 @@
+import {
+  AjvCompilingValidatorSource,
+  MonitorBundleTarget,
+  type IHttpRequester,
+  type IMonitorDataModule,
+  type IMonitorHttpRequest,
+} from '@stainlex/monitor';
+import type {
+  IChildProcessOutcome,
+  IChildProcessRequest,
+  IProcessRunner,
+} from '@stainlex/writer-kit';
+import { describe, expect, it } from 'vitest';
+
+import { runnerEnvironmentVariables } from '../constants/runner-environment.constant.js';
+import type { ILambdaRunnerAdapters } from '../interfaces/i-lambda-runner-adapters.js';
+import type { IRunnerEnvironment } from '../ports/runner-environment.port.js';
+import { createLambdaHandler } from './aws-lambda.handler-factory.js';
+import { InMemoryS3ObjectClient } from './in-memory-s3.spec-support.js';
+
+const bucket = 'monitor-bucket';
+const slackHook = 'https://hooks.slack.test/services/T000/B000/secret-token';
+
+/** A fake `IRunnerEnvironment` over fixed variables. */
+function fakeEnvironment(variables: Record<string, string>): IRunnerEnvironment {
+  return { read: () => variables };
+}
+
+/** A check that GETs one URL and asserts the status, with an optional Slack route and script. */
+function check(options: {
+  name: string;
+  url?: string;
+  path?: string;
+  status?: number;
+  isRouted?: boolean;
+  script?: string;
+}): string {
+  return [
+    `name: ${options.name}`,
+    'schedule: { every: 1h }',
+    ...(options.isRouted === true ? ['slack: { webhook: "{{env.SLACK_HOOK}}" }'] : []),
+    'steps:',
+    '  - request:',
+    '      method: GET',
+    options.path === undefined
+      ? `      url: ${options.url ?? 'https://example.test/ok'}`
+      : `      path: ${options.path}`,
+    ...(options.script === undefined ? [] : ['    scripts:', `      before: "${options.script}"`]),
+    '    assert:',
+    '      - source: status',
+    '        is: equals',
+    `        value: ${String(options.status ?? 200)}`,
+    '',
+  ].join('\n');
+}
+
+/** A data module over check files, whose validators are the ones Ajv compiles. */
+function fakeData(checks: readonly string[], hasScripts = false): IMonitorDataModule {
+  const validators = new AjvCompilingValidatorSource();
+  return {
+    target: MonitorBundleTarget.awsLambda,
+    cliVersion: '1.2.3',
+    files: checks.map((text, index) => ({ path: `monitors/check-${index}.monitor.yml`, text })),
+    apiModel: null,
+    hasScripts,
+    createPrecompiledValidators: () => ({
+      checkFile: validators.checkFile(),
+      environmentsFile: validators.environmentsFile(),
+      state: validators.state(),
+      responses: {},
+    }),
+  };
+}
+
+/** The adapters over memory: the requests sent are recorded, every one answered with `status`. */
+function fakeAdapters(status = 200): {
+  adapters: ILambdaRunnerAdapters;
+  s3Client: InMemoryS3ObjectClient;
+  sent: IMonitorHttpRequest[];
+} {
+  const s3Client = new InMemoryS3ObjectClient();
+  const sent: IMonitorHttpRequest[] = [];
+  const httpRequester: IHttpRequester = {
+    send: (request) => {
+      sent.push(request);
+      return Promise.resolve({
+        status: request.url === slackHook ? 200 : status,
+        headers: {},
+        body: new Uint8Array(),
+        timeMs: 1,
+        failure: null,
+      });
+    },
+  };
+  const processRunner: IProcessRunner = {
+    run: (request: IChildProcessRequest): Promise<IChildProcessOutcome> =>
+      Promise.reject(new Error(`no process may start: ${request.command}`)),
+  };
+  return { adapters: { s3Client, httpRequester, processRunner }, s3Client, sent };
+}
+
+const baseVariables = { [runnerEnvironmentVariables.bucket]: bucket };
+
+describe('createLambdaHandler (F48, M16 task 1021)', () => {
+  it("runs the bundle's due checks once per call", async () => {
+    const { adapters, s3Client, sent } = fakeAdapters();
+    const handler = createLambdaHandler(
+      fakeData([check({ name: 'a' })]),
+      fakeEnvironment(baseVariables),
+      adapters,
+    );
+
+    const first = await handler();
+    const second = await handler();
+
+    expect(first).toEqual({ checks: 1, failed: 0, messagesSent: 0, isLeaseHeld: false });
+    expect(second.checks).toBe(0);
+    expect(sent.map(({ url }) => url)).toEqual(['https://example.test/ok']);
+    expect(s3Client.objects.has(`${bucket}/monitor-state.json`)).toBe(true);
+  });
+
+  it("passes the adapter's environment to the run", async () => {
+    const { adapters, sent } = fakeAdapters();
+    const handler = createLambdaHandler(
+      fakeData([check({ name: 'a', url: 'https://example.test/{{env.TARGET_PATH}}' })]),
+      fakeEnvironment({ ...baseVariables, TARGET_PATH: 'from-the-adapter' }),
+      adapters,
+    );
+
+    await handler();
+
+    expect(sent.map(({ url }) => url)).toEqual(['https://example.test/from-the-adapter']);
+  });
+
+  it('runs every check in the environment the deploy names', async () => {
+    const { adapters, sent } = fakeAdapters();
+    const environmentsFile = [
+      'environments:',
+      '  staging:',
+      '    baseUrl: https://staging.example.test',
+      '',
+    ].join('\n');
+    const data = fakeData([check({ name: 'a', path: '/ok' })]);
+    const handler = createLambdaHandler(
+      {
+        ...data,
+        files: [...data.files, { path: 'monitors/environments.yml', text: environmentsFile }],
+      },
+      fakeEnvironment({ ...baseVariables, [runnerEnvironmentVariables.environment]: 'staging' }),
+      adapters,
+    );
+
+    await handler();
+
+    expect(sent.map(({ url }) => url)).toEqual(['https://staging.example.test/ok']);
+  });
+
+  it('uses the refusing sandbox when the bundle has no scripts', async () => {
+    const { adapters } = fakeAdapters();
+    const handler = createLambdaHandler(
+      fakeData([check({ name: 'a', script: 'log(1)' })]),
+      fakeEnvironment(baseVariables),
+      adapters,
+    );
+
+    const summary = await handler();
+
+    expect(summary).toMatchObject({ checks: 1, failed: 1 });
+  });
+
+  it('names the report s3://<bucket>/reports/<time>.html on the card', async () => {
+    const { adapters, s3Client, sent } = fakeAdapters();
+    const handler = createLambdaHandler(
+      fakeData([check({ name: 'a', status: 500, isRouted: true })]),
+      fakeEnvironment({ ...baseVariables, SLACK_HOOK: slackHook }),
+      adapters,
+    );
+
+    const summary = await handler();
+
+    const reportKey = [...s3Client.objects.keys()].find((key) => key.includes('/reports/'));
+    expect(reportKey).toMatch(/^monitor-bucket\/reports\/\d{4}-\d{2}-\d{2}T[\d-]+\.\d{3}Z\.html$/);
+    const card = sent.find(({ url }) => url === slackHook);
+    expect(summary.messagesSent).toBe(1);
+    expect(new TextDecoder().decode(card?.body)).toContain(`s3://${reportKey}`);
+  });
+
+  it('fails the cold start without echoing a value when the bucket is unset or malformed', () => {
+    const { adapters } = fakeAdapters();
+    const build =
+      (variables: Record<string, string>): (() => unknown) =>
+      () =>
+        createLambdaHandler(fakeData([]), fakeEnvironment(variables), adapters);
+
+    expect(build({})).toThrow('STAINLEX_MONITOR_BUCKET is not set');
+    expect(build({ STAINLEX_MONITOR_BUCKET: 'secret-bucket/with-slash' })).toThrow(
+      /STAINLEX_MONITOR_BUCKET is not a bucket name/,
+    );
+    expect(build({ STAINLEX_MONITOR_BUCKET: 'secret-bucket/with-slash' })).not.toThrow(
+      /secret-bucket/,
+    );
+  });
+
+  it('fails the cold start when the bundle has scripts and Deno is not named', () => {
+    const { adapters } = fakeAdapters();
+
+    expect(() =>
+      createLambdaHandler(fakeData([], true), fakeEnvironment(baseVariables), adapters),
+    ).toThrow('STAINLEX_TOOLCHAIN_DENO is not set');
+  });
+});
