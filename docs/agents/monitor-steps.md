@@ -23,7 +23,7 @@ steps:
 ```
 
 - It takes only `use` (the other check's `name`), `variables`, `name` and `note`.
-- `variables` are set once the used steps have run, each a template read then: `userEmail: "{{emailFromResponse}}"`
+- `variables` are set once the used steps have run, each a template read then: `ownerMail: "{{mailFromResult}}"`
   makes a value the used check extracted visible under another name. A name with no value fails the last used step
   as `unresolvedVariable`.
 - The used steps run inline, in this check's environment and with its variables, so they see every variable set before
@@ -43,7 +43,7 @@ steps:
       method: GET
       url: https://api.example.test/me
       basicAuth:
-        username: "{{userEmail}}"
+        username: "{{ownerMail}}"
         password: "{{env.API_PASSWORD}}"
 ```
 

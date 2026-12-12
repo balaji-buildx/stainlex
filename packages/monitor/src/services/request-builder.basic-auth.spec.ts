@@ -10,8 +10,8 @@ const context: IStepContext = {
   scope: {
     builtIns: {},
     environmentVariables: {},
-    checkVariables: { userEmail: 'ada@example.test' },
-    extracted: { userPassword: 'pässword' },
+    checkVariables: { ownerMail: 'ada@example.test' },
+    extracted: { ownerCode: 'pässword' },
     environment: {},
   },
   baseUrl: null,
@@ -28,7 +28,7 @@ const context: IStepContext = {
 const request: IMonitorRequestConfig = {
   method: 'GET',
   url: 'https://api.example.test/me',
-  basicAuth: { username: '{{userEmail}}', password: '{{userPassword}}' },
+  basicAuth: { username: '{{ownerMail}}', password: '{{ownerCode}}' },
 };
 
 describe('RequestBuilderService, basicAuth (F48, 2026-12-12)', () => {

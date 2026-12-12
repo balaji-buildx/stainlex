@@ -28,7 +28,7 @@ export interface IMonitorStepConfig {
   use?: string;
   /**
    * On a `use` step only: variables set once the used steps have run, each a template read then, so
-   * `userEmail: "{{emailFromResponse}}"` makes a value the used check extracted visible under another name.
+   * `ownerMail: "{{mailFromResult}}"` makes a value the used check extracted visible under another name.
    */
   variables?: Record<string, string>;
   /** This step's timeout in milliseconds, replacing the check's. */

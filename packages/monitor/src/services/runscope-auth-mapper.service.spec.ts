@@ -30,12 +30,12 @@ describe('RunscopeAuthMapperService (mapping page section 7)', () => {
 
   it('maps Basic auth built from variables to basicAuth with the templates, exact with no action', () => {
     const mapped = authMapper.mapStepAuth(
-      { auth_type: 'basic', username: '{{userEmail}}', password: '{{userPassword}}' },
+      { auth_type: 'basic', username: '{{ownerMail}}', password: '{{ownerCode}}' },
       authSite,
       'checkout step 0',
     );
     expect(mapped.value).toEqual({
-      basicAuth: { username: '{{userEmail}}', password: '{{userPassword}}' },
+      basicAuth: { username: '{{ownerMail}}', password: '{{ownerCode}}' },
     });
     expect(mapped.items).toHaveLength(1);
     expect(mapped.items[0]).toMatchObject({ conversion: ImportConversion.exact, action: null });

@@ -570,7 +570,7 @@ describe('ImportSecretService and basicAuth (2026-12-12)', () => {
         request: {
           method: 'GET',
           url: 'https://api.example.com/me',
-          basicAuth: { username: '{{userEmail}}', password: 'hunter2' },
+          basicAuth: { username: '{{ownerMail}}', password: 'hunter2' },
         },
       },
     ]);
@@ -578,7 +578,7 @@ describe('ImportSecretService and basicAuth (2026-12-12)', () => {
     const outcome = importSecret.moveSecrets(file, noEnvironments);
 
     expect(outcome.file.steps[0]?.request?.basicAuth).toEqual({
-      username: '{{userEmail}}',
+      username: '{{ownerMail}}',
       password: '{{env.RUNSCOPE_PASSWORD}}',
     });
   });

@@ -138,7 +138,7 @@ describe('RunscopeExportReaderService', () => {
   const realShapedExport = {
     name: 'Get a deck',
     version: '1.0',
-    exported_at: 1575567199,
+    exported_at: 1700000000,
     description: null,
     trigger_url: 'https://api.runscope.com/radar/00000000-0000-4000-8000-000000000001/trigger',
     steps: [

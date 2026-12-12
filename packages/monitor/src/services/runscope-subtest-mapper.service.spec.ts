@@ -37,7 +37,7 @@ const subtest = (overrides: Partial<IRunscopeStep> = {}): IRunscopeStep => ({
   note: '',
   skipped: false,
   assertions: [{ source: 'response_json', property: 'result', comparison: 'equal', value: 'pass' }],
-  variables: [{ source: 'response_json', property: 'variables.userEmail', name: 'userEmail' }],
+  variables: [{ source: 'response_json', property: 'variables.ownerMail', name: 'ownerMail' }],
   scripts: [],
   before_scripts: [],
   ...overrides,
@@ -80,7 +80,7 @@ describe('RunscopeSubtestMapperService (F48, 2026-12-12)', () => {
     const mapped = map(
       subtest({
         variables: [
-          { source: 'response_json', property: 'variables.emailFromResponse', name: 'userEmail' },
+          { source: 'response_json', property: 'variables.mailFromResult', name: 'ownerMail' },
           { source: 'response_json', property: 'variables.token', name: 'token' },
         ],
         note: 'sign in',
@@ -88,7 +88,7 @@ describe('RunscopeSubtestMapperService (F48, 2026-12-12)', () => {
     );
     expect(mapped.value).toEqual({
       use: 'create-user',
-      variables: { userEmail: '{{emailFromResponse}}' },
+      variables: { ownerMail: '{{mailFromResult}}' },
       note: 'sign in',
     });
     expect(mapped.items.find((item) => item.sourcePath === '/steps/0/variables/0')).toMatchObject({
