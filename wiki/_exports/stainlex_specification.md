@@ -13164,6 +13164,14 @@ the cache read-only and point `DENO_DIR` at the cache. No fallback was taken. Ha
 `DENO_DIR` to `/tmp` once per cold start and the bundle summary would count its 107 MB against `/tmp`'s 512 MB minimum.
 Not tested here: Lambda's own runtime, its memory limit and its file ownership (the spike is the Linux layout only).
 
+*Note 2026-12-12, M16 built; sign-off pending (task 1062):* the serverless runners (AWS Lambda, Cloudflare Workers,
+GCP Cloud Run) are built and merged into `m13-monitor`, with main merged in. The staged gate is green on Windows: install,
+harness, lint, typecheck, build, toolchains, the unit, unit-process and e2e projects, determinism (36 fixtures identical
+to the 33ae744a baseline), `verify-wiki`, `generate-exports` and `check-phase-gate.py --self-test`. One unit check (M17)
+and 11 e2e tests failed on the first run; M17 was fixed by sharing one `specPointerService` instance, and the e2e
+failures were stale offline seeds, which passed after a seed refresh (6 files, 91 tests). The open items are on the
+[proof page](../07-implementation/phase-3/m16-serverless-runners-proof-v1.md). The maintainer's sign-off is pending.
+
 ---
 
 **Depends on:** [F1](f01-openapi-ingestion.md), [F4](f04-diagnostics.md), [F6](f06-resources-and-methods.md),
