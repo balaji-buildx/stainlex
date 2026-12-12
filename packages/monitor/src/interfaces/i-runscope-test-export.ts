@@ -7,6 +7,11 @@ import type { IRunscopeStep } from './i-runscope-step.js';
  * The same shape is a test's detail from the API (task 951), which also carries the keys below marked UNCONFIRMED.
  */
 export interface IRunscopeTestExport {
+  /**
+   * The test's id, which the API's test detail carries and an export does not. The BlazeMeter test-detail spec shows
+   * a run's `test_uuid` equal to this id and different from the uuid in `trigger_url` (retrieved 2026-12-12).
+   */
+  id?: string;
   /** The test name. */
   name: string;
   /**

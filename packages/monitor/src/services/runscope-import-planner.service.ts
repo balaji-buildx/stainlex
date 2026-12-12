@@ -10,6 +10,7 @@ import type { IPlannedFile } from '../interfaces/i-planned-file.js';
 import type { IRunscopeImportRun } from '../interfaces/i-runscope-import-run.js';
 import type { IRunscopeImportScope } from '../interfaces/i-runscope-import-scope.js';
 import type { IRunscopeImportSource } from '../interfaces/i-runscope-import-source.js';
+import type { IRunscopeSubtestTarget } from '../interfaces/i-runscope-subtest-target.js';
 import type { ISecretMoveOutcome } from '../interfaces/i-secret-move-outcome.js';
 import type { CheckFileWriterService } from './check-file-writer.service.js';
 import type { RunscopeBucketMapperService } from './runscope-bucket-mapper.service.js';
@@ -79,6 +80,7 @@ export class RunscopeImportPlannerService {
       version: scope.version,
       movedSecrets: moves.flatMap((moved) => moved.movedSecrets),
       keptValues: moves.flatMap((moved) => moved.keptValues),
+      subtestStubs: [...bucket.subtestTargets.values()].filter(({ isImported }) => !isImported),
     };
     const fidelity = this.reportService.countFidelity(items);
     const checks = mappedTests
@@ -90,6 +92,7 @@ export class RunscopeImportPlannerService {
         checks,
         moves.at(-1)?.environments ?? environmentsMove.environments,
       ),
+      ...context.subtestStubs.map((target) => this.renderStub(scope.bucketSlug, target)),
       {
         path: reportPath,
         text: this.reportService.toMarkdown(items, fidelity, context),
@@ -146,6 +149,35 @@ export class RunscopeImportPlannerService {
       mappedTests.push(mappedTest);
     }
     return mappedTests;
+  }
+
+  /**
+   * The stub check of a subtest target not in the import (F48, 2026-12-12): one 1-second pause, so a check that uses
+   * it loads, while its header comment and description name the test to import in its place.
+   *
+   * @param bucketSlug - names the bucket in the header comment.
+   * @param target - the subtest target.
+   * @returns the planned `<runscope-test-uuid>.monitor.yml`.
+   */
+  private renderStub(bucketSlug: string, target: IRunscopeSubtestTarget): IPlannedFile {
+    const { uuid, bucketKey, checkName } = target;
+    const check: IMonitorCheckFile = {
+      name: checkName,
+      description: `Stub for Runscope test ${uuid} in bucket ${bucketKey}, which this import did not include.`,
+      steps: [
+        { pause: '1s', note: 'Stub: replace with the steps of the Runscope test named above.' },
+      ],
+    };
+    const header = [
+      `Imported from Runscope bucket ${bucketSlug}`,
+      `Stub: import Runscope test ${uuid} from bucket ${bucketKey}, then replace this file with its check,`,
+      `keeping the name ${checkName}, or point each "use: ${checkName}" at the imported check.`,
+    ].join('\n');
+    return {
+      path: `${checkName}.monitor.yml`,
+      text: this.checkWriter.toYaml(check, header),
+      check,
+    };
   }
 
   /**

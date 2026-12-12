@@ -9,10 +9,12 @@ import type { IMonitorExtractionConfig } from '../interfaces/i-monitor-extractio
 import type { IMonitorRequestConfig } from '../interfaces/i-monitor-request-config.js';
 import type { IMonitorStepConfig } from '../interfaces/i-monitor-step-config.js';
 import type { IRunscopeStep } from '../interfaces/i-runscope-step.js';
+import type { IRunscopeSubtestTarget } from '../interfaces/i-runscope-subtest-target.js';
 import type { ImportItemBuilderService } from './import-item-builder.service.js';
 import type { RunscopeAssertionMapperService } from './runscope-assertion-mapper.service.js';
 import type { RunscopeExtractionMapperService } from './runscope-extraction-mapper.service.js';
 import type { RunscopePayloadMapperService } from './runscope-payload-mapper.service.js';
+import { RunscopeSubtestMapperService } from './runscope-subtest-mapper.service.js';
 
 /** The methods a request may use (appendix A.2). */
 const requestMethods: ReadonlySet<string> = new Set([
@@ -35,6 +37,9 @@ const pauseSeconds = { min: 1, max: 180 };
 
 /** Maps one Runscope step to a check-file step (mapping page section 1). */
 export class RunscopeStepMapperService {
+  /** Maps a subtest step to a `use` step; built here, as it needs only the item builder. */
+  private readonly subtestMapper: RunscopeSubtestMapperService;
+
   /**
    * @param itemBuilder - builds the items.
    * @param payloadMapper - maps headers, query and body.
@@ -46,17 +51,25 @@ export class RunscopeStepMapperService {
     private readonly payloadMapper: RunscopePayloadMapperService,
     private readonly assertionMapper: RunscopeAssertionMapperService,
     private readonly extractionMapper: RunscopeExtractionMapperService,
-  ) {}
+  ) {
+    this.subtestMapper = new RunscopeSubtestMapperService(itemBuilder);
+  }
 
   /**
-   * Maps a step. Step types other than `request` and `pause` are `manual` and not written; so is a request that
-   * cannot be written. Script text is mapped by `RunscopeScriptMapperService`.
+   * Maps a step. A `subtest` becomes a `use` step (`RunscopeSubtestMapperService`); step types other than `request`,
+   * `pause` and `subtest` are `manual` and not written; so is a request that cannot be written. Script text is mapped
+   * by `RunscopeScriptMapperService`.
    *
    * @param step - the Runscope step.
    * @param site - the step's site; its `stepIndex` is the step's index.
+   * @param subtestTargets - each subtest's target by `test_uuid` (`IMappedBucket.subtestTargets`).
    * @returns the step, or `null` when the step is not written, with every finding.
    */
-  mapStep(step: IRunscopeStep, site: IImportSite): IMappedValue<IMonitorStepConfig> {
+  mapStep(
+    step: IRunscopeStep,
+    site: IImportSite,
+    subtestTargets: ReadonlyMap<string, IRunscopeSubtestTarget>,
+  ): IMappedValue<IMonitorStepConfig> {
     const at = this.itemBuilder.child(site, 'step_type');
     const stepType = stepTypesByName.get(step.step_type);
     if (stepType === RunscopeStepType.request) {
@@ -64,6 +77,9 @@ export class RunscopeStepMapperService {
     }
     if (stepType === RunscopeStepType.pause) {
       return this.mapPause(step, site);
+    }
+    if (stepType === RunscopeStepType.subtest) {
+      return this.subtestMapper.mapSubtest(step, site, subtestTargets);
     }
     return { value: null, items: [this.reportUnsupportedType(step.step_type, at)] };
   }

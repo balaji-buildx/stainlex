@@ -9,7 +9,7 @@ import { stepMapper, stepSite } from './runscope-mapper.spec-support.js';
 
 const request: IRunscopeStep = { step_type: 'request', method: 'GET', url: '{{baseUrl}}/health' };
 const map = (step: IRunscopeStep): IMappedValue<IMonitorStepConfig> =>
-  stepMapper.mapStep(step, stepSite);
+  stepMapper.mapStep(step, stepSite, new Map());
 const conversions = (step: IRunscopeStep): ImportConversion[] =>
   map(step).items.map((item) => item.conversion);
 
@@ -40,7 +40,7 @@ describe('RunscopeStepMapperService, step types (mapping page section 1)', () =>
     expect(map({ step_type: 'pause', duration: 0 }).value).toBeNull();
   });
 
-  it.each(['condition', 'subtest', 'ghost'])(
+  it.each(['condition', 'ghost'])(
     'reports step_type %s as manual and writes nothing',
     (stepType) => {
       const mapped = map({ step_type: stepType });
@@ -50,6 +50,15 @@ describe('RunscopeStepMapperService, step types (mapping page section 1)', () =>
       expect(mapped.items[0]?.sourcePath).toBe('/steps/0/step_type');
     },
   );
+
+  it('reports a subtest with no target test as manual and writes nothing', () => {
+    const mapped = map({ step_type: 'subtest' });
+    expect(mapped.value).toBeNull();
+    expect(mapped.items[0]).toMatchObject({
+      sourcePath: '/steps/0/test_uuid',
+      conversion: ImportConversion.manual,
+    });
+  });
 
   it.each(['mcp', 'websocket', 'curl', 'incoming'])(
     'reports the newer step type %s as manual with the assumption',

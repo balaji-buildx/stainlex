@@ -45,6 +45,15 @@ export const runscopeManualAuthTypes: ReadonlyMap<string, IManualConversion> = n
  */
 export const runscopeTemplateFunctionPattern = /\{\{\s*[A-Za-z_]\w*\([^{}]*\)\s*\}\}/g;
 
+/**
+ * A test's `trigger_url`, `https://api.runscope.com/radar/<uuid>/trigger`; group 1 is the uuid a subtest's `test_uuid`
+ * is matched against (F48, 2026-12-12).
+ */
+export const runscopeTriggerUrlPattern = /\/radar\/([^/]+)\/trigger/;
+
+/** The name of the stub check written for a subtest whose test is not in the import: this, then the test's uuid. */
+export const runscopeSubtestStubPrefix = 'runscope-test-';
+
 /** The Slack `integration_type` value; UNCONFIRMED (`integration.type:slack`). */
 export const runscopeSlackIntegrationType = 'slack';
 

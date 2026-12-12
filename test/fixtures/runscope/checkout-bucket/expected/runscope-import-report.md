@@ -353,6 +353,10 @@ Imported 2026-12-11 by stainlex 0.0.0 from checkout-bucket/tests.json, environme
 - `/environments/Production/variables/webhookSecret`: A secret-shaped value moved to {{env.RUNSCOPE_WEBHOOK_SECRET}}. Set the environment variable RUNSCOPE_WEBHOOK_SECRET where the check runs.
 - `/steps/2/assertions/1/comparison` (`order-history` step 2): "has_key" is UNCONFIRMED (assertion.comparison:has_key); matched to hasKey by the documented name. Confirm the name against a real Runscope export.
 
+## Subtest targets to import
+
+None.
+
 ## Secrets moved to env
 
 - `RUNSCOPE_API_KEY` at `/environments/Production/variables/apiKey`

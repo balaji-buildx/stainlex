@@ -13,7 +13,7 @@ const text: SchemaObject = { type: 'string' };
 /** An array of strings. */
 const textList: SchemaObject = { type: 'array', items: text };
 
-/** A string, or `null`, which a real export writes for an absent value (`description`, a variable `name`). */
+/** A string, or `null`, which a real export writes for an absent value (`description`, a variable `name`, `trigger_token`). */
 const nullableText: SchemaObject = { type: ['string', 'null'] };
 
 /** A map of name to an array of strings (headers, form, args); the value shape is UNCONFIRMED. */
@@ -113,6 +113,12 @@ const stepSchema = (isLenient: boolean): SchemaObject =>
       },
       scripts: scriptListSchema(isLenient),
       before_scripts: scriptListSchema(isLenient),
+      test_uuid: text,
+      bucket_key: text,
+      environment_uuid: text,
+      use_parent_environment: { type: 'boolean' },
+      params: { type: 'array' },
+      trigger_token: nullableText,
     },
     ['step_type'],
   );
@@ -125,6 +131,7 @@ const testExportSchema = (isLenient: boolean): SchemaObject =>
   objectSchema(
     isLenient,
     {
+      id: text,
       name: text,
       version: { type: ['string', 'number'] },
       exported_at: { type: 'number' },

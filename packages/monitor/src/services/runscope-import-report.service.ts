@@ -5,6 +5,7 @@ import type { IImportItem } from '../interfaces/i-import-item.js';
 import type { IImportReportContext } from '../interfaces/i-import-report-context.js';
 import type { IKeptValue } from '../interfaces/i-kept-value.js';
 import type { IMovedSecret } from '../interfaces/i-moved-secret.js';
+import type { IRunscopeSubtestTarget } from '../interfaces/i-runscope-subtest-target.js';
 import type { IRunscopeTestFidelity } from '../interfaces/i-runscope-test-fidelity.js';
 
 /** The engine note the report states once (design decision U-5). */
@@ -94,6 +95,7 @@ export class RunscopeImportReportService {
         this.renderItems(attentionFree, (item) => item.conversion === ImportConversion.withChanges),
       ),
       ...this.renderSection('Needs attention', this.renderAttention(needsAttention)),
+      ...this.renderSection('Subtest targets to import', this.renderStubs(context.subtestStubs)),
       ...this.renderSection('Secrets moved to env', this.renderSecrets(context.movedSecrets)),
       ...this.renderSection(
         'Values kept as plain text — review',
@@ -169,6 +171,14 @@ export class RunscopeImportReportService {
         `- \`${item.sourcePath}\`${this.testSuffix(item)}: ${this.oneLine(item.reason)} ${this.oneLine(item.action ?? '')}`,
     );
     return [...new Set(lines)];
+  }
+
+  /** Each subtest target not in the import: its uuid, its bucket and the stub check written for it. */
+  private renderStubs(stubs: readonly IRunscopeSubtestTarget[]): string[] {
+    return stubs.map(
+      ({ uuid, bucketKey, checkName }) =>
+        `- \`${uuid}\` in bucket \`${bucketKey}\`: import this test; the stub \`${checkName}.monitor.yml\` stands in for it until then.`,
+    );
   }
 
   /** The environment variable and where it is used; never a value. */

@@ -60,7 +60,11 @@ the value in a before script instead. The BlazeMeter test-detail spec
 (<https://help.blazemeter.com/apidocs/api-monitoring/tests_test_detail.htm>, retrieved 2026-12-12) agrees that
 `version` is `"1.0"`, `description` may be `null` and `exported_at` is in epoch seconds. Where
 [raw 10](../99-method/raw/10-monitor-research.md) lists any of these names as UNCONFIRMED, this evidence supersedes
-those rows; raw 10 itself is not edited. Every other UNCONFIRMED name below stays UNCONFIRMED. Real exports write
+those rows; raw 10 itself is not edited. Every other UNCONFIRMED name below stays UNCONFIRMED. Which id `test_uuid` holds: in the
+real export all 23 subtests name one test, `7df1d82b-…`, that is in neither file, so no `trigger_url` uuid of the
+33 tests matches; the BlazeMeter test-detail spec shows a run's `test_uuid` equal to the test's `id` and different
+from the uuid in its `trigger_url`. An export carries no `id`, so the importer matches `test_uuid` against both a
+test's `id` (API pulls) and its `trigger_url` uuid; which one exports use stays UNCONFIRMED. Real exports write
 `empty` and `not_empty`, where the synthetic fixtures guessed `is_empty` and `is_not_empty`; the importer reads both.
 
 ## 1. Steps
@@ -70,7 +74,7 @@ those rows; raw 10 itself is not edited. Every other UNCONFIRMED name below stay
 | `step_type: request` | `request` step | exact | [§1.2](../99-method/raw/10-monitor-research.md) |
 | `step_type: pause` | `pause` step. Runscope's limit is 1–180 s (guide) or 1–120 s (API reference), a conflict. A pause in range is the same wait (graded exact, 2026-12-12) | exact | [§1.2](../99-method/raw/10-monitor-research.md) |
 | `step_type: condition` | No equivalent in phase 1 | manual | [§1.2](../99-method/raw/10-monitor-research.md) |
-| `step_type: subtest` | No equivalent in phase 1 | manual | [§1.2](../99-method/raw/10-monitor-research.md) |
+| `step_type: subtest` | A `use: <check>` step (2026-12-12, the maintainer's ruling): the test's steps run inline in the caller's environment and variables. The target is the imported test whose `id` or `trigger_url` uuid is `test_uuid`; otherwise a stub check `runscope-test-<uuid>` is written and listed under "Subtest targets to import". `result equal pass` and a `variables.<name>` read under the same name are kept; other assertions, renamed variables, `params`, scripts and another environment are named under "Needs attention" | with changes | [§1.2](../99-method/raw/10-monitor-research.md), real export |
 | Conditional loop (at most 100 iterations or 11 minutes) | No equivalent in phase 1 | manual | [§1.2](../99-method/raw/10-monitor-research.md) |
 | Ghost Inspector step | Not supported. It needs a connected account | manual | [§1.2](../99-method/raw/10-monitor-research.md) |
 | Newer steps: MCP, WebSocket, cURL, incoming request | Not supported in phase 1. A cURL step may be convertible to `request`; UNCONFIRMED | manual | [§1.2](../99-method/raw/10-monitor-research.md) |

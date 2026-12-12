@@ -1,6 +1,7 @@
 import type { IImportItem } from './i-import-item.js';
 import type { IMappedBucketEnvironment } from './i-mapped-bucket-environment.js';
 import type { IMappedBucketSchedule } from './i-mapped-bucket-schedule.js';
+import type { IRunscopeSubtestTarget } from './i-runscope-subtest-target.js';
 import type { IRunscopeTestExport } from './i-runscope-test-export.js';
 
 /**
@@ -17,6 +18,8 @@ export interface IMappedBucket {
    * the slug is empty (final review B-I3).
    */
   checkNames: ReadonlyMap<IRunscopeTestExport, string>;
+  /** Each subtest's target test by its `test_uuid`: an imported test's check, or a stub (F48, 2026-12-12). */
+  subtestTargets: ReadonlyMap<string, IRunscopeSubtestTarget>;
   /** The findings of the environments, the schedules and the unknown keys. */
   items: IImportItem[];
 }

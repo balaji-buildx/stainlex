@@ -1,0 +1,110 @@
+import { describe, expect, it } from 'vitest';
+
+import { ImportConversion } from '../enums/import-conversion.enum.js';
+import type { IMappedValue } from '../interfaces/i-mapped-value.js';
+import type { IMonitorStepConfig } from '../interfaces/i-monitor-step-config.js';
+import type { IRunscopeStep } from '../interfaces/i-runscope-step.js';
+import type { IRunscopeSubtestTarget } from '../interfaces/i-runscope-subtest-target.js';
+import { stepMapper, stepSite } from './runscope-mapper.spec-support.js';
+
+const importedUuid = '00000000-0000-4000-8000-0000000000a1';
+const missingUuid = '00000000-0000-4000-8000-0000000000b2';
+const targets: ReadonlyMap<string, IRunscopeSubtestTarget> = new Map([
+  [
+    importedUuid,
+    { uuid: importedUuid, bucketKey: 'bucket1', checkName: 'create-user', isImported: true },
+  ],
+  [
+    missingUuid,
+    {
+      uuid: missingUuid,
+      bucketKey: 'bucket2',
+      checkName: `runscope-test-${missingUuid}`,
+      isImported: false,
+    },
+  ],
+]);
+
+/** A subtest step as a real export writes it (F48 import hardening, 2026-12-12), hand-written. */
+const subtest = (overrides: Partial<IRunscopeStep> = {}): IRunscopeStep => ({
+  step_type: 'subtest',
+  test_uuid: importedUuid,
+  bucket_key: 'bucket1',
+  environment_uuid: '',
+  use_parent_environment: true,
+  trigger_token: null,
+  params: [],
+  note: '',
+  skipped: false,
+  assertions: [{ source: 'response_json', property: 'result', comparison: 'equal', value: 'pass' }],
+  variables: [{ source: 'response_json', property: 'variables.userEmail', name: 'userEmail' }],
+  scripts: [],
+  before_scripts: [],
+  ...overrides,
+});
+
+const map = (step: IRunscopeStep): IMappedValue<IMonitorStepConfig> =>
+  stepMapper.mapStep(step, stepSite, targets);
+
+describe('RunscopeSubtestMapperService (F48, 2026-12-12)', () => {
+  it('maps a subtest of an imported test to use: its check, with changes and no action', () => {
+    const mapped = map(subtest());
+    expect(mapped.value).toEqual({ use: 'create-user' });
+    expect(mapped.items.find((item) => item.sourcePath === '/steps/0/test_uuid')).toMatchObject({
+      conversion: ImportConversion.withChanges,
+      action: null,
+    });
+    expect(mapped.items.some((item) => item.conversion === ImportConversion.manual)).toBe(false);
+  });
+
+  it('maps a subtest of a test not in the import to use: its stub, naming the test to import', () => {
+    const mapped = map(subtest({ test_uuid: missingUuid, bucket_key: 'bucket2' }));
+    expect(mapped.value).toEqual({ use: `runscope-test-${missingUuid}` });
+    const target = mapped.items.find((item) => item.sourcePath === '/steps/0/test_uuid');
+    expect(target?.conversion).toBe(ImportConversion.withChanges);
+    expect(target?.action).toContain(missingUuid);
+    expect(target?.action).toContain('bucket2');
+  });
+
+  it('keeps result equal pass and a same-named variable as exact', () => {
+    const items = map(subtest()).items;
+    expect(items.find((item) => item.sourcePath === '/steps/0/assertions/0')?.conversion).toBe(
+      ImportConversion.exact,
+    );
+    expect(items.find((item) => item.sourcePath === '/steps/0/variables/0')?.conversion).toBe(
+      ImportConversion.exact,
+    );
+  });
+
+  it('names a renamed variable, another assertion, params and another environment as needing attention', () => {
+    const mapped = map(
+      subtest({
+        use_parent_environment: false,
+        environment_uuid: 'env-9',
+        params: [{ name: 'a', value: '1' }],
+        assertions: [{ source: 'response_status', comparison: 'equal_number', value: 200 }],
+        variables: [
+          { source: 'response_json', property: 'variables.emailFromResponse', name: 'userEmail' },
+        ],
+        scripts: ['log(1);'],
+        note: 'sign in',
+      }),
+    );
+    expect(mapped.value).toEqual({ use: 'create-user', note: 'sign in' });
+    const flagged = mapped.items
+      .filter((item) => item.action !== null)
+      .map((item) => item.sourcePath)
+      .sort();
+    expect(flagged).toEqual([
+      '/steps/0/assertions/0',
+      '/steps/0/params',
+      '/steps/0/scripts',
+      '/steps/0/use_parent_environment',
+      '/steps/0/variables/0',
+    ]);
+    expect(mapped.items.every((item) => item.conversion !== ImportConversion.manual)).toBe(true);
+    expect(
+      mapped.items.find((item) => item.sourcePath === '/steps/0/variables/0')?.action,
+    ).toContain('{{emailFromResponse}}');
+  });
+});

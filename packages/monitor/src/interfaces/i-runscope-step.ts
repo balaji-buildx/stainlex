@@ -1,3 +1,5 @@
+import type { JsonValue } from '@stainlex/config';
+
 import type { IRunscopeAssertion } from './i-runscope-assertion.js';
 import type { IRunscopeAuth } from './i-runscope-auth.js';
 import type { IRunscopeMultipartPart } from './i-runscope-multipart-part.js';
@@ -52,4 +54,16 @@ export interface IRunscopeStep {
   scripts?: Array<string | IRunscopeScript>;
   /** The before-request scripts, in either form `scripts` takes. Added by the API detail (raw 10 section 1.4). */
   before_scripts?: Array<string | IRunscopeScript>;
+  /** A subtest's test: the uuid in that test's `trigger_url`. Confirmed by a real export (2026-12-12). */
+  test_uuid?: string;
+  /** A subtest's bucket key. */
+  bucket_key?: string;
+  /** The environment a subtest runs in; `''` when it shares the caller's. */
+  environment_uuid?: string;
+  /** Whether a subtest runs in the caller's environment. */
+  use_parent_environment?: boolean;
+  /** A subtest's parameters; a real export writes `[]`, so their shape is UNCONFIRMED. */
+  params?: JsonValue[];
+  /** A subtest's trigger token; a real export writes `null`. */
+  trigger_token?: string | null;
 }

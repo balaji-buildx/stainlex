@@ -1,5 +1,6 @@
 import type { IKeptValue } from './i-kept-value.js';
 import type { IMovedSecret } from './i-moved-secret.js';
+import type { IRunscopeSubtestTarget } from './i-runscope-subtest-target.js';
 
 /**
  * What the Runscope import report names besides the import items (F48, appendix C.4, appendix 2 J.4): where the
@@ -14,4 +15,6 @@ export interface IImportReportContext {
   movedSecrets: readonly IMovedSecret[];
   /** The plain values left as written, listed for review. */
   keptValues: readonly IKeptValue[];
+  /** The subtest targets not in the import, each written as a stub check, listed to import (F48, 2026-12-12). */
+  subtestStubs: readonly IRunscopeSubtestTarget[];
 }

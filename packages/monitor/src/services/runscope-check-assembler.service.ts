@@ -1,3 +1,4 @@
+import { RunscopeStepType } from '../enums/runscope-step-type.enum.js';
 import type { IImportItem } from '../interfaces/i-import-item.js';
 import type { IImportSite } from '../interfaces/i-import-site.js';
 import type { IMappedBucket } from '../interfaces/i-mapped-bucket.js';
@@ -8,6 +9,7 @@ import type { IMonitorCheckFile } from '../interfaces/i-monitor-check-file.js';
 import type { IMonitorEnvironmentsFile } from '../interfaces/i-monitor-environments-file.js';
 import type { IMonitorStepConfig } from '../interfaces/i-monitor-step-config.js';
 import type { IMonitorStepScriptsConfig } from '../interfaces/i-monitor-step-scripts-config.js';
+import type { IRunscopeStepMappingContext } from '../interfaces/i-runscope-step-mapping-context.js';
 import type { IRunscopeTestExport } from '../interfaces/i-runscope-test-export.js';
 import type { ISecretMoveOutcome } from '../interfaces/i-secret-move-outcome.js';
 import type { ImportItemBuilderService } from './import-item-builder.service.js';
@@ -116,7 +118,7 @@ export class RunscopeCheckAssemblerService {
         ...environment.mapped.checkSettings,
       }),
       ...(schedule !== null && { schedule: schedule.mapped.schedule }),
-      steps: this.mapSteps(test, name, levels, items),
+      steps: this.mapSteps(test, name, { levels, subtestTargets: bucket.subtestTargets }, items),
     };
     const moved = this.importSecret.moveSecrets(file, previous.environments, previous.secretNames);
     return { items, moved };
@@ -158,11 +160,14 @@ export class RunscopeCheckAssemblerService {
     return parent === undefined ? [environment] : [parent, environment];
   }
 
-  /** Maps the steps in order, filing their findings under the check's name; an unwritable step is left out. */
+  /**
+   * Maps the steps in order, filing their findings under the check's name; an unwritable step is left out. A subtest's
+   * scripts are reported by the subtest mapper, so none is attached to its `use` step.
+   */
   private mapSteps(
     test: IRunscopeTestExport,
     checkName: string,
-    levels: readonly IMappedBucketEnvironment[],
+    { levels, subtestTargets }: IRunscopeStepMappingContext,
     items: IImportItem[],
   ): IMonitorStepConfig[] {
     const steps: IMonitorStepConfig[] = [];
@@ -173,8 +178,11 @@ export class RunscopeCheckAssemblerService {
         stepIndex,
         sourcePath: `/steps/${stepIndex}`,
       };
-      const mapped = this.stepMapper.mapStep(step, site);
-      const own = this.scriptMapper.mapStepScripts(step, site);
+      const mapped = this.stepMapper.mapStep(step, site, subtestTargets);
+      const own =
+        step.step_type === String(RunscopeStepType.subtest)
+          ? { value: null, items: [] }
+          : this.scriptMapper.mapStepScripts(step, site);
       items.push(...mapped.items, ...own.items);
       if (mapped.value === null) {
         return;

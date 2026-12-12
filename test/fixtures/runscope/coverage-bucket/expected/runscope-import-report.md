@@ -241,7 +241,7 @@ Imported 2026-12-11 by stainlex 0.0.0 from coverage-bucket/tests.json, environme
 - `/steps/2/auth` (`auth-body-flags` step 2): OAuth 2.0 is reported in phase 1. The auth type "oauth2" is UNCONFIRMED (auth.type:oauth2). Credentials are never copied. Fetch the token in an earlier request step, extract it, and send it as an Authorization header.
 - `/steps/2/step_type` (`every-step-type` step 2): A condition step has no equivalent in phase 1. Rebuild the step by hand, or run it in Runscope until it has an equivalent.
 - `/steps/3/auth` (`auth-body-flags` step 3): Client certificates are not supported in phase 1. The auth type "client_certificate" is UNCONFIRMED (auth.type:client_certificate). Credentials are never copied. Keep the test in Runscope until stainlex supports client certificates.
-- `/steps/3/step_type` (`every-step-type` step 3): A subtest step has no equivalent in phase 1. Rebuild the step by hand, or run it in Runscope until it has an equivalent.
+- `/steps/3/test_uuid` (`every-step-type` step 3): The subtest names no test (no test_uuid). Add a use step naming the check it should run, by hand.
 - `/steps/4/request/headers/Authorization` (`auth-body-flags` step 4): A secret-shaped value moved to {{env.RUNSCOPE_AUTHORIZATION}}. Set the environment variable RUNSCOPE_AUTHORIZATION where the check runs.
 - `/steps/4/request/json/secret` (`auth-body-flags` step 4): A secret-shaped value moved to {{env.RUNSCOPE_SECRET}}. Set the environment variable RUNSCOPE_SECRET where the check runs.
 - `/steps/4/step_type` (`every-step-type` step 4): A ghost step has no equivalent in phase 1. Rebuild the step by hand, or run it in Runscope until it has an equivalent.
@@ -253,6 +253,10 @@ Imported 2026-12-11 by stainlex 0.0.0 from coverage-bucket/tests.json, environme
 - `/steps/8/fragment` (`auth-body-flags` step 8): The meaning of fragment is UNCONFIRMED (shape:step.fragment). Check what the fragment does in Runscope and recreate it by hand.
 - `/steps/8/skipped` (`auth-body-flags` step 8): The meaning of skipped is UNCONFIRMED (shape:step.skipped); the step is converted and will run. Delete the step if Runscope did not run it.
 - `/steps/8/step_type` (`every-step-type` step 8): The step type "incoming" is a newer type, UNCONFIRMED (step_type:incoming), and not supported in phase 1. Rebuild the step by hand, or run it in Runscope until it has an equivalent.
+
+## Subtest targets to import
+
+None.
 
 ## Secrets moved to env
 

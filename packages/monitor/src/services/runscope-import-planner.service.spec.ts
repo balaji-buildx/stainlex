@@ -122,6 +122,65 @@ describe('RunscopeImportPlannerService (final review B-I1 to B-I3)', () => {
     expect(check?.check).not.toHaveProperty('description');
   });
 
+  it('maps subtests to use steps: an imported test by its trigger uuid, a missing one to a listed stub', async () => {
+    const missingUuid = '00000000-0000-4000-8000-0000000000b2';
+    const run = await planEditedBucket((tests) => {
+      const [first, second] = tests;
+      if (first !== undefined && second !== undefined) {
+        second.trigger_url =
+          'https://api.runscope.com/radar/00000000-0000-4000-8000-0000000000a1/trigger';
+        first.steps.unshift(
+          {
+            step_type: 'subtest',
+            test_uuid: '00000000-0000-4000-8000-0000000000a1',
+            bucket_key: 'auth1',
+          },
+          { step_type: 'subtest', test_uuid: missingUuid, bucket_key: 'other1' },
+        );
+      }
+    });
+
+    const caller = run.plannedFiles.find((file) => file.path === 'token-then-resource.monitor.yml');
+    expect(caller?.check?.steps.slice(0, 2)).toEqual([
+      { use: 'basic-auth-admin' },
+      { use: `runscope-test-${missingUuid}` },
+    ]);
+    const stub = run.plannedFiles.find(
+      (file) => file.path === `runscope-test-${missingUuid}.monitor.yml`,
+    );
+    expect(stub?.check?.name).toBe(`runscope-test-${missingUuid}`);
+    expect(stub?.text).toContain(missingUuid);
+    expect(stub?.text).toContain('other1');
+    const report = plannedText(run, 'runscope-import-report.md');
+    expect(report).toContain('## Subtest targets to import');
+    expect(report).toContain(`\`${missingUuid}\` in bucket \`other1\``);
+    const subtestItems = run.items.filter(
+      (item) => item.testName === 'token-then-resource' && (item.stepIndex ?? 9) < 2,
+    );
+    expect(subtestItems.map((item) => item.conversion)).toEqual([
+      ImportConversion.withChanges,
+      ImportConversion.withChanges,
+    ]);
+    expect(run.fidelity.map(({ test }) => test)).not.toContain(`runscope-test-${missingUuid}`);
+  });
+
+  it('matches a subtest by the test id the API detail carries, as the BlazeMeter spec shows', async () => {
+    const run = await planEditedBucket((tests) => {
+      const [first, second] = tests;
+      if (first !== undefined && second !== undefined) {
+        second.id = '00000000-0000-4000-8000-0000000000c3';
+        first.steps.unshift({
+          step_type: 'subtest',
+          test_uuid: '00000000-0000-4000-8000-0000000000c3',
+        });
+      }
+    });
+
+    const caller = run.plannedFiles.find((file) => file.path === 'token-then-resource.monitor.yml');
+    expect(caller?.check?.steps[0]).toEqual({ use: 'basic-auth-admin' });
+    expect(run.context.subtestStubs).toEqual([]);
+  });
+
   it('names a Runscope template function as needing attention, and moves nothing for it', async () => {
     const run = await planEditedBucket((tests) => {
       const step = tests[0]?.steps[0];

@@ -32,6 +32,14 @@ const context: IImportReportContext = {
     { environmentName: 'RUNSCOPE_API_KEY', sourcePath: '/environments/prod/variables/apiKey' },
   ],
   keptValues: [{ name: 'region', sourcePath: '/variables/region' }],
+  subtestStubs: [
+    {
+      uuid: '00000000-0000-4000-8000-0000000000b2',
+      bucketKey: 'other1',
+      checkName: 'runscope-test-00000000-0000-4000-8000-0000000000b2',
+      isImported: false,
+    },
+  ],
 };
 
 describe('RunscopeImportReportService', () => {
