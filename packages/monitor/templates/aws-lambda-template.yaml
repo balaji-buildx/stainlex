@@ -1,0 +1,171 @@
+# Scheduled monitors on AWS Lambda (F48, M16). Written by `stainlex monitor init --target aws-lambda` (stainlex
+# __STAINLEX_VERSION__) to `template.yaml`; edit it freely, `init` never overwrites it. EventBridge Scheduler invokes
+# the function every minute, and the function runs the monitors that are due, keeping their state and reports in
+# one S3 bucket so a failure or a recovery is reported once.
+#
+# You deploy this file with your own AWS credentials; stainlex never deploys it, holds a credential or hosts a
+# runner. Build the bundle with `stainlex monitor bundle --target aws-lambda`, keep this file beside its `function/`
+# directory (or edit `CodeUri`), then run `sam deploy --guided` and give each parameter below its value. No value is
+# ever written here: each environment name the checks read is a masked parameter mapped to a function variable.
+# `NoEcho` masks the parameter at deploy, but the value is still stored in the function's environment variables, so
+# anyone who can read the function's configuration can read it.
+# Instead of typing a value, a parameter may carry a Secrets Manager dynamic reference,
+# `{{resolve:secretsmanager:secret-id:SecretString:json-key}}` (raw 12 G6; UNCONFIRMED: that `NoEcho` masks a
+# parameter value, raw 12 G6, and that a parameter value may hold a dynamic reference).
+#
+# UNCONFIRMED, not pinned to a provider page (raw 12):
+# - G1: the status and error name of a throttled synchronous invoke.
+# - G2: whether Scheduler's Lambda target invokes synchronously or asynchronously, and the SAM spelling of
+#   `EventInvokeConfig` (raw 12 names only the function's asynchronous-invoke configuration).
+# - G3: that `s3:ListBucket` makes a missing state key answer 404, not 403 (it is confirmed for GetObject).
+# - G4: that a function may spawn the Deno binary from a layer.
+# - The basic execution managed policy, the Scheduler role's trust and invoke action, and the SAM keys
+#   `ReservedConcurrentExecutions`, `Architectures`, `LayerVersion`.
+#
+# Overlap: Lambda holds no run lease (the Lambda entry uses `NoRunLease`). Three guards stand instead: reserved
+# concurrency 1, `EventInvokeConfig` with no retry and an event age no longer than the one-minute schedule (raw 12
+# G1, G2: Lambda otherwise re-queues a throttled asynchronous invocation for up to six hours), and due selection
+# against the state in S3.
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: stainlex monitor runner (Lambda, EventBridge Scheduler, S3)
+
+Parameters:
+  ScheduleState:
+    Type: String
+    Default: ENABLED
+    AllowedValues: [ENABLED, DISABLED]
+    Description: Set to DISABLED to pause every monitor without deleting the stack.
+  # __ENVIRONMENT_NAMES_BEGIN__
+  __ENVIRONMENT_PARAMETER_ID__:
+    Type: String
+    NoEcho: true
+  # __ENVIRONMENT_NAMES_END__
+
+Resources:
+  MonitorFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      # nodejs22.x, nodejs24.x and nodejs26.x are listed as supported (raw 12 G4).
+      Runtime: nodejs24.x
+      Architectures: [x86_64]
+      CodeUri: function/
+      Handler: index.handler
+      MemorySize: 512
+      Timeout: 300
+      Role:
+        Fn::GetAtt: [MonitorRole, Arn]
+      ReservedConcurrentExecutions: 1
+      EventInvokeConfig:
+        MaximumRetryAttempts: 0
+        MaximumEventAgeInSeconds: 60
+      # DELETE this Layers block, and the STAINLEX_TOOLCHAIN_DENO variable below, along with the `DenoLayer`
+      # resource, when the bundle has no `layer/` directory: `init` does not read the bundle.
+      Layers:
+        - Ref: DenoLayer
+      Environment:
+        Variables:
+          STAINLEX_MONITOR_BUCKET:
+            Ref: MonitorBucket
+          # Part of the layer block above: a layer's `bin` is on `/opt/bin` (raw 12 G4).
+          STAINLEX_TOOLCHAIN_DENO: /opt/bin/deno
+          # Optional: run every check against one named environment, as `--env` does on the command line.
+          # MONITOR_ENVIRONMENT: production
+          # __ENVIRONMENT_NAMES_BEGIN__
+          __ENVIRONMENT_NAME__:
+            Ref: __ENVIRONMENT_PARAMETER_ID__
+          # __ENVIRONMENT_NAMES_END__
+
+  # DELETE this resource when the bundle has no `layer/` directory (see the Layers block above).
+  DenoLayer:
+    Type: AWS::Serverless::LayerVersion
+    Properties:
+      ContentUri: layer/
+      CompatibleRuntimes: [nodejs24.x]
+      CompatibleArchitectures: [x86_64]
+
+  MonitorSchedule:
+    Type: AWS::Scheduler::Schedule
+    Properties:
+      ScheduleExpression: rate(1 minute)
+      State:
+        Ref: ScheduleState
+      FlexibleTimeWindow:
+        Mode: 'OFF'
+      Target:
+        Arn:
+          Fn::GetAtt: [MonitorFunction, Arn]
+        RoleArn:
+          Fn::GetAtt: [MonitorScheduleRole, Arn]
+        RetryPolicy:
+          MaximumRetryAttempts: 0
+          MaximumEventAgeInSeconds: 60
+
+  MonitorBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+
+  # The function's role reaches this one bucket and nothing else. One statement lists both `bucket` and `bucket/*`:
+  # `ListBucket` acts on the bucket and the object actions on its keys, so each ARN is needed.
+  MonitorRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - Fn::Sub: arn:${AWS::Partition}:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+      Policies:
+        - PolicyName: MonitorBucketAccess
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action:
+                  - s3:GetObject
+                  - s3:PutObject
+                  - s3:DeleteObject
+                  - s3:ListBucket
+                Resource:
+                  - Fn::GetAtt: [MonitorBucket, Arn]
+                  - Fn::Sub: ${MonitorBucket.Arn}/*
+
+  # The scheduler's role may only invoke this function.
+  MonitorScheduleRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: scheduler.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: InvokeMonitorFunction
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: lambda:InvokeFunction
+                Resource:
+                  - Fn::GetAtt: [MonitorFunction, Arn]
+
+Outputs:
+  MonitorBucketName:
+    Description: The bucket that holds the state and the reports.
+    Value:
+      Ref: MonitorBucket

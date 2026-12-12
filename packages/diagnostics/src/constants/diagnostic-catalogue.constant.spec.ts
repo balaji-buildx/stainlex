@@ -158,6 +158,14 @@ describe('diagnosticCatalogue', () => {
     });
   });
 
+  it('catalogues Monitor/InitParameterIdCollision at Error, owner F48', () => {
+    expect(diagnosticCatalogue).toContainEqual({
+      code: 'Monitor/InitParameterIdCollision',
+      allowedSeverities: [DiagnosticSeverity.error],
+      owner: 'F48',
+    });
+  });
+
   it('catalogues Monitor/BundleScriptUnsupported at Error, owner F48', () => {
     expect(diagnosticCatalogue).toContainEqual({
       code: 'Monitor/BundleScriptUnsupported',
