@@ -11,3 +11,9 @@ export const bundledBuildSource: IMonitorBuildSource = {
   isVerbose: false,
   allowRemoteRefs: false,
 };
+
+/**
+ * The prefix a bundled runner keeps its run reports under in its bucket (M16 design S-5, appendix §C.3):
+ * `reports/<UTC start time>.html`.
+ */
+export const bundledReportsPrefix = 'reports';

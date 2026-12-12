@@ -9,7 +9,7 @@ import {
   PrecompiledValidatorBuilderService,
   renderMonitorDataModule,
 } from '@stainlex/monitor';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
   buildMonitorRuntimes,
@@ -56,10 +56,14 @@ function isWorkersRuntime(value: unknown): value is typeof WorkersEntry {
   return typeof value === 'object' && value !== null && 'default' in value;
 }
 
-/** Writes a bundle's data module, with the real pre-compiled validators, beside a built Workers runtime. */
-async function writeWorkersDataModule(runtimeDirectory: string, checks: string[]): Promise<void> {
+/** Writes a bundle's data module, with the real pre-compiled validators, beside a built runtime. */
+async function writeDataModule(
+  runtimeDirectory: string,
+  target: MonitorBundleTarget,
+  checks: string[],
+): Promise<void> {
   const dataModule = renderMonitorDataModule({
-    target: MonitorBundleTarget.cloudflareWorkers,
+    target,
     cliVersion: '1.2.3',
     files: checks.map((text, index) => ({ path: `monitors/check-${index}.monitor.yml`, text })),
     apiModel: null,
@@ -76,6 +80,7 @@ async function importRuntime(path: string): Promise<unknown> {
 }
 
 afterEach(async () => {
+  vi.unstubAllEnvs();
   await Promise.all(directories.splice(0).map((directory) => rm(directory, { recursive: true })));
 });
 
@@ -164,8 +169,13 @@ describe('the monitor runtime build', () => {
   it('exports only the handler from each runtime', async () => {
     const outDirectory = await createScratchDirectory();
     await buildMonitorRuntimes(outDirectory);
-    await writeWorkersDataModule(join(outDirectory, 'cloudflare-workers'), []);
-
+    await writeDataModule(
+      join(outDirectory, 'cloudflare-workers'),
+      MonitorBundleTarget.cloudflareWorkers,
+      [],
+    );
+    await writeDataModule(join(outDirectory, 'aws-lambda'), MonitorBundleTarget.awsLambda, []);
+    vi.stubEnv('STAINLEX_MONITOR_BUCKET', 'monitor-bucket');
     const lambda = await importRuntime(join(outDirectory, 'aws-lambda', 'index.mjs'));
     const workers = await importRuntime(join(outDirectory, 'cloudflare-workers', 'index.mjs'));
 
@@ -181,7 +191,7 @@ describe('the monitor runtime build', () => {
     const outDirectory = await createScratchDirectory();
     await buildMonitorRuntimes(outDirectory);
     const runtimeDirectory = join(outDirectory, 'cloudflare-workers');
-    await writeWorkersDataModule(runtimeDirectory, [
+    await writeDataModule(runtimeDirectory, MonitorBundleTarget.cloudflareWorkers, [
       buildSpecCheckFile({ name: 'a', url: `http://127.0.0.1:${port}/ok` }),
     ]);
     const database = new InMemoryD1Database();

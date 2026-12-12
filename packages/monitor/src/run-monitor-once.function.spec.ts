@@ -316,6 +316,17 @@ describe('runMonitorOnce (F48, M16 task 1008)', () => {
     expect(sent?.overlapSkippedByName.size).toBe(0);
   });
 
+  it('runs every check in the environment the deploy names', async () => {
+    const run = vi.spyOn(MonitorRunService.prototype, 'run');
+    const { parts } = buildParts(hourlyCheck);
+    await runMonitorOnce(
+      { ...request, environmentName: 'production' },
+      parts,
+      new AbortController().signal,
+    );
+    expect(run.mock.calls[0]?.[0].environmentName).toBe('production');
+  });
+
   it('runs every check in the environment the request names', async () => {
     const run = vi.spyOn(MonitorRunService.prototype, 'run');
     const { parts } = buildParts(hourlyCheck);

@@ -24,6 +24,7 @@
     "@stainlex/migrate": "workspace:*",
     "@stainlex/mock-server": "workspace:*",
     "@stainlex/monitor": "workspace:*",
+    "@stainlex/monitor-runners": "workspace:*",
     "@stainlex/openapi": "workspace:*",
     "@stainlex/release": "workspace:*",
     "@stainlex/repo": "workspace:*",

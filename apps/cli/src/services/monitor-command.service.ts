@@ -23,6 +23,7 @@ import { MonitorInitCommandService } from './monitor-init-command.service.js';
 import { MonitorReporterService } from './monitor-reporter.service.js';
 import { MonitorRunReporterService } from './monitor-run-reporter.service.js';
 import { MonitorRunCommandService } from './monitor-run-command.service.js';
+import { MonitorServeCommandService } from './monitor-serve-command.service.js';
 import { MonitorSchemaCommandService } from './monitor-schema-command.service.js';
 
 /**
@@ -73,6 +74,11 @@ export class MonitorCommandService {
       inputs,
     );
     new MonitorDaemonCommandService(this.monitorRunReporterService).register(
+      monitor,
+      commandRun,
+      inputs,
+    );
+    new MonitorServeCommandService(this.envService, this.monitorRunReporterService).register(
       monitor,
       commandRun,
       inputs,
