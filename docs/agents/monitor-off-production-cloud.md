@@ -9,7 +9,8 @@ sent**: stainlex cannot alert on its own silence. The fix is to run the monitor 
 run the same check files on **AWS Lambda**, **Cloudflare Workers** or **GCP Cloud Run**, so you can put it on a
 provider that does not host your product.
 
-This page is for a person or an agent. It assumes you have check files (see the [agent guide](monitor.md)) and your own
+This page is for a person or an agent. It assumes you have check files (see the [agent guide](monitor.md); the short command reference is
+[serverless runners](monitor-serverless.md)) and your own
 account on the provider you pick.
 
 **Sources.** Every provider figure here cites a section of the
