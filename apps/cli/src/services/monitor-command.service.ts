@@ -1,7 +1,9 @@
-import type { IMonitorBuildSource } from '@stainlex/monitor';
+import { resolve } from 'node:path';
+
 import type { Command } from 'commander';
 
 import { EnvService } from '@stainlex/core';
+import { githubRunVariables, gitlabRunVariables, type IMonitorBuildSource } from '@stainlex/monitor';
 
 import type { ICliOptions } from '../interfaces/i-cli-options.js';
 import type { ICommandRun } from '../interfaces/i-command-run.js';
@@ -58,6 +60,7 @@ export class MonitorCommandService {
     const inputs: IMonitorCommandInputs = {
       toBuildSource: (globals) => this.toBuildSource(globals, commandRun.startDirectory),
       resolveEnvironment: () => this.resolveEnvironment(),
+      resolveRepositoryRoot: () => this.resolveRepositoryRoot(commandRun.startDirectory),
     };
     new MonitorRunCommandService(this.monitorRunReporterService, this.exitCodeService).register(
       monitor,
@@ -107,6 +110,20 @@ export class MonitorCommandService {
     const variables = Object.entries(this.envService.resolveProcessEnvironment());
     return Object.fromEntries(
       variables.filter((variable): variable is [string, string] => variable[1] !== undefined),
+    );
+  }
+
+  /**
+   * The root the Edit check links' paths are relative to: `GITHUB_WORKSPACE`, else `CI_PROJECT_DIR`, else the start
+   * directory, resolved against the start directory.
+   */
+  private resolveRepositoryRoot(startDirectory: string): string {
+    const environment = this.resolveEnvironment();
+    return resolve(
+      startDirectory,
+      [githubRunVariables.workspace, gitlabRunVariables.projectDirectory]
+        .map((name) => environment[name] ?? '')
+        .find((directory) => directory !== '') ?? startDirectory,
     );
   }
 }

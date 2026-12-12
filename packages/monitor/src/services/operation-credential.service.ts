@@ -102,7 +102,9 @@ export class OperationCredentialService {
     const password = this.readOption(scheme, CredentialRole.password, read);
     if (username !== null && password !== null) {
       const pair = `${username}:${password}`;
-      const encoded = scheme.isBase64Disabled ? pair : Buffer.from(pair).toString('base64');
+      const encoded = scheme.isBase64Disabled
+        ? pair
+        : btoa(String.fromCharCode(...new TextEncoder().encode(pair)));
       credentials.headers.authorization = `${scheme.authKeyword ?? 'Basic'} ${encoded}`;
     }
   }

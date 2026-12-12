@@ -136,6 +136,7 @@ describe('f48-acceptance-3', () => {
         runnerIntervalMs: null,
         runnerLabel: null,
         isNotifying: false,
+        repositoryRoot: directory,
         environment: {},
         buildSource: {
           startDirectory: directory,

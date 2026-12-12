@@ -20,6 +20,12 @@ export interface IMonitorDaemonRequest {
   runnerIntervalMs: number | null;
   /** Whether to post to Slack; `false` under `--no-notify`. */
   isNotifying: boolean;
+  /**
+   * The repository root, as a resolved path, that each check's `editCheckPaths` entry is made relative to: the caller
+   * computes it (`GITHUB_WORKSPACE`, else `CI_PROJECT_DIR`, else the start directory), so the run path does no path
+   * resolution of its own. The bundled runners pass the check directory.
+   */
+  repositoryRoot: string;
   /** The process environment core passes in, which `{{env.NAME}}` reads (appendix §H row 4). */
   environment: Readonly<Record<string, string>>;
   /**

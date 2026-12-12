@@ -1,9 +1,8 @@
-import { isDeepStrictEqual } from 'node:util';
-
 import { isJsonArray, isJsonObject, type JsonValue } from '@stainlex/config';
 
 import { ComparisonOperator } from '../enums/comparison-operator.enum.js';
 import type { IMonitorAssertionConfig } from '../interfaces/i-monitor-assertion-config.js';
+import { isJsonValueEqual } from './json-value-equality.function.js';
 
 /** The templated `value` of an assertion; `undefined` for an operator that takes none. */
 type ExpectedValue = IMonitorAssertionConfig['value'];
@@ -114,7 +113,7 @@ export class ComparisonService {
     if (typeof actual === 'string') {
       return actual === String(expected);
     }
-    return isDeepStrictEqual(actual, expected);
+    return isJsonValueEqual(actual, expected);
   }
 
   /** A string actual holds the substring; an array actual has an element equal by `equals`; anything else fails. */

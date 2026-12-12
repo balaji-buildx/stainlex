@@ -50,6 +50,7 @@ export class MonitorDaemonCommandService {
             runnerIntervalMs: null,
             runnerLabel: null,
             isNotifying: true,
+            repositoryRoot: inputs.resolveRepositoryRoot(),
             environment: inputs.resolveEnvironment(),
             buildSource: inputs.toBuildSource(globals),
           },

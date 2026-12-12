@@ -2,7 +2,7 @@
  * The monitor's only way to wait (F48, design §3.2, appendix D.1): pauses, retries and the daemon's schedule.
  *
  * @remarks
- * Production binds `NodeTimer` (task 913); specs bind `FakeTimer`, which advances a fake `IClock` with it.
+ * Production binds `GlobalTimer`; specs bind `FakeTimer`, which advances a fake `IClock` with it.
  */
 export interface ITimer {
   /**

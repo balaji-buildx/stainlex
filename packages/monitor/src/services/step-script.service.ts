@@ -1,7 +1,6 @@
-import { STATUS_CODES } from 'node:http';
-
 import { DomainException } from '@stainlex/diagnostics';
 
+import { httpStatusText } from '../constants/http-status-text.constant.js';
 import { scriptTimeoutMs } from '../constants/script-sandbox.constant.js';
 import { MonitorFailureKind } from '../enums/monitor-failure-kind.enum.js';
 import { ScriptPhase } from '../enums/script-phase.enum.js';
@@ -239,7 +238,7 @@ export class StepScriptService {
     return {
       body: new TextDecoder().decode(exchange.body),
       headers: this.toHeaderLists(exchange.headers),
-      reason: STATUS_CODES[exchange.status] ?? '',
+      reason: httpStatusText[exchange.status] ?? '',
       responseTimeMs: exchange.timeMs,
       sizeBytes: exchange.body.byteLength,
       status: exchange.status,

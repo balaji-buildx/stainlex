@@ -218,6 +218,7 @@ async function runDaemon(
     runnerIntervalMs: null,
     runnerLabel: null,
     isNotifying: true,
+    repositoryRoot: harness.directory,
     environment: harness.environment,
     buildSource: {
       startDirectory: harness.directory,

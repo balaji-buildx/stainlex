@@ -472,6 +472,7 @@ describe('f48-acceptance-7', () => {
           runnerIntervalMs: null,
           runnerLabel: null,
           isNotifying: true,
+          repositoryRoot: root,
           environment: {
             ...secretValues,
             [secretVariables.slackHook]: `${slack.origin}/hook/${slackPathSecret}`,
