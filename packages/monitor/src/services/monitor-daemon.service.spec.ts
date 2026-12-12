@@ -19,6 +19,7 @@ import type { ISlackNotifier } from '../ports/slack-notifier.port.js';
 import type { ITimer } from '../ports/timer.port.js';
 import { FakeClock, FakeTimer } from '../test-support/fake-time.spec-support.js';
 import { RefusingScriptSandbox } from '../test-support/refusing-script-sandbox.spec-support.js';
+import { AjvCompilingValidatorSource } from './ajv-compiling.validator-source.js';
 import { buildCheckFileLoader, writeMonitorDirectory } from './check-file-loader.spec-support.js';
 import { CheckRunService } from './check-run.service.js';
 import { JsonFileMonitorStateStore } from './json-file.monitor-state-store.js';
@@ -80,7 +81,7 @@ class RecordingSlackNotifier implements ISlackNotifier {
 
 /** The JSON state store, except that its first write throws, as a full disk would. */
 class FailingOnceStateStore implements IMonitorStateStore {
-  private readonly inner = new JsonFileMonitorStateStore();
+  private readonly inner = new JsonFileMonitorStateStore(new AjvCompilingValidatorSource());
 
   private hasFailed = false;
 
@@ -154,7 +155,7 @@ function buildHarness(
     clock: new FakeClock(startInstant),
     controller,
     notifier: new RecordingSlackNotifier(),
-    stateStore: new JsonFileMonitorStateStore(),
+    stateStore: new JsonFileMonitorStateStore(new AjvCompilingValidatorSource()),
     reports,
     passFailures: [],
     statePath: join(directory, 'state', 'state.json'),
@@ -191,7 +192,7 @@ async function runDaemon(
     {
       clock: harness.clock,
       stateStore,
-      specPointerService: new SpecPointerService(),
+      validatorSource: new AjvCompilingValidatorSource(),
       loadApiModel: { load: (): Promise<null> => Promise.resolve(null) },
     },
   );
@@ -242,7 +243,8 @@ function reportNameAt(offsetMs: number): string {
 
 /** The state file's `lastRunAt` of the one check. */
 function readLastRunAt(harness: IDaemonHarness): string | undefined {
-  return new JsonFileMonitorStateStore().read(harness.statePath).state.checks[0]?.lastRunAt;
+  return new JsonFileMonitorStateStore(new AjvCompilingValidatorSource()).read(harness.statePath)
+    .state.checks[0]?.lastRunAt;
 }
 
 describe('MonitorDaemonService (F48, task 944)', () => {
@@ -405,8 +407,9 @@ describe('MonitorDaemonService (F48, task 944)', () => {
     ]);
     expect(harness.notifier.deliveries).toHaveLength(2);
     expect(harness.notifier.deliveries[0]?.body.attachments[0]?.title).toBe('monitor: heartbeat');
-    expect(new JsonFileMonitorStateStore().read(harness.statePath).state.checks[0]?.name).toBe(
-      'heartbeat',
-    );
+    expect(
+      new JsonFileMonitorStateStore(new AjvCompilingValidatorSource()).read(harness.statePath).state
+        .checks[0]?.name,
+    ).toBe('heartbeat');
   });
 });

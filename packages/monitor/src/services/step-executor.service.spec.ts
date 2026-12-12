@@ -1,4 +1,3 @@
-import { Ajv } from 'ajv';
 import {
   createConformanceModule,
   ScriptedAction,
@@ -19,6 +18,7 @@ import type { IMonitorStepConfig } from '../interfaces/i-monitor-step-config.js'
 import type { IStepContext } from '../interfaces/i-step-context.js';
 import { FakeClock, FakeTimer } from '../test-support/fake-time.spec-support.js';
 import { LoopbackOnlyHttpRequester } from '../test-support/loopback-only.spec-support.js';
+import { AjvCompilingValidatorSource } from './ajv-compiling.validator-source.js';
 import { NodeHttpRequester } from './node.http-requester.js';
 import { RequestBuilderService } from './request-builder.service.js';
 import { StepExecutorService } from './step-executor.service.js';
@@ -72,7 +72,7 @@ function contextOf(baseUrl: string | null, extracted: Record<string, string> = {
     redactionSet: { secrets: [{ name: 'API_KEY', value: secretValue }] },
     allowedHosts: [],
     apiModel: null,
-    ajv: new Ajv(),
+    validatorSource: new AjvCompilingValidatorSource(),
     schemaCache: new Map(),
   };
 }

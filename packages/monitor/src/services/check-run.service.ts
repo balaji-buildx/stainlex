@@ -232,7 +232,7 @@ export class CheckRunService {
       redactionSet,
       allowedHosts,
       apiModel: context.apiModel,
-      ajv: context.ajv,
+      validatorSource: context.validatorSource,
       schemaCache: context.schemaCache,
     };
   }

@@ -6,6 +6,7 @@ import type { IClock } from '@stainlex/writer-kit';
 
 import type { IHttpRequester } from '../ports/http-requester.port.js';
 import type { IMonitorStateStore } from '../ports/monitor-state-store.port.js';
+import type { ISchemaValidatorSource } from '../ports/schema-validator-source.port.js';
 import type { IScriptSandbox } from '../ports/script-sandbox.port.js';
 import type { ISlackNotifier } from '../ports/slack-notifier.port.js';
 import type { ITimer } from '../ports/timer.port.js';
@@ -43,4 +44,6 @@ export interface IMonitorModuleParts {
   generatorVersion: string;
   /** Loads the SDK model and the raw spec for `call` steps, `matchesSchema` and `generate`. */
   loadApiModel: IApiModelLoader;
+  /** Gives the check-file, environments-file, state and response-schema validators: compiled or pre-compiled. */
+  validatorSource: ISchemaValidatorSource;
 }

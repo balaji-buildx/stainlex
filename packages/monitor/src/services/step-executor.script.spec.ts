@@ -23,6 +23,7 @@ import type { IStepExecution } from '../interfaces/i-step-execution.js';
 import { FakeClock, FakeTimer } from '../test-support/fake-time.spec-support.js';
 import { monitorRunReportSchema } from '../schemas/monitor-run-report.schema.js';
 import { LoopbackOnlyHttpRequester } from '../test-support/loopback-only.spec-support.js';
+import { AjvCompilingValidatorSource } from './ajv-compiling.validator-source.js';
 import { DenoScriptSandbox } from './deno.script-sandbox.js';
 import { IsolatedProcessRunner } from './isolated-process-runner.spec-support.js';
 import { NodeHttpRequester } from './node.http-requester.js';
@@ -101,7 +102,7 @@ function contextOf(secret: string): IStepContext {
     redactionSet: { secrets: [{ name: 'API_KEY', value: secret }] },
     allowedHosts: [],
     apiModel: null,
-    ajv: new Ajv(),
+    validatorSource: new AjvCompilingValidatorSource(),
     schemaCache: new Map(),
   };
 }
