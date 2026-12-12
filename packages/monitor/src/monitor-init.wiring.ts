@@ -13,7 +13,7 @@ import { ScheduleService } from './services/schedule.service.js';
  */
 export function createMonitorInitService(parts: IMonitorModuleParts): MonitorInitService {
   return new MonitorInitService(
-    createCheckFileLoader(parts.yamlSourceService, parts.validatorSource),
+    createCheckFileLoader(parts.yamlSourceService, parts.fileSource, parts.validatorSource),
     new ScheduleService(),
     new CheckFileWriterService('.'),
     parts.generatorVersion,

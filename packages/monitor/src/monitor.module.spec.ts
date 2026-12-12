@@ -13,6 +13,7 @@ import { monitorCheckFileSchema } from './schemas/monitor-check-file.schema.js';
 import { monitorRunReportSchema } from './schemas/monitor-run-report.schema.js';
 import { JsonFileMonitorStateStore } from './services/json-file.monitor-state-store.js';
 import { NodeHttpRequester } from './services/node.http-requester.js';
+import { NodeMonitorFileSource } from './services/node.monitor-file-source.js';
 import { NodeTimer } from './services/node.timer.js';
 
 /** An empty run report, the argument `explain` needs. */
@@ -36,6 +37,7 @@ describe('createMonitorModule (F48, task 912)', () => {
       slackNotifier: { post: () => Promise.reject(new Error('no Slack post here')) },
       stateStore: new JsonFileMonitorStateStore(new AjvCompilingValidatorSource()),
       scriptSandbox: { runScript: () => Promise.reject(new Error('no script runs here')) },
+      fileSource: new NodeMonitorFileSource(),
       timer: new NodeTimer(),
       yamlSourceService: createSourcePositionsModule().yamlSourceService,
       diagnosticsModule: createDiagnosticsModule(),

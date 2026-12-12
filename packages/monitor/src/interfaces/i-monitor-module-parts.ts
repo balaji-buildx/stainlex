@@ -5,6 +5,7 @@ import type { YamlSourceService } from '@stainlex/source-positions';
 import type { IClock } from '@stainlex/writer-kit';
 
 import type { IHttpRequester } from '../ports/http-requester.port.js';
+import type { IMonitorFileSource } from '../ports/monitor-file-source.port.js';
 import type { IMonitorStateStore } from '../ports/monitor-state-store.port.js';
 import type { ISchemaValidatorSource } from '../ports/schema-validator-source.port.js';
 import type { IScriptSandbox } from '../ports/script-sandbox.port.js';
@@ -32,6 +33,8 @@ export interface IMonitorModuleParts {
   stateStore: IMonitorStateStore;
   /** Runs the steps' before and after scripts. */
   scriptSandbox: IScriptSandbox;
+  /** Lists and reads the monitors directory's files. */
+  fileSource: IMonitorFileSource;
   /** The only way to wait. */
   timer: ITimer;
   /** Parses the check and environments files with source positions. */

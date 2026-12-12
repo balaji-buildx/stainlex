@@ -32,7 +32,11 @@ export function createMonitorModule(parts: IMonitorModuleParts): IMonitorCore {
     parts.loadApiModel,
     new GenerateStepBuilderService(new GenerateChainService()),
   );
-  const checkFileLoader = createCheckFileLoader(parts.yamlSourceService, parts.validatorSource);
+  const checkFileLoader = createCheckFileLoader(
+    parts.yamlSourceService,
+    parts.fileSource,
+    parts.validatorSource,
+  );
   const monitorExplainService = new MonitorExplainService();
   const monitorRunService = new MonitorRunService(
     checkFileLoader,

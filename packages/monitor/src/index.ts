@@ -36,6 +36,7 @@ export type { IMonitorHttpExchange } from './interfaces/i-monitor-http-exchange.
 export type { IMonitorHttpRequest } from './interfaces/i-monitor-http-request.js';
 export type { IMonitorInitRequest } from './interfaces/i-monitor-init-request.js';
 export type { IMonitorModuleParts } from './interfaces/i-monitor-module-parts.js';
+export type { IBundledFile } from './interfaces/i-bundled-file.js';
 export type { IMonitorMultipartPartConfig } from './interfaces/i-monitor-multipart-part-config.js';
 export type { IMonitorNotificationResult } from './interfaces/i-monitor-notification-result.js';
 export type { IMonitorRequestConfig } from './interfaces/i-monitor-request-config.js';
@@ -64,6 +65,7 @@ export type { IScriptRunRequest } from './interfaces/i-script-run-request.js';
 export type { ISlackDeliveryOutcome } from './interfaces/i-slack-delivery-outcome.js';
 export type { ISlackDelivery } from './interfaces/i-slack-delivery.js';
 export type { IHttpRequester } from './ports/http-requester.port.js';
+export type { IMonitorFileSource } from './ports/monitor-file-source.port.js';
 export type { IMonitorStateStore } from './ports/monitor-state-store.port.js';
 export type { IScriptSandbox } from './ports/script-sandbox.port.js';
 export type { ISlackNotifier } from './ports/slack-notifier.port.js';
@@ -130,6 +132,8 @@ export { ScheduleInvalidException } from './exceptions/schedule-invalid.exceptio
 export { ScheduleService } from './services/schedule.service.js';
 export { monitorRunReportSchema } from './schemas/monitor-run-report.schema.js';
 export { NodeHttpRequester } from './services/node.http-requester.js';
+export { NodeMonitorFileSource } from './services/node.monitor-file-source.js';
+export { InMemoryMonitorFileSource } from './services/in-memory.monitor-file-source.js';
 export { NodeTimer } from './services/node.timer.js';
 export { DenoScriptSandbox } from './services/deno.script-sandbox.js';
 export { ImportConversion } from './enums/import-conversion.enum.js';

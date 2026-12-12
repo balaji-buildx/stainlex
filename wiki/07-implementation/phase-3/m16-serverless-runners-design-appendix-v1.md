@@ -36,6 +36,10 @@ interface is `I`-prefixed, one per file in `interfaces/`, with detailed JSDoc; e
 - `IDocumentValidator<T>` (new): `validate(document: unknown): document is T` and `errors(): readonly ErrorObject[]`
   (Ajv's `ErrorObject`), the shape of Ajv's `ValidateFunction` both sources satisfy. `unknown` appears only as parsed
   input narrowed at once (M13 global constraints).
+- **Dated 2026-12-12 (controller, review of 1004).** `IMonitorFileSource` raises no `MonitorDirectoryUnreadableException`:
+  a missing directory or file surfaces as the file system's ENOENT-coded error from both adapters (the in-memory one
+  mimics it). No new exception. `NodeMonitorFileSource.listFiles` lists regular files only, so a dangling symbolic
+  link is skipped.
 - `IResponseValidatorLookup` (new): `validator: IDocumentValidator<JsonValue> | null`, `reason: string | null`; a
   `null` validator makes `matchesSchema` skip with `reason`, never pass.
 - **Dated 2026-12-12 (controller, pre-flight P5).** `IDocumentValidator<T>` is Ajv's `ValidateFunction` shape, not a
