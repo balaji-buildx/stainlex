@@ -17,6 +17,12 @@ constraints and the review focus are on the main page and bind every task here. 
 > the newest 20 per runner (1020, 1031, 1040); the entries read their environment through `IRunnerEnvironment`
 > (1021, 1031), and the planned ESLint exception is removed.
 
+> **Dated 2026-12-12 (the maintainer, task 1008 review).** Each runner deploy may pick one named environment for all
+> its checks, as the CLI's `--env` does. An optional `MONITOR_ENVIRONMENT`, read through `IRunnerEnvironment`, goes
+> into `IMonitorRunOnceRequest.environmentName` (absent → `null`, so per-check environments apply as before). The
+> entries 1021, 1031 and 1041 each gain `it('runs every check in the environment the deploy names')`. The deploy
+> files 1022, 1032 and 1042 list the setting, commented out, and the guides 1050 and 1051 document it.
+
 ## Lane AWS — Lambda and EventBridge Scheduler (1020–1023)
 
 ### Task 1020: the S3 stores (M)
