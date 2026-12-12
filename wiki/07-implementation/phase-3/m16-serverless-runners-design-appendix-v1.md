@@ -88,6 +88,12 @@ Only the members the adapters call; the real clients are bound in the entries, t
 | `IRunnerEnvironment` (`runners/ports/runner-environment.port.ts`) | `read(): Readonly<Record<string, string>>`: the environment `runMonitorOnce` receives | `ProcessRunnerEnvironment` (`services/process.runner-environment.ts`, Lambda; the one file ESLint allows to read `process.env` beside `EnvService`); `WorkerBindingRunnerEnvironment` (`services/worker-binding.runner-environment.ts`, Workers; constructed from the `env` binding object, keeps string values only) |
 | `IGcsObjectClient` | `read(bucket, name): Promise<IGcsObjectRead>` (`text`, `generation`, or missing); `write(bucket, name, body, ifGenerationMatch: string): Promise<IGcsWriteResult>` (`isPreconditionFailed`); `list(bucket, prefix)`; `delete(bucket, name)` | `JsonApiGcsObjectClient` over `IHttpRequester` with `GcpMetadataTokenProvider` (S-4; endpoints UNCONFIRMED, §G) |
 
+- **Dated 2026-12-12 (controller, review of 1030).** `ID1RunResult` follows facts G8, not the shorthand above: the
+  run's `changes` is `meta.changes` (`meta.rows_written` also exists but no adapter reads it), and `ID1Statement.first`
+  takes a column name (`first<T>(column)`). The in-memory fakes of the runners' specs live in `services/` as
+  `*.spec-support.ts` (the rule of `tools/check-file-placement.mjs`), not in a `test-support/` folder as the plan's task
+  files say.
+
 ### A.4 Entries (`runners/`)
 
 | File | Export | Behaviour |
