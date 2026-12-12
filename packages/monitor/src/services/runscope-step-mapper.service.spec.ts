@@ -9,7 +9,7 @@ import { stepMapper, stepSite } from './runscope-mapper.spec-support.js';
 
 const request: IRunscopeStep = { step_type: 'request', method: 'GET', url: '{{baseUrl}}/health' };
 const map = (step: IRunscopeStep): IMappedValue<IMonitorStepConfig> =>
-  stepMapper.mapStep(step, stepSite);
+  stepMapper.mapStep(step, stepSite, new Map());
 const conversions = (step: IRunscopeStep): ImportConversion[] =>
   map(step).items.map((item) => item.conversion);
 
@@ -22,10 +22,13 @@ describe('RunscopeStepMapperService, step types (mapping page section 1)', () =>
     );
   });
 
-  it('maps step_type pause to a pause step with changes', () => {
+  it('maps step_type pause to a pause step as exact: the same wait', () => {
     const mapped = map({ step_type: 'pause', duration: 5, note: 'wait' });
     expect(mapped.value).toEqual({ pause: '5s', note: 'wait' });
-    expect(mapped.items[0]?.conversion).toBe(ImportConversion.withChanges);
+    expect(conversions({ step_type: 'pause', duration: 5, note: 'wait' })).toEqual([
+      ImportConversion.exact,
+      ImportConversion.exact,
+    ]);
     expect(mapped.items[0]?.reason).toContain('1 to 120');
   });
 
@@ -37,7 +40,7 @@ describe('RunscopeStepMapperService, step types (mapping page section 1)', () =>
     expect(map({ step_type: 'pause', duration: 0 }).value).toBeNull();
   });
 
-  it.each(['condition', 'subtest', 'ghost'])(
+  it.each(['condition', 'ghost'])(
     'reports step_type %s as manual and writes nothing',
     (stepType) => {
       const mapped = map({ step_type: stepType });
@@ -47,6 +50,15 @@ describe('RunscopeStepMapperService, step types (mapping page section 1)', () =>
       expect(mapped.items[0]?.sourcePath).toBe('/steps/0/step_type');
     },
   );
+
+  it('reports a subtest with no target test as manual and writes nothing', () => {
+    const mapped = map({ step_type: 'subtest' });
+    expect(mapped.value).toBeNull();
+    expect(mapped.items[0]).toMatchObject({
+      sourcePath: '/steps/0/test_uuid',
+      conversion: ImportConversion.manual,
+    });
+  });
 
   it.each(['mcp', 'websocket', 'curl', 'incoming'])(
     'reports the newer step type %s as manual with the assumption',
@@ -96,6 +108,20 @@ describe('RunscopeStepMapperService, request fields (mapping page section 1)', (
     expect(
       repeated.items.find((item) => item.sourcePath === '/steps/0/headers/Accept')?.conversion,
     ).toBe(ImportConversion.withChanges);
+  });
+
+  it('maps a header written as a plain string, as a real export does, as exact', () => {
+    const mapped = map({ ...request, headers: { Authorization: '{{auth}}', Accept: ['a'] } });
+    expect(mapped.value?.request?.headers).toEqual({ Authorization: '{{auth}}', Accept: 'a' });
+    expect(
+      mapped.items.find((item) => item.sourcePath === '/steps/0/headers/Authorization')?.conversion,
+    ).toBe(ImportConversion.exact);
+  });
+
+  it('reads a null multipart_form and null args as absent', () => {
+    const mapped = map({ ...request, multipart_form: null, args: null });
+    expect(mapped.value).toEqual({ request: { method: 'GET', url: '{{baseUrl}}/health' } });
+    expect(mapped.items.every((item) => item.conversion === ImportConversion.exact)).toBe(true);
   });
 
   it('maps a JSON body to json and a non-JSON body to text', () => {

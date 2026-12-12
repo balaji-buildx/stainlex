@@ -65,7 +65,7 @@ stainlex monitor run --no-notify
 - `name` (required): unique, lower case letters, digits and `-`.
 - `description`, `environment` (a key of `environments.yml`), `schedule`, `notify`, `slack`, `retries`, `timeoutMs`,
   `variables`.
-- `steps` (required, 1 to 100). Each step has exactly one of `request`, `call` or `pause`.
+- `steps` (required, 1 to 100). Each step has exactly one of `request`, `call`, `pause` or `use` ([monitor-steps](monitor-steps.md)).
 - `schedule` has exactly one of `every` (`1m` to `1d`, in `m`, `h` or `d`) or `cron` (five fields, UTC; no `L`, `W`,
   `#` or seconds).
 - `notify` is `failures` (the default) or `every-run`.
@@ -74,7 +74,7 @@ stainlex monitor run --no-notify
 - `timeoutMs` is the default per step, 1 to 120000, default 30000.
 
 A `request` step takes `method` (GET, POST, PUT, PATCH, DELETE, HEAD or OPTIONS), exactly one of `url` (absolute) or
-`path` (joined to `{{baseUrl}}`), `headers`, `query`, and at most one body: `json`, `form`, `multipart` or `text`. A
+`path` (joined to `{{baseUrl}}`), `headers`, `basicAuth` ([monitor-steps](monitor-steps.md)), `query`, and at most one body: `json`, `form`, `multipart` or `text`. A
 `pause` step is a duration from `1s` to `180s`, such as `pause: 5s`. A step can also carry `name`, `note`, `timeoutMs`,
 `assert` and `extract`. A redirect to a host the check does not name fails the step as `network`.
 
@@ -90,7 +90,7 @@ evaluated, so one report shows all that failed. The JSON path subset is `$`, `.n
 filters, wildcards and recursive descent raise `Monitor/JsonPathUnsupported`.
 
 **Extraction** saves a value for later steps: `extract: [{ from: json, path: $.id, as: cardId }]`, then `{{cardId}}`.
-`from` is `json`, `header` (with `name`) or `status`.
+`from` is `json`, `header` (with `name`), `status` or `text` (the whole body).
 
 **`matchesSchema`** checks the response body against the response schema the OpenAPI spec gives that operation. It
 needs stainlex to find your spec and config (the global `--spec` and `--config` flags, or the usual discovery), so it

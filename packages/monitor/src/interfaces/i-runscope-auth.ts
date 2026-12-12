@@ -3,15 +3,16 @@
  * client certificates).
  *
  * @remarks
- * Every key is UNCONFIRMED: raw 10 does not give the export's names, so they are the synthetic fixtures' guesses
- * (`fixture-assumptions.json`, `shape:step.auth`, `auth.type:*`).
+ * `auth_type` with the value `basic`, `username` and `password` are confirmed by a real 2019 bucket export (mapping
+ * page, dated 2026-12-12). The other keys and values are UNCONFIRMED: raw 10 does not give the export's names, so they
+ * are the synthetic fixtures' guesses (`fixture-assumptions.json`, `shape:step.auth`, `auth.type:*`).
  */
 export interface IRunscopeAuth {
-  /** The kind of auth; absent on an empty `auth`. UNCONFIRMED. */
+  /** The kind of auth; absent on an empty `auth`. The value `basic` is confirmed. */
   auth_type?: string;
-  /** Basic auth user. UNCONFIRMED. */
+  /** Basic auth user. */
   username?: string;
-  /** Basic auth password. UNCONFIRMED. */
+  /** Basic auth password. */
   password?: string;
   /** OAuth 1.0 consumer key. UNCONFIRMED. */
   consumer_key?: string;

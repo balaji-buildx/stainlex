@@ -77,6 +77,10 @@ Imported 2026-12-11 by stainlex 0.0.0 from scripted-bucket/tests.json, environme
 - `/steps/0/scripts/before` (`dates-and-hashes` step 0): A secret-shaped value moved to {{env.RUNSCOPE_DATES_AND_HASHES_STEP_0_SCRIPTS_BEFORE}}. Set the environment variable RUNSCOPE_DATES_AND_HASHES_STEP_0_SCRIPTS_BEFORE where the check runs.
 - `/steps/0/scripts/before` (`signed-request` step 0): A secret-shaped value moved to {{env.RUNSCOPE_SIGNED_REQUEST_STEP_0_SCRIPTS_BEFORE}}. Set the environment variable RUNSCOPE_SIGNED_REQUEST_STEP_0_SCRIPTS_BEFORE where the check runs.
 
+## Subtest targets to import
+
+None.
+
 ## Secrets moved to env
 
 - `RUNSCOPE_DATES_AND_HASHES_STEP_0_SCRIPTS_BEFORE` at `/steps/0/scripts/before`

@@ -250,8 +250,13 @@ code, except at Fatal severity.
 | `Monitor/RunLeaseHeld` | Warning | a run could not take the run lease; it ran nothing | [F48](f48-stainlex-monitor.md) |
 | `Monitor/StateConflict` | Warning | the state changed since the run read it; this run's state was not written | [F48](f48-stainlex-monitor.md) |
 | `Monitor/StateUnwritable` | Error | the state store failed to write; the run's report and Slack stand | [F48](f48-stainlex-monitor.md) |
+| `Monitor/UsedCheckUnknown` | Error | A `use` step names a check that no valid check file in the directory declares, directly or through another check's `use`; the check is left out | [F48](f48-stainlex-monitor.md) |
+| `Monitor/UsedCheckCycle` | Error | `use` steps run in a cycle (a check uses itself, or A uses B and B uses A); each check in the cycle is left out | [F48](f48-stainlex-monitor.md) |
 
 2026-12-12: five serverless-runner codes added (M16, task 1003).
+
+2026-12-12 (import hardening, the maintainer's ruling on Runscope subtests): `Monitor/UsedCheckUnknown` and
+`Monitor/UsedCheckCycle` added, raised by the check-file loader for the new `use` step; names provisional.
 
 2026-12-12 (M16 task 1011, review fix round 1): `Monitor/BundleRuntimeMissing` added; `Monitor/LiteralSecret` widened to Warning, Error for `monitor bundle`; the raise sites of `Monitor/BundleScriptUnsupported`, `Monitor/BundleTooLarge` and `Monitor/ImportTargetExists` widened.
 

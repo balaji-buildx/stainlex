@@ -38,7 +38,9 @@ export class CheckFileLoaderService {
    * @param directory - the monitors directory. A directory that cannot be read throws the file system's error.
    * @returns the valid checks sorted by path, the environments (or `null`), and every diagnostic raised. A file
    *   with an Error is left out of `checks`; a second file with a name already taken raises
-   *   `Monitor/CheckNameDuplicate` and is left out.
+   *   `Monitor/CheckNameDuplicate` and is left out. Each `use` step is replaced by the steps it names; a check whose
+   *   `use` names no loaded check, or runs in a cycle, raises `Monitor/UsedCheckUnknown` or `Monitor/UsedCheckCycle`
+   *   and is left out.
    */
   load(directory: string): ICheckFileLoad {
     const root = directory.replace(/[\\/]+$/, '');
@@ -50,9 +52,13 @@ export class CheckFileLoaderService {
         checks.push(check);
       }
     }
+    const expansion = this.loadedCheckBuilderService.expandUses(checks);
+    diagnostics.push(
+      ...expansion.failures.map((failure) => this.checkFileInspectorService.useFailure(failure)),
+    );
     const environments = this.loadEnvironments(`${root}/${environmentsFileName}`, diagnostics);
     return {
-      checks,
+      checks: expansion.checks,
       environments,
       environmentNames: this.loadedCheckBuilderService.buildEnvironmentNames(environments),
       diagnostics,

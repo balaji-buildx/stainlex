@@ -69,8 +69,24 @@ const confirmedEnvironmentKeys = [
 ];
 /** Step types raw 10 section 1.2 confirms: the export's `request` and the Terraform provider's four. */
 const confirmedStepTypes = ['request', 'pause', 'condition', 'subtest', 'ghost'];
-const confirmedSources = ['response_status', 'response_json', 'response_time'];
-const confirmedComparisons = ['equal', 'equal_number', 'is_less_than_or_equal'];
+/**
+ * Sources and comparisons confirmed: raw 10's, then those real exports show (mapping page, dated 2026-12-12).
+ */
+const confirmedSources = ['response_status', 'response_json', 'response_time', 'response_text'];
+const confirmedComparisons = [
+  'equal',
+  'equal_number',
+  'is_less_than_or_equal',
+  'not_equal',
+  'contains',
+  'has_value',
+  'is_a_number',
+  'is_less_than',
+  'empty',
+  'not_empty',
+];
+/** Auth types confirmed by real exports (2026-12-12). */
+const confirmedAuthTypes = ['basic'];
 /** Globals and members raw 11 section 4 leaves UNCONFIRMED that a fixture script may use. */
 const unconfirmedShimGlobals =
   /(^|[^\w.$])(_|moment|CryptoJS|JSON|variables\.get|variables\.set)\b/g;
@@ -199,7 +215,9 @@ const noteStep = (step: IRunscopeFixtureStep, note: NameUse): void => {
   if (!confirmedStepTypes.includes(step.step_type)) note(`step_type:${step.step_type}`);
   for (const key of Object.keys(step).filter((stepKey) => !confirmedStepKeys.includes(stepKey)))
     note(`step.field:${key}`);
-  if (step.auth?.auth_type !== undefined) note(`auth.type:${step.auth.auth_type}`);
+  const authType = step.auth?.auth_type;
+  if (authType !== undefined && !confirmedAuthTypes.includes(authType))
+    note(`auth.type:${authType}`);
   noteChecks(step, note);
   for (const script of scriptsOf(step)) {
     for (const match of script.matchAll(unconfirmedShimGlobals)) note(`shim:${match[2]}`);
@@ -212,7 +230,9 @@ const noteEnvironment = (environment: IRunscopeFixtureEnvironment, note: NameUse
     (key) => !confirmedEnvironmentKeys.includes(key),
   );
   for (const key of unconfirmedKeys) note(`environment.field:${key}`);
-  if (environment.auth?.auth_type !== undefined) note(`auth.type:${environment.auth.auth_type}`);
+  const authType = environment.auth?.auth_type;
+  if (authType !== undefined && !confirmedAuthTypes.includes(authType))
+    note(`auth.type:${authType}`);
   if (environment.emails !== undefined) note(`emails.notify_on:${environment.emails.notify_on}`);
   for (const integration of environment.integrations ?? [])
     note(`integration.type:${integration.integration_type}`);

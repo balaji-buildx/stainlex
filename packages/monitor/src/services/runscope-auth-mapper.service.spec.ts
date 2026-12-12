@@ -25,7 +25,32 @@ describe('RunscopeAuthMapperService (mapping page section 7)', () => {
       conversion: ImportConversion.exact,
     });
     expect(mapped.items[0]?.action).toContain('RUNSCOPE_CHECKOUT_STEP_0_BASIC_AUTH');
-    expect(mapped.items[0]?.reason).toContain('auth.type:basic');
+    expect(mapped.items[0]?.reason).not.toContain('UNCONFIRMED');
+  });
+
+  it('maps Basic auth built from variables to basicAuth with the templates, exact with no action', () => {
+    const mapped = authMapper.mapStepAuth(
+      { auth_type: 'basic', username: '{{ownerMail}}', password: '{{ownerCode}}' },
+      authSite,
+      'checkout step 0',
+    );
+    expect(mapped.value).toEqual({
+      basicAuth: { username: '{{ownerMail}}', password: '{{ownerCode}}' },
+    });
+    expect(mapped.items).toHaveLength(1);
+    expect(mapped.items[0]).toMatchObject({ conversion: ImportConversion.exact, action: null });
+  });
+
+  it('keeps literal Basic credentials on a step as an env-read header', () => {
+    const mapped = authMapper.mapStepAuth(
+      { auth_type: 'basic', username: 'env-user', password },
+      authSite,
+      'checkout step 0',
+    );
+    expect(mapped.value).toEqual({
+      headers: { Authorization: 'Basic {{env.RUNSCOPE_CHECKOUT_STEP_0_BASIC_AUTH}}' },
+    });
+    expect(sentinels.scanTexts([JSON.stringify(mapped)])).toEqual([]);
   });
 
   it('never writes a Basic password', () => {

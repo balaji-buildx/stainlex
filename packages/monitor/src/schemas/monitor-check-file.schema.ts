@@ -1,7 +1,12 @@
 import type { SchemaObject } from 'ajv';
 
 import { MonitorNotifyMode } from '../enums/monitor-notify-mode.enum.js';
-import { monitorStepSchema, stringMapSchema, timeoutMsSchema } from './monitor-step.schema.js';
+import {
+  checkNamePattern,
+  monitorStepSchema,
+  stringMapSchema,
+  timeoutMsSchema,
+} from './monitor-step.schema.js';
 
 /** `every`: 1m to 1440m, 1h to 24h, or 1d (appendix A.1). */
 const everyPattern =
@@ -41,7 +46,7 @@ export const monitorCheckFileSchema: SchemaObject = {
   additionalProperties: false,
   required: ['name', 'steps'],
   properties: {
-    name: { type: 'string', pattern: '^[a-z0-9][a-z0-9-]*$' },
+    name: { type: 'string', pattern: checkNamePattern },
     description: { type: 'string' },
     environment: { type: 'string', minLength: 1 },
     schedule: scheduleSchema,

@@ -10,4 +10,9 @@ export interface ILoadedStep {
   label: string;
   /** The step's `timeoutMs`, else the check's, else 30000. */
   timeoutMs: number;
+  /**
+   * On the last step a `use` expanded to: the `variables` of that `use` step (and of each `use` around it, innermost
+   * first), set once this step has passed.
+   */
+  useVariables?: ReadonlyArray<Readonly<Record<string, string>>>;
 }

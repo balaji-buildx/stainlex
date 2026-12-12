@@ -1,5 +1,19 @@
-/** Key, header and variable names that hold a secret (design §11, ruled 2026-12-10). */
-export const secretNamePattern = /auth|token|secret|password|key|cookie|session|signature/i;
+/**
+ * Key, header and variable names that hold a secret, whatever their value (design §11, ruled 2026-12-10; the
+ * maintainer's ruling of fix round 4, 2026-12-12, keeps every `key` name: a false positive such as `propertyKey` costs
+ * one environment variable, a miss leaks a secret). Fix round 5 adds `pwd`, `passwd`, `passphrase` and `credential`;
+ * a bare `pass` is left out, as it would match `bypass` and `passenger`.
+ */
+export const secretNamePattern =
+  /auth|token|secret|password|passwd|passphrase|pwd|credential|key|cookie|session|signature/i;
+
+/**
+ * Long values the entropy test never judges a secret (fix round 3, 2026-12-12): a URL, whose secret parts the URL
+ * walk judges one by one; a camel-case word such as a path segment `moveScreenFieldByNeighbours`; and a whole
+ * Runscope template function call such as `{{random_int(1,20)}}`.
+ */
+export const nonSecretLongValuePattern =
+  /^[a-z][a-z0-9+.-]*:\/\/|^[a-z]+(?:[A-Z][a-z]+)+$|^\{\{\s*[A-Za-z_]\w*\([^{}]*\)\s*\}\}$/;
 
 /** A `Bearer` or `Basic` credential. */
 export const credentialShapePattern = /^(?:Bearer|Basic)\s+\S+$/i;

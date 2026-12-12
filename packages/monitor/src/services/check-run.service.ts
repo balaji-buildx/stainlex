@@ -25,8 +25,10 @@ import type { IMonitorCheckResult } from '../interfaces/i-monitor-check-result.j
 import type { IMonitorStepResult } from '../interfaces/i-monitor-step-result.js';
 import type { IStepContext } from '../interfaces/i-step-context.js';
 import type { IStepExecution } from '../interfaces/i-step-execution.js';
+import type { IVariableScope } from '../interfaces/i-variable-scope.js';
 import type { ITimer } from '../ports/timer.port.js';
 import { DurationParserService } from './duration-parser.service.js';
+import { TemplateResolverService } from './template-resolver.service.js';
 import type { StepExecutorService } from './step-executor.service.js';
 
 /** The reason a step that starts after the check's limit fails with. */
@@ -44,6 +46,8 @@ export class CheckRunService {
    * @param monitorVersion - the stainlex CLI version, sent in the `user-agent` of every check request.
    */
   private readonly durations = new DurationParserService();
+
+  private readonly templates = new TemplateResolverService();
 
   constructor(
     private readonly executor: StepExecutorService,
@@ -145,8 +149,9 @@ export class CheckRunService {
           plan.deadlineMs,
           signal,
         );
-        extracted = { ...extracted, ...execution.extracted };
-        attempt.steps.push(execution.result);
+        const set = this.setUseVariables(step, execution, { ...stepContext.scope, extracted });
+        extracted = { ...extracted, ...execution.extracted, ...set.extracted };
+        attempt.steps.push(set.result);
         attempt.diagnostics.push(...execution.diagnostics);
       } else {
         attempt.steps.push(this.toStepResult(step, MonitorStepStatus.notRun));
@@ -185,6 +190,45 @@ export class CheckRunService {
       execution.result.failure?.kind === MonitorFailureKind.timeout &&
       this.remainingMs(deadlineMs) <= 0;
     return isTimedOutAtDeadline ? this.toCheckTimeoutExecution(step) : execution;
+  }
+
+  /**
+   * After the last step a `use` expanded to passes, resolves that `use` step's `variables` (innermost `use` first)
+   * against the variables so far, this step's extractions included; a name with no value fails the step as
+   * `unresolvedVariable`.
+   *
+   * @param step - the step that ran.
+   * @param execution - what it gave.
+   * @param scope - the attempt's variables before this step.
+   * @returns the step's result, and its extractions with the variables set added.
+   */
+  private setUseVariables(
+    step: ILoadedStep,
+    execution: IStepExecution,
+    scope: IVariableScope,
+  ): Pick<IStepExecution, 'result' | 'extracted'> {
+    let extracted = { ...execution.extracted };
+    if (step.useVariables === undefined || execution.result.status !== MonitorStepStatus.passed) {
+      return { result: execution.result, extracted };
+    }
+    for (const variables of step.useVariables) {
+      for (const [name, template] of Object.entries(variables)) {
+        const resolved = this.templates.resolve(template, {
+          ...scope,
+          extracted: { ...scope.extracted, ...extracted },
+        });
+        if (resolved.unresolvedNames.length > 0) {
+          const reason = `no value for ${resolved.unresolvedNames.join(', ')} in the use step's variables`;
+          const failure = { kind: MonitorFailureKind.unresolvedVariable, reason };
+          return {
+            result: { ...execution.result, status: MonitorStepStatus.failed, failure },
+            extracted,
+          };
+        }
+        extracted = { ...extracted, [name]: resolved.text };
+      }
+    }
+    return { result: execution.result, extracted };
   }
 
   /** Whether no step of the attempt so far has failed. */

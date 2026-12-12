@@ -1,4 +1,5 @@
 import { runscopeNewerStepTypes } from '../constants/runscope-assertion-names.constant.js';
+import { runscopeTemplateFunctionPattern } from '../constants/runscope-environment-names.constant.js';
 import { RunscopeStepType } from '../enums/runscope-step-type.enum.js';
 import type { IImportItem } from '../interfaces/i-import-item.js';
 import type { IImportSite } from '../interfaces/i-import-site.js';
@@ -8,10 +9,12 @@ import type { IMonitorExtractionConfig } from '../interfaces/i-monitor-extractio
 import type { IMonitorRequestConfig } from '../interfaces/i-monitor-request-config.js';
 import type { IMonitorStepConfig } from '../interfaces/i-monitor-step-config.js';
 import type { IRunscopeStep } from '../interfaces/i-runscope-step.js';
+import type { IRunscopeSubtestTarget } from '../interfaces/i-runscope-subtest-target.js';
 import type { ImportItemBuilderService } from './import-item-builder.service.js';
 import type { RunscopeAssertionMapperService } from './runscope-assertion-mapper.service.js';
 import type { RunscopeExtractionMapperService } from './runscope-extraction-mapper.service.js';
 import type { RunscopePayloadMapperService } from './runscope-payload-mapper.service.js';
+import { RunscopeSubtestMapperService } from './runscope-subtest-mapper.service.js';
 
 /** The methods a request may use (appendix A.2). */
 const requestMethods: ReadonlySet<string> = new Set([
@@ -34,6 +37,9 @@ const pauseSeconds = { min: 1, max: 180 };
 
 /** Maps one Runscope step to a check-file step (mapping page section 1). */
 export class RunscopeStepMapperService {
+  /** Maps a subtest step to a `use` step; built here, as it needs only the item builder. */
+  private readonly subtestMapper: RunscopeSubtestMapperService;
+
   /**
    * @param itemBuilder - builds the items.
    * @param payloadMapper - maps headers, query and body.
@@ -45,17 +51,25 @@ export class RunscopeStepMapperService {
     private readonly payloadMapper: RunscopePayloadMapperService,
     private readonly assertionMapper: RunscopeAssertionMapperService,
     private readonly extractionMapper: RunscopeExtractionMapperService,
-  ) {}
+  ) {
+    this.subtestMapper = new RunscopeSubtestMapperService(itemBuilder);
+  }
 
   /**
-   * Maps a step. Step types other than `request` and `pause` are `manual` and not written; so is a request that
-   * cannot be written. Script text is mapped by `RunscopeScriptMapperService`.
+   * Maps a step. A `subtest` becomes a `use` step (`RunscopeSubtestMapperService`); step types other than `request`,
+   * `pause` and `subtest` are `manual` and not written; so is a request that cannot be written. Script text is mapped
+   * by `RunscopeScriptMapperService`.
    *
    * @param step - the Runscope step.
    * @param site - the step's site; its `stepIndex` is the step's index.
+   * @param subtestTargets - each subtest's target by `test_uuid` (`IMappedBucket.subtestTargets`).
    * @returns the step, or `null` when the step is not written, with every finding.
    */
-  mapStep(step: IRunscopeStep, site: IImportSite): IMappedValue<IMonitorStepConfig> {
+  mapStep(
+    step: IRunscopeStep,
+    site: IImportSite,
+    subtestTargets: ReadonlyMap<string, IRunscopeSubtestTarget>,
+  ): IMappedValue<IMonitorStepConfig> {
     const at = this.itemBuilder.child(site, 'step_type');
     const stepType = stepTypesByName.get(step.step_type);
     if (stepType === RunscopeStepType.request) {
@@ -63,6 +77,9 @@ export class RunscopeStepMapperService {
     }
     if (stepType === RunscopeStepType.pause) {
       return this.mapPause(step, site);
+    }
+    if (stepType === RunscopeStepType.subtest) {
+      return this.subtestMapper.mapSubtest(step, site, subtestTargets);
     }
     return { value: null, items: [this.reportUnsupportedType(step.step_type, at)] };
   }
@@ -98,8 +115,8 @@ export class RunscopeStepMapperService {
         items: [this.itemBuilder.manual(at, reason, 'Set the pause by hand.')],
       };
     }
-    const reason = `The pause is written as ${duration}s. Runscope's limit is 1 to 180 s in the guide and 1 to 120 s in the API reference; stainlex accepts 1 to 180 s.`;
-    const items = [this.itemBuilder.withChanges(at, reason), ...this.mapNote(step, site)];
+    const reason = `The pause is written as ${duration}s, the same wait. Runscope's limit is 1 to 180 s in the guide and 1 to 120 s in the API reference; stainlex accepts 1 to 180 s.`;
+    const items = [this.itemBuilder.exact(at, reason), ...this.mapNote(step, site)];
     return { value: { pause: `${duration}s`, ...this.noteOf(step) }, items };
   }
 
@@ -144,6 +161,7 @@ export class RunscopeStepMapperService {
       ...query.items,
       ...body.items,
       ...this.reportUnsupportedFields(step, site),
+      ...this.reportTemplateFunctions(step, site),
     ];
     if (target.value === null) {
       return { value: null, items };
@@ -151,7 +169,7 @@ export class RunscopeStepMapperService {
     return {
       value: {
         ...target.value,
-        ...(headers.value !== null && { headers: headers.value }),
+        ...headers.value,
         ...(query.value !== null && { query: query.value }),
         ...body.value,
       },
@@ -215,6 +233,33 @@ export class RunscopeStepMapperService {
       );
     }
     return items;
+  }
+
+  /**
+   * Each Runscope built-in template function call (`runscopeTemplateFunctionPattern`) in the URL, body, headers, query
+   * or form: check-file templates have no functions, so the call is sent as written.
+   */
+  private reportTemplateFunctions(step: IRunscopeStep, site: IImportSite): IImportItem[] {
+    const maps = { headers: step.headers, args: step.args, form: step.form };
+    const texts = [
+      { at: this.itemBuilder.child(site, 'url'), text: step.url ?? '' },
+      { at: this.itemBuilder.child(site, 'body'), text: step.body ?? '' },
+      ...Object.entries(maps).flatMap(([key, map]) =>
+        Object.entries(map ?? {}).map(([name, values]) => ({
+          at: this.itemBuilder.child(site, key, name),
+          text: [values].flat().join(' '),
+        })),
+      ),
+    ];
+    return texts.flatMap(({ at, text }) =>
+      [...text.matchAll(runscopeTemplateFunctionPattern)].map(([call]) =>
+        this.itemBuilder.manual(
+          at,
+          `The template ${call} calls a Runscope built-in function; stainlex templates read only {{name}} and {{env.NAME}}, so it is sent as written and the step needs an edit.`,
+          'Compute the value in a before script, set it with variables.set, and read it as {{name}}.',
+        ),
+      ),
+    );
   }
 
   private mapNote(step: IRunscopeStep, site: IImportSite): IImportItem[] {

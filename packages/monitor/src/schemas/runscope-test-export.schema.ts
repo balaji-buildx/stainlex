@@ -13,8 +13,17 @@ const text: SchemaObject = { type: 'string' };
 /** An array of strings. */
 const textList: SchemaObject = { type: 'array', items: text };
 
+/** A string, or `null`, which a real export writes for an absent value (`description`, a variable `name`, `trigger_token`). */
+const nullableText: SchemaObject = { type: ['string', 'null'] };
+
 /** A map of name to an array of strings (headers, form, args); the value shape is UNCONFIRMED. */
 const listMap: SchemaObject = { type: 'object', additionalProperties: textList };
+
+/** A step's `headers`: each value an array of strings, or one string, as some real exports write it. */
+const headerMap: SchemaObject = {
+  type: 'object',
+  additionalProperties: { type: ['string', 'array'], items: text },
+};
 
 /** A map of name to a string (`initial_variables`). */
 const textMap: SchemaObject = { type: 'object', additionalProperties: text };
@@ -50,6 +59,16 @@ const authSchema = (isLenient: boolean): SchemaObject =>
 
 /**
  * @param isLenient - see `objectSchema`.
+ * @returns the schema of `scripts` and `before_scripts`: each entry is the script text, as a real export writes it,
+ *   or a `{ value }` object, as the example gist writes it (`IRunscopeScript`).
+ */
+const scriptListSchema = (isLenient: boolean): SchemaObject => ({
+  type: 'array',
+  items: { anyOf: [text, objectSchema(isLenient, { value: text }, ['value'])] },
+});
+
+/**
+ * @param isLenient - see `objectSchema`.
  * @returns the schema of one step (`IRunscopeStep`).
  */
 const stepSchema = (isLenient: boolean): SchemaObject =>
@@ -63,18 +82,20 @@ const stepSchema = (isLenient: boolean): SchemaObject =>
       body: text,
       form: listMap,
       multipart_form: {
-        type: 'array',
+        type: ['array', 'null'],
         items: objectSchema(isLenient, { name: text, value: text }),
       },
-      args: listMap,
+      args: { ...listMap, type: ['object', 'null'] },
       auth: authSchema(isLenient),
-      headers: listMap,
+      'auth.username': text,
+      'auth.password': text,
+      headers: headerMap,
       fragment: text,
       skipped: { type: 'boolean' },
       duration: { type: 'number' },
       variables: {
         type: 'array',
-        items: objectSchema(isLenient, { source: text, property: text, name: text }, [
+        items: objectSchema(isLenient, { source: text, property: text, name: nullableText }, [
           'source',
           'name',
         ]),
@@ -83,12 +104,23 @@ const stepSchema = (isLenient: boolean): SchemaObject =>
         type: 'array',
         items: objectSchema(
           isLenient,
-          { source: text, comparison: text, property: text, value: { type: ['string', 'number'] } },
+          {
+            source: text,
+            comparison: text,
+            property: text,
+            value: { type: ['string', 'number', 'null'] },
+          },
           ['source', 'comparison'],
         ),
       },
-      scripts: { type: 'array', items: objectSchema(isLenient, { value: text }, ['value']) },
-      before_scripts: textList,
+      scripts: scriptListSchema(isLenient),
+      before_scripts: scriptListSchema(isLenient),
+      test_uuid: text,
+      bucket_key: text,
+      environment_uuid: text,
+      use_parent_environment: { type: 'boolean' },
+      params: { type: 'array' },
+      trigger_token: nullableText,
     },
     ['step_type'],
   );
@@ -101,10 +133,11 @@ const testExportSchema = (isLenient: boolean): SchemaObject =>
   objectSchema(
     isLenient,
     {
+      id: text,
       name: text,
-      version: { type: 'number' },
+      version: { type: ['string', 'number'] },
       exported_at: { type: 'number' },
-      description: text,
+      description: nullableText,
       trigger_url: text,
       steps: { type: 'array', items: stepSchema(isLenient) },
     },
@@ -195,7 +228,8 @@ const runscopeTestSummarySchema: SchemaObject = {
   properties: { id: text, name: text },
 };
 
-const ajv = new Ajv({ allErrors: true, allowUnionTypes: true });
+/** `verbose` keeps each error's data, so the reader can pass over an unlisted key that holds nothing. */
+const ajv = new Ajv({ allErrors: true, allowUnionTypes: true, verbose: true });
 
 /**
  * Narrows a parsed export file: a test export, an array of them, an environment, or an array of schedules

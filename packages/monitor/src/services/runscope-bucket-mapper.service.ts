@@ -1,3 +1,8 @@
+import {
+  runscopeSubtestStubPrefix,
+  runscopeTriggerUrlPattern,
+} from '../constants/runscope-environment-names.constant.js';
+import { RunscopeStepType } from '../enums/runscope-step-type.enum.js';
 import type { IImportItem } from '../interfaces/i-import-item.js';
 import type { IImportSite } from '../interfaces/i-import-site.js';
 import type { IMappedBucket } from '../interfaces/i-mapped-bucket.js';
@@ -5,6 +10,7 @@ import type { IMappedBucketEnvironment } from '../interfaces/i-mapped-bucket-env
 import type { IMappedBucketSchedule } from '../interfaces/i-mapped-bucket-schedule.js';
 import type { IRunscopeEnvironment } from '../interfaces/i-runscope-environment.js';
 import type { IRunscopeImportSource } from '../interfaces/i-runscope-import-source.js';
+import type { IRunscopeSubtestTarget } from '../interfaces/i-runscope-subtest-target.js';
 import type { IRunscopeTestExport } from '../interfaces/i-runscope-test-export.js';
 import type { IRunscopeUnknownField } from '../interfaces/i-runscope-unknown-field.js';
 import type { ImportItemBuilderService } from './import-item-builder.service.js';
@@ -78,7 +84,54 @@ export class RunscopeBucketMapperService {
       const environment = scheduled?.mapped.name ?? mapped.value.environment;
       return [{ test: entry.test, mapped: { ...mapped.value, environment }, sourcePath }];
     });
-    return { environments, schedules, checkNames, items };
+    return {
+      environments,
+      schedules,
+      checkNames,
+      subtestTargets: this.resolveSubtestTargets(source.tests, checkNames),
+      items,
+    };
+  }
+
+  /**
+   * Resolves the test of each subtest step (F48, 2026-12-12): a test of the import whose `id` is the step's
+   * `test_uuid`, or whose `trigger_url` holds it, is used by its check name; any other gets a stub named
+   * `runscope-test-<uuid>`. The BlazeMeter test-detail spec shows `test_uuid` as the test's `id`, not the trigger
+   * uuid, but an export carries no `id`, so both are tried.
+   *
+   * @param tests - the import's tests.
+   * @param checkNames - each test's check name.
+   * @returns one target per distinct `test_uuid`, in the order first seen.
+   */
+  private resolveSubtestTargets(
+    tests: readonly IRunscopeTestExport[],
+    checkNames: ReadonlyMap<IRunscopeTestExport, string>,
+  ): Map<string, IRunscopeSubtestTarget> {
+    const byTriggerId = new Map(
+      tests.flatMap((test): Array<[string, string]> => {
+        const checkName = checkNames.get(test) ?? '';
+        const triggerId = runscopeTriggerUrlPattern.exec(test.trigger_url ?? '')?.[1];
+        return [test.id, triggerId].flatMap((id) => (id === undefined ? [] : [[id, checkName]]));
+      }),
+    );
+    const targets = new Map<string, IRunscopeSubtestTarget>();
+    for (const step of tests.flatMap((test) => test.steps)) {
+      const uuid = step.test_uuid;
+      if (
+        step.step_type === String(RunscopeStepType.subtest) &&
+        uuid !== undefined &&
+        !targets.has(uuid)
+      ) {
+        const imported = byTriggerId.get(uuid);
+        targets.set(uuid, {
+          uuid,
+          bucketKey: step.bucket_key ?? '',
+          checkName: imported ?? `${runscopeSubtestStubPrefix}${toSlug(uuid)}`,
+          isImported: imported !== undefined,
+        });
+      }
+    }
+    return targets;
   }
 
   /**

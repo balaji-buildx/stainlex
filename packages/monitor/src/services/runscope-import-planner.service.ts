@@ -1,5 +1,6 @@
 import { stringify } from 'yaml';
 
+import { runscopeStubPlaceholderVariable } from '../constants/runscope-environment-names.constant.js';
 import type { IImportReportContext } from '../interfaces/i-import-report-context.js';
 import type { IMappedBucket } from '../interfaces/i-mapped-bucket.js';
 import type { IMappedBucketSchedule } from '../interfaces/i-mapped-bucket-schedule.js';
@@ -10,6 +11,7 @@ import type { IPlannedFile } from '../interfaces/i-planned-file.js';
 import type { IRunscopeImportRun } from '../interfaces/i-runscope-import-run.js';
 import type { IRunscopeImportScope } from '../interfaces/i-runscope-import-scope.js';
 import type { IRunscopeImportSource } from '../interfaces/i-runscope-import-source.js';
+import type { IRunscopeSubtestTarget } from '../interfaces/i-runscope-subtest-target.js';
 import type { ISecretMoveOutcome } from '../interfaces/i-secret-move-outcome.js';
 import type { CheckFileWriterService } from './check-file-writer.service.js';
 import type { RunscopeBucketMapperService } from './runscope-bucket-mapper.service.js';
@@ -79,6 +81,7 @@ export class RunscopeImportPlannerService {
       version: scope.version,
       movedSecrets: moves.flatMap((moved) => moved.movedSecrets),
       keptValues: moves.flatMap((moved) => moved.keptValues),
+      subtestStubs: [...bucket.subtestTargets.values()].filter(({ isImported }) => !isImported),
     };
     const fidelity = this.reportService.countFidelity(items);
     const checks = mappedTests
@@ -90,6 +93,7 @@ export class RunscopeImportPlannerService {
         checks,
         moves.at(-1)?.environments ?? environmentsMove.environments,
       ),
+      ...context.subtestStubs.map((target) => this.renderStub(scope.bucketSlug, target)),
       {
         path: reportPath,
         text: this.reportService.toMarkdown(items, fidelity, context),
@@ -146,6 +150,41 @@ export class RunscopeImportPlannerService {
       mappedTests.push(mappedTest);
     }
     return mappedTests;
+  }
+
+  /**
+   * The stub check of a subtest target not in the import (F48, 2026-12-12): one request step that reads a variable
+   * nothing sets (`runscopeStubPlaceholderVariable`), so a check that uses it loads but fails, before anything is
+   * sent, at a step labelled `<stub> is a placeholder: import that test` (fix round 3, review M4). Its header comment
+   * and description name the test to import in its place.
+   *
+   * @param bucketSlug - names the bucket in the header comment.
+   * @param target - the subtest target.
+   * @returns the planned `<runscope-test-uuid>.monitor.yml`.
+   */
+  private renderStub(bucketSlug: string, target: IRunscopeSubtestTarget): IPlannedFile {
+    const { uuid, bucketKey, checkName } = target;
+    const check: IMonitorCheckFile = {
+      name: checkName,
+      description: `Stub for Runscope test ${uuid} in bucket ${bucketKey}, which this import could not match to a test.`,
+      steps: [
+        {
+          name: `${checkName} is a placeholder: import that test`,
+          note: `Replace this file with the check of Runscope test ${uuid}.`,
+          request: { method: 'GET', url: `{{${runscopeStubPlaceholderVariable}}}` },
+        },
+      ],
+    };
+    const header = [
+      `Imported from Runscope bucket ${bucketSlug}`,
+      `Stub: import Runscope test ${uuid} from bucket ${bucketKey}, then point each "use: ${checkName}" at the`,
+      `imported check's name, or replace this file with the imported check and set its name: to ${checkName}.`,
+    ].join('\n');
+    return {
+      path: `${checkName}.monitor.yml`,
+      text: this.checkWriter.toYaml(check, header),
+      check,
+    };
   }
 
   /**

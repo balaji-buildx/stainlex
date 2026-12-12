@@ -1,6 +1,7 @@
 import { runscopeConfirmNameAction } from '../constants/runscope-environment-names.constant.js';
 import { runscopeExtractionSources } from '../constants/runscope-assertion-names.constant.js';
 import { ExtractionSource } from '../enums/extraction-source.enum.js';
+import type { IImportItem } from '../interfaces/i-import-item.js';
 import type { IImportSite } from '../interfaces/i-import-site.js';
 import type { IMappedValue } from '../interfaces/i-mapped-value.js';
 import type { IMonitorExtractionConfig } from '../interfaces/i-monitor-extraction-config.js';
@@ -20,8 +21,9 @@ export class RunscopeExtractionMapperService {
   ) {}
 
   /**
-   * Maps one extraction. The name becomes `as`; a source name not on the mapping page is `manual`, and an
-   * UNCONFIRMED one is matched by its documented name with the assumption recorded.
+   * Maps one extraction. The name becomes `as`; a missing or empty name, which nothing could read, is left out with
+   * changes (fix round 1: the check still runs unedited); a source name not on the mapping page is `manual`, and an
+   * UNCONFIRMED source is matched by its documented name with the assumption recorded.
    *
    * @param variable - the Runscope variable.
    * @param site - the variable's site.
@@ -31,6 +33,9 @@ export class RunscopeExtractionMapperService {
     variable: IRunscopeVariable,
     site: IImportSite,
   ): IMappedValue<IMonitorExtractionConfig> {
+    if (variable.name === null || variable.name === '') {
+      return { value: null, items: [this.reportUnnamed(site)] };
+    }
     const sourceAt = this.itemBuilder.child(site, 'source');
     const mapping = runscopeExtractionSources.get(variable.source);
     if (mapping === undefined) {
@@ -58,6 +63,14 @@ export class RunscopeExtractionMapperService {
       return { value: null, items };
     }
     return { value: { from: mapping.target, ...located.value, as: variable.name }, items };
+  }
+
+  /** The finding for an extraction with no variable name: nothing could read it, so it is not written. */
+  private reportUnnamed(site: IImportSite): IImportItem {
+    return this.itemBuilder.withChanges(
+      this.itemBuilder.child(site, 'name'),
+      'The extraction has no variable name, so no step could read it; it is left out, and the check runs as before.',
+    );
   }
 
   private mapLocation(

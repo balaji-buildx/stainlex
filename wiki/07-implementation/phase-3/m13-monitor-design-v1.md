@@ -131,13 +131,13 @@ Full interfaces: appendix §A. Summary:
 - **Files.** `monitors/*.monitor.yml` (one check per file) and an optional `monitors/environments.yml`. YAML is read
   through `YamlSourceService`, so every diagnostic has a file, line and column; Ajv validates against
   `monitorCheckFileSchema` (`JSONSchemaType<IMonitorCheckFile>`). `monitor schema` prints it for editors.
-- **Steps.** Exactly one of `request`, `call` or `pause` per step. `request` takes `method` and `url` or `path`
+- **Steps.** Exactly one of `request`, `call` or `pause` per step (and `use`, added 2026-12-12: see F48). `request` takes `method` and `url` or `path`
   (joined to `{{baseUrl}}`), `headers`, `query`, and one body: `json`, `form`, `multipart` or `text`. `call` names an
   SDK-model method by its resource path (`cards.retrieve`, `accounts.cards.list`) with `with:` arguments by the
   SDK's parameter names. `pause` is a duration from `1s` to `180s` (the larger of Runscope's two limits, raw 10 §1.2).
 - **Assertions.** `{ source, path | name, is, value }` with sources `status`, `header`, `json`, `text`,
   `responseTime`, `responseSize`, and the 14 operators of the mapping page §3; or `{ matchesSchema: true }`.
-- **Extraction.** `{ from: json | header | status, path | name, as }`.
+- **Extraction.** `{ from: json | header | status, path | name, as }`; `from: text` (the whole body) added 2026-12-12 (F48).
 - **Scripts.** `scripts: { before, after }`, inline JavaScript, written only by the importer (or by hand), run in
   the sandbox (§10).
 - **Check level.** `name` (unique, `[a-z0-9-]+`), `description`, `environment`, `schedule: { every } | { cron }`,

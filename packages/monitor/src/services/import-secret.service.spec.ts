@@ -491,6 +491,101 @@ describe('ImportSecretService', () => {
   });
 });
 
+describe('ImportSecretService and benign values real exports hold (2026-12-12)', () => {
+  it('keeps camel-case path segments, URLs and template functions, and moves every key-named value (fix round 4)', () => {
+    const file = checkOf([
+      {
+        request: {
+          method: 'POST',
+          url: 'https://rapidapi.example/connect/JIRA/moveScreenFieldByNeighbours?count={{random_int(1,20)}}',
+          json: {
+            propertyKey: 'comment-prop',
+            merchantKey: 'abcdefgh',
+            image: 'https://logo.clearbit.com/jira.atlassian.com?s=128',
+          },
+        },
+      },
+    ]);
+
+    const outcome = importSecret.moveSecrets(file, noEnvironments);
+
+    expect(outcome.file.steps[0]?.request?.url).toBe(file.steps[0]?.request?.url);
+    expect(outcome.file.steps[0]?.request?.json).toEqual({
+      propertyKey: '{{env.RUNSCOPE_PROPERTY_KEY}}',
+      merchantKey: '{{env.RUNSCOPE_MERCHANT_KEY}}',
+      image: 'https://logo.clearbit.com/jira.atlassian.com?s=128',
+    });
+  });
+
+  it('still moves a credential: by a credential name, and a token by its shape under any name', () => {
+    const file = checkOf([
+      {
+        request: {
+          method: 'POST',
+          url: `https://api.example.com/x/${highEntropy}`,
+          json: { apiKey: 'short', jiraPassword: 'hunter2', propertyKey: firstSentinel },
+        },
+      },
+    ]);
+
+    const outcome = importSecret.moveSecrets(file, noEnvironments);
+
+    expect(sentinels.scanTexts([JSON.stringify(outcome.file)])).toEqual([]);
+    expect(JSON.stringify(outcome.file)).not.toContain(highEntropy);
+    expect(JSON.stringify(outcome.file)).not.toContain('hunter2');
+    expect(outcome.movedSecrets).toHaveLength(4);
+  });
+});
+
+describe('ImportSecretService, the review probes (fix round 3)', () => {
+  it('moves a hex functions key, a hex ?key=, a password with symbols and a hex merchantKey', () => {
+    const probes = [
+      '9f86d081884c7d659a2feaa0c55ad015',
+      '9f86d081884c7d659a2feaa0c55ad016',
+      'S3cr3t!Passw0rd#2024xyz',
+      'a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6',
+    ];
+    const [functionsKey = '', queryKey = '', password = '', merchantKey = ''] = probes;
+    const file = checkOf([
+      {
+        request: {
+          method: 'POST',
+          url: `https://maps.example.test/geo?key=${queryKey}`,
+          headers: { 'x-functions-key': functionsKey },
+          json: { pwd: password, merchantKey },
+        },
+      },
+    ]);
+
+    const outcome = importSecret.moveSecrets(file, noEnvironments);
+
+    const written = JSON.stringify(outcome.file);
+    expect(probes.filter((probe) => written.includes(probe))).toEqual([]);
+    expect(outcome.movedSecrets).toHaveLength(4);
+  });
+});
+
+describe('ImportSecretService and basicAuth (2026-12-12)', () => {
+  it('keeps templated basicAuth values and moves a literal password', () => {
+    const file = checkOf([
+      {
+        request: {
+          method: 'GET',
+          url: 'https://api.example.com/me',
+          basicAuth: { username: '{{ownerMail}}', password: 'hunter2' },
+        },
+      },
+    ]);
+
+    const outcome = importSecret.moveSecrets(file, noEnvironments);
+
+    expect(outcome.file.steps[0]?.request?.basicAuth).toEqual({
+      username: '{{ownerMail}}',
+      password: '{{env.RUNSCOPE_PASSWORD}}',
+    });
+  });
+});
+
 describe('ImportSecretService and short name-flagged values', () => {
   it('moves a short name-flagged value only at its own site', () => {
     const file = checkOf([

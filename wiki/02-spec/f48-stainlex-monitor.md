@@ -53,12 +53,19 @@ steps:
       - { source: json, path: "$.id", is: equals, value: "{{ownerId}}" }
 ```
 
-- **Steps.** Each step is one of three kinds:
+- **Steps.** Each step is one of three kinds, and a fourth was added on 2026-12-12 (below):
   - `request`: a raw request with method, url or path, headers, query and body (JSON, form and multipart);
   - `call`: an SDK-model operation such as `cards.retrieve`. The monitor builds the request from `IMethodModel`
     (path, query, security), so it shares names with the generated SDK ([F6](f06-resources-and-methods.md));
   - `pause`: wait a set time. Runscope's pause limit is 1–180 s in its guide and 1–120 s in its API reference
-    ([raw 10 §1.2](../99-method/raw/10-monitor-research.md)); stainlex takes one limit, set in M13.
+    ([raw 10 §1.2](../99-method/raw/10-monitor-research.md)); stainlex takes one limit, set in M13;
+  - `use` (added 2026-12-12, the maintainer's ruling): `use: <check>` runs another check's steps inline, as a Runscope
+    subtest runs another test. They run in the caller's environment and variables (Runscope's
+    `use_parent_environment: true`), and what they extract is visible to the steps after. A `use` step takes only
+    `variables` (set once the used steps have run, each a template), `name` and `note`. An unknown check raises `Monitor/UsedCheckUnknown` and a cycle `Monitor/UsedCheckCycle`, each
+    through [F4](f04-diagnostics.md).
+  A `request` may also carry `basicAuth: { username, password }` (2026-12-12): templates the `Authorization: Basic`
+  header is built from at run time, so an imported Runscope Basic auth that reads `{{variables}}` keeps reading them.
 - **Environments and variables.**
   - Base URLs come from the spec's servers or the config's environments ([F10](f10-client-and-environments.md)).
   - Variables are `{{var}}`. Secrets are `{{env.NAME}}`, read from the process environment.
@@ -68,7 +75,7 @@ steps:
     environment values) for secret-shaped values: known key names, and token, JWT, high-entropy and `Bearer` shapes.
     Each match becomes `{{env.NAME}}` and is listed in the import report under "secrets moved to env" (controller
     ruling, 2026-12-10).
-- **Extraction.** A step can copy a value into a variable from a JSONPath, a header or the status. Later steps use
+- **Extraction.** A step can copy a value into a variable from a JSONPath, a header, the status or (2026-12-12) the whole text body. Later steps use
   it as `{{var}}`. Runscope calls this variable extraction ([raw 10 §1.2](../99-method/raw/10-monitor-research.md)).
 - **Assertions.**
   - Sources: status, header, JSON (JSONPath), text, response time and response size. Runscope also has an XML
@@ -247,6 +254,15 @@ to the 33ae744a baseline), `verify-wiki`, `generate-exports` and `check-phase-ga
 and 11 e2e tests failed on the first run; M17 was fixed by sharing one `specPointerService` instance, and the e2e
 failures were stale offline seeds, which passed after a seed refresh (6 files, 91 tests). The open items are on the
 [proof page](../07-implementation/phase-3/m16-serverless-runners-proof-v1.md). The maintainer's sign-off is pending.
+
+*Note 2026-12-12, import hardening:* a real Runscope export (33 tests, exported 2019-12-05, from
+[github.com/alapanme/Runscope-Test-Export](https://github.com/alapanme/Runscope-Test-Export); no licence, so used as
+evidence only and never copied) failed `monitor import runscope` on four shapes: a string `version`, `null` values,
+plain-string scripts and `null` optional strings; 31 further public exports from 17 sources add plain-string header
+values and `null` variable names. The reader now accepts them, and the comparison, source, Basic auth and subtest names
+they show are confirmed, citing them and the BlazeMeter test-detail spec
+(<https://help.blazemeter.com/apidocs/api-monitoring/tests_test_detail.htm>, retrieved 2026-12-12). The confirmed list
+is the dated note on the [Runscope mapping](../04-migration/runscope-mapping.md) page.
 
 ---
 

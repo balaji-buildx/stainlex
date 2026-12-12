@@ -9,6 +9,7 @@ import type { IImportSite } from '../interfaces/i-import-site.js';
 import type { IMappedValue } from '../interfaces/i-mapped-value.js';
 import type { IMonitorStepScriptsConfig } from '../interfaces/i-monitor-step-scripts-config.js';
 import type { IRunscopeEnvironment } from '../interfaces/i-runscope-environment.js';
+import type { IRunscopeScript } from '../interfaces/i-runscope-script.js';
 import type { IRunscopeStep } from '../interfaces/i-runscope-step.js';
 import type { IScriptEntry } from '../interfaces/i-script-entry.js';
 import type { IScriptScan } from '../interfaces/i-script-scan.js';
@@ -75,15 +76,25 @@ export class RunscopeScriptMapperService {
    * @returns the scripts, or `null` when the step has none or one is `manual`, with every finding.
    */
   mapStepScripts(step: IRunscopeStep, site: IImportSite): IMappedValue<IMonitorStepScriptsConfig> {
-    const before = (step.before_scripts ?? []).map((text, index) => ({
-      text,
-      site: this.itemBuilder.child(site, 'before_scripts', index),
-    }));
-    const after = (step.scripts ?? []).map((script, index) => ({
-      text: script.value,
-      site: this.itemBuilder.child(site, 'scripts', index, 'value'),
-    }));
+    const before = this.toScriptEntries(step.before_scripts, site, 'before_scripts');
+    const after = this.toScriptEntries(step.scripts, site, 'scripts');
     return this.combine(this.mapPhase(before, null), this.mapPhase(after, null));
+  }
+
+  /**
+   * Normalises a step's script list: a plain string is the script text at its own index, a `{ value }` object's text
+   * is at its `value`.
+   */
+  private toScriptEntries(
+    scripts: ReadonlyArray<string | IRunscopeScript> | undefined,
+    site: IImportSite,
+    key: string,
+  ): IScriptEntry[] {
+    return (scripts ?? []).map((script, index) =>
+      typeof script === 'string'
+        ? { text: script, site: this.itemBuilder.child(site, key, index) }
+        : { text: script.value, site: this.itemBuilder.child(site, key, index, 'value') },
+    );
   }
 
   /**

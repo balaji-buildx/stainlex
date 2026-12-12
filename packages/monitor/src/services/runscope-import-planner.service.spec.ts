@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import type { IClock } from '@stainlex/writer-kit';
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { ImportConversion } from '../enums/import-conversion.enum.js';
 import type { IRunscopeEnvironment } from '../interfaces/i-runscope-environment.js';
 import type { IRunscopeImportRun } from '../interfaces/i-runscope-import-run.js';
 import type { IRunscopeTestExport } from '../interfaces/i-runscope-test-export.js';
@@ -106,6 +107,133 @@ describe('RunscopeImportPlannerService (final review B-I1 to B-I3)', () => {
     expect(run.items.map(({ reason }) => reason)).toContain(
       'An earlier environment is also named "Production", so this one is written as "Production-2".',
     );
+  });
+
+  it('reads a null description as absent, as a real export writes it', async () => {
+    const run = await planEditedBucket((tests) => {
+      const [first] = tests;
+      if (first !== undefined) {
+        first.description = null;
+      }
+    });
+
+    const check = run.plannedFiles.find((file) => file.path === 'token-then-resource.monitor.yml');
+    expect(check).toBeDefined();
+    expect(check?.check).not.toHaveProperty('description');
+  });
+
+  it('maps subtests to use steps: an imported test by its trigger uuid, a missing one to a listed stub', async () => {
+    const missingUuid = '00000000-0000-4000-8000-0000000000b2';
+    const run = await planEditedBucket((tests) => {
+      const [first, second] = tests;
+      if (first !== undefined && second !== undefined) {
+        second.trigger_url =
+          'https://api.runscope.com/radar/00000000-0000-4000-8000-0000000000a1/trigger';
+        first.steps.unshift(
+          {
+            step_type: 'subtest',
+            test_uuid: '00000000-0000-4000-8000-0000000000a1',
+            bucket_key: 'auth1',
+          },
+          { step_type: 'subtest', test_uuid: missingUuid, bucket_key: 'other1' },
+        );
+      }
+    });
+
+    const caller = run.plannedFiles.find((file) => file.path === 'token-then-resource.monitor.yml');
+    expect(caller?.check?.steps.slice(0, 2)).toEqual([
+      { use: 'basic-auth-admin' },
+      { use: `runscope-test-${missingUuid}` },
+    ]);
+    const stub = run.plannedFiles.find(
+      (file) => file.path === `runscope-test-${missingUuid}.monitor.yml`,
+    );
+    expect(stub?.check?.name).toBe(`runscope-test-${missingUuid}`);
+    expect(stub?.text).toContain(missingUuid);
+    expect(stub?.text).toContain('other1');
+    const report = plannedText(run, 'runscope-import-report.md');
+    expect(report).toContain('## Subtest targets to import');
+    expect(report).toContain(`\`${missingUuid}\` in bucket \`other1\``);
+    expect(report).toContain(
+      "Import the target test, then point each `use:` at the imported check's name",
+    );
+    const subtestItems = run.items.filter(
+      (item) => item.testName === 'token-then-resource' && (item.stepIndex ?? 9) < 2,
+    );
+    expect(subtestItems.map((item) => item.conversion)).toEqual([
+      ImportConversion.withChanges,
+      ImportConversion.manual,
+    ]);
+    expect(run.fidelity.map(({ test }) => test)).not.toContain(`runscope-test-${missingUuid}`);
+  });
+
+  it('stubs a subtest whose target is in the import but under another trigger uuid and no id, and says how to link it (fix round 5)', async () => {
+    const run = await planEditedBucket((tests) => {
+      const [first, second] = tests;
+      if (first !== undefined && second !== undefined) {
+        second.trigger_url =
+          'https://api.runscope.com/radar/00000000-0000-4000-8000-0000000000f7/trigger';
+        first.steps.unshift({
+          step_type: 'subtest',
+          test_uuid: '00000000-0000-4000-8000-0000000000e9',
+          bucket_key: 'auth1',
+        });
+      }
+    });
+
+    const stub = 'runscope-test-00000000-0000-4000-8000-0000000000e9';
+    expect(run.plannedFiles.map(({ path }) => path)).toContain(`${stub}.monitor.yml`);
+    const report = plannedText(run, 'runscope-import-report.md');
+    expect(report).toContain(
+      "Import the target test, then point each `use:` at the imported check's name, or replace the stub file with the imported check and set its `name:` to the stub's name.",
+    );
+    expect(report).toContain(
+      'Importing the target in the same run or exporting the whole bucket (Export Now on the bucket dashboard) may link it automatically (UNCONFIRMED',
+    );
+    expect(report).toContain(`a replacement keeps \`name: ${stub}\``);
+  });
+
+  it('matches a subtest by the test id the API detail carries, as the BlazeMeter spec shows', async () => {
+    const run = await planEditedBucket((tests) => {
+      const [first, second] = tests;
+      if (first !== undefined && second !== undefined) {
+        second.id = '00000000-0000-4000-8000-0000000000c3';
+        first.steps.unshift({
+          step_type: 'subtest',
+          test_uuid: '00000000-0000-4000-8000-0000000000c3',
+        });
+      }
+    });
+
+    const caller = run.plannedFiles.find((file) => file.path === 'token-then-resource.monitor.yml');
+    expect(caller?.check?.steps[0]).toEqual({ use: 'basic-auth-admin' });
+    expect(run.context.subtestStubs).toEqual([]);
+  });
+
+  it('names a Runscope template function as needing attention, and moves nothing for it', async () => {
+    const run = await planEditedBucket((tests) => {
+      const step = tests[0]?.steps[0];
+      if (step !== undefined) {
+        step.url = '{{baseUrl}}/draw/?count={{random_int(1,20)}}';
+      }
+    });
+
+    const found = run.items.filter((item) => item.reason.includes('{{random_int(1,20)}}'));
+    expect(found).toHaveLength(1);
+    expect(found[0]).toMatchObject({
+      testName: 'token-then-resource',
+      stepIndex: 0,
+      sourcePath: '/steps/0/url',
+      conversion: ImportConversion.manual,
+    });
+    expect(found[0]?.action).toContain('variables.set');
+    expect(
+      run.context.movedSecrets.filter(({ sourcePath }) => sourcePath === '/steps/0/request/url'),
+    ).toEqual([]);
+    expect(plannedText(run, 'token-then-resource.monitor.yml')).toContain(
+      '/draw/?count={{random_int(1,20)}}',
+    );
+    expect(plannedText(run, 'runscope-import-report.md')).toContain('Needs attention');
   });
 
   it('gives colliding and empty test names distinct check names, each named in the report', async () => {

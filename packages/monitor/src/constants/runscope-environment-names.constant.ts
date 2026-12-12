@@ -4,7 +4,10 @@ import type { IManualConversion } from '../interfaces/i-manual-conversion.js';
 /** The action of an item converted on an UNCONFIRMED Runscope name, as the step mappers word it. */
 export const runscopeConfirmNameAction = 'Confirm the name against a real Runscope export.';
 
-/** The Basic auth `auth_type` value; UNCONFIRMED (`auth.type:basic`). */
+/**
+ * The Basic auth `auth_type` value, with `username` and `password` beside it; confirmed by a real 2019 bucket export
+ * (mapping page, dated 2026-12-12).
+ */
 export const runscopeBasicAuthType = 'basic';
 
 /**
@@ -35,6 +38,27 @@ export const runscopeManualAuthTypes: ReadonlyMap<string, IManualConversion> = n
     },
   ],
 ]);
+
+/**
+ * A Runscope built-in template function call, such as `{{random_int(1,20)}}` (seen in real exports, 2026-12-12). A
+ * check file's templates read only `{{name}}` and `{{env.NAME}}`, so such a call is sent as written.
+ */
+export const runscopeTemplateFunctionPattern = /\{\{\s*[A-Za-z_]\w*\([^{}]*\)\s*\}\}/g;
+
+/**
+ * A test's `trigger_url`, `https://api.runscope.com/radar/<uuid>/trigger`; group 1 is the uuid a subtest's `test_uuid`
+ * is matched against (F48, 2026-12-12).
+ */
+export const runscopeTriggerUrlPattern = /\/radar\/([^/]+)\/trigger/;
+
+/** The name of the stub check written for a subtest whose test is not in the import: this, then the test's uuid. */
+export const runscopeSubtestStubPrefix = 'runscope-test-';
+
+/**
+ * The variable a stub check's one step reads and nothing sets, so the stub, and every check that uses it, fails as
+ * `unresolvedVariable` before anything is sent (fix round 3, review M4).
+ */
+export const runscopeStubPlaceholderVariable = 'placeholderImportTheRunscopeTest';
 
 /** The Slack `integration_type` value; UNCONFIRMED (`integration.type:slack`). */
 export const runscopeSlackIntegrationType = 'slack';

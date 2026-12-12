@@ -5,6 +5,7 @@ import {
   minSecretEntropyBits,
   minSecretLength,
   prefixedTokenShapePattern,
+  nonSecretLongValuePattern,
   secretNamePattern,
 } from '../constants/secret-shape.constant.js';
 import type { ILiteralCandidate } from '../interfaces/i-literal-candidate.js';
@@ -21,8 +22,8 @@ export class SecretShapeService {
    * Tells whether a key, header or variable name holds a secret.
    *
    * @param name - the name as written.
-   * @returns `true` when it contains `auth`, `token`, `secret`, `password`, `key`, `cookie`, `session` or
-   *   `signature`, in any case.
+   * @returns `true` when it contains `auth`, `token`, `secret`, `password`, `passwd`, `passphrase`, `pwd`,
+   *   `credential`, `key`, `cookie`, `session` or `signature`, in any case (`secretNamePattern`).
    */
   isSecretName(name: string): boolean {
     return secretNamePattern.test(name);
@@ -34,7 +35,8 @@ export class SecretShapeService {
    * @param value - the text, with no template in it.
    * @param headerName - the HTTP header the value is sent under ({@link toHeaderName}); `''` for any other place.
    * @returns `true` for a `Bearer` or `Basic` credential, a JWT, a prefixed API token, or a single run of 20 or
-   *   more characters with 4.0 or more bits of entropy per character; the entropy test is skipped for a well-known
+   *   more characters with no whitespace, at 4.0 or more bits of entropy per character, that is not a URL or a
+   *   camel-case word (`nonSecretLongValuePattern`); the entropy test is skipped for a well-known
    *   header (`entropyExemptHeaderNames`, any case), so `Content-Type` is never moved for its length.
    */
   isSecretValue(value: string, headerName: string): boolean {
@@ -86,9 +88,13 @@ export class SecretShapeService {
     );
   }
 
-  /** A long run of non-blank characters whose Shannon entropy is at or above the threshold. */
+  /** A long run of non-blank characters, not a URL or a camel-case word, whose Shannon entropy is at or above the threshold. */
   private isHighEntropy(value: string): boolean {
-    if (value.length < minSecretLength || /\s/.test(value)) {
+    if (
+      value.length < minSecretLength ||
+      /\s/.test(value) ||
+      nonSecretLongValuePattern.test(value)
+    ) {
       return false;
     }
     const counts = new Map<string, number>();

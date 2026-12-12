@@ -12,7 +12,8 @@ const fromIs = (source: ExtractionSource): SchemaObject => ({
 
 /**
  * The schema of one extraction (appendix A.3): `from` and `as` are required; `from: json` needs `path` and refuses
- * `name`, `from: header` needs `name` and refuses `path`, and `from: status` takes neither.
+ * `name`, `from: header` needs `name` and refuses `path`, and `from: status` and `from: text` (the whole body) take
+ * neither.
  */
 export const monitorExtractionSchema: SchemaObject = {
   type: 'object',
@@ -34,5 +35,6 @@ export const monitorExtractionSchema: SchemaObject = {
       then: { type: 'object', required: ['name'], ...forbid(['path']) },
     },
     { if: fromIs(ExtractionSource.status), then: forbid(['path', 'name']) },
+    { if: fromIs(ExtractionSource.text), then: forbid(['path', 'name']) },
   ],
 };

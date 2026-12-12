@@ -141,14 +141,6 @@
     "status": "UNCONFIRMED"
   },
   {
-    "name": "assertion.source:response_text",
-    "usedIn": [
-      "coverage-bucket"
-    ],
-    "rawSection": "raw 10 section 1.2; only response_status, response_json and response_time are seen as enum names; this one is inferred from the documented source list",
-    "status": "UNCONFIRMED"
-  },
-  {
     "name": "assertion.source:response_xml",
     "usedIn": [
       "coverage-bucket"
@@ -165,14 +157,6 @@
     "status": "UNCONFIRMED"
   },
   {
-    "name": "assertion.comparison:not_equal",
-    "usedIn": [
-      "coverage-bucket"
-    ],
-    "rawSection": "raw 10 section 1.2; only equal, equal_number and is_less_than_or_equal are seen as enum names; this one is inferred from the documented comparison list",
-    "status": "UNCONFIRMED"
-  },
-  {
     "name": "assertion.comparison:is_empty",
     "usedIn": [
       "coverage-bucket"
@@ -182,14 +166,6 @@
   },
   {
     "name": "assertion.comparison:is_not_empty",
-    "usedIn": [
-      "coverage-bucket"
-    ],
-    "rawSection": "raw 10 section 1.2; only equal, equal_number and is_less_than_or_equal are seen as enum names; this one is inferred from the documented comparison list",
-    "status": "UNCONFIRMED"
-  },
-  {
-    "name": "assertion.comparison:contains",
     "usedIn": [
       "coverage-bucket"
     ],
@@ -214,32 +190,7 @@
     "status": "UNCONFIRMED"
   },
   {
-    "name": "assertion.comparison:has_value",
-    "usedIn": [
-      "checkout-bucket",
-      "coverage-bucket"
-    ],
-    "rawSection": "raw 10 section 1.2; only equal, equal_number and is_less_than_or_equal are seen as enum names; this one is inferred from the documented comparison list",
-    "status": "UNCONFIRMED"
-  },
-  {
     "name": "assertion.comparison:is_null",
-    "usedIn": [
-      "coverage-bucket"
-    ],
-    "rawSection": "raw 10 section 1.2; only equal, equal_number and is_less_than_or_equal are seen as enum names; this one is inferred from the documented comparison list",
-    "status": "UNCONFIRMED"
-  },
-  {
-    "name": "assertion.comparison:is_a_number",
-    "usedIn": [
-      "coverage-bucket"
-    ],
-    "rawSection": "raw 10 section 1.2; only equal, equal_number and is_less_than_or_equal are seen as enum names; this one is inferred from the documented comparison list",
-    "status": "UNCONFIRMED"
-  },
-  {
-    "name": "assertion.comparison:is_less_than",
     "usedIn": [
       "coverage-bucket"
     ],
@@ -276,15 +227,6 @@
       "coverage-bucket"
     ],
     "rawSection": "raw 10 section 1.2; only response_json is seen; the status source name is inferred from the assertion source names",
-    "status": "UNCONFIRMED"
-  },
-  {
-    "name": "auth.type:basic",
-    "usedIn": [
-      "coverage-bucket",
-      "auth-chain-bucket"
-    ],
-    "rawSection": "raw 10 section 1.2; auth kinds are listed by name only; the auth_type key and this value are inferred",
     "status": "UNCONFIRMED"
   },
   {

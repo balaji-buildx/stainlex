@@ -154,4 +154,6 @@ export const stainlexDiagnostics: readonly IDiagnosticDefinition[] = [
   { code: 'Monitor/RunLeaseHeld', allowedSeverities: [DiagnosticSeverity.warning], owner: 'F48' },
   { code: 'Monitor/StateConflict', allowedSeverities: [DiagnosticSeverity.warning], owner: 'F48' },
   { code: 'Monitor/StateUnwritable', allowedSeverities: [DiagnosticSeverity.error], owner: 'F48' },
+  { code: 'Monitor/UsedCheckUnknown', allowedSeverities: [DiagnosticSeverity.error], owner: 'F48' },
+  { code: 'Monitor/UsedCheckCycle', allowedSeverities: [DiagnosticSeverity.error], owner: 'F48' },
 ];

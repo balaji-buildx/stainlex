@@ -1,6 +1,9 @@
 import type { IParsedYaml } from '@stainlex/source-positions';
 
 import { defaultStepTimeoutMs } from '../constants/monitor-defaults.constant.js';
+import type { ICheckUseExpansion } from '../interfaces/i-check-use-expansion.js';
+import type { ICheckUseFailure } from '../interfaces/i-check-use-failure.js';
+import type { ICheckUseProblem } from '../interfaces/i-check-use-problem.js';
 import type { ILoadedCheck } from '../interfaces/i-loaded-check.js';
 import type { ILoadedSchedule } from '../interfaces/i-loaded-schedule.js';
 import type { ILoadedStep } from '../interfaces/i-loaded-step.js';
@@ -41,6 +44,32 @@ export class LoadedCheckBuilderService {
   }
 
   /**
+   * Replaces every `use` step with the steps of the check it names, recursively, and numbers the steps again
+   * (F48, 2026-12-12).
+   *
+   * @remarks
+   * The used steps keep their own configuration and timeout; each label is prefixed with the used check's name,
+   * `login / POST /token`. A check's environment names gain those of every check it uses, so its pre-flight asks for
+   * all of them. A check is left out when a `use` names no check given here, or the uses run in a cycle.
+   *
+   * @param checks - every check that loaded without an Error, names distinct.
+   * @returns the expanded checks in the order given, and one failure per check left out.
+   */
+  expandUses(checks: readonly ILoadedCheck[]): ICheckUseExpansion {
+    const byName = new Map(checks.map((check) => [check.file.name, check]));
+    const expansion: ICheckUseExpansion = { checks: [], failures: [] };
+    for (const check of checks) {
+      const expanded = this.expandCheck(check, byName);
+      if ('isCycle' in expanded) {
+        expansion.failures.push(expanded);
+      } else {
+        expansion.checks.push(expanded);
+      }
+    }
+    return expansion;
+  }
+
+  /**
    * Lists the environment variables an environments file reads.
    *
    * @param environments - the validated environments file, or `null` when the directory has none.
@@ -48,6 +77,108 @@ export class LoadedCheckBuilderService {
    */
   buildEnvironmentNames(environments: IMonitorEnvironmentsFile | null): string[] {
     return this.checkEnvironmentNameService.collectFromEnvironments(environments);
+  }
+
+  /**
+   * One check with its `use` steps expanded, or the failure of its first `use` that cannot be.
+   *
+   * @param check - the check, as built (one step per `file.steps` entry).
+   * @param byName - every check by name.
+   * @returns the expanded check, or the failure at that step's position.
+   */
+  private expandCheck(
+    check: ILoadedCheck,
+    byName: ReadonlyMap<string, ILoadedCheck>,
+  ): ILoadedCheck | ICheckUseFailure {
+    const used = new Set<ILoadedCheck>();
+    const steps: ILoadedStep[] = [];
+    for (const [position, step] of check.steps.entries()) {
+      const resolved = this.resolveStep(step, byName, [check.file.name], used);
+      if (!Array.isArray(resolved)) {
+        return { ...resolved, check, position };
+      }
+      steps.push(...resolved);
+    }
+    return this.withExpandedSteps(check, steps, used);
+  }
+
+  /**
+   * One step as it runs: itself, or for a `use` step the used check's steps, each labelled with that check's name.
+   *
+   * @param step - the step.
+   * @param byName - every check by name.
+   * @param chain - the checks being expanded, outermost first.
+   * @param used - receives every check used.
+   * @returns the steps, or why the use cannot be expanded.
+   */
+  private resolveStep(
+    step: ILoadedStep,
+    byName: ReadonlyMap<string, ILoadedCheck>,
+    chain: readonly string[],
+    used: Set<ILoadedCheck>,
+  ): ILoadedStep[] | ICheckUseProblem {
+    const usedName = step.config.use;
+    if (usedName === undefined) {
+      return [step];
+    }
+    const path = [...chain, usedName];
+    const target = byName.get(usedName);
+    if (chain.includes(usedName) || target === undefined) {
+      return { chain: path, isCycle: target !== undefined };
+    }
+    used.add(target);
+    const steps: ILoadedStep[] = [];
+    for (const inner of target.steps) {
+      const resolved = this.resolveStep(inner, byName, path, used);
+      if (!Array.isArray(resolved)) {
+        return resolved;
+      }
+      steps.push(...resolved.map((each) => ({ ...each, label: `${usedName} / ${each.label}` })));
+    }
+    return this.withUseVariables(steps, step.config.variables);
+  }
+
+  /** The used steps with the `use` step's `variables` added to the last one, set once it has passed. */
+  private withUseVariables(
+    steps: readonly ILoadedStep[],
+    variables: Readonly<Record<string, string>> | undefined,
+  ): ILoadedStep[] {
+    const last = steps.at(-1);
+    if (variables === undefined || last === undefined) {
+      return [...steps];
+    }
+    const useVariables = [...(last.useVariables ?? []), variables];
+    return [...steps.slice(0, -1), { ...last, useVariables }];
+  }
+
+  /**
+   * The check with its expanded steps numbered from 1, the environment names of every check it uses added, and the
+   * used checks' own `variables` merged under its own, so a used check that reads its `variables` runs as it does
+   * alone and the caller's values win (fix round 3, review M3).
+   */
+  private withExpandedSteps(
+    check: ILoadedCheck,
+    steps: readonly ILoadedStep[],
+    used: ReadonlySet<ILoadedCheck>,
+  ): ILoadedCheck {
+    const environmentNames = [
+      ...check.environmentNames,
+      ...[...used].flatMap((usedCheck) => usedCheck.environmentNames),
+    ];
+    const layers = [
+      ...[...used].map((usedCheck) => usedCheck.file.variables),
+      check.file.variables,
+    ];
+    const variables = layers.reduce<Record<string, string>>(
+      (merged, layer) => ({ ...merged, ...layer }),
+      {},
+    );
+    return {
+      ...check,
+      file: Object.keys(variables).length === 0 ? check.file : { ...check.file, variables },
+      environmentNames: [...new Set(environmentNames)].sort(),
+      steps: steps.map((step, position) => ({ ...step, index: position + 1 })),
+    };
   }
 
   private buildSchedule(file: IMonitorCheckFile): ILoadedSchedule | null {
@@ -74,13 +205,19 @@ export class LoadedCheckBuilderService {
     };
   }
 
-  /** The step's name, else `METHOD` and the path (or URL) of a request, else the `call` name, else the pause. */
+  /**
+   * The step's name, else `METHOD` and the path (or URL) of a request, else the `call` name, else `use` and the check,
+   * else the pause.
+   */
   private labelOf(config: IMonitorStepConfig): string {
     if (config.name !== undefined) {
       return config.name;
     }
     if (config.request !== undefined) {
       return `${config.request.method} ${config.request.path ?? config.request.url ?? ''}`;
+    }
+    if (config.use !== undefined) {
+      return `use ${config.use}`;
     }
     return config.call ?? `pause ${config.pause ?? ''}`;
   }

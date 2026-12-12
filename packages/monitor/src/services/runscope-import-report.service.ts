@@ -5,11 +5,16 @@ import type { IImportItem } from '../interfaces/i-import-item.js';
 import type { IImportReportContext } from '../interfaces/i-import-report-context.js';
 import type { IKeptValue } from '../interfaces/i-kept-value.js';
 import type { IMovedSecret } from '../interfaces/i-moved-secret.js';
+import type { IRunscopeSubtestTarget } from '../interfaces/i-runscope-subtest-target.js';
 import type { IRunscopeTestFidelity } from '../interfaces/i-runscope-test-fidelity.js';
 
 /** The engine note the report states once (design decision U-5). */
 const engineNote =
   "Scripts run in Deno behind a Runscope-compatible shim, not on Runscope's V8 3.28 engine, so their behaviour can differ.";
+
+/** What to do about subtest targets the import lacks, in plain words (fix round 2, the coordinator's ruling). */
+const subtestTargetFix =
+  "These subtests run tests this import could not match, so the checks that use them cannot run yet. Import the target test, then point each `use:` at the imported check's name, or replace the stub file with the imported check and set its `name:` to the stub's name. A `use:` step finds a check by its `name:`, not by its file name. Importing the target in the same run or exporting the whole bucket (Export Now on the bucket dashboard) may link it automatically (UNCONFIRMED: it relies on the subtest's test_uuid matching the target test's id or trigger URL).";
 
 /** The line a section prints when it has nothing to list. */
 const emptySection = 'None.';
@@ -94,6 +99,7 @@ export class RunscopeImportReportService {
         this.renderItems(attentionFree, (item) => item.conversion === ImportConversion.withChanges),
       ),
       ...this.renderSection('Needs attention', this.renderAttention(needsAttention)),
+      ...this.renderSection('Subtest targets to import', this.renderStubs(context.subtestStubs)),
       ...this.renderSection('Secrets moved to env', this.renderSecrets(context.movedSecrets)),
       ...this.renderSection(
         'Values kept as plain text — review',
@@ -169,6 +175,21 @@ export class RunscopeImportReportService {
         `- \`${item.sourcePath}\`${this.testSuffix(item)}: ${this.oneLine(item.reason)} ${this.oneLine(item.action ?? '')}`,
     );
     return [...new Set(lines)];
+  }
+
+  /** Each subtest target not in the import: its uuid, its bucket and the stub check written for it. */
+  private renderStubs(stubs: readonly IRunscopeSubtestTarget[]): string[] {
+    if (stubs.length === 0) {
+      return [];
+    }
+    return [
+      subtestTargetFix,
+      '',
+      ...stubs.map(
+        ({ uuid, bucketKey, checkName }) =>
+          `- \`${uuid}\` in bucket \`${bucketKey}\`: the stub \`${checkName}.monitor.yml\` stands in for it; a replacement keeps \`name: ${checkName}\`.`,
+      ),
+    ];
   }
 
   /** The environment variable and where it is used; never a value. */

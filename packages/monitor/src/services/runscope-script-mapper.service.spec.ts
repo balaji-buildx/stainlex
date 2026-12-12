@@ -35,6 +35,18 @@ describe('RunscopeScriptMapperService (mapping page section 6)', () => {
     expect(mapped.items[0]?.sourcePath).toBe('/steps/0/before_scripts/0');
   });
 
+  it('reads a plain-string script as the script text, at the entry itself', () => {
+    const mapped = mapper.mapStepScripts(
+      { step_type: 'request', scripts: ['log(2)'], before_scripts: [{ value: 'log(1)' }] },
+      stepSite,
+    );
+    expect(mapped.value).toEqual({ before: 'log(1)', after: 'log(2)' });
+    expect(mapped.items.map((item) => item.sourcePath)).toEqual([
+      '/steps/0/before_scripts/0/value',
+      '/steps/0/scripts/0',
+    ]);
+  });
+
   it('yields two items for a step with both kinds of script', () => {
     const mapped = mapper.mapStepScripts(
       { step_type: 'request', before_scripts: ['log(1)'], scripts: [{ value: 'log(2)' }] },

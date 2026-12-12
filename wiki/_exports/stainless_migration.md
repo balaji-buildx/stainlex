@@ -2643,19 +2643,53 @@ and in the report means a semantic change, such as a 30 s interval rounded up or
 difference is stated once, in the report's engine note, not per script. "Needs attention" is independent of the grade:
 it lists every item with an action, such as a moved secret to set or an UNCONFIRMED name to confirm.
 
+**Dated 2026-12-12: names confirmed by a real export.** A real Runscope export of 33 tests in two bucket files,
+exported 2019-12-05 (`exported_at` 1575567199), from [github.com/alapanme/Runscope-Test-Export](https://github.com/alapanme/Runscope-Test-Export)
+(no licence, so its files are read as evidence only and never copied into this repository), confirms these export
+names: the comparisons `equal`, `equal_number`, `not_equal`, `contains`, `is_a_number`, `is_less_than` and `empty`;
+the assertion sources `response_status`, `response_json`, `response_text` and `response_time`; Basic auth as
+`{auth_type: "basic", username, password}`; and the subtest step keys `test_uuid`, `bucket_key`, `environment_uuid`,
+`use_parent_environment` and `params`. It also shows `version` as the string `"1.0"`, `description` and
+`trigger_token` as `null`, `assertions[].value` as `null` for `is_a_number` and `empty`, and `scripts` and
+`before_scripts` entries as plain strings. Request steps also carry `auth.username` and `auth.password`, copies of
+`auth`'s keys, which the importer accepts and does not read. 31 further public exports from 17 sources (fetched 2026-12-12; among them
+the Okta SCIM suites in `okta/okta-developer-docs` and `oktadev/okta-scim-beta`, the `RapidSoftwareSolutions`
+Marketplace packages, `postmanlabs/runscope-to-postman` and public gists; read as evidence, none copied here) add `not_empty`
+(134 uses, `value: null`, mapped to `notEmpty`) and `has_value` (37 uses) to the confirmed comparisons, header values
+written as a plain string as well as an array, a variable `name` of `null`, and `null` for `multipart_form`.
+They also showed the secret scan moving benign values: JIRA body keys such as `propertyKey` and `fieldKey`, camel-case
+URL path segments, image URLs and `{{random_int(1,20)}}`. The maintainer ruled (fix round 4, 2026-12-12) to keep
+base detection for names: every name with `auth`, `token`, `secret`, `password`, `key`, `cookie`, `session` or
+`signature` in it (and, from fix round 5, `pwd`, `passwd`, `passphrase` or `credential`) is secret whatever its value, so `propertyKey: comment-prop` and `merchantKey: abcdefgh` move too: a
+false positive costs one environment variable, a miss leaks a secret. The entropy test (20 or more characters, no
+whitespace, 4 bits per character) skips only URLs, whose query values are judged by parameter name, camel-case words
+and whole template-function calls, so path segments, image URLs and `{{random_int(1,20)}}` stay. The gate spec plants these shapes and asserts none is written (F48 acceptance 7). Runscope's built-in template functions, of which only `random_int` is seen
+(`{{random_int(1,20)}}`, `{{random_int(2,6)}}`), have no stainlex equivalent: check-file templates read only
+`{{name}}` and `{{env.NAME}}`. The importer lists each call under "Needs attention" and grades the step manual (fix round 1: it
+would send the call as text), saying to compute the value in a before script instead. The BlazeMeter test-detail spec
+(<https://help.blazemeter.com/apidocs/api-monitoring/tests_test_detail.htm>, retrieved 2026-12-12) agrees that
+`version` is `"1.0"`, `description` may be `null` and `exported_at` is in epoch seconds. Where
+[raw 10](../99-method/raw/10-monitor-research.md) lists any of these names as UNCONFIRMED, this evidence supersedes
+those rows; raw 10 itself is not edited. Every other UNCONFIRMED name below stays UNCONFIRMED. Which id `test_uuid` holds: in the
+real export all 23 subtests name one test, `7df1d82b-…`, that is in neither file, so no `trigger_url` uuid of the
+33 tests matches; the BlazeMeter test-detail spec shows a run's `test_uuid` equal to the test's `id` and different
+from the uuid in its `trigger_url`. An export carries no `id`, so the importer matches `test_uuid` against both a
+test's `id` (API pulls) and its `trigger_url` uuid; which one exports use stays UNCONFIRMED. Real exports write
+`empty` and `not_empty`, where the synthetic fixtures guessed `is_empty` and `is_not_empty`; the importer reads both.
+
 ### 1. Steps
 
 | Runscope field or value | stainlex monitor equivalent | Conversion | Source |
 |---|---|---|---|
 | `step_type: request` | `request` step | exact | [§1.2](../99-method/raw/10-monitor-research.md) |
-| `step_type: pause` | `pause` step. Runscope's limit is 1–180 s (guide) or 1–120 s (API reference), a conflict | with changes | [§1.2](../99-method/raw/10-monitor-research.md) |
+| `step_type: pause` | `pause` step. Runscope's limit is 1–180 s (guide) or 1–120 s (API reference), a conflict. A pause in range is the same wait (graded exact, 2026-12-12) | exact | [§1.2](../99-method/raw/10-monitor-research.md) |
 | `step_type: condition` | No equivalent in phase 1 | manual | [§1.2](../99-method/raw/10-monitor-research.md) |
-| `step_type: subtest` | No equivalent in phase 1 | manual | [§1.2](../99-method/raw/10-monitor-research.md) |
+| `step_type: subtest` | A `use: <check>` step (2026-12-12, the maintainer's ruling): the test's steps run inline in the caller's environment and variables. The target is the imported test whose `id` or `trigger_url` uuid is `test_uuid`; otherwise a stub check `runscope-test-<uuid>` is written, the subtest is graded manual (fix round 2: the check cannot run until the target is imported), and it is listed under "Subtest targets to import" with the fix (fix round 5): import the target test, then point each `use:` at the imported check's name, or replace the stub file with the imported check and set its `name:` to the stub's name (`use` finds a check by its `name:` field, not its file name). Importing the target in the same run or exporting the whole bucket may link it automatically, but the `test_uuid` to `id` or trigger-uuid match that relies on is UNCONFIRMED. The stub fails when run, at a step labelled `<stub> is a placeholder: import that test`. `result equal pass` and a `variables.<name>` read under the same name are kept; one read under another name becomes the `use` step's `variables` (`userEmail: "{{emailFromResponse}}"`, fix round 1), so the check runs unedited; another assertion is dropped with changes; `params`, scripts, another environment (`use_parent_environment: false`; with `true` the `environment_uuid` is read as not used, a reading of the field's name that is UNCONFIRMED, so a non-empty one is listed under "Needs attention" with the value found, graded exact, and an empty one is silent: fix rounds 4 and 5) or another variable shape are manual | with changes | [§1.2](../99-method/raw/10-monitor-research.md), real export |
 | Conditional loop (at most 100 iterations or 11 minutes) | No equivalent in phase 1 | manual | [§1.2](../99-method/raw/10-monitor-research.md) |
 | Ghost Inspector step | Not supported. It needs a connected account | manual | [§1.2](../99-method/raw/10-monitor-research.md) |
 | Newer steps: MCP, WebSocket, cURL, incoming request | Not supported in phase 1. A cURL step may be convertible to `request`; UNCONFIRMED | manual | [§1.2](../99-method/raw/10-monitor-research.md) |
 | `method`, `url` | `request.method`, `request.url` | exact | [§1.4](../99-method/raw/10-monitor-research.md) |
-| `headers` | `request.headers` | exact | [§1.4](../99-method/raw/10-monitor-research.md) |
+| `headers` | `request.headers`. A value written as one string, not an array (seen in real exports), is read as one value | exact | [§1.4](../99-method/raw/10-monitor-research.md) |
 | `body` | `request.json` when the body parses as JSON, else `request.text` (the check file has no `body` key) | with changes | [§1.4](../99-method/raw/10-monitor-research.md) |
 | `form`, `multipart_form` | `request` form and multipart bodies. File upload content is UNCONFIRMED | with changes | [§1.4](../99-method/raw/10-monitor-research.md) |
 | `args` | `request.query`. The meaning of `args` is UNCONFIRMED | with changes | [§1.4](../99-method/raw/10-monitor-research.md) |
@@ -2670,26 +2704,33 @@ it lists every item with an action, such as a moved secret to set or an UNCONFIR
 | `response_status` (status code) | `status` | exact | [§1.2](../99-method/raw/10-monitor-research.md) |
 | `response_json` (JSON body) | `json` with a JSONPath | with changes | [§1.2](../99-method/raw/10-monitor-research.md) |
 | `response_time` | `responseTime` | exact | [§1.2](../99-method/raw/10-monitor-research.md) |
-| Header | `header` | UNCONFIRMED enum name; maps by documented source name | [§1.2](../99-method/raw/10-monitor-research.md) |
-| Text body | `text` | UNCONFIRMED enum name; maps by documented source name | [§1.2](../99-method/raw/10-monitor-research.md) |
-| Response size | `responseSize` | UNCONFIRMED enum name; maps by documented source name | [§1.2](../99-method/raw/10-monitor-research.md) |
+| Header | `header` | UNCONFIRMED enum name; maps by documented source name (`response_headers` is seen only in a converter's test fixture and a hand-written file; fix round 3) | [§1.2](../99-method/raw/10-monitor-research.md) |
+| Text body | `text` | exact (`response_text`, confirmed 2026-12-12) | [§1.2](../99-method/raw/10-monitor-research.md), real export |
+| Response size | `responseSize` | UNCONFIRMED enum name; maps by documented source name (`response_size` is seen only in a converter's test fixture; fix round 3) | [§1.2](../99-method/raw/10-monitor-research.md) |
 | XML body | Reported unless M13 adds an XML source | manual | [§1.2](../99-method/raw/10-monitor-research.md) |
 | Any source name not listed above | Reported with the value found | manual | UNCONFIRMED |
 
-Only `response_status`, `response_json` and `response_time` are confirmed as export enum names
-([§1.2](../99-method/raw/10-monitor-research.md)). The others are matched from the documented source list and
-flagged in the report until a real export confirms them.
+`response_status`, `response_json` and `response_time` are confirmed as export enum names
+([§1.2](../99-method/raw/10-monitor-research.md)), and `response_text` by real exports (dated note above).
+`response_headers` and `response_size` appear only in `postmanlabs/runscope-to-postman` `test/runscope2.json`, a
+converter's test fixture, and `response_headers` also in the hand-written `benjithompson/drivelink-demo`; under the
+fix round 3 ruling (2026-12-12) that is not real-export evidence, so they stay UNCONFIRMED and flagged, though still
+mapped. The XML source `response_xml` stays reported.
 
 ### 3. Comparison operators
 
-The documented operators are in [§1.2](../99-method/raw/10-monitor-research.md). Only `equal`, `equal_number` and
-`is_less_than_or_equal` are confirmed as export names. The other names are UNCONFIRMED, so the importer matches them
-by the documented operator and reports any name it does not recognise.
+The documented operators are in [§1.2](../99-method/raw/10-monitor-research.md). `equal`, `equal_number` and
+`is_less_than_or_equal` are confirmed as export names by raw 10, and `not_equal`, `contains`, `is_a_number`,
+`is_less_than`, `empty`, `not_empty` and `has_value` by real exports (dated note above). `does_not_contain`, `has_key`,
+`is_greater_than` and `is_greater_than_or_equal` appear only in `postmanlabs/runscope-to-postman` `test/runscope2.json`,
+a converter's test fixture; under the fix round 3 ruling (2026-12-12) they stay UNCONFIRMED, still mapped and flagged.
+The other names are UNCONFIRMED too, so the importer
+matches them by the documented operator and reports any name it does not recognise.
 
 | Runscope operator | stainlex monitor equivalent | Conversion | Source |
 |---|---|---|---|
 | equals (`equal`) | `equals` | exact | [§1.2](../99-method/raw/10-monitor-research.md) |
-| equals (number) (`equal_number`) | `equals` on a number | exact | [§1.2](../99-method/raw/10-monitor-research.md) |
+| equals (number) (`equal_number`) | `equals` on a number. A value that is one template (`"{{numberOfCardsExpected}}"`, seen in real exports) is kept, with changes: `equals` compares a JSON number in the response with a text value as numbers (fix round 3), but a JSON string or a header compares as text, where Runscope's `equal_number` may compare numbers (fix round 5). A string value counts as a number only by the runner's decimal rule, so `0x10` stays text | exact; a templated value with changes | [§1.2](../99-method/raw/10-monitor-research.md) |
 | less than or equal (`is_less_than_or_equal`) | `lessThanOrEqual` | exact | [§1.2](../99-method/raw/10-monitor-research.md) |
 | not equals | `notEquals` | exact | [§1.2](../99-method/raw/10-monitor-research.md) |
 | empty, not empty | `empty`, `notEmpty` | exact | [§1.2](../99-method/raw/10-monitor-research.md) |
@@ -2706,8 +2747,9 @@ by the documented operator and reports any name it does not recognise.
 | Runscope field or value | stainlex monitor equivalent | Conversion | Source |
 |---|---|---|---|
 | `variables[].source: response_json` | Extraction from a JSONPath | with changes | [§1.2](../99-method/raw/10-monitor-research.md) |
+| Text body extraction, `response_text` (fix round 2, 2026-12-12; gist heitortsergent/d07b5ad3) | `from: text`, the whole body as text, a new extraction source | exact | real export |
 | `variables[].property` | The JSONPath, header name or similar | exact | [§1.4](../99-method/raw/10-monitor-research.md) |
-| `variables[].name` | The variable name, used as `{{name}}` | exact | [§1.2](../99-method/raw/10-monitor-research.md) |
+| `variables[].name` | The variable name, used as `{{name}}`. A `null` or empty name (seen in real exports) is left out with changes: nothing could read it, so the check runs as before | exact | [§1.2](../99-method/raw/10-monitor-research.md) |
 | Other extraction sources (header, status) | Extraction from a header or the status. Enum names UNCONFIRMED | with changes | [§1.2](../99-method/raw/10-monitor-research.md) |
 | `{{var}}` references | `{{var}}` | exact | [§1.2](../99-method/raw/10-monitor-research.md) |
 
@@ -2747,7 +2789,7 @@ The full shape of an environment export is UNCONFIRMED: the example export has n
 
 | Runscope field or value | stainlex monitor equivalent | Conversion | Source |
 |---|---|---|---|
-| Basic auth | A request header built from `{{env.NAME}}` values | with changes | [§1.2](../99-method/raw/10-monitor-research.md) |
+| Basic auth | A request header built from `{{env.NAME}}` values. Dated 2026-12-12: when the username or password holds a `{{…}}` template (a real export's `{{userEmail}}`), the step gets `request.basicAuth` with the templates, and the header is built at run time; literal credentials stay one `{{env.NAME}}` header, never written | with changes | [§1.2](../99-method/raw/10-monitor-research.md) |
 | OAuth 2.0 | Reported in phase 1. The token is fetched by an earlier `request` step and extracted | manual | [§1.2](../99-method/raw/10-monitor-research.md) |
 | OAuth 1.0 | Not supported | manual | [§1.2](../99-method/raw/10-monitor-research.md) |
 | Client certificates | Not supported in phase 1 | manual | [§1.2](../99-method/raw/10-monitor-research.md) |

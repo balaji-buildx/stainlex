@@ -6,7 +6,7 @@ Imported 2026-12-11 by stainlex 0.0.0 from coverage-bucket/tests.json, environme
 |---|---|---|---|---|---|
 | assertions-and-extractions | 3 | 2 | 0 | 1 | 66.7% |
 | auth-body-flags | 10 | 5 | 1 | 4 | 50.0% |
-| every-step-type | 9 | 1 | 1 | 7 | 11.1% |
+| every-step-type | 9 | 2 | 0 | 7 | 22.2% |
 
 ## Converted
 
@@ -49,28 +49,34 @@ Imported 2026-12-11 by stainlex 0.0.0 from coverage-bucket/tests.json, environme
 - `every-step-type` step 0: The value "200" is written as the number 200. — `/steps/0/assertions/0/value`
 - `assertions-and-extractions` step 0: "equal_number" is equals. — `/steps/0/assertions/1/comparison`
 - `assertions-and-extractions` step 0: "response_status" is status. — `/steps/0/assertions/1/source`
+- `assertions-and-extractions` step 0: "contains" is contains. — `/steps/0/assertions/10/comparison`
 - `assertions-and-extractions` step 0: The property "name" is written as the JSONPath $.name. — `/steps/0/assertions/10/property`
 - `assertions-and-extractions` step 0: "response_json" is json. — `/steps/0/assertions/10/source`
 - `assertions-and-extractions` step 0: The property "name" is written as the JSONPath $.name. — `/steps/0/assertions/11/property`
 - `assertions-and-extractions` step 0: "response_json" is json. — `/steps/0/assertions/11/source`
 - `assertions-and-extractions` step 0: The property "owner" is written as the JSONPath $.owner. — `/steps/0/assertions/12/property`
 - `assertions-and-extractions` step 0: "response_json" is json. — `/steps/0/assertions/12/source`
+- `assertions-and-extractions` step 0: "has_value" is hasValue. — `/steps/0/assertions/13/comparison`
 - `assertions-and-extractions` step 0: The property "tags" is written as the JSONPath $.tags. — `/steps/0/assertions/13/property`
 - `assertions-and-extractions` step 0: "response_json" is json. — `/steps/0/assertions/13/source`
 - `assertions-and-extractions` step 0: The property "deleted" is written as the JSONPath $.deleted. — `/steps/0/assertions/14/property`
 - `assertions-and-extractions` step 0: "response_json" is json. — `/steps/0/assertions/14/source`
+- `assertions-and-extractions` step 0: "is_a_number" is isNumber. — `/steps/0/assertions/15/comparison`
 - `assertions-and-extractions` step 0: The property "count" is written as the JSONPath $.count. — `/steps/0/assertions/15/property`
 - `assertions-and-extractions` step 0: "response_json" is json. — `/steps/0/assertions/15/source`
 - `assertions-and-extractions` step 0: "equal" is equals. — `/steps/0/assertions/16/comparison`
 - `assertions-and-extractions` step 0: The header name "content-type" is kept. — `/steps/0/assertions/16/property`
+- `assertions-and-extractions` step 0: "is_less_than" is lessThan. — `/steps/0/assertions/17/comparison`
 - `assertions-and-extractions` step 0: "is_less_than_or_equal" is lessThanOrEqual. — `/steps/0/assertions/2/comparison`
 - `assertions-and-extractions` step 0: "response_time" is responseTime. — `/steps/0/assertions/2/source`
+- `assertions-and-extractions` step 0: "is_less_than" is lessThan. — `/steps/0/assertions/3/comparison`
 - `assertions-and-extractions` step 0: "response_time" is responseTime. — `/steps/0/assertions/3/source`
 - `assertions-and-extractions` step 0: "response_time" is responseTime. — `/steps/0/assertions/4/source`
 - `assertions-and-extractions` step 0: "response_time" is responseTime. — `/steps/0/assertions/5/source`
 - `assertions-and-extractions` step 0: "equal" is equals. — `/steps/0/assertions/6/comparison`
 - `assertions-and-extractions` step 0: The property "name" is written as the JSONPath $.name. — `/steps/0/assertions/6/property`
 - `assertions-and-extractions` step 0: "response_json" is json. — `/steps/0/assertions/6/source`
+- `assertions-and-extractions` step 0: "not_equal" is notEquals. — `/steps/0/assertions/7/comparison`
 - `assertions-and-extractions` step 0: The property "name" is written as the JSONPath $.name. — `/steps/0/assertions/7/property`
 - `assertions-and-extractions` step 0: "response_json" is json. — `/steps/0/assertions/7/source`
 - `assertions-and-extractions` step 0: The property "empty" is written as the JSONPath $.empty. — `/steps/0/assertions/8/property`
@@ -95,6 +101,9 @@ Imported 2026-12-11 by stainlex 0.0.0 from coverage-bucket/tests.json, environme
 - `assertions-and-extractions` step 0: The variable is used as {{requestId}}. — `/steps/0/variables/1/name`
 - `assertions-and-extractions` step 0: The header name "x-request-id" is kept. — `/steps/0/variables/1/property`
 - `assertions-and-extractions` step 0: The variable is used as {{lastStatus}}. — `/steps/0/variables/2/name`
+- `assertions-and-extractions` step 1: "contains" is contains. — `/steps/1/assertions/0/comparison`
+- `assertions-and-extractions` step 1: "response_text" is text. — `/steps/1/assertions/0/source`
+- `every-step-type` step 1: The pause is written as 5s, the same wait. Runscope's limit is 1 to 180 s in the guide and 1 to 120 s in the API reference; stainlex accepts 1 to 180 s. — `/steps/1/duration`
 - `assertions-and-extractions` step 1: The method is GET. — `/steps/1/method`
 - `auth-body-flags` step 1: The method is GET. — `/steps/1/method`
 - `assertions-and-extractions` step 1: The note is kept as the step note. — `/steps/1/note`
@@ -159,7 +168,6 @@ Imported 2026-12-11 by stainlex 0.0.0 from coverage-bucket/tests.json, environme
 - import settings: 1 variable(s) are written to environments.yml; a secret-shaped value moves to {{env.NAME}} (shape:environment.initial_variables is UNCONFIRMED). — `/environments/7/initial_variables`
 - import settings: The shared environment "Shared" is merged under this one; this one's values win. — `/environments/7/parent_environment_id`
 - import settings: 1 variable(s) are written to environments.yml; a secret-shaped value moves to {{env.NAME}} (shape:environment.initial_variables is UNCONFIRMED). — `/environments/8/initial_variables`
-- `every-step-type` step 1: The pause is written as 5s. Runscope's limit is 1 to 180 s in the guide and 1 to 120 s in the API reference; stainlex accepts 1 to 180 s. — `/steps/1/duration`
 - `auth-body-flags` step 6: The part is written as a text part; file upload content is UNCONFIRMED. — `/steps/6/multipart_form/0`
 
 ## Needs attention
@@ -192,7 +200,7 @@ Imported 2026-12-11 by stainlex 0.0.0 from coverage-bucket/tests.json, environme
 - `/environments/6/emails`: Email notifications (notify_on, notify_threshold, notify_all) are not sent: email is a later phase. Use the Slack route, or keep the email alert in Runscope.
 - `/environments/6/emails/notify_on`: The email trigger "recovered" (emails.notify_on:recovered is UNCONFIRMED) becomes the recovered line stainlex posts to the Slack route. Confirm the name against a real Runscope export.
 - `/environments/6/stop_on_failure`: stop_on_failure is false; its Runscope behaviour is UNCONFIRMED. stainlex always ends an attempt at the first failed step. Check the step order still makes sense when the first failed step ends the run.
-- `/environments/7/auth`: Basic auth becomes an Authorization header reading {{env.RUNSCOPE_PRODUCTION_BASIC_AUTH}}; the username and password are never copied. The auth type "basic" and its keys are UNCONFIRMED (auth.type:basic, shape:step.auth). Set RUNSCOPE_PRODUCTION_BASIC_AUTH to the base64 of the Runscope username and password joined by a colon.
+- `/environments/7/auth`: Basic auth becomes an Authorization header reading {{env.RUNSCOPE_PRODUCTION_BASIC_AUTH}}; the username and password are never copied. Set RUNSCOPE_PRODUCTION_BASIC_AUTH to the base64 of the Runscope username and password joined by a colon.
 - `/environments/7/client_certificate`: A client certificate is not supported in phase 1; it is a secret and is never copied (shape:environment.client_certificate is UNCONFIRMED). Keep the test in Runscope until stainlex supports client certificates.
 - `/environments/7/post_response_scripts/0`: The script is copied verbatim. Runscope runs an environment script once before the first step, and a pre-request or post-response script around every request; their order against step scripts is UNCONFIRMED (runscope-mapping section 6). Here the script is copied to the step it is mapped with.
 - `/environments/7/pre_request_scripts/0`: The script is copied verbatim. Runscope runs an environment script once before the first step, and a pre-request or post-response script around every request; their order against step scripts is UNCONFIRMED (runscope-mapping section 6). Here the script is copied to the step it is mapped with.
@@ -216,32 +224,24 @@ Imported 2026-12-11 by stainlex 0.0.0 from coverage-bucket/tests.json, environme
 - `/schedules/3`: The schedule is not written: a check takes one schedule, and an earlier one was taken. Copy the check file with this schedule, or drop the schedule.
 - `/schedules/3/interval`: The interval "1w" becomes cron "0 0 * * 0" (UTC); Runscope's anchor day and time and the spelling are UNCONFIRMED (shape:schedule.interval). Set the cron to the day and time the test ran in Runscope.
 - `/schedules/4`: The schedule is not written: a check takes one schedule, and an earlier one was taken. Copy the check file with this schedule, or drop the schedule.
-- `/steps/0/assertions/10/comparison` (`assertions-and-extractions` step 0): "contains" is UNCONFIRMED (assertion.comparison:contains); matched to contains by the documented name. Confirm the name against a real Runscope export.
 - `/steps/0/assertions/11/comparison` (`assertions-and-extractions` step 0): "does_not_contain" is UNCONFIRMED (assertion.comparison:does_not_contain); matched to notContains by the documented name. Confirm the name against a real Runscope export.
 - `/steps/0/assertions/12/comparison` (`assertions-and-extractions` step 0): "has_key" is UNCONFIRMED (assertion.comparison:has_key); matched to hasKey by the documented name. Confirm the name against a real Runscope export.
-- `/steps/0/assertions/13/comparison` (`assertions-and-extractions` step 0): "has_value" is UNCONFIRMED (assertion.comparison:has_value); matched to hasValue by the documented name. Confirm the name against a real Runscope export.
 - `/steps/0/assertions/14/comparison` (`assertions-and-extractions` step 0): "is_null" is UNCONFIRMED (assertion.comparison:is_null); matched to isNull by the documented name. Confirm the name against a real Runscope export.
-- `/steps/0/assertions/15/comparison` (`assertions-and-extractions` step 0): "is_a_number" is UNCONFIRMED (assertion.comparison:is_a_number); matched to isNumber by the documented name. Confirm the name against a real Runscope export.
 - `/steps/0/assertions/16/source` (`assertions-and-extractions` step 0): "response_headers" is UNCONFIRMED (assertion.source:response_headers); matched to header by the documented name. Confirm the name against a real Runscope export.
-- `/steps/0/assertions/17/comparison` (`assertions-and-extractions` step 0): "is_less_than" is UNCONFIRMED (assertion.comparison:is_less_than); matched to lessThan by the documented name. Confirm the name against a real Runscope export.
 - `/steps/0/assertions/17/source` (`assertions-and-extractions` step 0): "response_size" is UNCONFIRMED (assertion.source:response_size); matched to responseSize by the documented name. Confirm the name against a real Runscope export.
-- `/steps/0/assertions/3/comparison` (`assertions-and-extractions` step 0): "is_less_than" is UNCONFIRMED (assertion.comparison:is_less_than); matched to lessThan by the documented name. Confirm the name against a real Runscope export.
 - `/steps/0/assertions/4/comparison` (`assertions-and-extractions` step 0): "is_greater_than" is UNCONFIRMED (assertion.comparison:is_greater_than); matched to greaterThan by the documented name. Confirm the name against a real Runscope export.
 - `/steps/0/assertions/5/comparison` (`assertions-and-extractions` step 0): "is_greater_than_or_equal" is UNCONFIRMED (assertion.comparison:is_greater_than_or_equal); matched to greaterThanOrEqual by the documented name. Confirm the name against a real Runscope export.
-- `/steps/0/assertions/7/comparison` (`assertions-and-extractions` step 0): "not_equal" is UNCONFIRMED (assertion.comparison:not_equal); matched to notEquals by the documented name. Confirm the name against a real Runscope export.
 - `/steps/0/assertions/8/comparison` (`assertions-and-extractions` step 0): "is_empty" is UNCONFIRMED (assertion.comparison:is_empty); matched to empty by the documented name. Confirm the name against a real Runscope export.
 - `/steps/0/assertions/9/comparison` (`assertions-and-extractions` step 0): "is_not_empty" is UNCONFIRMED (assertion.comparison:is_not_empty); matched to notEmpty by the documented name. Confirm the name against a real Runscope export.
-- `/steps/0/auth` (`auth-body-flags` step 0): Basic auth becomes an Authorization header reading {{env.RUNSCOPE_AUTH_BODY_FLAGS_STEP_0_BASIC_AUTH}}; the username and password are never copied. The auth type "basic" and its keys are UNCONFIRMED (auth.type:basic, shape:step.auth). Set RUNSCOPE_AUTH_BODY_FLAGS_STEP_0_BASIC_AUTH to the base64 of the Runscope username and password joined by a colon.
+- `/steps/0/auth` (`auth-body-flags` step 0): Basic auth becomes an Authorization header reading {{env.RUNSCOPE_AUTH_BODY_FLAGS_STEP_0_BASIC_AUTH}}; the username and password are never copied. Set RUNSCOPE_AUTH_BODY_FLAGS_STEP_0_BASIC_AUTH to the base64 of the Runscope username and password joined by a colon.
 - `/steps/0/variables/1/source` (`assertions-and-extractions` step 0): The source "response_headers" is UNCONFIRMED (extraction.source:response_headers); matched to from: header by the documented name. Confirm the name against a real Runscope export.
 - `/steps/0/variables/2/source` (`assertions-and-extractions` step 0): The source "response_status" is UNCONFIRMED (extraction.source:response_status); matched to from: status by the documented name. Confirm the name against a real Runscope export.
-- `/steps/1/assertions/0/comparison` (`assertions-and-extractions` step 1): "contains" is UNCONFIRMED (assertion.comparison:contains); matched to contains by the documented name. Confirm the name against a real Runscope export.
-- `/steps/1/assertions/0/source` (`assertions-and-extractions` step 1): "response_text" is UNCONFIRMED (assertion.source:response_text); matched to text by the documented name. Confirm the name against a real Runscope export.
 - `/steps/1/auth` (`auth-body-flags` step 1): OAuth 1.0 is not supported. The auth type "oauth1" is UNCONFIRMED (auth.type:oauth1). Credentials are never copied. Sign the requests another way, or keep the test in Runscope.
 - `/steps/2/assertions/0/source` (`assertions-and-extractions` step 2): An XML body source has no stainlex equivalent. Assert on the body by hand, for example in a script.
 - `/steps/2/auth` (`auth-body-flags` step 2): OAuth 2.0 is reported in phase 1. The auth type "oauth2" is UNCONFIRMED (auth.type:oauth2). Credentials are never copied. Fetch the token in an earlier request step, extract it, and send it as an Authorization header.
 - `/steps/2/step_type` (`every-step-type` step 2): A condition step has no equivalent in phase 1. Rebuild the step by hand, or run it in Runscope until it has an equivalent.
 - `/steps/3/auth` (`auth-body-flags` step 3): Client certificates are not supported in phase 1. The auth type "client_certificate" is UNCONFIRMED (auth.type:client_certificate). Credentials are never copied. Keep the test in Runscope until stainlex supports client certificates.
-- `/steps/3/step_type` (`every-step-type` step 3): A subtest step has no equivalent in phase 1. Rebuild the step by hand, or run it in Runscope until it has an equivalent.
+- `/steps/3/test_uuid` (`every-step-type` step 3): The subtest names no test (no test_uuid). Add a use step naming the check it should run, by hand.
 - `/steps/4/request/headers/Authorization` (`auth-body-flags` step 4): A secret-shaped value moved to {{env.RUNSCOPE_AUTHORIZATION}}. Set the environment variable RUNSCOPE_AUTHORIZATION where the check runs.
 - `/steps/4/request/json/secret` (`auth-body-flags` step 4): A secret-shaped value moved to {{env.RUNSCOPE_SECRET}}. Set the environment variable RUNSCOPE_SECRET where the check runs.
 - `/steps/4/step_type` (`every-step-type` step 4): A ghost step has no equivalent in phase 1. Rebuild the step by hand, or run it in Runscope until it has an equivalent.
@@ -253,6 +253,10 @@ Imported 2026-12-11 by stainlex 0.0.0 from coverage-bucket/tests.json, environme
 - `/steps/8/fragment` (`auth-body-flags` step 8): The meaning of fragment is UNCONFIRMED (shape:step.fragment). Check what the fragment does in Runscope and recreate it by hand.
 - `/steps/8/skipped` (`auth-body-flags` step 8): The meaning of skipped is UNCONFIRMED (shape:step.skipped); the step is converted and will run. Delete the step if Runscope did not run it.
 - `/steps/8/step_type` (`every-step-type` step 8): The step type "incoming" is a newer type, UNCONFIRMED (step_type:incoming), and not supported in phase 1. Rebuild the step by hand, or run it in Runscope until it has an equivalent.
+
+## Subtest targets to import
+
+None.
 
 ## Secrets moved to env
 
