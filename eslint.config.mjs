@@ -284,6 +284,13 @@ export default tseslint.config(
     },
   },
 
+  // A Worker has no reporter: the Workers runner's one anomaly line (a held run lease or a failed run, which no Slack
+  // card reports) goes to the Worker's logs through `console.error`, and nothing else prints.
+  {
+    files: ['packages/monitor-runners/src/services/cloudflare-workers.handler-factory.ts'],
+    rules: { 'no-console': ['error', { allow: ['error'] }] },
+  },
+
   // `pnpm parity:fetch` and `pnpm reference:fetch` run under plain Node, outside any reporter, and print
   // which files they stored.
   {

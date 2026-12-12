@@ -114,6 +114,34 @@ describe('the monitor runtime build', () => {
     ]);
   });
 
+  it('fails Node globals that a template, a regex or a quote inside one would hide from a text scan', () => {
+    // `${` is built from `dollar`, so these stay plain strings of the runtime text under test.
+    const dollar = '$';
+    const hidden = [
+      { code: `const u = \`https://${dollar}{process.env.HOST}/x\`;`, name: 'process' },
+      { code: 'fetch(`http://h/`); const b = Buffer.from(x);', name: 'Buffer' },
+      { code: `\`it's ${dollar}{process.version} isn't\`;`, name: 'process' },
+      { code: "s.split(/'/).join(' ') && process.exit(' ');", name: 'process' },
+      { code: 'if (/"/.test(s) && Buffer.isBuffer(s)) f(" ");', name: 'Buffer' },
+      { code: String.raw`const re = /\/\//; const p = process.env;`, name: 'process' },
+    ];
+
+    for (const { code, name } of hidden) {
+      expect(scanWorkersRuntime(code)).toEqual([
+        `names ${name}, which Workers has not got without nodejs_compat`,
+      ]);
+    }
+    expect(scanWorkersRuntime("const re = /[/*]/; eval('x'); const z = /*/;")).toContain(
+      'calls eval(), which Workers refuses',
+    );
+  });
+
+  it('passes a name that only contains or calls a method called process', () => {
+    expect(scanWorkersRuntime('const processor = queue.process(job); processor.run();')).toEqual(
+      [],
+    );
+  });
+
   it('builds the same runtime bytes twice', async () => {
     const first = await createScratchDirectory();
     const second = await createScratchDirectory();
@@ -199,6 +227,7 @@ describe('the monitor runtime build', () => {
 
     expect(waited).toHaveLength(1);
     expect(database.document).toContain('"passed"');
+    expect(database.leaseHolder).toMatch(/^Cloudflare Workers-/);
     expect(database.leaseExpiresAt).toBe(0);
     expect([...bucket.objects.keys()]).toEqual([expect.stringMatching(/^reports\/.+\.html$/)]);
     const runtimeBytes = (await stat(join(runtimeDirectory, 'index.mjs'))).size;

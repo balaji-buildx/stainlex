@@ -8,7 +8,8 @@
 // generator packages on the run path declare `"sideEffects": false`, which lets esbuild drop the modules the run never
 // reaches, and with them their Node built-ins. The Workers runtime is then scanned: Workers (without `nodejs_compat`)
 // has no Node built-ins (imported or `require`d), no `Buffer`, `process` or `setImmediate`, and refuses `eval` and
-// `new Function`, so any of those fails the build.
+// `new Function`, so any of those fails the build. The scan reads acorn's tokens, not the text, so a comment or a
+// message that names one passes and no literal hides code.
 //
 // Usage: node tools/bundle-monitor-runtimes.mjs   (from packages/monitor-runners; `pnpm build` runs it)
 
@@ -18,6 +19,7 @@ import { dirname, resolve } from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 
+import { tokenizer, tokTypes } from 'acorn';
 import { build } from 'esbuild';
 
 const packageRoot = fileURLToPath(new URL('..', import.meta.url));
@@ -30,46 +32,101 @@ const nodeBuiltins = new Set(
   builtinModules.flatMap((name) => [name, `node:${name.replace(/^node:/, '')}`]),
 );
 
-/**
- * Every module specifier of an `import`, `export … from`, `import()` or `require()` in bundled output. `require(` has no
- * leading word boundary, so esbuild's `__require(` (a CommonJS dependency's `require` inside an ES module) matches too.
- */
-const moduleSpecifierPattern = /(?:\bfrom|\bimport|require\()\s*\(?\s*["']([^"']+)["']/g;
-
-/** What the Workers runtime may not hold besides a Node built-in import, and why. */
-const workersForbiddenPatterns = [
-  { pattern: /\beval\s*\(/, finding: 'calls eval(), which Workers refuses' },
-  { pattern: /\bnew\s+Function\b/, finding: 'calls new Function, which Workers refuses' },
-  {
-    pattern: /\bBuffer\b/,
-    finding: 'names Buffer, which Workers has not got without nodejs_compat',
-  },
-  {
-    pattern: /(?<![.\w$])process\b/,
-    finding: 'names process, which Workers has not got without nodejs_compat',
-  },
-  {
-    pattern: /\bsetImmediate\b/,
-    finding: 'names setImmediate, which Workers has not got without nodejs_compat',
-  },
+/** What the Workers runtime may not hold besides a Node built-in import, in the order findings are listed. */
+const workersFindings = {
+  eval: 'calls eval(), which Workers refuses',
+  newFunction: 'calls new Function, which Workers refuses',
+  Buffer: 'names Buffer, which Workers has not got without nodejs_compat',
+  process: 'names process, which Workers has not got without nodejs_compat',
+  setImmediate: 'names setImmediate, which Workers has not got without nodejs_compat',
+  require: 'calls require(), which Workers has not got',
   // esbuild's stand-in for a CommonJS dependency's `require` of a module it left external, which throws
   // `Dynamic require of … is not supported` on Workers. Its own `__commonJS` helper declares a `function __require()`,
   // which is not a call.
-  {
-    pattern: /(?<!function\s)__require\(/,
-    finding: 'calls __require(), which throws on Workers',
-  },
-];
+  __require: 'calls __require(), which throws on Workers',
+};
+
+/** The Node globals Workers has not got, named in code or read through brackets as `globalThis["process"]`. */
+const nodeGlobals = new Set(['Buffer', 'process', 'setImmediate']);
+
+/** The functions whose call loads a module: what a string or a plain template in their parentheses names. */
+const moduleLoaders = new Set(['require', '__require']);
 
 /**
- * A comment, or a one-line string literal, in bundled text. The forbidden patterns are tested with every comment and
- * every string that holds whitespace blanked, because those are prose: `yaml`'s browser build names `Buffer` only in a
- * comment and an error message (M16 task 1031). A string without whitespace may be a global read through brackets,
- * such as `globalThis["process"]`, so it stays scanned. A regex literal holding `//` or a quote can blank the rest of
- * its own line; the module specifiers are always read from the unblanked text.
+ * Reads bundled text as JavaScript tokens, with acorn, so comments are skipped and string, template and regex literals
+ * are exact: a `//` in a template or a quote in a regex never hides code from the scan.
+ *
+ * @param {string} runtime the bundled text, an ES module
+ * @returns {{ tokens: import('acorn').Token[], problem: string | null }} the tokens read, and why reading stopped early
  */
-const proseOrCommentPattern =
-  /\/\*[\s\S]*?\*\/|\/\/[^\n]*|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'/g;
+function readTokens(runtime) {
+  const tokens = [];
+  try {
+    for (const token of tokenizer(runtime, { ecmaVersion: 'latest', sourceType: 'module' })) {
+      tokens.push(token);
+    }
+  } catch (error) {
+    return { tokens, problem: `cannot be read as JavaScript (${error.message})` };
+  }
+  return { tokens, problem: null };
+}
+
+/**
+ * The module a string or plain-template token names, when it is the specifier of an `import`, `export … from`,
+ * `import()`, `require()` or `__require()`.
+ *
+ * @param {import('acorn').Token[]} tokens every token
+ * @param {number} index the literal's position
+ * @returns {string | null} the specifier, or `null` when the literal is not one
+ */
+function readModuleSpecifier(tokens, index) {
+  const token = tokens[index];
+  const isPlainTemplate =
+    token.type === tokTypes.template &&
+    tokens[index - 1]?.type === tokTypes.backQuote &&
+    tokens[index + 1]?.type === tokTypes.backQuote;
+  if (token.type !== tokTypes.string && !isPlainTemplate) {
+    return null;
+  }
+  const before = tokens[isPlainTemplate ? index - 2 : index - 1];
+  const isAfterFrom = before?.type === tokTypes.name && before.value === 'from';
+  const isAfterImport = before?.type === tokTypes._import;
+  const loader =
+    before?.type === tokTypes.parenL ? tokens[index - (isPlainTemplate ? 3 : 2)] : null;
+  const isLoaderCall =
+    loader?.type === tokTypes._import ||
+    (loader?.type === tokTypes.name && moduleLoaders.has(loader.value));
+  return isAfterFrom || isAfterImport || isLoaderCall ? token.value : null;
+}
+
+/**
+ * What one token holds that Workers cannot run: a Node global named in code (not as a property), `eval`, a call of
+ * `require` or `__require` (not its declaration), `new Function`, or a string that is exactly a Node global.
+ *
+ * @param {import('acorn').Token[]} tokens every token
+ * @param {number} index the token's position
+ * @returns {string | null} the key of `workersFindings`, or `null` when the token is clean
+ */
+function findForbiddenUse(tokens, index) {
+  const token = tokens[index];
+  const before = tokens[index - 1];
+  if (token.type === tokTypes.string) {
+    return nodeGlobals.has(token.value) ? token.value : null;
+  }
+  if (token.type === tokTypes._new) {
+    const after = tokens[index + 1];
+    return after?.type === tokTypes.name && after.value === 'Function' ? 'newFunction' : null;
+  }
+  const isProperty = before?.type === tokTypes.dot || before?.type === tokTypes.questionDot;
+  if (token.type !== tokTypes.name || isProperty) {
+    return null;
+  }
+  if (nodeGlobals.has(token.value) || token.value === 'eval') {
+    return token.value;
+  }
+  const isCall = tokens[index + 1]?.type === tokTypes.parenL && before?.type !== tokTypes._function;
+  return moduleLoaders.has(token.value) && isCall ? token.value : null;
+}
 
 // A CommonJS dependency calls `require` for a Node built-in, which an ES module does not have, so the Lambda runtime
 // defines it. The import is aliased, because a bundled module may import `createRequire` under its own name.
@@ -95,17 +152,19 @@ const sharedOptions = {
  * @returns {string[]} one finding per problem, empty when the runtime is clean
  */
 export function scanWorkersRuntime(runtime) {
-  const builtins = [...runtime.matchAll(moduleSpecifierPattern)]
-    .map((match) => match[1])
-    .filter((specifier) => nodeBuiltins.has(specifier));
-  const code = runtime.replace(proseOrCommentPattern, (match) =>
-    match.startsWith('/') || /\s/.test(match) ? ' ' : match,
+  const { tokens, problem } = readTokens(runtime);
+  const builtins = new Set(
+    tokens
+      .map((_token, index) => readModuleSpecifier(tokens, index))
+      .filter((specifier) => specifier !== null && nodeBuiltins.has(specifier)),
   );
+  const forbidden = new Set(tokens.map((_token, index) => findForbiddenUse(tokens, index)));
   return [
-    ...[...new Set(builtins)].map((specifier) => `imports the Node built-in "${specifier}"`),
-    ...workersForbiddenPatterns
-      .filter(({ pattern }) => pattern.test(code))
-      .map(({ finding }) => finding),
+    ...[...builtins].map((specifier) => `imports the Node built-in "${specifier}"`),
+    ...Object.entries(workersFindings)
+      .filter(([key]) => forbidden.has(key))
+      .map(([, finding]) => finding),
+    ...(problem === null ? [] : [problem]),
   ];
 }
 

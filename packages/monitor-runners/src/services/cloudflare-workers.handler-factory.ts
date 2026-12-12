@@ -9,6 +9,7 @@ import {
   RefusingScriptSandbox,
   WebhookSlackNotifier,
   bundledCheckDirectory,
+  runLeaseHeldCode,
   runMonitorOnce,
   runnerLabels,
   summariseRunOnce,
@@ -32,6 +33,7 @@ import type { IWorkersScheduledModule } from '../interfaces/i-workers-scheduled-
 import { D1MonitorStateStore } from './d1.monitor-state-store.js';
 import { D1RunLease } from './d1.run-lease.js';
 import { R2RunReportStore } from './r2.run-report-store.js';
+import { readEnvironmentName } from './environment-name.function.js';
 import { WorkerBindingRunnerEnvironment } from './worker-binding.runner-environment.js';
 
 /**
@@ -92,33 +94,48 @@ function createWorkersRunnerParts(
 }
 
 /**
+ * Reads where the reports go: the report path the Slack card shows names the bucket by `MONITOR_REPORTS_BUCKET`, or
+ * by the binding when the deploy leaves that unset or empty.
+ *
+ * @param variables - the Worker's string variables.
+ * @returns `r2://<bucket>/reports`.
+ * @throws Error naming the variable, never its value, when it holds a `/`, as the Lambda runner refuses its bucket.
+ */
+function readReportDirectory(variables: Readonly<Record<string, string>>): string {
+  const { reportBucket, reportBucketName } = runnerEnvironmentVariables;
+  const bucketName = variables[reportBucketName] ?? '';
+  if (bucketName.includes('/')) {
+    throw new Error(`${reportBucketName} is not a bucket name: it must hold no "/"`);
+  }
+  return `r2://${bucketName === '' ? reportBucket : bucketName}/${bundledReportsPrefix}`;
+}
+
+/**
  * Runs the bundle's due checks once over one invocation's `env`.
  *
  * @param data - the bundle's data module.
  * @param env - the Worker's bindings and variables.
  * @param httpRequester - makes every request.
- * @returns the run's totals. The report path, which the Slack card shows, names the bucket by
- *   `MONITOR_REPORTS_BUCKET`, or by the binding when the deploy leaves that unset.
- * @throws Error naming the binding, never a value, when the D1 or R2 binding is missing.
+ * @returns the run's totals.
+ * @throws Error naming the binding or variable, never a value, when the D1 or R2 binding is missing or
+ *   `MONITOR_REPORTS_BUCKET` is not a bucket name; nothing has run then.
  */
 async function runScheduled(
   data: IMonitorDataModule,
   env: IMonitorWorkerEnv,
   httpRequester: IHttpRequester,
 ): Promise<IRunOnceSummary> {
-  const { stateDatabase, reportBucket, reportBucketName, environment } = runnerEnvironmentVariables;
+  const { stateDatabase, reportBucket } = runnerEnvironmentVariables;
   const database = requireBinding(env[stateDatabase], stateDatabase);
   const bucket = requireBinding(env[reportBucket], reportBucket);
   const variables = new WorkerBindingRunnerEnvironment(env).read();
-  const environmentName = variables[environment] ?? '';
-  const bucketName = variables[reportBucketName] ?? '';
   const report = await runMonitorOnce(
     {
       checkDirectory: bundledCheckDirectory,
       statePath: workersStatePath,
-      reportDirectory: `r2://${bucketName === '' ? reportBucket : bucketName}/${bundledReportsPrefix}`,
+      reportDirectory: readReportDirectory(variables),
       environment: variables,
-      environmentName: environmentName === '' ? null : environmentName,
+      environmentName: readEnvironmentName(variables),
       runnerLabel: runnerLabels.cloudflareWorkers,
       label: null,
       buildSource: bundledBuildSource,
@@ -130,13 +147,40 @@ async function runScheduled(
 }
 
 /**
+ * Runs the due checks and logs an anomaly no Slack card reports: one `console.error` line, which Workers keeps in the
+ * Worker's logs, holding only `Monitor/RunLeaseHeld` or the failed run's error name, never a message or a value.
+ *
+ * @param data - the bundle's data module.
+ * @param env - the Worker's bindings and variables.
+ * @param httpRequester - makes every request.
+ * @returns the run's totals.
+ * @throws what the run throws, once logged.
+ */
+async function runAndLogAnomaly(
+  data: IMonitorDataModule,
+  env: IMonitorWorkerEnv,
+  httpRequester: IHttpRequester,
+): Promise<IRunOnceSummary> {
+  try {
+    const summary = await runScheduled(data, env, httpRequester);
+    if (summary.isLeaseHeld) {
+      console.error(runLeaseHeldCode);
+    }
+    return summary;
+  } catch (error) {
+    console.error(`Monitor run failed: ${error instanceof Error ? error.name : typeof error}`);
+    throw error;
+  }
+}
+
+/**
  * Builds the Cloudflare Workers module (F48, M16 appendix §A.4): the default export of the Workers runtime.
  *
  * @remarks
  * The bindings arrive with each invocation, so the parts are built per invocation. The run is handed to
  * `context.waitUntil` (facts G10), so the invocation lives until it settles and a rejection is its recorded status.
  * The D1 lease keeps two overlapping triggers from both running: a run that does not get it runs nothing, posts
- * nothing and raises `Monitor/RunLeaseHeld`. Nothing here times work: Workers' clocks advance only on I/O (facts G12).
+ * nothing and raises `Monitor/RunLeaseHeld`, logged as one line. Nothing here times work: Workers' clocks advance only on I/O (facts G12).
  *
  * @param data - the bundle's `monitor-data.mjs`.
  * @param httpRequester - makes every check step's request and the Slack posts.
@@ -149,7 +193,7 @@ export function createWorkersModule(
 ): IWorkersScheduledModule {
   return {
     scheduled(_controller, env, context): void {
-      context.waitUntil(runScheduled(data, env, httpRequester));
+      context.waitUntil(runAndLogAnomaly(data, env, httpRequester));
     },
   };
 }

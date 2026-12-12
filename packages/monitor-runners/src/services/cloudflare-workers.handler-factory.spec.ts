@@ -117,6 +117,7 @@ afterEach(() => {
 
 describe('createWorkersModule (F48, M16 task 1031)', () => {
   it("runs the bundle's due checks once under the D1 lease, kept alive through waitUntil", async () => {
+    const errorLog = vi.spyOn(console, 'error');
     const rig = createRig();
     const module = createWorkersModule(
       bundleData([buildSpecCheckFile({ name: 'a' })]),
@@ -131,6 +132,7 @@ describe('createWorkersModule (F48, M16 task 1031)', () => {
     expect(rig.database.leaseHolder).toMatch(/^Cloudflare Workers-/);
     expect(rig.database.leaseExpiresAt).toBe(0);
     expect([...rig.bucket.objects.keys()].every((key) => reportKeyPattern.test(key))).toBe(true);
+    expect(errorLog).not.toHaveBeenCalled();
   });
 
   it('runs every check in the environment the deploy names', async () => {
@@ -217,7 +219,8 @@ describe('createWorkersModule (F48, M16 task 1031)', () => {
     expect(rig.database.document).toContain('"a"');
   });
 
-  it('runs nothing, posts nothing and writes nothing while another run holds the lease', async () => {
+  it('runs nothing, posts nothing, writes nothing and logs the code while another run holds the lease', async () => {
+    const errorLog = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const rig = createRig({ SLACK_HOOK: slackHook });
     rig.database.leaseHolder = 'another run';
     rig.database.leaseExpiresAt = Date.now() + 60_000;
@@ -229,6 +232,7 @@ describe('createWorkersModule (F48, M16 task 1031)', () => {
     expect(rig.bucket.objects.size).toBe(0);
     expect(rig.database.document).toBeNull();
     expect(rig.database.leaseHolder).toBe('another run');
+    expect(errorLog.mock.calls).toEqual([['Monitor/RunLeaseHeld']]);
   });
 
   it('refuses a script at run time', async () => {
@@ -255,6 +259,7 @@ describe('createWorkersModule (F48, M16 task 1031)', () => {
   });
 
   it('fails the run, naming the binding, when wrangler.toml leaves the D1 or R2 binding out', async () => {
+    const errorLog = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const rig = createRig();
     const module = createWorkersModule(bundleData([]), createRequester(rig));
 
@@ -264,6 +269,29 @@ describe('createWorkersModule (F48, M16 task 1031)', () => {
     await expect(invoke(module, { MONITOR_DB: rig.database })).rejects.toThrow(
       'MONITOR_REPORTS is not bound',
     );
+    expect(errorLog.mock.calls).toEqual([
+      ['Monitor run failed: Error'],
+      ['Monitor run failed: Error'],
+    ]);
     expect(rig.sent).toEqual([]);
+  });
+
+  it('refuses a reports bucket name that holds a slash, without echoing it', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const rig = createRig({ MONITOR_REPORTS_BUCKET: 'secret-bucket/with-slash' });
+    const module = createWorkersModule(
+      bundleData([buildSpecCheckFile({ name: 'a' })]),
+      createRequester(rig),
+    );
+
+    const run = invoke(module, rig.env);
+
+    await expect(run).rejects.toThrow(
+      'MONITOR_REPORTS_BUCKET is not a bucket name: it must hold no "/"',
+    );
+    await expect(run).rejects.not.toThrow(/secret-bucket/);
+    expect(rig.sent).toEqual([]);
+    expect(rig.database.leaseExpiresAt).toBe(0);
+    expect(rig.database.leaseHolder).toBe('');
   });
 });

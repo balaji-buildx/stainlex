@@ -2,6 +2,7 @@ import { runnerEnvironmentVariables } from '../constants/runner-environment.cons
 import { bundledReportsPrefix } from '../constants/bundled-runner.constant.js';
 import { lambdaStateKey } from '../constants/lambda-runner.constant.js';
 import type { ILambdaRunnerConfig } from '../interfaces/i-lambda-runner-config.js';
+import { readEnvironmentName } from './environment-name.function.js';
 import { parseS3Location } from './s3-location.function.js';
 
 /**
@@ -38,7 +39,7 @@ export function readLambdaRunnerConfig(
   variables: Readonly<Record<string, string>>,
   hasScripts: boolean,
 ): ILambdaRunnerConfig {
-  const { bucket: bucketVariable, denoToolchain, environment } = runnerEnvironmentVariables;
+  const { bucket: bucketVariable, denoToolchain } = runnerEnvironmentVariables;
   const bucket = requireVariable(
     variables,
     bucketVariable,
@@ -55,11 +56,10 @@ export function readLambdaRunnerConfig(
   if (parseS3Location(statePath).bucket !== bucket) {
     throw new Error(`${bucketVariable} is not a bucket name: it must hold no "/"`);
   }
-  const environmentName = variables[environment] ?? '';
   return {
     statePath,
     reportDirectory: `s3://${bucket}/${bundledReportsPrefix}`,
-    environmentName: environmentName === '' ? null : environmentName,
+    environmentName: readEnvironmentName(variables),
     denoPath,
   };
 }
