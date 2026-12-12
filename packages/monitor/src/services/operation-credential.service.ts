@@ -102,9 +102,14 @@ export class OperationCredentialService {
     const password = this.readOption(scheme, CredentialRole.password, read);
     if (username !== null && password !== null) {
       const pair = `${username}:${password}`;
-      const encoded = scheme.isBase64Disabled ? pair : Buffer.from(pair).toString('base64');
+      const encoded = scheme.isBase64Disabled ? pair : this.encodeBase64(pair);
       credentials.headers.authorization = `${scheme.authKeyword ?? 'Basic'} ${encoded}`;
     }
+  }
+
+  /** The base64 of the text's UTF-8 bytes, through `TextEncoder` and `btoa` because Workers have no `Buffer`. */
+  private encodeBase64(text: string): string {
+    return btoa(String.fromCharCode(...new TextEncoder().encode(text)));
   }
 
   /** A bearer token (also an OAuth2 token without a client-credentials flow) or an API key. */

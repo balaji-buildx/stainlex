@@ -20,4 +20,11 @@ export interface IMonitorCommandInputs {
    * @returns the variables that are set.
    */
   resolveEnvironment(): Readonly<Record<string, string>>;
+
+  /**
+   * Resolves the repository root that Slack's Edit check links are relative to.
+   *
+   * @returns `GITHUB_WORKSPACE`, else `CI_PROJECT_DIR`, else the start directory, resolved against the start directory.
+   */
+  resolveRepositoryRoot(): string;
 }

@@ -168,6 +168,7 @@ async function runMonitor(
     label: null,
     runnerIntervalMs: null,
     isNotifying: false,
+    repositoryRoot: directory,
     reportPath: null,
     overlapSkippedByName: new Map(),
     environment,

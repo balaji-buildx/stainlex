@@ -1,5 +1,3 @@
-import { isAbsolute, relative, resolve } from 'node:path';
-
 import {
   ciFlagOn,
   githubRunVariables,
@@ -14,12 +12,16 @@ import type { IRedactionSet } from '../interfaces/i-redaction-set.js';
 import type { ISlackRoute } from '../interfaces/i-slack-route.js';
 import type { ISlackRunLinks } from '../interfaces/i-slack-run-links.js';
 
+/** A path that starts at a root: `/`, `\`, or a drive such as `C:`. */
+const absolutePattern = /^(?:[/\\]|[A-Za-z]:)/u;
+
 /**
  * Builds what `SlackMessageService.render` and the HTML run report read besides the run report: the Slack routes
  * and the run's links (F48, design §6, appendix 2 §J.5, the 2026-12-11 card layout and "View full run" notes).
  *
  * @remarks
- * Pure: every CI fact comes from the environment core passes in, never from `process.env`.
+ * Pure: every CI fact comes from the environment core passes in, never from `process.env`, and paths are only split on
+ * `/`, so no Node built-in is needed.
  */
 export class SlackRunContextService {
   /**
@@ -97,28 +99,40 @@ export class SlackRunContextService {
   }
 
   /**
-   * Each check's path from the repository root: `GITHUB_WORKSPACE`, else `CI_PROJECT_DIR`, else the start directory.
-   * A relative check path is read from the start directory. A check outside the root gets no entry.
+   * Each check's path from `request.repositoryRoot`, by `/`-separated segments. A relative check path is read from
+   * the start directory. A check outside the root gets no entry.
    */
   private resolveRepositoryPaths(
     request: IMonitorRunRequest,
     checks: readonly ILoadedCheck[],
   ): Map<string, string> {
     const startDirectory = request.buildSource.startDirectory;
-    const root = resolve(
-      startDirectory,
-      [githubRunVariables.workspace, gitlabRunVariables.projectDirectory]
-        .map((name) => request.environment[name] ?? '')
-        .find((directory) => directory !== '') ?? startDirectory,
-    );
+    const root = this.splitSegments(request.repositoryRoot);
     return new Map(
       checks.flatMap((check): Array<[string, string]> => {
-        const path = relative(root, resolve(startDirectory, check.path)).replaceAll('\\', '/');
-        const isInside =
-          path !== '' && !path.startsWith('../') && path !== '..' && !isAbsolute(path);
-        return isInside ? [[check.path, path]] : [];
+        const normalized = check.path.replaceAll('\\', '/');
+        const full = this.splitSegments(
+          absolutePattern.test(normalized) ? normalized : `${startDirectory}/${normalized}`,
+        );
+        const isInside = full.length > root.length && root.every((part, at) => full[at] === part);
+        return isInside ? [[check.path, full.slice(root.length).join('/')]] : [];
       }),
     );
+  }
+
+  /** The segments of a path, `\` read as `/`, with `.` and `..` folded away; a root segment (`""` or `C:`) leads. */
+  private splitSegments(path: string): string[] {
+    const segments: string[] = [];
+    for (const part of path.replaceAll('\\', '/').split('/')) {
+      if (part === '..') {
+        if (segments.length > 1) {
+          segments.pop();
+        }
+      } else if (part !== '.' && (part !== '' || segments.length === 0)) {
+        segments.push(part);
+      }
+    }
+    return segments;
   }
 
   /** `GitHub Actions`, `GitLab CI`, else the host's name from the environment, else `local`. */

@@ -49,6 +49,7 @@ export class MonitorDaemonCommandService {
             label: options.label ?? null,
             runnerIntervalMs: null,
             isNotifying: true,
+            repositoryRoot: inputs.resolveRepositoryRoot(),
             environment: inputs.resolveEnvironment(),
             buildSource: inputs.toBuildSource(globals),
           },

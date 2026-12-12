@@ -80,6 +80,18 @@ describe('OperationRequestService', () => {
     );
   });
 
+  it('encodes basic credentials without Buffer', () => {
+    const built = service.build(
+      'accounts.cards.list',
+      { account_id: 'a1' },
+      apiModel,
+      cardsStepContext(apiModel, { CARDS_USER: 'usér', CARDS_PASS: 'päss:wörd' }),
+    );
+    expect(built.request?.headers.authorization).toBe(
+      `Basic ${Buffer.from('usér:päss:wörd').toString('base64')}`,
+    );
+  });
+
   it('sends a JSON body and an API key header from cards.create', () => {
     const built = service.build(
       'cards.create',

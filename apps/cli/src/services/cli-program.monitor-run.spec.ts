@@ -268,6 +268,7 @@ describe('stainlex monitor run (F48, task 941)', () => {
           label: null,
           runnerIntervalMs: null,
           isNotifying: false,
+          repositoryRoot: workspace.directory,
           environment: {},
           buildSource: {
             startDirectory: workspace.directory,

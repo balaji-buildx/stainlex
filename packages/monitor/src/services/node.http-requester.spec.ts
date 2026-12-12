@@ -13,7 +13,7 @@ import type { IMonitorHttpRequest } from '../interfaces/i-monitor-http-request.j
 import { FakeClock, FakeTimer } from '../test-support/fake-time.spec-support.js';
 import { LoopbackOnlyHttpRequester } from '../test-support/loopback-only.spec-support.js';
 import { NodeHttpRequester } from './node.http-requester.js';
-import { NodeTimer } from './node.timer.js';
+import { GlobalTimer } from './global.timer.js';
 
 const { scriptedServer } = createConformanceModule(
   createSourcePositionsModule().yamlSourceService,
@@ -56,7 +56,7 @@ function formRequest(url: string, timeoutMs = 5000): IMonitorHttpRequest {
   };
 }
 
-describe('NodeHttpRequester, NodeTimer and the spec fakes (F48, task 913)', () => {
+describe('NodeHttpRequester, GlobalTimer and the spec fakes (F48, task 913)', () => {
   it('times an exchange with the monotonic clock, in whole milliseconds', async () => {
     const handle = await startServer({
       action: ScriptedAction.respond,
@@ -100,10 +100,10 @@ describe('NodeHttpRequester, NodeTimer and the spec fakes (F48, task 913)', () =
 
   it('wait resolves early on abort', async () => {
     const controller = new AbortController();
-    const waiting = new NodeTimer().wait(60_000, controller.signal);
+    const waiting = new GlobalTimer().wait(60_000, controller.signal);
     controller.abort();
     await expect(waiting).resolves.toBeUndefined();
-    await expect(new NodeTimer().wait(60_000, controller.signal)).resolves.toBeUndefined();
+    await expect(new GlobalTimer().wait(60_000, controller.signal)).resolves.toBeUndefined();
   });
 
   it('advances a FakeClock with a FakeTimer', async () => {
