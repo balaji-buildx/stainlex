@@ -136,6 +136,29 @@ describe('the monitor runtime build', () => {
     );
   });
 
+  it('fails Node globals and Function read as members of a global object', () => {
+    const findings = {
+      process: 'names process, which Workers has not got without nodejs_compat',
+      Buffer: 'names Buffer, which Workers has not got without nodejs_compat',
+      eval: 'calls eval(), which Workers refuses',
+      newFunction: 'calls new Function, which Workers refuses',
+    };
+    const throughGlobals = [
+      { code: 'const p = globalThis.process;', finding: findings.process },
+      { code: 'const p = globalThis?.process;', finding: findings.process },
+      { code: 'const b = self.Buffer;', finding: findings.Buffer },
+      { code: 'globalThis.eval("1");', finding: findings.eval },
+      { code: 'const run = globalThis.Function("return 1");', finding: findings.newFunction },
+      { code: 'const run = new self.Function("return 1");', finding: findings.newFunction },
+      { code: 'const run = global.Function;', finding: findings.newFunction },
+      { code: 'const run = window.Function;', finding: findings.newFunction },
+    ];
+
+    for (const { code, finding } of throughGlobals) {
+      expect(scanWorkersRuntime(code)).toEqual([finding]);
+    }
+  });
+
   it('passes a name that only contains or calls a method called process', () => {
     expect(scanWorkersRuntime('const processor = queue.process(job); processor.run();')).toEqual(
       [],

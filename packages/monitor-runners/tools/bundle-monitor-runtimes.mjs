@@ -49,6 +49,9 @@ const workersFindings = {
 /** The Node globals Workers has not got, named in code or read through brackets as `globalThis["process"]`. */
 const nodeGlobals = new Set(['Buffer', 'process', 'setImmediate']);
 
+/** The names of the global object, through which `globalThis.process` or `self.Function` reaches a global. */
+const globalObjectNames = new Set(['globalThis', 'self', 'global', 'window']);
+
 /** The functions whose call loads a module: what a string or a plain template in their parentheses names. */
 const moduleLoaders = new Set(['require', '__require']);
 
@@ -100,8 +103,26 @@ function readModuleSpecifier(tokens, index) {
 }
 
 /**
- * What one token holds that Workers cannot run: a Node global named in code (not as a property), `eval`, a call of
- * `require` or `__require` (not its declaration), `new Function`, or a string that is exactly a Node global.
+ * Whether a name token is a property read off something other than the global object, as `queue.process`: such a
+ * name is not the global of that name. A property of `globalThis`, `self`, `global` or `window` is the global.
+ *
+ * @param {import('acorn').Token[]} tokens every token
+ * @param {number} index the name's position
+ * @returns {{ isMember: boolean, isGlobalMember: boolean }} whether it follows `.` or `?.`, and whether off the global
+ */
+function readMemberAccess(tokens, index) {
+  const before = tokens[index - 1];
+  const owner = tokens[index - 2];
+  const isMember = before?.type === tokTypes.dot || before?.type === tokTypes.questionDot;
+  const isGlobalMember =
+    isMember && owner?.type === tokTypes.name && globalObjectNames.has(owner.value);
+  return { isMember, isGlobalMember };
+}
+
+/**
+ * What one token holds that Workers cannot run: a Node global or `eval` named in code (not as the property of anything
+ * but the global object), a call of `require` or `__require` (not its declaration), `new Function` or the global
+ * object's `Function`, or a string that is exactly a Node global.
  *
  * @param {import('acorn').Token[]} tokens every token
  * @param {number} index the token's position
@@ -117,12 +138,15 @@ function findForbiddenUse(tokens, index) {
     const after = tokens[index + 1];
     return after?.type === tokTypes.name && after.value === 'Function' ? 'newFunction' : null;
   }
-  const isProperty = before?.type === tokTypes.dot || before?.type === tokTypes.questionDot;
-  if (token.type !== tokTypes.name || isProperty) {
+  const { isMember, isGlobalMember } = readMemberAccess(tokens, index);
+  if (token.type !== tokTypes.name || (isMember && !isGlobalMember)) {
     return null;
   }
   if (nodeGlobals.has(token.value) || token.value === 'eval') {
     return token.value;
+  }
+  if (isGlobalMember && token.value === 'Function') {
+    return 'newFunction';
   }
   const isCall = tokens[index + 1]?.type === tokTypes.parenL && before?.type !== tokTypes._function;
   return moduleLoaders.has(token.value) && isCall ? token.value : null;
