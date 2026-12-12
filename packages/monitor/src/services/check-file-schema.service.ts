@@ -1,13 +1,13 @@
-import { Ajv, type ErrorObject, type ValidateFunction } from 'ajv';
+import type { ErrorObject } from 'ajv';
 
 import { DiagnosticSeverity, type IDiagnostic } from '@stainlex/diagnostics';
 import type { IParsedYaml } from '@stainlex/source-positions';
 
+import type { IDocumentValidator } from '../interfaces/i-document-validator.js';
 import type { IMonitorCheckFile } from '../interfaces/i-monitor-check-file.js';
 import type { IMonitorEnvironmentsFile } from '../interfaces/i-monitor-environments-file.js';
 import type { IValidatedDocument } from '../interfaces/i-validated-document.js';
-import { monitorCheckFileSchema } from '../schemas/monitor-check-file.schema.js';
-import { monitorEnvironmentsFileSchema } from '../schemas/monitor-environments-file.schema.js';
+import type { ISchemaValidatorSource } from '../ports/schema-validator-source.port.js';
 import type { CheckFileDiagnosticService } from './check-file-diagnostic.service.js';
 
 const checkFileInvalid = 'Monitor/CheckFileInvalid';
@@ -16,16 +16,14 @@ const slackWebhookMissing = 'Monitor/SlackWebhookMissing';
 
 /** Validates parsed check files and environments files, and turns each schema error into a located diagnostic. */
 export class CheckFileSchemaService {
-  private readonly ajv = new Ajv({ allErrors: true, allowUnionTypes: true });
-
-  private readonly validateCheckFile = this.ajv.compile<IMonitorCheckFile>(monitorCheckFileSchema);
-
-  private readonly validateEnvironmentsFile = this.ajv.compile<IMonitorEnvironmentsFile>(
-    monitorEnvironmentsFileSchema,
-  );
-
-  /** @param diagnosticService - locates and builds the diagnostics. */
-  constructor(private readonly diagnosticService: CheckFileDiagnosticService) {}
+  /**
+   * @param diagnosticService - locates and builds the diagnostics.
+   * @param validators - gives the check-file and environments-file validators.
+   */
+  constructor(
+    private readonly diagnosticService: CheckFileDiagnosticService,
+    private readonly validators: ISchemaValidatorSource,
+  ) {}
 
   /**
    * Validates one check file.
@@ -36,7 +34,7 @@ export class CheckFileSchemaService {
    *   `Monitor/SlackWebhookMissing` for one under `slack`, `Monitor/CheckFileInvalid` for the rest.
    */
   validateCheck(path: string, positions: IParsedYaml): IValidatedDocument<IMonitorCheckFile> {
-    return this.run(this.validateCheckFile, path, positions);
+    return this.run(this.validators.checkFile(), path, positions);
   }
 
   /**
@@ -50,11 +48,11 @@ export class CheckFileSchemaService {
     path: string,
     positions: IParsedYaml,
   ): IValidatedDocument<IMonitorEnvironmentsFile> {
-    return this.run(this.validateEnvironmentsFile, path, positions);
+    return this.run(this.validators.environmentsFile(), path, positions);
   }
 
   private run<TDocument>(
-    validate: ValidateFunction<TDocument>,
+    validate: IDocumentValidator<TDocument>,
     path: string,
     positions: IParsedYaml,
   ): IValidatedDocument<TDocument> {

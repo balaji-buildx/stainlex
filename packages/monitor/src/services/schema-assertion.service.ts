@@ -30,11 +30,11 @@ export class SchemaAssertionService {
    *
    * @remarks
    * Never throws: an operation that does not match fails the assertion with a `Monitor/OperationNotFound` Warning; a
-   * missing SDK model, no schema for the status or a schema Ajv cannot compile skips it with a reason.
+   * missing SDK model, no schema for the status or a schema with no validator skips it with a reason.
    *
    * @param exchange - the response that arrived.
    * @param operation - the step's operation; `null` when the request matched none.
-   * @param context - the SDK model, the run's Ajv instance and schema cache, and the redaction set.
+   * @param context - the SDK model, the run's validator source and lookup cache, and the redaction set.
    * @returns `passed`, `failed` (with the first three errors) or `skipped`, and the Warning, if any. The actual text
    *   is redacted, then cut to the assertion text limit.
    */
@@ -70,23 +70,28 @@ export class SchemaAssertionService {
     return this.validate(schema, body, context);
   }
 
-  /** Checks the body; a schema Ajv cannot compile skips the assertion, naming the schema and Ajv's message. */
+  /**
+   * Checks the body; a schema with no validator (Ajv cannot compile it, or the bundle did not pre-compile it) skips
+   * the assertion with the source's reason, never passes it.
+   */
   private validate(
     schema: IResolvedResponseSchema,
     body: JsonValue,
     context: IStepContext,
   ): ISchemaAssertionOutcome {
-    let errors: readonly string[];
-    try {
-      errors = this.schemas.validate(schema, body, context.ajv, context.schemaCache);
-    } catch (error) {
-      const reason = error instanceof Error ? error.message : 'unknown error';
+    const { validator, reason } = this.schemas.lookUp(
+      schema,
+      context.validatorSource,
+      context.schemaCache,
+    );
+    if (validator === null) {
       return this.outcome(
         MonitorStepStatus.skipped,
-        `the schema at ${schema.pointer} cannot be compiled: ${reason}`,
+        reason ?? `the schema at ${schema.pointer} has no validator`,
         context,
       );
     }
+    const errors = this.schemas.validate(validator, body);
     return errors.length === 0
       ? this.outcome(MonitorStepStatus.passed, 'matches the response schema', context)
       : this.outcome(MonitorStepStatus.failed, errors.join('; '), context);

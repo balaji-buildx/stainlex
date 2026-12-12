@@ -5,7 +5,6 @@ import {
   type IScriptedServerHandle,
 } from '@stainlex/conformance';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
-import { Ajv } from 'ajv';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { SpecPointerService } from '@stainlex/openapi';
@@ -14,6 +13,7 @@ import type { ILoadedCheck } from '../interfaces/i-loaded-check.js';
 import { FakeClock, FakeTimer } from '../test-support/fake-time.spec-support.js';
 import { LoopbackOnlyHttpRequester } from '../test-support/loopback-only.spec-support.js';
 import { RefusingScriptSandbox } from '../test-support/refusing-script-sandbox.spec-support.js';
+import { AjvCompilingValidatorSource } from './ajv-compiling.validator-source.js';
 import { buildCheckFileLoader, writeMonitorDirectory } from './check-file-loader.spec-support.js';
 import { CheckRunService } from './check-run.service.js';
 import { NodeHttpRequester } from './node.http-requester.js';
@@ -87,7 +87,7 @@ function contextOf(headers: Record<string, string>): ICheckRunContext {
     environment: {},
     environmentConfig: { variables: {}, headers },
     apiModel: null,
-    ajv: new Ajv(),
+    validatorSource: new AjvCompilingValidatorSource(),
     schemaCache: new Map(),
   };
 }

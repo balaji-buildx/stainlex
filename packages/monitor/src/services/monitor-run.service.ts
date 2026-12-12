@@ -26,7 +26,6 @@ import type { CheckRunService } from './check-run.service.js';
 import { CheckTransitionService } from './check-transition.service.js';
 import { HtmlRunReportService } from './html-run-report.service.js';
 import type { NotificationService } from './notification.service.js';
-import { ResponseSchemaService } from './response-schema.service.js';
 import { RunReportService } from './run-report.service.js';
 import { ScheduleService } from './schedule.service.js';
 import { SecretRedactionService } from './secret-redaction.service.js';
@@ -35,9 +34,6 @@ import { SlackRunContextService } from './slack-run-context.service.js';
 
 /** The report's label when `--label` is not given. */
 const defaultRunLabel = 'monitor';
-
-/** The OpenAPI version whose Ajv build a run without an SDK model uses; no response schema is compiled then. */
-const fallbackOpenapiVersion = '3.0';
 
 /**
  * Runs the selected checks once (F48, design §5): load, read the state, select by `names…` and `--due`, the SDK
@@ -69,14 +65,12 @@ export class MonitorRunService {
 
   private readonly redaction = new SecretRedactionService();
 
-  private readonly schemas: ResponseSchemaService;
-
   /**
    * @param loader - reads the check files.
    * @param checkRunner - runs each check.
    * @param notifications - delivers the run's Slack messages.
-   * @param parts - the clock that stamps the report and the state, the state store, the SDK model loader and the shared
-   *   pointer service.
+   * @param parts - the clock that stamps the report and the state, the state store, the SDK model loader and the
+   *   validator source.
    */
   constructor(
     private readonly loader: CheckFileLoaderService,
@@ -84,11 +78,9 @@ export class MonitorRunService {
     private readonly notifications: NotificationService,
     private readonly parts: Pick<
       IMonitorModuleParts,
-      'clock' | 'stateStore' | 'loadApiModel' | 'specPointerService'
+      'clock' | 'stateStore' | 'loadApiModel' | 'validatorSource'
     >,
-  ) {
-    this.schemas = new ResponseSchemaService(parts.specPointerService);
-  }
+  ) {}
 
   /**
    * Runs the selected checks once.
@@ -332,7 +324,8 @@ export class MonitorRunService {
   }
 
   /**
-   * Pre-flights each check and builds its run context; every check shares the run's one Ajv and schema cache.
+   * Pre-flights each check and builds its run context; every check shares the validator source and the run's one
+   * lookup cache.
    *
    * @returns each check's context, in the order given.
    */
@@ -340,9 +333,6 @@ export class MonitorRunService {
     selected: readonly ILoadedCheck[],
     scope: IPreflightScope,
   ): Map<ILoadedCheck, ICheckRunContext> {
-    const ajv = this.schemas.createAjv(
-      scope.apiModel?.spec.openapiVersion ?? fallbackOpenapiVersion,
-    );
     const schemaCache: ICheckRunContext['schemaCache'] = new Map();
     return new Map(
       selected.map((check) => [
@@ -352,7 +342,7 @@ export class MonitorRunService {
           environment: scope.environment,
           environmentConfig: this.preflights.resolveEnvironmentConfig(check, scope),
           apiModel: scope.apiModel,
-          ajv,
+          validatorSource: this.parts.validatorSource,
           schemaCache,
         },
       ]),

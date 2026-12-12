@@ -5,11 +5,12 @@ import { dirname, join } from 'node:path';
 import { YamlSourceService } from '@stainlex/source-positions';
 
 import { createCheckFileLoader } from '../check-file-loader.wiring.js';
+import { AjvCompilingValidatorSource } from './ajv-compiling.validator-source.js';
 import type { CheckFileLoaderService } from './check-file-loader.service.js';
 
 /** Builds the loader the way `monitor.module.ts` wires it. */
 export const buildCheckFileLoader = (): CheckFileLoaderService =>
-  createCheckFileLoader(new YamlSourceService());
+  createCheckFileLoader(new YamlSourceService(), new AjvCompilingValidatorSource());
 
 /**
  * Writes files into a new temporary directory.

@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { MonitorCheckStatus } from '../enums/monitor-check-status.enum.js';
 import type { IMonitorState } from '../interfaces/i-monitor-state.js';
 import { SecretSentinelScanner } from '../test-support/secret-sentinel.spec-support.js';
+import { AjvCompilingValidatorSource } from './ajv-compiling.validator-source.js';
 import { JsonFileMonitorStateStore } from './json-file.monitor-state-store.js';
 
 const directories: string[] = [];
@@ -47,7 +48,9 @@ afterEach(() => {
 
 describe('JsonFileMonitorStateStore (F48, task 937)', () => {
   it('reads an absent file as an empty state with no problem', () => {
-    expect(new JsonFileMonitorStateStore().read(statePath())).toEqual({
+    expect(
+      new JsonFileMonitorStateStore(new AjvCompilingValidatorSource()).read(statePath()),
+    ).toEqual({
       state: { schemaVersion: 1, checks: [] },
       problem: null,
     });
@@ -55,7 +58,7 @@ describe('JsonFileMonitorStateStore (F48, task 937)', () => {
 
   it('round-trips, sorts checks by name and leaves no temporary file', () => {
     const path = statePath();
-    const store = new JsonFileMonitorStateStore();
+    const store = new JsonFileMonitorStateStore(new AjvCompilingValidatorSource());
     store.write(path, state);
     const text = readFileSync(path, 'utf8');
     expect(text.endsWith('}\n')).toBe(true);
@@ -66,7 +69,7 @@ describe('JsonFileMonitorStateStore (F48, task 937)', () => {
 
   it('returns StateUnreadable for a truncated file and an empty state', () => {
     const path = statePath();
-    const store = new JsonFileMonitorStateStore();
+    const store = new JsonFileMonitorStateStore(new AjvCompilingValidatorSource());
     store.write(path, state);
     writeFileSync(path, readFileSync(path, 'utf8').slice(0, 40));
     const outcome = store.read(path);
@@ -79,7 +82,7 @@ describe('JsonFileMonitorStateStore (F48, task 937)', () => {
   it('never writes a response body or a secret', () => {
     const path = statePath();
     const scanner = new SecretSentinelScanner();
-    new JsonFileMonitorStateStore().write(path, state);
+    new JsonFileMonitorStateStore(new AjvCompilingValidatorSource()).write(path, state);
     return expect(scanner.scanFiles([path])).resolves.toEqual([]);
   });
 });

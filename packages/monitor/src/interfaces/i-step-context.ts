@@ -1,8 +1,8 @@
-import type { Ajv, ValidateFunction } from 'ajv';
-
 import type { IMonitorApiModel } from './i-monitor-api-model.js';
 import type { IRedactionSet } from './i-redaction-set.js';
+import type { IResponseValidatorLookup } from './i-response-validator-lookup.js';
 import type { IVariableScope } from './i-variable-scope.js';
+import type { ISchemaValidatorSource } from '../ports/schema-validator-source.port.js';
 
 /**
  * What one attempt of a check gives each of its steps (appendix 2 §J.2); built by `CheckRunService` from the check's
@@ -28,8 +28,8 @@ export interface IStepContext {
   allowedHosts: readonly string[];
   /** The SDK model; `null` when no selected check needs it. */
   apiModel: IMonitorApiModel | null;
-  /** The run's one Ajv instance. */
-  ajv: Ajv;
-  /** Compiled response schemas by spec pointer, owned by the run. */
-  schemaCache: Map<string, ValidateFunction>;
+  /** Gives each response schema's validator. */
+  validatorSource: ISchemaValidatorSource;
+  /** Response validator lookups by spec pointer, owned by the run. */
+  schemaCache: Map<string, IResponseValidatorLookup>;
 }

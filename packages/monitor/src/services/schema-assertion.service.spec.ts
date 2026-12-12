@@ -7,6 +7,7 @@ import { MonitorStepStatus } from '../enums/monitor-step-status.enum.js';
 import type { IMonitorApiModel } from '../interfaces/i-monitor-api-model.js';
 import type { IMonitorHttpExchange } from '../interfaces/i-monitor-http-exchange.js';
 import type { IResolvedResponseSchema } from '../interfaces/i-resolved-response-schema.js';
+import { AjvCompilingValidatorSource } from './ajv-compiling.validator-source.js';
 import { buildCardsApiModel, cardsStepContext } from './operation-model.spec-support.js';
 import { ResponseSchemaService } from './response-schema.service.js';
 import { SchemaAssertionService } from './schema-assertion.service.js';
@@ -33,14 +34,18 @@ function exchangeOf(status: number, body: string): IMonitorHttpExchange {
 /** A resolver that finds a schema Ajv cannot compile and names the secret in it. */
 class UncompilableSchemaService extends ResponseSchemaService {
   override resolve(): IResolvedResponseSchema {
-    return { pointer: '/broken', schema: { type: 'nope', title: secret } };
+    return { pointer: '/broken', schema: { type: 'nope', title: secret }, openapiVersion: '3.0' };
   }
 }
 
 /** A resolver whose schema requires a property with a very long name, so the failure text is cut. */
 class LongNameSchemaService extends ResponseSchemaService {
   override resolve(): IResolvedResponseSchema {
-    return { pointer: '/long', schema: { type: 'object', required: ['n'.repeat(400)] } };
+    return {
+      pointer: '/long',
+      schema: { type: 'object', required: ['n'.repeat(400)] },
+      openapiVersion: '3.0',
+    };
   }
 }
 
@@ -75,7 +80,7 @@ describe('SchemaAssertionService (F48, task 935)', () => {
     ).evaluate(exchangeOf(200, '{}'), getCard, {
       ...context(),
       apiModel: { ...apiModel, model: apiModel.model },
-      ajv: new ResponseSchemaService(new SpecPointerService()).createAjv('3.0'),
+      validatorSource: new AjvCompilingValidatorSource(),
     });
     expect(result.actual.endsWith('…')).toBe(false);
     const long = new SchemaAssertionService(

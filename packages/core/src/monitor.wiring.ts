@@ -1,6 +1,7 @@
 import { PerformanceClock } from '@stainlex/conformance';
 import { FailOnThreshold } from '@stainlex/diagnostics';
 import {
+  AjvCompilingValidatorSource,
   createMonitorModule,
   DenoScriptSandbox,
   type IMonitorApiModel,
@@ -43,12 +44,13 @@ export function createMonitorMethods(
   const overrides = options.monitorPartOverrides ?? {};
   const monotonicClock = new PerformanceClock();
   const httpRequester = overrides.httpRequester ?? new NodeHttpRequester(monotonicClock);
+  const validatorSource = new AjvCompilingValidatorSource();
   const parts: IMonitorModuleParts = {
     clock: pipelineParts.clock,
     monotonicClock,
     httpRequester,
     slackNotifier: new WebhookSlackNotifier(httpRequester),
-    stateStore: new JsonFileMonitorStateStore(),
+    stateStore: new JsonFileMonitorStateStore(validatorSource),
     scriptSandbox: new DenoScriptSandbox(
       pipelineParts.childProcessService,
       new ToolchainService(new EnvService()),
@@ -60,6 +62,7 @@ export function createMonitorMethods(
     diagnosticsModule: pipelineParts.diagnosticsModule,
     generatorVersion: pipelineParts.generatorVersion,
     loadApiModel: { load: (source) => loadApiModel(buildService, source) },
+    validatorSource,
     ...overrides,
   };
   return { monitor: createMonitorModule(parts) };
