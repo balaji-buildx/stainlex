@@ -100,6 +100,16 @@ describe('the Cloudflare Workers files', () => {
     expect(wrangler).not.toMatch(/^MONITOR_ENVIRONMENT/mu);
   });
 
+  it('names the reports bucket in [vars] as the bucket it binds, for the Slack card', () => {
+    const { wrangler } = writeFiles();
+    expect(runnerEnvironmentConstant).toContain("'MONITOR_REPORTS_BUCKET'");
+    const bucketName = /^bucket_name = "([^"]+)"$/mu.exec(wrangler)?.[1];
+    expect(bucketName).toBe('stainlex-monitor-reports');
+    expect(wrangler).toMatch(
+      new RegExp(`^\\[vars\\]\\n(?:#.*\\n)*MONITOR_REPORTS_BUCKET = "${bucketName ?? ''}"`, 'mu'),
+    );
+  });
+
   it('marks every unconfirmed field with its G row', () => {
     const { wrangler, schema } = writeFiles();
     expect(wrangler).toMatch(/G13: the `compatibility_date`.*\n.*spellings/u);

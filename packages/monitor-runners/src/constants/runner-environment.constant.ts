@@ -15,6 +15,8 @@ export const runnerEnvironmentVariables = {
   stateDatabase: 'MONITOR_DB',
   /** Workers: the R2 binding that holds the reports (D.2). */
   reportBucket: 'MONITOR_REPORTS',
+  /** Workers: the R2 bucket's own name, a `[vars]` value the Slack card shows; unset, the card names the binding. */
+  reportBucketName: 'MONITOR_REPORTS_BUCKET',
   /** Cloud Run: the `gs://` path of the state file (D.3). */
   statePath: 'STAINLEX_MONITOR_STATE',
   /** Cloud Run: the `gs://` prefix of the reports (D.3). */

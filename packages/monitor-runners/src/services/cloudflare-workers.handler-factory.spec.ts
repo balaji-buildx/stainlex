@@ -167,13 +167,24 @@ describe('createWorkersModule (F48, M16 task 1031)', () => {
   });
 
   it('names the report r2://<bucket>/reports/<time>.html on the card', async () => {
-    const rig = createRig({ SLACK_HOOK: slackHook });
+    const rig = createRig({ SLACK_HOOK: slackHook, MONITOR_REPORTS_BUCKET: 'acme-reports' });
     const data = bundleData([buildSpecCheckFile({ name: 'a', isRouted: true })]);
 
     await invoke(createWorkersModule(data, createRequester(rig, 500)), rig.env);
 
     const [reportKey] = [...rig.bucket.objects.keys()];
     expect(reportKey).toMatch(reportKeyPattern);
+    const card = rig.sent.find(({ url }) => url === slackHook);
+    expect(new TextDecoder().decode(card?.body)).toContain(`r2://acme-reports/${reportKey}`);
+  });
+
+  it('names the binding on the card when the deploy does not name the bucket', async () => {
+    const rig = createRig({ SLACK_HOOK: slackHook });
+    const data = bundleData([buildSpecCheckFile({ name: 'a', isRouted: true })]);
+
+    await invoke(createWorkersModule(data, createRequester(rig, 500)), rig.env);
+
+    const [reportKey] = [...rig.bucket.objects.keys()];
     const card = rig.sent.find(({ url }) => url === slackHook);
     expect(new TextDecoder().decode(card?.body)).toContain(`r2://MONITOR_REPORTS/${reportKey}`);
   });

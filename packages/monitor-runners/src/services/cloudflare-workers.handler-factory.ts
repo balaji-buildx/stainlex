@@ -22,9 +22,9 @@ import { SpecPointerService } from '@stainlex/openapi';
 import { YamlSourceService } from '@stainlex/source-positions';
 
 import { ajvRuntimeHelpers } from '../constants/ajv-runtime-helpers.constant.js';
-import { bundledBuildSource } from '../constants/bundled-runner.constant.js';
+import { bundledBuildSource, bundledReportsPrefix } from '../constants/bundled-runner.constant.js';
 import { runnerEnvironmentVariables } from '../constants/runner-environment.constant.js';
-import { workersRunnerPaths } from '../constants/workers-runner.constant.js';
+import { workersStatePath } from '../constants/workers-runner.constant.js';
 import type { ID1Database } from '../interfaces/i-d1-database.js';
 import type { IMonitorWorkerEnv } from '../interfaces/i-monitor-worker-env.js';
 import type { IR2Bucket } from '../interfaces/i-r2-bucket.js';
@@ -97,7 +97,8 @@ function createWorkersRunnerParts(
  * @param data - the bundle's data module.
  * @param env - the Worker's bindings and variables.
  * @param httpRequester - makes every request.
- * @returns the run's totals.
+ * @returns the run's totals. The report path, which the Slack card shows, names the bucket by
+ *   `MONITOR_REPORTS_BUCKET`, or by the binding when the deploy leaves that unset.
  * @throws Error naming the binding, never a value, when the D1 or R2 binding is missing.
  */
 async function runScheduled(
@@ -105,16 +106,17 @@ async function runScheduled(
   env: IMonitorWorkerEnv,
   httpRequester: IHttpRequester,
 ): Promise<IRunOnceSummary> {
-  const { stateDatabase, reportBucket, environment } = runnerEnvironmentVariables;
+  const { stateDatabase, reportBucket, reportBucketName, environment } = runnerEnvironmentVariables;
   const database = requireBinding(env[stateDatabase], stateDatabase);
   const bucket = requireBinding(env[reportBucket], reportBucket);
   const variables = new WorkerBindingRunnerEnvironment(env).read();
   const environmentName = variables[environment] ?? '';
+  const bucketName = variables[reportBucketName] ?? '';
   const report = await runMonitorOnce(
     {
       checkDirectory: bundledCheckDirectory,
-      statePath: workersRunnerPaths.statePath,
-      reportDirectory: workersRunnerPaths.reportDirectory,
+      statePath: workersStatePath,
+      reportDirectory: `r2://${bucketName === '' ? reportBucket : bucketName}/${bundledReportsPrefix}`,
       environment: variables,
       environmentName: environmentName === '' ? null : environmentName,
       runnerLabel: runnerLabels.cloudflareWorkers,

@@ -114,18 +114,6 @@ describe('the monitor runtime build', () => {
     ]);
   });
 
-  it('keeps the run path of @stainlex/monitor free of Node built-ins, eval, new Function and Buffer', async () => {
-    const outFile = join(await createScratchDirectory(), 'index.mjs');
-
-    await buildWorkersRuntime(join(fixturesDirectory, 'run-path.entry.ts'), outFile);
-
-    const runtime = await readFile(outFile, 'utf8');
-    expect(runtime).toContain('from "./monitor-data.mjs"');
-    expect(runtime).not.toMatch(
-      /ajv-compiling|runscope-test-export|script-shim-result|monitor-daemon/,
-    );
-  });
-
   it('builds the same runtime bytes twice', async () => {
     const first = await createScratchDirectory();
     const second = await createScratchDirectory();
@@ -183,7 +171,7 @@ describe('the monitor runtime build', () => {
     expect(Object.keys(workers ?? {})).toEqual(['default']);
   });
 
-  it('runs a cron trigger from the built Workers runtime over D1 and R2', async () => {
+  it('runs a cron trigger from the built Workers runtime over D1 and R2, with no Node-only module', async () => {
     const server = createServer((_request, response) => response.end('ok'));
     await new Promise<void>((resolveListen) => server.listen(0, '127.0.0.1', resolveListen));
     const address = server.address();
@@ -215,5 +203,10 @@ describe('the monitor runtime build', () => {
     expect([...bucket.objects.keys()]).toEqual([expect.stringMatching(/^reports\/.+\.html$/)]);
     const runtimeBytes = (await stat(join(runtimeDirectory, 'index.mjs'))).size;
     expect(runtimeBytes).toBeLessThan(64 * 1024 * 1024);
+    const runtimeText = await readFile(join(runtimeDirectory, 'index.mjs'), 'utf8');
+    expect(runtimeText).toContain('from "./monitor-data.mjs"');
+    expect(runtimeText).not.toMatch(
+      /ajv-compiling|runscope-test-export|script-shim-result|monitor-daemon/,
+    );
   });
 });
