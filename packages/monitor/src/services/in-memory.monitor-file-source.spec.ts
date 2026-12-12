@@ -1,3 +1,6 @@
+import { symlinkSync } from 'node:fs';
+import { join } from 'node:path';
+
 import { YamlSourceService } from '@stainlex/source-positions';
 import { describe, expect, it } from 'vitest';
 
@@ -48,5 +51,17 @@ describe('InMemoryMonitorFileSource', () => {
     ).load(directory);
     expect(JSON.stringify(fromMemory)).toBe(JSON.stringify(fromDisk));
     expect(fromMemory.checks.map((loaded) => loaded.file.name)).toEqual(['b', 'a']);
+  });
+
+  it('skips a dangling symbolic link when listing a directory on disk', () => {
+    const directory = writeMonitorDirectory({ 'a.monitor.yml': check('a') });
+    try {
+      symlinkSync(join(directory, 'missing.monitor.yml'), join(directory, 'dangling.monitor.yml'));
+    } catch {
+      return; // creating a symbolic link is not permitted here (Windows without developer mode).
+    }
+    expect(new NodeMonitorFileSource().listFiles(directory)).toEqual([
+      `${directory}/a.monitor.yml`,
+    ]);
   });
 });
