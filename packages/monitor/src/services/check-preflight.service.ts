@@ -164,14 +164,8 @@ export class CheckPreflightService {
     ];
   }
 
-  /**
-   * Whether a step calls an SDK method or validates a response against the spec: the check reads the model in every
-   * environment. `monitor bundle` reads it too.
-   *
-   * @param check - the loaded check.
-   * @returns `true` for a `call` step or a `matchesSchema` assertion.
-   */
-  readsApiModel(check: ILoadedCheck): boolean {
+  /** Whether a step calls an SDK method or validates a response against the spec. */
+  private readsApiModel(check: ILoadedCheck): boolean {
     return check.steps.some(
       ({ config }) =>
         config.call !== undefined ||

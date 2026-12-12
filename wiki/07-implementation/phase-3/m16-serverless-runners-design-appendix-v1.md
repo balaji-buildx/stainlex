@@ -119,6 +119,14 @@ table names from environment variables named in §D (names to confirm).
 `environments.yml`'s path from the check directory and its text), `apiModel` (B.2, or `null`), `validators`
 (B.3), `hasScripts`. Two bundles of the same inputs are byte-identical (P3).
 
+**Dated 2026-12-12 (controller rulings 1 and 4, task 1011).** `monitor-data.mjs` exports `createPrecompiledValidators(helpers)`
+in place of a `validators` value: a factory the runtime entry calls with the Ajv helpers it bundles, so the data module
+imports nothing and never imports the runtime back. `files` is sorted by path and `bundle-summary.json` has sorted
+keys; the `apiModel` snapshot keeps the SDK-model builder's own (deterministic) key order, because key order under
+`paths` is the tie-break between equally specific templates in operation matching. Every bundled file sits under
+`monitors/` (`bundledCheckDirectory`), which a runner passes as its check directory. The layer's Deno must be a Linux
+x86-64 ELF (System V or Linux ABI, an executable or shared object), matching the template's `x86_64` architecture.
+
 ### B.2 The SDK-model snapshot
 
 `ApiModelSnapshotService.toSnapshot(model: IMonitorApiModel): IApiModelSnapshot` and
@@ -143,6 +151,12 @@ validator. The response schemas are those `ResponseSchemaService` would compile 
 checks hold, after `OpenapiSchemaTranslatorService`, with the same Ajv options (`Ajv2020` for OpenAPI 3.1). A
 pointer missing from `responses` makes `PrecompiledValidatorSource.responseSchema` return
 `reason: 'the response schema was not pre-compiled at bundle time'`.
+
+**Dated 2026-12-12 (task 1011).** `PrecompiledValidatorBuilder` is `PrecompiledValidatorBuilderService.build(responseSchemas):
+IPrecompiledValidatorBuild` (`factorySource`, the `export function createPrecompiledValidators(helpers)` text, and
+`validatorCount`). Each response schema compiles on its own Ajv instance into its own scope, so one that Ajv cannot
+compile, or that needs a helper other than `ucs2length` and `equal`, is left out alone. Every response schema of every
+operation is pre-compiled, because a `request` step's operation is matched only at run time.
 
 ## §C. Stored shapes
 
@@ -229,6 +243,14 @@ after task 1000 records its source, else with an `UNCONFIRMED` comment.
 | `Monitor/RunLeaseHeld` | Warning | a run could not take the run lease; it ran nothing |
 | `Monitor/StateConflict` | Warning | the state changed since the run read it; this run's state was not written |
 | `Monitor/StateUnwritable` | Error | the state store failed to write; the run's report and Slack stand |
+
+**Dated 2026-12-12 (task 1011 and its review fix round 1).** `Monitor/BundleTooLarge` is also raised for a Workers
+bundle over the 64 MiB uncompressed script cap (G11). `Monitor/BundleScriptUnsupported` is also raised when a scripted
+`aws-lambda` bundle finds no Deno, no seeded `DENO_DIR`, or a Deno that is not a Linux x86-64 executable. A new row,
+`Monitor/BundleRuntimeMissing` (Error; name to confirm, 1060): the prebuilt runtime for the target is missing from
+`@stainlex/monitor-runners`' `dist/runtime`. `Monitor/LiteralSecret` is widened to Warning, Error: Error when
+`monitor bundle` refuses it. `Monitor/ImportTargetExists` also covers a non-empty `monitor bundle --out`. F4 carries all
+of these.
 
 ## §F. Acceptance tests per runner
 

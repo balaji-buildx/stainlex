@@ -1,5 +1,6 @@
 import { MonitorBundleTarget } from '../enums/monitor-bundle-target.enum.js';
 import type { IBundleTargetLayout } from '../interfaces/i-bundle-target-layout.js';
+import type { IElfHeaderRule } from '../interfaces/i-elf-header-rule.js';
 
 /** One mebibyte, the unit both runners state their size limits in. */
 const mebibyte = 1024 * 1024;
@@ -26,19 +27,20 @@ export const bundleSummaryFileName = 'bundle-summary.json';
 export const bundleRefusedWarningCodes: readonly string[] = ['Monitor/LiteralSecret'];
 
 /**
- * The start of a Linux x86-64 executable, which the Lambda layer's Deno must be (M16 ruling 2026-12-12): the ELF
- * magic, the 64-bit class, little-endian data, and `e_machine` `EM_X86_64` at byte 18.
+ * The start of a Linux x86-64 executable, which the Lambda layer's Deno must be (M16 rulings 2026-12-12): the ELF
+ * magic, the 64-bit class, little-endian data, a System V or Linux ABI, an executable or shared object, and
+ * `e_machine` `EM_X86_64`.
  */
-export const linuxX64ElfHeader = {
-  /** How many bytes are read: up to and including `e_machine`. */
+export const linuxX64ElfHeader: IElfHeaderRule = {
   length: 20,
-  /** The magic `0x7F 'E' 'L' 'F'`, then `ELFCLASS64` and `ELFDATA2LSB`. */
   identity: [0x7f, 0x45, 0x4c, 0x46, 2, 1],
-  /** Where `e_machine` sits. */
+  osAbiOffset: 7,
+  osAbis: [0, 3],
+  typeOffset: 16,
+  types: [2, 3],
   machineOffset: 18,
-  /** `EM_X86_64`. */
   machine: 0x3e,
-} as const;
+};
 
 /** Where the Lambda layer's parts go, relative to the output directory (appendix §B.1). */
 export const lambdaLayerPaths = {

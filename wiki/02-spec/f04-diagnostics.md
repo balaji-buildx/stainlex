@@ -231,25 +231,28 @@ code, except at Fatal severity.
 | `Monitor/ApiModelUnavailable` | Error | `call` or `matchesSchema` with no loadable spec and config | [F48](f48-stainlex-monitor.md) |
 | `Monitor/ResponseSchemaMissing` | Warning | The operation has no JSON schema for the received status | [F48](f48-stainlex-monitor.md) |
 | `Monitor/EnvironmentVariableMissing` | Error | A `{{env.NAME}}` the check uses is unset; the check is skipped | [F48](f48-stainlex-monitor.md) |
-| `Monitor/LiteralSecret` | Warning | A literal value where a secret belongs (design §4) | [F48](f48-stainlex-monitor.md) |
+| `Monitor/LiteralSecret` | Warning, Error | A literal value where a secret belongs (design §4): Warning for the loader and `monitor run`, Error when `monitor bundle` refuses it, since a deploy artefact never holds a literal secret (M16, 2026-12-12) | [F48](f48-stainlex-monitor.md) |
 | `Monitor/SlackWebhookMissing` | Error | `slack.webhook` is not an `{{env.NAME}}` reference | [F48](f48-stainlex-monitor.md) |
 | `Monitor/StateUnreadable` | Warning | The state file exists but does not parse or validate; treated as empty | [F48](f48-stainlex-monitor.md) |
 | `Monitor/ScheduleBelowRunnerMinimum` | Warning | `init --ci` with a check scheduled below the runner's 5 minutes | [F48](f48-stainlex-monitor.md) |
 | `Monitor/InitTargetExists` | Error | `init` would overwrite a file | [F48](f48-stainlex-monitor.md) |
 | `Monitor/ImportFileInvalid` | Error | An import file is not JSON or not a recognised Runscope shape | [F48](f48-stainlex-monitor.md) |
-| `Monitor/ImportTargetExists` | Error | The importer or generate would overwrite a file | [F48](f48-stainlex-monitor.md) |
+| `Monitor/ImportTargetExists` | Error | The importer or generate would overwrite a file, or `monitor bundle --out` names a file or a directory that is not empty | [F48](f48-stainlex-monitor.md) |
 | `Monitor/RunscopeRequestFailed` | Error | A Runscope API request got no answer, an error status, or a body that is not the expected shape | [F48](f48-stainlex-monitor.md) |
 | `Monitor/RunscopeTokenMissing` | Error | `import runscope --bucket` found no token in the `--token-env` variable | [F48](f48-stainlex-monitor.md) |
 | `Monitor/GenerateMethodSkipped` | Warning | `monitor generate` left out a `list` or `retrieve` method it could not write a step for | [F48](f48-stainlex-monitor.md) |
 | `Monitor/ReportFileUnwritable` | Error | `monitor run` could not write the HTML run report; the run's result is still printed and the state kept | [F48](f48-stainlex-monitor.md) |
 | `Monitor/EnvironmentUnknown` | Error | The environment a check names (its own or `--environment`) is neither in `environments.yml` nor in the SDK model; the check is skipped | [F48](f48-stainlex-monitor.md) |
-| `Monitor/BundleScriptUnsupported` | Error | `monitor bundle --target cloudflare-workers` finds a `before` or `after` script | [F48](f48-stainlex-monitor.md) |
-| `Monitor/BundleTooLarge` | Error | the AWS bundle's function and layer exceed 250 MB unzipped (L-QUO) | [F48](f48-stainlex-monitor.md) |
+| `Monitor/BundleScriptUnsupported` | Error | `monitor bundle --target cloudflare-workers` finds a `before` or `after` script; or an `aws-lambda` bundle with a script finds no Deno, no seeded `DENO_DIR`, or a Deno that is not a Linux x86-64 executable | [F48](f48-stainlex-monitor.md) |
+| `Monitor/BundleTooLarge` | Error | the AWS bundle's function and layer exceed 250 MB unzipped (L-QUO), or the Workers bundle exceeds the 64 MiB uncompressed script cap (W-LIM, G11) | [F48](f48-stainlex-monitor.md) |
+| `Monitor/BundleRuntimeMissing` | Error | `monitor bundle` finds no prebuilt runtime for the target in `@stainlex/monitor-runners`' `dist/runtime`: a broken install (name to confirm, 1060) | [F48](f48-stainlex-monitor.md) |
 | `Monitor/RunLeaseHeld` | Warning | a run could not take the run lease; it ran nothing | [F48](f48-stainlex-monitor.md) |
 | `Monitor/StateConflict` | Warning | the state changed since the run read it; this run's state was not written | [F48](f48-stainlex-monitor.md) |
 | `Monitor/StateUnwritable` | Error | the state store failed to write; the run's report and Slack stand | [F48](f48-stainlex-monitor.md) |
 
 2026-12-12: five serverless-runner codes added (M16, task 1003).
+
+2026-12-12 (M16 task 1011, review fix round 1): `Monitor/BundleRuntimeMissing` added; `Monitor/LiteralSecret` widened to Warning, Error for `monitor bundle`; the raise sites of `Monitor/BundleScriptUnsupported`, `Monitor/BundleTooLarge` and `Monitor/ImportTargetExists` widened.
 
 **Dated 2026-12-11 (F48).** The Monitor/* family: the 16 rows at the end of the table above, from the M13 design appendix §E; **dated 2026-12-11 (task 951)** `Monitor/RunscopeRequestFailed` and `Monitor/RunscopeTokenMissing` follow them, raised by the Runscope bucket pull; **dated 2026-12-11 (task 970)** `Monitor/GenerateMethodSkipped` follows, raised by `monitor generate` (the name is provisional, on the names page, task 990). **Dated 2026-12-11 (task 941)** `Monitor/ReportFileUnwritable` follows, raised by `monitor run` when the `--report-file` cannot be written (name provisional, task 990). **Dated 2026-12-11 (final review)** `Monitor/EnvironmentUnknown` follows, raised by `monitor run` pre-flight when a named environment resolves nowhere, instead of falling back to the spec's first server (name provisional, task 990).
 

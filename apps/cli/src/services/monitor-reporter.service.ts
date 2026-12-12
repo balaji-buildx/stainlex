@@ -65,7 +65,8 @@ export class MonitorReporterService {
 
   /**
    * Prints what `monitor bundle` did: the paths written and the diagnostics as {@link reportWrite} prints them, then,
-   * under `pretty`, one summary line ending in the worst-case number of outbound requests one run can make. Under
+   * under `pretty`, one summary line ending in the worst-case number of outbound requests one run can make, and when
+   * the bundle has scripts (Lambda only) a line saying their fetches are not bounded and not counted. Under
    * `json` the outcome's `summary` is part of the one document.
    *
    * @param outcome - the write outcome and the bundle's summary (`null` when refused).
@@ -74,7 +75,11 @@ export class MonitorReporterService {
   reportBundle(outcome: IMonitorBundleOutcome, format: OutputFormat): void {
     this.reportWrite(outcome, format, false);
     if (format !== OutputFormat.json && outcome.summary !== null) {
-      this.writeLines([this.renderBundleSummary(outcome.summary)]);
+      const scriptNote =
+        outcome.summary.scripts > 0
+          ? ['Script fetches are not bounded and are not included in that count.']
+          : [];
+      this.writeLines([this.renderBundleSummary(outcome.summary), ...scriptNote]);
     }
   }
 

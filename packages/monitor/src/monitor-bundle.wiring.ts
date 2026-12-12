@@ -5,6 +5,7 @@ import type { IMonitorModuleParts } from './interfaces/i-monitor-module-parts.js
 import { BundleSizeService } from './services/bundle-size.service.js';
 import { CheckFileDiagnosticService } from './services/check-file-diagnostic.service.js';
 import { MonitorBundlePlanService } from './services/monitor-bundle-plan.service.js';
+import { MonitorBundleRefusalService } from './services/monitor-bundle-refusal.service.js';
 import { MonitorBundleService } from './services/monitor-bundle.service.js';
 import { ResponseSchemaService } from './services/response-schema.service.js';
 
@@ -37,6 +38,6 @@ export function createMonitorBundleService(
       parts.generatorVersion,
     ),
     parts.loadApiModel,
-    new CheckFileDiagnosticService(new KeyPathService()),
+    new MonitorBundleRefusalService(new CheckFileDiagnosticService(new KeyPathService())),
   );
 }

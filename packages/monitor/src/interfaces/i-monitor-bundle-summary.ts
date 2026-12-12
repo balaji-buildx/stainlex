@@ -24,8 +24,9 @@ export interface IMonitorBundleSummary {
   validators: number;
   /**
    * The most outbound requests one run can make: each check's request and `call` steps times its attempts
-   * (`retries` + 1), plus one post per distinct Slack webhook. Workers users compare it with their plan's subrequest
-   * limit.
+   * (`retries` + 1) times the fetches of one request with its redirects (`maxRedirects` + 1), plus each distinct Slack
+   * webhook's post with its `429` retries (`slackMaxRetries` + 1). Workers users compare it with their plan's
+   * subrequest limit. A script's own fetches (Lambda only) are not bounded and not counted.
    */
   worstCaseRequests: number;
 }

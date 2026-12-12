@@ -309,7 +309,8 @@ describe('stainlex monitor', () => {
     expect(exitCode).toBe(ExitCode.success);
     expect(stdout).toBe(
       'Wrote out/bundle-summary.json\n' +
-        'Bundled 2 checks (5 steps, 1 script, 4 validators) for aws-lambda: 3 files, 3.0 MiB unzipped; one run makes at most 12 outbound requests.\n',
+        'Bundled 2 checks (5 steps, 1 script, 4 validators) for aws-lambda: 3 files, 3.0 MiB unzipped; one run makes at most 12 outbound requests.\n' +
+        'Script fetches are not bounded and are not included in that count.\n',
     );
   });
 

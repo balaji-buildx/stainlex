@@ -16,6 +16,8 @@ import type { IToolchain } from '@stainlex/writer-kit';
 import { DiagnosticSeverity } from '@stainlex/diagnostics';
 import { beforeAll, describe, expect, it } from 'vitest';
 
+import { maxRedirects } from '../constants/monitor-defaults.constant.js';
+import { slackMaxRetries } from '../constants/slack-delivery.constant.js';
 import { MonitorBundleTarget } from '../enums/monitor-bundle-target.enum.js';
 import type { IMonitorApiModel } from '../interfaces/i-monitor-api-model.js';
 import type { IMonitorBundleOutcome } from '../interfaces/i-monitor-bundle-outcome.js';
@@ -81,17 +83,32 @@ steps:
         authorization: 'Bearer sk_live_51HcRzHJzJ3eYpQwXq8AbCdEfGhIjKlMnOp'
 `;
 
+/** The fields of a fake ELF header that the Deno check reads. */
+interface IElfHeaderFields {
+  /** `e_machine`: `0x3E` for x86-64. */
+  machine: number;
+  /** `EI_OSABI`: 0 System V, 3 Linux, 9 FreeBSD. */
+  osAbi?: number;
+  /** `e_type`: 2 an executable, 3 a shared object, 1 a relocatable file. */
+  type?: number;
+}
+
 /**
- * The start of an ELF executable: the magic, 64-bit, little-endian, an executable, and `e_machine`.
+ * The start of an ELF file: the magic, 64-bit, little-endian, version 1, then `EI_OSABI`, `e_type` and `e_machine`.
  *
- * @param machine - `e_machine`, `0x3E` for x86-64.
+ * @param fields - the fields that vary.
  */
-function toElfHeader(machine: number): Buffer {
+function toElfHeader(fields: IElfHeaderFields): Buffer {
   const header = Buffer.alloc(64);
-  header.set([0x7f, 0x45, 0x4c, 0x46, 2, 1, 1], 0);
-  header.writeUInt16LE(2, 16);
-  header.writeUInt16LE(machine, 18);
+  header.set([0x7f, 0x45, 0x4c, 0x46, 2, 1, 1, fields.osAbi ?? 0], 0);
+  header.writeUInt16LE(fields.type ?? 2, 16);
+  header.writeUInt16LE(fields.machine, 18);
   return header;
+}
+
+/** A toolchain that finds Deno at a path. */
+function toToolchain(denoBinary: string): IToolchain {
+  return { resolve: (): string => denoBinary };
 }
 
 /** Reports a fixed size for every path on disk, so a size refusal needs no large bundle. */
@@ -125,7 +142,7 @@ interface IBundleRunOptions {
   apiModel?: IMonitorApiModel | null;
   sizeService?: BundleSizeService;
   outputDirectory?: string;
-  denoBinary?: string;
+  inputs?: Partial<IBundleInputs>;
 }
 
 const scratch = mkdtempSync(join(tmpdir(), 'stainlex-bundle-'));
@@ -143,14 +160,14 @@ beforeAll(async () => {
     );
   }
   const denoBinary = join(scratch, 'deno');
-  writeFileSync(denoBinary, toElfHeader(0x3e));
+  writeFileSync(denoBinary, toElfHeader({ machine: 0x3e }));
   const denoDirectory = join(scratch, 'deno-dir');
   mkdirSync(join(denoDirectory, 'npm'), { recursive: true });
   writeFileSync(join(denoDirectory, 'npm', 'registry.json'), '{}');
   inputs = {
     runtimeDirectory,
     denoDirectory,
-    toolchain: { resolve: (): string => denoBinary },
+    toolchain: toToolchain(denoBinary),
   };
   cardsApiModel = await buildCardsApiModel();
 });
@@ -182,9 +199,7 @@ async function runBundle(options: IBundleRunOptions): Promise<IBundleRun> {
       allowRemoteRefs: false,
     },
     ...inputs,
-    ...(options.denoBinary === undefined
-      ? {}
-      : { toolchain: { resolve: (): string => options.denoBinary ?? '' } }),
+    ...options.inputs,
   });
   return { outputDirectory, outcome };
 }
@@ -255,13 +270,16 @@ describe('MonitorBundleService (F48, M16 task 1011)', () => {
     });
   });
 
-  it('counts the worst-case requests: request steps times attempts, plus each Slack webhook', async () => {
+  it('counts the worst-case requests: each attempt with its redirects, plus each Slack webhook with its retries', async () => {
     const { outputDirectory, outcome } = await runBundle({
       target: MonitorBundleTarget.cloudflareWorkers,
       checks: { 'plain.monitor.yml': plainCheck },
     });
 
-    expect(outcome.summary?.worstCaseRequests).toBe(4);
+    // One request step, three attempts, each following up to maxRedirects; one webhook with its 429 retries.
+    expect(outcome.summary?.worstCaseRequests).toBe(
+      1 * 3 * (maxRedirects + 1) + (slackMaxRetries + 1),
+    );
     const summaryText = readFileSync(join(outputDirectory, 'bundle-summary.json'), 'utf8');
     const summary: unknown = JSON.parse(summaryText);
     expect(typeof summary === 'object' && summary !== null ? Object.keys(summary) : []).toEqual([
@@ -315,7 +333,7 @@ describe('MonitorBundleService (F48, M16 task 1011)', () => {
       'layer/sandbox/runscope-shim.ts',
     ]);
     expect(readFileSync(join(scripted.outputDirectory, 'layer', 'bin', 'deno'))).toEqual(
-      toElfHeader(0x3e),
+      toElfHeader({ machine: 0x3e }),
     );
     const data = await importDataModule(
       join(scripted.outputDirectory, 'function', 'monitor-data.mjs'),
@@ -417,24 +435,27 @@ describe('MonitorBundleService (F48, M16 task 1011)', () => {
     expect(existsSync(outputDirectory)).toBe(false);
   });
 
-  it('refuses a Deno that is not a Linux x86-64 executable and writes nothing', async () => {
+  it('refuses a Deno that is not a Linux x86-64 executable (PE, aarch64, FreeBSD, not an executable) and writes nothing', async () => {
     const windowsDeno = join(scratch, 'deno.exe');
     writeFileSync(windowsDeno, Buffer.concat([Buffer.from('MZ'), Buffer.alloc(62)]));
     const armDeno = join(scratch, 'deno-arm64');
-    writeFileSync(armDeno, toElfHeader(0xb7));
+    writeFileSync(armDeno, toElfHeader({ machine: 0xb7 }));
+    const freeBsdDeno = join(scratch, 'deno-freebsd');
+    writeFileSync(freeBsdDeno, toElfHeader({ machine: 0x3e, osAbi: 9 }));
+    const objectDeno = join(scratch, 'deno.o');
+    writeFileSync(objectDeno, toElfHeader({ machine: 0x3e, type: 1 }));
 
-    const windows = await runBundle({
-      target: MonitorBundleTarget.awsLambda,
-      checks: { 'scripted.monitor.yml': scriptedCheck },
-      denoBinary: windowsDeno,
-    });
-    const arm = await runBundle({
-      target: MonitorBundleTarget.awsLambda,
-      checks: { 'scripted.monitor.yml': scriptedCheck },
-      denoBinary: armDeno,
-    });
+    const runs = await Promise.all(
+      [windowsDeno, armDeno, freeBsdDeno, objectDeno].map((denoBinary) =>
+        runBundle({
+          target: MonitorBundleTarget.awsLambda,
+          checks: { 'scripted.monitor.yml': scriptedCheck },
+          inputs: { toolchain: toToolchain(denoBinary) },
+        }),
+      ),
+    );
 
-    for (const { outcome, outputDirectory } of [windows, arm]) {
+    for (const { outcome, outputDirectory } of runs) {
       expect(codesOf(outcome)).toEqual(['Monitor/BundleScriptUnsupported']);
       expect(outcome.diagnostics[0]?.message).toMatch(/Linux x86-64.*STAINLEX_TOOLCHAIN_DENO/);
       expect(existsSync(outputDirectory)).toBe(false);
@@ -479,5 +500,93 @@ describe('MonitorBundleService (F48, M16 task 1011)', () => {
     expect(data.apiModel).not.toBeNull();
     expect(data.apiModel?.openapiVersion).toBe(cardsApiModel.spec.openapiVersion);
     expect(unavailable.outcome.isFailing).toBe(false);
+  });
+
+  it('refuses a path check with no environments file and no spec, as monitor run would skip it', async () => {
+    const { outputDirectory, outcome } = await runBundle({
+      target: MonitorBundleTarget.cloudflareWorkers,
+      checks: {
+        'paths.monitor.yml': 'name: paths\nsteps:\n  - request: { method: GET, path: /cards/c1 }\n',
+      },
+      apiModel: null,
+    });
+
+    expect(codesOf(outcome)).toEqual(['Monitor/ApiModelUnavailable']);
+    expect(outcome.diagnostics[0]?.message).toContain('"paths"');
+    expect(existsSync(outputDirectory)).toBe(false);
+  });
+
+  it('refuses a check naming an environment only the SDK model knows when the model cannot be built', async () => {
+    const { outputDirectory, outcome } = await runBundle({
+      target: MonitorBundleTarget.cloudflareWorkers,
+      checks: {
+        'sandbox.monitor.yml': `name: sandbox
+environment: sandbox
+steps:
+  - request: { method: GET, url: https://api.example.com/a }
+`,
+        'environments.yml': environmentsFile,
+      },
+      apiModel: null,
+    });
+
+    expect(codesOf(outcome)).toEqual(['Monitor/ApiModelUnavailable']);
+    expect(existsSync(outputDirectory)).toBe(false);
+  });
+
+  it('refuses a missing prebuilt runtime with BundleRuntimeMissing and writes nothing', async () => {
+    const { outputDirectory, outcome } = await runBundle({
+      target: MonitorBundleTarget.cloudflareWorkers,
+      checks: { 'plain.monitor.yml': plainCheck },
+      inputs: { runtimeDirectory: join(scratch, 'no-runtime') },
+    });
+
+    expect(codesOf(outcome)).toEqual(['Monitor/BundleRuntimeMissing']);
+    expect(existsSync(outputDirectory)).toBe(false);
+  });
+
+  it('refuses a scripted Lambda bundle with no seeded DENO_DIR, naming STAINLEX_DENO_DIR', async () => {
+    const emptyDenoDirectory = join(scratch, 'empty-deno-dir');
+    mkdirSync(emptyDenoDirectory);
+
+    const runs = await Promise.all(
+      [join(scratch, 'no-deno-dir'), emptyDenoDirectory].map((denoDirectory) =>
+        runBundle({
+          target: MonitorBundleTarget.awsLambda,
+          checks: { 'scripted.monitor.yml': scriptedCheck },
+          inputs: { denoDirectory },
+        }),
+      ),
+    );
+
+    for (const { outcome, outputDirectory } of runs) {
+      expect(codesOf(outcome)).toEqual(['Monitor/BundleScriptUnsupported']);
+      expect(outcome.diagnostics[0]?.message).toMatch(/pnpm seed:deno.*STAINLEX_DENO_DIR/);
+      expect(existsSync(outputDirectory)).toBe(false);
+    }
+  });
+
+  it('refuses a scripted Lambda bundle when no Deno is found, naming STAINLEX_TOOLCHAIN_DENO', async () => {
+    const notFound: IToolchain = {
+      resolve: (): string => {
+        throw new Error('Deno was not found.');
+      },
+    };
+
+    const runs = await Promise.all(
+      [notFound, toToolchain(join(scratch, 'no-such-deno'))].map((toolchain) =>
+        runBundle({
+          target: MonitorBundleTarget.awsLambda,
+          checks: { 'scripted.monitor.yml': scriptedCheck },
+          inputs: { toolchain },
+        }),
+      ),
+    );
+
+    for (const { outcome, outputDirectory } of runs) {
+      expect(codesOf(outcome)).toEqual(['Monitor/BundleScriptUnsupported']);
+      expect(outcome.diagnostics[0]?.message).toMatch(/pnpm seed:deno.*STAINLEX_TOOLCHAIN_DENO/);
+      expect(existsSync(outputDirectory)).toBe(false);
+    }
   });
 });

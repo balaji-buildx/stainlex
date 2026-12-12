@@ -10,6 +10,8 @@ import {
   bundleTargetLayouts,
   lambdaLayerPaths,
 } from '../constants/monitor-bundle.constant.js';
+import { maxRedirects } from '../constants/monitor-defaults.constant.js';
+import { slackMaxRetries } from '../constants/slack-delivery.constant.js';
 import type { IBundleCopy } from '../interfaces/i-bundle-copy.js';
 import type { IBundledFile } from '../interfaces/i-bundled-file.js';
 import type { ICheckFileLoad } from '../interfaces/i-check-file-load.js';
@@ -187,17 +189,18 @@ export class MonitorBundlePlanService {
   }
 
   /**
-   * The most outbound requests one run can make (design §6 step 7): each check's request and `call` steps times its
-   * attempts, plus one post per distinct Slack webhook.
+   * The most outbound requests one run can make (design §6 step 7, review fix round 1): each attempt of a check's
+   * request and `call` steps follows up to `maxRedirects` redirects, and each distinct Slack webhook's post retries a
+   * `429` up to `slackMaxRetries` times. Script fetches are not bounded, and are not counted.
    */
   private countWorstCaseRequests(checks: readonly ILoadedCheck[]): number {
     const requests = checks.reduce((total, check) => {
       const sending = check.steps.filter(
         ({ config }) => config.request !== undefined || config.call !== undefined,
       );
-      return total + sending.length * ((check.file.retries ?? 0) + 1);
+      return total + sending.length * ((check.file.retries ?? 0) + 1) * (maxRedirects + 1);
     }, 0);
     const webhooks = new Set(checks.flatMap((check) => check.file.slack?.webhook ?? []));
-    return requests + webhooks.size;
+    return requests + webhooks.size * (slackMaxRetries + 1);
   }
 }
