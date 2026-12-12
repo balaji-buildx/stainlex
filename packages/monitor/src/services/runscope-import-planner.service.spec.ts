@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import type { IClock } from '@stainlex/writer-kit';
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { ImportConversion } from '../enums/import-conversion.enum.js';
 import type { IRunscopeEnvironment } from '../interfaces/i-runscope-environment.js';
 import type { IRunscopeImportRun } from '../interfaces/i-runscope-import-run.js';
 import type { IRunscopeTestExport } from '../interfaces/i-runscope-test-export.js';
@@ -119,6 +120,32 @@ describe('RunscopeImportPlannerService (final review B-I1 to B-I3)', () => {
     const check = run.plannedFiles.find((file) => file.path === 'token-then-resource.monitor.yml');
     expect(check).toBeDefined();
     expect(check?.check).not.toHaveProperty('description');
+  });
+
+  it('names a Runscope template function as needing attention, and moves nothing for it', async () => {
+    const run = await planEditedBucket((tests) => {
+      const step = tests[0]?.steps[0];
+      if (step !== undefined) {
+        step.url = '{{baseUrl}}/draw/?count={{random_int(1,20)}}';
+      }
+    });
+
+    const found = run.items.filter((item) => item.reason.includes('{{random_int(1,20)}}'));
+    expect(found).toHaveLength(1);
+    expect(found[0]).toMatchObject({
+      testName: 'token-then-resource',
+      stepIndex: 0,
+      sourcePath: '/steps/0/url',
+      conversion: ImportConversion.withChanges,
+    });
+    expect(found[0]?.action).toContain('variables.set');
+    expect(
+      run.context.movedSecrets.filter(({ sourcePath }) => sourcePath === '/steps/0/request/url'),
+    ).toEqual([]);
+    expect(plannedText(run, 'token-then-resource.monitor.yml')).toContain(
+      '/draw/?count={{random_int(1,20)}}',
+    );
+    expect(plannedText(run, 'runscope-import-report.md')).toContain('Needs attention');
   });
 
   it('gives colliding and empty test names distinct check names, each named in the report', async () => {

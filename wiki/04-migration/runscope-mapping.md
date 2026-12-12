@@ -53,7 +53,10 @@ URL path segments, image URLs and `{{random_int(1,20)}}`. So a name now counts a
 credential word (`apiKey`, `X-API-Key`, `access_key`), `auth` no longer counts inside `author`, and a value counts by
 entropy only when it is one run of URL-safe or base64 characters with a digit and a letter. Credential names,
 `Bearer` and `Basic` values, JWTs and prefixed tokens are moved as before, so no secret value is written (F48
-acceptance 7). The BlazeMeter test-detail spec
+acceptance 7). Runscope's built-in template functions, of which only `random_int` is seen
+(`{{random_int(1,20)}}`, `{{random_int(2,6)}}`), have no stainlex equivalent: check-file templates read only
+`{{name}}` and `{{env.NAME}}`. The importer lists each call under "Needs attention" (with changes) and says to compute
+the value in a before script instead. The BlazeMeter test-detail spec
 (<https://help.blazemeter.com/apidocs/api-monitoring/tests_test_detail.htm>, retrieved 2026-12-12) agrees that
 `version` is `"1.0"`, `description` may be `null` and `exported_at` is in epoch seconds. Where
 [raw 10](../99-method/raw/10-monitor-research.md) lists any of these names as UNCONFIRMED, this evidence supersedes

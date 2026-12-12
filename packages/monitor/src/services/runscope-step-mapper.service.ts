@@ -1,4 +1,5 @@
 import { runscopeNewerStepTypes } from '../constants/runscope-assertion-names.constant.js';
+import { runscopeTemplateFunctionPattern } from '../constants/runscope-environment-names.constant.js';
 import { RunscopeStepType } from '../enums/runscope-step-type.enum.js';
 import type { IImportItem } from '../interfaces/i-import-item.js';
 import type { IImportSite } from '../interfaces/i-import-site.js';
@@ -144,6 +145,7 @@ export class RunscopeStepMapperService {
       ...query.items,
       ...body.items,
       ...this.reportUnsupportedFields(step, site),
+      ...this.reportTemplateFunctions(step, site),
     ];
     if (target.value === null) {
       return { value: null, items };
@@ -215,6 +217,33 @@ export class RunscopeStepMapperService {
       );
     }
     return items;
+  }
+
+  /**
+   * Each Runscope built-in template function call (`runscopeTemplateFunctionPattern`) in the URL, body, headers, query
+   * or form: check-file templates have no functions, so the call is sent as written.
+   */
+  private reportTemplateFunctions(step: IRunscopeStep, site: IImportSite): IImportItem[] {
+    const maps = { headers: step.headers, args: step.args, form: step.form };
+    const texts = [
+      { at: this.itemBuilder.child(site, 'url'), text: step.url ?? '' },
+      { at: this.itemBuilder.child(site, 'body'), text: step.body ?? '' },
+      ...Object.entries(maps).flatMap(([key, map]) =>
+        Object.entries(map ?? {}).map(([name, values]) => ({
+          at: this.itemBuilder.child(site, key, name),
+          text: [values].flat().join(' '),
+        })),
+      ),
+    ];
+    return texts.flatMap(({ at, text }) =>
+      [...text.matchAll(runscopeTemplateFunctionPattern)].map(([call]) =>
+        this.itemBuilder.withChanges(
+          at,
+          `The template ${call} calls a Runscope built-in function; stainlex templates read only {{name}} and {{env.NAME}}, so it is sent as written.`,
+          'Compute the value in a before script, set it with variables.set, and read it as {{name}}.',
+        ),
+      ),
+    );
   }
 
   private mapNote(step: IRunscopeStep, site: IImportSite): IImportItem[] {

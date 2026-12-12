@@ -39,6 +39,12 @@ export const runscopeManualAuthTypes: ReadonlyMap<string, IManualConversion> = n
   ],
 ]);
 
+/**
+ * A Runscope built-in template function call, such as `{{random_int(1,20)}}` (seen in real exports, 2026-12-12). A
+ * check file's templates read only `{{name}}` and `{{env.NAME}}`, so such a call is sent as written.
+ */
+export const runscopeTemplateFunctionPattern = /\{\{\s*[A-Za-z_]\w*\([^{}]*\)\s*\}\}/g;
+
 /** The Slack `integration_type` value; UNCONFIRMED (`integration.type:slack`). */
 export const runscopeSlackIntegrationType = 'slack';
 
