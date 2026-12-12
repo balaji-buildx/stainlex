@@ -188,6 +188,24 @@ describe('RunscopeAssertionMapperService, comparisons (mapping page section 3)',
     },
   );
 
+  it('reads a null value as absent: no value written and nothing dropped', () => {
+    const mapped = map({
+      source: 'response_json',
+      comparison: 'is_a_number',
+      property: 'Id',
+      value: null,
+    });
+    expect(mapped.value).toEqual({
+      source: AssertionSource.json,
+      path: '$.Id',
+      is: ComparisonOperator.isNumber,
+    });
+    expect(mapped.items.some((item) => item.sourcePath === '/steps/0/value')).toBe(false);
+    expect(
+      map({ source: 'response_json', comparison: 'contains', property: 'n', value: null }).value,
+    ).toBeNull();
+  });
+
   it('reports a missing value on a comparison that needs one as manual', () => {
     expect(
       map({ source: 'response_json', comparison: 'contains', property: 'n' }).value,

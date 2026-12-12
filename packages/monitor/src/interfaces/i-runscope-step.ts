@@ -42,8 +42,8 @@ export interface IRunscopeStep {
   variables?: IRunscopeVariable[];
   /** The assertions. */
   assertions?: IRunscopeAssertion[];
-  /** The after-response scripts. */
-  scripts?: IRunscopeScript[];
-  /** The before-request scripts, as script text. Added by the API detail (raw 10 section 1.4). */
-  before_scripts?: string[];
+  /** The after-response scripts: each the script text, as a real export writes it, or a `{ value }` object. */
+  scripts?: Array<string | IRunscopeScript>;
+  /** The before-request scripts, in either form `scripts` takes. Added by the API detail (raw 10 section 1.4). */
+  before_scripts?: Array<string | IRunscopeScript>;
 }

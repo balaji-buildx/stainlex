@@ -10,6 +10,9 @@ export interface IRunscopeAssertion {
   comparison: string;
   /** The JSON path, header name or similar; may be empty. */
   property?: string;
-  /** The compared value; a string or a number. */
-  value?: string | number;
+  /**
+   * The compared value; a string or a number. A real export writes `null` for a comparison that takes none, read as
+   * absent.
+   */
+  value?: string | number | null;
 }

@@ -110,7 +110,7 @@ export class RunscopeCheckAssemblerService {
           ];
     const file: IMonitorCheckFile = {
       name,
-      ...(test.description !== undefined && { description: test.description }),
+      ...(typeof test.description === 'string' && { description: test.description }),
       ...(environment !== undefined && {
         environment: environment.mapped.name,
         ...environment.mapped.checkSettings,

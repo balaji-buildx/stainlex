@@ -13,6 +13,9 @@ const text: SchemaObject = { type: 'string' };
 /** An array of strings. */
 const textList: SchemaObject = { type: 'array', items: text };
 
+/** A string, or `null`, which a real export writes for an absent value (`description`, `trigger_token`). */
+const nullableText: SchemaObject = { type: ['string', 'null'] };
+
 /** A map of name to an array of strings (headers, form, args); the value shape is UNCONFIRMED. */
 const listMap: SchemaObject = { type: 'object', additionalProperties: textList };
 
@@ -50,6 +53,16 @@ const authSchema = (isLenient: boolean): SchemaObject =>
 
 /**
  * @param isLenient - see `objectSchema`.
+ * @returns the schema of `scripts` and `before_scripts`: each entry is the script text, as a real export writes it,
+ *   or a `{ value }` object, as the example gist writes it (`IRunscopeScript`).
+ */
+const scriptListSchema = (isLenient: boolean): SchemaObject => ({
+  type: 'array',
+  items: { anyOf: [text, objectSchema(isLenient, { value: text }, ['value'])] },
+});
+
+/**
+ * @param isLenient - see `objectSchema`.
  * @returns the schema of one step (`IRunscopeStep`).
  */
 const stepSchema = (isLenient: boolean): SchemaObject =>
@@ -83,12 +96,17 @@ const stepSchema = (isLenient: boolean): SchemaObject =>
         type: 'array',
         items: objectSchema(
           isLenient,
-          { source: text, comparison: text, property: text, value: { type: ['string', 'number'] } },
+          {
+            source: text,
+            comparison: text,
+            property: text,
+            value: { type: ['string', 'number', 'null'] },
+          },
           ['source', 'comparison'],
         ),
       },
-      scripts: { type: 'array', items: objectSchema(isLenient, { value: text }, ['value']) },
-      before_scripts: textList,
+      scripts: scriptListSchema(isLenient),
+      before_scripts: scriptListSchema(isLenient),
     },
     ['step_type'],
   );
@@ -102,9 +120,9 @@ const testExportSchema = (isLenient: boolean): SchemaObject =>
     isLenient,
     {
       name: text,
-      version: { type: 'number' },
+      version: { type: ['string', 'number'] },
       exported_at: { type: 'number' },
-      description: text,
+      description: nullableText,
       trigger_url: text,
       steps: { type: 'array', items: stepSchema(isLenient) },
     },

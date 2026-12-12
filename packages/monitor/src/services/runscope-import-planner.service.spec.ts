@@ -108,6 +108,19 @@ describe('RunscopeImportPlannerService (final review B-I1 to B-I3)', () => {
     );
   });
 
+  it('reads a null description as absent, as a real export writes it', async () => {
+    const run = await planEditedBucket((tests) => {
+      const [first] = tests;
+      if (first !== undefined) {
+        first.description = null;
+      }
+    });
+
+    const check = run.plannedFiles.find((file) => file.path === 'token-then-resource.monitor.yml');
+    expect(check).toBeDefined();
+    expect(check?.check).not.toHaveProperty('description');
+  });
+
   it('gives colliding and empty test names distinct check names, each named in the report', async () => {
     const run = await planEditedBucket((tests) => {
       const [first, second, third] = tests;

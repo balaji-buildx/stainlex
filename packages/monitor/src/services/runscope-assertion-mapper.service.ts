@@ -157,7 +157,7 @@ export class RunscopeAssertionMapperService {
   ): IMappedValue<AssertionDetail> {
     const at = this.itemBuilder.child(site, 'value');
     const { value } = assertion;
-    const isBlank = value === undefined || value === '';
+    const isBlank = value === undefined || value === null || value === '';
     if (valuelessOperators.has(operator)) {
       const items = isBlank
         ? []

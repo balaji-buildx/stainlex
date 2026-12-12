@@ -131,6 +131,43 @@ describe('RunscopeExportReaderService', () => {
     expect(source.unknownFields).toEqual([{ source: path, pointer: '/emails/digest' }]);
   });
 
+  /**
+   * The shapes a real 2019 Runscope bucket export uses (F48 import hardening, 2026-12-12), hand-written: a string
+   * `version`, a `null` description, a valueless assertion with `value: null`, and string scripts.
+   */
+  const realShapedExport = {
+    name: 'Get a deck',
+    version: '1.0',
+    exported_at: 1575567199,
+    description: null,
+    trigger_url: 'https://api.runscope.com/radar/00000000-0000-4000-8000-000000000001/trigger',
+    steps: [
+      {
+        step_type: 'request',
+        method: 'GET',
+        url: '{{baseUrl}}/deck',
+        assertions: [
+          { source: 'response_json', comparison: 'is_a_number', property: 'Id', value: null },
+          { source: 'response_json', comparison: 'empty', property: 'Items', value: null },
+        ],
+        scripts: ['variables.set("id", JSON.parse(response.body).Id);'],
+        before_scripts: ['log(1);', { value: 'log(2);' }],
+      },
+    ],
+  };
+
+  it('reads a real-shaped export: string version, null description and value, string scripts', () => {
+    const path = writeJson('real.json', [realShapedExport]);
+    const source = reader.read([path]);
+    expect(source.tests).toEqual([realShapedExport]);
+    expect(source.unknownFields).toEqual([]);
+  });
+
+  it('still reads a numeric version and object-form scripts', () => {
+    const source = reader.read([writeJson('deck.json', { ...gistExport, version: 1 })]);
+    expect(source.tests[0]?.steps[0]?.scripts).toEqual([{ value: 'log(1);' }]);
+  });
+
   it('raises ImportFileInvalid for a Postman collection', () => {
     const path = writeJson('postman.json', postmanCollection);
     const attempt = (): IRunscopeImportSource => reader.read([path]);
