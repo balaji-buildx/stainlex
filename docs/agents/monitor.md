@@ -376,7 +376,7 @@ Every `Monitor/*` code, with its fix. Errors fail the run (exit 1); warnings are
 | `Monitor/ScheduleBelowRunnerMinimum` | Warning | A check is scheduled below the CI runner's 5 minutes. Use `5m` or more, or use the daemon. |
 | `Monitor/InitTargetExists` | Error | `init` would overwrite a file. Pass another `--output`, or delete the file on purpose. |
 | `Monitor/InitParameterIdCollision` | Error | Two environment names map to one SAM parameter id, or a name begins with `MONITOR_DEPLOY_`. Rename one. |
-| `Monitor/BundleScriptUnsupported` | Error | A step has a script and the target is `cloudflare-workers`. Bundle for Lambda, or run on Cloud Run or in CI. |
+| `Monitor/BundleScriptUnsupported` | Error | The target cannot run a script: Workers has no Deno, and a Lambda bundle needs a Linux x64 Deno. Use Lambda with one, Cloud Run, or CI. |
 | `Monitor/BundleTooLarge` | Error | The bundle is over the target's size cap. Remove checks or the Deno layer. |
 | `Monitor/BundleRuntimeMissing` | Error | The prebuilt runtime is missing from the CLI install. Reinstall stainlex. |
 | `Monitor/RunLeaseHeld` | Warning | Workers: another run holds the lease. This run did nothing; it frees itself. |
