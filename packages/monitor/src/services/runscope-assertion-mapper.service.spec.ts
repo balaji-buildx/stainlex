@@ -127,6 +127,22 @@ describe('RunscopeAssertionMapperService, comparisons (mapping page section 3)',
     expect(mapped.value?.value).toBe(42);
   });
 
+  it('keeps an equal_number value that is one template, compared as a number at run time', () => {
+    const mapped = map({
+      source: 'response_json',
+      comparison: 'equal_number',
+      property: 'remaining',
+      value: '{{numberOfCardsExpected}}',
+    });
+    expect(mapped.value).toEqual({
+      source: AssertionSource.json,
+      path: '$.remaining',
+      is: ComparisonOperator.equals,
+      value: '{{numberOfCardsExpected}}',
+    });
+    expect(mapped.items.every((item) => item.conversion === ImportConversion.exact)).toBe(true);
+  });
+
   it('reports an equal_number value that is not a number as manual', () => {
     const mapped = map({
       source: 'response_json',

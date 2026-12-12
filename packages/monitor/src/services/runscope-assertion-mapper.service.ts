@@ -1,3 +1,4 @@
+import { wholeTemplatePattern } from '../constants/monitor-literal.constant.js';
 import { runscopeConfirmNameAction } from '../constants/runscope-environment-names.constant.js';
 import {
   numericAssertionSources,
@@ -186,6 +187,10 @@ export class RunscopeAssertionMapperService {
     if (!isNumberEqual && !this.isNumericEquality(source, operator)) {
       return { value: { value }, items: [] };
     }
+    const templated = this.keepTemplatedNumber(assertion, at);
+    if (templated !== null) {
+      return templated;
+    }
     const asNumber = this.toFiniteNumber(value);
     if (asNumber === null) {
       return isNumberEqual ? this.reportNotANumber(value, at) : { value: { value }, items: [] };
@@ -200,6 +205,20 @@ export class RunscopeAssertionMapperService {
             ),
           ];
     return { value: { value: asNumber }, items };
+  }
+
+  /** An `equal_number` value that is one template, kept: the runner compares what it resolves to as a number. */
+  private keepTemplatedNumber(
+    assertion: IRunscopeAssertion,
+    at: IImportSite,
+  ): IMappedValue<AssertionDetail> | null {
+    const { value } = assertion;
+    const isTemplate = typeof value === 'string' && wholeTemplatePattern.test(value);
+    if (assertion.comparison !== runscopeNumberEqualName || !isTemplate) {
+      return null;
+    }
+    const reason = `The value ${value} is kept; a value that is one template is compared as a number at run time.`;
+    return { value: { value }, items: [this.itemBuilder.exact(at, reason)] };
   }
 
   private isNumericEquality(source: AssertionSource, operator: ComparisonOperator): boolean {

@@ -53,6 +53,12 @@ steps:
 - The password is a secret: write `{{env.NAME}}` or a variable, never a literal (`Monitor/LiteralSecret`). The
   header's value is never printed.
 
+## An assertion value that is one template
+
+An assertion `value` that is exactly one template, such as `value: "{{count}}"`, is compared as a number when it
+resolves to one, so `{ source: json, path: $.remaining, is: equals, value: "{{count}}" }` holds for `"remaining": 5`
+when `count` is `5`. A template among other text (`"id-{{id}}"`) stays text.
+
 ## Diagnostics
 
 | Code | Severity | Fix |

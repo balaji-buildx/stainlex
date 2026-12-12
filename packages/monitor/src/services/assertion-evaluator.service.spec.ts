@@ -49,6 +49,23 @@ function onJson(
 const holds = MonitorStepStatus.passed;
 const fails = MonitorStepStatus.failed;
 
+describe('AssertionEvaluatorService, a value that is one template (2026-12-12)', () => {
+  it('compares a number in the body to a template that resolves to a number, as a number', () => {
+    expect(onJson('{"v":42}', ComparisonOperator.equals, '{{id}}')).toBe(MonitorStepStatus.passed);
+    expect(onJson('{"v":43}', ComparisonOperator.equals, '{{id}}')).toBe(MonitorStepStatus.failed);
+    expect(onJson('{"v":"42"}', ComparisonOperator.equals, '{{id}}')).toBe(
+      MonitorStepStatus.passed,
+    );
+  });
+
+  it('keeps a template among other text as text', () => {
+    expect(onJson('{"v":"id-42"}', ComparisonOperator.equals, 'id-{{id}}')).toBe(
+      MonitorStepStatus.passed,
+    );
+    expect(onJson('{"v":42}', ComparisonOperator.equals, '{{id}} ')).toBe(MonitorStepStatus.failed);
+  });
+});
+
 describe('AssertionEvaluatorService', () => {
   it('empty on string: holds', () =>
     expect(onJson('{"v":""}', ComparisonOperator.empty)).toBe(holds));

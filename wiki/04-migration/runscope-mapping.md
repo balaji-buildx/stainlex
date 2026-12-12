@@ -120,7 +120,7 @@ matches them by the documented operator and reports any name it does not recogni
 | Runscope operator | stainlex monitor equivalent | Conversion | Source |
 |---|---|---|---|
 | equals (`equal`) | `equals` | exact | [§1.2](../99-method/raw/10-monitor-research.md) |
-| equals (number) (`equal_number`) | `equals` on a number | exact | [§1.2](../99-method/raw/10-monitor-research.md) |
+| equals (number) (`equal_number`) | `equals` on a number. A value that is one template (`"{{numberOfCardsExpected}}"`, seen in real exports) is kept; the runner compares what it resolves to as a number (fix round 2, 2026-12-12) | exact | [§1.2](../99-method/raw/10-monitor-research.md) |
 | less than or equal (`is_less_than_or_equal`) | `lessThanOrEqual` | exact | [§1.2](../99-method/raw/10-monitor-research.md) |
 | not equals | `notEquals` | exact | [§1.2](../99-method/raw/10-monitor-research.md) |
 | empty, not empty | `empty`, `notEmpty` | exact | [§1.2](../99-method/raw/10-monitor-research.md) |
