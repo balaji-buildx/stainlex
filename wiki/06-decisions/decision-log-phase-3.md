@@ -32,7 +32,8 @@ the rest is proposed. Each entry says what it costs if wrong.
 - **D138** settles the MCP tension: monitor tools join `stainlex mcp` later as a separate open-world group, outside
   F47 acceptance 5 (proposed).
 - **D139** holds that serverless runners in the user's own cloud account (AWS Lambda, Cloudflare Workers, Cloud
-  Run) keep P8: stainlex ships bundles and deploy files and the user deploys them (proposed, 2026-12-12).
+  Run) keep P8: stainlex ships bundles and deploy files and the user deploys them (approved by the maintainer,
+  2026-12-12).
 
 ---
 
@@ -233,11 +234,11 @@ open-world.
 
 **Cost if wrong.** Low. The exception is documented now and built when F47 is; it touches no phase 1 code.
 
-### D139 — Serverless runners in the user's own account keep P8 (proposed)
+### D139 — Serverless runners in the user's own account keep P8
 
-Dated 2026-12-12. M16 lets `stainlex monitor` run on AWS Lambda, Cloudflare Workers or Google Cloud Run, so the
-monitor does not share a cloud account with the production it watches
-([M16 design](../07-implementation/phase-3/m16-serverless-runners-design-v1.md)).
+Dated 2026-12-12; approved by the maintainer on 2026-12-12. M16 lets `stainlex monitor` run on AWS Lambda, Cloudflare
+Workers or Google Cloud Run, so the monitor does not share a cloud account with the production it watches ([M16
+design](../07-implementation/phase-3/m16-serverless-runners-design-v1.md)).
 
 - Stainlex ships a bundle (`monitor bundle`), deploy files (`monitor init --target`) and an HTTP entry for the
   existing image (`monitor serve`). **The user deploys them with their own credentials.**

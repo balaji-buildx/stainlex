@@ -1,7 +1,7 @@
 ---
 title: M16 serverless runners plan, tasks 2 (v1) — the provider lanes (1020–1043), docs and close (1050–1062)
 version: 1
-status: draft 2026-12-12, awaiting the user's approval
+status: approved 2026-12-12 by the maintainer, with the dated changes noted on the page
 milestone: M16
 ---
 
@@ -12,6 +12,10 @@ open-source SDK generator with the full functionality of Stainless and native `s
 constraints and the review focus are on the main page and bind every task here. Shapes are cited from the
 [design appendix](m16-serverless-runners-design-appendix-v1.md) (§A–§G) and never restated. Paths are under
 `packages/monitor-runners/src/` unless they say otherwise. The lanes start once 1011 and 1012 have merged.
+
+> **Dated 2026-12-12 (the maintainer, approval).** Edited in place: reports are written on every run and rotated to
+> the newest 20 per runner (1020, 1031, 1040); the entries read their environment through `IRunnerEnvironment`
+> (1021, 1031), and the planned ESLint exception is removed.
 
 ## Lane AWS — Lambda and EventBridge Scheduler (1020–1023)
 
@@ -25,23 +29,26 @@ constraints and the review focus are on the main page and bind every task here. 
   the content; the state's bytes are the file store's (LF, two spaces, sorted). Pruning lists the prefix and deletes
   all but the newest 20.
 - **Tests.** `it('reads a missing object as empty state with no problem')`; `it('writes the same bytes as the file
-  store')`; `it('reports an access failure as the problem without the body')`; `it('keeps the newest 20 reports')`.
+  store')`; `it('reports an access failure as the problem without the body')`; `it('keeps the newest 20 reports
+  after 25 runs')`.
 - **Commit:** `feat(monitor): S3 state and report stores (F48)`. **Depends on:** 1005, 1006; G3 from 1000 for the
   404 rule. **Consumes:** `IMonitorStateStore`, `IRunReportStore`. **Produces:** the S3 stores for 1021.
 
 ### Task 1021: the Lambda entry (M)
-- **Files.** `aws-lambda.entry.ts` (appendix §A.4); `interfaces/i-scheduled-invocation.ts`, `i-run-once-summary.ts`;
+- **Files.** `aws-lambda.entry.ts` (appendix §A.4); `ports/runner-environment.port.ts` (`IRunnerEnvironment`,
+  appendix §A.3); `services/process.runner-environment.ts` (`ProcessRunnerEnvironment`, the only file of the
+  package that reads `process.env`, allowed by 1009's ESLint entry); `interfaces/i-scheduled-invocation.ts`,
+  `i-run-once-summary.ts`;
   `constants/runner-environment.constant.ts` (the bucket and Deno variable names of appendix §D, one copy for all
   three entries); `constants/runner-labels.constant.ts` (`AWS Lambda`, `Cloudflare Workers`, `Google Cloud Run`).
-- **Behaviour.** Builds the parts once per cold start from `monitor-data.mjs`; the environment is the process
-  environment read once at the entry, the one place outside `EnvService` that may (the runtime has no core); Deno
+- **Behaviour.** Builds the parts once per cold start from `monitor-data.mjs`; the environment comes from
+  `ProcessRunnerEnvironment.read()` (the runtime has no core, so no `EnvService`); Deno
   from `STAINLEX_TOOLCHAIN_DENO` when the bundle has scripts, with 1001's fallback if it applies.
-- **Tests.** `it('runs the bundle's due checks once per call')`; `it('uses the refusing sandbox when the bundle has
+- **Tests.** `it('runs the bundle's due checks once per call')`; `it('passes the adapter's environment to the
+  run')` (a fake `IRunnerEnvironment`); `it('uses the refusing sandbox when the bundle has
   no scripts')`; `it('names the report s3://<bucket>/reports/<time>.html on the card')`.
 - **Commit:** `feat(monitor): the AWS Lambda runner (F48)`. **Depends on:** 1020. **Consumes:** `runMonitorOnce`,
   the bundle. **Produces:** the Lambda runtime 1023 loads.
-- **Note.** The ESLint rule on `process.env` gains one documented exception for the three entry files, in the
-  conventions amendment of 1009, never an `eslint-disable`.
 
 ### Task 1022: `template.yaml` (M)
 - **Files.** `packages/monitor/templates/aws-lambda-template.yaml`; `services/monitor-init-template.spec.ts` cases.
@@ -76,11 +83,15 @@ constraints and the review focus are on the main page and bind every task here. 
   adapters for 1031.
 
 ### Task 1031: R2 and the Worker entry (M)
-- **Files.** `interfaces/i-r2-bucket.ts`; `services/r2.run-report-store.ts`; `cloudflare-workers.entry.ts`
+- **Files.** `interfaces/i-r2-bucket.ts`; `services/r2.run-report-store.ts`;
+  `services/worker-binding.runner-environment.ts` (`WorkerBindingRunnerEnvironment implements IRunnerEnvironment`,
+  constructed from the `env` binding object); `cloudflare-workers.entry.ts`
   (appendix §A.4); `test-support/in-memory-r2.spec-support.ts`.
-- **Behaviour.** Builds the parts per invocation; the environment is the `env` object's string values only; the
+- **Behaviour.** Builds the parts per invocation; the environment is `WorkerBindingRunnerEnvironment.read()`, the
+  `env` object's string values only; every run writes its report to R2 and keeps the newest 20; the
   run is kept alive through the context's wait-until (G10).
-- **Tests.** `it('keeps only string bindings in the environment')`; `it('names the report r2://<bucket>/reports/
+- **Tests.** `it('keeps only string bindings in the environment')`; `it('keeps the newest 20 reports after 25
+  runs')`; `it('names the report r2://<bucket>/reports/
   <time>.html on the card')`; `it('runs with the precompiled validators only')`.
 - **Commit:** `feat(monitor): the Cloudflare Workers runner (F48)`. **Depends on:** 1000, 1030. **Produces:** the
   Workers runtime 1033 loads.
@@ -112,7 +123,8 @@ constraints and the review focus are on the main page and bind every task here. 
   read found none); `services/gcs.run-report-store.ts`; `test-support/fake-gcs-server.spec-support.ts` (a
   `NodeScriptedServer` that enforces the precondition with a 412).
 - **Tests.** `it('keeps the newer state and raises StateConflict')`; `it('creates the object only if absent')`;
-  `it('reads a missing object as empty state with no problem')`; `it('fetches one token per expiry')`.
+  `it('reads a missing object as empty state with no problem')`; `it('fetches one token per expiry')`;
+  `it('keeps the newest 20 reports after 25 runs')`.
 - **Commit:** `feat(monitor): Cloud Storage state and report stores (F48)`. **Depends on:** 1000, 1005.
   **Produces:** the stores for 1041.
 
@@ -205,11 +217,13 @@ constraints and the review focus are on the main page and bind every task here. 
 | `monitor bundle`; `monitor init --target` | 1011, 1012 |
 | No overlap: reserved concurrency 1, the D1 lease, max instances 1 and the precondition | 1022, 1030, 1042, 1040 |
 | The HTML report and "View full run" per provider, no public link | 1005, 1020, 1031, 1040 |
+| 2026-12-12: a report on every run, newest 20 per runner (S-5 changed) | 1005, 1008, 1020, 1031, 1040 |
+| 2026-12-12: no lint exception; `IRunnerEnvironment`, one allowed reader file | 1009, 1021, 1031 |
 | Identifying headers unchanged | 1021, 1031 (`cliVersion` from the bundle), 1041 |
 | Failure modes at target load (design §13) | 1030 (3 rows a run), 1033 (CPU), 1011 (request count), 1005 |
 | UNCONFIRMED register | 1000, 1001, 1002; every (U) field in 1022, 1032, 1042 |
 | Design §17 decisions S-1 to S-11 | 1009 (1), 1012 (2), 1020 (3), 1040 (4), 1005 (5), 1031 (6), 1041 (7), 1010 (8), 1051 (9), 1000 (10), 1009 and 1032 (11) |
-| D139 (proposed) | the decision log; 1062's note |
+| D139 (approved 2026-12-12) | the decision log; 1062's note |
 | Design §19 names | 1060 |
 
 **Consistency.** No "TBD". Every provider figure on these pages cites a design §3 key or is in appendix §G with the

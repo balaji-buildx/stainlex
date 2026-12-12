@@ -1,7 +1,7 @@
 ---
 title: M16 serverless runners design (v1) — stainlex monitor (F48) on AWS Lambda, Cloudflare Workers and Cloud Run
 version: 1
-status: draft 2026-12-12, awaiting the user's approval
+status: approved 2026-12-12 by the maintainer, with the dated changes noted on the page
 milestone: M16
 ---
 
@@ -17,6 +17,13 @@ The signatures, the bundle layout, the stored shapes, the deploy-file outlines, 
 UNCONFIRMED register are on the [design appendix](m16-serverless-runners-design-appendix-v1.md) (§A–§G), their single
 canonical copy. The tasks are on the [M16 plan](m16-serverless-runners-plan-v1.md) and
 [tasks 2](m16-serverless-runners-plan-tasks-2-v1.md).
+
+> **Dated 2026-12-12 (the maintainer, approval).** Approved with the §17 recommendations, with two changes, edited
+> in place below: (1) **S-5 changed:** the serverless runners write the HTML report on **every** run, rotating to
+> keep the newest 20 per runner, so storage stays bounded; (2) **no lint exception for the entries:**
+> `@stainlex/monitor-runners` gets one small port, `IRunnerEnvironment`; the Lambda entry reads Lambda's environment
+> through one adapter file, the only file added to ESLint's allowed direct environment readers (beside
+> `EnvService`), and the Workers entry passes its `env` binding object through a second adapter. D139 is approved.
 
 The design argues from the code at `m13-monitor` `a3542b27`, read on 2026-12-12: `packages/monitor/src` (the five
 ports, `createMonitorModule`, `check-file-loader.wiring.ts`, `MonitorRunService`, `MonitorDaemonService`,
@@ -122,6 +129,7 @@ through the same `createMonitorRunner`, so the CLI, the daemon and the three run
 | `IMonitorStateStore` (changed): **async**, and a read carries an opaque `revision` a write may require | `JsonFileMonitorStateStore` (today's file); `S3MonitorStateStore`; `D1MonitorStateStore`; `GcsMonitorStateStore` | `MonitorRunService` |
 | `IRunReportStore` (new): write one report, keep the newest N | `FileRunReportStore` (today's tmp-and-rename, the daemon's prune); `S3RunReportStore`; `R2RunReportStore`; `GcsRunReportStore` | `MonitorRunService`, `MonitorDaemonService` |
 | `ISchemaValidatorSource` (new): the validator for the check file, the environments file, the state, and a response schema by pointer | `AjvCompilingValidatorSource` (today's behaviour); `PrecompiledValidatorSource` (the bundle's standalone validators) | `CheckFileSchemaService`, the state stores, `ResponseSchemaService` |
+| `IRunnerEnvironment` (new, in `@stainlex/monitor-runners`; dated 2026-12-12): the runner's environment as a string record | `ProcessRunnerEnvironment` (`process.runner-environment.ts`, Lambda: the one file that reads `process.env`); `WorkerBindingRunnerEnvironment` (`worker-binding.runner-environment.ts`, Workers: the `env` binding object's string values) | the Lambda and Workers entries |
 | `IRunLease` (new): take and give back the one-run lease | `D1RunLease`; `NoRunLease` (always granted, for runtimes whose platform prevents overlap) | `runMonitorOnce` |
 | `ITimer` (unchanged) | `NodeTimer`; `GlobalTimer` (`global.timer.ts`, `setTimeout`, for Workers) | as today |
 | `IScriptSandbox` (unchanged) | `DenoScriptSandbox`; `RefusingScriptSandbox` (moved from test support to `services/`, production for Workers) | as today |
@@ -136,12 +144,14 @@ The object-store adapters for S3, D1, R2 and Cloud Storage sit on narrow client 
 | Where | What | Why there |
 |---|---|---|
 | `packages/monitor` | the new ports, `NodeMonitorFileSource`, `InMemoryMonitorFileSource`, `FileRunReportStore`, `GlobalTimer`, both validator sources, `NoRunLease`, `createMonitorRunner`, `runMonitorOnce`, `ApiModelSnapshotService`, `BundledApiModelLoader`, `MonitorBundleService`, the five new templates | runtime-neutral code and its local adapters, next to what they wrap |
-| **`packages/monitor-runners`** (`@stainlex/monitor-runners`, name to confirm, decision S-1) | the three entries; the S3, D1, R2 and Cloud Storage adapters and their client interfaces; the build of the two prebuilt runtimes | cloud code and the AWS SDK stay out of the CLI's monitor package; the runtimes build with esbuild as `apps/action` does |
+| **`packages/monitor-runners`** (`@stainlex/monitor-runners`, name to confirm, decision S-1) | the three entries; `IRunnerEnvironment` and its two adapters; the S3, D1, R2 and Cloud Storage adapters and their client interfaces; the build of the two prebuilt runtimes | cloud code and the AWS SDK stay out of the CLI's monitor package; the runtimes build with esbuild as `apps/action` does |
 | `apps/cli/src/services/monitor-*` | `monitor bundle`, `monitor serve`, `monitor init --target` | the command group, its reporters the only stdout writers |
 | `packages/core/src/monitor.wiring.ts` | binds the new ports for the CLI; picks the Cloud Storage stores for a `gs://` state or report path | the one composition root |
 
 Adapter suffixes added to `folderBySuffix` (a conventions amendment, task 1009): `.monitor-file-source.ts`,
-`.run-report-store.ts`, `.validator-source.ts`, `.run-lease.ts`, each in `services/`.
+`.run-report-store.ts`, `.validator-source.ts`, `.run-lease.ts`, `.runner-environment.ts`, each in `services/`.
+ESLint's allowed direct environment readers (the block that lists `env.schema.ts` and `env.service.ts`) gain one file,
+`packages/monitor-runners/src/services/process.runner-environment.ts`; no other exception (dated 2026-12-12).
 
 ## 6. `stainlex monitor bundle`
 
@@ -226,8 +236,9 @@ Two runs of the same checks at once would both alert and the last state write wo
 - **The HTML report** keeps its bytes. `HtmlRunReportService` keeps the rendering and gives its chunks to an
   `IRunReportStore`; the file adapter keeps today's tmp-and-rename. Objects are named
   `reports/<UTC start time>.html`, the daemon's rule, and each store keeps the newest 20 (`daemonReportsKept`).
-- **Serverless runners write a report only when the run posts a Slack message** (decision S-5), since the report is
-  what "View full run" points to. The CLI's `monitor run` and the daemon are unchanged.
+- **Serverless runners write a report on every run** (decision S-5 as changed by the maintainer, 2026-12-12), and
+  each store rotates its prefix to the newest 20 after the write, per runner, so storage stays bounded. The CLI's
+  `monitor run` and the daemon are unchanged.
 - **"View full run"** is not a public link by default. The bundled and Cloud Run runners have no CI run URL, so, as
   in the daemon, the card's top line names where the report was saved: `s3://<bucket>/reports/<time>.html`,
   `r2://<bucket>/reports/<time>.html` or `gs://<bucket>/reports/<time>.html`. The user opens it with their own console
@@ -239,15 +250,16 @@ Two runs of the same checks at once would both alert and the last state write wo
 
 ## 11. Secrets and P8
 
-- **P8 holds** (D139, proposed): every request goes to a host the user's check names, to the user's Slack webhook,
-  or to the user's own state and report store in the user's own account. Stainlex ships files; it never deploys,
-  holds credentials, hosts a runner or sends telemetry. Deploy commands appear in docs and file comments only.
+- **P8 holds** (D139, approved 2026-12-12): every request goes to a host the user's check names, to the user's Slack
+  webhook, or to the user's own state and report store in the user's own account. Stainlex ships files; it never
+  deploys, holds credentials, hosts a runner or sends telemetry. Deploy commands appear in docs and file comments only.
 - **Secrets never sit in a file**: not in a bundle, a deploy file, the D1 schema, a report or the state. The bundle
   copies check files, which hold only `{{env.NAME}}`; the sentinel scanner (M13 appendix §I) runs over every
   bundle and deploy-file spec.
-- **How each runner gets its environment:** Lambda's environment variables; the Worker's `env` bindings, of which
-  only string values become `environment` (D1 and R2 bindings are objects and are skipped); Cloud Run's environment,
-  with secrets mapped from Secret Manager. Redaction works as today, because each entry passes the same
+- **How each runner gets its environment:** through `IRunnerEnvironment` (dated 2026-12-12): Lambda's environment
+  variables through `ProcessRunnerEnvironment`; the Worker's `env` bindings through `WorkerBindingRunnerEnvironment`, of
+  which only string values become `environment` (D1 and R2 bindings are objects and are skipped); Cloud Run's
+  environment, with secrets mapped from Secret Manager. Redaction works as today, because each entry passes the same
   `environment` record core passes.
 - **Least privilege.** The SAM role may read and write objects in its one bucket and list that bucket (so a missing
   state reads as "missing", UNCONFIRMED), nothing else; the Cloud Run service account may use objects in its one
@@ -291,8 +303,9 @@ Two runs of the same checks at once would both alert and the last state write wo
    three others, else $0.10 per 31 days (CS-PRICE).
 7. **Cold starts.** Lambda's first run after idle loads the bundle and, with scripts, Deno (startup 96–251 ms a
    script, Windows, spike 904); Cloud Run may start the whole CLI. Both count toward the run, not toward correctness.
-8. **Report growth.** Written only with a Slack message (§10), newest 20 kept: one list and at most one delete per
-   write.
+8. **Report growth.** Written on every run (§10, 2026-12-12), 1,440 objects a day per runner, newest 20 kept: one
+   write, one list and at most one delete per run, so at most 20 objects stay. Object request prices are
+   UNCONFIRMED (appendix §G, G9 and G22).
 9. **A store outage.** An unreadable state reads as empty with `Monitor/StateUnreadable` (today's rule); a failed
    state write is `Monitor/StateUnwritable` (Error, new) and the run's report and Slack stand; a failed report write is
    `Monitor/ReportFileUnwritable`, as today.
@@ -341,7 +354,8 @@ Recommendations in bold; the plan assumes them until ruled.
   signing.
 - **S-4** Cloud Storage through its JSON API over the existing `IHttpRequester`, with the token from the metadata
   server, **yes**, so no Google client library; the endpoints are confirmed by task 1000.
-- **S-5** Serverless runners write the HTML report only when the run posts a message, **yes**.
+- **S-5** ~~Serverless runners write the HTML report only when the run posts a message.~~ **Changed by the
+  maintainer, 2026-12-12:** every run writes it; the newest 20 per runner are kept.
 - **S-6** Workers keep reports in R2, **yes**; alternative: no report on Workers, the card naming none.
 - **S-7** The Cloud Run entry is `monitor serve`, **yes**; alternatives `monitor listen`, `monitor http`.
 - **S-8** `call` steps on the bundled runners read an SDK-model snapshot, **yes**; alternative: refuse `call` steps
@@ -354,13 +368,14 @@ Recommendations in bold; the plan assumes them until ruled.
 
 ## 18. Decisions to record
 
-- **D139 (proposed):** serverless runners in the user's own cloud account are P8-compliant: stainlex ships bundles
-  and deploy files, the user deploys with their own credentials, state and reports stay in the user's account, and
-  stainlex never deploys, hosts or phones home. Text: the decision log.
+- **D139 (approved by the maintainer, 2026-12-12):** serverless runners in the user's own cloud account are
+  P8-compliant: stainlex ships bundles and deploy files, the user deploys with their own credentials, state and reports
+  stay in the user's account, and stainlex never deploys, hosts or phones home. Text: the decision log.
 
 ## 19. Names to confirm
 
 `monitor bundle`, `monitor serve`, `--target`, `MonitorRunnerTarget`, `@stainlex/monitor-runners`,
 `IMonitorFileSource`, `IRunReportStore`, `ISchemaValidatorSource`, `IRunLease`, `runMonitorOnce`,
-`createMonitorRunner`, `monitor-data.mjs`, the D1 tables `monitorState` and `monitorLease`, the five new
+`createMonitorRunner`, `IRunnerEnvironment`, `ProcessRunnerEnvironment`, `WorkerBindingRunnerEnvironment`,
+`monitor-data.mjs`, the D1 tables `monitorState` and `monitorLease`, the five new
 `Monitor/*` codes, and the runner labels. Task 1060 adds them to a names page with alternatives.

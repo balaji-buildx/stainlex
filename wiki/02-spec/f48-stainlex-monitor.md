@@ -190,11 +190,11 @@ Commands and full output: the task 904 report in the SDD ledger.
 `OutputFormat` member that the CLI's `preAction` hook refuses on every command except `monitor run`; `jsonl` is accepted
 on `monitor daemon` as well as `lint --watch` and `preview --watch`.
 
-*Note 2026-12-12, proposed (pending the user's approval):* M16 adds serverless runners, so the same check files can
+*Note 2026-12-12, approved by the maintainer the same day:* M16 adds serverless runners, so the same check files can
 run every minute in the user's own account on a provider other than production's: AWS Lambda with EventBridge
 Scheduler, Cloudflare Workers with Cron Triggers (Workers Paid; scripts refused, validators pre-compiled), and Google
 Cloud Run with Cloud Scheduler, through `monitor bundle`, `monitor init --target` and `monitor serve`. The user
-deploys; stainlex never deploys, hosts or phones home (D139, proposed). Design:
+deploys; stainlex never deploys, hosts or phones home (D139, approved). Design:
 [M16 serverless runners design](../07-implementation/phase-3/m16-serverless-runners-design-v1.md); tasks 1000–1062:
 [M16 plan](../07-implementation/phase-3/m16-serverless-runners-plan-v1.md).
 

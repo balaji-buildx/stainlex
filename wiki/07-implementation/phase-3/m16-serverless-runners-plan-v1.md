@@ -1,7 +1,7 @@
 ---
 title: M16 serverless runners plan (v1) — tasks 1000–1062, stainlex monitor (F48) off the production cloud
 version: 1
-status: draft 2026-12-12, awaiting the user's approval
+status: approved 2026-12-12 by the maintainer, with the dated changes noted on the page
 milestone: M16
 ---
 
@@ -14,12 +14,16 @@ milestone: M16
 > the acceptance matrix, the UNCONFIRMED register) has its single canonical copy on the
 > [design appendix](m16-serverless-runners-design-appendix-v1.md); a brief cites the section, never restates it.
 
+> **Dated 2026-12-12 (the maintainer, approval).** Approved with the design's §17 recommendations, except S-5 (every
+> run writes its report, newest 20 kept per runner) and no ESLint exception for the entries (`IRunnerEnvironment`,
+> one allowed reader file). Briefs 1005, 1009, 1021 and 1031 are edited in place; D139 is approved.
+
 **Goal.** Run the same monitor check files, every minute, on AWS Lambda, Cloudflare Workers or Google Cloud Run in
 the user's own account on a provider other than production's, with `monitor bundle`, `monitor init --target` and
 `monitor serve`. Stainlex is the open-source SDK generator with the full functionality of Stainless and native
 `stainless.yml` migration.
 
-**Spec.** [F48](../../02-spec/f48-stainlex-monitor.md) and its dated 2026-12-12 note; D139 (proposed) in the
+**Spec.** [F48](../../02-spec/f48-stainlex-monitor.md) and its dated 2026-12-12 note; D139 (approved 2026-12-12) in the
 [phase 3 decision log](../../06-decisions/decision-log-phase-3.md); the M13 pages, whose behaviour M16 keeps. The
 design is a draft until the user rules on its §17 decisions; a ruling against a recommendation changes the briefs
 before dispatch. The branch is the monitor integration branch the controller names, from `m13-monitor`
@@ -78,7 +82,7 @@ Each failure mode is pinned by a named test; a reviewer checks the test exists a
 | 1002 | spike | S | Ajv standalone ES modules; the SDK model through JSON |
 | 1003 | code+wiki | S | The five new `Monitor/*` rows |
 | 1004 | code | M | `IMonitorFileSource` and its two adapters; the loader reads through it |
-| 1005 | code | M | The async state store, `IRunReportStore`, report-on-message, `runnerLabel` |
+| 1005 | code | M | The async state store, `IRunReportStore`, `runnerLabel` |
 | 1006 | code | M | `ISchemaValidatorSource` and its two adapters |
 | 1007 | code | S | A run path with no `node:` import; `GlobalTimer`; `RefusingScriptSandbox` in production |
 | 1008 | code | M | `createMonitorRunner`, `runMonitorOnce`, `IRunLease`, `NoRunLease` |
@@ -178,11 +182,11 @@ lanes of four that run in parallel.
   daemon's name rule, moved); `services/html-run-report.service.ts` (`render(report, transitions, links):
   Iterable<string>`; the file writing moves to the store); `monitor-run.service.ts`, `monitor-daemon.service.ts`
   (await the store; write through `IRunReportStore`; `StateConflict` and `StateUnwritable` from the outcome);
-  `interfaces/i-monitor-daemon-request.ts` (`runnerLabel`), `i-monitor-run-request.ts` (`isReportOnMessageOnly`);
+  `interfaces/i-monitor-daemon-request.ts` (`runnerLabel`);
   `services/slack-run-context.service.ts` (`runnerLabel` wins when set); the module parts and core's wiring.
-- **Behaviour.** Appendix §A.1 and §A.2. With `isReportOnMessageOnly`, no report is written unless a message was
-  sent, and the card names no report. The CLI passes `false` and `null`, so its output is unchanged.
-- **Tests.** `it('writes no report when no message was sent and isReportOnMessageOnly is set')`; `it('raises
+- **Behaviour.** Appendix §A.1 and §A.2. Every run writes its report through the store, as today; the CLI passes
+  `runnerLabel: null`, so its output is unchanged.
+- **Tests.** `it('writes a report on a run that sent no message')`; `it('raises
   StateUnwritable and keeps the report when the state write fails')`; `it('raises StateConflict on a conflict
   outcome')`; `it('labels the runner from runnerLabel')`; `it('keeps the newest 20 reports')` (moved from the daemon
   spec); every M13 run and daemon spec passes.
@@ -237,12 +241,16 @@ lanes of four that run in parallel.
   `tools/bundle-monitor-runtimes.mjs` (on `apps/action/tools/bundle-action.mjs`'s pattern: `src/aws-lambda.entry.ts`
   and `src/cloudflare-workers.entry.ts` to `dist/runtime/<target>/index.mjs`, `monitor-data.mjs` external, the Ajv
   helpers of 1002 bundled); placeholder entries that throw "not built" until 1021 and 1031;
-  `tools/check-file-placement.mjs` and a dated conventions amendment (the four suffixes of design §5.3);
+  `tools/check-file-placement.mjs` and a dated conventions amendment (the five suffixes of design §5.3, with
+  `.runner-environment.ts`); `eslint.config.mjs` (the allowed direct environment readers' block, beside
+  `env.service.ts`, gains `packages/monitor-runners/src/services/process.runner-environment.ts`, the file 1021
+  writes; no other exception);
   `apps/cli/package.json` (the dependency); `pnpm-lock.yaml`.
 - **Behaviour.** `pnpm build` produces both runtimes; the Workers runtime is scanned and the build fails on a
   `node:` import, `eval(` or `new Function`.
 - **Tests.** `it('fails the build on a node: import in the Workers runtime')` (a fixture entry);
-  `it('builds the same runtime bytes twice')`; `it('accepts s3.monitor-state-store.ts in services/')`.
+  `it('builds the same runtime bytes twice')`; `it('accepts s3.monitor-state-store.ts in services/')`;
+  `it('refuses process.env in any monitor-runners file but process.runner-environment.ts')` (ESLint on fixtures).
 - **Commit:** `feat(monitor): the monitor-runners package and its runtime builds (F48)`. **Depends on:** 1008.
   **Produces:** the package and `dist/runtime/*` for 1011, 1021, 1031.
 

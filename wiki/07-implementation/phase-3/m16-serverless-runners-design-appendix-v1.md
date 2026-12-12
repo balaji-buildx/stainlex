@@ -1,7 +1,7 @@
 ---
 title: M16 serverless runners design appendix (v1) — signatures, bundle, stored shapes, deploy files, UNCONFIRMED
 version: 1
-status: draft 2026-12-12, awaiting the user's approval
+status: approved 2026-12-12 by the maintainer, with the dated changes noted on the page
 milestone: M16
 ---
 
@@ -11,6 +11,10 @@ The canonical shapes of the [M16 design](m16-serverless-runners-design-v1.md). A
 [M16 plan](m16-serverless-runners-plan-v1.md) cites a section here and never restates it. Paths are under
 `packages/monitor/src/` unless they name `packages/monitor-runners/src/` (`runners/` below) or another root. Every
 interface is `I`-prefixed, one per file in `interfaces/`, with detailed JSDoc; every enum is in `enums/`.
+
+> **Dated 2026-12-12 (the maintainer, approval).** Edited in place: §A.2 drops `isReportOnMessageOnly` (every run
+> writes its report, newest 20 kept per runner); §A.3 adds `IRunnerEnvironment` and its two adapters; §A.4's entries
+> read their environment through it.
 
 ## §A. Signatures
 
@@ -51,12 +55,12 @@ plus the two runner-only parts and nothing is declared twice. `runMonitorOnce`:
 2. names the report `<reportDirectory>/<UTC start time>.html` by the daemon's rule (moved to
    `services/run-report-name.function.ts`, shared by both);
 3. calls `MonitorRunService.run` with `names: []`, `isDueOnly: true`, `runnerIntervalMs: 60_000`,
-   `isNotifying: true`, `overlapSkippedByName: new Map()`, `runnerLabel`, and `isReportOnMessageOnly: true`;
-4. prunes the report directory to `daemonReportsKept` after a report was written;
+   `isNotifying: true`, `overlapSkippedByName: new Map()` and `runnerLabel`;
+4. prunes the report directory to `daemonReportsKept` (20) after every run's report is written;
 5. gives the lease back in a `finally`, so a thrown run frees it.
 
-`IMonitorDaemonRequest` gains `runnerLabel: string | null` (§10 of the design) and `IMonitorRunRequest` gains
-`isReportOnMessageOnly: boolean` (`false` for `monitor run` and the daemon; decision S-5).
+`IMonitorDaemonRequest` gains `runnerLabel: string | null` (§10 of the design). Every run writes its report, as the
+CLI and the daemon already do (decision S-5 as changed, 2026-12-12), so `IMonitorRunRequest` gains no field.
 
 ### A.3 Runner client interfaces (`runners/interfaces/`)
 
@@ -67,14 +71,15 @@ Only the members the adapters call; the real clients are bound in the entries, t
 | `IS3ObjectClient` | `getObject(bucket, key): Promise<string \| null>` (`null` for missing); `putObject(bucket, key, body, contentType): Promise<void>`; `listKeys(bucket, prefix): Promise<string[]>`; `deleteObject(bucket, key): Promise<void>` | `AwsSdkS3ObjectClient` over `@aws-sdk/client-s3` (S-3) |
 | `ID1Database` | `prepare(sql: string): ID1Statement`; `ID1Statement.bind(...values: D1Value[]): ID1Statement`, `first<T>(): Promise<T \| null>`, `run(): Promise<ID1RunResult>` with `changes: number` | the Worker's D1 binding (member names UNCONFIRMED, §G) |
 | `IR2Bucket` | `put(key, body, contentType)`, `list(prefix): Promise<string[]>`, `delete(key)` | the Worker's R2 binding (member names UNCONFIRMED, §G) |
+| `IRunnerEnvironment` (`runners/ports/runner-environment.port.ts`) | `read(): Readonly<Record<string, string>>`: the environment `runMonitorOnce` receives | `ProcessRunnerEnvironment` (`services/process.runner-environment.ts`, Lambda; the one file ESLint allows to read `process.env` beside `EnvService`); `WorkerBindingRunnerEnvironment` (`services/worker-binding.runner-environment.ts`, Workers; constructed from the `env` binding object, keeps string values only) |
 | `IGcsObjectClient` | `read(bucket, name): Promise<IGcsObjectRead>` (`text`, `generation`, or missing); `write(bucket, name, body, ifGenerationMatch: string): Promise<IGcsWriteResult>` (`isPreconditionFailed`); `list(bucket, prefix)`; `delete(bucket, name)` | `JsonApiGcsObjectClient` over `IHttpRequester` with `GcpMetadataTokenProvider` (S-4; endpoints UNCONFIRMED, §G) |
 
 ### A.4 Entries (`runners/`)
 
 | File | Export | Behaviour |
 |---|---|---|
-| `aws-lambda.entry.ts` | `handler(event: IScheduledInvocation): Promise<IRunOnceSummary>` | builds the parts once per cold start (S3 stores, `PrecompiledValidatorSource`, `BundledApiModelLoader`, `InMemoryMonitorFileSource`, `NodeHttpRequester`, `WebhookSlackNotifier`, `NodeTimer`, `DenoScriptSandbox` when the bundle has scripts else `RefusingScriptSandbox`, `NoRunLease`); runs `runMonitorOnce`; returns the totals |
-| `cloudflare-workers.entry.ts` | default export `{ scheduled(controller, env, context) }` | builds the parts per invocation (D1 store and lease, R2 store, `GlobalTimer`, `RefusingScriptSandbox`, the precompiled validators), keeps the run alive with the context's wait-until (UNCONFIRMED member) |
+| `aws-lambda.entry.ts` | `handler(event: IScheduledInvocation): Promise<IRunOnceSummary>` | builds the parts once per cold start (`ProcessRunnerEnvironment`, S3 stores, `PrecompiledValidatorSource`, `BundledApiModelLoader`, `InMemoryMonitorFileSource`, `NodeHttpRequester`, `WebhookSlackNotifier`, `NodeTimer`, `DenoScriptSandbox` when the bundle has scripts else `RefusingScriptSandbox`, `NoRunLease`); runs `runMonitorOnce`; returns the totals |
+| `cloudflare-workers.entry.ts` | default export `{ scheduled(controller, env, context) }` | builds the parts per invocation (`WorkerBindingRunnerEnvironment` over `env`, D1 store and lease, R2 store, `GlobalTimer`, `RefusingScriptSandbox`, the precompiled validators), keeps the run alive with the context's wait-until (UNCONFIRMED member) |
 | `apps/cli` `monitor-serve-command.service.ts` | `monitor serve` | §8 of the design: `node:http` listener, single flight, `runMonitorOnce` over core's parts with `NoRunLease` |
 
 `IRunOnceSummary` (new): `checks`, `failed`, `messagesSent`, `isLeaseHeld`. The entries read their bucket names and
@@ -152,7 +157,7 @@ pre-compiled `state` validator. Column names are camelCase.
 ### C.3 Reports
 
 `<prefix>/reports/<UTC start time with : as ->.html`, the daemon's name, in the state's bucket (S3, Cloud Storage) or
-the R2 bucket. Newest 20 kept.
+the R2 bucket. Written on every run; newest 20 kept per runner (2026-12-12).
 
 ## §D. Deploy-file outlines
 
