@@ -1,5 +1,6 @@
 import { stringify } from 'yaml';
 
+import { runscopeStubPlaceholderVariable } from '../constants/runscope-environment-names.constant.js';
 import type { IImportReportContext } from '../interfaces/i-import-report-context.js';
 import type { IMappedBucket } from '../interfaces/i-mapped-bucket.js';
 import type { IMappedBucketSchedule } from '../interfaces/i-mapped-bucket-schedule.js';
@@ -152,8 +153,10 @@ export class RunscopeImportPlannerService {
   }
 
   /**
-   * The stub check of a subtest target not in the import (F48, 2026-12-12): one 1-second pause, so a check that uses
-   * it loads, while its header comment and description name the test to import in its place.
+   * The stub check of a subtest target not in the import (F48, 2026-12-12): one request step that reads a variable
+   * nothing sets (`runscopeStubPlaceholderVariable`), so a check that uses it loads but fails, before anything is
+   * sent, at a step labelled `<stub> is a placeholder: import that test` (fix round 3, review M4). Its header comment
+   * and description name the test to import in its place.
    *
    * @param bucketSlug - names the bucket in the header comment.
    * @param target - the subtest target.
@@ -165,7 +168,11 @@ export class RunscopeImportPlannerService {
       name: checkName,
       description: `Stub for Runscope test ${uuid} in bucket ${bucketKey}, which this import did not include.`,
       steps: [
-        { pause: '1s', note: 'Stub: replace with the steps of the Runscope test named above.' },
+        {
+          name: `${checkName} is a placeholder: import that test`,
+          note: `Replace this file with the check of Runscope test ${uuid}.`,
+          request: { method: 'GET', url: `{{${runscopeStubPlaceholderVariable}}}` },
+        },
       ],
     };
     const header = [

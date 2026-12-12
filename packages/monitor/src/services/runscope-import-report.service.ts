@@ -14,7 +14,7 @@ const engineNote =
 
 /** What to do about subtest targets the import lacks, in plain words (fix round 2, the coordinator's ruling). */
 const subtestTargetFix =
-  'These subtests run tests this import does not include, so the checks that use them cannot run yet. Export the whole bucket (Export Now on the bucket dashboard) so subtest targets are included; or import the target test too, in the same run, and each use step points at it instead of the stub.';
+  "These subtests run tests this import does not include, so the checks that use them cannot run yet. Import the target test in the same run, or import it and replace the stub file with its check, keeping the stub's name. Exporting the whole bucket (Export Now on the bucket dashboard) may also resolve a stub, but whether a subtest's test_uuid matches its target's trigger URL in an export is UNCONFIRMED.";
 
 /** The line a section prints when it has nothing to list. */
 const emptySection = 'None.';

@@ -56,9 +56,9 @@ const requestStep = (method: string, path: string, extra: object = {}): object =
   binary_body: null,
   graphql_body: {},
   multipart_form: null,
-  auth: { auth_type: 'basic', username: '{{userEmail}}', password: '{{userPassword}}' },
-  'auth.username': '{{userEmail}}',
-  'auth.password': '{{userPassword}}',
+  auth: { auth_type: 'basic', username: '{{accountMail}}', password: '{{accountSecret}}' },
+  'auth.username': '{{accountMail}}',
+  'auth.password': '{{accountSecret}}',
   variables: [],
   assertions: [
     { source: 'response_status', comparison: 'equal_number', value: 200 },
@@ -84,7 +84,7 @@ const subtestStep = {
   params: [],
   note: '',
   assertions: [{ source: 'response_json', property: 'result', comparison: 'equal', value: 'pass' }],
-  variables: [{ source: 'response_json', property: 'variables.userEmail', name: 'userEmail' }],
+  variables: [{ source: 'response_json', property: 'variables.accountMail', name: 'accountMail' }],
   scripts: [],
   before_scripts: [],
 };
@@ -148,7 +148,7 @@ const targetTest = {
       auth: {},
       'auth.username': undefined,
       'auth.password': undefined,
-      variables: [{ source: 'response_json', property: 'Email', name: 'userEmail' }],
+      variables: [{ source: 'response_json', property: 'Mail', name: 'accountMail' }],
     }),
   ],
 };
@@ -208,7 +208,7 @@ describe('the Runscope import gate on real export shapes (F48, 2026-12-12)', () 
 
     const report = readFileSync(join(outputDirectory, 'runscope-import-report.md'), 'utf8');
     expect(report).toContain('## Subtest targets to import');
-    expect(report).toContain('Export the whole bucket (Export Now on the bucket dashboard)');
+    expect(report).toContain('Import the target test in the same run');
     expect(report).toContain(`\`${missingUuid}\` in bucket \`otherbucket1\``);
     const caller = readFileSync(join(outputDirectory, 'create-widget.monitor.yml'), 'utf8');
     expect(caller).toContain(`use: runscope-test-${missingUuid}`);

@@ -54,6 +54,12 @@ export const runscopeTriggerUrlPattern = /\/radar\/([^/]+)\/trigger/;
 /** The name of the stub check written for a subtest whose test is not in the import: this, then the test's uuid. */
 export const runscopeSubtestStubPrefix = 'runscope-test-';
 
+/**
+ * The variable a stub check's one step reads and nothing sets, so the stub, and every check that uses it, fails as
+ * `unresolvedVariable` before anything is sent (fix round 3, review M4).
+ */
+export const runscopeStubPlaceholderVariable = 'placeholderImportTheRunscopeTest';
+
 /** The Slack `integration_type` value; UNCONFIRMED (`integration.type:slack`). */
 export const runscopeSlackIntegrationType = 'slack';
 

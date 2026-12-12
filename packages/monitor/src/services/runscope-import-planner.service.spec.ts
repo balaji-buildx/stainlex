@@ -154,7 +154,7 @@ describe('RunscopeImportPlannerService (final review B-I1 to B-I3)', () => {
     const report = plannedText(run, 'runscope-import-report.md');
     expect(report).toContain('## Subtest targets to import');
     expect(report).toContain(`\`${missingUuid}\` in bucket \`other1\``);
-    expect(report).toContain('Export the whole bucket (Export Now on the bucket dashboard)');
+    expect(report).toContain('Import the target test in the same run');
     const subtestItems = run.items.filter(
       (item) => item.testName === 'token-then-resource' && (item.stepIndex ?? 9) < 2,
     );
