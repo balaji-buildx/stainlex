@@ -14,6 +14,7 @@ import { monitorRunReportSchema } from './schemas/monitor-run-report.schema.js';
 import { FileRunReportStore } from './services/file.run-report-store.js';
 import { JsonFileMonitorStateStore } from './services/json-file.monitor-state-store.js';
 import { NodeHttpRequester } from './services/node.http-requester.js';
+import { InMemoryMonitorFileSource } from './services/in-memory.monitor-file-source.js';
 import { NodeMonitorFileSource } from './services/node.monitor-file-source.js';
 import { GlobalTimer } from './services/global.timer.js';
 
@@ -70,5 +71,76 @@ describe('createMonitorModule (F48, task 912)', () => {
     expect(generated.isFailing).toBe(true);
     expect(generated.diagnostics.map(({ code }) => code)).toEqual(['Monitor/ApiModelUnavailable']);
     expect(monitor.explain(report)).toEqual({ checks: [] });
+  });
+
+  it('runs once through IMonitorCore.runOnce', async () => {
+    const sent: string[] = [];
+    const parts: IMonitorModuleParts = {
+      clock: { now: () => new Date(0) },
+      monotonicClock: { nowMs: () => 0 },
+      httpRequester: {
+        send: (request) => {
+          sent.push(request.url);
+          return Promise.resolve({
+            status: 200,
+            headers: {},
+            body: new Uint8Array(),
+            timeMs: 1,
+            failure: null,
+          });
+        },
+      },
+      slackNotifier: { post: () => Promise.reject(new Error('no Slack post here')) },
+      stateStore: {
+        read: () =>
+          Promise.resolve({
+            state: { schemaVersion: 1, checks: [] },
+            problem: null,
+            revision: null,
+          }),
+        write: () => Promise.resolve({ isWritten: true, problem: null, isConflict: false }),
+      },
+      reportStore: { write: () => Promise.resolve(), prune: () => Promise.resolve() },
+      scriptSandbox: { runScript: () => Promise.reject(new Error('no script runs here')) },
+      fileSource: new InMemoryMonitorFileSource([
+        {
+          path: 'monitors/a.monitor.yml',
+          text: [
+            'name: a',
+            'schedule: { every: 1h }',
+            'steps:',
+            '  - request: { method: GET, url: "https://example.test/ok" }',
+            '',
+          ].join('\n'),
+        },
+      ]),
+      timer: new GlobalTimer(),
+      yamlSourceService: createSourcePositionsModule().yamlSourceService,
+      diagnosticsModule: createDiagnosticsModule(),
+      generatorVersion: '0.0.0',
+      loadApiModel: { load: () => Promise.resolve(null) },
+      specPointerService: new SpecPointerService(),
+      validatorSource: new AjvCompilingValidatorSource(),
+    };
+    const report = await createMonitorModule(parts).runOnce(
+      {
+        checkDirectory: 'monitors',
+        statePath: 'state.json',
+        reportDirectory: null,
+        environment: {},
+        runnerLabel: 'monitor serve',
+        label: null,
+        buildSource: {
+          startDirectory: '.',
+          configOverride: null,
+          specOverrides: [],
+          isVerbose: false,
+          allowRemoteRefs: false,
+        },
+      },
+      new AbortController().signal,
+    );
+    expect(report.checks.map(({ name }) => name)).toEqual(['a']);
+    expect(sent).toEqual(['https://example.test/ok']);
   });
 });

@@ -4,6 +4,7 @@ import type { IMonitorDaemonRequest } from './i-monitor-daemon-request.js';
 import type { IMonitorExplanation } from './i-monitor-explanation.js';
 import type { IMonitorGenerateRequest } from './i-monitor-generate-request.js';
 import type { IMonitorInitRequest } from './i-monitor-init-request.js';
+import type { IMonitorRunOnceRequest } from './i-monitor-run-once-request.js';
 import type { IMonitorRunListener } from './i-monitor-run-listener.js';
 import type { IMonitorRunReport } from './i-monitor-run-report.js';
 import type { IMonitorRunRequest } from './i-monitor-run-request.js';
@@ -31,6 +32,15 @@ export interface IMonitorCore {
    * @throws MonitorCheckUnknownException (exit `2`) when a named check is not loaded.
    */
   run(request: IMonitorRunRequest, signal: AbortSignal): Promise<IMonitorRunReport>;
+
+  /**
+   * Runs the due checks once, the entry every serverless runner and `monitor serve` call (M16 appendix §A.2).
+   *
+   * @param request - the check directory, the state path, the report directory, the environment and the runner label.
+   * @param signal - interrupts the run, as for {@link run}.
+   * @returns the run's report; when a lease is held elsewhere, one with no results and `Monitor/RunLeaseHeld`.
+   */
+  runOnce(request: IMonitorRunOnceRequest, signal: AbortSignal): Promise<IMonitorRunReport>;
 
   /**
    * Runs every check when it is due, until `signal` aborts (`monitor daemon`, design §8.3).

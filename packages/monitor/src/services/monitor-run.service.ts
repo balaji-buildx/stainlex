@@ -1,7 +1,7 @@
 import { KeyPathService } from '@stainlex/config';
 import { DiagnosticSeverity, type IDiagnostic } from '@stainlex/diagnostics';
 
-import { maxConcurrentChecks } from '../constants/monitor-defaults.constant.js';
+import { defaultRunLabel, maxConcurrentChecks } from '../constants/monitor-defaults.constant.js';
 import { notSentReasons } from '../constants/monitor-run-links.constant.js';
 import { MonitorNotificationStatus } from '../enums/monitor-notification-status.enum.js';
 import { MonitorCheckUnknownException } from '../exceptions/monitor-check-unknown.exception.js';
@@ -31,9 +31,6 @@ import { ScheduleService } from './schedule.service.js';
 import { SecretRedactionService } from './secret-redaction.service.js';
 import { SlackMessageService } from './slack-message.service.js';
 import { SlackRunContextService } from './slack-run-context.service.js';
-
-/** The report's label when `--label` is not given. */
-const defaultRunLabel = 'monitor';
 
 /**
  * Runs the selected checks once (F48, design §5): load, read the state, select by `names…` and `--due`, the SDK
