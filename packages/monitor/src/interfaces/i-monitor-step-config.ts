@@ -23,9 +23,14 @@ export interface IMonitorStepConfig {
   pause?: string;
   /**
    * Another check, by name, whose steps run here inline with this check's variables and environment; what they
-   * extract is visible to the steps after this one. A `use` step carries only `name` and `note`.
+   * extract is visible to the steps after this one. A `use` step carries only `variables`, `name` and `note`.
    */
   use?: string;
+  /**
+   * On a `use` step only: variables set once the used steps have run, each a template read then, so
+   * `userEmail: "{{emailFromResponse}}"` makes a value the used check extracted visible under another name.
+   */
+  variables?: Record<string, string>;
   /** This step's timeout in milliseconds, replacing the check's. */
   timeoutMs?: number;
   /** Assertions on the response. */

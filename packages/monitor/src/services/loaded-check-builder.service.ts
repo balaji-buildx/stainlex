@@ -135,7 +135,20 @@ export class LoadedCheckBuilderService {
       }
       steps.push(...resolved.map((each) => ({ ...each, label: `${usedName} / ${each.label}` })));
     }
-    return steps;
+    return this.withUseVariables(steps, step.config.variables);
+  }
+
+  /** The used steps with the `use` step's `variables` added to the last one, set once it has passed. */
+  private withUseVariables(
+    steps: readonly ILoadedStep[],
+    variables: Readonly<Record<string, string>> | undefined,
+  ): ILoadedStep[] {
+    const last = steps.at(-1);
+    if (variables === undefined || last === undefined) {
+      return [...steps];
+    }
+    const useVariables = [...(last.useVariables ?? []), variables];
+    return [...steps.slice(0, -1), { ...last, useVariables }];
   }
 
   /** The check with its expanded steps numbered from 1, and the environment names of every check it uses added. */

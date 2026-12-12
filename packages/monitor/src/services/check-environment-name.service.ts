@@ -59,6 +59,7 @@ export class CheckEnvironmentNameService {
       ...(step.assert ?? [])
         .map((assertion) => assertion.value)
         .filter((value) => typeof value === 'string'),
+      ...this.listMapValues(step.variables),
       step.scripts?.before ?? '',
       step.scripts?.after ?? '',
     ];

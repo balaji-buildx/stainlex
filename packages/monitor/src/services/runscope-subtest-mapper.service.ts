@@ -20,9 +20,10 @@ const moveToUsedCheckAction = 'Add it to the used check, or to a step after the 
  *
  * @remarks
  * A subtest's result is a JSON document whose `result` is `pass` and whose `variables` are those the test set. So
- * `result equal pass` is what a `use` step does by failing when a used step fails, and a variable read from
- * `variables.<name>` is visible as `{{<name>}}`. Everything else a `use` step cannot carry is converted with changes
- * and named with an action; nothing makes the step manual but a missing `test_uuid` or `skipped`.
+ * `result equal pass` is what a `use` step does by failing when a used step fails, a variable read from
+ * `variables.<name>` is visible as `{{<name>}}`, and one read under another name is set by the `use` step's
+ * `variables`. Another assertion is dropped with changes; anything else a `use` step cannot carry (another
+ * environment, `params`, scripts, another variable shape) would stop the check running unedited, so it is `manual`.
  */
 export class RunscopeSubtestMapperService {
   /** @param itemBuilder - builds the items. */
@@ -59,8 +60,31 @@ export class RunscopeSubtestMapperService {
       ),
       ...this.reportCarriedNothing(step, site),
     ];
+    return { value: this.toUseStep(step, target), items };
+  }
+
+  /** `use: <check>`, with the renamed variables as its `variables` and the step's note. */
+  private toUseStep(step: IRunscopeStep, target: IRunscopeSubtestTarget): IMonitorStepConfig {
+    const aliases = this.mapAliases(step.variables ?? []);
     const note = step.note === undefined || step.note === '' ? {} : { note: step.note };
-    return { value: { use: target.checkName, ...note }, items };
+    const variables = Object.keys(aliases).length === 0 ? {} : { variables: aliases };
+    return { use: target.checkName, ...variables, ...note };
+  }
+
+  /**
+   * The `use` step's `variables`: each subtest variable read from `variables.<x>` under another name `<y>` becomes
+   * `<y>: "{{<x>}}"`, so the steps after read it as Runscope's did, with no edit.
+   */
+  private mapAliases(variables: readonly IRunscopeVariable[]): Record<string, string> {
+    return Object.fromEntries(
+      variables.flatMap((variable): Array<[string, string]> => {
+        const setName = this.toResultVariableName(variable);
+        const { name } = variable;
+        return setName === undefined || name === null || name === '' || name === setName
+          ? []
+          : [[name, `{{${setName}}}`]];
+      }),
+    );
   }
 
   private reportTarget(target: IRunscopeSubtestTarget, at: IImportSite): IImportItem {
@@ -82,9 +106,9 @@ export class RunscopeSubtestMapperService {
       return [];
     }
     return [
-      this.itemBuilder.withChanges(
+      this.itemBuilder.manual(
         this.itemBuilder.child(site, 'use_parent_environment'),
-        `Runscope ran the subtest in its own environment ${environment === '' ? '(not named)' : environment}; a use step runs in this check's environment.`,
+        `Runscope ran the subtest in its own environment ${environment === '' ? '(not named)' : environment}; a use step runs in this check's environment, so the used steps may lack its variables.`,
         'Set the variables the used check needs before the use step.',
       ),
     ];
@@ -112,9 +136,9 @@ export class RunscopeSubtestMapperService {
   private reportVariable(variable: IRunscopeVariable, at: IImportSite): IImportItem {
     const setName = this.toResultVariableName(variable);
     if (setName === undefined || variable.name === null || variable.name === '') {
-      return this.itemBuilder.withChanges(
+      return this.itemBuilder.manual(
         at,
-        `The subtest variable from ${variable.source} ${variable.property ?? ''} is not carried by a use step.`,
+        `The subtest variable from ${variable.source} ${variable.property ?? ''} is not one the used test set, so a use step cannot carry it.`,
         moveToUsedCheckAction,
       );
     }
@@ -126,8 +150,7 @@ export class RunscopeSubtestMapperService {
     }
     return this.itemBuilder.withChanges(
       at,
-      `The used check sets {{${setName}}}, visible after the use by that name; the subtest read it as {{${variable.name}}}.`,
-      `Read {{${setName}}} instead of {{${variable.name}}} in the steps after, or extract it as ${variable.name} in the used check.`,
+      `The used check sets {{${setName}}}; the use step's variables set ${variable.name}: "{{${setName}}}", so the steps after read {{${variable.name}}} as before.`,
     );
   }
 
@@ -143,18 +166,18 @@ export class RunscopeSubtestMapperService {
     const items: IImportItem[] = [];
     if ((step.params ?? []).length > 0) {
       items.push(
-        this.itemBuilder.withChanges(
+        this.itemBuilder.manual(
           this.itemBuilder.child(site, 'params'),
-          'The subtest params are not passed: a use step takes none.',
+          'The subtest params are not passed: a use step takes none, so the used steps may lack them.',
           'Set them as variables before the use step.',
         ),
       );
     }
     if ((step.scripts ?? []).length > 0 || (step.before_scripts ?? []).length > 0) {
       items.push(
-        this.itemBuilder.withChanges(
+        this.itemBuilder.manual(
           this.itemBuilder.child(site, 'scripts'),
-          'The subtest scripts are not run: a use step runs no script.',
+          'The subtest scripts are not run: a use step runs no script, so what they did is lost.',
           moveToUsedCheckAction,
         ),
       );

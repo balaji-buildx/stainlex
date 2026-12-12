@@ -76,35 +76,47 @@ describe('RunscopeSubtestMapperService (F48, 2026-12-12)', () => {
     );
   });
 
-  it('names a renamed variable, another assertion, params and another environment as needing attention', () => {
+  it('sets a renamed variable on the use step, so the steps after run unedited', () => {
+    const mapped = map(
+      subtest({
+        variables: [
+          { source: 'response_json', property: 'variables.emailFromResponse', name: 'userEmail' },
+          { source: 'response_json', property: 'variables.token', name: 'token' },
+        ],
+        note: 'sign in',
+      }),
+    );
+    expect(mapped.value).toEqual({
+      use: 'create-user',
+      variables: { userEmail: '{{emailFromResponse}}' },
+      note: 'sign in',
+    });
+    expect(mapped.items.find((item) => item.sourcePath === '/steps/0/variables/0')).toMatchObject({
+      conversion: ImportConversion.withChanges,
+      action: null,
+    });
+  });
+
+  it('grades manual what would stop the check running unedited, and drops another assertion with changes', () => {
     const mapped = map(
       subtest({
         use_parent_environment: false,
         environment_uuid: 'env-9',
         params: [{ name: 'a', value: '1' }],
         assertions: [{ source: 'response_status', comparison: 'equal_number', value: 200 }],
-        variables: [
-          { source: 'response_json', property: 'variables.emailFromResponse', name: 'userEmail' },
-        ],
+        variables: [{ source: 'response_status', property: '', name: 'status' }],
         scripts: ['log(1);'],
-        note: 'sign in',
       }),
     );
-    expect(mapped.value).toEqual({ use: 'create-user', note: 'sign in' });
-    const flagged = mapped.items
-      .filter((item) => item.action !== null)
-      .map((item) => item.sourcePath)
-      .sort();
-    expect(flagged).toEqual([
-      '/steps/0/assertions/0',
-      '/steps/0/params',
-      '/steps/0/scripts',
-      '/steps/0/use_parent_environment',
-      '/steps/0/variables/0',
-    ]);
-    expect(mapped.items.every((item) => item.conversion !== ImportConversion.manual)).toBe(true);
-    expect(
-      mapped.items.find((item) => item.sourcePath === '/steps/0/variables/0')?.action,
-    ).toContain('{{emailFromResponse}}');
+    const graded = Object.fromEntries(
+      mapped.items.map((item) => [item.sourcePath, item.conversion]),
+    );
+    expect(graded).toMatchObject({
+      '/steps/0/assertions/0': ImportConversion.withChanges,
+      '/steps/0/params': ImportConversion.manual,
+      '/steps/0/scripts': ImportConversion.manual,
+      '/steps/0/use_parent_environment': ImportConversion.manual,
+      '/steps/0/variables/0': ImportConversion.manual,
+    });
   });
 });

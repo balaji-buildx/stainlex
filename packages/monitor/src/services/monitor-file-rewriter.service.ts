@@ -90,6 +90,9 @@ export class MonitorFileRewriterService {
     if (step.scripts !== undefined) {
       rewritten.scripts = this.rewriteScripts(step.scripts, [...at, 'scripts'], replace);
     }
+    if (step.variables !== undefined) {
+      rewritten.variables = this.rewriteMap(step.variables, [...at, 'variables'], replace);
+    }
     return rewritten;
   }
 

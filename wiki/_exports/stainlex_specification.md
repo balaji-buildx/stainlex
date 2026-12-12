@@ -12991,7 +12991,7 @@ steps:
   - `use` (added 2026-12-12, the maintainer's ruling): `use: <check>` runs another check's steps inline, as a Runscope
     subtest runs another test. They run in the caller's environment and variables (Runscope's
     `use_parent_environment: true`), and what they extract is visible to the steps after. A `use` step takes only
-    `name` and `note`. An unknown check raises `Monitor/UsedCheckUnknown` and a cycle `Monitor/UsedCheckCycle`, each
+    `variables` (set once the used steps have run, each a template), `name` and `note`. An unknown check raises `Monitor/UsedCheckUnknown` and a cycle `Monitor/UsedCheckCycle`, each
     through [F4](f04-diagnostics.md).
   A `request` may also carry `basicAuth: { username, password }` (2026-12-12): templates the `Authorization: Basic`
   header is built from at run time, so an imported Runscope Basic auth that reads `{{variables}}` keeps reading them.

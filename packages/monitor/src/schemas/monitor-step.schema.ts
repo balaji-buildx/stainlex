@@ -77,11 +77,11 @@ const monitorRequestSchema: SchemaObject = {
 };
 
 /** The keys a `use` step may carry: it runs another check's steps, so it asserts, extracts and scripts nothing. */
-const useStepKeys: readonly string[] = ['use', 'name', 'note'];
+const useStepKeys: readonly string[] = ['use', 'variables', 'name', 'note'];
 
 /**
  * The schema of one step (appendix A.2): exactly one of `request`, `call`, `pause` and `use`. `pause` is 1s to 180s.
- * `use` names another check whose steps run in its place (2026-12-12); it takes only `name` and `note`.
+ * `use` names another check whose steps run in its place (2026-12-12); it takes only `variables`, `name` and `note`.
  */
 export const monitorStepSchema: SchemaObject = {
   type: 'object',
@@ -94,6 +94,7 @@ export const monitorStepSchema: SchemaObject = {
     with: { type: 'object' },
     pause: { type: 'string', pattern: '^(?:[1-9]\\d?|1[0-7]\\d|180)s$' },
     use: { type: 'string', pattern: checkNamePattern },
+    variables: stringMapSchema,
     timeoutMs: timeoutMsSchema,
     assert: { type: 'array', items: monitorAssertionSchema },
     extract: { type: 'array', items: monitorExtractionSchema },

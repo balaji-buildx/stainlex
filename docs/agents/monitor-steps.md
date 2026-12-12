@@ -22,7 +22,10 @@ steps:
         x-token: "{{token}}"
 ```
 
-- It takes only `use` (the other check's `name`), `name` and `note`.
+- It takes only `use` (the other check's `name`), `variables`, `name` and `note`.
+- `variables` are set once the used steps have run, each a template read then: `userEmail: "{{emailFromResponse}}"`
+  makes a value the used check extracted visible under another name. A name with no value fails the last used step
+  as `unresolvedVariable`.
 - The used steps run inline, in this check's environment and with its variables, so they see every variable set before
   the `use`, and every value they extract (`token` above) is visible to the steps after it.
 - The used check's own `variables`, `environment`, `schedule` and `retries` do not apply; its steps keep their own
