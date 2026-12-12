@@ -7,6 +7,7 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs';
+import { createServer as createHttpServer } from 'node:http';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -41,6 +42,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { CliProgramService } from './cli-program.service.js';
 import { CapturingReporter, FakeHostProcess } from './cli-program.spec-support.js';
+import type { ISlackBody } from '../interfaces/i-slack-body.js';
 import { ExitCodeService } from './exit-code.service.js';
 
 /** The checkout, where `pnpm seed:deno` puts Deno and its cache. */
@@ -87,17 +89,6 @@ interface ICoreHarness {
   core: IStainlexCore;
   gcs: FakeGcsServer;
   clock: FakeClock;
-}
-
-/** One field of a Slack card. */
-interface ISlackField {
-  title: string;
-  value: string;
-}
-
-/** One recorded Slack webhook body, the part this spec reads. */
-interface ISlackBody {
-  attachments: Array<{ fields: ISlackField[] }>;
 }
 
 /** Starts the Cloud Storage fake and the real core, whose stores route `gs://` paths to it. */
@@ -342,6 +333,55 @@ function readStoredState(gcs: FakeGcsServer): ReturnType<typeof parseMonitorStat
   );
 }
 
+/** A target whose `GET /ok` holds its answer until `release` is called, so nothing depends on timing. */
+interface IGatedTarget {
+  origin: string;
+  /** Resolves once `GET /ok` has arrived. */
+  arrived: Promise<void>;
+  /** How many requests the target has received. */
+  hits: () => number;
+  /** Lets the held answer go out. */
+  release: () => void;
+  stop: () => Promise<void>;
+}
+
+/** Starts the gated target on a loopback port. */
+async function startGatedTarget(): Promise<IGatedTarget> {
+  let hitCount = 0;
+  let release: () => void = () => undefined;
+  let markArrived: () => void = () => undefined;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const arrived = new Promise<void>((resolve) => {
+    markArrived = resolve;
+  });
+  const server = createHttpServer((request, response) => {
+    request.resume();
+    hitCount += 1;
+    markArrived();
+    void gate.then(() => response.writeHead(200, { 'Content-Type': 'application/json' }).end('{}'));
+  });
+  await new Promise<void>((resolve) => {
+    server.listen(0, '127.0.0.1', resolve);
+  });
+  const address = server.address();
+  const port = typeof address === 'object' && address !== null ? address.port : 0;
+  return {
+    origin: `http://127.0.0.1:${port}`,
+    arrived,
+    hits: () => hitCount,
+    release,
+    stop: async (): Promise<void> => {
+      release();
+      server.closeAllConnections();
+      await new Promise<void>((resolve) => {
+        server.close(() => resolve());
+      });
+    },
+  };
+}
+
 /** Every text a run leaves in Cloud Storage: the state and each report. */
 function readStoredTexts(gcs: FakeGcsServer): string[] {
   return [
@@ -436,128 +476,125 @@ describe('stainlex monitor serve, Cloud Run acceptance (F48, M16 task 1043)', ()
   });
 
   it('m16-cloud-run-acceptance-2: a second POST /run answers 429; a changed generation gives StateConflict and no overwrite', async () => {
+    const target = await startGatedTarget();
+    try {
+      const { core, gcs } = await startCore();
+      const hostProcess = new FakeHostProcess();
+      const { origin, exitCode } = await startServe(
+        core,
+        writeChecks(`${target.origin}/ok`),
+        hostProcess,
+      );
+
+      const firstRun = fetch(`${origin}/run`, { method: 'POST' });
+      await target.arrived;
+      const secondRun = await fetch(`${origin}/run`, { method: 'POST' });
+      const concurrentText = 'written by another runner';
+      gcs.seed('bucket', 'state.json', concurrentText);
+      target.release();
+      const firstResponse = await firstRun;
+
+      expect(secondRun.status).toBe(429);
+      expect(target.hits()).toBe(1);
+      expect(firstResponse.status).toBe(200);
+      expect(gcs.textOf('bucket', 'state.json')).toBe(concurrentText);
+      const [reportName = ''] = gcs.namesUnder('bucket', 'reports/');
+      expect(gcs.textOf('bucket', reportName)).toContain('Monitor/StateConflict');
+      hostProcess.emit('SIGTERM');
+      await exitCode;
+    } finally {
+      await target.stop();
+    }
+  });
+
+  it('m16-cloud-run-acceptance-3: a scripted check and a matchesSchema check pass through monitor serve', async ({
+    skip,
+  }) => {
+    skip(!existsSync(seededDeno), 'Deno not seeded; run pnpm seed:deno');
+    vi.stubEnv('STAINLEX_TOOLCHAIN_DENO', seededDeno);
+    vi.stubEnv('STAINLEX_DENO_DIR', seededDenoDirectory);
     const target = await createScriptedServer().start([
       {
         method: 'GET',
-        path: '/ok',
-        responses: [{ action: ScriptedAction.delayHeaders, status: 200, delayMs: 600, body: {} }],
+        path: '/items/7',
+        responses: [{ action: ScriptedAction.respond, status: 200, body: {} }],
+      },
+      {
+        method: 'GET',
+        path: '/accounts/a1',
+        responses: [
+          { action: ScriptedAction.respond, status: 200, body: { owner: { id: 'abc' } } },
+        ],
       },
     ]);
     stops.push(() => target.stop());
+    const directory = writeCheckFiles({
+      'scripted.monitor.yml': [
+        'name: scripted',
+        'schedule: { every: 1h }',
+        'steps:',
+        '  - request:',
+        '      method: GET',
+        `      url: ${target.origin}/items/{{itemId}}`,
+        '    scripts:',
+        '      before: "variables.set(\'itemId\', String(6 + 1));"',
+        '      after: "assert.equal(response.status, 200); log(\'script-ran\');"',
+        '',
+      ].join('\n'),
+      'schema.monitor.yml': [
+        'name: schema',
+        'schedule: { every: 1h }',
+        'environment: production',
+        'steps:',
+        '  - request:',
+        '      method: GET',
+        '      path: /accounts/a1',
+        '    assert:',
+        '      - matchesSchema: true',
+        '',
+      ].join('\n'),
+    });
+    copyFileSync(join(driftFixture, 'openapi.yml'), join(directory, 'openapi.yml'));
+    writeFileSync(
+      join(directory, 'stainless.yml'),
+      readFileSync(join(driftFixture, 'stainless.yml'), 'utf8').replace(
+        '__ORIGIN__',
+        target.origin,
+      ),
+    );
     const { core, gcs } = await startCore();
     const hostProcess = new FakeHostProcess();
-    const { origin, exitCode } = await startServe(
-      core,
-      writeChecks(`${target.origin}/ok`),
-      hostProcess,
-    );
+    const { origin, exitCode } = await startServe(core, directory, hostProcess, [
+      '--config',
+      join(directory, 'stainless.yml'),
+      '--spec',
+      join(directory, 'openapi.yml'),
+    ]);
 
-    const firstRun = fetch(`${origin}/run`, { method: 'POST' });
-    await vi.waitFor(() => expect(target.listRecordedRequests()).toHaveLength(1));
-    const secondRun = await fetch(`${origin}/run`, { method: 'POST' });
-    const concurrentText = 'written by another runner';
-    gcs.seed('bucket', 'state.json', concurrentText);
-    const firstResponse = await firstRun;
+    const response = await fetch(`${origin}/run`, { method: 'POST' });
 
-    expect(secondRun.status).toBe(429);
-    expect(target.listRecordedRequests()).toHaveLength(1);
-    expect(firstResponse.status).toBe(200);
-    expect(gcs.textOf('bucket', 'state.json')).toBe(concurrentText);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      checks: 2,
+      failed: 0,
+      messagesSent: 0,
+      isLeaseHeld: false,
+    });
+    expect(
+      target
+        .listRecordedRequests()
+        .map((request) => request.path)
+        .sort(),
+    ).toEqual(['/accounts/a1', '/items/7']);
+    expect(
+      readStoredState(gcs).state.checks.map((check) => [check.name, check.lastStatus]),
+    ).toEqual([
+      ['schema', MonitorCheckStatus.passed],
+      ['scripted', MonitorCheckStatus.passed],
+    ]);
     const [reportName = ''] = gcs.namesUnder('bucket', 'reports/');
-    expect(gcs.textOf('bucket', reportName)).toContain('Monitor/StateConflict');
+    expect(gcs.textOf('bucket', reportName)).toContain('script-ran');
     hostProcess.emit('SIGTERM');
     await exitCode;
-  });
-
-  it.skipIf(!existsSync(seededDeno))(
-    'm16-cloud-run-acceptance-3: a scripted check and a matchesSchema check pass through monitor serve',
-    async () => {
-      vi.stubEnv('STAINLEX_TOOLCHAIN_DENO', seededDeno);
-      vi.stubEnv('STAINLEX_DENO_DIR', seededDenoDirectory);
-      const target = await createScriptedServer().start([
-        {
-          method: 'GET',
-          path: '/items/7',
-          responses: [{ action: ScriptedAction.respond, status: 200, body: {} }],
-        },
-        {
-          method: 'GET',
-          path: '/accounts/a1',
-          responses: [
-            { action: ScriptedAction.respond, status: 200, body: { owner: { id: 'abc' } } },
-          ],
-        },
-      ]);
-      stops.push(() => target.stop());
-      const directory = writeCheckFiles({
-        'scripted.monitor.yml': [
-          'name: scripted',
-          'schedule: { every: 1h }',
-          'steps:',
-          '  - request:',
-          '      method: GET',
-          `      url: ${target.origin}/items/{{itemId}}`,
-          '    scripts:',
-          '      before: "variables.set(\'itemId\', String(6 + 1));"',
-          '      after: "assert.equal(response.status, 200); log(\'script-ran\');"',
-          '',
-        ].join('\n'),
-        'schema.monitor.yml': [
-          'name: schema',
-          'schedule: { every: 1h }',
-          'environment: production',
-          'steps:',
-          '  - request:',
-          '      method: GET',
-          '      path: /accounts/a1',
-          '    assert:',
-          '      - matchesSchema: true',
-          '',
-        ].join('\n'),
-      });
-      copyFileSync(join(driftFixture, 'openapi.yml'), join(directory, 'openapi.yml'));
-      writeFileSync(
-        join(directory, 'stainless.yml'),
-        readFileSync(join(driftFixture, 'stainless.yml'), 'utf8').replace(
-          '__ORIGIN__',
-          target.origin,
-        ),
-      );
-      const { core, gcs } = await startCore();
-      const hostProcess = new FakeHostProcess();
-      const { origin, exitCode } = await startServe(core, directory, hostProcess, [
-        '--config',
-        join(directory, 'stainless.yml'),
-        '--spec',
-        join(directory, 'openapi.yml'),
-      ]);
-
-      const response = await fetch(`${origin}/run`, { method: 'POST' });
-
-      expect(response.status).toBe(200);
-      expect(await response.json()).toEqual({
-        checks: 2,
-        failed: 0,
-        messagesSent: 0,
-        isLeaseHeld: false,
-      });
-      expect(
-        target
-          .listRecordedRequests()
-          .map((request) => request.path)
-          .sort(),
-      ).toEqual(['/accounts/a1', '/items/7']);
-      expect(
-        readStoredState(gcs).state.checks.map((check) => [check.name, check.lastStatus]),
-      ).toEqual([
-        ['schema', MonitorCheckStatus.passed],
-        ['scripted', MonitorCheckStatus.passed],
-      ]);
-      const [reportName = ''] = gcs.namesUnder('bucket', 'reports/');
-      expect(gcs.textOf('bucket', reportName)).toContain('script-ran');
-      hostProcess.emit('SIGTERM');
-      await exitCode;
-    },
-    60_000,
-  );
+  }, 60_000);
 });
