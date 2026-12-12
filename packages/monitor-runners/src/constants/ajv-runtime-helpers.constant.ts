@@ -4,7 +4,8 @@ import fastDeepEqual from 'fast-deep-equal';
 import type { IAjvRuntimeHelpers } from '../interfaces/i-ajv-runtime-helpers.js';
 
 /**
- * The Ajv runtime helpers each prebuilt runtime bundles and exports (M16 spike 1002).
+ * The Ajv runtime helpers each runtime entry bundles and passes to its data module's validator factory (M16 spike
+ * 1002).
  *
  * @remarks
  * `ucs2length` is the `default` export of Ajv's CommonJS module, which is what Ajv's standalone code reads. `equal` is

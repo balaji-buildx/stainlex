@@ -1,6 +1,6 @@
 /**
- * Builds a Workers runtime from one entry and refuses it when it imports a Node built-in, calls `eval` or
- * `new Function`, or names `Buffer`.
+ * Builds a Workers runtime from one entry and refuses it when it imports or `require`s a Node built-in, calls
+ * `__require`, `eval` or `new Function`, or names `Buffer`, `process` or `setImmediate`.
  *
  * @throws Error naming the entry and every finding; nothing is written then.
  */

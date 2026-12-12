@@ -117,4 +117,5 @@ The packages the monitor's run path reaches, `config`, `conformance`, `openapi`,
 `source-positions`, `writer-kit` and `monitor`, declare `"sideEffects": false`, so the Workers runtime build drops the
 modules the run never reaches, with their Node built-ins. A module of these packages therefore has no top-level side
 effect: no global or prototype change, no registration, no import for effect alone. A module the run does reach imports
-no Node built-in and names no `Buffer`; the runtime build's scan fails on either, and on `eval` and `new Function`.
+no Node built-in (imported or `require`d) and names no `Buffer`, `process` or `setImmediate`; the runtime build's scan
+fails on any of them, and on `eval`, `new Function` and esbuild's `__require(`.
