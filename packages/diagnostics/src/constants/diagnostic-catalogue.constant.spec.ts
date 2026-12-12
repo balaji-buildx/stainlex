@@ -157,6 +157,46 @@ describe('diagnosticCatalogue', () => {
       owner: 'F48',
     });
   });
+
+  it('catalogues Monitor/BundleScriptUnsupported at Error, owner F48', () => {
+    expect(diagnosticCatalogue).toContainEqual({
+      code: 'Monitor/BundleScriptUnsupported',
+      allowedSeverities: [DiagnosticSeverity.error],
+      owner: 'F48',
+    });
+  });
+
+  it('catalogues Monitor/BundleTooLarge at Error, owner F48', () => {
+    expect(diagnosticCatalogue).toContainEqual({
+      code: 'Monitor/BundleTooLarge',
+      allowedSeverities: [DiagnosticSeverity.error],
+      owner: 'F48',
+    });
+  });
+
+  it('catalogues Monitor/RunLeaseHeld at Warning, owner F48', () => {
+    expect(diagnosticCatalogue).toContainEqual({
+      code: 'Monitor/RunLeaseHeld',
+      allowedSeverities: [DiagnosticSeverity.warning],
+      owner: 'F48',
+    });
+  });
+
+  it('catalogues Monitor/StateConflict at Warning, owner F48', () => {
+    expect(diagnosticCatalogue).toContainEqual({
+      code: 'Monitor/StateConflict',
+      allowedSeverities: [DiagnosticSeverity.warning],
+      owner: 'F48',
+    });
+  });
+
+  it('catalogues Monitor/StateUnwritable at Error, owner F48', () => {
+    expect(diagnosticCatalogue).toContainEqual({
+      code: 'Monitor/StateUnwritable',
+      allowedSeverities: [DiagnosticSeverity.error],
+      owner: 'F48',
+    });
+  });
 });
 
 describe('severityRank', () => {
