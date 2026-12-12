@@ -39,7 +39,7 @@ export async function buildScratchRuntimes(scratchRoot: string): Promise<string>
  * @param destination - where the filled copy goes.
  * @param origins - the origin each placeholder stands for, by placeholder name (`PRIMARY_ORIGIN` for `__PRIMARY_ORIGIN__`).
  */
-function copyFilledFixture(
+export function copyFilledFixture(
   fixtureDirectory: string,
   destination: string,
   origins: Readonly<Record<string, string>>,
