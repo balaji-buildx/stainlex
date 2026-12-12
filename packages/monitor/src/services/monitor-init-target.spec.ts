@@ -128,6 +128,30 @@ describe('monitor init for the serverless targets', () => {
     expect(existsSync(join(root, 'template.yaml'))).toBe(false);
   });
 
+  it.each(['ScheduleState', '__'])(
+    'refuses the environment name %s, whose CloudFormation parameter id is empty or taken',
+    (name) => {
+      const root = newRoot();
+      const outcome = new MonitorInitService(
+        buildCheckFileLoader(),
+        new ScheduleService(),
+        new CheckFileWriterService(root),
+        '1.2.3',
+      ).init({
+        ci: MonitorRunnerTarget.awsLambda,
+        checkDirectory: writeMonitorDirectory({
+          'a.monitor.yml': check.replace('ZED_KEY', name),
+        }),
+        outputPath: null,
+      });
+      expect(outcome.isFailing).toBe(true);
+      expect(outcome.diagnostics.map((diagnostic) => diagnostic.code)).toEqual([
+        'Monitor/InitParameterIdCollision',
+      ]);
+      expect(existsSync(join(root, 'template.yaml'))).toBe(false);
+    },
+  );
+
   it('writes the same bytes twice', () => {
     for (const [target, files] of Object.entries(serverlessFiles)) {
       const first = newRoot();

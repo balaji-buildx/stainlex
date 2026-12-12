@@ -7,6 +7,8 @@
 # runner. Build the bundle with `stainlex monitor bundle --target aws-lambda`, keep this file beside its `function/`
 # directory (or edit `CodeUri`), then run `sam deploy --guided` and give each parameter below its value. No value is
 # ever written here: each environment name the checks read is a masked parameter mapped to a function variable.
+# `NoEcho` masks the parameter at deploy, but the value is still stored in the function's environment variables, so
+# anyone who can read the function's configuration can read it.
 # Instead of typing a value, a parameter may carry a Secrets Manager dynamic reference,
 # `{{resolve:secretsmanager:secret-id:SecretString:json-key}}` (raw 12 G6; UNCONFIRMED: that `NoEcho` masks a
 # parameter value, raw 12 G6, and that a parameter value may hold a dynamic reference).
@@ -112,8 +114,8 @@ Resources:
           - ServerSideEncryptionByDefault:
               SSEAlgorithm: AES256
 
-  # The function's role reaches this one bucket and nothing else. `bucket` and `bucket/*` are both needed:
-  # `ListBucket` is on the bucket, the object actions on its keys.
+  # The function's role reaches this one bucket and nothing else. One statement lists both `bucket` and `bucket/*`:
+  # `ListBucket` acts on the bucket and the object actions on its keys, so each ARN is needed.
   MonitorRole:
     Type: AWS::IAM::Role
     Properties:

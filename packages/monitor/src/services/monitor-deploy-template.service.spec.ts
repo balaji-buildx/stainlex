@@ -103,6 +103,46 @@ ${deployEnvironmentParameterIdSlot}
     expect(service.findParameterIdCollisions(template, ['A_B', 'C_D'])).toEqual([]);
   });
 
+  it('writes a name that holds slot text as it is, in the id slot and the name slot', () => {
+    const template = `# ${deployEnvironmentRepeatBegin}
+${deployEnvironmentParameterIdSlot}: ${deployEnvironmentNameSlot}
+# ${deployEnvironmentRepeatEnd}
+`;
+    expect(service.fill(template, [deployEnvironmentParameterIdSlot], '1.2.3')).toBe(
+      `ENVIRONMENTPARAMETERID: ${deployEnvironmentParameterIdSlot}
+`,
+    );
+  });
+
+  it('finds a name whose id is empty', () => {
+    const template = `# ${deployEnvironmentRepeatBegin}
+${deployEnvironmentParameterIdSlot}:
+# ${deployEnvironmentRepeatEnd}
+`;
+    expect(service.findParameterIdCollisions(template, ['__', 'OK'])).toEqual([['__']]);
+  });
+
+  it('finds a name whose id the template already uses, read from its Parameters and Resources', () => {
+    const template = `Parameters:
+  ScheduleState:
+    Type: String
+  # ${deployEnvironmentRepeatBegin}
+  ${deployEnvironmentParameterIdSlot}:
+    Type: String
+  # ${deployEnvironmentRepeatEnd}
+Resources:
+  MonitorBucket:
+    Type: AWS::S3::Bucket
+`;
+    expect(
+      service.findParameterIdCollisions(template, ['MonitorBucket', 'Monitor_Bucket', 'Other']),
+    ).toEqual([['MonitorBucket', 'Monitor_Bucket']]);
+    expect(service.findParameterIdCollisions(template, ['ScheduleState', 'OK'])).toEqual([
+      ['ScheduleState'],
+    ]);
+    expect(service.findParameterIdCollisions(template, ['OK'])).toEqual([]);
+  });
+
   it('finds no collision in a template that has no id slot', () => {
     expect(service.findParameterIdCollisions('x\n', ['A_B', 'AB'])).toEqual([]);
   });

@@ -137,9 +137,10 @@ describe('the AWS SAM template', () => {
       's3:PutObject',
     ]);
     const resources = statements.flatMap((statement) => statement.Resource);
-    expect(resources).toEqual(expect.arrayContaining([{ 'Fn::GetAtt': ['MonitorBucket', 'Arn'] }]));
-    expect(JSON.stringify(resources)).not.toContain('"*"');
-    expect(JSON.stringify(resources).match(/MonitorBucket/g)).toHaveLength(resources.length);
+    expect(resources).toEqual([
+      { 'Fn::GetAtt': ['MonitorBucket', 'Arn'] },
+      { 'Fn::Sub': `\${MonitorBucket.Arn}/*` },
+    ]);
   });
 
   it('names the runner variables as the one copy does and leaves MONITOR_ENVIRONMENT commented', () => {

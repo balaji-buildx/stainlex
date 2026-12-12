@@ -56,16 +56,20 @@ export class MonitorInitService {
    * @param request - the target, the checks' directory and the output path.
    * @returns the outcome. Loader diagnostics and, for a CI provider, one `Monitor/ScheduleBelowRunnerMinimum`
    *   warning per check under five minutes are included; any of the target's files already existing raises
-   *   `Monitor/InitTargetExists` naming it and nothing is written.
+   *   `Monitor/InitTargetExists` naming it and nothing is written. A serverless template whose environment names
+   *   cannot each become a distinct parameter id raises `Monitor/InitParameterIdCollision`, and nothing is written.
    */
   init(request: IMonitorInitRequest): IMonitorWriteOutcome {
     const load = this.checkFileLoaderService.load(request.checkDirectory);
     const target = monitorWorkflowTargets[request.ci];
     const names = this.collectEnvironmentNames(load);
-    const templates = target.files.map((file) => this.readTemplate(file.templateFileName));
+    const templates = target.files.map((file) => ({
+      file,
+      text: this.readTemplate(file.templateFileName),
+    }));
     const collidingNames = target.isServerless
-      ? templates.flatMap((template) =>
-          this.monitorDeployTemplateService.findParameterIdCollisions(template, names),
+      ? templates.flatMap(({ text }) =>
+          this.monitorDeployTemplateService.findParameterIdCollisions(text, names),
         )
       : [];
     if (collidingNames.length > 0) {
@@ -75,9 +79,9 @@ export class MonitorInitService {
       ];
       return { plannedPaths: [], writtenPaths: [], diagnostics, isFailing: true };
     }
-    const files = target.files.map((file, index): IPlannedFile => ({
+    const files = templates.map(({ file, text }): IPlannedFile => ({
       path: this.resolveOutputPath(target.isServerless, file.defaultPath, request.outputPath),
-      text: this.fillTemplate(request.ci, templates[index] ?? '', names),
+      text: this.fillTemplate(request.ci, text, names),
       check: null,
     }));
     const existingPaths = this.checkFileWriterService.findExistingPaths(files);
@@ -207,12 +211,12 @@ export class MonitorInitService {
     );
   }
 
-  /** @returns the `Monitor/InitParameterIdCollision` error naming the environment names that share one id. */
+  /** @returns the `Monitor/InitParameterIdCollision` error naming the environment names that cannot get distinct ids. */
   private buildCollisionDiagnostic(names: readonly string[]): IDiagnostic {
     return this.buildDiagnostic(
       'Monitor/InitParameterIdCollision',
       DiagnosticSeverity.error,
-      `The environment names ${names.join(', ')} map to one CloudFormation parameter id (letters and digits only), so nothing was written. Rename one of them in the checks.`,
+      `The environment names ${names.join(', ')} cannot each become a distinct CloudFormation parameter id: an id keeps only letters and digits, may not be empty and may not repeat another name's id or one the template already uses. Nothing was written. Rename them in the checks.`,
     );
   }
 
