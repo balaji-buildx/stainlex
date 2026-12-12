@@ -61,6 +61,8 @@ const projectRoot = resolveProjectRoot();
  * `node.http-requester.ts`, `node.slack-notifier.ts`, `file.monitor-state-store.ts`, `deno.script-sandbox.ts` and
  * `node.timer.ts` (the monitor's adapters behind its ports, F48 task 905) and
  * `file.run-report-store.ts` (the `IRunReportStore` adapter, M16 task 1005).
+ * `ajv-compiling.validator-source.ts` and `precompiled.validator-source.ts` (the monitor's `ISchemaValidatorSource`,
+ * M16 task 1006).
  * `*.spec-support.ts` holds fixtures shared by specs, and sits in `services/` beside the specs that
  * load it.
  */
@@ -92,6 +94,7 @@ const folderBySuffix = [
   { suffix: '.run-report-store.ts', folder: 'services' },
   { suffix: '.script-sandbox.ts', folder: 'services' },
   { suffix: '.timer.ts', folder: 'services' },
+  { suffix: '.validator-source.ts', folder: 'services' },
   { suffix: '.spec-support.ts', folder: 'services' },
   { suffix: '.port.ts', folder: 'ports' },
   { suffix: '.enum.ts', folder: 'enums' },

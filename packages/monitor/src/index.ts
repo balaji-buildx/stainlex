@@ -70,6 +70,12 @@ export type { IMonitorStateWriteOutcome } from './interfaces/i-monitor-state-wri
 export type { IScriptSandbox } from './ports/script-sandbox.port.js';
 export type { ISlackNotifier } from './ports/slack-notifier.port.js';
 export type { ITimer } from './ports/timer.port.js';
+export type { ISchemaValidatorSource } from './ports/schema-validator-source.port.js';
+export type { IDocumentValidator } from './interfaces/i-document-validator.js';
+export type { IPrecompiledValidators } from './interfaces/i-precompiled-validators.js';
+export type { IResponseValidatorLookup } from './interfaces/i-response-validator-lookup.js';
+export { AjvCompilingValidatorSource } from './services/ajv-compiling.validator-source.js';
+export { PrecompiledValidatorSource } from './services/precompiled.validator-source.js';
 export { monitorCheckFileSchema } from './schemas/monitor-check-file.schema.js';
 export { monitorEnvironmentsFileSchema } from './schemas/monitor-environments-file.schema.js';
 export { defaultStepTimeoutMs } from './constants/monitor-defaults.constant.js';

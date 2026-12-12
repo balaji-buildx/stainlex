@@ -29,6 +29,7 @@ import type { IMonitorStateStore } from '../ports/monitor-state-store.port.js';
 import { monitorRunReportSchema } from '../schemas/monitor-run-report.schema.js';
 import { FakeClock, FakeTimer } from '../test-support/fake-time.spec-support.js';
 import { LoopbackOnlyHttpRequester } from '../test-support/loopback-only.spec-support.js';
+import { AjvCompilingValidatorSource } from './ajv-compiling.validator-source.js';
 import { buildCheckFileLoader, writeMonitorDirectory } from './check-file-loader.spec-support.js';
 import { CheckRunService } from './check-run.service.js';
 import { FileRunReportStore } from './file.run-report-store.js';
@@ -102,7 +103,7 @@ interface IRunMonitorOverrides {
 class AnsweringStateStore implements IMonitorStateStore {
   readonly writtenRevisions: Array<string | null> = [];
 
-  private readonly inner = new JsonFileMonitorStateStore();
+  private readonly inner = new JsonFileMonitorStateStore(new AjvCompilingValidatorSource());
 
   constructor(private readonly outcome: IMonitorStateWriteOutcome) {}
 
@@ -191,10 +192,11 @@ async function runMonitor(
     new NotificationService(new WebhookSlackNotifier(sender), timer, new SecretRedactionService()),
     {
       clock,
-      stateStore: overrides.stateStore ?? new JsonFileMonitorStateStore(),
+      stateStore:
+        overrides.stateStore ?? new JsonFileMonitorStateStore(new AjvCompilingValidatorSource()),
       reportStore: new FileRunReportStore(),
       loadApiModel: loader,
-      specPointerService: new SpecPointerService(),
+      validatorSource: new AjvCompilingValidatorSource(),
     },
   );
   const request: IMonitorRunRequest = {

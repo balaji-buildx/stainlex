@@ -1,12 +1,13 @@
-import { Ajv, type ErrorObject, type Options, type ValidateFunction } from 'ajv';
-import { Ajv2020 } from 'ajv/dist/2020.js';
+import type { ErrorObject } from 'ajv';
 import { type IJsonObject, isJsonObject, type JsonValue } from '@stainlex/config';
-import type { ISpecDocument, SpecPointerService } from '@stainlex/openapi';
+import type { SpecPointerService } from '@stainlex/openapi';
 
-import { OpenApiSchemaTranslatorService } from './openapi-schema-translator.service.js';
+import type { IDocumentValidator } from '../interfaces/i-document-validator.js';
 import type { IMonitorApiModel } from '../interfaces/i-monitor-api-model.js';
 import type { IOperationReference } from '../interfaces/i-operation-reference.js';
 import type { IResolvedResponseSchema } from '../interfaces/i-resolved-response-schema.js';
+import type { IResponseValidatorLookup } from '../interfaces/i-response-validator-lookup.js';
+import type { ISchemaValidatorSource } from '../ports/schema-validator-source.port.js';
 
 /** The most Ajv errors a failure text names (appendix A.6). */
 const maxReportedErrors = 3;
@@ -18,30 +19,12 @@ const jsonMediaType = 'application/json';
  * Finds an operation's response schema in the raw spec and checks a response body against it (appendix A.6).
  *
  * @remarks
- * Stateless: the run's Ajv instance and its compiled-schema cache are passed in from the run context.
+ * Stateless: the run's validator source and its lookup cache are passed in from the run context. It never compiles;
+ * the source does (M16), so no Ajv code runs here.
  */
 export class ResponseSchemaService {
-  private readonly translator = new OpenApiSchemaTranslatorService();
-
   /** @param pointers - the one shared pointer service, which reads the spec and the body by JSON pointer. */
   constructor(private readonly pointers: SpecPointerService) {}
-
-  /**
-   * Builds the run's one Ajv instance for the spec's OpenAPI version.
-   *
-   * @remarks
-   * An OpenAPI 3.1 spec gets Ajv's 2020-12 build, so its 2020-12 keywords are enforced; a 3.0 spec gets the draft-07
-   * build. Both read `nullable` natively (spike 901). Strict mode is off because specs carry OpenAPI-only keywords
-   * (`example`, `xml`, `components` on the root) and formats Ajv does not know; every error is collected so a failure
-   * can name the first three. `discriminator` is removed by the translator, not enabled here.
-   *
-   * @param version - the spec's `openapiVersion`.
-   * @returns an Ajv instance for `IStepContext.ajv`.
-   */
-  createAjv(version: ISpecDocument['openapiVersion']): Ajv {
-    const options: Options = { strict: false, allErrors: true, logger: false };
-    return version === '3.1' ? new Ajv2020(options) : new Ajv(options);
-  }
 
   /**
    * Finds the schema an operation declares for a status.
@@ -81,31 +64,40 @@ export class ResponseSchemaService {
     return {
       pointer: `${pointer}/content/${jsonMediaType.replace('/', '~1')}/schema`,
       schema: components === undefined ? media : { ...media, components },
+      openapiVersion: apiModel.spec.openapiVersion,
     };
   }
 
   /**
-   * Checks a body against a resolved schema.
+   * Looks up a resolved schema's validator, once per pointer per run.
    *
    * @param schema - the resolved schema.
+   * @param source - the run's validator source.
+   * @param cache - the run's lookups by pointer; a miss asks the source and is stored, a missing validator included.
+   * @returns the validator, or `null` with the reason the assertion is skipped.
+   */
+  lookUp(
+    schema: IResolvedResponseSchema,
+    source: ISchemaValidatorSource,
+    cache: Map<string, IResponseValidatorLookup>,
+  ): IResponseValidatorLookup {
+    let lookup = cache.get(schema.pointer);
+    if (lookup === undefined) {
+      lookup = source.responseSchema(schema);
+      cache.set(schema.pointer, lookup);
+    }
+    return lookup;
+  }
+
+  /**
+   * Checks a body with a response schema's validator.
+   *
+   * @param validator - the schema's validator.
    * @param body - the parsed response body.
-   * @param ajv - the run's Ajv instance.
-   * @param cache - the run's compiled schemas by pointer; a miss is translated for Ajv, compiled and stored.
-   * @throws Error when Ajv cannot compile the schema.
    * @returns one line per violation, the first three, such as `at /owner/id: expected string, got 42`; empty when
    *   the body matches.
    */
-  validate(
-    schema: IResolvedResponseSchema,
-    body: JsonValue,
-    ajv: Ajv,
-    cache: Map<string, ValidateFunction>,
-  ): readonly string[] {
-    let validator = cache.get(schema.pointer);
-    if (validator === undefined) {
-      validator = ajv.compile(this.translator.translate(schema.schema));
-      cache.set(schema.pointer, validator);
-    }
+  validate(validator: IDocumentValidator<JsonValue>, body: JsonValue): readonly string[] {
     if (validator(body)) {
       return [];
     }
