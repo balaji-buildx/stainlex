@@ -3,9 +3,10 @@
  * `require`s them, and a runtime has no `node_modules` to load them from.
  *
  * @remarks
- * Each prebuilt runtime bundles them and exports them as `ajvRuntimeHelpers`, so a bundle's `monitor-data.mjs` takes
- * them from the runtime: `require("ajv/dist/runtime/<name>").default` in Ajv's output becomes
- * `ajvRuntimeHelpers.<name>`.
+ * Each runtime entry bundles them (`ajvRuntimeHelpers`) and passes them in: a bundle's `monitor-data.mjs` exports the
+ * factory `createPrecompiledValidators(helpers)` (task 1011), in whose Ajv code
+ * `require("ajv/dist/runtime/<name>").default` becomes `helpers.<name>`, and the entry calls it with this object. The
+ * runtime exports only its handler, so the data module never imports the runtime back.
  */
 export interface IAjvRuntimeHelpers {
   /** `ajv/dist/runtime/ucs2length`: a string's length in Unicode code points, for `minLength` and `maxLength`. */

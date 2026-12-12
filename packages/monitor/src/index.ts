@@ -18,7 +18,7 @@ export { ComparisonOperator } from './enums/comparison-operator.enum.js';
 export { ExtractionSource } from './enums/extraction-source.enum.js';
 export { FailureClass } from './enums/failure-class.enum.js';
 export { MonitorCheckStatus } from './enums/monitor-check-status.enum.js';
-export { MonitorCiProvider } from './enums/monitor-ci-provider.enum.js';
+export { MonitorRunnerTarget } from './enums/monitor-runner-target.enum.js';
 export { MonitorFailureKind } from './enums/monitor-failure-kind.enum.js';
 export { MonitorNotificationStatus } from './enums/monitor-notification-status.enum.js';
 export { MonitorNotifyMode } from './enums/monitor-notify-mode.enum.js';
