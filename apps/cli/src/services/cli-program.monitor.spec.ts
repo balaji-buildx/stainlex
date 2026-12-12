@@ -239,6 +239,19 @@ describe('stainlex monitor', () => {
     ]);
   });
 
+  it('rejects --target together with --ci as a usage error', async () => {
+    const { exitCode } = await runCli([
+      'monitor',
+      'init',
+      '--target',
+      'aws-lambda',
+      '--ci',
+      'github',
+    ]);
+
+    expect(exitCode).toBe(ExitCode.usage);
+  });
+
   it('rejects an unknown --target for monitor init', async () => {
     const { exitCode } = await runCli(['monitor', 'init', '--target', 'heroku']);
 

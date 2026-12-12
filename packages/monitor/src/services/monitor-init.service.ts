@@ -67,15 +67,20 @@ export class MonitorInitService {
       text: this.fillTemplate(request.ci, file.templateFileName, names),
       check: null,
     }));
-    const outcome = this.checkFileWriterService.writeAll(files, false);
+    const existingPaths = this.checkFileWriterService.findExistingPaths(files);
+    const outcome: IMonitorWriteOutcome =
+      existingPaths.length > 0
+        ? {
+            plannedPaths: [],
+            writtenPaths: [],
+            diagnostics: existingPaths.map((path) => this.buildExistsDiagnostic(path)),
+            isFailing: true,
+          }
+        : this.checkFileWriterService.writeAll(files, false);
     const belowMinimum = target.isServerless
       ? []
       : load.checks.flatMap((check) => this.warnIfBelowMinimum(check));
-    const diagnostics = [
-      ...load.diagnostics,
-      ...belowMinimum,
-      ...outcome.diagnostics.map((diagnostic) => this.toInitDiagnostic(diagnostic)),
-    ];
+    const diagnostics = [...load.diagnostics, ...belowMinimum, ...outcome.diagnostics];
     return {
       ...outcome,
       diagnostics,
@@ -176,12 +181,8 @@ export class MonitorInitService {
     ];
   }
 
-  /** @returns the writer's refusal as `Monitor/InitTargetExists` naming the file; any other diagnostic unchanged. */
-  private toInitDiagnostic(diagnostic: IDiagnostic): IDiagnostic {
-    if (diagnostic.code !== 'Monitor/ImportTargetExists') {
-      return diagnostic;
-    }
-    const path = diagnostic.message.slice(0, diagnostic.message.indexOf(' already exists'));
+  /** @returns the `Monitor/InitTargetExists` error naming the file that already exists. */
+  private buildExistsDiagnostic(path: string): IDiagnostic {
     return this.buildDiagnostic(
       'Monitor/InitTargetExists',
       DiagnosticSeverity.error,

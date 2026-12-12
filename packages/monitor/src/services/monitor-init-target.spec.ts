@@ -91,6 +91,18 @@ describe('monitor init for the serverless targets', () => {
     expect(readFileSync(existing, 'utf8')).toBe('mine');
   });
 
+  it('names a path that contains " already exists" whole', () => {
+    const root = newRoot();
+    const output = 'a already exists b';
+    mkdirSync(join(root, output), { recursive: true });
+    writeFileSync(join(root, output, 'wrangler.toml'), 'mine');
+    const outcome = run(MonitorRunnerTarget.cloudflareWorkers, root, output);
+    expect(outcome.diagnostics.map((diagnostic) => diagnostic.message)).toEqual([
+      expect.stringContaining(`${output}/wrangler.toml already exists and was not overwritten.`),
+    ]);
+    expect(existsSync(join(root, output, 'monitor-d1-schema.sql'))).toBe(false);
+  });
+
   it('writes the same bytes twice', () => {
     for (const [target, files] of Object.entries(serverlessFiles)) {
       const first = newRoot();

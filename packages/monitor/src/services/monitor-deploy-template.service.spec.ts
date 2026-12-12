@@ -40,6 +40,47 @@ describe('MonitorDeployTemplateService', () => {
     expect(service.fill(template, [], '1.2.3')).toBe('v 1.2.3\nagain 1.2.3\n');
   });
 
+  it('leaves an environment name equal to a slot as it is', () => {
+    const template = `# ${deployEnvironmentRepeatBegin}
+${deployEnvironmentNameSlot}
+# ${deployEnvironmentRepeatEnd}
+`;
+    expect(service.fill(template, [deployVersionSlot], '1.2.3')).toBe(`${deployVersionSlot}
+`);
+  });
+
+  it('refuses a begin marker with no end marker', () => {
+    expect(() =>
+      service.fill(
+        `# ${deployEnvironmentRepeatBegin}
+x
+`,
+        ['A'],
+        '1.2.3',
+      ),
+    ).toThrow(deployEnvironmentRepeatEnd);
+    expect(() =>
+      service.fill(
+        `# ${deployEnvironmentRepeatBegin}
+# ${deployEnvironmentRepeatBegin}
+`,
+        [],
+        '1.2.3',
+      ),
+    ).toThrow(deployEnvironmentRepeatEnd);
+  });
+
+  it('refuses an end marker with no begin marker', () => {
+    expect(() =>
+      service.fill(
+        `# ${deployEnvironmentRepeatEnd}
+`,
+        [],
+        '1.2.3',
+      ),
+    ).toThrow(deployEnvironmentRepeatBegin);
+  });
+
   it('leaves an empty template empty', () => {
     expect(service.fill('', ['A'], '1.2.3')).toBe('');
   });

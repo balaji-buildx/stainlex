@@ -33,9 +33,9 @@ export class MonitorInitCommandService {
       .command('init')
       .description('Write the deploy files that run the checks on a schedule, never over a file.')
       .addOption(
-        new Option('--target <target>', 'what to write the deploy files for').choices(
-          Object.values(MonitorRunnerTarget),
-        ),
+        new Option('--target <target>', 'what to write the deploy files for')
+          .choices(Object.values(MonitorRunnerTarget))
+          .conflicts('ci'),
       )
       .addOption(
         new Option('--ci <target>', 'an alias of --target')
@@ -43,7 +43,10 @@ export class MonitorInitCommandService {
           .hideHelp(),
       )
       .option('--dir <dir>', 'the directory of the check files', monitorDefaultCheckDirectory)
-      .option('--output <file>', "where to write the workflow (default: the provider's path)")
+      .option(
+        '--output <path>',
+        "the workflow file for a CI target, or the directory the files go under for a serverless one (default: the target's own paths)",
+      )
       .action((options: IMonitorInitCommandOptions, command: Command) => {
         const { format } = command.optsWithGlobals<ICliOptions>();
         const target = options.target ?? options.ci;
