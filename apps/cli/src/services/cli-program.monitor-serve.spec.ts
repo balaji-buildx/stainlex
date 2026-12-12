@@ -18,6 +18,7 @@ import {
   AjvCompilingValidatorSource,
   JsonFileMonitorStateStore,
   FileRunReportStore,
+  type ISlackWebhookBody,
   MonitorCheckStatus,
   NodeHttpRequester,
   parseMonitorStateText,
@@ -42,7 +43,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { CliProgramService } from './cli-program.service.js';
 import { CapturingReporter, FakeHostProcess } from './cli-program.spec-support.js';
-import type { ISlackBody } from '../interfaces/i-slack-body.js';
 import { ExitCodeService } from './exit-code.service.js';
 
 /** The checkout, where `pnpm seed:deno` puts Deno and its cache. */
@@ -321,8 +321,8 @@ function healthCheckText(origin: string): string {
 
 /** The `Status` field of the card a Slack body carries. */
 function readCardStatus(body: string): string | undefined {
-  const [card] = (JSON.parse(body) as ISlackBody).attachments;
-  return card?.fields.find((field) => field.title === 'Status')?.value;
+  const [card] = (JSON.parse(body) as ISlackWebhookBody).attachments;
+  return card?.fields?.find((field) => field.title === 'Status')?.value;
 }
 
 /** Reads the stored state with the validator `monitor serve` uses. */
