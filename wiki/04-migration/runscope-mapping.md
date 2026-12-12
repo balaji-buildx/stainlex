@@ -52,7 +52,7 @@ written as a plain string as well as an array, a variable `name` of `null`, and 
 They also showed the secret scan moving benign values: JIRA body keys such as `propertyKey` and `fieldKey`, camel-case
 URL path segments, image URLs and `{{random_int(1,20)}}`. The maintainer ruled (fix round 4, 2026-12-12) to keep
 base detection for names: every name with `auth`, `token`, `secret`, `password`, `key`, `cookie`, `session` or
-`signature` in it is secret whatever its value, so `propertyKey: comment-prop` and `merchantKey: abcdefgh` move too: a
+`signature` in it (and, from fix round 5, `pwd`, `passwd`, `passphrase` or `credential`) is secret whatever its value, so `propertyKey: comment-prop` and `merchantKey: abcdefgh` move too: a
 false positive costs one environment variable, a miss leaks a secret. The entropy test (20 or more characters, no
 whitespace, 4 bits per character) skips only URLs, whose query values are judged by parameter name, camel-case words
 and whole template-function calls, so path segments, image URLs and `{{random_int(1,20)}}` stay. The gate spec plants these shapes and asserts none is written (F48 acceptance 7). Runscope's built-in template functions, of which only `random_int` is seen

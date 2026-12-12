@@ -1,9 +1,11 @@
 /**
  * Key, header and variable names that hold a secret, whatever their value (design §11, ruled 2026-12-10; the
  * maintainer's ruling of fix round 4, 2026-12-12, keeps every `key` name: a false positive such as `propertyKey` costs
- * one environment variable, a miss leaks a secret).
+ * one environment variable, a miss leaks a secret). Fix round 5 adds `pwd`, `passwd`, `passphrase` and `credential`;
+ * a bare `pass` is left out, as it would match `bypass` and `passenger`.
  */
-export const secretNamePattern = /auth|token|secret|password|key|cookie|session|signature/i;
+export const secretNamePattern =
+  /auth|token|secret|password|passwd|passphrase|pwd|credential|key|cookie|session|signature/i;
 
 /**
  * Long values the entropy test never judges a secret (fix round 3, 2026-12-12): a URL, whose secret parts the URL

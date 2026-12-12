@@ -17,6 +17,11 @@ describe('SecretShapeService', () => {
     'propertyKey',
     'key',
     'password',
+    'pwd',
+    'pwdShort',
+    'passwd',
+    'passphrase',
+    'credentials',
     'sessionId',
     'client_secret',
     'Set-Cookie',
@@ -24,7 +29,7 @@ describe('SecretShapeService', () => {
     expect(secretShape.isSecretName(name)).toBe(true);
   });
 
-  it.each(['Content-Type', 'Accept', 'cardId', 'description'])(
+  it.each(['Content-Type', 'Accept', 'cardId', 'description', 'bypass', 'passenger'])(
     'does not know %s as a secret name',
     (name) => {
       expect(secretShape.isSecretName(name)).toBe(false);

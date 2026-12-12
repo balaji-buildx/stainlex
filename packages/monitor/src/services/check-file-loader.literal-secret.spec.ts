@@ -61,4 +61,35 @@ describe('CheckFileLoaderService, literal secrets (fix round 3)', () => {
       .diagnostics.map(({ code, location }) => `${code} ${location.config?.keyPath ?? ''}`);
     expect(warned).toEqual(['Monitor/LiteralSecret steps[0].request.json.merchantKey']);
   });
+
+  it('warns on a short value under pwd, passwd, passphrase and credential (fix round 5)', () => {
+    const directory = writeMonitorDirectory({
+      'short.monitor.yml': [
+        'name: short',
+        'steps:',
+        '  - request:',
+        '      method: POST',
+        '      url: "https://api.example.test/login"',
+        '      json:',
+        '        pwdShort: pwdq0004',
+        '        passwd: hunter2',
+        '        passphrase: open sesame',
+        '        credential: c1',
+        '',
+      ].join('\n'),
+    });
+
+    const warned = loader
+      .load(directory)
+      .diagnostics.filter(({ code }) => code === 'Monitor/LiteralSecret')
+      .map(({ location }) => location.config?.keyPath);
+    expect(warned.sort()).toEqual(
+      [
+        'steps[0].request.json.credential',
+        'steps[0].request.json.passphrase',
+        'steps[0].request.json.passwd',
+        'steps[0].request.json.pwdShort',
+      ].sort(),
+    );
+  });
 });

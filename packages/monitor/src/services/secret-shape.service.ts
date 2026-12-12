@@ -22,8 +22,8 @@ export class SecretShapeService {
    * Tells whether a key, header or variable name holds a secret.
    *
    * @param name - the name as written.
-   * @returns `true` when it contains `auth`, `token`, `secret`, `password`, `key`, `cookie`, `session` or
-   *   `signature`, in any case (`secretNamePattern`).
+   * @returns `true` when it contains `auth`, `token`, `secret`, `password`, `passwd`, `passphrase`, `pwd`,
+   *   `credential`, `key`, `cookie`, `session` or `signature`, in any case (`secretNamePattern`).
    */
   isSecretName(name: string): boolean {
     return secretNamePattern.test(name);
