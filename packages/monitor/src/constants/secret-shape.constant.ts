@@ -1,19 +1,9 @@
 /**
- * Key, header and variable names that hold a secret whatever their value (design §11, ruled 2026-12-10): the base
- * words, and `key` after a credential word (`apiKey`, `X-API-Key`, `access_key`, `secretKey`).
+ * Key, header and variable names that hold a secret, whatever their value (design §11, ruled 2026-12-10; the
+ * maintainer's ruling of fix round 4, 2026-12-12, keeps every `key` name: a false positive such as `propertyKey` costs
+ * one environment variable, a miss leaks a secret).
  */
-export const secretNamePattern =
-  /auth|token|secret|password|cookie|session|signature|(?:api|access|private|client|app|consumer|subscription|signing|encryption|master|license)[-_ ]?key/i;
-
-/** Any other name with `key` in it (`merchantKey`, `x-functions-key`, `propertyKey`), secret by its value (`keyedSecretValuePattern`). */
-export const keyNamePattern = /key/i;
-
-/**
- * The value a `keyNamePattern` name holds when it is a secret (fix round 3, 2026-12-12): a token of 12 or more
- * characters with no whitespace and at least one digit, so `merchantKey: a1b2…` is moved and a JIRA
- * `propertyKey: comment-prop` is not.
- */
-export const keyedSecretValuePattern = /^(?=.*\d)\S{12,}$/;
+export const secretNamePattern = /auth|token|secret|password|key|cookie|session|signature/i;
 
 /**
  * Long values the entropy test never judges a secret (fix round 3, 2026-12-12): a URL, whose secret parts the URL

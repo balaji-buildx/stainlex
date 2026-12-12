@@ -492,7 +492,7 @@ describe('ImportSecretService', () => {
 });
 
 describe('ImportSecretService and benign values real exports hold (2026-12-12)', () => {
-  it('keeps names that only end in Key, camel-case path segments, URLs and template functions as written', () => {
+  it('keeps camel-case path segments, URLs and template functions, and moves every key-named value (fix round 4)', () => {
     const file = checkOf([
       {
         request: {
@@ -500,9 +500,7 @@ describe('ImportSecretService and benign values real exports hold (2026-12-12)',
           url: 'https://rapidapi.example/connect/JIRA/moveScreenFieldByNeighbours?count={{random_int(1,20)}}',
           json: {
             propertyKey: 'comment-prop',
-            fieldKey: 'description',
-            userKey: 'admin',
-            key: 'test-workflow-property',
+            merchantKey: 'abcdefgh',
             image: 'https://logo.clearbit.com/jira.atlassian.com?s=128',
           },
         },
@@ -511,8 +509,12 @@ describe('ImportSecretService and benign values real exports hold (2026-12-12)',
 
     const outcome = importSecret.moveSecrets(file, noEnvironments);
 
-    expect(outcome.file).toEqual(file);
-    expect(outcome.movedSecrets).toEqual([]);
+    expect(outcome.file.steps[0]?.request?.url).toBe(file.steps[0]?.request?.url);
+    expect(outcome.file.steps[0]?.request?.json).toEqual({
+      propertyKey: '{{env.RUNSCOPE_PROPERTY_KEY}}',
+      merchantKey: '{{env.RUNSCOPE_MERCHANT_KEY}}',
+      image: 'https://logo.clearbit.com/jira.atlassian.com?s=128',
+    });
   });
 
   it('still moves a credential: by a credential name, and a token by its shape under any name', () => {

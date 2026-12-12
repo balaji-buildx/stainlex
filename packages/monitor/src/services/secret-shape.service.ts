@@ -5,8 +5,6 @@ import {
   minSecretEntropyBits,
   minSecretLength,
   prefixedTokenShapePattern,
-  keyedSecretValuePattern,
-  keyNamePattern,
   nonSecretLongValuePattern,
   secretNamePattern,
 } from '../constants/secret-shape.constant.js';
@@ -21,19 +19,14 @@ import type { ILiteralCandidate } from '../interfaces/i-literal-candidate.js';
  */
 export class SecretShapeService {
   /**
-   * Tells whether a key, header or variable name holds a secret, given the value it holds.
+   * Tells whether a key, header or variable name holds a secret.
    *
    * @param name - the name as written.
-   * @param value - the value under it, with no template in it.
-   * @returns `true` when the name contains `auth`, `token`, `secret`, `password`, `cookie`, `session`, `signature`,
-   *   or `key` after a credential word (`secretNamePattern`), in any case; or when it contains `key` otherwise and the
-   *   value is token-shaped (`keyedSecretValuePattern`).
+   * @returns `true` when it contains `auth`, `token`, `secret`, `password`, `key`, `cookie`, `session` or
+   *   `signature`, in any case (`secretNamePattern`).
    */
-  isSecretName(name: string, value: string): boolean {
-    return (
-      secretNamePattern.test(name) ||
-      (keyNamePattern.test(name) && keyedSecretValuePattern.test(value))
-    );
+  isSecretName(name: string): boolean {
+    return secretNamePattern.test(name);
   }
 
   /**

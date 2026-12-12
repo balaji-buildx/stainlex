@@ -12,37 +12,24 @@ describe('SecretShapeService', () => {
     'X-API-Key',
     'apiKey',
     'api_key',
-    'accessKey',
-    'privateKey',
+    'x-functions-key',
+    'merchantKey',
+    'propertyKey',
+    'key',
     'password',
-    'jiraPassword',
     'sessionId',
     'client_secret',
     'Set-Cookie',
-  ])('knows %s as a secret name, whatever its value', (name) => {
-    expect(secretShape.isSecretName(name, 'x')).toBe(true);
+  ])('knows %s as a secret name, whatever its value (fix round 4 ruling)', (name) => {
+    expect(secretShape.isSecretName(name)).toBe(true);
   });
 
-  it.each([
-    ['x-functions-key', '9f86d081884c7d659a2feaa0c55ad015'],
-    ['merchantKey', 'a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6'],
-    ['key', '9f86d081884c7d659a2feaa0c55ad016'],
-    ['propertyKey', 'p4ssw0rd-like-1'],
-  ])('knows %s as a secret name when its value is token-shaped', (name, value) => {
-    expect(secretShape.isSecretName(name, value)).toBe(true);
-  });
-
-  it.each([
-    ['Content-Type', 'application/json'],
-    ['cardId', 'c_123456789012'],
-    ['propertyKey', 'comment-prop'],
-    ['fieldKey', 'description'],
-    ['userKey', 'admin'],
-    ['key', 'test-workflow-property'],
-    ['roleKey', 'jira-software'],
-  ])('does not know %s: %j as a secret name', (name, value) => {
-    expect(secretShape.isSecretName(name, value)).toBe(false);
-  });
+  it.each(['Content-Type', 'Accept', 'cardId', 'description'])(
+    'does not know %s as a secret name',
+    (name) => {
+      expect(secretShape.isSecretName(name)).toBe(false);
+    },
+  );
 
   it.each([
     'Bearer abc123',

@@ -41,7 +41,7 @@ describe('CheckFileLoaderService, literal secrets (fix round 3)', () => {
     );
   });
 
-  it('stays quiet on a JIRA propertyKey, a camel-case path segment and a URL value', () => {
+  it('warns on every key-named value, even short and digit-free (fix round 4), and stays quiet on a camel-case path and a URL', () => {
     const directory = writeMonitorDirectory({
       'benign.monitor.yml': [
         'name: benign',
@@ -50,13 +50,15 @@ describe('CheckFileLoaderService, literal secrets (fix round 3)', () => {
         '      method: POST',
         '      url: "https://rapidapi.example/connect/JIRA/moveScreenFieldByNeighbours"',
         '      json:',
-        '        propertyKey: comment-prop',
-        '        fieldKey: description',
+        '        merchantKey: abcdefgh',
         '        image: "https://logo.example.test/jira.atlassian.com?s=128"',
         '',
       ].join('\n'),
     });
 
-    expect(loader.load(directory).diagnostics).toEqual([]);
+    const warned = loader
+      .load(directory)
+      .diagnostics.map(({ code, location }) => `${code} ${location.config?.keyPath ?? ''}`);
+    expect(warned).toEqual(['Monitor/LiteralSecret steps[0].request.json.merchantKey']);
   });
 });

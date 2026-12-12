@@ -203,7 +203,7 @@ describe('the Runscope import gate on real export shapes (F48, 2026-12-12)', () 
       .map((name) => readFileSync(join(outputDirectory, name), 'utf8'))
       .join('\n');
     expect(Object.values(mustMove).filter((secret) => texts.includes(secret))).toEqual([]);
-    expect(texts).toContain('propertyKey: comment-prop');
+    expect(texts).not.toContain('comment-prop');
     expect(countConverted(outcome)).toEqual([10, 9]);
 
     const report = readFileSync(join(outputDirectory, 'runscope-import-report.md'), 'utf8');
