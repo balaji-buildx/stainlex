@@ -23,7 +23,7 @@ import {
   type IRunOnceSummary,
   type IScriptSandbox,
 } from '@stainlex/monitor';
-import { SpecPointerService } from '@stainlex/openapi';
+import { specPointerService } from '@stainlex/openapi';
 import { YamlSourceService } from '@stainlex/source-positions';
 
 import { ajvRuntimeHelpers } from '../constants/ajv-runtime-helpers.constant.js';
@@ -89,7 +89,7 @@ function createLambdaRunnerParts(
     fileSource: new InMemoryMonitorFileSource(data.files),
     timer: new GlobalTimer(),
     yamlSourceService: new YamlSourceService(),
-    specPointerService: new SpecPointerService(),
+    specPointerService,
     generatorVersion: data.cliVersion,
     loadApiModel:
       data.apiModel === null ? noApiModelLoader : new BundledApiModelLoader(data.apiModel),

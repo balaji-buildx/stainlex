@@ -37,5 +37,5 @@ export { InputHashService } from './services/input-hash.service.js';
 export { NodeRemoteDocumentFetcher } from './services/node.remote-document-fetcher.js';
 export { ReferenceResolverService } from './services/reference-resolver.service.js';
 export { SpecLoaderService } from './services/spec-loader.service.js';
-export { SpecPointerService } from './services/spec-pointer.service.js';
+export { SpecPointerService, specPointerService } from './services/spec-pointer.service.js';
 export { TransformTargetService } from './services/transform-target.service.js';
