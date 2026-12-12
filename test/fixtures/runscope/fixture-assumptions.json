@@ -133,7 +133,23 @@
     "status": "UNCONFIRMED"
   },
   {
+    "name": "assertion.source:response_headers",
+    "usedIn": [
+      "coverage-bucket"
+    ],
+    "rawSection": "raw 10 section 1.2; only response_status, response_json and response_time are seen as enum names; this one is inferred from the documented source list",
+    "status": "UNCONFIRMED"
+  },
+  {
     "name": "assertion.source:response_xml",
+    "usedIn": [
+      "coverage-bucket"
+    ],
+    "rawSection": "raw 10 section 1.2; only response_status, response_json and response_time are seen as enum names; this one is inferred from the documented source list",
+    "status": "UNCONFIRMED"
+  },
+  {
+    "name": "assertion.source:response_size",
     "usedIn": [
       "coverage-bucket"
     ],
@@ -157,7 +173,40 @@
     "status": "UNCONFIRMED"
   },
   {
+    "name": "assertion.comparison:does_not_contain",
+    "usedIn": [
+      "coverage-bucket"
+    ],
+    "rawSection": "raw 10 section 1.2; only equal, equal_number and is_less_than_or_equal are seen as enum names; this one is inferred from the documented comparison list",
+    "status": "UNCONFIRMED"
+  },
+  {
+    "name": "assertion.comparison:has_key",
+    "usedIn": [
+      "checkout-bucket",
+      "coverage-bucket"
+    ],
+    "rawSection": "raw 10 section 1.2; only equal, equal_number and is_less_than_or_equal are seen as enum names; this one is inferred from the documented comparison list",
+    "status": "UNCONFIRMED"
+  },
+  {
     "name": "assertion.comparison:is_null",
+    "usedIn": [
+      "coverage-bucket"
+    ],
+    "rawSection": "raw 10 section 1.2; only equal, equal_number and is_less_than_or_equal are seen as enum names; this one is inferred from the documented comparison list",
+    "status": "UNCONFIRMED"
+  },
+  {
+    "name": "assertion.comparison:is_greater_than",
+    "usedIn": [
+      "coverage-bucket"
+    ],
+    "rawSection": "raw 10 section 1.2; only equal, equal_number and is_less_than_or_equal are seen as enum names; this one is inferred from the documented comparison list",
+    "status": "UNCONFIRMED"
+  },
+  {
+    "name": "assertion.comparison:is_greater_than_or_equal",
     "usedIn": [
       "coverage-bucket"
     ],

@@ -5,8 +5,9 @@ import type { IRunscopeNameMapping } from '../interfaces/i-runscope-name-mapping
 
 /**
  * Assertion source names (mapping page section 2). `response_status`, `response_json` and `response_time` are
- * confirmed by raw 10, and `response_text`, `response_headers` and `response_size` by real exports (mapping page,
- * dated 2026-12-12); `response_xml` stays reported (`runscopeXmlSource`).
+ * confirmed by raw 10, and `response_text` by real exports (mapping page, dated 2026-12-12). `response_headers` and
+ * `response_size` are seen only in a converter's test fixture and hand-written files, so they stay UNCONFIRMED
+ * (fix round 3 ruling; `assertion.source:*` in `fixture-assumptions.json`); `response_xml` stays reported.
  */
 export const runscopeAssertionSources: ReadonlyMap<
   string,
@@ -15,9 +16,9 @@ export const runscopeAssertionSources: ReadonlyMap<
   ['response_status', { target: AssertionSource.status, confirmed: true }],
   ['response_json', { target: AssertionSource.json, confirmed: true }],
   ['response_time', { target: AssertionSource.responseTime, confirmed: true }],
-  ['response_headers', { target: AssertionSource.header, confirmed: true }],
+  ['response_headers', { target: AssertionSource.header, confirmed: false }],
   ['response_text', { target: AssertionSource.text, confirmed: true }],
-  ['response_size', { target: AssertionSource.responseSize, confirmed: true }],
+  ['response_size', { target: AssertionSource.responseSize, confirmed: false }],
 ]);
 
 /** The XML body source: reported unless a later task adds an XML source (mapping page section 2). */
@@ -25,10 +26,10 @@ export const runscopeXmlSource = 'response_xml';
 
 /**
  * Comparison names (mapping page section 3). `equal`, `equal_number` and `is_less_than_or_equal` are confirmed by
- * raw 10, and `not_equal`, `contains`, `does_not_contain`, `has_key`, `has_value`, `is_a_number`, `is_less_than`,
- * `is_greater_than`, `is_greater_than_or_equal`, `empty` and `not_empty` by real exports (mapping page, dated
- * 2026-12-12). The rest (`is_empty`, `is_not_empty`, `is_null`) are UNCONFIRMED (`assertion.comparison:*`), matched
- * by the documented operator.
+ * raw 10, and `not_equal`, `contains`, `has_value`, `is_a_number`, `is_less_than`, `empty` and `not_empty` by real
+ * exports (mapping page, dated 2026-12-12). The rest are UNCONFIRMED (`assertion.comparison:*`), matched by the
+ * documented operator; `does_not_contain`, `has_key`, `is_greater_than` and `is_greater_than_or_equal` are seen only
+ * in a converter's test fixture (fix round 3 ruling).
  */
 export const runscopeComparisons: ReadonlyMap<
   string,
@@ -43,14 +44,14 @@ export const runscopeComparisons: ReadonlyMap<
   ['not_empty', { target: ComparisonOperator.notEmpty, confirmed: true }],
   ['is_not_empty', { target: ComparisonOperator.notEmpty, confirmed: false }],
   ['contains', { target: ComparisonOperator.contains, confirmed: true }],
-  ['does_not_contain', { target: ComparisonOperator.notContains, confirmed: true }],
-  ['has_key', { target: ComparisonOperator.hasKey, confirmed: true }],
+  ['does_not_contain', { target: ComparisonOperator.notContains, confirmed: false }],
+  ['has_key', { target: ComparisonOperator.hasKey, confirmed: false }],
   ['has_value', { target: ComparisonOperator.hasValue, confirmed: true }],
   ['is_null', { target: ComparisonOperator.isNull, confirmed: false }],
   ['is_a_number', { target: ComparisonOperator.isNumber, confirmed: true }],
   ['is_less_than', { target: ComparisonOperator.lessThan, confirmed: true }],
-  ['is_greater_than', { target: ComparisonOperator.greaterThan, confirmed: true }],
-  ['is_greater_than_or_equal', { target: ComparisonOperator.greaterThanOrEqual, confirmed: true }],
+  ['is_greater_than', { target: ComparisonOperator.greaterThan, confirmed: false }],
+  ['is_greater_than_or_equal', { target: ComparisonOperator.greaterThanOrEqual, confirmed: false }],
 ]);
 
 /** Runscope's numeric equality: it becomes `equals` with a number `value` (mapping page section 3). */

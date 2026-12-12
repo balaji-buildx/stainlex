@@ -72,27 +72,16 @@ const confirmedStepTypes = ['request', 'pause', 'condition', 'subtest', 'ghost']
 /**
  * Sources and comparisons confirmed: raw 10's, then those real exports show (mapping page, dated 2026-12-12).
  */
-const confirmedSources = [
-  'response_status',
-  'response_json',
-  'response_time',
-  'response_text',
-  'response_headers',
-  'response_size',
-];
+const confirmedSources = ['response_status', 'response_json', 'response_time', 'response_text'];
 const confirmedComparisons = [
   'equal',
   'equal_number',
   'is_less_than_or_equal',
   'not_equal',
   'contains',
-  'does_not_contain',
-  'has_key',
   'has_value',
   'is_a_number',
   'is_less_than',
-  'is_greater_than',
-  'is_greater_than_or_equal',
   'empty',
   'not_empty',
 ];

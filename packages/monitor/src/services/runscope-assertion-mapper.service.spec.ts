@@ -77,13 +77,18 @@ describe('RunscopeAssertionMapperService, sources (mapping page section 2)', () 
   });
 
   it.each([
-    ['response_headers', AssertionSource.header],
-    ['response_size', AssertionSource.responseSize],
-  ])('maps %s, confirmed by real exports, with no action', (name, target) => {
-    const mapped = map({ source: name, comparison: 'equal', property: 'x-id', value: '1' });
-    expect(mapped.value?.source).toBe(target);
-    expect(mapped.items.find((item) => item.sourcePath === '/steps/0/source')?.action).toBeNull();
-  });
+    ['response_headers', AssertionSource.header, 'assertion.source:response_headers'],
+    ['response_size', AssertionSource.responseSize, 'assertion.source:response_size'],
+  ])(
+    'maps the UNCONFIRMED source %s by its documented name and records the assumption',
+    (name, target, assumption) => {
+      const mapped = map({ source: name, comparison: 'equal', property: 'x-id', value: '1' });
+      expect(mapped.value?.source).toBe(target);
+      const flagged = mapped.items.find((item) => item.reason.includes(assumption));
+      expect(flagged?.action).not.toBeNull();
+      expect(flagged?.sourcePath).toBe('/steps/0/source');
+    },
+  );
 
   it('maps response_text to text as confirmed by a real export, with no action', () => {
     const mapped = map({ source: 'response_text', comparison: 'contains', value: 'ok' });
@@ -178,14 +183,14 @@ describe('RunscopeAssertionMapperService, comparisons (mapping page section 3)',
     ['not_empty', ComparisonOperator.notEmpty, true],
     ['is_not_empty', ComparisonOperator.notEmpty, false],
     ['contains', ComparisonOperator.contains, true],
-    ['does_not_contain', ComparisonOperator.notContains, true],
-    ['has_key', ComparisonOperator.hasKey, true],
+    ['does_not_contain', ComparisonOperator.notContains, false],
+    ['has_key', ComparisonOperator.hasKey, false],
     ['has_value', ComparisonOperator.hasValue, true],
     ['is_null', ComparisonOperator.isNull, false],
     ['is_a_number', ComparisonOperator.isNumber, true],
     ['is_less_than', ComparisonOperator.lessThan, true],
-    ['is_greater_than', ComparisonOperator.greaterThan, true],
-    ['is_greater_than_or_equal', ComparisonOperator.greaterThanOrEqual, true],
+    ['is_greater_than', ComparisonOperator.greaterThan, false],
+    ['is_greater_than_or_equal', ComparisonOperator.greaterThanOrEqual, false],
   ];
 
   it.each(operatorTable)('maps %s to %s as exact (confirmed: %s)', (name, operator, confirmed) => {
