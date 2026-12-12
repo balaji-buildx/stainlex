@@ -6,10 +6,11 @@ import { YamlSourceService } from '@stainlex/source-positions';
 
 import { createCheckFileLoader } from '../check-file-loader.wiring.js';
 import type { CheckFileLoaderService } from './check-file-loader.service.js';
+import { NodeMonitorFileSource } from './node.monitor-file-source.js';
 
 /** Builds the loader the way `monitor.module.ts` wires it. */
 export const buildCheckFileLoader = (): CheckFileLoaderService =>
-  createCheckFileLoader(new YamlSourceService());
+  createCheckFileLoader(new YamlSourceService(), new NodeMonitorFileSource());
 
 /**
  * Writes files into a new temporary directory.

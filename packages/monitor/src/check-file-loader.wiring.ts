@@ -1,6 +1,7 @@
 import { KeyPathService } from '@stainlex/config';
 import type { YamlSourceService } from '@stainlex/source-positions';
 
+import type { IMonitorFileSource } from './ports/monitor-file-source.port.js';
 import { CheckEnvironmentNameService } from './services/check-environment-name.service.js';
 import { CheckFileDiagnosticService } from './services/check-file-diagnostic.service.js';
 import { CheckFileInspectorService } from './services/check-file-inspector.service.js';
@@ -23,15 +24,17 @@ import { TemplateParserService } from './services/template-parser.service.js';
  * `monitor init` and the specs.
  *
  * @param yamlSourceService - parses each file with source positions.
+ * @param fileSource - lists and reads the check directory's files.
  * @returns the loader that reads a check directory.
  */
 export function createCheckFileLoader(
   yamlSourceService: YamlSourceService,
+  fileSource: IMonitorFileSource,
 ): CheckFileLoaderService {
   const diagnostics = new CheckFileDiagnosticService(new KeyPathService());
   const templates = new TemplateParserService();
   return new CheckFileLoaderService(
-    new CheckFileReaderService(yamlSourceService, diagnostics),
+    new CheckFileReaderService(yamlSourceService, diagnostics, fileSource),
     new CheckFileSchemaService(diagnostics),
     new CheckFileInspectorService(
       new CheckFileSemanticService(diagnostics, new JsonPathService(), new ScheduleService()),

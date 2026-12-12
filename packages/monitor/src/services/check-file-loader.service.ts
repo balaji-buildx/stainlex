@@ -1,5 +1,3 @@
-import { existsSync, readdirSync } from 'node:fs';
-
 import { DiagnosticSeverity, type IDiagnostic } from '@stainlex/diagnostics';
 
 import type { ICheckFileLoad } from '../interfaces/i-check-file-load.js';
@@ -61,13 +59,9 @@ export class CheckFileLoaderService {
     };
   }
 
-  /** The `*.monitor.yml` files under the directory, as `<directory>/<relative path>` with `/`, sorted. */
+  /** The `*.monitor.yml` files under the directory, as `<directory>/<relative path>` with `/`, in the source's sorted order. */
   private listCheckPaths(root: string): string[] {
-    return readdirSync(root, { recursive: true, encoding: 'utf8' })
-      .map((relative) => relative.replaceAll('\\', '/'))
-      .filter((relative) => relative.endsWith(checkFileSuffix))
-      .sort()
-      .map((relative) => `${root}/${relative}`);
+    return this.checkFileReaderService.list(root).filter((path) => path.endsWith(checkFileSuffix));
   }
 
   private isNameTaken(
@@ -104,7 +98,7 @@ export class CheckFileLoaderService {
     path: string,
     diagnostics: IDiagnostic[],
   ): IMonitorEnvironmentsFile | null {
-    if (!existsSync(path)) {
+    if (!this.checkFileReaderService.exists(path)) {
       return null;
     }
     const positions = this.checkFileReaderService.read(path, diagnostics);

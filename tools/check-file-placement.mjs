@@ -88,6 +88,7 @@ const folderBySuffix = [
   { suffix: '.http-requester.ts', folder: 'services' },
   { suffix: '.slack-notifier.ts', folder: 'services' },
   { suffix: '.monitor-state-store.ts', folder: 'services' },
+  { suffix: '.monitor-file-source.ts', folder: 'services' },
   { suffix: '.script-sandbox.ts', folder: 'services' },
   { suffix: '.timer.ts', folder: 'services' },
   { suffix: '.spec-support.ts', folder: 'services' },
