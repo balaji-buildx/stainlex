@@ -60,6 +60,8 @@ const projectRoot = resolveProjectRoot();
  * `typescript.merge-grammar.ts` (an `IMergeGrammar` of the AST merge, M6 task 561) and
  * `node.http-requester.ts`, `node.slack-notifier.ts`, `file.monitor-state-store.ts`, `deno.script-sandbox.ts` and
  * `node.timer.ts` (the monitor's adapters behind its ports, F48 task 905).
+ * `ajv-compiling.validator-source.ts` and `precompiled.validator-source.ts` (the monitor's `ISchemaValidatorSource`,
+ * M16 task 1006).
  * `*.spec-support.ts` holds fixtures shared by specs, and sits in `services/` beside the specs that
  * load it.
  */
@@ -91,6 +93,7 @@ const folderBySuffix = [
   { suffix: '.monitor-file-source.ts', folder: 'services' },
   { suffix: '.script-sandbox.ts', folder: 'services' },
   { suffix: '.timer.ts', folder: 'services' },
+  { suffix: '.validator-source.ts', folder: 'services' },
   { suffix: '.spec-support.ts', folder: 'services' },
   { suffix: '.port.ts', folder: 'ports' },
   { suffix: '.enum.ts', folder: 'enums' },

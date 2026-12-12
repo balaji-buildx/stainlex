@@ -1,13 +1,11 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 
-import { Ajv, type ValidateFunction } from 'ajv';
-
 import type { IMonitorCheckState } from '../interfaces/i-monitor-check-state.js';
 import type { IMonitorState } from '../interfaces/i-monitor-state.js';
 import type { IMonitorStateRead } from '../interfaces/i-monitor-state-read.js';
 import type { IMonitorStateStore } from '../ports/monitor-state-store.port.js';
-import { monitorStateSchema } from '../schemas/monitor-state.schema.js';
+import type { ISchemaValidatorSource } from '../ports/schema-validator-source.port.js';
 
 /** The empty state: what a missing or unreadable file reads as. */
 const emptyState = (): IMonitorState => ({ schemaVersion: 1, checks: [] });
@@ -17,10 +15,8 @@ const emptyState = (): IMonitorState => ({ schemaVersion: 1, checks: [] });
  * by name, written to `<file>.tmp` and renamed so a crash never leaves half a file.
  */
 export class JsonFileMonitorStateStore implements IMonitorStateStore {
-  private readonly validate: ValidateFunction<IMonitorState> = new Ajv({
-    allErrors: true,
-    allowUnionTypes: true,
-  }).compile<IMonitorState>(monitorStateSchema);
+  /** @param validators - gives the state's validator. */
+  constructor(private readonly validators: ISchemaValidatorSource) {}
 
   /**
    * Reads the state.
@@ -68,10 +64,11 @@ export class JsonFileMonitorStateStore implements IMonitorStateStore {
       const reason = error instanceof Error ? error.message : 'unparseable';
       return { state: emptyState(), problem: `it is not valid JSON: ${reason}` };
     }
-    if (this.validate(document)) {
+    const validate = this.validators.state();
+    if (validate(document)) {
       return { state: document, problem: null };
     }
-    const faults = (this.validate.errors ?? [])
+    const faults = (validate.errors ?? [])
       .map(
         (fault) =>
           `${fault.instancePath === '' ? 'the file' : fault.instancePath} ${fault.message ?? 'is invalid'}`,

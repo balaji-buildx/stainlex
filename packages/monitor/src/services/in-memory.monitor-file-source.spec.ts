@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 
 import { createCheckFileLoader } from '../check-file-loader.wiring.js';
 import type { IBundledFile } from '../interfaces/i-bundled-file.js';
+import { AjvCompilingValidatorSource } from './ajv-compiling.validator-source.js';
 import { writeMonitorDirectory } from './check-file-loader.spec-support.js';
 import { InMemoryMonitorFileSource } from './in-memory.monitor-file-source.js';
 import { NodeMonitorFileSource } from './node.monitor-file-source.js';
@@ -44,10 +45,14 @@ describe('InMemoryMonitorFileSource', () => {
       .listFiles(directory)
       .map((path) => ({ path, text: Buffer.from(disk.readFile(path)).toString('utf8') }));
     const yamlSourceService = new YamlSourceService();
-    const fromDisk = createCheckFileLoader(yamlSourceService, disk).load(directory);
+    const validatorSource = new AjvCompilingValidatorSource();
+    const fromDisk = createCheckFileLoader(yamlSourceService, disk, validatorSource).load(
+      directory,
+    );
     const fromMemory = createCheckFileLoader(
       yamlSourceService,
       new InMemoryMonitorFileSource(bundled),
+      validatorSource,
     ).load(directory);
     expect(JSON.stringify(fromMemory)).toBe(JSON.stringify(fromDisk));
     expect(fromMemory.checks.map((loaded) => loaded.file.name)).toEqual(['b', 'a']);

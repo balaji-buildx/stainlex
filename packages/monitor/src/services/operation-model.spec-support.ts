@@ -3,17 +3,13 @@ import { fileURLToPath } from 'node:url';
 
 import { createConfigModule } from '@stainlex/config';
 import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics';
-import {
-  createOpenapiModule,
-  NodeRemoteDocumentFetcher,
-  SpecPointerService,
-} from '@stainlex/openapi';
+import { createOpenapiModule, NodeRemoteDocumentFetcher } from '@stainlex/openapi';
 import { createSdkModelModule } from '@stainlex/sdk-model';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
 
 import type { IMonitorApiModel } from '../interfaces/i-monitor-api-model.js';
 import type { IStepContext } from '../interfaces/i-step-context.js';
-import { ResponseSchemaService } from './response-schema.service.js';
+import { AjvCompilingValidatorSource } from './ajv-compiling.validator-source.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const cardsFixture = join(here, '..', '..', '..', '..', 'test', 'fixtures', 'monitor', 'cards');
@@ -103,9 +99,7 @@ export function cardsStepContext(
     redactionSet: { secrets: [] },
     allowedHosts: [],
     apiModel,
-    ajv: new ResponseSchemaService(new SpecPointerService()).createAjv(
-      apiModel.spec.openapiVersion,
-    ),
+    validatorSource: new AjvCompilingValidatorSource(),
     schemaCache: new Map(),
   };
 }

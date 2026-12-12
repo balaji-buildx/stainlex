@@ -7,12 +7,13 @@ import { ScheduleService } from './services/schedule.service.js';
 /**
  * Builds `monitor init` with the shared loader and a writer rooted at the working directory.
  *
- * @param parts - the bound ports and shared services; the YAML source service and the generator version are used.
+ * @param parts - the bound ports and shared services; the YAML source service, the validator source and the
+ *   generator version are used.
  * @returns the init service.
  */
 export function createMonitorInitService(parts: IMonitorModuleParts): MonitorInitService {
   return new MonitorInitService(
-    createCheckFileLoader(parts.yamlSourceService, parts.fileSource),
+    createCheckFileLoader(parts.yamlSourceService, parts.fileSource, parts.validatorSource),
     new ScheduleService(),
     new CheckFileWriterService('.'),
     parts.generatorVersion,

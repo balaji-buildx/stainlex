@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 
 import { SpecPointerService } from '@stainlex/openapi';
 
+import { AjvCompilingValidatorSource } from './services/ajv-compiling.validator-source.js';
 import type { IMonitorModuleParts } from './interfaces/i-monitor-module-parts.js';
 import type { IMonitorRunReport } from './interfaces/i-monitor-run-report.js';
 import { createMonitorModule } from './monitor.module.js';
@@ -34,7 +35,7 @@ describe('createMonitorModule (F48, task 912)', () => {
       monotonicClock: { nowMs: () => 0 },
       httpRequester: new NodeHttpRequester({ nowMs: () => 0 }),
       slackNotifier: { post: () => Promise.reject(new Error('no Slack post here')) },
-      stateStore: new JsonFileMonitorStateStore(),
+      stateStore: new JsonFileMonitorStateStore(new AjvCompilingValidatorSource()),
       scriptSandbox: { runScript: () => Promise.reject(new Error('no script runs here')) },
       fileSource: new NodeMonitorFileSource(),
       timer: new NodeTimer(),
@@ -43,6 +44,7 @@ describe('createMonitorModule (F48, task 912)', () => {
       generatorVersion: '0.0.0',
       loadApiModel: { load: () => Promise.resolve(null) },
       specPointerService: new SpecPointerService(),
+      validatorSource: new AjvCompilingValidatorSource(),
     };
     const monitor = createMonitorModule(parts);
     expect(monitor.checkFileSchema).toBe(monitorCheckFileSchema);

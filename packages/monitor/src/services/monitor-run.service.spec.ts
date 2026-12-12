@@ -21,6 +21,7 @@ import type { IHttpRequester } from '../ports/http-requester.port.js';
 import { monitorRunReportSchema } from '../schemas/monitor-run-report.schema.js';
 import { FakeClock, FakeTimer } from '../test-support/fake-time.spec-support.js';
 import { LoopbackOnlyHttpRequester } from '../test-support/loopback-only.spec-support.js';
+import { AjvCompilingValidatorSource } from './ajv-compiling.validator-source.js';
 import { buildCheckFileLoader, writeMonitorDirectory } from './check-file-loader.spec-support.js';
 import { CheckRunService } from './check-run.service.js';
 import { MonitorRunService } from './monitor-run.service.js';
@@ -153,9 +154,9 @@ async function runMonitor(
     new NotificationService(new WebhookSlackNotifier(sender), timer, new SecretRedactionService()),
     {
       clock,
-      stateStore: new JsonFileMonitorStateStore(),
+      stateStore: new JsonFileMonitorStateStore(new AjvCompilingValidatorSource()),
       loadApiModel: loader,
-      specPointerService: new SpecPointerService(),
+      validatorSource: new AjvCompilingValidatorSource(),
     },
   );
   const request: IMonitorRunRequest = {
