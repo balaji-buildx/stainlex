@@ -432,6 +432,12 @@ importers:
       '@stainlex/monitor':
         specifier: workspace:*
         version: link:../monitor
+      '@stainlex/openapi':
+        specifier: workspace:*
+        version: link:../openapi
+      '@stainlex/source-positions':
+        specifier: workspace:*
+        version: link:../source-positions
       '@stainlex/writer-kit':
         specifier: workspace:*
         version: link:../writer-kit

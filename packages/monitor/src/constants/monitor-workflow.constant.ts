@@ -74,6 +74,13 @@ export const deployVersionSlot = '__STAINLEX_VERSION__';
 export const deployEnvironmentNameSlot = '__ENVIRONMENT_NAME__';
 
 /**
+ * The token a serverless template line carries where an identifier made from one environment name goes, inside a
+ * repeated block: the name with every character other than a letter or a digit removed. CloudFormation allows only
+ * letters and digits in a parameter's logical id, so `CARDS_TOKEN` becomes `CARDSTOKEN`.
+ */
+export const deployEnvironmentParameterIdSlot = '__ENVIRONMENT_PARAMETER_ID__';
+
+/**
  * The marker that opens a serverless template's repeated block, written on a line of its own (as a comment, so the
  * template stays valid in its language). The lines up to the end marker are repeated once per environment name.
  */

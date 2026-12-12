@@ -128,8 +128,8 @@ describe('createMonitorModule (F48, task 912)', () => {
         statePath: 'state.json',
         reportDirectory: null,
         environment: {},
-        runnerLabel: 'monitor serve',
         environmentName: null,
+        runnerLabel: 'monitor serve',
         label: null,
         buildSource: {
           startDirectory: '.',

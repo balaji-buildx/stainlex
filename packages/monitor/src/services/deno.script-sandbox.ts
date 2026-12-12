@@ -26,8 +26,13 @@ import type { IScriptShimResult } from '../interfaces/i-script-shim-result.js';
 import type { IScriptSandbox } from '../ports/script-sandbox.port.js';
 import { validateScriptShimResult } from '../schemas/script-shim-result.schema.js';
 
-/** The Runscope shim Deno runs: `packages/monitor/sandbox/runscope-shim.ts`, from `src/services/` or `dist/services/`. */
-const shimPath = fileURLToPath(new URL('../../sandbox/runscope-shim.ts', import.meta.url));
+/**
+ * The Runscope shim Deno runs: `packages/monitor/sandbox/runscope-shim.ts`, from `src/services/` or `dist/services/`.
+ * `monitor bundle` copies it into the Lambda layer.
+ */
+export const runscopeShimPath = fileURLToPath(
+  new URL('../../sandbox/runscope-shim.ts', import.meta.url),
+);
 
 /**
  * The flags of every script run (design §10, spike 904): never prompt, load modules only from the seeded cache, read
@@ -62,11 +67,14 @@ export class DenoScriptSandbox implements IScriptSandbox {
    * @param toolchain - finds the Deno executable, when the first script runs.
    * @param denoDirectory - the cache holding the script libraries, as core's `EnvService.resolveDenoDirectory` reads
    *   it from `STAINLEX_DENO_DIR`; a relative path is resolved against the working directory.
+   * @param shimPath - the Runscope shim Deno runs; {@link runscopeShimPath} unless the Lambda runner passes the one
+   *   in its layer.
    */
   constructor(
     private readonly processRunner: IProcessRunner,
     private readonly toolchain: IToolchain,
     denoDirectory: string,
+    private readonly shimPath: string = runscopeShimPath,
   ) {
     this.denoDirectory = resolve(denoDirectory);
   }
@@ -104,8 +112,8 @@ export class DenoScriptSandbox implements IScriptSandbox {
     const netFlags = hosts.length === 0 ? [] : [`--allow-net=${hosts.join(',')}`];
     return {
       command: this.toolchain.resolve(ToolchainKind.deno),
-      args: [...denoRunFlags, ...netFlags, shimPath],
-      cwd: dirname(shimPath),
+      args: [...denoRunFlags, ...netFlags, this.shimPath],
+      cwd: dirname(this.shimPath),
       environment: { DENO_DIR: this.denoDirectory, NO_COLOR: '1' },
       timeoutMs: Math.min(request.timeoutMs + denoStartupAllowanceMs, request.deadlineMs),
       outputLimitChars: scriptOutputLimitChars,

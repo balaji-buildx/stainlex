@@ -56,15 +56,32 @@ export class MonitorInitService {
    * @param request - the target, the checks' directory and the output path.
    * @returns the outcome. Loader diagnostics and, for a CI provider, one `Monitor/ScheduleBelowRunnerMinimum`
    *   warning per check under five minutes are included; any of the target's files already existing raises
-   *   `Monitor/InitTargetExists` naming it and nothing is written.
+   *   `Monitor/InitTargetExists` naming it and nothing is written. A serverless template whose environment names
+   *   cannot each become a distinct parameter id raises `Monitor/InitParameterIdCollision`, and nothing is written.
    */
   init(request: IMonitorInitRequest): IMonitorWriteOutcome {
     const load = this.checkFileLoaderService.load(request.checkDirectory);
     const target = monitorWorkflowTargets[request.ci];
     const names = this.collectEnvironmentNames(load);
-    const files = target.files.map((file): IPlannedFile => ({
+    const templates = target.files.map((file) => ({
+      file,
+      text: this.readTemplate(file.templateFileName),
+    }));
+    const collidingNames = target.isServerless
+      ? templates.flatMap(({ text }) =>
+          this.monitorDeployTemplateService.findParameterIdCollisions(text, names),
+        )
+      : [];
+    if (collidingNames.length > 0) {
+      const diagnostics = [
+        ...load.diagnostics,
+        ...collidingNames.map((group) => this.buildCollisionDiagnostic(group)),
+      ];
+      return { plannedPaths: [], writtenPaths: [], diagnostics, isFailing: true };
+    }
+    const files = templates.map(({ file, text }): IPlannedFile => ({
       path: this.resolveOutputPath(target.isServerless, file.defaultPath, request.outputPath),
-      text: this.fillTemplate(request.ci, file.templateFileName, names),
+      text: this.fillTemplate(request.ci, text, names),
       check: null,
     }));
     const existingPaths = this.checkFileWriterService.findExistingPaths(files);
@@ -116,19 +133,15 @@ export class MonitorInitService {
 
   /**
    * @param ci - the target.
-   * @param templateFileName - the template to read.
+   * @param template - the template text.
    * @param names - the sorted environment names.
    * @returns the template with its slots filled, LF.
    */
   private fillTemplate(
     ci: MonitorRunnerTarget,
-    templateFileName: string,
+    template: string,
     names: readonly string[],
   ): string {
-    const template = readFileSync(
-      fileURLToPath(new URL(`../../templates/${templateFileName}`, import.meta.url)),
-      'utf8',
-    );
     if (monitorWorkflowTargets[ci].isServerless) {
       return this.monitorDeployTemplateService.fill(template, names, this.cliVersion);
     }
@@ -142,6 +155,14 @@ export class MonitorInitService {
       .replaceAll('\r\n', '\n')
       .replace(`${environmentSlot}\n`, environment === '' ? '' : `${environment}\n`)
       .replaceAll(installCommandSlot, `npx --yes @stainlex/cli@${this.cliVersion}`);
+  }
+
+  /** @returns the text of a template file. */
+  private readTemplate(templateFileName: string): string {
+    return readFileSync(
+      fileURLToPath(new URL(`../../templates/${templateFileName}`, import.meta.url)),
+      'utf8',
+    );
   }
 
   /** @returns the run step's `env:` block mapping each name from `secrets`, or `''` for none. */
@@ -187,6 +208,15 @@ export class MonitorInitService {
       'Monitor/InitTargetExists',
       DiagnosticSeverity.error,
       `${path} already exists and was not overwritten. Delete it or choose another path with --output.`,
+    );
+  }
+
+  /** @returns the `Monitor/InitParameterIdCollision` error naming the environment names that cannot get distinct ids. */
+  private buildCollisionDiagnostic(names: readonly string[]): IDiagnostic {
+    return this.buildDiagnostic(
+      'Monitor/InitParameterIdCollision',
+      DiagnosticSeverity.error,
+      `The environment names ${names.join(', ')} cannot each become a distinct CloudFormation parameter id: an id keeps only letters and digits, may not be empty and may not repeat another name's id or one the template already uses. Nothing was written. Rename them in the checks.`,
     );
   }
 

@@ -1,6 +1,6 @@
 import type { ErrorObject } from 'ajv';
 import { type IJsonObject, isJsonObject, type JsonValue } from '@stainlex/config';
-import type { SpecPointerService } from '@stainlex/openapi';
+import { pathItemMethods, type SpecPointerService } from '@stainlex/openapi';
 
 import type { IDocumentValidator } from '../interfaces/i-document-validator.js';
 import type { IMonitorApiModel } from '../interfaces/i-monitor-api-model.js';
@@ -43,18 +43,68 @@ export class ResponseSchemaService {
     operation: IOperationReference,
     status: number,
   ): IResolvedResponseSchema | null {
-    const spec = apiModel.spec.bundledDocument;
-    const responses = this.pointers.readAt(spec, `${operation.specPointer}/responses`);
-    if (responses === undefined || !isJsonObject(responses)) {
-      return null;
-    }
+    const responses = this.readResponses(apiModel, operation);
     const key = [String(status), `${Math.floor(status / 100)}XX`, 'default'].find((candidate) =>
       Object.hasOwn(responses, candidate),
     );
-    if (key === undefined) {
-      return null;
-    }
-    const pointer = `${operation.specPointer}/responses/${key}`;
+    return key === undefined ? null : this.resolveResponse(apiModel, operation, responses, key);
+  }
+
+  /**
+   * Finds every response schema any operation of the spec declares, as {@link resolve} finds each for its status: the
+   * schemas a `matchesSchema` step can reach, which a bundle pre-compiles (M16 appendix §B.3).
+   *
+   * @remarks
+   * Every operation counts, because a `request` step's operation is matched only at run time, from the URL it sends.
+   * An operation is a `pathItemMethods` key of a path item under `paths` whose template does not start with `x-`, as
+   * `OperationMatchService` matches them.
+   *
+   * @param apiModel - the SDK model and raw spec.
+   * @returns each declared `application/json` schema with its pointer, in the spec's order.
+   */
+  resolveEvery(apiModel: IMonitorApiModel): IResolvedResponseSchema[] {
+    const paths = apiModel.spec.bundledDocument.paths;
+    return Object.entries(isJsonObject(paths) ? paths : {})
+      .filter(([template]) => !template.startsWith('x-'))
+      .flatMap(([template, item]) =>
+        pathItemMethods
+          .filter((verb) => isJsonObject(item) && Object.hasOwn(item, verb))
+          .map((verb) => ({ specPointer: this.pointers.format(['paths', template, verb]) })),
+      )
+      .flatMap((operation) => {
+        const responses = this.readResponses(apiModel, operation);
+        return Object.keys(responses).map((key) =>
+          this.resolveResponse(apiModel, operation, responses, key),
+        );
+      })
+      .filter((schema): schema is IResolvedResponseSchema => schema !== null);
+  }
+
+  /** An operation's `responses` object; empty when it declares none. */
+  private readResponses(apiModel: IMonitorApiModel, operation: IOperationReference): IJsonObject {
+    const responses = this.pointers.readAt(
+      apiModel.spec.bundledDocument,
+      `${operation.specPointer}/responses`,
+    );
+    return responses !== undefined && isJsonObject(responses) ? responses : {};
+  }
+
+  /**
+   * One response's `application/json` schema, with the spec's `components` attached.
+   *
+   * @param apiModel - the SDK model and raw spec.
+   * @param operation - the operation's reference.
+   * @param responses - its `responses` object.
+   * @param key - the response's key: a status, a `2XX`-style class or `default`.
+   * @returns the schema, or `null` when the response declares no JSON schema.
+   */
+  private resolveResponse(
+    apiModel: IMonitorApiModel,
+    operation: IOperationReference,
+    responses: IJsonObject,
+    key: string,
+  ): IResolvedResponseSchema | null {
+    const spec = apiModel.spec.bundledDocument;
     const response = this.followReference(spec, responses[key]);
     const media = response === undefined ? undefined : this.mediaSchema(response);
     if (media === undefined) {
@@ -62,7 +112,7 @@ export class ResponseSchemaService {
     }
     const components = spec.components;
     return {
-      pointer: `${pointer}/content/${jsonMediaType.replace('/', '~1')}/schema`,
+      pointer: `${operation.specPointer}/responses/${key}/content/${jsonMediaType.replace('/', '~1')}/schema`,
       schema: components === undefined ? media : { ...media, components },
       openapiVersion: apiModel.spec.openapiVersion,
     };

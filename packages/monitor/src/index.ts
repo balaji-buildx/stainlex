@@ -2,17 +2,12 @@
  * Entry point of `@stainlex/monitor`, the Runscope-replacement monitor (F48).
  *
  * Exports `createMonitorModule`, which core's `monitor.wiring.ts` calls, the ports and their adapters, and every
- * type of the check file, the state, the run report and `IMonitorCore` (appendix §A, §C.1, §C.2 and §D).
+ * type of the check file, the state, the run report and `IMonitorCore` (appendix §A, §C.1, §C.2 and §D). The
+ * serverless-runner exports (M16) live in `serverless-runners.exports.ts`, re-exported whole, so this barrel stays
+ * under the file-size cap.
  */
 export { createMonitorModule } from './monitor.module.js';
-export { createMonitorRunner } from './monitor-run.wiring.js';
-export { runMonitorOnce } from './run-monitor-once.function.js';
-export { summariseRunOnce } from './services/run-once-summary.function.js';
-export { NoRunLease } from './services/no.run-lease.js';
-export type { IRunLease } from './ports/run-lease.port.js';
-export type { IMonitorRunnerParts } from './interfaces/i-monitor-runner-parts.js';
-export type { IMonitorRunOnceRequest } from './interfaces/i-monitor-run-once-request.js';
-export type { IRunOnceSummary } from './interfaces/i-run-once-summary.js';
+export * from './serverless-runners.exports.js';
 export { AssertionSource } from './enums/assertion-source.enum.js';
 export { ComparisonOperator } from './enums/comparison-operator.enum.js';
 export { ExtractionSource } from './enums/extraction-source.enum.js';
@@ -24,7 +19,6 @@ export { MonitorNotificationStatus } from './enums/monitor-notification-status.e
 export { MonitorNotifyMode } from './enums/monitor-notify-mode.enum.js';
 export { MonitorStepStatus } from './enums/monitor-step-status.enum.js';
 export { ScriptPhase } from './enums/script-phase.enum.js';
-export type { IApiModelSnapshot } from './interfaces/i-api-model-snapshot.js';
 export type { IApiModelLoader } from './interfaces/i-api-model-loader.js';
 export type { ICheckExplanation } from './interfaces/i-check-explanation.js';
 export type { IMonitorApiModel } from './interfaces/i-monitor-api-model.js';
@@ -45,7 +39,6 @@ export type { IMonitorHttpExchange } from './interfaces/i-monitor-http-exchange.
 export type { IMonitorHttpRequest } from './interfaces/i-monitor-http-request.js';
 export type { IMonitorInitRequest } from './interfaces/i-monitor-init-request.js';
 export type { IMonitorModuleParts } from './interfaces/i-monitor-module-parts.js';
-export type { IBundledFile } from './interfaces/i-bundled-file.js';
 export type { IMonitorMultipartPartConfig } from './interfaces/i-monitor-multipart-part-config.js';
 export type { IMonitorNotificationResult } from './interfaces/i-monitor-notification-result.js';
 export type { IMonitorRequestConfig } from './interfaces/i-monitor-request-config.js';
@@ -74,19 +67,10 @@ export type { IScriptRunRequest } from './interfaces/i-script-run-request.js';
 export type { ISlackDeliveryOutcome } from './interfaces/i-slack-delivery-outcome.js';
 export type { ISlackDelivery } from './interfaces/i-slack-delivery.js';
 export type { IHttpRequester } from './ports/http-requester.port.js';
-export type { IMonitorFileSource } from './ports/monitor-file-source.port.js';
 export type { IMonitorStateStore } from './ports/monitor-state-store.port.js';
-export type { IRunReportStore } from './ports/run-report-store.port.js';
-export type { IMonitorStateWriteOutcome } from './interfaces/i-monitor-state-write-outcome.js';
 export type { IScriptSandbox } from './ports/script-sandbox.port.js';
 export type { ISlackNotifier } from './ports/slack-notifier.port.js';
 export type { ITimer } from './ports/timer.port.js';
-export type { ISchemaValidatorSource } from './ports/schema-validator-source.port.js';
-export type { IDocumentValidator } from './interfaces/i-document-validator.js';
-export type { IPrecompiledValidators } from './interfaces/i-precompiled-validators.js';
-export type { IResponseValidatorLookup } from './interfaces/i-response-validator-lookup.js';
-export { AjvCompilingValidatorSource } from './services/ajv-compiling.validator-source.js';
-export { PrecompiledValidatorSource } from './services/precompiled.validator-source.js';
 export { monitorCheckFileSchema } from './schemas/monitor-check-file.schema.js';
 export { monitorEnvironmentsFileSchema } from './schemas/monitor-environments-file.schema.js';
 export { daemonReportsKept, defaultStepTimeoutMs } from './constants/monitor-defaults.constant.js';
@@ -144,14 +128,7 @@ export { ScheduleInvalidException } from './exceptions/schedule-invalid.exceptio
 export { ScheduleService } from './services/schedule.service.js';
 export { monitorRunReportSchema } from './schemas/monitor-run-report.schema.js';
 export { NodeHttpRequester } from './services/node.http-requester.js';
-export { NodeMonitorFileSource } from './services/node.monitor-file-source.js';
-export { InMemoryMonitorFileSource } from './services/in-memory.monitor-file-source.js';
-export { GlobalClock } from './services/global.clock.js';
-export { GlobalMonotonicClock } from './services/global.monotonic-clock.js';
-export { GlobalRandom } from './services/global.random.js';
-export { GlobalTimer } from './services/global.timer.js';
 export { isJsonValueEqual } from './services/json-value-equality.function.js';
-export { RefusingScriptSandbox } from './services/refusing.script-sandbox.js';
 export { githubRunVariables, gitlabRunVariables } from './constants/monitor-run-links.constant.js';
 export { DenoScriptSandbox } from './services/deno.script-sandbox.js';
 export { ImportConversion } from './enums/import-conversion.enum.js';
@@ -201,7 +178,6 @@ export {
   toMonitorStateText,
 } from './services/monitor-state-text.function.js';
 export { JsonFileMonitorStateStore } from './services/json-file.monitor-state-store.js';
-export { FileRunReportStore } from './services/file.run-report-store.js';
 export type { ICallCredentials } from './interfaces/i-call-credentials.js';
 export type { IOperationEntry } from './interfaces/i-operation-entry.js';
 export type { IOperationReference } from './interfaces/i-operation-reference.js';
@@ -290,5 +266,3 @@ export { JunitReportService } from './services/junit-report.service.js';
 export { MonitorExplainService } from './services/monitor-explain.service.js';
 export type { IDaemonPassMemory } from './interfaces/i-daemon-pass-memory.js';
 export type { IDaemonPassScope } from './interfaces/i-daemon-pass-scope.js';
-export { ApiModelSnapshotService } from './services/api-model-snapshot.service.js';
-export { BundledApiModelLoader } from './services/bundled-api-model-loader.service.js';

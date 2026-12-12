@@ -179,8 +179,8 @@ const request: IMonitorRunOnceRequest = {
   statePath: 'state/monitor-state.json',
   reportDirectory: 'state/reports',
   environment: {},
-  runnerLabel: 'AWS Lambda',
   environmentName: null,
+  runnerLabel: 'AWS Lambda',
   label: null,
   buildSource: {
     startDirectory: '.',
@@ -325,5 +325,17 @@ describe('runMonitorOnce (F48, M16 task 1008)', () => {
       new AbortController().signal,
     );
     expect(run.mock.calls[0]?.[0].environmentName).toBe('production');
+  });
+
+  it('runs every check in the environment the request names', async () => {
+    const run = vi.spyOn(MonitorRunService.prototype, 'run');
+    const { parts } = buildParts(hourlyCheck);
+    await runMonitorOnce(
+      { ...request, environmentName: 'staging' },
+      parts,
+      new AbortController().signal,
+    );
+    const sent: IMonitorRunRequest | undefined = run.mock.calls[0]?.[0];
+    expect(sent?.environmentName).toBe('staging');
   });
 });

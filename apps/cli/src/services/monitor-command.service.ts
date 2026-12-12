@@ -14,6 +14,7 @@ import type { ICommandRun } from '../interfaces/i-command-run.js';
 import type { IMonitorCommandInputs } from '../interfaces/i-monitor-command-inputs.js';
 import type { DiagnosticsReporterService } from './diagnostics-reporter.service.js';
 import type { ExitCodeService } from './exit-code.service.js';
+import { MonitorBundleCommandService } from './monitor-bundle-command.service.js';
 import { MonitorDaemonCommandService } from './monitor-daemon-command.service.js';
 import { MonitorExplainCommandService } from './monitor-explain-command.service.js';
 import { MonitorGenerateCommandService } from './monitor-generate-command.service.js';
@@ -92,6 +93,11 @@ export class MonitorCommandService {
       inputs,
     );
     new MonitorGenerateCommandService(this.monitorReporterService, this.exitCodeService).register(
+      monitor,
+      commandRun,
+      inputs,
+    );
+    new MonitorBundleCommandService(this.monitorReporterService, this.exitCodeService).register(
       monitor,
       commandRun,
       inputs,

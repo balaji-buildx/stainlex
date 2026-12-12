@@ -16,10 +16,10 @@ export interface IMonitorRunOnceRequest {
   reportDirectory: string | null;
   /** The environment `{{env.NAME}}` reads: the runtime's variables, from `IRunnerEnvironment`. */
   environment: Readonly<Record<string, string>>;
+  /** The named environment every check runs in, as `--env` is on the CLI; `null` for each check's own. */
+  environmentName: string | null;
   /** The Slack card's and the report's `Runner` value, such as `AWS Lambda`. */
   runnerLabel: string;
-  /** The environment every check runs against, as `--env` names it on the CLI; `null` for each check's own. */
-  environmentName: string | null;
   /** The `--label` the report and the Slack header carry, or `null` for the default. */
   label: string | null;
   /** A fixed placeholder on the bundled runners, whose model comes from `BundledApiModelLoader`. */
