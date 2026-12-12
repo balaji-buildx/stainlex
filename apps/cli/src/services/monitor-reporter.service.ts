@@ -1,4 +1,6 @@
 import type {
+  IMonitorBundleOutcome,
+  IMonitorBundleSummary,
   IMonitorExplanation,
   IMonitorWriteOutcome,
   IRunscopeImportOutcome,
@@ -62,6 +64,21 @@ export class MonitorReporterService {
   }
 
   /**
+   * Prints what `monitor bundle` did: the paths written and the diagnostics as {@link reportWrite} prints them, then,
+   * under `pretty`, one summary line ending in the worst-case number of outbound requests one run can make. Under
+   * `json` the outcome's `summary` is part of the one document.
+   *
+   * @param outcome - the write outcome and the bundle's summary (`null` when refused).
+   * @param format - `--format`.
+   */
+  reportBundle(outcome: IMonitorBundleOutcome, format: OutputFormat): void {
+    this.reportWrite(outcome, format, false);
+    if (format !== OutputFormat.json && outcome.summary !== null) {
+      this.writeLines([this.renderBundleSummary(outcome.summary)]);
+    }
+  }
+
+  /**
    * Prints a check-file or run-report schema, indented, on stdout.
    *
    * @param schema - the schema.
@@ -88,6 +105,20 @@ export class MonitorReporterService {
         `  next: ${check.nextCommand}`,
       ]),
     );
+  }
+
+  /**
+   * One line summing up a bundle (M16 design §6 step 7).
+   *
+   * @param summary - what the bundle holds.
+   * @returns such as `Bundled 2 checks (5 steps, 1 script, 4 validators) for aws-lambda: 3 files, 199.3 MiB unzipped;
+   *   one run makes at most 12 outbound requests.`
+   */
+  private renderBundleSummary(summary: IMonitorBundleSummary): string {
+    const size = (summary.unzippedBytes / (1024 * 1024)).toFixed(1);
+    const count = (value: number, noun: string): string =>
+      `${value} ${noun}${value === 1 ? '' : 's'}`;
+    return `Bundled ${count(summary.checks, 'check')} (${count(summary.steps, 'step')}, ${count(summary.scripts, 'script')}, ${count(summary.validators, 'validator')}) for ${summary.target}: ${count(summary.files, 'file')}, ${size} MiB unzipped; one run makes at most ${count(summary.worstCaseRequests, 'outbound request')}.`;
   }
 
   /**

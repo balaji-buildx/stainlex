@@ -10,6 +10,12 @@ export const monitorDefaultReportPath = '.stainlex/monitor-report.html';
 /** The directory `monitor generate` writes to when `--out` is not given (F48, design §3.4). */
 export const monitorDefaultGenerateDirectory = 'monitors/generated';
 
+/**
+ * The start of the directory `monitor bundle` writes to when `--out` is not given: the target follows, as in
+ * `dist/monitor-aws-lambda` (F48, M16 appendix §B.1).
+ */
+export const monitorDefaultBundleDirectoryPrefix = 'dist/monitor-';
+
 /** The directory `monitor import runscope` writes to when `--out` is not given (F48, design §3.4). */
 export const monitorDefaultImportDirectory = 'monitors';
 

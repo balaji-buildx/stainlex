@@ -26,8 +26,13 @@ import type { IScriptShimResult } from '../interfaces/i-script-shim-result.js';
 import type { IScriptSandbox } from '../ports/script-sandbox.port.js';
 import { validateScriptShimResult } from '../schemas/script-shim-result.schema.js';
 
-/** The Runscope shim Deno runs: `packages/monitor/sandbox/runscope-shim.ts`, from `src/services/` or `dist/services/`. */
-const shimPath = fileURLToPath(new URL('../../sandbox/runscope-shim.ts', import.meta.url));
+/**
+ * The Runscope shim Deno runs: `packages/monitor/sandbox/runscope-shim.ts`, from `src/services/` or `dist/services/`.
+ * `monitor bundle` copies it into the Lambda layer.
+ */
+export const runscopeShimPath = fileURLToPath(
+  new URL('../../sandbox/runscope-shim.ts', import.meta.url),
+);
 
 /**
  * The flags of every script run (design §10, spike 904): never prompt, load modules only from the seeded cache, read
@@ -104,8 +109,8 @@ export class DenoScriptSandbox implements IScriptSandbox {
     const netFlags = hosts.length === 0 ? [] : [`--allow-net=${hosts.join(',')}`];
     return {
       command: this.toolchain.resolve(ToolchainKind.deno),
-      args: [...denoRunFlags, ...netFlags, shimPath],
-      cwd: dirname(shimPath),
+      args: [...denoRunFlags, ...netFlags, runscopeShimPath],
+      cwd: dirname(runscopeShimPath),
       environment: { DENO_DIR: this.denoDirectory, NO_COLOR: '1' },
       timeoutMs: Math.min(request.timeoutMs + denoStartupAllowanceMs, request.deadlineMs),
       outputLimitChars: scriptOutputLimitChars,
