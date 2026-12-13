@@ -16,6 +16,7 @@ import type { IMonitorCheckResult } from '../interfaces/i-monitor-check-result.j
 import type { IMonitorExplanation } from '../interfaces/i-monitor-explanation.js';
 import type { IMonitorRunReport } from '../interfaces/i-monitor-run-report.js';
 import type { IMonitorStepResult } from '../interfaces/i-monitor-step-result.js';
+import { describeAssertionFailure } from './assertion-failure-text.function.js';
 
 /** The failure kinds a step reports before or instead of its assertions, and the class each maps to. */
 const classByFailureKind: Readonly<Record<MonitorFailureKind, FailureClass>> = {
@@ -135,7 +136,7 @@ export class MonitorExplainService {
     }
     return assertion === undefined
       ? 'an assertion did not hold'
-      : `${assertion.description}: expected ${assertion.expected}, got ${assertion.actual}`;
+      : describeAssertionFailure(assertion);
   }
 
   /** The report lines that show the failure: the failure, the failed assertions and the response status. */
@@ -150,7 +151,7 @@ export class MonitorExplainService {
     for (const failed of step.assertions.filter(
       ({ status }) => status === MonitorStepStatus.failed,
     )) {
-      evidence.push(`${failed.description}: expected ${failed.expected}, got ${failed.actual}`);
+      evidence.push(describeAssertionFailure(failed));
     }
     if (step.response !== null && assertion !== undefined) {
       evidence.push(`response status ${step.response.status}`);

@@ -128,6 +128,7 @@ export { ScheduleInvalidException } from './exceptions/schedule-invalid.exceptio
 export { ScheduleService } from './services/schedule.service.js';
 export { monitorRunReportSchema } from './schemas/monitor-run-report.schema.js';
 export { NodeHttpRequester } from './services/node.http-requester.js';
+export { describeAssertionFailure } from './services/assertion-failure-text.function.js';
 export { isJsonValueEqual } from './services/json-value-equality.function.js';
 export { githubRunVariables, gitlabRunVariables } from './constants/monitor-run-links.constant.js';
 export { DenoScriptSandbox } from './services/deno.script-sandbox.js';

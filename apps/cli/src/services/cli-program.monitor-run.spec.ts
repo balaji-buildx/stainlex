@@ -42,6 +42,48 @@ interface IRunWorkspace {
   reportPath: string;
 }
 
+/** A `stainless.yml` for the invoice API, its production environment at `__ORIGIN__`. */
+const invoiceStainless = [
+  'edition: 2026-01-30',
+  'organization: { name: monitor-invoice }',
+  'environments:',
+  '  production: __ORIGIN__',
+  'resources:',
+  '  invoices:',
+  '    models: { invoice: Invoice }',
+  '    methods:',
+  '      retrieve: get /invoices/{invoice_id}',
+  'targets:',
+  '  typescript: { package_name: monitor-invoice }',
+  '',
+].join('\n');
+
+/** An OpenAPI document with one `GET /invoices/{invoice_id}` whose `Invoice.total` is a number. */
+const invoiceOpenApi = [
+  'openapi: 3.0.3',
+  'info: { title: Invoices, version: 1.0.0 }',
+  'paths:',
+  '  /invoices/{invoice_id}:',
+  '    get:',
+  '      operationId: getInvoice',
+  '      parameters:',
+  '        - { name: invoice_id, in: path, required: true, schema: { type: string } }',
+  '      responses:',
+  "        '200':",
+  '          description: The invoice.',
+  '          content:',
+  '            application/json:',
+  "              schema: { $ref: '#/components/schemas/Invoice' }",
+  'components:',
+  '  schemas:',
+  '    Invoice:',
+  '      type: object',
+  '      required: [total]',
+  '      properties:',
+  '        total: { type: number }',
+  '',
+].join('\n');
+
 /** The run's time, from the fake clock. */
 const now = new Date('2026-12-11T10:00:00.000Z');
 const directories: string[] = [];
@@ -145,6 +187,47 @@ function checkText(name: string, url: string, extra: readonly string[] = []): st
     '        value: 200',
     '',
   ].join('\n');
+}
+
+/** Starts an invoice API whose `total` is a string, and writes a `matchesSchema` check, `stainless.yml` and OpenAPI document for it; returns the `monitor run` arguments. */
+async function startInvoiceSchemaRun(): Promise<string[]> {
+  const target = await startTarget([
+    {
+      method: 'GET',
+      path: '/invoices/i1',
+      responses: [{ action: ScriptedAction.respond, status: 200, body: { total: '84.00' } }],
+    },
+  ]);
+  const workspace = writeWorkspace({
+    'invoice.monitor.yml': [
+      'name: invoice',
+      'environment: production',
+      'steps:',
+      '  - request:',
+      '      method: GET',
+      '      path: /invoices/i1',
+      '    assert:',
+      '      - matchesSchema: true',
+      '',
+    ].join('\n'),
+  });
+  const root = dirname(workspace.directory);
+  writeFileSync(join(root, 'stainless.yml'), invoiceStainless.replace('__ORIGIN__', target.origin));
+  writeFileSync(join(root, 'openapi.yml'), invoiceOpenApi);
+  return [
+    'monitor',
+    'run',
+    '--dir',
+    workspace.directory,
+    '--state',
+    workspace.statePath,
+    '--config',
+    join(root, 'stainless.yml'),
+    '--spec',
+    join(root, 'openapi.yml'),
+    '--no-report-file',
+    '--no-notify',
+  ];
 }
 
 /** Starts a scripted server: `/ok` answers 200 and `/broken` 500, as often as asked; `extra` adds routes. */
@@ -597,6 +680,12 @@ describe('stainlex monitor run (F48, task 941)', () => {
       '1 of 2 checks passed, 1 failed, 0 skipped; Slack: 0 sent, 0 failed\n',
     );
     expect(existsSync(workspace.reportPath)).toBe(false);
+  });
+
+  it('prints a failed matchesSchema as its schema error alone', async () => {
+    const { stdout } = await runCli(await startInvoiceSchemaRun());
+    expect(stdout).toContain('  • matchesSchema: at /total: expected number, got "84.00"');
+    expect(stdout).not.toContain('expected matchesSchema');
   });
 
   it('prints the JUnit XML under --format junit', async () => {

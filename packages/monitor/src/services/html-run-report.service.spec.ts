@@ -112,6 +112,31 @@ describe('HtmlRunReportService (F48, task 941)', () => {
     expect(sentinels.scanTexts([html])).toEqual([]);
   });
 
+  it('shows a failed matchesSchema as its schema error in the HTML report', () => {
+    const schemaReport: IMonitorRunReport = {
+      ...report,
+      checks: report.checks.map((check) => ({
+        ...check,
+        steps: check.steps.map((step) => ({
+          ...step,
+          assertions: [
+            {
+              description: 'matchesSchema',
+              status: MonitorStepStatus.failed,
+              expected: 'matchesSchema',
+              actual: 'at /total: expected number, got "84.00"',
+            },
+          ],
+        })),
+      })),
+    };
+    const html = [...new HtmlRunReportService().render(schemaReport, [], links)].join('');
+    expect(html).toContain(
+      '<li><code>matchesSchema</code>: at /total: expected number, got &quot;84.00&quot;</li>',
+    );
+    expect(html).not.toContain('expected <code>matchesSchema</code>');
+  });
+
   it('writes identical HTML bytes for the same run report', async () => {
     const first = await writeReport();
     const second = await writeReport();

@@ -88,6 +88,27 @@ describe('MonitorExplainService (F48, task 971)', () => {
     expect(explanation?.nextCommand).toBe('stainlex monitor run pets --format json');
   });
 
+  it('summarises a failed matchesSchema without expected matchesSchema', () => {
+    const schemaError = 'at /total: expected number, got "84.00"';
+    const [explanation] = explainer.explain(
+      reportOf([
+        checkOf(MonitorCheckStatus.failed, [
+          failedStep(null, [
+            {
+              description: 'matchesSchema',
+              status: MonitorStepStatus.failed,
+              expected: 'matchesSchema',
+              actual: schemaError,
+            },
+          ]),
+        ]),
+      ]),
+    ).checks;
+    expect(explanation?.summary).toBe(`step 1 "GET /pets" failed: matchesSchema: ${schemaError}`);
+    expect(explanation?.evidence).toContain(`matchesSchema: ${schemaError}`);
+    expect(JSON.stringify(explanation)).not.toContain('expected matchesSchema');
+  });
+
   it('classes a refused connection as network', () => {
     const failure = { kind: MonitorFailureKind.network, reason: 'connection refused' };
     const [explanation] = explainer.explain(
