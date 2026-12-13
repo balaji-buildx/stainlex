@@ -1,10 +1,8 @@
-import { createWriteStream } from 'node:fs';
-import { mkdir, readdir, rename, rm } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
-import { Readable } from 'node:stream';
-import { pipeline } from 'node:stream/promises';
+import { readdir, rm } from 'node:fs/promises';
+import { join } from 'node:path';
 
 import type { IRunReportStore } from '../ports/run-report-store.port.js';
+import { writeFileAtomically } from './atomic-file-write.function.js';
 import { isRunReportName } from './run-report-name.function.js';
 
 /**
@@ -24,15 +22,7 @@ export class FileRunReportStore implements IRunReportStore {
    * @returns once the file is in place; rejects when it cannot be written, after removing the temporary file.
    */
   async write(path: string, chunks: Iterable<string>): Promise<void> {
-    const temporaryPath = `${path}.tmp`;
-    try {
-      await mkdir(dirname(path), { recursive: true });
-      await pipeline(Readable.from(chunks), createWriteStream(temporaryPath, { encoding: 'utf8' }));
-      await rename(temporaryPath, path);
-    } catch (error) {
-      await rm(temporaryPath, { force: true });
-      throw error;
-    }
+    await writeFileAtomically(path, chunks);
   }
 
   /**

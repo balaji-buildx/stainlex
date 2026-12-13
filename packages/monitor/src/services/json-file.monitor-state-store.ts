@@ -1,11 +1,11 @@
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
-import { dirname } from 'node:path';
+import { readFile } from 'node:fs/promises';
 
 import type { IMonitorState } from '../interfaces/i-monitor-state.js';
 import type { IMonitorStateRead } from '../interfaces/i-monitor-state-read.js';
 import type { IMonitorStateWriteOutcome } from '../interfaces/i-monitor-state-write-outcome.js';
 import type { IMonitorStateStore } from '../ports/monitor-state-store.port.js';
 import type { ISchemaValidatorSource } from '../ports/schema-validator-source.port.js';
+import { writeFileAtomically } from './atomic-file-write.function.js';
 import {
   emptyMonitorState,
   parseMonitorStateText,
@@ -56,10 +56,7 @@ export class JsonFileMonitorStateStore implements IMonitorStateStore {
     state: IMonitorState,
     _revision: string | null,
   ): Promise<IMonitorStateWriteOutcome> {
-    const temporaryPath = `${path}.tmp`;
-    await mkdir(dirname(path), { recursive: true });
-    await writeFile(temporaryPath, toMonitorStateText(state), 'utf8');
-    await rename(temporaryPath, path);
+    await writeFileAtomically(path, [toMonitorStateText(state)]);
     return { isWritten: true, problem: null, isConflict: false };
   }
 }

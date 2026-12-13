@@ -1,4 +1,3 @@
-import { mkdir, rename, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
 import {
@@ -7,6 +6,7 @@ import {
 } from '../constants/daemon-health.constant.js';
 import type { IDaemonHealth } from '../interfaces/i-daemon-health.js';
 import type { ILoadedSchedule } from '../interfaces/i-loaded-schedule.js';
+import { writeFileAtomically } from './atomic-file-write.function.js';
 import { ScheduleService } from './schedule.service.js';
 
 /**
@@ -28,10 +28,10 @@ export class DaemonHealthService {
    */
   async record(statePath: string, health: IDaemonHealth): Promise<void> {
     const path = join(dirname(statePath), daemonHealthFileName);
-    const temporaryPath = `${path}.tmp`;
-    await mkdir(dirname(path), { recursive: true });
-    await writeFile(temporaryPath, `${JSON.stringify(health, null, 2)}\n`, 'utf8');
-    await rename(temporaryPath, path);
+    await writeFileAtomically(path, [
+      `${JSON.stringify(health, null, 2)}
+`,
+    ]);
   }
 
   /**
