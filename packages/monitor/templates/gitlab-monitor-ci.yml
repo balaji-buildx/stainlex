@@ -21,8 +21,7 @@ stainlex-monitor:
   cache:
     key: stainlex-monitor-state
     paths:
-      - .stainlex/monitor-state.json
-      - .stainlex/cache
+      - .stainlex/
   script:
     # Scripted checks (Runscope scripts) need Deno and its library cache; stainlex never downloads either at run
     # time. `monitor setup` installs both once, before the monitors run; delete this line if no check has a script.

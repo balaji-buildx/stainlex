@@ -93,9 +93,8 @@ describe('the monitor workflow templates', () => {
       'utf8',
     );
     expect(gitlab).toContain('STAINLEX_CACHE_DIR: .stainlex/cache');
-    expect(gitlab).toContain(
-      '    paths:\n      - .stainlex/monitor-state.json\n      - .stainlex/cache\n',
-    );
+    // `.stainlex/` is cached whole, so the cache directory sits under a cached path.
+    expect(gitlab).toContain('    paths:\n      - .stainlex/\n');
   });
 
   it('names no task number in a template', () => {
