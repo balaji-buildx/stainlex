@@ -1,4 +1,4 @@
-import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdir, readFile, realpath, rm, symlink, writeFile } from 'node:fs/promises';
 import { dirname, join, relative } from 'node:path';
 
 import {
@@ -35,6 +35,9 @@ const recreatedDirectoryNames: readonly string[] = ['conformance', 'build', runs
 
 /** The folder under a built fixture root that the fixture's source is staged in, overlaid. */
 const stagedSourceDirectoryName = 'source';
+
+/** The folder under a built fixture root the driver's installed packages are linked into. */
+const linkedModulesDirectoryName = 'node_modules';
 
 /** The package name a fixture with none for the target is built with (design §3.0.4 item 1). */
 const overlayPackageName = 'acme';
@@ -81,6 +84,7 @@ export class ConformanceFixtureService {
   async prepareFixture(preparation: IFixturePreparation): Promise<boolean> {
     const { driver, fixture, directories } = preparation;
     const fixtureRoot = join(directories.builtFixturesDirectory, fixture);
+    await this.linkInstalledPackages(driver, fixtureRoot);
     const { outcome, model } = await this.parts.buildWithModel({
       startDirectory: await this.stageSource(preparation, fixtureRoot),
       configOverride: null,
@@ -102,6 +106,51 @@ export class ConformanceFixtureService {
     await this.writeDriver(driver, model, fixtureRoot);
     await this.runPrepareCommands(driver, fixture, fixtureRoot);
     return false;
+  }
+
+  /**
+   * Links each of the driver's `installedPackageNames` from stainlex's own installation into
+   * `<fixture root>/node_modules/`, so the SDK's compile and the driver's run resolve it however far
+   * the fixtures are built from any `node_modules`, such as under the cache directory (release 0.1,
+   * D-6, task 1104).
+   *
+   * @remarks
+   * - A link, not `NODE_PATH`: `tsc` never reads `NODE_PATH`, so a WebSocket or webhook SDK would not
+   *   compile, and a link serves the compile and the run alike with no change to the driver's isolated
+   *   environment (D70 layer 4).
+   * - A directory junction on Windows, which needs no elevation; a symbolic link elsewhere.
+   * - A link already pointing at the installed package is kept. Any other entry at its place, such as a
+   *   link left by an installation since moved, is removed without recursion, so a link's target is
+   *   never followed, and linked again.
+   *
+   * @throws CheckCommandUnavailableException when stainlex's installation lacks a package.
+   */
+  async linkInstalledPackages(driver: IConformanceDriver, fixtureRoot: string): Promise<void> {
+    for (const packageName of driver.installedPackageNames ?? []) {
+      const installedPath = await realpath(
+        this.parts.resolveInstalledPath(driver.target, packageName),
+      );
+      const linkPath = join(fixtureRoot, linkedModulesDirectoryName, packageName);
+      if ((await this.resolveLinkedPath(linkPath)) === installedPath) {
+        continue;
+      }
+      await rm(linkPath, { force: true });
+      await mkdir(dirname(linkPath), { recursive: true });
+      await symlink(installedPath, linkPath, 'junction');
+    }
+  }
+
+  /**
+   * Says where a link resolves to.
+   *
+   * @returns its real path, or `null` when nothing is there or the link is dangling.
+   */
+  private async resolveLinkedPath(linkPath: string): Promise<string | null> {
+    try {
+      return await realpath(linkPath);
+    } catch {
+      return null;
+    }
   }
 
   /**

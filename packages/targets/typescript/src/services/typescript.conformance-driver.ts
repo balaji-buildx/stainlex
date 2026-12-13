@@ -28,6 +28,8 @@ import {
   builtInRequestOptionNames,
 } from '../constants/conformance-option-names.constant.js';
 import { listParamsLocations } from '../constants/params-argument.constant.js';
+import { sdkWebhookDependencies } from '../constants/sdk-webhook-dependencies.constant.js';
+import { sdkWebSocketDependencies } from '../constants/sdk-web-socket-dependencies.constant.js';
 import {
   browserWebSocketFileName,
   nodeWebSocketFileName,
@@ -135,6 +137,18 @@ export class TypeScriptConformanceDriver implements IConformanceDriver {
 
   /** {@inheritDoc IConformanceDriver.buildVariants} */
   readonly buildVariants = singleConformanceBuildVariants;
+
+  /**
+   * {@inheritDoc IConformanceDriver.installedPackageNames}
+   *
+   * @remarks
+   * The packages a WebSocket or webhook SDK imports (`ws`, `@types/ws`, `standardwebhooks`), named
+   * by the constants their `package.json` entries come from.
+   */
+  readonly installedPackageNames = [
+    ...Object.keys(sdkWebSocketDependencies),
+    ...Object.keys(sdkWebhookDependencies),
+  ];
 
   /**
    * @param typeScriptNamingService - cases method and option names as the writer does.

@@ -46,6 +46,14 @@ export interface IConformanceDriver {
    */
   readonly fixtureOverlayDefault?: (fixture: string) => IConformanceOverlayDefault;
   /**
+   * The npm packages the fixture's SDK and the driver import, such as TypeScript's `ws`, `@types/ws`
+   * and `standardwebhooks`; absent for a driver that needs none. The runner links each, from
+   * stainlex's own installation, into `<fixture root>/node_modules/` before the build, so the
+   * compile and the run resolve it wherever the fixtures are built, with no `node_modules` above
+   * them (release 0.1, D-6).
+   */
+  readonly installedPackageNames?: readonly string[];
+  /**
    * The commands that prepare the driver with the fixture's SDK, run in order, once per fixture
    * build, in the fixture root, each on the executable its `toolchain` resolves to; the first that
    * fails ends the preparation.
