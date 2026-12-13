@@ -1,3 +1,6 @@
+import { homedir } from 'node:os';
+import { join } from 'node:path';
+
 import { runnerEnvironmentVariables } from '@stainlex/monitor-runners';
 
 import { isolatedEnvironmentKeys } from '../constants/isolated-environment-keys.constant.js';
@@ -7,6 +10,9 @@ const defaultServePort = 8080;
 
 /** Where Deno's cache lives when `STAINLEX_DENO_DIR` is not set, relative to the working directory. */
 const defaultDenoDirectory = '.cache/deno-dir';
+
+/** The folder stainlex keeps its cache in, under the platform's cache root (release 0.1, D-6). */
+const cacheFolderName = 'stainlex';
 
 /**
  * The only reader of the process environment in stainlex (conventions §3).
@@ -27,6 +33,23 @@ export class EnvService {
   resolveDenoDirectory(): string {
     const configured = process.env.STAINLEX_DENO_DIR;
     return configured === undefined || configured === '' ? defaultDenoDirectory : configured;
+  }
+
+  /**
+   * Resolves the directory stainlex keeps its writable state in, such as conformance builds, so no
+   * command writes under its own installed package (release 0.1, D-6).
+   *
+   * @returns `STAINLEX_CACHE_DIR` when it is set and not empty; otherwise `stainlex` under the
+   *   platform's cache root: `%LOCALAPPDATA%` on Windows, `~/Library/Caches` on macOS, and
+   *   `$XDG_CACHE_HOME` or `~/.cache` elsewhere.
+   * @remarks
+   * The directory is not created here: whoever writes under it creates what it needs.
+   */
+  resolveCacheDirectory(): string {
+    return (
+      this.readSetVariable('STAINLEX_CACHE_DIR') ??
+      join(this.resolvePlatformCacheRoot(), cacheFolderName)
+    );
   }
 
   /**
@@ -116,5 +139,32 @@ export class EnvService {
    */
   assignProcessVariable(name: string, value: string): void {
     process.env[name] = value;
+  }
+
+  /**
+   * Resolves the platform's per-user cache root (D-6).
+   *
+   * @returns `%LOCALAPPDATA%` on Windows (`~/AppData/Local` when it is unset), `~/Library/Caches` on
+   *   macOS, and `$XDG_CACHE_HOME` or `~/.cache` on every other platform.
+   */
+  private resolvePlatformCacheRoot(): string {
+    if (process.platform === 'win32') {
+      return this.readSetVariable('LOCALAPPDATA') ?? join(homedir(), 'AppData', 'Local');
+    }
+    if (process.platform === 'darwin') {
+      return join(homedir(), 'Library', 'Caches');
+    }
+    return this.readSetVariable('XDG_CACHE_HOME') ?? join(homedir(), '.cache');
+  }
+
+  /**
+   * Reads one variable of stainlex's own environment, treating an empty value as unset.
+   *
+   * @param name - the variable.
+   * @returns its value, or `null` when it is unset or empty.
+   */
+  private readSetVariable(name: string): string | null {
+    const value = process.env[name];
+    return value === undefined || value === '' ? null : value;
   }
 }

@@ -39,6 +39,9 @@ export {
   ScenarioInvalidException,
   ScenarioOutcomeKind,
 } from '@stainlex/conformance';
+// The CLI keeps the package's scenarios and fixtures and points the built fixtures at its cache
+// directory (release 0.1, D-6), so it passes these to `createStainlexCore`.
+export { defaultConformanceDirectories, type IConformanceDirectories } from '@stainlex/conformance';
 // `ChildProcessService.launch()` takes and returns these, so its callers need not import mock-server.
 export type { ILaunchedProcess, ILaunchRequest } from '@stainlex/mock-server';
 // `ChildProcessService.run()` takes and returns these, so its callers need not import writer-kit.
