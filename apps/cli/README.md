@@ -51,6 +51,33 @@ stainlex monitor init --target github   # write the workflow that runs them on a
 
 To run the checks as a service, use the image `ghcr.io/balaji-buildx/stainlex-monitor` (linux/amd64 only).
 
+## Verify a release
+
+Every release is built by the `release.yml` workflow in GitHub Actions. Check what you download before you run it.
+
+**The npm package.** In a project that has installed `@stainlex/cli`, check the registry signatures and the
+provenance attestation:
+
+```sh
+npm audit signatures
+```
+
+**The monitor image.** It is signed keyless with cosign. Verify the signature of the release you pulled:
+
+```sh
+cosign verify ghcr.io/balaji-buildx/stainlex-monitor:<version> \
+  --certificate-identity "https://github.com/balaji-buildx/stainlex/.github/workflows/release.yml@refs/tags/v<version>" \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+```
+
+**The release files.** Download `SHA256SUMS` and the files it lists from the GitHub Release, then check them:
+
+```sh
+sha256sum -c SHA256SUMS
+```
+
+To report a vulnerability, see the [security policy](https://github.com/balaji-buildx/stainlex/blob/main/SECURITY.md).
+
 ## Licence
 
 Stainlex is licensed under the GNU Affero General Public License, version 3 or (at your option) any later
