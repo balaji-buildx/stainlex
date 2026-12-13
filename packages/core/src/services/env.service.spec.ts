@@ -1,6 +1,7 @@
 import type * as nodeOs from 'node:os';
 import { isAbsolute, join, resolve } from 'node:path';
 
+import { denoPins } from '@stainlex/monitor';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { EnvService } from './env.service.js';
@@ -140,6 +141,20 @@ describe('EnvService', () => {
 
     vi.stubEnv('STAINLEX_DENO_DIR', '/custom/deno');
     expect(new EnvService().resolveDenoDirectory()).toBe('/custom/deno');
+  });
+
+  it('reads STAINLEX_DENO_RELEASE_URL before the pinned release URL (task 1114)', () => {
+    vi.stubEnv('STAINLEX_DENO_RELEASE_URL', '');
+    expect(new EnvService().resolveDenoReleaseUrl()).toBe(denoPins.releaseUrl);
+    vi.stubEnv('STAINLEX_DENO_RELEASE_URL', 'http://127.0.0.1:9000/deno/');
+    expect(new EnvService().resolveDenoReleaseUrl()).toBe('http://127.0.0.1:9000/deno');
+  });
+
+  it('reads NPM_CONFIG_REGISTRY, null when unset (task 1114)', () => {
+    vi.stubEnv('NPM_CONFIG_REGISTRY', '');
+    expect(new EnvService().resolveNpmRegistry()).toBeNull();
+    vi.stubEnv('NPM_CONFIG_REGISTRY', 'https://mirror.example/npm/');
+    expect(new EnvService().resolveNpmRegistry()).toBe('https://mirror.example/npm/');
   });
 
   it('defaults PORT to 8080 and reads a valid one', () => {

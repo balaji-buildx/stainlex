@@ -14,3 +14,65 @@ export const denoCacheLayout: IDenoCacheLayout = {
   denoDirectory: 'deno-dir',
   executableName: 'deno',
 };
+
+/**
+ * The variables every Deno child stainlex starts gets on top of its own (R-18): the update check off, so no Deno run
+ * reaches `dl.deno.land` (spike 1110 saw none with stderr piped; a terminal run is UNCONFIRMED, so it is set anyway).
+ */
+export const denoChildEnvironment: Readonly<Record<string, string>> = {
+  DENO_NO_UPDATE_CHECK: '1',
+};
+
+/**
+ * The hosts the Deno download may be redirected to besides the release URL's own (spike 1110): the pinned asset
+ * answers `302` from `github.com` to a signed `release-assets.githubusercontent.com` URL. Any other redirect is
+ * refused. UNCONFIRMED: other redirect hosts GitHub may use for other assets or later.
+ */
+export const denoDownloadHosts: readonly string[] = [
+  'github.com',
+  'release-assets.githubusercontent.com',
+];
+
+/** The registry `deno cache` fetches the script libraries from when no `NPM_CONFIG_REGISTRY` is given. */
+export const defaultNpmRegistry = 'https://registry.npmjs.org/';
+
+/** The marker setup writes last into each directory it fills, holding the setup key; a matching one means set up. */
+export const denoSetupMarkerName = '.seed-key';
+
+/** The pinned lock's file name in the scratch directory `deno cache` runs in. */
+export const denoCacheLockFileName = 'deno.lock';
+
+/** The module importing every script library, in the scratch directory `deno cache` runs in. */
+export const denoCacheModuleFileName = 'libraries.ts';
+
+/**
+ * The `deno cache` arguments that cache the libraries against the pinned lock, refusing any package or integrity it
+ * does not already hold (`--frozen`, spike 1110), read by setup and `tools/seed-deno.mjs`.
+ */
+export const denoCacheArguments: readonly string[] = [
+  'cache',
+  '--no-config',
+  `--lock=${denoCacheLockFileName}`,
+  '--frozen',
+  denoCacheModuleFileName,
+];
+
+/**
+ * What Deno prints on stderr when the frozen cache refuses the lock (spike 1110): a tarball whose checksum differs
+ * from its locked integrity, a package the lock lacks, and a lock entry whose dependency is missing. Each maps to
+ * `Monitor/DenoLibraryMismatch`.
+ */
+export const denoLibraryRefusalMarkers: readonly string[] = [
+  'Tarball checksum did not match',
+  'The lockfile is out of date',
+  'Failed reading lockfile',
+];
+
+/** How long the Deno download may take, in milliseconds: the zip is about 40 MB. */
+export const denoDownloadTimeoutMs = 600_000;
+
+/** How long `deno cache` may take, in milliseconds: 15 requests on a first run (spike 1110). */
+export const denoCacheTimeoutMs = 600_000;
+
+/** The most characters kept of `deno cache`'s stdout and of its stderr. */
+export const denoCacheOutputLimitChars = 65_536;

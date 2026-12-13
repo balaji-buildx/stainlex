@@ -22,9 +22,6 @@ export function computeDenoCacheKey(host?: ISeedHost, pins?: IDenoPins): string;
 /** Fails unless the archive has the pinned SHA-256. */
 export function verifyDenoArchive(archive: Buffer, expectedSha256: string): void;
 
-/** Reads the one `deno` executable out of a release zip. */
-export function extractDenoExecutable(archive: Buffer): Buffer;
-
 /** Fails, naming `pnpm seed:deno`, unless the binary and the libraries were seeded for the pins. */
 export function requireDenoSeed(repositoryRoot: string, host?: ISeedHost, pins?: IDenoPins): void;
 

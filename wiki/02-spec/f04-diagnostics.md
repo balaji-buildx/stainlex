@@ -255,7 +255,7 @@ code, except at Fatal severity.
 | `Monitor/DenoPlatformUnsupported` | Error | `monitor setup`: no pinned Deno build exists for this operating system and architecture | [F48](f48-stainlex-monitor.md) |
 | `Monitor/DenoDownloadMismatch` | Error | `monitor setup`: a downloaded Deno archive's sha256 differs from the pinned digest | [F48](f48-stainlex-monitor.md) |
 | `Monitor/DenoLibraryMismatch` | Error | `monitor setup`: a package's integrity differs from the pinned lock, or the frozen cache refused it | [F48](f48-stainlex-monitor.md) |
-| `Monitor/DenoSetupFailed` | Error | `monitor setup`: a download or `deno cache` failed; names the URL or the exit | [F48](f48-stainlex-monitor.md) |
+| `Monitor/DenoSetupFailed` | Error | `monitor setup`: a download or `deno cache` failed, or a target path exists that setup did not create (not a directory, or a directory without its marker) and was left untouched; names the URL, the exit or the path | [F48](f48-stainlex-monitor.md) |
 
 2026-12-12: five serverless-runner codes added (M16, task 1003).
 

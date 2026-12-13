@@ -178,12 +178,16 @@ describe('DenoScriptSandbox (F48, task 957)', () => {
     });
   });
 
-  it('runs isolated with only DENO_DIR and NO_COLOR, and no --allow-net without hosts', async () => {
+  it('runs isolated with only DENO_DIR, NO_COLOR and the update check off, and no --allow-net without hosts', async () => {
     const outcome = await runAfter('');
     expect(outcome.failure).toBeNull();
     const request = runner.requests.at(-1);
     expect(request?.isEnvironmentIsolated).toBe(true);
-    expect(request?.environment).toEqual({ DENO_DIR: seededDenoDirectory, NO_COLOR: '1' });
+    expect(request?.environment).toEqual({
+      DENO_DIR: seededDenoDirectory,
+      NO_COLOR: '1',
+      DENO_NO_UPDATE_CHECK: '1',
+    });
     expect(request?.outputLimitChars).toBe(65_536);
     expect(request?.timeoutMs).toBe(scriptTimeoutMs + denoStartupAllowanceMs);
     expect(request?.args.slice(0, 6)).toEqual([
@@ -196,6 +200,11 @@ describe('DenoScriptSandbox (F48, task 957)', () => {
     ]);
     expect(request?.args.some((argument) => argument.startsWith('--allow'))).toBe(false);
     expect(request?.args.at(-1)).toMatch(/sandbox[\\/]runscope-shim\.ts$/u);
+  });
+
+  it('runs scripts with DENO_NO_UPDATE_CHECK=1', async () => {
+    await runAfter('');
+    expect(runner.requests.at(-1)?.environment.DENO_NO_UPDATE_CHECK).toBe('1');
   });
 
   it('sets a variable the next step reads', async () => {

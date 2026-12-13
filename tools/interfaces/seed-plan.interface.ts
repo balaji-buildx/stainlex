@@ -249,21 +249,3 @@ export interface IDenoSeedPlan {
   /** The module importing every library, which `deno cache` resolves. */
   readonly moduleSource: string;
 }
-
-/** The one entry of a Deno release zip, read from its central directory. */
-export interface IDenoZipEntry {
-  /** The entry's file name. */
-  readonly name: string;
-  /** Whether the zip marks it encrypted. */
-  readonly encrypted: boolean;
-  /** The compression method: 0 stored, 8 deflate. */
-  readonly method: number;
-  /** The declared CRC-32 of the uncompressed bytes. */
-  readonly crc: number;
-  /** The declared compressed size. */
-  readonly compressedSize: number;
-  /** The declared uncompressed size. */
-  readonly size: number;
-  /** Where its local header starts. */
-  readonly localOffset: number;
-}

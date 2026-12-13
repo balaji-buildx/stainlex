@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { denoPins as pins, type IDenoPins } from '@stainlex/monitor';
+import { denoPins as pins, extractDenoExecutable, type IDenoPins } from '@stainlex/monitor';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { ISeedCommand } from './interfaces/seed-plan.interface.ts';
@@ -23,7 +23,6 @@ import {
 } from './seed-go-modules.mjs';
 import {
   computeDenoCacheKey,
-  extractDenoExecutable,
   planDenoSeed,
   requireDenoSeed,
   seedCommand as denoSeedCommand,
@@ -457,12 +456,12 @@ describe('the Deno seed', () => {
 
     it('extracts the single deno entry from a stored zip', () => {
       const zip = buildZip([{ name: 'deno.exe', data: content, deflate: false }]);
-      expect(extractDenoExecutable(zip).equals(content)).toBe(true);
+      expect(Buffer.from(extractDenoExecutable(zip)).equals(content)).toBe(true);
     });
 
     it('extracts a deflated entry and checks its CRC', () => {
       const zip = buildZip([{ name: 'deno', data: content, deflate: true }]);
-      expect(extractDenoExecutable(zip).equals(content)).toBe(true);
+      expect(Buffer.from(extractDenoExecutable(zip)).equals(content)).toBe(true);
       const wrongCrc = buildZip([{ name: 'deno', data: content, deflate: true }], {
         offset: 16,
         bytes: 4,
