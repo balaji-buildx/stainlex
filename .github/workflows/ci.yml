@@ -16,10 +16,13 @@ name: CI
 on:
   # Run the whole pipeline against any branch on demand.
   workflow_dispatch:
+  # The release workflow's `gate` job runs the whole pipeline on the release tag (release 0.1, R5).
+  workflow_call:
 
-# A newer manual run on the same ref cancels the older one.
+# A newer manual run on the same ref cancels the older one. A called workflow sees its caller's `github` context,
+# so the release's gate is grouped under "Release" and a manual run on the same tag never cancels it.
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 # Least privilege at the workflow level; no job here writes anything back to the repository.

@@ -10,3 +10,37 @@ export interface ICiShardFilters {
   name: string;
   filters: string[];
 }
+
+/** The name-to-value map of a workflow's or a job's `permissions`, `with` or `env`. */
+export type IWorkflowValues = Readonly<Record<string, string>>;
+
+/** One step of a workflow job, as the release workflow's spec reads it. */
+export interface IWorkflowStep {
+  name?: string;
+  /** The action the step runs: `owner/repository@ref`, or a local `./` path. */
+  uses?: string;
+  /** The shell script the step runs. */
+  run?: string;
+  with: IWorkflowValues;
+  env: IWorkflowValues;
+}
+
+/** One job of a workflow, as the release workflow's spec reads it. */
+export interface IWorkflowJob {
+  id: string;
+  /** The reusable workflow the job calls, when it calls one instead of running steps. */
+  uses?: string;
+  /** The jobs this one waits for (`needs`), always as a list. */
+  needs: string[];
+  /** The job's own `permissions`; `undefined` when the job declares none. */
+  permissions?: IWorkflowValues;
+  /** Whether the job passes anything through `secrets`. */
+  passesSecrets: boolean;
+  steps: IWorkflowStep[];
+}
+
+/** A workflow's or a job's `concurrency`. */
+export interface IWorkflowConcurrency {
+  group: string;
+  cancelInProgress: boolean;
+}

@@ -1,0 +1,124 @@
+name: Release
+
+# Releases stainlex (release 0.1, R5). Run by hand on the release tag that release-please created with its draft
+# Release (R-15), with the version that tag names:
+#   gh workflow run Release --ref v<version> -f version=<version>
+# `dry-run` defaults to true, so a run publishes nothing unless it is unticked on purpose.
+#
+# The tag ref matters beyond the version check: cosign's keyless identity is this file at the run's ref, and the
+# docs tell users to verify the image against `.github/workflows/release.yml@refs/tags/v<version>`.
+#
+# The jobs, each with only the permissions it needs and no credentials kept in any checkout:
+# - `version` refuses a run that is not on the plain tag `refs/tags/v<version>`, or whose version differs from
+#   `stainlexVersion` at that tag;
+# - `gate` is the full CI (`ci.yml`, called as a reusable workflow), which includes the `release-tarball` e2e
+#   shard (task 1123);
+# - `build` packs the tarball once with `pnpm pack:cli` (task 1107), writes `SHA256SUMS` and uploads both as one
+#   artefact. Every later job downloads that artefact; none installs or builds again, so what is published is the
+#   file CI passed.
+#
+# Every external action is pinned to the commit `ci.yml` already uses. The gate's `./.github/workflows/ci.yml` is
+# a local reusable workflow, taken from the same commit as this file, so it needs no SHA. Sources, retrieved
+# 2026-12-13: https://docs.github.com/en/actions/how-tos/reuse-automations/reuse-workflows (same commit) and
+# https://docs.github.com/en/actions/reference/workflows-and-actions/reusing-workflow-configurations (the called
+# workflow sees the caller's `github` context, and can only keep or reduce the caller job's token permissions).
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'The version to release, without the v, such as 0.1.0. It must equal stainlexVersion at the tag.'
+        required: true
+        type: string
+      dry-run:
+        description: 'Run every job but publish nothing. Untick only for the real release.'
+        required: true
+        type: boolean
+        default: true
+
+# One release at a time, and a run is never cancelled part-way through publishing: a second run waits. The
+# group is not `ci.yml`'s, whose newer runs cancel older ones.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+# Nothing by default; each job grants its own.
+permissions: {}
+
+jobs:
+  version:
+    name: Check the tag and the version
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The input reaches the script only through the environment, never spliced into its text.
+      - name: Check the tag and stainlexVersion
+        shell: bash
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          if [[ ! "${VERSION}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "The version '${VERSION}' is not MAJOR.MINOR.PATCH." >&2
+            exit 1
+          fi
+          if [[ "${GITHUB_REF}" != "refs/tags/v${VERSION}" ]]; then
+            echo "Run this on the tag v${VERSION} (--ref v${VERSION}); this run is on ${GITHUB_REF}." >&2
+            exit 1
+          fi
+          constant="$(sed -nE "s/^export const stainlexVersion = '([^']+)';.*$/\1/p" packages/core/src/constants/stainlex-version.constant.ts)"
+          if [[ "${constant}" != "${VERSION}" ]]; then
+            echo "The version ${VERSION} differs from stainlexVersion '${constant}' at ${GITHUB_REF}." >&2
+            exit 1
+          fi
+
+  gate:
+    name: Full CI
+    needs: version
+    permissions:
+      contents: read
+    uses: ./.github/workflows/ci.yml
+
+  build:
+    name: Pack the tarball
+    needs: gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-workspace
+      # The bundle reads build output (`packages/monitor-runners/dist/runtime`), so the workspace builds first.
+      - run: pnpm build
+      - run: pnpm pack:cli
+      # `npm pack` names a scoped package's tarball `<scope>-<name>-<version>.tgz`. The sums are written beside
+      # it with the bare file name, so `sha256sum --check SHA256SUMS` works wherever both are downloaded.
+      - name: Write SHA256SUMS
+        shell: bash
+        working-directory: apps/cli/release
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          tarball="stainlex-cli-${VERSION}.tgz"
+          if [[ ! -f "${tarball}" ]]; then
+            echo "pnpm pack:cli wrote no ${tarball}." >&2
+            exit 1
+          fi
+          sha256sum "${tarball}" > SHA256SUMS
+      # Kept 7 days, so a failed later job can be re-run on the same file.
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: cli-tarball
+          path: |
+            apps/cli/release/stainlex-cli-${{ inputs.version }}.tgz
+            apps/cli/release/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 7
