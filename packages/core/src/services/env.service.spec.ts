@@ -1,5 +1,5 @@
 import type * as nodeOs from 'node:os';
-import { join } from 'node:path';
+import { isAbsolute, join, resolve } from 'node:path';
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -40,10 +40,19 @@ describe('EnvService', () => {
     stubPlatform('linux');
     vi.stubEnv('XDG_CACHE_HOME', '/xdg');
     vi.stubEnv('STAINLEX_CACHE_DIR', '/custom/cache');
-    expect(new EnvService().resolveCacheDirectory()).toBe('/custom/cache');
+    expect(new EnvService().resolveCacheDirectory()).toBe(resolve('/custom/cache'));
 
     vi.stubEnv('STAINLEX_CACHE_DIR', '');
     expect(new EnvService().resolveCacheDirectory()).toBe(join('/xdg', 'stainlex'));
+  });
+
+  it('resolves a relative STAINLEX_CACHE_DIR to an absolute path', () => {
+    vi.stubEnv('STAINLEX_CACHE_DIR', join('relative', 'cache'));
+
+    const cacheDirectory = new EnvService().resolveCacheDirectory();
+
+    expect(cacheDirectory).toBe(join(process.cwd(), 'relative', 'cache'));
+    expect(isAbsolute(cacheDirectory)).toBe(true);
   });
 
   it('uses LOCALAPPDATA on win32 and XDG_CACHE_HOME else ~/.cache on linux', () => {

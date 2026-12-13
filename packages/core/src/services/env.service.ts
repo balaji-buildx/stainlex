@@ -1,5 +1,5 @@
 import { homedir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 
 import { runnerEnvironmentVariables } from '@stainlex/monitor-runners';
 
@@ -39,17 +39,18 @@ export class EnvService {
    * Resolves the directory stainlex keeps its writable state in, such as conformance builds, so no
    * command writes under its own installed package (release 0.1, D-6).
    *
-   * @returns `STAINLEX_CACHE_DIR` when it is set and not empty; otherwise `stainlex` under the
-   *   platform's cache root: `%LOCALAPPDATA%` on Windows, `~/Library/Caches` on macOS, and
-   *   `$XDG_CACHE_HOME` or `~/.cache` elsewhere.
+   * @returns `STAINLEX_CACHE_DIR` when it is set and not empty, resolved to an absolute path against
+   *   the working directory once here, so every consumer gets the same directory whatever its own
+   *   working directory; otherwise `stainlex` under the platform's cache root: `%LOCALAPPDATA%` on
+   *   Windows, `~/Library/Caches` on macOS, and `$XDG_CACHE_HOME` or `~/.cache` elsewhere.
    * @remarks
    * The directory is not created here: whoever writes under it creates what it needs.
    */
   resolveCacheDirectory(): string {
-    return (
-      this.readSetVariable('STAINLEX_CACHE_DIR') ??
-      join(this.resolvePlatformCacheRoot(), cacheFolderName)
-    );
+    const configured = this.readSetVariable('STAINLEX_CACHE_DIR');
+    return configured === null
+      ? join(this.resolvePlatformCacheRoot(), cacheFolderName)
+      : resolve(configured);
   }
 
   /**
