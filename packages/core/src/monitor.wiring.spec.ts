@@ -151,6 +151,23 @@ describe('createMonitorMethods (F48, task 912)', () => {
     }
   });
 
+  it('resolves the Deno setup environment through EnvService (task 1114)', () => {
+    vi.stubEnv('STAINLEX_CACHE_DIR', join(temporaryRoot, 'cache'));
+    vi.stubEnv('STAINLEX_DENO_DIR', join(temporaryRoot, 'chosen-deno-dir'));
+    vi.stubEnv('STAINLEX_DENO_RELEASE_URL', 'http://127.0.0.1:9000/deno');
+    vi.stubEnv('NPM_CONFIG_REGISTRY', 'http://127.0.0.1:9000/npm/');
+    try {
+      expect(buildMonitorParts(fixedOptions).denoSetupEnvironment).toEqual({
+        cacheDirectory: join(temporaryRoot, 'cache'),
+        denoDirectory: join(temporaryRoot, 'chosen-deno-dir'),
+        releaseUrl: 'http://127.0.0.1:9000/deno',
+        npmRegistry: 'http://127.0.0.1:9000/npm/',
+      });
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it('uses a part override in place of the bound adapter', () => {
     const httpRequester: IHttpRequester = { send: vi.fn() };
     const parts = buildMonitorParts({ ...fixedOptions, monitorPartOverrides: { httpRequester } });

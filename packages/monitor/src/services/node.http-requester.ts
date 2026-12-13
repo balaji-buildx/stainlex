@@ -26,7 +26,8 @@ const bodyHeaderNames: ReadonlySet<string> = new Set([
  * Redirects are followed by hand (`redirect: 'manual'`), at most {@link maxRedirects}, and only to the request's
  * own host or one of its `allowedHosts`, never from https to http; any other redirect fails as `network` with a
  * reason naming the refused host, so a step's headers never reach a host the check does not name, nor travel in clear
- * text (final review C-I1; whether Runscope follows redirects is UNCONFIRMED). The step timeout is an `AbortSignal` joined with the caller's and covers every hop, the body is
+ * text (final review C-I1; whether Runscope follows redirects is UNCONFIRMED). A request's `redirectListener` hears each
+ * allowed target before it is fetched. The step timeout is an `AbortSignal` joined with the caller's and covers every hop, the body is
  * read fully inside the timed exchange, `timeMs` is whole milliseconds, and a refused connection, a failed lookup or
  * a timeout is the exchange's `failure`, never a rejection.
  */
@@ -111,7 +112,7 @@ export class NodeHttpRequester implements IHttpRequester {
       if (redirects === maxRedirects) {
         return `more than ${maxRedirects} redirects`;
       }
-      hop = toRedirectedRequest(hop, response.status, target.toString());
+      hop = announceRedirect(toRedirectedRequest(hop, response.status, target.toString()));
     }
   }
 }
@@ -136,6 +137,17 @@ function toRedirectRefusal(
   return hosts.has(target.host)
     ? null
     : `redirect to ${target.host} refused: the check does not name that host`;
+}
+
+/**
+ * Tells the request's redirect listener, if it has one, that the redirect is about to be followed.
+ *
+ * @param request - the request the redirect leads to, already checked against the allowed hosts.
+ * @returns the same request, to send next.
+ */
+function announceRedirect(request: IMonitorHttpRequest): IMonitorHttpRequest {
+  request.redirectListener?.onRedirect(request.url);
+  return request;
 }
 
 /**

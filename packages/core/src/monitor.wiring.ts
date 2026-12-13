@@ -1,3 +1,5 @@
+import { resolve } from 'node:path';
+
 import { FailOnThreshold } from '@stainlex/diagnostics';
 import {
   AjvCompilingValidatorSource,
@@ -59,6 +61,7 @@ export function createMonitorMethods(
     httpRequester,
     new GcpMetadataTokenProvider(httpRequester, pipelineParts.clock),
   );
+  const envService = new EnvService();
   const parts: IMonitorModuleParts = {
     clock: pipelineParts.clock,
     monotonicClock,
@@ -73,6 +76,12 @@ export function createMonitorMethods(
       new FileRunReportStore(),
     ),
     processRunner: pipelineParts.childProcessService,
+    denoSetupEnvironment: {
+      cacheDirectory: envService.resolveCacheDirectory(),
+      denoDirectory: resolve(envService.resolveDenoDirectory()),
+      releaseUrl: envService.resolveDenoReleaseUrl(),
+      npmRegistry: envService.resolveNpmRegistry(),
+    },
     scriptSandbox: new DenoScriptSandbox(
       pipelineParts.childProcessService,
       new ToolchainService(new EnvService()),

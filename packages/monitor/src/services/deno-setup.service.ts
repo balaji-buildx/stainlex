@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 
 import type { IDiagnostic } from '@stainlex/diagnostics';
 import type { IProcessRunner } from '@stainlex/writer-kit';
@@ -18,9 +18,11 @@ import {
   denoChildEnvironment,
   denoDownloadHosts,
   denoDownloadTimeoutMs,
+  denoSetupMarkerName,
 } from '../constants/deno-setup.constant.js';
 import { DenoArchiveInvalidException } from '../exceptions/deno-archive-invalid.exception.js';
 import type { IDenoPins } from '../interfaces/i-deno-pins.js';
+import type { IDenoSetupEnvironment } from '../interfaces/i-deno-setup-environment.js';
 import type { IDenoPlatform } from '../interfaces/i-deno-platform.js';
 import type { IDenoSetupListener } from '../interfaces/i-deno-setup-listener.js';
 import type { IDenoSetupOutcome } from '../interfaces/i-deno-setup-outcome.js';
@@ -29,6 +31,7 @@ import type { IDenoSetupTarget } from '../interfaces/i-deno-setup-target.js';
 import type { IHttpRequester } from '../ports/http-requester.port.js';
 import { extractDenoExecutable } from './deno-archive.function.js';
 import {
+  findForeignDirectory,
   isSetUp,
   listRegistryUrls,
   placeExecutable,
@@ -59,19 +62,21 @@ export class DenoSetupService {
   /**
    * @param httpRequester - downloads the zip; production binds `NodeHttpRequester`.
    * @param processRunner - runs `deno cache`; production binds core's `ChildProcessService`.
+   * @param environment - the cache directory, the `DENO_DIR`, the release URL and the registry, as core's
+   *   `EnvService` resolves them, so setup writes the `DENO_DIR` the script sandbox reads.
    * @param pins - the Deno release, its zips and the lock; {@link denoPins} unless a spec passes its own.
    */
   constructor(
     private readonly httpRequester: IHttpRequester,
     private readonly processRunner: IProcessRunner,
+    private readonly environment: IDenoSetupEnvironment,
     private readonly pins: IDenoPins = denoPins,
   ) {}
 
   /**
    * Sets Deno up for one platform, or confirms it already is.
    *
-   * @param request - the platform, the cache directory, the release URL, the registry and whether only the binary
-   *   is wanted.
+   * @param request - the platform and whether only the binary is wanted.
    * @param listener - hears each URL before it is fetched.
    * @param signal - interrupts the download; an interrupted setup writes nothing.
    * @returns the URLs fetched, the paths, whether it was already set up, and the refusal if any.
@@ -114,18 +119,18 @@ export class DenoSetupService {
    *
    * @param request - the setup request.
    * @param platform - the pinned zip for the request's platform.
-   * @returns the target.
+   * @returns the target: the binary under the cache directory, the `DENO_DIR` the environment names.
    */
   private resolveTarget(request: IDenoSetupRequest, platform: IDenoPlatform): IDenoSetupTarget {
     const platformName = `${platform.platform}-${platform.arch}`;
     const binaryDirectory = join(
-      request.cacheDirectory,
+      this.environment.cacheDirectory,
       denoCacheLayout.toolDirectory,
       this.pins.version,
       platformName,
     );
     const executableSuffix = platform.platform === 'win32' ? '.exe' : '';
-    const registry = request.npmRegistry ?? defaultNpmRegistry;
+    const registry = this.environment.npmRegistry ?? defaultNpmRegistry;
     const keyLines = [
       `deno ${this.pins.version}`,
       platformName,
@@ -133,13 +138,11 @@ export class DenoSetupService {
       JSON.stringify(this.pins.lock),
     ];
     return {
-      archiveUrl: `${request.releaseUrl}/${platform.asset}`,
+      archiveUrl: `${this.environment.releaseUrl}/${platform.asset}`,
       archiveSha256: platform.sha256,
       binaryDirectory,
       denoPath: join(binaryDirectory, `${denoCacheLayout.executableName}${executableSuffix}`),
-      denoDirectory: request.isBinaryOnly
-        ? null
-        : join(request.cacheDirectory, denoCacheLayout.denoDirectory),
+      denoDirectory: request.isBinaryOnly ? null : this.environment.denoDirectory,
       npmRegistry: registry.endsWith('/') ? registry : `${registry}/`,
       setupKey: createHash('sha256').update(keyLines.join('\n')).digest('hex'),
     };
@@ -158,12 +161,14 @@ export class DenoSetupService {
     announce: (url: string) => void,
     signal: AbortSignal,
   ): Promise<IDiagnostic | null> {
-    announce(target.archiveUrl);
-    const archive = await this.download(target.archiveUrl, signal);
-    if (!(archive instanceof Uint8Array)) {
-      return archive;
+    const foreignDirectory = await findForeignDirectory(target);
+    if (foreignDirectory !== null) {
+      return toError(
+        'Monitor/DenoSetupFailed',
+        `${foreignDirectory} exists and was not set up by stainlex (no ${denoSetupMarkerName}); it was left as it is. Empty it, or choose another directory.`,
+      );
     }
-    const executable = this.readExecutable(target, archive);
+    const executable = await this.fetchExecutable(target, announce, signal);
     if (!(executable instanceof Uint8Array)) {
       return executable;
     }
@@ -180,14 +185,37 @@ export class DenoSetupService {
   }
 
   /**
-   * GETs the zip, following a redirect only to {@link denoDownloadHosts}.
+   * Announces and downloads the zip, then checks it and reads the executable out of it.
+   *
+   * @param target - the zip's URL and pinned hash.
+   * @param announce - records and announces each URL before it is fetched.
+   * @param signal - interrupts the download.
+   * @returns the executable's bytes, or the refusal of {@link download} or {@link readExecutable}.
+   */
+  private async fetchExecutable(
+    target: IDenoSetupTarget,
+    announce: (url: string) => void,
+    signal: AbortSignal,
+  ): Promise<Uint8Array | IDiagnostic> {
+    announce(target.archiveUrl);
+    const archive = await this.download(target.archiveUrl, announce, signal);
+    return archive instanceof Uint8Array ? this.readExecutable(target, archive) : archive;
+  }
+
+  /**
+   * GETs the zip, following a redirect only to {@link denoDownloadHosts}, and announcing each target first.
    *
    * @param url - the zip's URL.
+   * @param announce - records and announces each redirect target before it is fetched.
    * @param signal - interrupts the download.
    * @returns the body, or `Monitor/DenoSetupFailed` naming the URL for no response, a refused redirect, a status
    *   other than `200` or an interruption.
    */
-  private async download(url: string, signal: AbortSignal): Promise<Uint8Array | IDiagnostic> {
+  private async download(
+    url: string,
+    announce: (url: string) => void,
+    signal: AbortSignal,
+  ): Promise<Uint8Array | IDiagnostic> {
     const exchange = await this.httpRequester.send(
       {
         method: 'GET',
@@ -196,6 +224,7 @@ export class DenoSetupService {
         body: null,
         timeoutMs: denoDownloadTimeoutMs,
         allowedHosts: denoDownloadHosts,
+        redirectListener: { onRedirect: announce },
       },
       signal,
     );
@@ -249,6 +278,7 @@ export class DenoSetupService {
     target: IDenoSetupTarget,
     denoDirectory: string,
   ): Promise<IDiagnostic | null> {
+    await mkdir(dirname(denoDirectory), { recursive: true });
     const scratchDirectory = await mkdtemp(join(tmpdir(), 'stainlex-deno-setup-'));
     const freshDirectory = await mkdtemp(`${denoDirectory}.tmp-`);
     try {

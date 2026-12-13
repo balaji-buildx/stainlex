@@ -13,6 +13,7 @@ import type { IScriptSandbox } from '../ports/script-sandbox.port.js';
 import type { ISlackNotifier } from '../ports/slack-notifier.port.js';
 import type { ITimer } from '../ports/timer.port.js';
 import type { IApiModelLoader } from './i-api-model-loader.js';
+import type { IDenoSetupEnvironment } from './i-deno-setup-environment.js';
 
 /**
  * Everything `createMonitorModule` is built from (F48, appendix D.2): the ports bound to their adapters and the
@@ -36,6 +37,8 @@ export interface IMonitorModuleParts {
   reportStore: IRunReportStore;
   /** Runs `deno cache` for `monitor setup`; production binds core's one `ChildProcessService`. */
   processRunner: IProcessRunner;
+  /** Where `monitor setup` downloads from and writes to, resolved by core's `EnvService`. */
+  denoSetupEnvironment: IDenoSetupEnvironment;
   /** Runs the steps' before and after scripts. */
   scriptSandbox: IScriptSandbox;
   /** Lists and reads the monitors directory's files. */

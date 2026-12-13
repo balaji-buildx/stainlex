@@ -275,6 +275,7 @@ export {
   denoChildEnvironment,
 } from './constants/deno-setup.constant.js';
 export { extractDenoExecutable } from './services/deno-archive.function.js';
+export type { IDenoSetupEnvironment } from './interfaces/i-deno-setup-environment.js';
 export type { IDenoSetupListener } from './interfaces/i-deno-setup-listener.js';
 export type { IDenoSetupOutcome } from './interfaces/i-deno-setup-outcome.js';
 export type { IDenoSetupRequest } from './interfaces/i-deno-setup-request.js';

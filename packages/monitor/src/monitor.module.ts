@@ -47,7 +47,11 @@ export function createMonitorModule(parts: IMonitorModuleParts): IMonitorCore {
     random: new GlobalRandom(),
   };
   const monitorRunService = createMonitorRunner(runnerParts);
-  const denoSetupService = new DenoSetupService(parts.httpRequester, parts.processRunner);
+  const denoSetupService = new DenoSetupService(
+    parts.httpRequester,
+    parts.processRunner,
+    parts.denoSetupEnvironment,
+  );
   const monitorDaemonService = new MonitorDaemonService(monitorRunService, checkFileLoader, parts);
   return {
     checkFileSchema: monitorCheckFileSchema,

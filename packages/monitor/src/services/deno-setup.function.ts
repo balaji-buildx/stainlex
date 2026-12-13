@@ -1,4 +1,4 @@
-import { chmod, mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, mkdtemp, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 
 import { DiagnosticSeverity, type IDiagnostic } from '@stainlex/diagnostics';
@@ -29,6 +29,42 @@ export async function isSetUp(target: IDenoSetupTarget): Promise<boolean> {
     ),
   );
   return markers.every((marker) => marker === target.setupKey);
+}
+
+/**
+ * Finds a directory setup would replace that it did not set up, so it is refused rather than deleted: one that exists,
+ * holds no {@link denoSetupMarkerName}, and holds anything but what setup itself puts there (the executable in the
+ * binary directory; nothing in the `DENO_DIR`, whose fresh copy is renamed in whole).
+ *
+ * @param target - the binary directory and the `DENO_DIR`.
+ * @returns the first such directory, or `null` when every one is missing, empty, marked, or holds only setup's own
+ *   executable (left by an earlier setup that stopped before its marker).
+ */
+export async function findForeignDirectory(target: IDenoSetupTarget): Promise<string | null> {
+  if (await isForeignDirectory(target.binaryDirectory, [basename(target.denoPath)])) {
+    return target.binaryDirectory;
+  }
+  if (target.denoDirectory !== null && (await isForeignDirectory(target.denoDirectory, []))) {
+    return target.denoDirectory;
+  }
+  return null;
+}
+
+/**
+ * Tells whether a directory exists, holds no marker, and holds something setup did not put there.
+ *
+ * @param directory - the directory setup would replace.
+ * @param ownEntries - the names setup itself writes there before its marker.
+ * @returns `false` for a missing directory, one that cannot be read, or one with the marker.
+ */
+async function isForeignDirectory(
+  directory: string,
+  ownEntries: readonly string[],
+): Promise<boolean> {
+  const entries = await readdir(directory).catch((): string[] => []);
+  return (
+    !entries.includes(denoSetupMarkerName) && entries.some((entry) => !ownEntries.includes(entry))
+  );
 }
 
 /**

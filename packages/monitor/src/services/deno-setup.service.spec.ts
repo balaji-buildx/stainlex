@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -17,6 +17,7 @@ import {
   denoSetupMarkerName,
 } from '../constants/deno-setup.constant.js';
 import type { IDenoPins } from '../interfaces/i-deno-pins.js';
+import type { IDenoSetupEnvironment } from '../interfaces/i-deno-setup-environment.js';
 import type { IDenoSetupRequest } from '../interfaces/i-deno-setup-request.js';
 import { FakeClock } from '../test-support/fake-time.spec-support.js';
 import { LoopbackOnlyHttpRequester } from '../test-support/loopback-only.spec-support.js';
@@ -52,24 +53,43 @@ describe('DenoSetupService (R2, task 1114)', () => {
   let handle: IScriptedServerHandle;
   let cacheDirectory: string;
 
-  /** The service over a loopback-only requester and the given `deno cache` stand-in. */
+  /** The environment EnvService would resolve: the scripted release server, the fake registry, `<cache>/deno-dir`. */
+  const createEnvironment = (
+    overrides: Partial<IDenoSetupEnvironment> = {},
+  ): IDenoSetupEnvironment => ({
+    cacheDirectory,
+    denoDirectory: join(cacheDirectory, denoCacheLayout.denoDirectory),
+    releaseUrl: `${handle.origin}/v2.9.8`,
+    npmRegistry: fakeRegistry,
+    ...overrides,
+  });
+
+  /** The environment of a second, fresh cache directory inside the first. */
+  const createOtherCacheEnvironment = (prefix: string): IDenoSetupEnvironment => {
+    const otherCache = mkdtempSync(join(cacheDirectory, prefix));
+    return createEnvironment({
+      cacheDirectory: otherCache,
+      denoDirectory: join(otherCache, denoCacheLayout.denoDirectory),
+    });
+  };
+
+  /** The service over a loopback-only requester, the given `deno cache` stand-in and environment. */
   const createService = (
     runner: RecordingDenoCacheRunner,
     servicePins: IDenoPins = pins,
+    environment: IDenoSetupEnvironment = createEnvironment(),
   ): DenoSetupService =>
     new DenoSetupService(
       new LoopbackOnlyHttpRequester(new NodeHttpRequester(new FakeClock())),
       runner,
+      environment,
       servicePins,
     );
 
-  /** A linux-x64 request against the scripted release server. */
+  /** A linux-x64 request. */
   const createRequest = (overrides: Partial<IDenoSetupRequest> = {}): IDenoSetupRequest => ({
     platform: 'linux',
     arch: 'x64',
-    cacheDirectory,
-    releaseUrl: `${handle.origin}/v2.9.8`,
-    npmRegistry: fakeRegistry,
     isBinaryOnly: false,
     ...overrides,
   });
@@ -170,8 +190,8 @@ describe('DenoSetupService (R2, task 1114)', () => {
     const crashed = new RecordingDenoCacheRunner(2, 'error: something else');
     const [refused, failed] = await Promise.all([
       createService(outdated).setUp(createRequest(), silent, signal),
-      createService(crashed).setUp(
-        createRequest({ cacheDirectory: mkdtempSync(join(cacheDirectory, 'other-')) }),
+      createService(crashed, pins, createOtherCacheEnvironment('other-')).setUp(
+        createRequest(),
         silent,
         signal,
       ),
@@ -189,14 +209,93 @@ describe('DenoSetupService (R2, task 1114)', () => {
       DENO_NO_UPDATE_CHECK: '1',
     });
     const defaulted = new RecordingDenoCacheRunner();
-    await createService(defaulted).setUp(
-      createRequest({ npmRegistry: null, cacheDirectory: mkdtempSync(join(cacheDirectory, 'x-')) }),
-      silent,
-      signal,
-    );
+    const unset = { ...createOtherCacheEnvironment('x-'), npmRegistry: null };
+    await createService(defaulted, pins, unset).setUp(createRequest(), silent, signal);
     expect(defaulted.requests[0]?.environment.NPM_CONFIG_REGISTRY).toBe(
       'https://registry.npmjs.org/',
     );
+  });
+
+  it("passes the user's NPM_CONFIG_REGISTRY to deno cache and announces its URLs", async () => {
+    const runner = new RecordingDenoCacheRunner();
+    const heard: string[] = [];
+    const mirror = createEnvironment({ npmRegistry: 'http://127.0.0.1:4874/mirror' });
+    await createService(runner, pins, mirror).setUp(
+      createRequest(),
+      { onFetch: (url: string): void => void heard.push(url) },
+      signal,
+    );
+    expect(runner.requests[0]?.environment.NPM_CONFIG_REGISTRY).toBe(
+      'http://127.0.0.1:4874/mirror/',
+    );
+    expect(heard).toContain('http://127.0.0.1:4874/mirror/chai');
+  });
+
+  it('announces a redirect before following it', async () => {
+    await handle.stop();
+    handle = await scriptedServer.start([
+      {
+        method: 'GET',
+        path: `/v2.9.8/${linuxAsset}`,
+        responses: [
+          {
+            action: ScriptedAction.respond,
+            status: 302,
+            headers: { location: `/signed/${linuxAsset}` },
+          },
+        ],
+      },
+      { method: 'GET', path: `/signed/${linuxAsset}`, responses: [zipResponse] },
+    ]);
+    const runner = new RecordingDenoCacheRunner();
+    const heard: string[] = [];
+    const sentBefore: number[] = [];
+    const listener = {
+      onFetch: (url: string): void => {
+        heard.push(url);
+        sentBefore.push(handle.listRecordedRequests().length);
+      },
+    };
+    const outcome = await createService(runner).setUp(createRequest(), listener, signal);
+    expect(outcome.diagnostics).toEqual([]);
+    expect(heard.slice(0, 2)).toEqual([
+      `${handle.origin}/v2.9.8/${linuxAsset}`,
+      `${handle.origin}/signed/${linuxAsset}`,
+    ]);
+    expect(sentBefore.slice(0, 2)).toEqual([0, 1]);
+    expect(outcome.fetchedUrls).toEqual(heard);
+  });
+
+  it('caches into the Deno directory the environment names', async () => {
+    const runner = new RecordingDenoCacheRunner();
+    const chosen = join(cacheDirectory, 'chosen', 'deno-dir');
+    const outcome = await createService(
+      runner,
+      pins,
+      createEnvironment({ denoDirectory: chosen }),
+    ).setUp(createRequest(), silent, signal);
+    expect(outcome.denoDirectory).toBe(chosen);
+    expect(readFileSync(join(chosen, 'cached.txt'), 'utf8')).toBe('cached');
+    expect(existsSync(join(chosen, denoSetupMarkerName))).toBe(true);
+    expect(existsSync(join(cacheDirectory, denoCacheLayout.denoDirectory))).toBe(false);
+  });
+
+  it('refuses to replace a directory it did not set up, deleting nothing', async () => {
+    const runner = new RecordingDenoCacheRunner();
+    const chosen = join(cacheDirectory, 'home');
+    mkdirSync(chosen);
+    writeFileSync(join(chosen, 'keep.txt'), "the user's file");
+    const outcome = await createService(
+      runner,
+      pins,
+      createEnvironment({ denoDirectory: chosen }),
+    ).setUp(createRequest(), silent, signal);
+    expect(outcome.diagnostics.map(({ code }) => code)).toEqual(['Monitor/DenoSetupFailed']);
+    expect(outcome.diagnostics[0]?.message).toContain(chosen);
+    expect(readFileSync(join(chosen, 'keep.txt'), 'utf8')).toBe("the user's file");
+    expect(outcome.fetchedUrls).toEqual([]);
+    expect(handle.listRecordedRequests()).toHaveLength(0);
+    expect(runner.requests).toHaveLength(0);
   });
 
   it('lists every URL before fetching it', async () => {
@@ -258,6 +357,7 @@ describe('DenoSetupService (R2, task 1114)', () => {
     );
     expect(outcome.diagnostics.map(({ code }) => code)).toEqual(['Monitor/DenoSetupFailed']);
     expect(outcome.diagnostics[0]?.message).toContain('refused');
+    expect(outcome.fetchedUrls).toEqual([`${handle.origin}/v2.9.8/${linuxAsset}`]);
     expect(existsSync(join(cacheDirectory, denoCacheLayout.toolDirectory))).toBe(false);
   });
 });

@@ -40,6 +40,12 @@ describe('createMonitorModule (F48, task 912)', () => {
       stateStore: new JsonFileMonitorStateStore(new AjvCompilingValidatorSource()),
       reportStore: new FileRunReportStore(),
       processRunner: { run: () => Promise.reject(new Error('no process runs here')) },
+      denoSetupEnvironment: {
+        cacheDirectory: '/no/cache',
+        denoDirectory: '/no/cache/deno-dir',
+        releaseUrl: 'http://127.0.0.1:9/deno',
+        npmRegistry: null,
+      },
       scriptSandbox: { runScript: () => Promise.reject(new Error('no script runs here')) },
       fileSource: new NodeMonitorFileSource(),
       timer: new GlobalTimer(),
@@ -103,6 +109,12 @@ describe('createMonitorModule (F48, task 912)', () => {
       },
       reportStore: { write: () => Promise.resolve(), prune: () => Promise.resolve() },
       processRunner: { run: () => Promise.reject(new Error('no process runs here')) },
+      denoSetupEnvironment: {
+        cacheDirectory: '/no/cache',
+        denoDirectory: '/no/cache/deno-dir',
+        releaseUrl: 'http://127.0.0.1:9/deno',
+        npmRegistry: null,
+      },
       scriptSandbox: { runScript: () => Promise.reject(new Error('no script runs here')) },
       fileSource: new InMemoryMonitorFileSource([
         {

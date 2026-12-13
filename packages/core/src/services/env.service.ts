@@ -1,7 +1,7 @@
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 
-import { denoCacheLayout } from '@stainlex/monitor';
+import { denoCacheLayout, denoPins } from '@stainlex/monitor';
 import { runnerEnvironmentVariables } from '@stainlex/monitor-runners';
 
 import { isolatedEnvironmentKeys } from '../constants/isolated-environment-keys.constant.js';
@@ -34,6 +34,29 @@ export class EnvService {
     return configured === undefined || configured === ''
       ? join(this.resolveCacheDirectory(), denoCacheLayout.denoDirectory)
       : configured;
+  }
+
+  /**
+   * Reads the URL `stainlex monitor setup` downloads the pinned Deno zip from (`STAINLEX_DENO_RELEASE_URL`, D-7), a
+   * mirror of the release for a network that cannot reach GitHub.
+   *
+   * @returns the variable's value without a trailing slash, or the pinned `denoPins.releaseUrl` when it is unset or
+   *   empty. The zip is still checked against its pinned SHA-256, whatever serves it.
+   */
+  resolveDenoReleaseUrl(): string {
+    return (
+      this.readSetVariable('STAINLEX_DENO_RELEASE_URL')?.replace(/\/+$/u, '') ?? denoPins.releaseUrl
+    );
+  }
+
+  /**
+   * Reads the registry `deno cache` fetches the script libraries from (`NPM_CONFIG_REGISTRY`, D-7), so a mirror the
+   * user exports reaches Deno and is the one setup announces.
+   *
+   * @returns the variable's value, or `null` when it is unset or empty, meaning npm's own registry.
+   */
+  resolveNpmRegistry(): string | null {
+    return this.readSetVariable('NPM_CONFIG_REGISTRY');
   }
 
   /**
