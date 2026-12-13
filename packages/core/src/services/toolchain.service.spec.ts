@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 
 import { pythonBaselineCheckCommands, resolveToolInvocation } from '@stainlex/surface';
+import { denoCacheLayout, denoPins } from '@stainlex/monitor';
 import { ToolchainKind } from '@stainlex/writer-kit';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -137,9 +138,52 @@ describe('ToolchainService', () => {
     }
   });
 
-  it('reports Toolchain/NotFound for a missing deno with its install hint', () => {
+  it('resolves deno from the setup cache before PATH', () => {
+    writeExecutable(binDirectory, 'deno');
+    const cacheDirectory = mkdtempSync(join(tmpdir(), 'stainlex-toolchain-cache-'));
+    try {
+      const hostDirectory = join(
+        cacheDirectory,
+        denoCacheLayout.toolDirectory,
+        denoPins.version,
+        `${process.platform}-${process.arch}`,
+      );
+      mkdirSync(hostDirectory, { recursive: true });
+      const setupDeno = writeExecutable(hostDirectory, denoCacheLayout.executableName);
+      vi.stubEnv('STAINLEX_CACHE_DIR', cacheDirectory);
+
+      expect(toolchainService.resolve(ToolchainKind.deno)).toBe(setupDeno);
+    } finally {
+      rmSync(cacheDirectory, { recursive: true, force: true });
+    }
+  });
+
+  it('resolves deno from STAINLEX_TOOLCHAIN_DENO before the setup cache', () => {
+    const cacheDirectory = mkdtempSync(join(tmpdir(), 'stainlex-toolchain-cache-'));
+    try {
+      const hostDirectory = join(
+        cacheDirectory,
+        denoCacheLayout.toolDirectory,
+        denoPins.version,
+        `${process.platform}-${process.arch}`,
+      );
+      mkdirSync(hostDirectory, { recursive: true });
+      writeExecutable(hostDirectory, denoCacheLayout.executableName);
+      const override = writeExecutable(binDirectory, 'custom-deno');
+      vi.stubEnv('STAINLEX_CACHE_DIR', cacheDirectory);
+      vi.stubEnv('STAINLEX_TOOLCHAIN_DENO', override);
+
+      expect(toolchainService.resolve(ToolchainKind.deno)).toBe(override);
+    } finally {
+      rmSync(cacheDirectory, { recursive: true, force: true });
+    }
+  });
+
+  it('names stainlex monitor setup when Deno is missing', () => {
+    vi.stubEnv('STAINLEX_CACHE_DIR', join(binDirectory, 'empty-cache'));
+
     expect(() => toolchainService.resolve(ToolchainKind.deno)).toThrow(
-      /Deno was not found\. Set STAINLEX_TOOLCHAIN_DENO.*pnpm seed:deno.*STAINLEX_DENO_DIR/u,
+      /Deno was not found\. Set STAINLEX_TOOLCHAIN_DENO.*`stainlex monitor setup`/u,
     );
   });
 

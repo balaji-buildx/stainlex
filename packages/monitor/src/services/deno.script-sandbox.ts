@@ -14,7 +14,7 @@ import {
   denoHeapLimitExitCodes,
   denoHeapLimitMarker,
   denoHeapLimitSignals,
-  denoSeedCommand,
+  denoSetupCommand,
   denoStartupAllowanceMs,
   scriptHeapLimitMb,
   scriptOutputLimitChars,
@@ -57,7 +57,7 @@ const denoRunFlags: readonly string[] = [
  * `NO_COLOR` on top of the few variables every child keeps, so no secret reaches the script but the variables the
  * check hands it. Deno is resolved through `IToolchain` when a script runs, never when the sandbox is built, so a run
  * with no script needs no Deno. Every failure is an outcome of kind `script`; only a missing Deno throws
- * (`IToolchain.resolve`'s `ToolchainNotFoundException`, whose hint names `pnpm seed:deno`).
+ * (`IToolchain.resolve`'s `ToolchainNotFoundException`, whose hint names `stainlex monitor setup`).
  */
 export class DenoScriptSandbox implements IScriptSandbox {
   private readonly denoDirectory: string;
@@ -176,7 +176,7 @@ function resolveProcessFailure(
     return `the script ran out of memory (${String(scriptHeapLimitMb)} MB heap)`;
   }
   if (stderr.includes('--cached-only')) {
-    return `Deno's cache lacks the script libraries; run \`${denoSeedCommand}\``;
+    return `Deno's cache lacks the script libraries; run \`${denoSetupCommand}\``;
   }
   if (isOutputCut) {
     return `the script's output passed ${String(scriptOutputLimitChars)} characters`;

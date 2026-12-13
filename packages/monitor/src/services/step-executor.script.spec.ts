@@ -47,8 +47,8 @@ const seededDenoDirectory = join(repositoryRoot, '.cache', 'deno-dir');
 /** A secret the environment holds and the redaction set names. */
 const secretValue = 'sk-live-script-secret';
 
-/** What the toolchain's missing-Deno exception says; core's names `pnpm seed:deno` the same way. */
-const missingDenoMessage = 'deno was not found. Run `pnpm seed:deno`, or install Deno.';
+/** What the toolchain's missing-Deno exception says; core's names `stainlex monitor setup` the same way. */
+const missingDenoMessage = 'deno was not found. Run `stainlex monitor setup`, or install Deno.';
 
 /** Core's `ToolchainNotFoundException` stand-in: the monitor package cannot import core. */
 class MissingDenoException extends DomainException {
@@ -229,7 +229,7 @@ describe('StepExecutorService scripts (F48, task 959)', () => {
     },
   );
 
-  it('fails the step as a script, naming pnpm seed:deno, when Deno is missing', async () => {
+  it('fails the step as a script, naming stainlex monitor setup, when Deno is missing', async () => {
     const handle = await startServer('/items');
     const execution = await run(
       {

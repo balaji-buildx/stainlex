@@ -1,6 +1,7 @@
 import { accessSync, constants, statSync } from 'node:fs';
 import { delimiter, dirname, isAbsolute, join, resolve } from 'node:path';
 
+import { denoCacheLayout, denoPins } from '@stainlex/monitor';
 import {
   executableSuffix,
   type IToolchain,
@@ -52,6 +53,9 @@ const wslLauncherPattern = /[\\/]System32[\\/]bash(\.exe)?$/i;
  *   other bash, Git for Windows' own bash beside the `git` on `PATH` is used; without either, bash
  *   is `Toolchain/NotFound` naming `STAINLEX_TOOLCHAIN_BASH`. The variable still wins, whatever it
  *   names.
+ * - Deno is looked for after its variable and before `PATH` where `stainlex monitor setup` writes it, under the
+ *   cache directory for the pinned version and this host's platform and architecture
+ *   (`denoCacheLayout`); only a file that is there counts.
  * - Nothing is spawned and the network is never read. A missing program is a
  *   `ToolchainNotFoundException`, never an `ENOENT` from a later spawn.
  */
@@ -112,6 +116,12 @@ export class ToolchainService implements IToolchain {
     toolchain: IExternalToolchain,
     pathValue: string,
   ): string | null {
+    if (kind === ToolchainKind.deno) {
+      const setupDeno = this.toExecutablePath(this.resolveSetupDenoPath());
+      if (setupDeno !== null) {
+        return setupDeno;
+      }
+    }
     const found = this.findOnPath(toolchain.executableNames ?? [], pathValue);
     if (found !== null || kind !== ToolchainKind.bash) {
       return found;
@@ -120,6 +130,21 @@ export class ToolchainService implements IToolchain {
     return git === null
       ? null
       : this.toExecutablePath(resolve(dirname(git), `${gitForWindowsBashPath}${executableSuffix}`));
+  }
+
+  /**
+   * Names where `stainlex monitor setup` puts the pinned Deno for this host.
+   *
+   * @returns `<cache>/<toolDirectory>/<version>/<platform>-<arch>/<executableName>[.exe]`, whether or not it exists.
+   */
+  private resolveSetupDenoPath(): string {
+    return join(
+      this.envService.resolveCacheDirectory(),
+      denoCacheLayout.toolDirectory,
+      denoPins.version,
+      `${process.platform}-${process.arch}`,
+      `${denoCacheLayout.executableName}${executableSuffix}`,
+    );
   }
 
   /**
