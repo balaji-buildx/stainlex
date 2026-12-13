@@ -11,9 +11,8 @@ Every new user-facing name that release 0.1 adds, with the current choice, a rec
 maintainer to pick ([release 0.1 plan](release-0.1-plan-v1.md), task 1153). Naming is suggest-and-confirm: nothing
 here is final. The form follows the [M13 names page](phase-3/m13-monitor-names-to-confirm-v1.md).
 
-Every name was taken from the merged code on `release/0.1` (commit `65d48c9b`), never from the plan. A name that is
-not in the code yet is marked **planned (task NNNN)**: its owner task has not merged, so the spelling is the plan's
-and the row is a proposal. A user types a user-facing name, and renaming one after the release breaks a script, a
+Every name is taken from the merged code on `release/0.1` (rebased onto tasks 1113 and 1131), or is marked **planned
+(task NNNN)**: its owner task has not merged, so the spelling is the plan's and the row is a proposal. A user types a user-facing name, and renaming one after the release breaks a script, a
 Dockerfile or an alert rule, so section 1 is the priority; the code names in section 2 cost only a refactor. The rules
 are in [naming conventions](conventions/naming-conventions-v1.md).
 
@@ -23,12 +22,12 @@ are in [naming conventions](conventions/naming-conventions-v1.md).
 
 | Name | Where | Recommendation | Alternatives | Note |
 |---|---|---|---|---|
-| `monitor setup` | planned (task 1115) | keep | `monitor install-deno`; `monitor seed` | `setup` names the outcome; the hint text in `external-toolchains.constant.ts` is to say it once the task lands |
+| `monitor setup` | command planned (task 1115); the text is already in the code as `denoSetupCommand` (`packages/monitor/src/constants/script-sandbox.constant.ts`, task 1113) and in the Deno hint of `external-toolchains.constant.ts` | keep | `monitor install-deno`; `monitor seed` | `setup` names the outcome; the error hints already tell the user to run it |
 | `--platform <os-arch>` on `monitor setup` | planned (task 1116) | keep | `--target`; `--os-arch` | `--target` already means an output kind (`bundle`, `init`); the values are the `<platform>-<arch>` pairs of `denoPins` |
 | `STAINLEX_CACHE_DIR` | `EnvService.resolveCacheDirectory` (`packages/core/src/services/env.service.ts`) | keep | `STAINLEX_CACHE`; `STAINLEX_HOME` | in the code. Overrides the cache directory (default `stainlex` under the platform cache root); a relative value resolves against the working directory. Sits beside `STAINLEX_DENO_DIR` and `STAINLEX_TOOLCHAIN_DENO` |
-| `STAINLEX_DENO_DIR` | `EnvService.resolveDenoDirectory`; `docker/monitor/Dockerfile` | keep | `STAINLEX_DENO_CACHE` | in the code, M13 and M16 name (still open on both pages); the image sets it to `/opt/deno-dir` |
+| `STAINLEX_DENO_DIR` | `EnvService.resolveDenoDirectory`; `docker/monitor/Dockerfile` | keep | `STAINLEX_DENO_CACHE` | in the code, M13 and M16 name (still open on both pages); the image sets it to `/opt/deno-dir`. Its default changed in task 1113 from `.cache/deno-dir` to `deno-dir` under the cache directory, where `monitor setup` seeds it |
 | `STAINLEX_DENO_RELEASE_URL` | planned (task 1114, the setup service; its test server is task 1123) | keep | `STAINLEX_DENO_MIRROR`; `STAINLEX_DENO_DOWNLOAD_URL` | not in the code: `denoPins.releaseUrl` is the only source today. Overrides where `monitor setup` downloads Deno from, for a mirror or a test server; keep it beside `STAINLEX_DENO_DIR` |
-| `pnpm pack:cli` | planned (task 1141, the release workflow's `build` job) | keep | `pnpm build:tarball`; `pnpm pack:release` | a maintainer's script, not a user's command, so the cost of a rename is low |
+| `pnpm pack:cli` | planned (task 1107, which builds the script; task 1141 only calls it) | keep | `pnpm build:tarball`; `pnpm pack:release` | a maintainer's script, not a user's command, so the cost of a rename is low |
 
 ### 1.2 Diagnostic codes
 
@@ -46,7 +45,7 @@ printed in reports and matched by alert rules, so settle it before the release.
 
 | Name | Where | Recommendation | Alternatives | Note |
 |---|---|---|---|---|
-| `daemon-health.json` (`daemonHealthFileName`) | `packages/monitor/src/constants/daemon-health.constant.ts` | keep | `health.json`; `daemon-heartbeat.json` | written beside the state file on every pass; read by the image `HEALTHCHECK` (`docker/monitor/healthcheck.mjs`), never by the daemon |
+| `daemon-health.json` (`daemonHealthFileName`) | `packages/monitor/src/constants/daemon-health.constant.ts` | keep | `health.json`; `daemon-heartbeat.json` | written beside the state file on every pass and never read by the daemon. `docker/monitor/healthcheck.mjs` (task 1131) reads it, defaulting to `/state/daemon-health.json`; the image `HEALTHCHECK` line that runs the script is still planned (task 1132) |
 | `writtenAt` (`IDaemonHealth`) | `packages/monitor/src/interfaces/i-daemon-health.ts` | keep | `updatedAt`; `lastPassAt` | ISO 8601 UTC time of the write; `At` is the family of `IClock` times |
 | `staleAfter` (`IDaemonHealth`) | same | keep | `expiresAt`; `healthyUntil` | the time after which the daemon counts as hung; ceiling `daemonHealthCeilingMs` is 300 000 ms |
 | `stainlexVersion` | planned (task 1101; not in the code at `65d48c9b`) | keep | `cliVersion`; `stainlexReleaseVersion` | the plan makes it the one version product code, the bundle and the manifest read; confirm the name before it spreads |
@@ -57,6 +56,8 @@ printed in reports and matched by alert rules, so settle it before the release.
 | Name | Where | Recommendation | Alternatives | Note |
 |---|---|---|---|---|
 | `toCacheConformanceDirectories` | `apps/cli/src/constants/conformance-directories.constant.ts` | keep | `resolveConformanceDirectories`; `mapToConformanceDirectories` | a pure mapping from the cache directory to `IConformanceDirectories`, which the convention names `toX`; it sits in `constants/` though it is a function, so the file may move to `functions/` if the folder rule asks |
+| `denoCacheLayout` | `packages/monitor/src/constants/deno-setup.constant.ts` (task 1113) | keep | `denoSetupLayout`; `denoCachePaths` | one declaration of where setup puts Deno (`deno/`, `deno-dir`, `deno`) under the cache directory, read by setup and by core; the folder names are user-visible on disk |
+| `denoSetupCommand` | `packages/monitor/src/constants/script-sandbox.constant.ts` (task 1113) | keep | `denoSetupHint`; `setupDenoCommand` | the command text (`stainlex monitor setup`) the error hints name; replaces `denoSeedCommand` (`pnpm seed:deno`) |
 | `writeFileAtomically` | `packages/monitor/src/services/atomic-file-write.function.ts` | keep | `replaceFileAtomically`; `writeFileViaRename` | verb first and it says what it guarantees; used by the state store, the report store and the health file |
 
 ## 3. Open user-facing rows of the M13 and M16 pages
@@ -81,7 +82,7 @@ applies to each.
 
 | Group | Open names | Settled (2026-12-12) |
 |---|---|---|
-| 1.1 commands and flags (6) | `monitor bundle`, `monitor serve`, `monitor init --target`, `monitor init --ci` alias (decide whether to drop it: breaking once released), `--target` on `bundle`, `--report-prefix`, `--port` | none |
+| 1.1 commands and flags (7) | `monitor bundle`, `monitor serve`, `monitor init --target`, `monitor init --ci` alias (decide whether to drop it: breaking once released), `--target` on `bundle`, `--report-prefix`, `--port` | none |
 | 1.2 environment variables | `STAINLEX_TOOLCHAIN_DENO`, `STAINLEX_DENO_DIR` | the four `STAINLEX_MONITOR_*` variables and their bindings |
 | 1.3 template slots (4) | `__ENVIRONMENT_NAMES_BEGIN__` / `__ENVIRONMENT_NAMES_END__`, `__ENVIRONMENT_NAME__`, `__ENVIRONMENT_PARAMETER_ID__`, `__STAINLEX_VERSION__` | none; cheap to rename, only the templates change |
 | 1.4 diagnostic codes (7) | `Monitor/RunLeaseHeld`, `Monitor/StateConflict`, `Monitor/StateUnwritable`, `Monitor/BundleScriptUnsupported`, `Monitor/BundleTooLarge`, `Monitor/BundleRuntimeMissing`, `Monitor/InitParameterIdCollision` | none |
