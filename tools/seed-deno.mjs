@@ -3,18 +3,19 @@
 //
 // THIS SCRIPT USES THE NETWORK. It is the only place Deno is fetched, by pinned version and hash:
 //
-//   1. downloads the release zip named in `tools/seeds/deno.json` for this platform from GitHub and refuses
+//   1. downloads the release zip named in `denoPins` (`@stainlex/monitor`) for this platform from GitHub and refuses
 //      it unless its SHA-256 is the pinned one (stack decisions v6, S17), then places the binary in
 //      `.cache/deno/`;
-//   2. runs `deno cache` once for a scratch module importing the four `npm:` script libraries (S18) into the
-//      repo-local `DENO_DIR` that `STAINLEX_DENO_DIR` names (default `.cache/deno-dir/`), writing a scratch
-//      `deno.lock`, whose recorded tarball integrity for each library must equal the pin. (A lock written
-//      ahead with the pins would hide the libraries' own dependencies from Deno, so they are checked after.)
+//   2. writes the pinned `deno.lock` (the full 11-package closure with every tarball integrity, R-18) into a
+//      scratch directory and runs `deno cache --frozen` once for a module importing the four `npm:` script
+//      libraries (S18) into the repo-local `DENO_DIR` that `STAINLEX_DENO_DIR` names (default
+//      `.cache/deno-dir/`), with `DENO_NO_UPDATE_CHECK=1`. Frozen, Deno refuses any package or integrity the
+//      lock does not already hold (spike 1110, F48 note of 2026-12-13).
 //
 // Every run after that is offline: `deno run --no-prompt --cached-only --no-config --no-lock <script>` with
 // `DENO_DIR` set loads the libraries from the cache (observed on Windows, F48 note of 2026-12-11, spike 904).
-// The key covers the version, this platform's zip hash and the libraries, so a cache restored on another
-// platform misses.
+// The key covers the version, this platform's zip hash, the libraries and the lock, so a cache restored on
+// another platform, or after a lock change, misses.
 //
 // Usage: node tools/seed-deno.mjs      (or `pnpm seed:deno`)
 
@@ -27,6 +28,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { crc32, inflateRawSync } from 'node:zlib';
 
 import { EnvService } from '@stainlex/core';
+import { denoPins } from '@stainlex/monitor';
 
 import {
   computeCacheKey,
@@ -38,9 +40,6 @@ import {
 
 /** The pnpm script that seeds this cache, named in the failure on a miss. */
 export const seedCommand = 'pnpm seed:deno';
-
-/** The pin file, relative to the repository root. */
-export const pinFile = 'tools/seeds/deno.json';
 
 /** The binary's directory, relative to the repository root. */
 const binaryCache = '.cache/deno';
@@ -61,21 +60,11 @@ function currentHost() {
 }
 
 /**
- * Reads the pinned Deno release and libraries.
- *
- * @param {string} repositoryRoot - the stainlex checkout.
- * @returns {import('./interfaces/seed-plan.interface.ts').IDenoPins} the pins.
- */
-export function loadDenoPins(repositoryRoot) {
-  return JSON.parse(readFileSync(join(repositoryRoot, pinFile), 'utf8'));
-}
-
-/**
  * Finds the pinned zip for a machine.
  *
- * @param {import('./interfaces/seed-plan.interface.ts').IDenoPins} pins - the pins.
+ * @param {import('@stainlex/monitor').IDenoPins} pins - the pins.
  * @param {import('./interfaces/seed-plan.interface.ts').ISeedHost} host - the machine.
- * @returns {import('./interfaces/seed-plan.interface.ts').IDenoPlatform} its zip.
+ * @returns {import('@stainlex/monitor').IDenoPlatform} its zip.
  * @throws {Error} when the pins carry no zip for the platform.
  */
 function requirePlatform(pins, host) {
@@ -94,23 +83,23 @@ function requirePlatform(pins, host) {
  * @param {string} repositoryRoot - the stainlex checkout.
  * @param {import('./interfaces/seed-plan.interface.ts').ISeedHost} [host] - the machine; defaults to
  *   this one.
+ * @param {import('@stainlex/monitor').IDenoPins} [pins] - the pins; defaults to `denoPins`.
  * @returns {string} the 64-character hex key.
  */
-export function computeDenoCacheKey(repositoryRoot, host = currentHost()) {
-  const pins = loadDenoPins(repositoryRoot);
+export function computeDenoCacheKey(host = currentHost(), pins = denoPins) {
   const { sha256 } = requirePlatform(pins, host);
   return computeCacheKey(
     pins.libraries.map((library) => `${library.specifier} ${library.integrity}`),
-    [`deno ${pins.version}`, `${host.platform}-${host.arch}`, sha256],
+    [`deno ${pins.version}`, `${host.platform}-${host.arch}`, sha256, JSON.stringify(pins.lock)],
   );
 }
 
 /**
- * Refuses a cache whose libraries are not the pinned tarballs. Deno records the SHA-512 of each tarball it
- * downloaded in the `deno.lock` it writes, and the pinned integrity must equal it.
+ * Refuses a cache whose libraries are not the pinned tarballs. The `deno.lock` that `deno cache --frozen` ran
+ * against records the SHA-512 of each tarball, and the pinned integrity must equal it.
  *
- * @param {string} lockText - the `deno.lock` the online cache wrote.
- * @param {readonly import('./interfaces/seed-plan.interface.ts').IDenoLibrary[]} libraries - the pins.
+ * @param {string} lockText - the `deno.lock` the online cache ran against.
+ * @param {readonly import('@stainlex/monitor').IDenoLibrary[]} libraries - the pins.
  * @throws {Error} naming the library when its integrity is missing or differs.
  */
 export function verifyLibraryIntegrity(lockText, libraries) {
@@ -132,6 +121,7 @@ export function verifyLibraryIntegrity(lockText, libraries) {
  * @param {import('./interfaces/seed-plan.interface.ts').ISeedHost} [host] - the machine; defaults to
  *   this one.
  * @param {string} [denoDirectory] - the `DENO_DIR`; defaults to what `STAINLEX_DENO_DIR` names.
+ * @param {import('@stainlex/monitor').IDenoPins} [pins] - the pins; defaults to `denoPins`.
  * @returns {import('./interfaces/seed-plan.interface.ts').IDenoSeedPlan} the plan.
  * @throws {Error} when the pins carry no zip for the platform.
  */
@@ -139,8 +129,8 @@ export function planDenoSeed(
   repositoryRoot,
   host = currentHost(),
   denoDirectory = new EnvService().resolveDenoDirectory(),
+  pins = denoPins,
 ) {
-  const pins = loadDenoPins(repositoryRoot);
   const platform = requirePlatform(pins, host);
   const binaryDirectory = join(repositoryRoot, binaryCache);
   return {
@@ -150,7 +140,7 @@ export function planDenoSeed(
     binaryDirectory,
     executablePath: join(binaryDirectory, host.platform === 'win32' ? 'deno.exe' : 'deno'),
     denoDirectory: resolve(repositoryRoot, denoDirectory),
-    cacheKey: computeDenoCacheKey(repositoryRoot, host),
+    cacheKey: computeDenoCacheKey(host, pins),
     moduleSource: `${pins.libraries.map((library) => `import '${library.specifier}';`).join('\n')}\n`,
   };
 }
@@ -273,10 +263,16 @@ export function extractDenoExecutable(archive) {
  * @param {string} repositoryRoot - the stainlex checkout.
  * @param {import('./interfaces/seed-plan.interface.ts').ISeedHost} [host] - the machine; defaults to
  *   this one.
+ * @param {import('@stainlex/monitor').IDenoPins} [pins] - the pins; defaults to `denoPins`.
  * @throws {Error} when either directory is missing or was seeded for other pins.
  */
-export function requireDenoSeed(repositoryRoot, host = currentHost()) {
-  const { binaryDirectory, denoDirectory, cacheKey } = planDenoSeed(repositoryRoot, host);
+export function requireDenoSeed(repositoryRoot, host = currentHost(), pins = denoPins) {
+  const { binaryDirectory, denoDirectory, cacheKey } = planDenoSeed(
+    repositoryRoot,
+    host,
+    undefined,
+    pins,
+  );
   requireSeeded(binaryDirectory, cacheKey, seedCommand);
   requireSeeded(denoDirectory, cacheKey, seedCommand);
 }
@@ -297,7 +293,9 @@ async function fetchArchive(url) {
 }
 
 /**
- * Clears the `DENO_DIR` marker so a failed re-seed never leaves a trusted marker beside a bad cache, downloads and verifies Deno, caches the libraries into `DENO_DIR` online, and records the key in both.
+ * Clears the `DENO_DIR` marker so a failed re-seed never leaves a trusted marker beside a bad cache, downloads and
+ * verifies Deno, caches the libraries into `DENO_DIR` online against the pinned lock with `deno cache --frozen`, and
+ * records the key in both.
  *
  * @param {string} repositoryRoot - the stainlex checkout.
  * @param {(url: string) => Promise<Buffer>} [download] - fetches the zip; defaults to `fetch`.
@@ -305,6 +303,7 @@ async function fetchArchive(url) {
  *   this one.
  * @param {(step: import('./interfaces/seed-plan.interface.ts').ISeedCommand) => void} [runCache] - runs
  *   the `deno cache` step; defaults to `runStep`.
+ * @param {import('@stainlex/monitor').IDenoPins} [pins] - the pins; defaults to `denoPins`.
  * @returns {Promise<string>} the cache key.
  * @throws {Error} when the zip's hash differs (nothing is installed) or `deno cache` fails.
  */
@@ -313,8 +312,9 @@ export async function seedDeno(
   download = fetchArchive,
   host = currentHost(),
   runCache = runStep,
+  pins = denoPins,
 ) {
-  const plan = planDenoSeed(repositoryRoot, host);
+  const plan = planDenoSeed(repositoryRoot, host, undefined, pins);
   rmSync(join(plan.denoDirectory, KEY_MARKER), { force: true });
   const archive = await download(plan.archiveUrl);
   verifyDenoArchive(archive, plan.archiveSha256);
@@ -326,15 +326,16 @@ export async function seedDeno(
   const scratchDirectory = mkdtempSync(join(tmpdir(), 'stainlex-seed-deno-'));
   try {
     writeFileSync(join(scratchDirectory, 'libraries.ts'), plan.moduleSource);
+    writeFileSync(join(scratchDirectory, 'deno.lock'), JSON.stringify(pins.lock));
     runCache({
       command: plan.executablePath,
-      args: ['cache', '--no-config', '--lock=deno.lock', 'libraries.ts'],
+      args: ['cache', '--no-config', '--lock=deno.lock', '--frozen', 'libraries.ts'],
       cwd: scratchDirectory,
-      env: { DENO_DIR: plan.denoDirectory },
+      env: { DENO_DIR: plan.denoDirectory, DENO_NO_UPDATE_CHECK: '1' },
     });
     verifyLibraryIntegrity(
       readFileSync(join(scratchDirectory, 'deno.lock'), 'utf8'),
-      loadDenoPins(repositoryRoot).libraries,
+      pins.libraries,
     );
   } finally {
     rmSync(scratchDirectory, { recursive: true, force: true });

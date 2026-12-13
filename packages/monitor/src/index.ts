@@ -266,3 +266,8 @@ export { JunitReportService } from './services/junit-report.service.js';
 export { MonitorExplainService } from './services/monitor-explain.service.js';
 export type { IDaemonPassMemory } from './interfaces/i-daemon-pass-memory.js';
 export type { IDaemonPassScope } from './interfaces/i-daemon-pass-scope.js';
+export { denoPins } from './constants/deno-pins.constant.js';
+export type { IDenoLibrary } from './interfaces/i-deno-library.js';
+export type { IDenoLock, IDenoLockPackage } from './interfaces/i-deno-lock.js';
+export type { IDenoPins } from './interfaces/i-deno-pins.js';
+export type { IDenoPlatform } from './interfaces/i-deno-platform.js';

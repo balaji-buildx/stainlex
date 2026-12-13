@@ -33,8 +33,10 @@ describe('the monitor daemon image files', () => {
     );
   });
 
-  it('takes the Deno version from the seed file', () => {
-    expect(dockerfileInstructions).toContain('COPY tools/seeds/deno.json');
+  it('takes the Deno version from the pins', () => {
+    expect(dockerfileInstructions).toContain(
+      'COPY packages/monitor/src/constants/deno-pins.constant.ts',
+    );
     expect(dockerfileInstructions).toContain('seed.releaseUrl');
     expect(dockerfileInstructions).toContain('linux.sha256');
     expect(dockerfileInstructions).not.toMatch(/\bdeno[-@ /]v?\d+\.\d+\.\d+/u);

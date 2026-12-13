@@ -230,38 +230,6 @@ export interface IBaselineTestInstallPlan {
   readonly installCommand: ISeedCommand;
 }
 
-/** One Deno release zip, as `tools/seeds/deno.json` pins it per platform. */
-export interface IDenoPlatform {
-  /** The Node `process.platform` it runs on, such as `win32`. */
-  readonly platform: string;
-  /** The Node `process.arch` it runs on, such as `x64`. */
-  readonly arch: string;
-  /** The release asset's file name, under the pinned release URL. */
-  readonly asset: string;
-  /** The SHA-256 of the zip, lower-case hex. */
-  readonly sha256: string;
-}
-
-/** One `npm:` script library, as `tools/seeds/deno.json` pins it. */
-export interface IDenoLibrary {
-  /** The specifier Deno resolves, such as `npm:chai@4.3.8`. */
-  readonly specifier: string;
-  /** The registry's `dist.integrity` (SHA-512, SRI) of the package tarball. */
-  readonly integrity: string;
-}
-
-/** `tools/seeds/deno.json`: the pinned Deno release and the four vendored script libraries. */
-export interface IDenoPins {
-  /** The Deno version, such as `2.9.8`. */
-  readonly version: string;
-  /** The release's download URL, without a trailing slash. */
-  readonly releaseUrl: string;
-  /** One zip per supported platform. */
-  readonly platforms: readonly IDenoPlatform[];
-  /** The libraries cached into `DENO_DIR`. */
-  readonly libraries: readonly IDenoLibrary[];
-}
-
 /** What `tools/seed-deno.mjs` will do, decided without running anything. */
 export interface IDenoSeedPlan {
   /** The pinned Deno version. */
