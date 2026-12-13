@@ -95,9 +95,7 @@ describe('the release-please configuration', () => {
     expect(workflow.permissions).toEqual({ contents: 'write', 'pull-requests': 'write' });
   });
 
-  // The action's commit SHA is not recorded anywhere yet (the workflow's TODO): this fails until the
-  // controller pins it, then turns red, which is the cue to change `it.fails` to `it`.
-  it.fails('pins the release-please action by SHA', () => {
+  it('pins the release-please action by SHA', () => {
     expect(releasePleaseUses).toMatch(/^googleapis\/release-please-action@[0-9a-f]{40} # v\d+/u);
   });
 });

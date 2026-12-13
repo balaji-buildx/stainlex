@@ -5,10 +5,8 @@ name: Release PR
 # `CHANGELOG.md`. Merging that PR creates the draft GitHub Release and its plain `v` tag. The config is
 # `release-please-config.json`.
 #
-# TODO(controller): the action's commit SHA is not recorded in raw 13 or in any workflow, so none is invented here.
-# Replace `REPLACE_WITH_FULL_COMMIT_SHA` with the full commit SHA of the `v4` release and keep the version comment;
-# `tools/release-please-config.spec.ts` ("pins the release-please action by SHA") then turns green and its
-# `it.fails` must become `it`.
+# The action is pinned to the commit of its tag v5.0.2, looked up on GitHub's API on 2026-12-13. v5's only breaking
+# change from v4 is the node24 runtime; the inputs are unchanged.
 on:
   push:
     branches: [main]
@@ -21,7 +19,7 @@ jobs:
   release-please:
     runs-on: ubuntu-latest
     steps:
-      - uses: googleapis/release-please-action@REPLACE_WITH_FULL_COMMIT_SHA # v4
+      - uses: googleapis/release-please-action@668c1de704f17c706ec89857d41bc761a4835d9a # v5.0.2
         with:
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
