@@ -82,6 +82,22 @@ describe('the monitor workflow templates', () => {
     }
   });
 
+  it('caches the directory STAINLEX_CACHE_DIR names, in both templates', () => {
+    const github = readFileSync(join(run(quiet).root, githubPath), 'utf8');
+    expect(github).toContain('STAINLEX_CACHE_DIR: .stainlex/cache');
+    expect(github.match(/^ {12}\.stainlex\/cache$/gm)).toHaveLength(2);
+    expect(github).not.toContain('__');
+    const gitlabRun = run(quiet, MonitorRunnerTarget.gitlab);
+    const gitlab = readFileSync(
+      join(gitlabRun.root, gitlabRun.outcome.writtenPaths[0] ?? ''),
+      'utf8',
+    );
+    expect(gitlab).toContain('STAINLEX_CACHE_DIR: .stainlex/cache');
+    expect(gitlab).toContain(
+      '    paths:\n      - .stainlex/monitor-state.json\n      - .stainlex/cache\n',
+    );
+  });
+
   it('names no task number in a template', () => {
     for (const ci of [MonitorRunnerTarget.github, MonitorRunnerTarget.gitlab]) {
       const { root, outcome } = run(quiet, ci);
@@ -133,8 +149,12 @@ ${lines.join('')}`,
     expect(text).toContain('actions/cache/restore@v4');
     expect(text).toContain('actions/cache/save@v4');
     expect(text).toContain('if: always()');
-    expect(text.match(/key: stainlex-monitor-state-\$\{\{ github\.run_id \}\}/g)).toHaveLength(2);
-    expect(text).toContain('restore-keys: |\n            stainlex-monitor-state-\n');
+    expect(
+      text.match(/key: stainlex-monitor-state-1\.2\.3-\$\{\{ github\.run_id \}\}/g),
+    ).toHaveLength(2);
+    expect(text).toContain(
+      'restore-keys: |\n            stainlex-monitor-state-1.2.3-\n            stainlex-monitor-state-\n',
+    );
   });
 
   it('keeps the HTML run report as a 7-day artifact', () => {

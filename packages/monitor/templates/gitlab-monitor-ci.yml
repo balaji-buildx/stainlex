@@ -15,10 +15,14 @@ stainlex-monitor:
     - if: '$CI_PIPELINE_SOURCE == "schedule"'
   variables:
     STAINLEX_MONITOR_RUNNER_INTERVAL: 5m
+    # Where `monitor setup` puts Deno and its library cache, and where the monitors look for them; the cache below
+    # keeps this path, so only the first run downloads anything.
+    STAINLEX_CACHE_DIR: .stainlex/cache
   cache:
     key: stainlex-monitor-state
     paths:
-      - .stainlex/
+      - .stainlex/monitor-state.json
+      - .stainlex/cache
   script:
     # Scripted checks (Runscope scripts) need Deno and its library cache; stainlex never downloads either at run
     # time. `monitor setup` installs both once, before the monitors run; delete this line if no check has a script.
