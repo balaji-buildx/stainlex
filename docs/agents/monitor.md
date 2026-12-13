@@ -13,23 +13,23 @@ comes back. `stainlex monitor run` runs them, prints a report and sets an exit c
 
 ## 1. Install
 
-Publishing the CLI is not approved yet, so this line works only once a release exists. It is the line
-`stainlex monitor init` writes into the workflows it generates:
+Install the CLI from npm, or run it without installing. The `npx` line is the one `stainlex monitor init` writes into
+the workflows it generates:
 
 ```sh
+npm i -g @stainlex/cli
 npx --yes @stainlex/cli@<version> monitor run
 ```
 
-Until then, run stainlex from a checkout of its repository. Everything below says `stainlex`; from a checkout, read that
-as `node apps/cli/dist/main.js`. **Scripts need Deno**, which stainlex never downloads at run time: `pnpm seed:deno` in
-the checkout fetches it; outside the checkout, export `STAINLEX_TOOLCHAIN_DENO` and `STAINLEX_DENO_DIR` as the absolute
-paths of its `.cache/deno/deno` and `.cache/deno-dir`. The last line checks that it works:
+Everything below says `stainlex`. **Scripts need Deno**, which `monitor run` never downloads. Fetch it once with
+`stainlex monitor setup`; it caches Deno and its script libraries in the directory `STAINLEX_CACHE_DIR` names (the
+generated workflows use `.stainlex/cache`), and running it again does nothing:
 
 ```sh
-pnpm install
-pnpm build
-node apps/cli/dist/main.js --version
+stainlex monitor setup
 ```
+
+Or run the container `ghcr.io/balaji-buildx/stainlex-monitor:0.1.0`, which already holds Deno.
 
 ## 2. Write a check
 
@@ -299,7 +299,7 @@ stainlex monitor init --ci gitlab
 path (GitLab default: `stainlex-monitor.gitlab-ci.yml`); `--dir <dir>` names the check directory. The GitHub workflow is `.github/workflows/stainlex-monitor.yml`; the
 GitLab output is a job to paste into `.gitlab-ci.yml`. Each runs on a schedule, keeps the state file in the CI cache,
 runs `monitor run --due --runner-interval 5m`, and uploads the HTML run report as an artifact (`stainlex-monitor-report`
-on GitHub, 7 days). It uses the install line from section 1, so it needs a published release.
+on GitHub, 7 days). It installs with the `npx` line from section 1 and runs `monitor setup` first, caching `.stainlex/cache`.
 
 On GitLab, pasting the job is not enough: create a pipeline schedule in the project's CI/CD settings, and set the job's
 `STAINLEX_MONITOR_RUNNER_INTERVAL` variable to that schedule's interval. Without the schedule nothing runs.
