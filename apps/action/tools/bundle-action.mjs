@@ -27,6 +27,7 @@ import {
   checkToolchainManifestName,
   checkToolchainProjectDirectoryName,
 } from '../src/constants/check-toolchain.constant.ts';
+import { checkToolchainPackages } from './check-toolchain.mjs';
 import { buildToolchainProject } from './toolchain-lockfile.mjs';
 import {
   actionWorkspacePaths,
@@ -60,7 +61,15 @@ const { metafile } = await build({
 await copySideAssets(packageRoot, outDirectory, Object.keys(metafile.inputs));
 await copyWorkspaceAssets(repositoryRoot, outDirectory, actionWorkspacePaths);
 await copyGrammarFiles(repositoryRoot, outDirectory);
-const toolchainProject = buildToolchainProject(repositoryRoot);
+/** The toolchain project's name in its `package.json`. */
+const toolchainProjectName = 'stainlex-check-toolchain';
+
+const toolchainProject = buildToolchainProject(repositoryRoot, {
+  name: toolchainProjectName,
+  version: '0.0.0',
+  isPrivate: true,
+  packageNames: checkToolchainPackages,
+});
 const toolchainDirectory = resolve(outDirectory, checkToolchainProjectDirectoryName);
 await mkdir(toolchainDirectory, { recursive: true });
 await writeFile(
