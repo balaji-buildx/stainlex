@@ -35,8 +35,8 @@ Source: [npm trusted publishers](https://docs.npmjs.com/trusted-publishers) and
   `npm trust revoke --id <id>` after `npm trust list`); with the repository flag omitted, `npm trust` falls back to
   `repository.url` in `package.json`; `npm stage list|view|approve|reject` need interactive authentication and cannot use
   OIDC; dist-tag changes need a separate "Allow npm dist-tag" permission.
-- **Fallback that applies:** the runbook must grant direct publish explicitly (`--allow-publish`), since the default
-  is staged only. The runbook still treats the ongoing lapse as possibly real and publishes 0.1.1 inside 2 days (1178),
+- **Fallback that applies:** the runbook must grant direct publish explicitly (`--allow-publish`). New configurations
+  allow staged publishing automatically, and direct publishing is an opt-in. The runbook still treats the ongoing lapse as possibly real and publishes 0.1.1 inside 2 days (1178),
   which is also the safe action for the verified first-publish window.
 
 ## (b) Granular token scope and "Bypass two-factor authentication"
