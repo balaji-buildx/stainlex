@@ -20,7 +20,8 @@ import type { MonitorReporterService } from './monitor-reporter.service.js';
  * @remarks
  * The monitor package imports neither core nor the runners, so this command resolves what lives there: the prebuilt
  * runtimes of `@stainlex/monitor-runners`, core's toolchain (which finds the seeded Deno, as `monitor run` does) and
- * the seeded `DENO_DIR` that `STAINLEX_DENO_DIR` names.
+ * the seeded `DENO_DIR` that `STAINLEX_DENO_DIR` names. The layer's Deno is the Linux x64 one (`stainlex monitor setup
+ * --platform linux-x64`), not this machine's.
  */
 export class MonitorBundleCommandService {
   private readonly envService = new EnvService();
@@ -66,7 +67,7 @@ export class MonitorBundleCommandService {
           outputDirectory: options.out ?? `${monitorDefaultBundleDirectoryPrefix}${options.target}`,
           buildSource: inputs.toBuildSource(globals),
           runtimeDirectory: monitorRuntimeDirectory,
-          toolchain: new ToolchainService(this.envService),
+          toolchain: new ToolchainService(this.envService).createLambdaLayerToolchain(),
           denoDirectory: this.envService.resolveDenoDirectory(),
         });
         commandRun.exitCode = this.exitCodeService.resolveMonitorWriteExitCode(outcome);

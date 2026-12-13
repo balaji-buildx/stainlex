@@ -273,6 +273,7 @@ export {
   denoCacheLockFileName,
   denoCacheModuleFileName,
   denoChildEnvironment,
+  denoLambdaPlatform,
 } from './constants/deno-setup.constant.js';
 export { extractDenoExecutable } from './services/deno-archive.function.js';
 export type { IDenoSetupEnvironment } from './interfaces/i-deno-setup-environment.js';

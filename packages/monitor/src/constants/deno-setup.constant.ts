@@ -16,6 +16,12 @@ export const denoCacheLayout: IDenoCacheLayout = {
 };
 
 /**
+ * The `<platform>-<arch>` of the Deno the `aws-lambda` layer ships: the Lambda function runs on Linux x86-64
+ * (`monitor setup --platform`, R-21), whatever machine builds the bundle.
+ */
+export const denoLambdaPlatform = 'linux-x64';
+
+/**
  * The variables every Deno child stainlex starts gets on top of its own (R-18): the update check off, so no Deno run
  * reaches `dl.deno.land` (spike 1110 saw none with stderr piped; a terminal run is UNCONFIRMED, so it is set anyway).
  */
