@@ -57,9 +57,9 @@ describe('the npm README', () => {
   it('names only commands the CLI registers', async () => {
     const programCommands = await listRegisteredCommands([]);
     const monitorCommands = await listRegisteredCommands(['monitor']);
-    const mentions = [...readme.matchAll(/(?:^|`)stainlex (monitor )?([a-z][\w-]*)/gmu)]
-      .filter(([, , name]) => name !== 'setup')
-      .map(([, group, name = '']) => ({ isMonitor: group !== undefined, name }));
+    const mentions = [...readme.matchAll(/(?:^|`)stainlex (monitor )?([a-z][\w-]*)/gmu)].map(
+      ([, group, name = '']) => ({ isMonitor: group !== undefined, name }),
+    );
 
     expect(mentions.length).toBeGreaterThan(0);
     for (const { isMonitor, name } of mentions) {

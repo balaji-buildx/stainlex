@@ -23,6 +23,7 @@ import { MonitorInitCommandService } from './monitor-init-command.service.js';
 import { MonitorReporterService } from './monitor-reporter.service.js';
 import { MonitorRunReporterService } from './monitor-run-reporter.service.js';
 import { MonitorRunCommandService } from './monitor-run-command.service.js';
+import { MonitorSetupCommandService } from './monitor-setup-command.service.js';
 import { MonitorServeCommandService } from './monitor-serve-command.service.js';
 import { MonitorSchemaCommandService } from './monitor-schema-command.service.js';
 
@@ -54,7 +55,7 @@ export class MonitorCommandService {
   }
 
   /**
-   * Adds `monitor` and its eight subcommands to the program.
+   * Adds `monitor` and its ten subcommands to the program.
    *
    * @param program - the program with its global flags.
    * @param commandRun - the run the subcommands call the monitor for and record their exit code on.
@@ -101,6 +102,10 @@ export class MonitorCommandService {
       monitor,
       commandRun,
       inputs,
+    );
+    new MonitorSetupCommandService(this.monitorReporterService, this.exitCodeService).register(
+      monitor,
+      commandRun,
     );
     new MonitorExplainCommandService(this.monitorReporterService).register(monitor, commandRun);
     new MonitorSchemaCommandService(this.monitorReporterService).register(monitor, commandRun);
