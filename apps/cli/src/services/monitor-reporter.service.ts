@@ -1,4 +1,5 @@
 import type {
+  IDenoSetupOutcome,
   IMonitorBundleOutcome,
   IMonitorBundleSummary,
   IMonitorExplanation,
@@ -84,6 +85,54 @@ export class MonitorReporterService {
   }
 
   /**
+   * Prints a URL `monitor setup` is about to fetch, before it is fetched (P8), so a user sees every host it reaches.
+   * Under `json` nothing is printed: the outcome's `fetchedUrls` lists them.
+   *
+   * @param url - the URL, announced by the setup service before anything is sent to it.
+   * @param format - `--format`.
+   */
+  reportSetupFetch(url: string, format: OutputFormat): void {
+    if (format !== OutputFormat.json) {
+      this.writeLines([`fetching ${url}`]);
+    }
+  }
+
+  /**
+   * Prints what `monitor setup` did: where Deno and its script libraries are, or that it was already set up, and any
+   * refusal.
+   *
+   * @param outcome - the setup's outcome.
+   * @param format - `--format`: lines under `pretty`, the outcome as one JSON document with its diagnostics in F4's
+   *   shape under `json`. The JSON's `fetchedUrls` drop each URL's query and fragment, because a redirect's signed
+   *   URL carries a token that must not reach a file or a log; the terminal line keeps the full URL (P8).
+   */
+  reportSetup(outcome: IDenoSetupOutcome, format: OutputFormat): void {
+    if (format === OutputFormat.json) {
+      this.writeJson({
+        ...outcome,
+        fetchedUrls: outcome.fetchedUrls.map((url) => this.stripQuery(url)),
+        diagnostics: this.diagnosticJsonService.toOrderedDiagnostics(outcome.diagnostics),
+      });
+      return;
+    }
+    const diagnosticLines = outcome.diagnostics.map((diagnostic) =>
+      this.diagnosticsReporterService.renderDiagnostic(diagnostic),
+    );
+    if (outcome.diagnostics.length > 0 || outcome.denoPath === null) {
+      this.writeLines(diagnosticLines);
+      return;
+    }
+    if (outcome.isAlreadySetUp) {
+      this.writeLines([`already set up at ${outcome.denoPath}`]);
+      return;
+    }
+    this.writeLines([
+      `Deno: ${outcome.denoPath}`,
+      ...(outcome.denoDirectory === null ? [] : [`Script libraries: ${outcome.denoDirectory}`]),
+    ]);
+  }
+
+  /**
    * Prints a check-file or run-report schema, indented, on stdout.
    *
    * @param schema - the schema.
@@ -127,6 +176,14 @@ export class MonitorReporterService {
   }
 
   /**
+   * Drops a URL's query and fragment, which hold a signed redirect's token.
+   */
+  private stripQuery(url: string): string {
+    const { origin, pathname } = new URL(url);
+    return `${origin}${pathname}`;
+  }
+
+  /**
    * Writes lines on stdout, each ending in a line feed; nothing when there are none.
    */
   private writeLines(lines: readonly string[]): void {
@@ -138,7 +195,9 @@ export class MonitorReporterService {
   /**
    * Writes one JSON document on stdout: two-space indented, ending in a line feed.
    */
-  private writeJson(document: IMonitorWriteOutcome | IMonitorExplanation | SchemaObject): void {
+  private writeJson(
+    document: IMonitorWriteOutcome | IMonitorExplanation | IDenoSetupOutcome | SchemaObject,
+  ): void {
     this.diagnosticsReporterService.writeOut(`${JSON.stringify(document, null, 2)}\n`);
   }
 }

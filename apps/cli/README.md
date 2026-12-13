@@ -42,13 +42,12 @@ Run `stainlex <command> --help` for each command's flags. The full documentation
 `stainlex monitor` runs API checks against your SDK and its API. It replaces a Runscope setup.
 
 ```sh
+stainlex monitor setup             # download the pinned Deno, so scripts run offline
 stainlex monitor import runscope   # convert a Runscope export into check files
 stainlex monitor generate          # generate checks from your spec
 stainlex monitor run               # run the checks once
 stainlex monitor init --target github   # write the workflow that runs them on a schedule
 ```
-
-A `stainlex monitor setup` command, which does the above in one guided step, arrives in a later release.
 
 To run the checks as a service, use the image `ghcr.io/balaji-buildx/stainlex-monitor` (linux/amd64 only).
 
