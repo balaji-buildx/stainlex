@@ -6,7 +6,8 @@ import { fileURLToPath } from 'node:url';
 import { stainlexVersion } from '@stainlex/core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { findNpmCli, runTool } from '../../../../test/support/registry-tool-runner.mts';
+import { findNpmCli } from '../../../../tools/lib/npm-cli.mjs';
+import { runTool } from '../../../../test/support/registry-tool-runner.mts';
 import { startFakeNpmRegistry } from '../../../../test/support/fake-npm-registry.mts';
 import { hostedStainlessIdentifiers } from '../../../../packages/repo/src/constants/hosted-stainless-identifiers.constant.ts';
 import { packCli, type IPackedCli } from '../../tools/pack-cli.mjs';
@@ -55,27 +56,111 @@ async function runIsolatedNpm(cwd: string, args: readonly string[]): Promise<str
   }
 }
 
+/** A secret value and the kind the check must name for it. */
+interface IPlantedValue {
+  readonly value: string;
+  readonly kind: string;
+}
+
+/** One planted secret: its value, its kind and the file it is written to. */
+interface IPlantedSecret extends IPlantedValue {
+  readonly file: string;
+}
+
 /**
- * Packs a one-file package whose file holds every secret shape the check looks for. The values are
- * joined at run time, so this spec's own source never holds a secret-shaped string.
+ * Plants one value per prefix, each built from the prefix and a body.
+ *
+ * @param prefixes - the token prefixes.
+ * @param toValue - builds the value from a prefix.
+ * @param kind - the kind the check must name.
+ * @returns one planted value per prefix.
+ */
+function plantEach(
+  prefixes: readonly string[],
+  toValue: (prefix: string) => string,
+  kind: string,
+): readonly IPlantedValue[] {
+  return prefixes.map((prefix) => ({ value: toValue(prefix), kind }));
+}
+
+/**
+ * The planted secrets, one file each, so every pattern and every prefix it accepts has a case that
+ * must fail. The values are joined at run time, so this spec's own source never holds a
+ * secret-shaped string.
+ *
+ * @returns the planted secrets.
+ */
+function buildPlantedSecrets(): readonly IPlantedSecret[] {
+  const filler = 'A1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q7r8';
+  const uuid = ['0123abcd', '4567', '89ab', 'cdef', '0123456789ab'].join('-');
+  const pemHeader = ['-----BEGIN', 'RSA PRIVATE KEY-----'].join(' ');
+  const values: readonly IPlantedValue[] = [
+    { value: ['npm', filler].join('_'), kind: 'npm token' },
+    {
+      value: `//registry.npmjs.org/:${['_auth', 'Token'].join('')}=${uuid}`,
+      kind: 'npm auth token line',
+    },
+    ...plantEach(
+      ['ghp', 'gho', 'ghu', 'ghs', 'ghr'],
+      (prefix) => [prefix, filler].join('_'),
+      'GitHub token',
+    ),
+    {
+      value: ['github', 'pat', filler.repeat(3).slice(0, 82)].join('_'),
+      kind: 'GitHub fine-grained token',
+    },
+    ...plantEach(['AKIA', 'ASIA'], (prefix) => `${prefix}ABCDEFGHIJKLMNOP`, 'AWS access key id'),
+    ...plantEach(
+      ['xoxa', 'xoxb', 'xoxe', 'xoxp', 'xoxr'],
+      (prefix) => [prefix, '1234567890', 'abcdefghij'].join('-'),
+      'Slack token',
+    ),
+    { value: ['xapp', '1', 'A0123456789', 'abcdef'].join('-'), kind: 'Slack app token' },
+    {
+      value: ['https://hooks.slack.com', 'services', 'T0000', 'B0000', 'XXXX'].join('/'),
+      kind: 'Slack webhook URL',
+    },
+    {
+      value: `${pemHeader}
+${filler.repeat(2)}
+`,
+      kind: 'PEM private key',
+    },
+  ];
+  return values.map((planted, index) => ({ ...planted, file: `leak-${index}.txt` }));
+}
+
+/**
+ * The near misses bundled code holds, which must not match: an npm config variable, an `.npmrc`
+ * template, a PEM header with no key material and too-short token prefixes.
+ */
+const nearMisses = [
+  'process.env.npm_config_cache',
+  `//registry.npmjs.org/:${['_auth', 'Token'].join('')}=\${NODE_AUTH_TOKEN}`,
+  `const header = '${['-----BEGIN', 'PRIVATE KEY-----'].join(' ')}\\n' + body;`,
+  ['ghs', 'short'].join('_'),
+  ['xoxb', 'x'].join('-'),
+].join('\n');
+
+/**
+ * Packs a package with one file per planted secret and one file of near misses.
  *
  * @param directory - an empty scratch directory.
+ * @param planted - the planted secrets.
  * @returns the packed fixture tarball's path.
  */
-async function packPlantedSecretFixture(directory: string): Promise<string> {
-  const filler = 'A1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q7r8';
-  const planted = [
-    ['npm', filler].join('_'),
-    ['ghp', filler].join('_'),
-    ['AKIA', 'ABCDEFGHIJKLMNOP'].join(''),
-    ['xoxb', '1234567890', 'abcdefghij'].join('-'),
-    ['https://hooks.slack.com', 'services', 'T0000', 'B0000', 'XXXX'].join('/'),
-  ];
+async function packPlantedSecretFixture(
+  directory: string,
+  planted: readonly IPlantedSecret[],
+): Promise<string> {
   writeFileSync(
     join(directory, 'package.json'),
     JSON.stringify({ name: 'planted-secret', version: '1.0.0' }),
   );
-  writeFileSync(join(directory, 'leak.js'), `${planted.join('\n')}\n`);
+  for (const { file, value } of planted) {
+    writeFileSync(join(directory, file), `${value}\n`);
+  }
+  writeFileSync(join(directory, 'near-misses.js'), `${nearMisses}\n`);
   await runIsolatedNpm(directory, ['pack', '--ignore-scripts', '--pack-destination', directory]);
   return join(directory, 'planted-secret-1.0.0.tgz');
 }
@@ -185,11 +270,13 @@ describe('pack-cli', () => {
   it('fails on a planted secret', async () => {
     const fixtureDirectory = mkdtempSync(join(tmpdir(), 'stainlex-planted-secret-'));
     try {
-      const fixture = await packPlantedSecretFixture(fixtureDirectory);
+      const planted = buildPlantedSecrets();
+      const fixture = await packPlantedSecretFixture(fixtureDirectory, planted);
       const secrets = findSecrets(readTarball(fixture));
 
-      expect(secrets).toHaveLength(5);
-      expect(secrets.every((problem) => problem.startsWith('package/leak.js: '))).toBe(true);
+      expect([...secrets].sort()).toEqual(
+        planted.map(({ file, kind }) => `package/${file}: ${kind}`).sort(),
+      );
       expect(checkTarball(fixture)).toEqual(expect.arrayContaining([...secrets]));
     } finally {
       rmSync(fixtureDirectory, { recursive: true, force: true });

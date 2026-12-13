@@ -40,16 +40,34 @@ const shippedFixtureDirectories = actionWorkspacePaths
   .map((path) => `${tarballRoot}dist/${shippedTreeDirectory}/${path}/`);
 
 /**
- * Secret shapes: an npm token, a GitHub personal token, an AWS access key id, a Slack bot or user
- * token and a Slack incoming-webhook URL. Shaped to the token, so a name such as `npm_config_cache`
- * in bundled code is not one.
+ * Secret shapes, each matched on its real token format so a name such as `npm_config_cache`, or a
+ * template such as `_authToken=${NODE_AUTH_TOKEN}`, in bundled code is not one:
+ * - npm: an `npm_` token, and an `.npmrc` `_authToken=` line holding a literal token (an `npm_`
+ *   token or a legacy UUID token);
+ * - GitHub: the `ghp_`, `gho_`, `ghu_`, `ghs_` (the Actions `GITHUB_TOKEN`) and `ghr_` tokens, and
+ *   fine-grained `github_pat_` tokens;
+ * - AWS: long-term `AKIA` and temporary STS `ASIA` access key ids;
+ * - Slack: `xoxa`, `xoxb`, `xoxe`, `xoxo`, `xoxp`, `xoxr` and `xoxs` tokens, `xapp` app tokens and
+ *   incoming-webhook URLs;
+ * - a PEM private key: its `BEGIN … PRIVATE KEY` line followed by base64 key material.
  */
 const secretPatterns = [
   { name: 'npm token', pattern: /\bnpm_[A-Za-z0-9]{36}\b/ },
-  { name: 'GitHub token', pattern: /\bghp_[A-Za-z0-9]{36}\b/ },
-  { name: 'AWS access key id', pattern: /\bAKIA[0-9A-Z]{16}\b/ },
-  { name: 'Slack token', pattern: /\bxox[bp]-[0-9A-Za-z-]{10,}/ },
+  {
+    name: 'npm auth token line',
+    pattern:
+      /_authToken\s*=\s*["']?(?:npm_[A-Za-z0-9]{36}|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})/,
+  },
+  { name: 'GitHub token', pattern: /\bgh[pousr]_[A-Za-z0-9]{36}\b/ },
+  { name: 'GitHub fine-grained token', pattern: /\bgithub_pat_[A-Za-z0-9_]{82}\b/ },
+  { name: 'AWS access key id', pattern: /\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/ },
+  { name: 'Slack token', pattern: /\bxox[abeoprs]-[0-9A-Za-z-]{10,}/ },
+  { name: 'Slack app token', pattern: /\bxapp-\d-[A-Za-z0-9-]{10,}/ },
   { name: 'Slack webhook URL', pattern: /hooks\.slack\.com\/services\/[A-Za-z0-9]/ },
+  {
+    name: 'PEM private key',
+    pattern: /-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY-----\s*[A-Za-z0-9+/=]{40,}/,
+  },
 ];
 
 /** A tar archive's block size: every header is one block, and every file's content fills whole blocks. */

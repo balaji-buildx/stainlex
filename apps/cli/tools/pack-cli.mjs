@@ -15,19 +15,12 @@
 //   --out  the staging directory (default: apps/cli/release, git-ignored)
 
 import { spawnSync } from 'node:child_process';
-import {
-  copyFileSync,
-  existsSync,
-  mkdirSync,
-  readdirSync,
-  rmSync,
-  statSync,
-  writeFileSync,
-} from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { copyFileSync, mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 
+import { findNpmCli } from '../../../tools/lib/npm-cli.mjs';
 import { releaseDependencyNames } from '../src/constants/release-package.constant.ts';
 import { buildCliBundle } from './bundle-cli.mjs';
 import { buildReleaseManifest } from './release-manifest.mjs';
@@ -64,26 +57,6 @@ function clearStaging(outDirectory) {
   for (const name of readdirSync(outDirectory).filter((entry) => entry.endsWith('.tgz'))) {
     rmSync(join(outDirectory, name));
   }
-}
-
-/**
- * Finds the npm that ships with the Node running this script, so npm runs through `process.execPath`
- * with no shell: Windows installs `npm` as a `.cmd` shim, which Node starts only through one.
- *
- * @returns {string} the absolute path of `npm-cli.js`
- * @throws {Error} when this Node has no npm beside it
- */
-function findNpmCli() {
-  const nodeDirectory = dirname(process.execPath);
-  const candidates = [
-    join(nodeDirectory, 'node_modules', 'npm', 'bin', 'npm-cli.js'),
-    join(nodeDirectory, '..', 'lib', 'node_modules', 'npm', 'bin', 'npm-cli.js'),
-  ];
-  const found = candidates.find((candidate) => existsSync(candidate));
-  if (found === undefined) {
-    throw new Error(`npm-cli.js is in none of: ${candidates.join(', ')}`);
-  }
-  return found;
 }
 
 /**
