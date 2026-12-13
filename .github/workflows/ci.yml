@@ -92,6 +92,11 @@ jobs:
     # 45, not 30: a cold run installs the toolchains and downloads the Go module cache and every pinned
     # reference SDK (the caches are empty on the first run and after any pin changes) before the build.
     timeout-minutes: 45
+    # The Deno seed and the specs that run it read `STAINLEX_DENO_DIR`, which defaults to a folder under the
+    # user cache directory. Naming the checkout's `.cache/deno-dir` keeps the cache step, its key and the specs
+    # on the one folder.
+    env:
+      STAINLEX_DENO_DIR: ${{ github.workspace }}/.cache/deno-dir
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
