@@ -306,6 +306,7 @@ material, the decisions, and the implementation plans. Read these first:
 | Command | What it runs |
 |---|---|
 | `pnpm check` | The full local gate: harness, lint, typecheck, build, toolchain check, unit and end-to-end tests |
+| `pnpm seed:release-install` | Once per machine, online, before `pnpm check`: fetches the tarball install tests' npm packages and the pinned Deno archives, each by pinned hash |
 | `pnpm test:parity` | The parity suite against pinned Stainless-generated SDKs |
 | `pnpm check:matrix` | The runtime matrices (Node, Python × Pydantic, Go versions) |
 | `pnpm wiki:serve` | The wiki as a browsable site at http://localhost:3100 |
