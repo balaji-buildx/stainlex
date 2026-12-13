@@ -96,6 +96,7 @@ describe('the release-please configuration', () => {
   });
 
   it('pins the release-please action by SHA', () => {
-    expect(releasePleaseUses).toMatch(/^googleapis\/release-please-action@[0-9a-f]{40} # v\d+/u);
+    expect(releasePleaseUses).toMatch(/^googleapis\/release-please-action@[0-9a-f]{40}$/u);
+    expect(workflowText).toMatch(/release-please-action@[0-9a-f]{40} # v\d+\.\d+\.\d+/u);
   });
 });
