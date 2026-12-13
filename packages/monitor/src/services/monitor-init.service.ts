@@ -9,6 +9,7 @@ import {
   environmentBlockSlot,
   environmentNoteSlot,
   deployReservedNamePrefix,
+  deployVersionSlot,
   installCommandSlot,
   monitorWorkflowTargets,
   runnerMinimumIntervalMs,
@@ -158,6 +159,7 @@ export class MonitorInitService {
     return template
       .replaceAll('\r\n', '\n')
       .replace(`${environmentSlot}\n`, environment === '' ? '' : `${environment}\n`)
+      .replaceAll(deployVersionSlot, this.cliVersion)
       .replaceAll(installCommandSlot, `npx --yes @stainlex/cli@${this.cliVersion}`);
   }
 

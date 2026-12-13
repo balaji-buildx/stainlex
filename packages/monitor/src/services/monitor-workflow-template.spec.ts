@@ -61,7 +61,49 @@ describe('the monitor workflow templates', () => {
     expect(text).toContain('concurrency:');
     expect(text).toContain('npx --yes @stainlex/cli@1.2.3 monitor run --due --runner-interval 5m');
     expect(text).toContain('UNCONFIRMED');
-    expect(text).toContain('published @stainlex/cli release (task 992)');
+  });
+
+  it('sets up Deno in the workflow before running scripted checks', () => {
+    const github = readFileSync(join(run(quiet).root, githubPath), 'utf8');
+    const setup = 'run: npx --yes @stainlex/cli@1.2.3 monitor setup';
+    expect(github).toContain(setup);
+    expect(github.indexOf(setup)).toBeLessThan(github.indexOf('monitor run --due'));
+    const gitlabRun = run(quiet, MonitorRunnerTarget.gitlab);
+    const gitlab = readFileSync(
+      join(gitlabRun.root, gitlabRun.outcome.writtenPaths[0] ?? ''),
+      'utf8',
+    );
+    const gitlabSetup = '- npx --yes @stainlex/cli@1.2.3 monitor setup';
+    expect(gitlab).toContain(gitlabSetup);
+    expect(gitlab.indexOf(gitlabSetup)).toBeLessThan(gitlab.indexOf('monitor run --due'));
+    for (const text of [github, gitlab]) {
+      expect(text).not.toContain('seed:deno');
+      expect(text).not.toContain('STAINLEX_DENO_DIR');
+    }
+  });
+
+  it('caches the directory STAINLEX_CACHE_DIR names, in both templates', () => {
+    const github = readFileSync(join(run(quiet).root, githubPath), 'utf8');
+    expect(github).toContain('STAINLEX_CACHE_DIR: .stainlex/cache');
+    expect(github.match(/^ {12}\.stainlex\/cache$/gm)).toHaveLength(2);
+    expect(github).not.toContain('__');
+    const gitlabRun = run(quiet, MonitorRunnerTarget.gitlab);
+    const gitlab = readFileSync(
+      join(gitlabRun.root, gitlabRun.outcome.writtenPaths[0] ?? ''),
+      'utf8',
+    );
+    expect(gitlab).toContain('STAINLEX_CACHE_DIR: .stainlex/cache');
+    // `.stainlex/` is cached whole, so the cache directory sits under a cached path.
+    expect(gitlab).toContain('    paths:\n      - .stainlex/\n');
+  });
+
+  it('names no task number in a template', () => {
+    for (const ci of [MonitorRunnerTarget.github, MonitorRunnerTarget.gitlab]) {
+      const { root, outcome } = run(quiet, ci);
+      expect(readFileSync(join(root, outcome.writtenPaths[0] ?? ''), 'utf8')).not.toMatch(
+        /\btasks? \d+/i,
+      );
+    }
   });
 
   it('maps every env name the checks use from secrets, sorted', () => {
@@ -106,8 +148,12 @@ ${lines.join('')}`,
     expect(text).toContain('actions/cache/restore@v4');
     expect(text).toContain('actions/cache/save@v4');
     expect(text).toContain('if: always()');
-    expect(text.match(/key: stainlex-monitor-state-\$\{\{ github\.run_id \}\}/g)).toHaveLength(2);
-    expect(text).toContain('restore-keys: |\n            stainlex-monitor-state-\n');
+    expect(
+      text.match(/key: stainlex-monitor-state-1\.2\.3-\$\{\{ github\.run_id \}\}/g),
+    ).toHaveLength(2);
+    expect(text).toContain(
+      'restore-keys: |\n            stainlex-monitor-state-1.2.3-\n            stainlex-monitor-state-\n',
+    );
   });
 
   it('keeps the HTML run report as a 7-day artifact', () => {

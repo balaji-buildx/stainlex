@@ -67,7 +67,7 @@ export const runnerMinimumIntervalMs = 300_000;
  */
 export const cronIntervalReference = new Date(0);
 
-/** The serverless templates' slot for the stainlex version that pins their install line, filled everywhere it appears. */
+/** The slot for the stainlex version, filled everywhere it appears: the serverless templates' install line, and the GitHub workflow's cache key. */
 export const deployVersionSlot = '__STAINLEX_VERSION__';
 
 /** The token a serverless template line carries where one environment name goes, inside a repeated block. */
