@@ -264,6 +264,44 @@ they show are confirmed, citing them and the BlazeMeter test-detail spec
 (<https://help.blazemeter.com/apidocs/api-monitoring/tests_test_detail.htm>, retrieved 2026-12-12). The confirmed list
 is the dated note on the [Runscope mapping](../04-migration/runscope-mapping.md) page.
 
+*Note 2026-12-13, Deno setup downloads, observed (task 1110, release 0.1 R2):* spike on the pinned Deno 2.9.8
+(Windows binary from the seed; the Linux asset only had its headers read). Network used as D-14 allows: one `curl -sIL`
+of the pinned linux-x64 asset and `deno cache` through a local logging proxy; nothing published, no login.
+
+- **Frozen flag.** `deno cache --no-config --lock=deno.lock --frozen <module>` (`--frozen=true`, `--frozen-lockfile`
+  also work). It exits 1 with "The lockfile is out of date" when the lock lacks any
+  package the module needs (an empty lock, a missing lock file) and with "Failed reading lockfile ... npm package
+  'loupe' was not found" when an entry's dependency is absent. An altered integrity fails with "Tarball checksum did not
+  match" (exit 1) with or without `--frozen`; `--frozen` is what refuses additions. A pristine lock passes (exit 0)
+  into an empty `DENO_DIR`.
+- **Lock shape** (version `"5"`, npm-only libraries: no `remote` or `redirects`). `specifiers` maps each `npm:` import
+  to its version; `npm` holds every package in the closure, keyed `name@version`, with `integrity` and a
+  `dependencies` list of bare names:
+
+  ```json
+  { "version": "5", "specifiers": { "npm:chai@4.3.8": "4.3.8" },
+    "npm": { "chai@4.3.8": { "integrity": "sha512-vX4Y...", "dependencies": ["assertion-error", "loupe"] } } }
+  ```
+
+  The four libraries' integrity values equal the seed pins; the closure is 11 packages (the four plus
+  assertion-error 1.1.0, check-error 1.0.3, deep-eql 4.1.4, get-func-name 2.0.2, loupe 2.3.7, pathval 1.1.1,
+  type-detect 4.1.0).
+- **Registry variable.** `NPM_CONFIG_REGISTRY=http://127.0.0.1:<port>/` is honoured: every request went to the proxy
+  (user agent `Deno/2.9.8`, `accept: */*`). An unfrozen run requests 11 packuments (`GET /<name>`) and 11 tarballs
+  (`GET /<name>/-/<name>-<version>.tgz`). A frozen run with the full lock requests only the four root packuments
+  (`/chai`, `/crypto-js`, `/moment`, `/underscore`) and the 11 tarballs: 15 requests.
+- **Fake registry.** A static server replaying those 15 recorded responses (packuments unmodified, their
+  `dist.tarball` still naming registry.npmjs.org) served a frozen `deno cache` into a fresh `DENO_DIR` (exit 0, 15
+  requests, no other host); Deno builds tarball URLs from the configured registry, not from `dist.tarball`. The same
+  fake with an altered lock failed on the checksum.
+- **Hosts for `allowedHosts`.** The linux-x64 asset URL answers `302` from `github.com` to
+  `release-assets.githubusercontent.com` (a signed, short-lived URL) and then `200`. So the Deno download needs
+  `github.com` and `release-assets.githubusercontent.com`; the registry needs `registry.npmjs.org`, or the host of the
+  `NPM_CONFIG_REGISTRY` value. UNCONFIRMED: other redirect hosts GitHub may use for other assets or later.
+- **Update check.** With stderr piped (not a terminal), `deno run` made no connection (a logging CONNECT proxy saw
+  none, though it does see `deno upgrade`'s `dl.deno.land:443`), with and without `DENO_NO_UPDATE_CHECK=1`. A terminal
+  run was not observable here (UNCONFIRMED); R-18 sets the variable regardless.
+
 ---
 
 **Depends on:** [F1](f01-openapi-ingestion.md), [F4](f04-diagnostics.md), [F6](f06-resources-and-methods.md),
