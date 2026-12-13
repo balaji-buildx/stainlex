@@ -44,7 +44,7 @@ export const linuxX64ElfHeader: IElfHeaderRule = {
 
 /** Where the Lambda layer's parts go, relative to the output directory (appendix §B.1). */
 export const lambdaLayerPaths = {
-  /** The seeded Deno, Linux x64 (`tools/seeds/deno.json`). */
+  /** The seeded Deno, Linux x64 (`denoPins`). */
   denoBinary: 'layer/bin/deno',
   /** The seeded `DENO_DIR`, read-only on Lambda (spike 1001). */
   denoDirectory: 'layer/deno-dir',

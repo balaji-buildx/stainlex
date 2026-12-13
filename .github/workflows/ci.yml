@@ -105,17 +105,17 @@ jobs:
           python-wheelhouse: 'true'
       - run: pnpm build
       # The monitor's script sandbox specs (F48, task 957) run the seeded Deno offline. `tools/seed-deno.mjs`
-      # imports `@stainlex/core` from its build, so the key is read and the seed run after `pnpm build`. As
+      # imports `@stainlex/core` and `@stainlex/monitor` from their builds, so the key is read and the seed run after `pnpm build`. As
       # for the seeds in `setup-toolchains`, the key is the one the tool computes and records in its
-      # `.seed-key` marker (the pin file `tools/seeds/deno.json`, this platform's zip hash and the
-      # libraries), and the cache is saved by its own step right after the seed, so a later failing spec
+      # `.seed-key` marker (the Deno pins `denoPins` in `@stainlex/monitor`, this platform's zip hash, the
+      # libraries and the lock), and the cache is saved by its own step right after the seed, so a later failing spec
       # cannot throw a good seed away. A miss seeds once, online; the specs then run offline.
       - name: Compute the Deno seed cache key
         id: deno-seed-key
         run: |
           node --input-type=module -e "
           import { computeDenoCacheKey } from './tools/seed-deno.mjs';
-          console.log('deno=' + computeDenoCacheKey(process.cwd()));
+          console.log('deno=' + computeDenoCacheKey());
           " >> "$GITHUB_OUTPUT"
       - name: Restore the Deno seed
         id: deno-seed-cache

@@ -29,6 +29,9 @@ importers:
       '@stainlex/mock-server':
         specifier: workspace:*
         version: link:packages/mock-server
+      '@stainlex/monitor':
+        specifier: workspace:*
+        version: link:packages/monitor
       '@stainlex/openapi':
         specifier: workspace:*
         version: link:packages/openapi

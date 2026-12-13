@@ -6,13 +6,13 @@
 # Builds and pushes are manual, never part of the tests or CI. No secret is baked in: the Slack webhook and the API
 # tokens reach the container only as environment variables at run time (see compose.example.yml).
 
-# Every stage is pinned to linux/amd64: the Deno seed (tools/seeds/deno.json) has no arm64 Linux build, so an arm64 image would fail every scripted check.
-# --- Deno: the version and the zip hash come from the seed file, so there is one pin ----------------------------
+# Every stage is pinned to linux/amd64: the Deno pins (packages/monitor/src/constants/deno-pins.constant.ts) have no arm64 Linux build, so an arm64 image would fail every scripted check.
+# --- Deno: the version and the zip hash come from the pins constant, so there is one pin ----------------------------
 FROM --platform=linux/amd64 node:24.22.2-bookworm AS deno
 RUN apt-get update && apt-get install -y --no-install-recommends unzip && rm -rf /var/lib/apt/lists/*
-COPY tools/seeds/deno.json /seed/deno.json
+COPY packages/monitor/src/constants/deno-pins.constant.ts /seed/deno-pins.constant.ts
 RUN set -eu; \
-    pin() { node -p "const seed = require('/seed/deno.json'); const linux = seed.platforms.find((p) => p.platform === 'linux' && p.arch === 'x64'); $1"; }; \
+    pin() { node --input-type=module -e "const { denoPins: seed } = await import('/seed/deno-pins.constant.ts'); const linux = seed.platforms.find((p) => p.platform === 'linux' && p.arch === 'x64'); console.log($1)"; }; \
     url="$(pin 'seed.releaseUrl + "/" + linux.asset')"; \
     sha="$(pin 'linux.sha256')"; \
     curl -fsSL -o /tmp/deno.zip "$url"; \
