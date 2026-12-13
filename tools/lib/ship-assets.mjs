@@ -19,6 +19,42 @@ import { dirname, join, relative, sep } from 'node:path';
 export const shippedTreeDirectory = 'tree';
 
 /**
+ * The workspace paths, relative to the repository root, that the generator packages read from
+ * `import.meta.url` and `import.meta.dirname`: what the action ships, and the base of what the CLI
+ * ships. Each is a file or a directory; a directory is shipped whole.
+ * `packages/conformance/.fixtures/` is deliberately absent: it is built at run time.
+ */
+export const actionWorkspacePaths = [
+  'packages/conformance/scenarios',
+  'packages/conformance/fixtures',
+  'packages/surface/readers',
+  'packages/targets/go/runtime',
+  'packages/targets/go/conformance',
+  'packages/targets/python/runtime',
+  'packages/targets/python/conformance',
+  'packages/targets/typescript/runtime',
+  'packages/targets/typescript/conformance',
+];
+
+/**
+ * The bundle's banner lines. A CommonJS dependency (TypeScript's compiler among them) calls `require`
+ * and reads `__filename` and `__dirname`, none of which an ES module has, so the banner defines them.
+ * The imports are aliased, because a bundled module may import `createRequire` or `fileURLToPath`
+ * under its own name; {@link createAssetTreePlugin}'s `import.meta.dirname` rewrite calls
+ * `bundleFileUrlToPath`. The three are `var`, not `const`: esbuild never sees the banner, so it renames
+ * a bundled module's own top-level `var __filename` (Prettier's) only when some other module reads the
+ * free `__filename`; a `const` here would then collide with it at load, and a second `var` is legal.
+ */
+export const commonJsShim = [
+  "import { createRequire as createBundleRequire } from 'node:module';",
+  "import { dirname as bundleDirname } from 'node:path';",
+  "import { fileURLToPath as bundleFileUrlToPath } from 'node:url';",
+  'var require = createBundleRequire(import.meta.url);',
+  'var __filename = bundleFileUrlToPath(import.meta.url);',
+  'var __dirname = bundleDirname(__filename);',
+];
+
+/**
  * Files a bundled dependency reads from beside itself, so they are copied beside `dist/main.mjs`:
  * Ruff's WebAssembly binary, which the Python target's formatter loads through `__dirname`, and
  * web-tree-sitter's runtime, which it loads from `new URL('web-tree-sitter.wasm', import.meta.url)`

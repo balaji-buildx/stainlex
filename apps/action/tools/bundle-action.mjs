@@ -29,45 +29,18 @@ import {
 } from '../src/constants/check-toolchain.constant.ts';
 import { buildToolchainProject } from './toolchain-lockfile.mjs';
 import {
+  actionWorkspacePaths,
+  commonJsShim,
   copyGrammarFiles,
   copySideAssets,
   copyWorkspaceAssets,
   createAssetTreePlugin,
 } from '../../../tools/lib/ship-assets.mjs';
 
-/**
- * The workspace paths, relative to the repository root, that packages read from `import.meta.url` and
- * `import.meta.dirname`. Each is a file or a directory; a directory is shipped whole.
- * `packages/conformance/.fixtures/` is deliberately absent: it is built at run time.
- */
-const actionWorkspacePaths = [
-  'packages/conformance/scenarios',
-  'packages/conformance/fixtures',
-  'packages/surface/readers',
-  'packages/targets/go/runtime',
-  'packages/targets/go/conformance',
-  'packages/targets/python/runtime',
-  'packages/targets/python/conformance',
-  'packages/targets/typescript/runtime',
-  'packages/targets/typescript/conformance',
-];
-
 const packageRoot = fileURLToPath(new URL('..', import.meta.url));
 const repositoryRoot = resolve(packageRoot, '..', '..');
 const { values } = parseArgs({ options: { out: { type: 'string' } } });
 const outDirectory = resolve(values.out ?? resolve(packageRoot, 'dist'));
-
-// A CommonJS dependency (TypeScript's compiler among them) calls `require` and reads `__filename`
-// and `__dirname`, none of which an ES module has, so the banner defines them. The imports are
-// aliased, because a bundled module may import `createRequire` or `fileURLToPath` under its own name.
-const commonJsShim = [
-  "import { createRequire as createBundleRequire } from 'node:module';",
-  "import { dirname as bundleDirname } from 'node:path';",
-  "import { fileURLToPath as bundleFileUrlToPath } from 'node:url';",
-  'const require = createBundleRequire(import.meta.url);',
-  'const __filename = bundleFileUrlToPath(import.meta.url);',
-  'const __dirname = bundleDirname(__filename);',
-];
 
 const { metafile } = await build({
   absWorkingDir: packageRoot,

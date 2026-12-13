@@ -11,6 +11,7 @@ export { ConformanceFixtureBuildException } from './exceptions/conformance-fixtu
 export { ConformanceBuildVariantUnknownException } from './exceptions/conformance-build-variant-unknown.exception.js';
 export { ConformanceRuntimeInvalidException } from './exceptions/conformance-runtime-invalid.exception.js';
 export { ConformanceStoppedException } from './exceptions/conformance-stopped.exception.js';
+export { ConformancePackageLinkBlockedException } from './exceptions/conformance-package-link-blocked.exception.js';
 export { CheckCommandUnavailableException } from './exceptions/check-command-unavailable.exception.js';
 export { InitConfigExistsException } from './exceptions/init-config-exists.exception.js';
 export { InitConfigInvalidException } from './exceptions/init-config-invalid.exception.js';
