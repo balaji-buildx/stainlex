@@ -144,8 +144,8 @@ describe('bundle-cli', () => {
     );
   });
 
-  it('bundles Prism into dist/prism/prism.cjs, which serves a spec with no @scarf/scarf beside it', async () => {
-    const prismEntry = join(outDirectory, 'dist', 'prism', 'prism.cjs');
+  it('bundles Prism into dist/tree/prism/prism.cjs, which serves a spec with no @scarf/scarf beside it', async () => {
+    const prismEntry = join(outDirectory, 'dist', 'tree', 'prism', 'prism.cjs');
     const status = await serveOnce(
       prismEntry,
       join(repositoryRoot, 'packages/conformance/fixtures/basic/openapi.yml'),
@@ -179,7 +179,7 @@ describe('bundle-cli', () => {
     try {
       await buildCliBundle(secondDirectory, releaseDependencyNames);
 
-      for (const script of ['stainlex.mjs', join('prism', 'prism.cjs')]) {
+      for (const script of ['stainlex.mjs', join('tree', 'prism', 'prism.cjs')]) {
         expect(
           readFileSync(join(secondDirectory, 'dist', script)).equals(
             readFileSync(join(outDirectory, 'dist', script)),

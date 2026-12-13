@@ -47,13 +47,14 @@ const multiprocessDisabledFlag = '--multiprocess=false';
 const prismBinSpecifier = '@stoplight/prism-cli/dist/index.js';
 
 /**
- * Where the CLI's bundle ships Prism (release 0.1, task 1106): `shippedPrismEntry` under `dist/`. The
- * bundle points this file's `import.meta.url` at its own place under `dist/tree/`, mirroring
- * `packages/mock-server/src/services/`, so `dist/` is five levels up; in a source checkout the same path
- * is outside the repository, where no such file is, so Prism is resolved from its package instead.
+ * Where the CLI's bundle ships Prism (release 0.1, task 1106): `shippedPrismEntry` under `dist/tree/`,
+ * as `resolveGrammarWasmPath` finds the grammar files. The bundle points this file's `import.meta.url`
+ * at its own place under `dist/tree/`, mirroring `packages/mock-server/src/services/`, so `dist/tree/`
+ * is four levels up; in a source checkout the same path is the repository root, which has no such
+ * file, so Prism is resolved from its package instead. The lookup never leaves the repository.
  */
 const shippedPrismBin = join(
-  fileURLToPath(new URL('../../../../../', import.meta.url)),
+  fileURLToPath(new URL('../../../../', import.meta.url)),
   shippedPrismEntry,
 );
 
@@ -84,7 +85,7 @@ export class PrismMockServer implements IMockServer {
    *   stainlex's own installation (the action on a CI runner, M6 task 596), or `null` for none. Asked
    *   at each start, so a directory named after this server was made is still found.
    * @param shippedPrism - the bundled Prism the CLI's bundle ships, searched before both (task 1106);
-   *   the bundle's own `dist/prism/prism.cjs` by default.
+   *   the bundle's own `dist/tree/prism/prism.cjs` by default.
    */
   constructor(
     private readonly processLauncher: IProcessLauncher,

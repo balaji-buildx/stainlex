@@ -21,7 +21,7 @@ export const releaseBinName = 'stainlex';
  *   `dependencies` (task 1105) read, so nothing is left out of one and kept in the other.
  * - Derived, never copied: the action's check toolchain reads the same declaration, and keeps Prism.
  * - Prism is filtered out here, and only here (R-8, task 1106): the bundle ships it as
- *   `dist/prism/prism.cjs`, so its `@scarf/scarf` install-time analytics never install (P8).
+ *   `dist/tree/prism/prism.cjs`, so its `@scarf/scarf` install-time analytics never install (P8).
  */
 export const releaseDependencyNames: readonly string[] = checkToolchainPackages.filter(
   (name) => name !== prismPackageName,

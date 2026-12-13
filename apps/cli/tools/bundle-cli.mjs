@@ -9,7 +9,7 @@
 // (D-1); a dependency's WebAssembly and the AST merge's grammar files are shipped too. A missing asset
 // fails the build. Not minified and not obfuscated (R-5).
 //
-// Prism, the mock server, is bundled too, as its own CommonJS entry `dist/prism/prism.cjs` that
+// Prism, the mock server, is bundled too, as its own CommonJS entry `dist/tree/prism/prism.cjs` that
 // `PrismMockServer` launches first (R-8, task 1106), so `@scarf/scarf`, its install-time analytics,
 // never installs on a user's machine (P8). The settings are the ones spike 1100 observed working.
 //
@@ -35,6 +35,7 @@ import {
   copySideAssets,
   copyWorkspaceAssets,
   createAssetTreePlugin,
+  shippedTreeDirectory,
 } from '../../../tools/lib/ship-assets.mjs';
 
 /**
@@ -71,7 +72,7 @@ const jsoncParserEsmPlugin = {
 };
 
 /**
- * Bundles Prism, as `@stainlex/mock-server` resolves it, into `<distDirectory>/prism/prism.cjs`.
+ * Bundles Prism, as `@stainlex/mock-server` resolves it, into `<distDirectory>/tree/prism/prism.cjs`.
  *
  * @param {string} distDirectory the bundle's `dist/`
  * @returns {Promise<void>}
@@ -84,7 +85,7 @@ async function buildPrismBundle(distDirectory) {
   await build({
     absWorkingDir: packageRoot,
     entryPoints: [mockServerRequire.resolve(`${prismPackageName}/dist/index.js`)],
-    outfile: resolve(distDirectory, shippedPrismEntry),
+    outfile: resolve(distDirectory, shippedTreeDirectory, shippedPrismEntry),
     bundle: true,
     platform: 'node',
     format: 'cjs',
@@ -97,7 +98,7 @@ async function buildPrismBundle(distDirectory) {
 
 /**
  * Bundles the CLI into `<outDirectory>/dist/stainlex.mjs`, ships its assets beside it, and bundles
- * Prism into `<outDirectory>/dist/prism/prism.cjs`.
+ * Prism into `<outDirectory>/dist/tree/prism/prism.cjs`.
  *
  * @param {string} outDirectory the package directory the bundle's `dist/` is written under
  * @param {readonly string[]} externals the packages left out of the bundle and installed beside it
