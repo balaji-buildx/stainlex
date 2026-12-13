@@ -1,44 +1,84 @@
-# The image for `stainlex monitor daemon` (F48, design §8.3). Build it by hand from the repository root, after
-# `pnpm seed:deno` has filled `.cache/deno-dir`:
+# The image for `stainlex monitor daemon` (F48, release 0.1 R4), published as ghcr.io/balaji-buildx/stainlex-monitor.
 #
-#   docker build -f docker/monitor/Dockerfile -t stainlex-monitor .
+# It is built from the packed npm tarball, the exact file being released, never from a source checkout. The build
+# context is this directory, docker/monitor/, and it must hold that tarball under the name `stainlex-cli.tgz`. The
+# release workflow's image job copies the packed tarball here before it builds. To build by hand from the
+# repository root:
 #
-# Builds and pushes are manual, never part of the tests or CI. No secret is baked in: the Slack webhook and the API
-# tokens reach the container only as environment variables at run time (see compose.example.yml).
+#   pnpm pack:cli
+#   cp apps/cli/release/stainlex-cli-*.tgz docker/monitor/stainlex-cli.tgz
+#   docker build --platform linux/amd64 \
+#     --build-arg VERSION=<version> --build-arg REVISION="$(git rev-parse HEAD)" \
+#     -t stainlex-monitor docker/monitor
+#
+# `pnpm pack:cli` clears the old tarballs from apps/cli/release/ first, so the glob names one file. The copy is
+# git-ignored (docker/monitor/*.tgz). Only the two files named below (the tarball and healthcheck.mjs) are taken
+# from the context, so no .dockerignore is needed and nothing else in this directory reaches the image.
+#
+# No secret is baked in: the Slack webhook and the API tokens reach the container only as environment variables at
+# run time (see compose.example.yml). The npm install reads no .npmrc and needs no token.
+#
+# Every stage is pinned to linux/amd64 (R-12): the Deno pins (deno-pins.constant.ts in @stainlex/monitor) have no
+# arm64 Linux build, so an arm64 image would fail every scripted check. Apple silicon runs it under emulation.
+#
+# The base is pinned by version tag, as before; it is not pinned by digest.
 
-# Every stage is pinned to linux/amd64: the Deno pins (packages/monitor/src/constants/deno-pins.constant.ts) have no arm64 Linux build, so an arm64 image would fail every scripted check.
-# --- Deno: the version and the zip hash come from the pins constant, so there is one pin ----------------------------
-FROM --platform=linux/amd64 node:24.22.2-bookworm AS deno
-RUN apt-get update && apt-get install -y --no-install-recommends unzip && rm -rf /var/lib/apt/lists/*
-COPY packages/monitor/src/constants/deno-pins.constant.ts /seed/deno-pins.constant.ts
-RUN set -eu; \
-    pin() { node --input-type=module -e "const { denoPins: seed } = await import('/seed/deno-pins.constant.ts'); const linux = seed.platforms.find((p) => p.platform === 'linux' && p.arch === 'x64'); console.log($1)"; }; \
-    url="$(pin 'seed.releaseUrl + "/" + linux.asset')"; \
-    sha="$(pin 'linux.sha256')"; \
-    curl -fsSL -o /tmp/deno.zip "$url"; \
-    echo "$sha  /tmp/deno.zip" | sha256sum -c -; \
-    unzip -q /tmp/deno.zip -d /out
+# --- Seed: download the pinned Deno and cache the script libraries -------------------------------------------------
+# `stainlex monitor setup` downloads the pinned Deno, checks its SHA-256 against the pins and runs `deno cache` over
+# the script libraries (D-11), so the image needs no second Deno pin and no hand-written download. Everything it
+# writes goes under STAINLEX_CACHE_DIR, which the runtime stage copies whole. This is the only stage that uses the
+# network on purpose; the runtime then runs every scripted check offline.
+FROM --platform=linux/amd64 node:24.22.2-bookworm-slim AS seed
+ENV STAINLEX_CACHE_DIR=/opt/stainlex-cache
+# The tarball is bind-mounted for the one RUN rather than copied, so it leaves no layer behind. --ignore-scripts:
+# the package needs no install script, and none from its dependencies may run.
+RUN --mount=type=bind,source=stainlex-cli.tgz,target=/tmp/stainlex-cli.tgz \
+    npm install -g --ignore-scripts /tmp/stainlex-cli.tgz
+RUN stainlex monitor setup
 
-# --- Build: install and compile the CLI from this checkout -------------------------------------------------------
-FROM --platform=linux/amd64 node:24.22.2-bookworm-slim AS build
-WORKDIR /app
-RUN corepack enable
-COPY . .
-RUN pnpm install --frozen-lockfile && pnpm --filter "@stainlex/cli..." build
-
-# --- Runtime ------------------------------------------------------------------------------------------------------
+# --- Runtime: the released CLI, the seeded cache and nothing else -------------------------------------------------
 FROM --platform=linux/amd64 node:24.22.2-bookworm-slim
+
+# The OCI labels. The release workflow passes VERSION (the npm version, such as 0.1.0) and REVISION (the commit
+# the tarball was packed from); a hand build should pass both too, or the two labels are empty.
+ARG VERSION
+ARG REVISION
+LABEL org.opencontainers.image.source="https://github.com/balaji-buildx/stainlex" \
+      org.opencontainers.image.version="${VERSION}" \
+      org.opencontainers.image.licenses="AGPL-3.0-or-later" \
+      org.opencontainers.image.revision="${REVISION}"
+
+# STAINLEX_CACHE_DIR points the CLI at the seeded cache: it finds the pinned Deno and its DENO_DIR there, at the same
+# path the seed stage wrote them to, so setup's marker still matches and nothing is fetched at run time.
 ENV NODE_ENV=production \
-    DENO_DIR=/opt/deno-dir \
-    STAINLEX_DENO_DIR=/opt/deno-dir
-COPY --from=deno /out/deno /usr/local/bin/deno
-COPY --from=build --chown=node:node /app /app
-# The seeded script-library cache (the directory STAINLEX_DENO_DIR names, default .cache/deno-dir).
-COPY --chown=node:node .cache/deno-dir /opt/deno-dir
-# The sandbox shim (packages/monitor/sandbox/runscope-shim.ts) and the workflow templates
-# (packages/monitor/templates/) ride along with /app: the CLI reads both at run time.
+    STAINLEX_CACHE_DIR=/opt/stainlex-cache
+
+# The same install as the seed stage, from the same tarball: `stainlex` lands on the PATH, with the production
+# dependencies its shrinkwrap pins and no source or dev dependency. The npm cache is dropped from the layer.
+RUN --mount=type=bind,source=stainlex-cli.tgz,target=/tmp/stainlex-cli.tgz \
+    npm install -g --ignore-scripts /tmp/stainlex-cli.tgz \
+    && npm cache clean --force
+
+# The seeded Deno and script-library cache, owned by the user the daemon runs as, because Deno writes to its
+# DENO_DIR while it runs a check.
+COPY --from=seed --chown=node:node /opt/stainlex-cache /opt/stainlex-cache
+
+# The health script (D-9). It reads /state/daemon-health.json, which the daemon rewrites on every pass beside
+# /state/state.json, and exits 1 when the file is stale, missing or invalid.
+COPY healthcheck.mjs /opt/stainlex/healthcheck.mjs
+
+# /state holds the state file and the health file; /work/monitors is where the checks are mounted. Both are owned
+# by `node` so a fresh named volume on /state inherits a writable owner.
 RUN mkdir -p /state /work/monitors && chown -R node:node /state /work
 USER node
 WORKDIR /work
 VOLUME /state
-ENTRYPOINT ["node", "/app/apps/cli/dist/main.js", "monitor", "daemon", "--state", "/state/state.json"]
+
+# Docker probes once a minute and marks the container unhealthy after three failed probes in a row. The daemon
+# writes its first health file at the start of its first pass, and its passes are at most 60 s apart. The start
+# period is the startup grace (the script itself has none): until the first write the file is missing and the
+# script exits 1, which Docker ignores for the first two minutes. That covers Node's start, the first read of the
+# checks and the slower start under emulation on Apple silicon. A probe that takes over 10 s counts as failed.
+HEALTHCHECK --interval=60s --timeout=10s --start-period=2m --retries=3 CMD ["node", "/opt/stainlex/healthcheck.mjs"]
+
+ENTRYPOINT ["stainlex", "monitor", "daemon", "--state", "/state/state.json"]
