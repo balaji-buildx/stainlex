@@ -526,6 +526,7 @@ describe('the Deno seed', () => {
       beforeEach(() => {
         zip = buildZip([{ name: 'deno.exe', data: content, deflate: false }]);
         root = mkdtempSync(join(tmpdir(), 'stainlex-seed-deno-spec-'));
+        vi.stubEnv('STAINLEX_DENO_DIR', '.cache/deno-dir');
         crafted = {
           ...pins,
           platforms: pins.platforms.map((entry) => ({
@@ -536,6 +537,7 @@ describe('the Deno seed', () => {
       });
 
       afterEach(() => {
+        vi.unstubAllEnvs();
         rmSync(root, { recursive: true, force: true });
       });
 
