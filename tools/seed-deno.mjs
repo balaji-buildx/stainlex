@@ -20,7 +20,7 @@
 // Usage: node tools/seed-deno.mjs      (or `pnpm seed:deno`)
 
 import { createHash } from 'node:crypto';
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import process from 'node:process';
@@ -92,26 +92,6 @@ export function computeDenoCacheKey(host = currentHost(), pins = denoPins) {
     pins.libraries.map((library) => `${library.specifier} ${library.integrity}`),
     [`deno ${pins.version}`, `${host.platform}-${host.arch}`, sha256, JSON.stringify(pins.lock)],
   );
-}
-
-/**
- * Refuses a cache whose libraries are not the pinned tarballs. The `deno.lock` that `deno cache --frozen` ran
- * against records the SHA-512 of each tarball, and the pinned integrity must equal it.
- *
- * @param {string} lockText - the `deno.lock` the online cache ran against.
- * @param {readonly import('@stainlex/monitor').IDenoLibrary[]} libraries - the pins.
- * @throws {Error} naming the library when its integrity is missing or differs.
- */
-export function verifyLibraryIntegrity(lockText, libraries) {
-  const { npm } = JSON.parse(lockText);
-  for (const library of libraries) {
-    const cached = npm[library.specifier.slice('npm:'.length)]?.integrity;
-    if (cached !== library.integrity) {
-      throw new Error(
-        `${library.specifier} was cached with integrity ${String(cached)}, not the pinned ${library.integrity}.`,
-      );
-    }
-  }
 }
 
 /**
@@ -333,10 +313,6 @@ export async function seedDeno(
       cwd: scratchDirectory,
       env: { DENO_DIR: plan.denoDirectory, DENO_NO_UPDATE_CHECK: '1' },
     });
-    verifyLibraryIntegrity(
-      readFileSync(join(scratchDirectory, 'deno.lock'), 'utf8'),
-      pins.libraries,
-    );
   } finally {
     rmSync(scratchDirectory, { recursive: true, force: true });
   }

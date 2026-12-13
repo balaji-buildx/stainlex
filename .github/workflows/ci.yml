@@ -105,7 +105,7 @@ jobs:
           python-wheelhouse: 'true'
       - run: pnpm build
       # The monitor's script sandbox specs (F48, task 957) run the seeded Deno offline. `tools/seed-deno.mjs`
-      # imports `@stainlex/core` from its build, so the key is read and the seed run after `pnpm build`. As
+      # imports `@stainlex/core` and `@stainlex/monitor` from their builds, so the key is read and the seed run after `pnpm build`. As
       # for the seeds in `setup-toolchains`, the key is the one the tool computes and records in its
       # `.seed-key` marker (the Deno pins `denoPins` in `@stainlex/monitor`, this platform's zip hash, the
       # libraries and the lock), and the cache is saved by its own step right after the seed, so a later failing spec

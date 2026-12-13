@@ -1,4 +1,4 @@
-import type { IDenoLibrary, IDenoPins } from '@stainlex/monitor';
+import type { IDenoPins } from '@stainlex/monitor';
 
 import type { IDenoSeedPlan, ISeedCommand, ISeedHost } from './interfaces/seed-plan.interface.ts';
 
@@ -21,9 +21,6 @@ export function computeDenoCacheKey(host?: ISeedHost, pins?: IDenoPins): string;
 
 /** Fails unless the archive has the pinned SHA-256. */
 export function verifyDenoArchive(archive: Buffer, expectedSha256: string): void;
-
-/** Fails unless the `deno.lock` Deno wrote records each library at its pinned integrity. */
-export function verifyLibraryIntegrity(lockText: string, libraries: readonly IDenoLibrary[]): void;
 
 /** Reads the one `deno` executable out of a release zip. */
 export function extractDenoExecutable(archive: Buffer): Buffer;

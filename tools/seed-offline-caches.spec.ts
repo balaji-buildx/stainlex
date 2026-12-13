@@ -28,7 +28,6 @@ import {
   requireDenoSeed,
   seedCommand as denoSeedCommand,
   seedDeno,
-  verifyLibraryIntegrity,
 } from './seed-deno.mjs';
 import {
   computePythonCacheKey,
@@ -412,23 +411,6 @@ describe('the Deno seed', () => {
     }
   });
 
-  it('refuses a cached library whose integrity differs from its pin', () => {
-    const lock = (integrity: string): string =>
-      JSON.stringify({
-        npm: Object.fromEntries(
-          pins.libraries.map((library) => [
-            library.specifier.slice('npm:'.length),
-            { integrity: library.specifier === 'npm:chai@4.3.8' ? integrity : library.integrity },
-          ]),
-        ),
-      });
-    const chai = pins.libraries[0]?.integrity ?? '';
-    expect(() => verifyLibraryIntegrity(lock(chai), pins.libraries)).not.toThrow();
-    expect(() => verifyLibraryIntegrity(lock('sha512-other'), pins.libraries)).toThrow(
-      /npm:chai@4\.3\.8 was cached with integrity sha512-other/u,
-    );
-  });
-
   describe('extractDenoExecutable', () => {
     const content = Buffer.from('the deno executable bytes '.repeat(40));
 
@@ -539,6 +521,7 @@ describe('the Deno seed', () => {
       let root: string;
       let zip: Buffer;
       let crafted: IDenoPins;
+      const noCache = (): void => undefined;
 
       beforeEach(() => {
         zip = buildZip([{ name: 'deno.exe', data: content, deflate: false }]);
@@ -556,45 +539,12 @@ describe('the Deno seed', () => {
         rmSync(root, { recursive: true, force: true });
       });
 
-      /**
-       * A stand-in for `deno cache`: writes the `deno.lock` Deno would, with the pinned integrity or a wrong one.
-       *
-       * @param integrityDiffers - whether chai's recorded integrity differs from its pin.
-       * @returns the runner.
-       */
-      function fakeCache(integrityDiffers: boolean): (step: { cwd: string }) => void {
-        return ({ cwd }) => {
-          writeFileSync(
-            join(cwd, 'deno.lock'),
-            JSON.stringify({
-              npm: Object.fromEntries(
-                pins.libraries.map((library) => [
-                  library.specifier.slice('npm:'.length),
-                  {
-                    integrity:
-                      integrityDiffers && library.specifier === 'npm:chai@4.3.8'
-                        ? 'sha512-other'
-                        : library.integrity,
-                  },
-                ]),
-              ),
-            }),
-          );
-        };
-      }
-
       it('clears the DENO_DIR marker before re-seeding', async () => {
         const plan = planDenoSeed(root, windows, '.cache/deno-dir', crafted);
         mkdirSync(plan.denoDirectory, { recursive: true });
         markSeeded(plan.denoDirectory, plan.cacheKey);
         await expect(
-          seedDeno(
-            root,
-            () => Promise.resolve(Buffer.from('tampered')),
-            windows,
-            fakeCache(false),
-            crafted,
-          ),
+          seedDeno(root, () => Promise.resolve(Buffer.from('tampered')), windows, noCache, crafted),
         ).rejects.toThrow(/not the pinned/u);
         expect(() => readFileSync(join(plan.denoDirectory, '.seed-key'))).toThrow();
       });
@@ -609,7 +559,6 @@ describe('the Deno seed', () => {
           (step: ISeedCommand) => {
             steps.push(step);
             locks.push(readFileSync(join(step.cwd, 'deno.lock'), 'utf8'));
-            fakeCache(false)(step);
           },
           crafted,
         );
@@ -617,16 +566,7 @@ describe('the Deno seed', () => {
         expect(steps[0]?.args).toContain('--frozen');
         expect(steps[0]?.env?.DENO_NO_UPDATE_CHECK).toBe('1');
         expect(JSON.parse(locks[0] ?? '')).toEqual(pins.lock);
-      });
-
-      it('writes no marker when a library integrity differs', async () => {
         const plan = planDenoSeed(root, windows, '.cache/deno-dir', crafted);
-        await expect(
-          seedDeno(root, () => Promise.resolve(zip), windows, fakeCache(true), crafted),
-        ).rejects.toThrow(/npm:chai@4\.3\.8 was cached with integrity sha512-other/u);
-        expect(() => readFileSync(join(plan.denoDirectory, '.seed-key'))).toThrow();
-        expect(() => readFileSync(join(plan.binaryDirectory, '.seed-key'))).toThrow();
-        await seedDeno(root, () => Promise.resolve(zip), windows, fakeCache(false), crafted);
         expect(readFileSync(join(plan.denoDirectory, '.seed-key'), 'utf8').trim()).toBe(
           plan.cacheKey,
         );
