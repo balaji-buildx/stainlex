@@ -86,15 +86,19 @@ export class MonitorReporterService {
 
   /**
    * Prints a URL `monitor setup` is about to fetch, before it is fetched (P8), so a user sees every host it reaches.
-   * Under `json` nothing is printed: the outcome's `fetchedUrls` lists them.
+   * The query and fragment are left out (see {@link stripQuery}): in CI the terminal is a saved job log.
    *
    * @param url - the URL, announced by the setup service before anything is sent to it.
-   * @param format - `--format`.
+   * @param format - `--format`: stdout under `pretty`; stderr under `json`, so stdout stays one JSON document.
    */
   reportSetupFetch(url: string, format: OutputFormat): void {
-    if (format !== OutputFormat.json) {
-      this.writeLines([`fetching ${url}`]);
+    const line = `fetching ${this.stripQuery(url)}
+`;
+    if (format === OutputFormat.json) {
+      this.diagnosticsReporterService.writeErr(line);
+      return;
     }
+    this.diagnosticsReporterService.writeOut(line);
   }
 
   /**
@@ -103,8 +107,7 @@ export class MonitorReporterService {
    *
    * @param outcome - the setup's outcome.
    * @param format - `--format`: lines under `pretty`, the outcome as one JSON document with its diagnostics in F4's
-   *   shape under `json`. The JSON's `fetchedUrls` drop each URL's query and fragment, because a redirect's signed
-   *   URL carries a token that must not reach a file or a log; the terminal line keeps the full URL (P8).
+   *   shape under `json`. The JSON's `fetchedUrls` drop each URL's query and fragment, as the announced lines do.
    */
   reportSetup(outcome: IDenoSetupOutcome, format: OutputFormat): void {
     if (format === OutputFormat.json) {
@@ -176,7 +179,8 @@ export class MonitorReporterService {
   }
 
   /**
-   * Drops a URL's query and fragment, which hold a signed redirect's token.
+   * Drops a URL's query and fragment, which hold a signed redirect's token: host and path still identify the
+   * destination, and the token never reaches a job log, a file or a JSON document.
    */
   private stripQuery(url: string): string {
     const { origin, pathname } = new URL(url);

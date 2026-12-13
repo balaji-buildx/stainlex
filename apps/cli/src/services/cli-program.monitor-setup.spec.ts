@@ -154,6 +154,24 @@ describe('stainlex monitor setup (R2, task 1115)', () => {
 `);
   });
 
+  it('announces each URL on stderr, before its fetch, under --format json', async () => {
+    const reporter = new CapturingReporter();
+    let stderrWhenAnnounced = '';
+    const core = createFakeCore((_request, listener) => {
+      listener.onFetch(zipUrl);
+      stderrWhenAnnounced = reporter.stderr;
+      return Promise.resolve(setUpOutcome);
+    });
+
+    const { stdout, stderr } = await runWithCore(['--format', 'json'], core, reporter);
+
+    expect(stderrWhenAnnounced).toBe(`fetching ${zipUrl}
+`);
+    expect(stderr).toBe(`fetching ${zipUrl}
+`);
+    expect(JSON.parse(stdout)).toEqual(setUpOutcome);
+  });
+
   it('exits 0 and fetches nothing when already set up', async () => {
     const { exitCode, stdout } = await runFakeSetup([], {
       ...setUpOutcome,
@@ -211,7 +229,11 @@ describe('stainlex monitor setup (R2, task 1115)', () => {
     const outcome = JSON.parse(stdout) as IDenoSetupOutcome;
 
     expect(exitCode).toBe(ExitCode.failed);
-    expect(stderr).toBe('');
+    expect(stderr).toBe(
+      `fetching ${handle.origin}/deno/${pinned?.asset ?? ''}
+fetching ${handle.origin}/signed/${pinned?.asset ?? ''}
+`,
+    );
     expect(outcome.diagnostics.map(({ code }) => code)).toEqual(['Monitor/DenoDownloadMismatch']);
     expect(outcome.fetchedUrls).toEqual([
       `${handle.origin}/deno/${pinned?.asset ?? ''}`,
@@ -229,15 +251,18 @@ describe('stainlex monitor setup (R2, task 1115)', () => {
     expect(JSON.parse(stdout)).toEqual(setUpOutcome);
   });
 
-  it('prints a signed redirect URL in full but leaves its query out of JSON', async () => {
+  it('leaves a signed redirect URL query out of stdout, stderr and JSON', async () => {
     const signedUrl = `https://example.invalid/signed/deno.zip?${signedQuery}`;
     const outcome = { ...setUpOutcome, fetchedUrls: [zipUrl, signedUrl] };
 
     const pretty = await runFakeSetup([], outcome);
     const json = await runFakeSetup(['--format', 'json'], outcome);
 
-    expect(pretty.stdout).toContain(`fetching ${signedUrl}
-`);
+    expect(pretty.stdout).toContain('fetching https://example.invalid/signed/deno.zip\n');
+    expect(pretty.stdout + pretty.stderr).not.toContain('?');
+    expect(pretty.stdout + pretty.stderr).not.toContain('SECRET_SIGNATURE');
+    expect(json.stderr).not.toContain('?');
+    expect(json.stderr).not.toContain('SECRET_SIGNATURE');
     expect(json.stdout).not.toContain('?');
     expect(json.stdout).not.toContain('SECRET_SIGNATURE');
     expect((JSON.parse(json.stdout) as IDenoSetupOutcome).fetchedUrls).toEqual([
