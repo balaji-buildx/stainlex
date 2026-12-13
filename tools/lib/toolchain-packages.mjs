@@ -7,6 +7,9 @@
 // the CLI's release dependencies (`apps/cli/src/constants/release-package.constant.ts`, the bundle's
 // externals and the publish manifest).
 
+/** Prism, the mock server: installed beside the action's check toolchain, bundled into the CLI (task 1106). */
+export const prismPackageName = '@stoplight/prism-cli';
+
 /** The packages, as named in the root `package.json`; their order is the install command's. */
 export const checkToolchainPackages = [
   'typescript',
@@ -17,5 +20,5 @@ export const checkToolchainPackages = [
   '@types/ws',
   'ws',
   'standardwebhooks',
-  '@stoplight/prism-cli',
+  prismPackageName,
 ];

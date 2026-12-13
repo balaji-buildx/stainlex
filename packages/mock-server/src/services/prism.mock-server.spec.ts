@@ -1,4 +1,13 @@
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmdirSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { createServer as createHttpServer } from 'node:http';
 import { createServer, type Server, type Socket } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -228,6 +237,66 @@ describe('PrismMockServer', () => {
       expect(launcher.launches[0]?.args[0]).toBe(entry);
     } finally {
       rmSync(modulesDirectory, { recursive: true, force: true });
+    }
+  });
+
+  it('starts Prism from the shipped copy when the bundle has one', async () => {
+    const directory = mkdtempSync(join(tmpdir(), 'stainlex-prism-shipped-'));
+    const shippedPrism = join(directory, 'prism', 'prism.cjs');
+    const toolchainEntry = join(
+      directory,
+      'node_modules',
+      '@stoplight',
+      'prism-cli',
+      'dist',
+      'index.js',
+    );
+    for (const entry of [shippedPrism, toolchainEntry]) {
+      mkdirSync(dirname(entry), { recursive: true });
+      writeFileSync(entry, '');
+    }
+    const launcher = new FakeProcessLauncher(true);
+    try {
+      const handle = await new PrismMockServer(
+        launcher,
+        () => join(directory, 'node_modules'),
+        shippedPrism,
+      ).start(fixtureSpecPath, await findFreePort());
+      await handle.stop();
+
+      expect(launcher.launches[0]?.args[0]).toBe(shippedPrism);
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  });
+
+  it('never takes a Prism outside the repository for the shipped copy, and falls back to the installed one', async () => {
+    // Where a lookup climbing out of `dist/tree/` would land from a source checkout (review of task 1106).
+    const outsideDirectory = fileURLToPath(new URL('../../../../../prism/', import.meta.url));
+    const outsideEntry = join(outsideDirectory, 'prism.cjs');
+    const createdDirectory = !existsSync(outsideDirectory);
+    const createdEntry = !existsSync(outsideEntry);
+    mkdirSync(outsideDirectory, { recursive: true });
+    if (createdEntry) {
+      writeFileSync(outsideEntry, '');
+    }
+    const launcher = new FakeProcessLauncher(true);
+    try {
+      const handle = await new PrismMockServer(launcher).start(
+        fixtureSpecPath,
+        await findFreePort(),
+      );
+      await handle.stop();
+
+      expect(launcher.launches[0]?.args[0]).not.toBe(outsideEntry);
+      expect(launcher.launches[0]?.args[0]).toMatch(/prism-cli[\\/]dist[\\/]index\.js$/);
+    } finally {
+      if (createdEntry) {
+        rmSync(outsideEntry);
+      }
+      if (createdDirectory) {
+        rmdirSync(outsideDirectory);
+      }
     }
   });
 

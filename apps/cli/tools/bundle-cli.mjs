@@ -9,18 +9,25 @@
 // (D-1); a dependency's WebAssembly and the AST merge's grammar files are shipped too. A missing asset
 // fails the build. Not minified and not obfuscated (R-5).
 //
+// Prism, the mock server, is bundled too, as its own CommonJS entry `dist/tree/prism/prism.cjs` that
+// `PrismMockServer` launches first (R-8, task 1106), so `@scarf/scarf`, its install-time analytics,
+// never installs on a user's machine (P8). The settings are the ones spike 1100 observed working.
+//
 // Needs `pnpm build` first: `packages/monitor-runners/dist/runtime` is that package's build output.
 //
 // Usage: node tools/bundle-cli.mjs [--out <dir>]   (from apps/cli; `pnpm bundle` runs it)
 //   --out  where to write `dist/` (default: apps/cli/release, git-ignored)
 
-import { resolve } from 'node:path';
+import { createRequire } from 'node:module';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 
 import { build } from 'esbuild';
 
+import { shippedPrismEntry } from '../../../packages/mock-server/src/constants/shipped-prism-entry.constant.ts';
 import { releaseDependencyNames } from '../src/constants/release-package.constant.ts';
+import { prismPackageName } from '../../../tools/lib/toolchain-packages.mjs';
 import {
   actionWorkspacePaths,
   commonJsShim,
@@ -28,6 +35,7 @@ import {
   copySideAssets,
   copyWorkspaceAssets,
   createAssetTreePlugin,
+  shippedTreeDirectory,
 } from '../../../tools/lib/ship-assets.mjs';
 
 /**
@@ -45,13 +53,59 @@ const packageRoot = fileURLToPath(new URL('..', import.meta.url));
 const repositoryRoot = resolve(packageRoot, '..', '..');
 
 /**
- * Bundles the CLI into `<outDirectory>/dist/stainlex.mjs` and ships its assets beside it.
+ * An esbuild plugin that sends `jsonc-parser` to its ES module build (spike 1100): its UMD entry loads
+ * `./impl/format` through a `require` parameter esbuild cannot follow, so Prism fails at start without
+ * it. A global `mainFields: ['module', 'main']` is no alternative: it breaks `@jsdevtools/ono` at load.
+ *
+ * @type {import('esbuild').Plugin}
+ */
+const jsoncParserEsmPlugin = {
+  name: 'jsonc-parser-esm',
+  setup(build) {
+    build.onResolve({ filter: /^jsonc-parser$/ }, ({ resolveDir }) => {
+      const manifest = createRequire(join(resolveDir, 'index.js')).resolve(
+        'jsonc-parser/package.json',
+      );
+      return { path: join(dirname(manifest), 'lib', 'esm', 'main.js') };
+    });
+  },
+};
+
+/**
+ * Bundles Prism, as `@stainlex/mock-server` resolves it, into `<distDirectory>/tree/prism/prism.cjs`.
+ *
+ * @param {string} distDirectory the bundle's `dist/`
+ * @returns {Promise<void>}
+ * @throws {Error} when esbuild fails, or Prism is not installed for `@stainlex/mock-server`.
+ */
+async function buildPrismBundle(distDirectory) {
+  const mockServerRequire = createRequire(
+    join(repositoryRoot, 'packages/mock-server/package.json'),
+  );
+  await build({
+    absWorkingDir: packageRoot,
+    entryPoints: [mockServerRequire.resolve(`${prismPackageName}/dist/index.js`)],
+    outfile: resolve(distDirectory, shippedTreeDirectory, shippedPrismEntry),
+    bundle: true,
+    platform: 'node',
+    format: 'cjs',
+    target: 'node24',
+    plugins: [jsoncParserEsmPlugin],
+    logLevel: 'warning',
+    logOverride: { 'require-resolve-not-external': 'silent' },
+  });
+}
+
+/**
+ * Bundles the CLI into `<outDirectory>/dist/stainlex.mjs`, ships its assets beside it, and bundles
+ * Prism into `<outDirectory>/dist/tree/prism/prism.cjs`.
  *
  * @param {string} outDirectory the package directory the bundle's `dist/` is written under
  * @param {readonly string[]} externals the packages left out of the bundle and installed beside it
  * @returns {Promise<void>}
- * @throws {Error} when esbuild fails, or an asset is missing (a side asset's module is not in the
- *   bundle, a workspace path or a grammar file does not exist): the bundle would fail at run time.
+ * @throws {Error} when esbuild fails (either bundle), or an asset is missing (a side asset's module is
+ *   not in the bundle, a workspace path or a grammar file does not exist): the bundle would fail at
+ *   run time.
  */
 export async function buildCliBundle(outDirectory, externals) {
   const distDirectory = resolve(outDirectory, 'dist');
@@ -73,6 +127,7 @@ export async function buildCliBundle(outDirectory, externals) {
   await copySideAssets(packageRoot, distDirectory, Object.keys(metafile.inputs));
   await copyWorkspaceAssets(repositoryRoot, distDirectory, cliWorkspacePaths);
   await copyGrammarFiles(repositoryRoot, distDirectory);
+  await buildPrismBundle(distDirectory);
 }
 
 if (import.meta.main) {
