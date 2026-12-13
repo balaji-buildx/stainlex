@@ -66,10 +66,10 @@ npm audit signatures
 **The monitor image.** It is signed keyless with cosign. Verify the signature of the release you pulled:
 
 ```sh
-cosign verify ghcr.io/balaji-buildx/stainlex-monitor:<version>   --certificate-identity-regexp '<CERTIFICATE-IDENTITY-REGEXP>'   --certificate-oidc-issuer https://token.actions.githubusercontent.com
+cosign verify ghcr.io/balaji-buildx/stainlex-monitor:<version> \
+  --certificate-identity "https://github.com/balaji-buildx/stainlex/.github/workflows/release.yml@refs/tags/v<version>" \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
-
-<!-- controller: raw 13 does not give the certificate identity; fill <CERTIFICATE-IDENTITY-REGEXP> from release.yml (task 1141). -->
 
 **The release files.** Download `SHA256SUMS` and the files it lists from the GitHub Release, then check them:
 

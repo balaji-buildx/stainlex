@@ -60,6 +60,12 @@ describe('the npm README', () => {
     expect(readme).toContain('](https://github.com/balaji-buildx/stainlex/blob/main/SECURITY.md)');
   });
 
+  it('documents the cosign identity of the release workflow run on a version tag', () => {
+    for (const text of [repositoryReadme, readme]) {
+      expect(text).toMatch(/--certificate-identity "[^"]*\/release\.yml@refs\/tags\/v</u);
+    }
+  });
+
   it('names only commands the CLI registers', async () => {
     const programCommands = await listRegisteredCommands([]);
     const monitorCommands = await listRegisteredCommands(['monitor']);
