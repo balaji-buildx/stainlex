@@ -16,7 +16,7 @@ for it is here.
 |---|---|
 | [Research method](research-method.md) | Sources in order of authority, the three research rounds, the rules every researcher followed, and the known limits. |
 | [Coverage](coverage.md) | Proof that every documented Stainless key, extension, target and workflow feature maps to a reference page, a stainlex feature and a migration row, and the gaps that remain. |
-| [`raw/`](#the-raw-evidence) | Eleven research records. Immutable. |
+| [`raw/`](#the-raw-evidence) | Thirteen research records. Immutable. |
 
 ---
 
@@ -40,3 +40,4 @@ for it is here.
 | [10-monitor-research.md](raw/10-monitor-research.md) | Monitor | Research behind F48, stainlex monitor (2026-12-10): Runscope today (BlazeMeter API Monitoring: model, scripts, schedules, notifications, export JSON, API, pricing, user pains), the API-monitoring market (hosted, open-source, CI scheduling limits, Slack, OpenAPI drift, MCP), and how the feature fits stainlex |
 | [11-runscope-script-api.md](raw/11-runscope-script-api.md) | Monitor | Spike 902 (2026-12-11): the globals and members a Runscope (BlazeMeter API Monitoring) user script sees (`request`, `response`, `variables`, Chai `assert`, `log`, helpers, libraries), each cited or UNCONFIRMED, for the importer's Deno shim |
 | [12-serverless-runner-facts.md](raw/12-serverless-runner-facts.md) | Monitor | Task 1000 of M16 (2026-12-12): provider documentation facts for the serverless runners (Lambda, Workers, Cloud Run), per appendix §G item, each cited with its URL or UNCONFIRMED |
+| [13-release-tooling-facts.md](raw/13-release-tooling-facts.md) | Release | Task 1140 of release 0.1 (2026-12-13): official-docs facts for the release tooling (npm trusted publishers and tokens, release-please options, Docker attestations and the classic store, GHCR visibility, trivy flags), each cited with its URL or UNCONFIRMED |
