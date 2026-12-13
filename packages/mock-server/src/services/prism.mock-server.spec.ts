@@ -231,6 +231,36 @@ describe('PrismMockServer', () => {
     }
   });
 
+  it('starts Prism from the shipped copy when the bundle has one', async () => {
+    const directory = mkdtempSync(join(tmpdir(), 'stainlex-prism-shipped-'));
+    const shippedPrism = join(directory, 'prism', 'prism.cjs');
+    const toolchainEntry = join(
+      directory,
+      'node_modules',
+      '@stoplight',
+      'prism-cli',
+      'dist',
+      'index.js',
+    );
+    for (const entry of [shippedPrism, toolchainEntry]) {
+      mkdirSync(dirname(entry), { recursive: true });
+      writeFileSync(entry, '');
+    }
+    const launcher = new FakeProcessLauncher(true);
+    try {
+      const handle = await new PrismMockServer(
+        launcher,
+        () => join(directory, 'node_modules'),
+        shippedPrism,
+      ).start(fixtureSpecPath, await findFreePort());
+      await handle.stop();
+
+      expect(launcher.launches[0]?.args[0]).toBe(shippedPrism);
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  });
+
   it('imports no spawn: every process goes through the launcher', () => {
     const spawningFiles = listSourceFiles(packageSourceDirectory).filter((path) =>
       /['"](?:node:)?child_process['"]/.test(readFileSync(path, 'utf8')),

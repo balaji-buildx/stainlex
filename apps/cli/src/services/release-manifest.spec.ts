@@ -84,4 +84,14 @@ describe('release-manifest', () => {
     const keys = Object.keys(manifest.shrinkwrap.packages);
     expect(keys).toEqual([...keys].sort());
   });
+
+  it('never installs @scarf/scarf', () => {
+    // Prism is bundled (release 0.1, task 1106), so its install-time analytics never install (P8).
+    expect(Object.keys(manifest.packageJson.dependencies)).not.toContain('@stoplight/prism-cli');
+    expect(
+      Object.keys(manifest.shrinkwrap.packages).filter((path) =>
+        path.endsWith('node_modules/@scarf/scarf'),
+      ),
+    ).toEqual([]);
+  });
 });

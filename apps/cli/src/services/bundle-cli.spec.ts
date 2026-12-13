@@ -1,5 +1,7 @@
-import { spawnSync, type SpawnSyncReturns } from 'node:child_process';
+import { spawn, spawnSync, type SpawnSyncReturns } from 'node:child_process';
+import { once } from 'node:events';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -34,6 +36,56 @@ function runBundle(
     cwd: workingDirectory,
     encoding: 'utf8',
   });
+}
+
+/**
+ * Finds a port that is free right now, by binding one and releasing it.
+ *
+ * @returns the port.
+ */
+async function findFreePort(): Promise<number> {
+  const probe = createServer().listen(0, '127.0.0.1');
+  await once(probe, 'listening');
+  const address = probe.address();
+  probe.close();
+  return typeof address === 'object' && address !== null ? address.port : 0;
+}
+
+/**
+ * Runs the bundled Prism as the mock server for a spec until it prints its listening line, then sends
+ * one request and stops it.
+ *
+ * @param prismEntry - the bundled Prism's path.
+ * @param specPath - the spec it serves.
+ * @returns the status of `GET /accounts/tego` with a bearer token.
+ */
+async function serveOnce(prismEntry: string, specPath: string): Promise<number> {
+  const port = await findFreePort();
+  const prism = spawn(process.execPath, [
+    prismEntry,
+    'mock',
+    specPath,
+    '--host',
+    '127.0.0.1',
+    '--port',
+    String(port),
+    '--multiprocess=false',
+  ]);
+  try {
+    let output = '';
+    for await (const chunk of prism.stdout) {
+      output += String(chunk);
+      if (output.includes('Prism is listening')) {
+        break;
+      }
+    }
+    const response = await fetch(`http://127.0.0.1:${port}/accounts/tego`, {
+      headers: { authorization: 'Bearer x' },
+    });
+    return response.status;
+  } finally {
+    prism.kill();
+  }
 }
 
 describe('bundle-cli', () => {
@@ -92,6 +144,18 @@ describe('bundle-cli', () => {
     );
   });
 
+  it('bundles Prism into dist/prism/prism.cjs, which serves a spec with no @scarf/scarf beside it', async () => {
+    const prismEntry = join(outDirectory, 'dist', 'prism', 'prism.cjs');
+    const status = await serveOnce(
+      prismEntry,
+      join(repositoryRoot, 'packages/conformance/fixtures/basic/openapi.yml'),
+    );
+
+    expect(status).toBe(200);
+    expect(readFileSync(prismEntry, 'utf8')).not.toMatch(/require\(["']@scarf\/scarf/);
+    expect(releaseDependencyNames).not.toContain('@stoplight/prism-cli');
+  }, 60_000);
+
   it('runs --version and monitor init --target github from the bundle', () => {
     const projectDirectory = mkdtempSync(join(tmpdir(), 'stainlex-cli-bundle-'));
     try {
@@ -115,9 +179,14 @@ describe('bundle-cli', () => {
     try {
       await buildCliBundle(secondDirectory, releaseDependencyNames);
 
-      expect(
-        readFileSync(join(secondDirectory, 'dist', 'stainlex.mjs')).equals(readFileSync(bundle)),
-      ).toBe(true);
+      for (const script of ['stainlex.mjs', join('prism', 'prism.cjs')]) {
+        expect(
+          readFileSync(join(secondDirectory, 'dist', script)).equals(
+            readFileSync(join(outDirectory, 'dist', script)),
+          ),
+          script,
+        ).toBe(true);
+      }
     } finally {
       rmSync(secondDirectory, { recursive: true, force: true });
     }

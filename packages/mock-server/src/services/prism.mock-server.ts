@@ -3,9 +3,11 @@ import { createRequire } from 'node:module';
 import { connect } from 'node:net';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
+import { fileURLToPath } from 'node:url';
 
 import { mockServerHost } from '@stainlex/sdk-model';
 
+import { shippedPrismEntry } from '../constants/shipped-prism-entry.constant.js';
 import { MockServerStartException } from '../exceptions/mock-server-start.exception.js';
 import type { IMockServerHandle } from '../interfaces/i-mock-server-handle.js';
 import type { IPrismProcess } from '../interfaces/i-prism-process.js';
@@ -45,13 +47,24 @@ const multiprocessDisabledFlag = '--multiprocess=false';
 const prismBinSpecifier = '@stoplight/prism-cli/dist/index.js';
 
 /**
+ * Where the CLI's bundle ships Prism (release 0.1, task 1106): `shippedPrismEntry` under `dist/`. The
+ * bundle points this file's `import.meta.url` at its own place under `dist/tree/`, mirroring
+ * `packages/mock-server/src/services/`, so `dist/` is five levels up; in a source checkout the same path
+ * is outside the repository, where no such file is, so Prism is resolved from its package instead.
+ */
+const shippedPrismBin = join(
+  fileURLToPath(new URL('../../../../../', import.meta.url)),
+  shippedPrismEntry,
+);
+
+/**
  * Runs Prism, the open-source OpenAPI mock server, as a child process on `127.0.0.1` (F35, D11).
  *
  * @remarks
  * Prism is launched through the {@link IProcessLauncher} it is given, never spawned here, with
- * `process.execPath` and the entry point resolved from stainlex's own installation, never through a
- * shell or `npx`, so Windows and Linux behave the same and nothing is downloaded (P8). Its
- * environment is stainlex's own, as the launcher builds it.
+ * `process.execPath` and the entry point the CLI's bundle ships or stainlex's own installation holds,
+ * never through a shell or `npx`, so Windows and Linux behave the same and nothing is downloaded
+ * (P8). Its environment is stainlex's own, as the launcher builds it.
  *
  * A start is refused up front when something already accepts connections on the port. After the
  * spawn the server counts as started only when Prism has printed its own "listening" line, an HTTP
@@ -70,10 +83,13 @@ export class PrismMockServer implements IMockServer {
    * @param resolveModulesDirectory - names a `node_modules` directory searched for Prism before
    *   stainlex's own installation (the action on a CI runner, M6 task 596), or `null` for none. Asked
    *   at each start, so a directory named after this server was made is still found.
+   * @param shippedPrism - the bundled Prism the CLI's bundle ships, searched before both (task 1106);
+   *   the bundle's own `dist/prism/prism.cjs` by default.
    */
   constructor(
     private readonly processLauncher: IProcessLauncher,
     private readonly resolveModulesDirectory: () => string | null = () => null,
+    private readonly shippedPrism: string = shippedPrismBin,
   ) {}
 
   /**
@@ -149,10 +165,13 @@ export class PrismMockServer implements IMockServer {
   }
 
   /**
-   * Resolves Prism's entry point from the toolchain directory when it holds Prism, else from
-   * stainlex's own installation.
+   * Resolves Prism's entry point: the copy the CLI's bundle ships, else the toolchain directory's when
+   * it holds Prism, else stainlex's own installation's.
    */
   private resolvePrismBin(port: number): string {
+    if (existsSync(this.shippedPrism)) {
+      return this.shippedPrism;
+    }
     const modulesDirectory = this.resolveModulesDirectory();
     const toolchainPrism =
       modulesDirectory === null ? null : join(modulesDirectory, prismBinSpecifier);
