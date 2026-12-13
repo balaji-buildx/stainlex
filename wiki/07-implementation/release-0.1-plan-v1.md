@@ -247,3 +247,5 @@ About 25 tasks across R1–R7, in three lanes after R1 lands:
 - R5 and R6.
 
 R1 is on the critical path. A task plan with briefs follows once this page is approved.
+
+The task plan: [tasks 1](release-0.1-tasks-v1.md), [tasks 2](release-0.1-tasks-2-v1.md) and [tasks 3](release-0.1-tasks-3-v1.md).
