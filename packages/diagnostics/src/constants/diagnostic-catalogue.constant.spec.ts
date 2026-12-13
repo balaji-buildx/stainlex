@@ -221,6 +221,37 @@ describe('diagnosticCatalogue', () => {
       owner: 'F48',
     });
   });
+  it('catalogues Monitor/DenoPlatformUnsupported at Error, owner F48', () => {
+    expect(diagnosticCatalogue).toContainEqual({
+      code: 'Monitor/DenoPlatformUnsupported',
+      allowedSeverities: [DiagnosticSeverity.error],
+      owner: 'F48',
+    });
+  });
+
+  it('catalogues Monitor/DenoDownloadMismatch at Error, owner F48', () => {
+    expect(diagnosticCatalogue).toContainEqual({
+      code: 'Monitor/DenoDownloadMismatch',
+      allowedSeverities: [DiagnosticSeverity.error],
+      owner: 'F48',
+    });
+  });
+
+  it('catalogues Monitor/DenoLibraryMismatch at Error, owner F48', () => {
+    expect(diagnosticCatalogue).toContainEqual({
+      code: 'Monitor/DenoLibraryMismatch',
+      allowedSeverities: [DiagnosticSeverity.error],
+      owner: 'F48',
+    });
+  });
+
+  it('catalogues Monitor/DenoSetupFailed at Error, owner F48', () => {
+    expect(diagnosticCatalogue).toContainEqual({
+      code: 'Monitor/DenoSetupFailed',
+      allowedSeverities: [DiagnosticSeverity.error],
+      owner: 'F48',
+    });
+  });
 });
 
 describe('severityRank', () => {

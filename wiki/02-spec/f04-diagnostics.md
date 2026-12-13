@@ -252,6 +252,10 @@ code, except at Fatal severity.
 | `Monitor/StateUnwritable` | Error | the state store failed to write; the run's report and Slack stand | [F48](f48-stainlex-monitor.md) |
 | `Monitor/UsedCheckUnknown` | Error | A `use` step names a check that no valid check file in the directory declares, directly or through another check's `use`; the check is left out | [F48](f48-stainlex-monitor.md) |
 | `Monitor/UsedCheckCycle` | Error | `use` steps run in a cycle (a check uses itself, or A uses B and B uses A); each check in the cycle is left out | [F48](f48-stainlex-monitor.md) |
+| `Monitor/DenoPlatformUnsupported` | Error | `monitor setup`: no pinned Deno build exists for this operating system and architecture | [F48](f48-stainlex-monitor.md) |
+| `Monitor/DenoDownloadMismatch` | Error | `monitor setup`: a downloaded Deno archive's sha256 differs from the pinned digest | [F48](f48-stainlex-monitor.md) |
+| `Monitor/DenoLibraryMismatch` | Error | `monitor setup`: a package's integrity differs from the pinned lock, or the frozen cache refused it | [F48](f48-stainlex-monitor.md) |
+| `Monitor/DenoSetupFailed` | Error | `monitor setup`: a download or `deno cache` failed; names the URL or the exit | [F48](f48-stainlex-monitor.md) |
 
 2026-12-12: five serverless-runner codes added (M16, task 1003).
 
@@ -259,6 +263,8 @@ code, except at Fatal severity.
 `Monitor/UsedCheckCycle` added, raised by the check-file loader for the new `use` step; names provisional.
 
 2026-12-12 (M16 task 1011, review fix round 1): `Monitor/BundleRuntimeMissing` added; `Monitor/LiteralSecret` widened to Warning, Error for `monitor bundle`; the raise sites of `Monitor/BundleScriptUnsupported`, `Monitor/BundleTooLarge` and `Monitor/ImportTargetExists` widened.
+
+2026-12-13 (release 0.1, task 1112): four `monitor setup` codes added, `Monitor/DenoPlatformUnsupported`, `Monitor/DenoDownloadMismatch`, `Monitor/DenoLibraryMismatch` and `Monitor/DenoSetupFailed`, specified on F48; names to confirm (1153).
 
 **Dated 2026-12-11 (F48).** The Monitor/* family: the 16 rows at the end of the table above, from the M13 design appendix §E; **dated 2026-12-11 (task 951)** `Monitor/RunscopeRequestFailed` and `Monitor/RunscopeTokenMissing` follow them, raised by the Runscope bucket pull; **dated 2026-12-11 (task 970)** `Monitor/GenerateMethodSkipped` follows, raised by `monitor generate` (the name is provisional, on the names page, task 990). **Dated 2026-12-11 (task 941)** `Monitor/ReportFileUnwritable` follows, raised by `monitor run` when the `--report-file` cannot be written (name provisional, task 990). **Dated 2026-12-11 (final review)** `Monitor/EnvironmentUnknown` follows, raised by `monitor run` pre-flight when a named environment resolves nowhere, instead of falling back to the spec's first server (name provisional, task 990).
 

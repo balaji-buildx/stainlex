@@ -156,4 +156,8 @@ export const stainlexDiagnostics: readonly IDiagnosticDefinition[] = [
   { code: 'Monitor/StateUnwritable', allowedSeverities: [DiagnosticSeverity.error], owner: 'F48' },
   { code: 'Monitor/UsedCheckUnknown', allowedSeverities: [DiagnosticSeverity.error], owner: 'F48' },
   { code: 'Monitor/UsedCheckCycle', allowedSeverities: [DiagnosticSeverity.error], owner: 'F48' },
+  { code: 'Monitor/DenoPlatformUnsupported', allowedSeverities: [DiagnosticSeverity.error], owner: 'F48' },
+  { code: 'Monitor/DenoDownloadMismatch', allowedSeverities: [DiagnosticSeverity.error], owner: 'F48' },
+  { code: 'Monitor/DenoLibraryMismatch', allowedSeverities: [DiagnosticSeverity.error], owner: 'F48' },
+  { code: 'Monitor/DenoSetupFailed', allowedSeverities: [DiagnosticSeverity.error], owner: 'F48' },
 ];
