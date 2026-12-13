@@ -136,6 +136,7 @@ describe('the toolchain step of pnpm check (D103 item 10)', () => {
     try {
       vi.stubEnv('PATH', emptyDirectory);
       vi.stubEnv('STAINLEX_TOOLCHAIN_DENO', '');
+      vi.stubEnv('STAINLEX_CACHE_DIR', emptyDirectory);
 
       const advisories = findAdvisoryToolchains(createMachineProbes());
 

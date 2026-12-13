@@ -42,6 +42,7 @@ describe('ToolchainService', () => {
     }
     vi.stubEnv('PATH', binDirectory);
     vi.stubEnv('Path', binDirectory);
+    vi.stubEnv('STAINLEX_CACHE_DIR', join(binDirectory, 'no-setup-cache'));
   });
 
   afterEach(() => {
@@ -180,8 +181,6 @@ describe('ToolchainService', () => {
   });
 
   it('names stainlex monitor setup when Deno is missing', () => {
-    vi.stubEnv('STAINLEX_CACHE_DIR', join(binDirectory, 'empty-cache'));
-
     expect(() => toolchainService.resolve(ToolchainKind.deno)).toThrow(
       /Deno was not found\. Set STAINLEX_TOOLCHAIN_DENO.*`stainlex monitor setup`/u,
     );
