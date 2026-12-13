@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { DiagnosticSeverity, type IDiagnostic } from '@stainlex/diagnostics';
 import { type IToolchain, ToolchainKind } from '@stainlex/writer-kit';
 
+import { denoLambdaPlatform } from '../constants/deno-setup.constant.js';
 import {
   bundleRefusedWarningCodes,
   bundleRuntimeFileName,
@@ -26,8 +27,11 @@ const scriptPhases = ['before', 'after'] as const;
 /** Bytes in a mebibyte, for the size refusal's text. */
 const mebibyte = 1024 * 1024;
 
-/** What every missing-Deno refusal tells the user to do. */
+/** What a missing-`DENO_DIR` refusal tells the user to do. */
 const setupDenoHint = 'Run `stainlex monitor setup`';
+
+/** What a missing-Deno refusal tells the user to do: the layer's Deno is Linux x64, whatever machine bundles. */
+const setupLayerDenoHint = `Run \`stainlex monitor setup --platform ${denoLambdaPlatform}\``;
 
 /**
  * Decides every reason `monitor bundle` refuses, before anything is written (F48, M16 design §6, rulings and review
@@ -258,7 +262,7 @@ export class MonitorBundleRefusalService {
   private toDenoError(cause: string): IDiagnostic {
     return this.toError(
       'Monitor/BundleScriptUnsupported',
-      `${cause}, and the aws-lambda layer runs the checks' scripts with it. ${setupDenoHint}, or set STAINLEX_TOOLCHAIN_DENO to a Linux x64 Deno.`,
+      `${cause}, and the aws-lambda layer runs the checks' scripts with it. ${setupLayerDenoHint}, or set STAINLEX_TOOLCHAIN_DENO to a Linux x64 Deno.`,
     );
   }
 

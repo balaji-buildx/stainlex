@@ -586,7 +586,7 @@ steps:
     for (const { outcome, outputDirectory } of runs) {
       expect(codesOf(outcome)).toEqual(['Monitor/BundleScriptUnsupported']);
       expect(outcome.diagnostics[0]?.message).toMatch(
-        /stainlex monitor setup.*STAINLEX_TOOLCHAIN_DENO/,
+        /stainlex monitor setup --platform linux-x64.*STAINLEX_TOOLCHAIN_DENO/,
       );
       expect(existsSync(outputDirectory)).toBe(false);
     }
