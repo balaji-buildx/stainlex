@@ -3,11 +3,13 @@ import {
   htmlReportStyle,
   htmlReportTail,
 } from '../constants/html-run-report.constant.js';
+import { matchesSchemaDescription } from '../constants/monitor-defaults.constant.js';
 import { slackFieldTitles, slackNotAvailable } from '../constants/slack-message.constant.js';
 import { MonitorCheckStatus } from '../enums/monitor-check-status.enum.js';
 import { MonitorNotificationStatus } from '../enums/monitor-notification-status.enum.js';
 import { MonitorStepStatus } from '../enums/monitor-step-status.enum.js';
 import type { ICheckTransition } from '../interfaces/i-check-transition.js';
+import type { IMonitorAssertionResult } from '../interfaces/i-monitor-assertion-result.js';
 import type { IMonitorCheckResult } from '../interfaces/i-monitor-check-result.js';
 import type { IMonitorRunReport } from '../interfaces/i-monitor-run-report.js';
 import type { IMonitorStepResult } from '../interfaces/i-monitor-step-result.js';
@@ -178,10 +180,7 @@ export class HtmlRunReportService {
     if (failedAssertions.length > 0) {
       lines.push(
         '<ul>',
-        ...failedAssertions.map(
-          (assertion) =>
-            `<li><code>${this.escape(assertion.description, links)}</code>: expected <code>${this.escape(assertion.expected, links)}</code>, got <code>${this.escape(assertion.actual, links)}</code></li>`,
-        ),
+        ...failedAssertions.map((assertion) => this.renderFailedAssertion(assertion, links)),
         '</ul>',
       );
     }
@@ -195,6 +194,18 @@ export class HtmlRunReportService {
       lines.push(`<pre>${this.escape(step.logLines.join('\n'), links)}</pre>`);
     }
     return lines;
+  }
+
+  /**
+   * One failed assertion as a list item, escaped and redacted: the description and what it expected and got, or, for
+   * `matchesSchema`, the description and its schema error alone (D-12, as `describeAssertionFailure` prints it).
+   */
+  private renderFailedAssertion(assertion: IMonitorAssertionResult, links: ISlackRunLinks): string {
+    const description = this.escape(assertion.description, links);
+    const actual = this.escape(assertion.actual, links);
+    return assertion.description === matchesSchemaDescription
+      ? `<li><code>${description}</code>: ${actual}</li>`
+      : `<li><code>${description}</code>: expected <code>${this.escape(assertion.expected, links)}</code>, got <code>${actual}</code></li>`;
   }
 
   /** Every diagnostic the run raised, such as a check file that was not run; nothing when there is none. */

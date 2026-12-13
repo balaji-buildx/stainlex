@@ -2,6 +2,7 @@ import { DiagnosticJsonService } from '@stainlex/diagnostics';
 import {
   type IMonitorCheckResult,
   type IMonitorRunReport,
+  describeAssertionFailure,
   type IMonitorStepResult,
   JunitReportService,
   MonitorCheckStatus,
@@ -119,10 +120,7 @@ export class MonitorRunReporterService {
     const failedAssertions = step.assertions
       .filter((assertion) => assertion.status === MonitorStepStatus.failed)
       .slice(0, maxFailedAssertions);
-    const bullets = failedAssertions.map(
-      (assertion) =>
-        `• ${assertion.description}: expected ${assertion.expected}, got ${assertion.actual}`,
-    );
+    const bullets = failedAssertions.map((assertion) => `• ${describeAssertionFailure(assertion)}`);
     if (bullets.length === 0 && step.failure !== null) {
       bullets.push(`• ${step.failure.kind}: ${step.failure.reason}`);
     }

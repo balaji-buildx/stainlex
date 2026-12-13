@@ -1,12 +1,11 @@
-import { matchesSchemaDescription } from '../constants/monitor-defaults.constant.js';
 import { htmlEntities } from '../constants/html-run-report.constant.js';
 import { maxSlackFailedAssertions } from '../constants/slack-message.constant.js';
 import { MonitorCheckStatus } from '../enums/monitor-check-status.enum.js';
 import { MonitorStepStatus } from '../enums/monitor-step-status.enum.js';
-import type { IMonitorAssertionResult } from '../interfaces/i-monitor-assertion-result.js';
 import type { IMonitorCheckResult } from '../interfaces/i-monitor-check-result.js';
 import type { IMonitorRunReport } from '../interfaces/i-monitor-run-report.js';
 import type { IMonitorStepResult } from '../interfaces/i-monitor-step-result.js';
+import { describeAssertionFailure } from './assertion-failure-text.function.js';
 
 /** The pattern of every character {@link htmlEntities} replaces; XML 1.0 predefines the same five entities. */
 const xmlSpecialCharacters = /[&<>"']/g;
@@ -163,7 +162,7 @@ export class JunitReportService {
     const lines = step.assertions
       .filter((assertion) => assertion.status === MonitorStepStatus.failed)
       .slice(0, maxSlackFailedAssertions)
-      .map((assertion) => this.describeAssertion(assertion));
+      .map((assertion) => describeAssertionFailure(assertion));
     if (step.failure !== null) {
       lines.unshift(`${step.failure.kind}: ${step.failure.reason}`);
     }
@@ -174,13 +173,6 @@ export class JunitReportService {
       }
     }
     return lines;
-  }
-
-  /** One failed assertion: `matchesSchema` names its first error; any other shows expected and actual. */
-  private describeAssertion(assertion: IMonitorAssertionResult): string {
-    return assertion.description === matchesSchemaDescription
-      ? `${assertion.description}: ${assertion.actual}`
-      : `${assertion.description}: expected ${assertion.expected}, got ${assertion.actual}`;
   }
 
   /** Whether the step did not run to a verdict: `skipped`, or `notRun` after an earlier failure. */
