@@ -7,8 +7,8 @@
 //
 // The files a package reads from its own `import.meta.url` (target runtimes, conformance templates,
 // scenarios, fixtures), a dependency's side assets (Ruff's and web-tree-sitter's WebAssembly) and the
-// AST merge's grammar files are shipped beside the bundle; see `ship-assets.mjs`. A missing side asset
-// fails the build. The check toolchain's npm project, `dist/check-toolchain/` (`package.json` and a
+// AST merge's grammar files are shipped beside the bundle; see
+// `tools/lib/ship-assets.mjs`. A missing side asset fails the build. The check toolchain's npm project, `dist/check-toolchain/` (`package.json` and a
 // `package-lock.json` derived from `pnpm-lock.yaml`), is what the action installs with `npm ci` when a
 // runner names no toolchain (M6 task 596).
 //
@@ -33,7 +33,24 @@ import {
   copySideAssets,
   copyWorkspaceAssets,
   createAssetTreePlugin,
-} from './ship-assets.mjs';
+} from '../../../tools/lib/ship-assets.mjs';
+
+/**
+ * The workspace paths, relative to the repository root, that packages read from `import.meta.url` and
+ * `import.meta.dirname`. Each is a file or a directory; a directory is shipped whole.
+ * `packages/conformance/.fixtures/` is deliberately absent: it is built at run time.
+ */
+const actionWorkspacePaths = [
+  'packages/conformance/scenarios',
+  'packages/conformance/fixtures',
+  'packages/surface/readers',
+  'packages/targets/go/runtime',
+  'packages/targets/go/conformance',
+  'packages/targets/python/runtime',
+  'packages/targets/python/conformance',
+  'packages/targets/typescript/runtime',
+  'packages/targets/typescript/conformance',
+];
 
 const packageRoot = fileURLToPath(new URL('..', import.meta.url));
 const repositoryRoot = resolve(packageRoot, '..', '..');
@@ -68,7 +85,7 @@ const { metafile } = await build({
 });
 
 await copySideAssets(packageRoot, outDirectory, Object.keys(metafile.inputs));
-await copyWorkspaceAssets(repositoryRoot, outDirectory);
+await copyWorkspaceAssets(repositoryRoot, outDirectory, actionWorkspacePaths);
 await copyGrammarFiles(repositoryRoot, outDirectory);
 const toolchainProject = buildToolchainProject(repositoryRoot);
 const toolchainDirectory = resolve(outDirectory, checkToolchainProjectDirectoryName);

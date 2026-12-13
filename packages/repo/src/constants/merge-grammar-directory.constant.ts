@@ -1,4 +1,4 @@
-// No runtime import: `apps/action/tools/ship-assets.mjs` loads this file with Node's type stripping
+// No runtime import: `tools/lib/ship-assets.mjs` loads this file with Node's type stripping
 // before anything is built, so only an erasable `import type` may appear here.
 
 /**

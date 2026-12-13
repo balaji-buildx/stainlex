@@ -10,7 +10,7 @@ import type { IToolchainLockfile } from '../interfaces/i-toolchain-lockfile.js';
 
 const bundler = fileURLToPath(new URL('../../tools/bundle-action.mjs', import.meta.url));
 const shipAssets = pathToFileURL(
-  fileURLToPath(new URL('../../tools/ship-assets.mjs', import.meta.url)),
+  fileURLToPath(new URL('../../../../tools/lib/ship-assets.mjs', import.meta.url)),
 ).href;
 
 function runNode(...args: string[]): SpawnSyncReturns<string> {

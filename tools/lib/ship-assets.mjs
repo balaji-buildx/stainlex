@@ -12,28 +12,11 @@
 import { copyFile, cp, mkdir, readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 
-import { shippedMergeGrammarDirectory } from '../../../packages/repo/src/constants/merge-grammar-directory.constant.ts';
+import { shippedMergeGrammarDirectory } from '../../packages/repo/src/constants/merge-grammar-directory.constant.ts';
 import { dirname, join, relative, sep } from 'node:path';
 
 /** Where, under `dist/`, the repository-relative layout is shipped. */
 export const shippedTreeDirectory = 'tree';
-
-/**
- * The workspace paths, relative to the repository root, that packages read from `import.meta.url` and
- * `import.meta.dirname`. Each is a file or a directory; a directory is shipped whole.
- * `packages/conformance/.fixtures/` is deliberately absent: it is built at run time.
- */
-export const shippedWorkspacePaths = [
-  'packages/conformance/scenarios',
-  'packages/conformance/fixtures',
-  'packages/surface/readers',
-  'packages/targets/go/runtime',
-  'packages/targets/go/conformance',
-  'packages/targets/python/runtime',
-  'packages/targets/python/conformance',
-  'packages/targets/typescript/runtime',
-  'packages/targets/typescript/conformance',
-];
 
 /**
  * Files a bundled dependency reads from beside itself, so they are copied beside `dist/main.mjs`:
@@ -94,13 +77,17 @@ export function createAssetTreePlugin(repositoryRoot) {
 }
 
 /**
- * Copies {@link shippedWorkspacePaths} into `<outDirectory>/tree/`.
+ * Copies the given workspace paths into `<outDirectory>/tree/`, keeping each path's
+ * repository-relative layout. Each path is a file or a directory; a directory is shipped whole.
+ * Each bundle (the action's, the CLI's) names the paths its packages read from `import.meta.url`
+ * and `import.meta.dirname`, so the copier ships only what it is given.
  *
  * @param {string} repositoryRoot the repository root
- * @param {string} outDirectory the action's `dist/`
+ * @param {string} outDirectory the bundle's `dist/`
+ * @param {readonly string[]} workspacePaths the workspace paths to ship, relative to `repositoryRoot`
  */
-export async function copyWorkspaceAssets(repositoryRoot, outDirectory) {
-  for (const workspacePath of shippedWorkspacePaths) {
+export async function copyWorkspaceAssets(repositoryRoot, outDirectory, workspacePaths) {
+  for (const workspacePath of workspacePaths) {
     await cp(
       join(repositoryRoot, workspacePath),
       join(outDirectory, shippedTreeDirectory, workspacePath),
