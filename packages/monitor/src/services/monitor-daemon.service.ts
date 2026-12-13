@@ -1,9 +1,11 @@
 import { dirname, join } from 'node:path';
 
 import {
+  checkTimeLimitMs,
   daemonReportDirectoryName,
   daemonReportsKept,
   daemonRescanIntervalMs,
+  maxConcurrentChecks,
   reportFileUnwritableCode,
 } from '../constants/monitor-defaults.constant.js';
 import type { IDaemonPassMemory } from '../interfaces/i-daemon-pass-memory.js';
@@ -17,6 +19,7 @@ import type { IMonitorRunReport } from '../interfaces/i-monitor-run-report.js';
 import type { CheckFileLoaderService } from './check-file-loader.service.js';
 import type { MonitorRunService } from './monitor-run.service.js';
 import { toRunReportName } from './run-report-name.function.js';
+import { DaemonHealthService } from './daemon-health.service.js';
 import { ScheduleService } from './schedule.service.js';
 import { SecretRedactionService } from './secret-redaction.service.js';
 
@@ -40,6 +43,8 @@ export class MonitorDaemonService {
   private readonly schedules = new ScheduleService();
 
   private readonly redaction = new SecretRedactionService();
+
+  private readonly health = new DaemonHealthService();
 
   /**
    * @param runService - runs the due checks once, sends to Slack and writes the state and the report.
@@ -122,13 +127,9 @@ export class MonitorDaemonService {
     memory: IDaemonPassMemory,
     checks: readonly ILoadedCheck[],
   ): Promise<IDaemonPassMemory> {
-    const schedules = new Map<string, ILoadedSchedule>();
-    for (const check of checks) {
-      if (check.schedule !== null) {
-        schedules.set(check.file.name, check.schedule);
-      }
-    }
+    const schedules = this.collectSchedules(checks);
     const now = this.parts.clock.now().getTime();
+    await this.recordHealth(scope, schedules, 0);
     const nextFires = await this.resolveNextFires(schedules, scope.request.statePath, memory);
     const dueNames = [...nextFires]
       .filter(([, fire]) => fire === null || fire.getTime() <= now)
@@ -137,12 +138,52 @@ export class MonitorDaemonService {
       await this.parts.timer.wait(this.resolveWaitMs(nextFires, now), scope.signal);
       return memory;
     }
+    await this.recordHealth(scope, schedules, dueNames.length);
     const report = await this.runDueChecks(scope, dueNames, memory.overlapSkippedByName);
     if (report === null) {
       return memory;
     }
     scope.onRun.onRun(report);
     return this.rememberRun(memory, report, schedules);
+  }
+
+  /** Each scheduled check's schedule, by check name. */
+  private collectSchedules(checks: readonly ILoadedCheck[]): Map<string, ILoadedSchedule> {
+    const schedules = new Map<string, ILoadedSchedule>();
+    for (const check of checks) {
+      if (check.schedule !== null) {
+        schedules.set(check.file.name, check.schedule);
+      }
+    }
+    return schedules;
+  }
+
+  /**
+   * Writes the health file (D-9); a failed write is reported through the listener and the daemon goes on.
+   *
+   * @param dueCount - how many checks the run about to start has, whose worst case is every batch of
+   *   {@link maxConcurrentChecks} taking the full {@link checkTimeLimitMs}; `0` for a pass that starts none.
+   */
+  private async recordHealth(
+    scope: IDaemonPassScope,
+    schedules: ReadonlyMap<string, ILoadedSchedule>,
+    dueCount: number,
+  ): Promise<void> {
+    const now = this.parts.clock.now();
+    const runWorstCaseMs = Math.ceil(dueCount / maxConcurrentChecks) * checkTimeLimitMs;
+    try {
+      await this.health.record(scope.request.statePath, {
+        writtenAt: now.toISOString(),
+        staleAfter: this.health
+          .resolveStaleAfter(now, [...schedules.values()], runWorstCaseMs)
+          .toISOString(),
+      });
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error);
+      scope.onRun.onPassFailed(
+        `${now.toISOString()} The daemon's health file was not written: ${reason}`,
+      );
+    }
   }
 
   /**

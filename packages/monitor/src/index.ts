@@ -272,3 +272,6 @@ export type { IDenoLibrary } from './interfaces/i-deno-library.js';
 export type { IDenoLock, IDenoLockPackage } from './interfaces/i-deno-lock.js';
 export type { IDenoPins } from './interfaces/i-deno-pins.js';
 export type { IDenoPlatform } from './interfaces/i-deno-platform.js';
+export { daemonHealthCeilingMs, daemonHealthFileName } from './constants/daemon-health.constant.js';
+export type { IDaemonHealth } from './interfaces/i-daemon-health.js';
+export { DaemonHealthService } from './services/daemon-health.service.js';
