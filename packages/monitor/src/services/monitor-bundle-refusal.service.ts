@@ -27,7 +27,7 @@ const scriptPhases = ['before', 'after'] as const;
 const mebibyte = 1024 * 1024;
 
 /** What every missing-Deno refusal tells the user to do. */
-const seedDenoHint = 'Run `pnpm seed:deno` in a stainlex checkout';
+const setupDenoHint = 'Run `stainlex monitor setup`';
 
 /**
  * Decides every reason `monitor bundle` refuses, before anything is written (F48, M16 design §6, rulings and review
@@ -249,7 +249,7 @@ export class MonitorBundleRefusalService {
       : [
           this.toError(
             'Monitor/BundleScriptUnsupported',
-            `No seeded DENO_DIR is at ${denoDirectory}, and the aws-lambda layer ships it for the checks' scripts. ${seedDenoHint}, or set STAINLEX_DENO_DIR to the seeded cache.`,
+            `No seeded DENO_DIR is at ${denoDirectory}, and the aws-lambda layer ships it for the checks' scripts. ${setupDenoHint}, or set STAINLEX_DENO_DIR to the seeded cache.`,
           ),
         ];
   }
@@ -258,7 +258,7 @@ export class MonitorBundleRefusalService {
   private toDenoError(cause: string): IDiagnostic {
     return this.toError(
       'Monitor/BundleScriptUnsupported',
-      `${cause}, and the aws-lambda layer runs the checks' scripts with it. ${seedDenoHint}, or set STAINLEX_TOOLCHAIN_DENO to a Linux x64 Deno.`,
+      `${cause}, and the aws-lambda layer runs the checks' scripts with it. ${setupDenoHint}, or set STAINLEX_TOOLCHAIN_DENO to a Linux x64 Deno.`,
     );
   }
 

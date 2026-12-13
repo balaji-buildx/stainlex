@@ -131,9 +131,12 @@ describe('EnvService', () => {
     expect(pathEntries).toEqual([['Path', '/child/bin']]);
   });
 
-  it('defaults STAINLEX_DENO_DIR to .cache/deno-dir', () => {
+  it('defaults the Deno directory to the cache', () => {
     vi.stubEnv('STAINLEX_DENO_DIR', '');
-    expect(new EnvService().resolveDenoDirectory()).toBe('.cache/deno-dir');
+    vi.stubEnv('STAINLEX_CACHE_DIR', '/custom/cache');
+    expect(new EnvService().resolveDenoDirectory()).toBe(
+      join(resolve('/custom/cache'), 'deno-dir'),
+    );
 
     vi.stubEnv('STAINLEX_DENO_DIR', '/custom/deno');
     expect(new EnvService().resolveDenoDirectory()).toBe('/custom/deno');

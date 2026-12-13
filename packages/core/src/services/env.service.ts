@@ -1,15 +1,13 @@
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 
+import { denoCacheLayout } from '@stainlex/monitor';
 import { runnerEnvironmentVariables } from '@stainlex/monitor-runners';
 
 import { isolatedEnvironmentKeys } from '../constants/isolated-environment-keys.constant.js';
 
 /** The port `monitor serve` listens on when `PORT` is not set: Cloud Run's default (G16). */
 const defaultServePort = 8080;
-
-/** Where Deno's cache lives when `STAINLEX_DENO_DIR` is not set, relative to the working directory. */
-const defaultDenoDirectory = '.cache/deno-dir';
 
 /** The folder stainlex keeps its cache in, under the platform's cache root (release 0.1, D-6). */
 const cacheFolderName = 'stainlex';
@@ -28,11 +26,14 @@ export class EnvService {
    * Reads the directory Deno keeps its cache in (`STAINLEX_DENO_DIR`), which the script sandbox and
    * the Docker image share (F48, tasks 957 and 945).
    *
-   * @returns the variable's value, or {@link defaultDenoDirectory} when it is unset or empty.
+   * @returns the variable's value, or the `deno-dir` folder of the cache directory (where
+   *   `stainlex monitor setup` seeds it) when it is unset or empty.
    */
   resolveDenoDirectory(): string {
     const configured = process.env.STAINLEX_DENO_DIR;
-    return configured === undefined || configured === '' ? defaultDenoDirectory : configured;
+    return configured === undefined || configured === ''
+      ? join(this.resolveCacheDirectory(), denoCacheLayout.denoDirectory)
+      : configured;
   }
 
   /**

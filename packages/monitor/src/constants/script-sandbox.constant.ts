@@ -21,8 +21,8 @@ export const denoHeapLimitSignals: readonly string[] = ['SIGTRAP', 'SIGILL', 'SI
 /** The line V8 prints on stderr when it reaches its heap limit (spike 904 finding 4). */
 export const denoHeapLimitMarker = 'Fatal JavaScript out of memory';
 
-/** The command that seeds Deno and its script libraries offline (task 911), named when the cache misses. */
-export const denoSeedCommand = 'pnpm seed:deno';
+/** The command that downloads Deno and seeds its script libraries (R2), named when the cache misses. */
+export const denoSetupCommand = 'stainlex monitor setup';
 
 /**
  * A host Deno's `--allow-net` may name: a DNS name or an IPv4 address, or a bracketed IPv6 address, with an optional

@@ -269,7 +269,7 @@ describe('DenoScriptSandbox (F48, task 957)', () => {
     expect(outcome.logLines).toEqual(['one', 'two']);
   });
 
-  it('fails offline with pnpm seed:deno named when the cache is empty', async () => {
+  it('fails offline with stainlex monitor setup named when the cache is empty', async () => {
     const offline = new DenoScriptSandbox(runner, toolchain, emptyCacheDirectory);
     const outcome = await offline.runScript({
       source: "variables.set('a', '1');",
@@ -281,7 +281,7 @@ describe('DenoScriptSandbox (F48, task 957)', () => {
     });
     expect(outcome.variables).toEqual({ kept: 'yes' });
     expect(outcome.failure?.kind).toBe(MonitorFailureKind.script);
-    expect(outcome.failure?.reason).toContain('`pnpm seed:deno`');
+    expect(outcome.failure?.reason).toContain('`stainlex monitor setup`');
   });
 
   it('reaches an allowed host on any port with the port-less --allow-net form', async () => {

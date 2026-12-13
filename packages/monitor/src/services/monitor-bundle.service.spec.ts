@@ -561,7 +561,7 @@ steps:
 
     for (const { outcome, outputDirectory } of runs) {
       expect(codesOf(outcome)).toEqual(['Monitor/BundleScriptUnsupported']);
-      expect(outcome.diagnostics[0]?.message).toMatch(/pnpm seed:deno.*STAINLEX_DENO_DIR/);
+      expect(outcome.diagnostics[0]?.message).toMatch(/stainlex monitor setup.*STAINLEX_DENO_DIR/);
       expect(existsSync(outputDirectory)).toBe(false);
     }
   });
@@ -585,7 +585,9 @@ steps:
 
     for (const { outcome, outputDirectory } of runs) {
       expect(codesOf(outcome)).toEqual(['Monitor/BundleScriptUnsupported']);
-      expect(outcome.diagnostics[0]?.message).toMatch(/pnpm seed:deno.*STAINLEX_TOOLCHAIN_DENO/);
+      expect(outcome.diagnostics[0]?.message).toMatch(
+        /stainlex monitor setup.*STAINLEX_TOOLCHAIN_DENO/,
+      );
       expect(existsSync(outputDirectory)).toBe(false);
     }
   });
