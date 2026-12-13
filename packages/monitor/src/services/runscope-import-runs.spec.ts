@@ -7,6 +7,7 @@ import { createSourcePositionsModule } from '@stainlex/source-positions';
 import type { IClock } from '@stainlex/writer-kit';
 import { afterAll, describe, expect, it } from 'vitest';
 
+import { stainlexVersion } from '../../../core/src/constants/stainlex-version.constant.js';
 import { MonitorCheckStatus } from '../enums/monitor-check-status.enum.js';
 import { MonitorFailureKind } from '../enums/monitor-failure-kind.enum.js';
 import type { IMonitorHttpExchange } from '../interfaces/i-monitor-http-exchange.js';
@@ -122,7 +123,7 @@ async function importInto(
   return createRunscopeImportService({
     clock,
     httpRequester: { send: () => Promise.reject(new Error('a file import sends nothing')) },
-    generatorVersion: '0.0.0',
+    generatorVersion: stainlexVersion,
   }).importRunscope({
     filePaths: [exportPath],
     bucketKey: null,

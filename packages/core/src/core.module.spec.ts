@@ -21,6 +21,7 @@ import { GitBranchService, GitRepositoryService } from '@stainlex/repo';
 import { NodeFileSystem } from '@stainlex/writer-kit';
 import { afterAll, describe, expect, it } from 'vitest';
 
+import { stainlexVersion } from './constants/stainlex-version.constant.js';
 import { createStainlexCore } from './core.module.js';
 import { ChildProcessService } from './services/child-process.service.js';
 import { EnvService } from './services/env.service.js';
@@ -85,8 +86,8 @@ describe('createStainlexCore', () => {
     return join(request.startDirectory, 'out/typescript');
   }
 
-  it('reads its version from its own package.json', () => {
-    expect(core.version).toBe('0.0.0');
+  it('reports stainlexVersion as the generator version', () => {
+    expect(core.version).toBe(stainlexVersion);
   });
 
   it('lint reports the findings and writes nothing', async () => {

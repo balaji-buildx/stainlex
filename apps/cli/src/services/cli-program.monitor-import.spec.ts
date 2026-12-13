@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { createStainlexCore } from '@stainlex/core';
+import { createStainlexCore, stainlexVersion } from '@stainlex/core';
 import {
   type IRunscopeEnvironment,
   type IRunscopeTestExport,
@@ -16,6 +16,7 @@ import {
   type IScriptedRoute,
   type IScriptedServerHandle,
   LoopbackOnlyHttpRequester,
+  readExpectedImportFile,
   ScriptedAction,
 } from '@stainlex/monitor/test-support';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -93,7 +94,7 @@ async function runCli(args: readonly string[]): Promise<IImportCliRun> {
         random: { nextFloat: () => 0.5 },
         monitorPartOverrides: {
           httpRequester: new LoopbackOnlyHttpRequester(new NodeHttpRequester(new FakeClock())),
-          generatorVersion: '0.0.0',
+          generatorVersion: stainlexVersion,
         },
       }),
     reporter,
@@ -149,7 +150,7 @@ describe('stainlex monitor import runscope (F48, task 961)', () => {
     expect(listFiles(out)).toEqual(listFiles(expectedRoot));
     for (const path of listFiles(expectedRoot)) {
       expect(readFileSync(join(out, path), 'utf8')).toBe(
-        readFileSync(join(expectedRoot, path), 'utf8'),
+        readExpectedImportFile(join(expectedRoot, path)),
       );
       expect(stdout).toContain(`Wrote ${out}/${path}`);
     }
@@ -168,9 +169,8 @@ describe('stainlex monitor import runscope (F48, task 961)', () => {
     expect(listFiles(out)).toEqual([]);
     expect(stdout).toContain(`Would write ${out}/environments.yml`);
     expect(stdout).toContain(
-      readFileSync(
+      readExpectedImportFile(
         join(fixturesRoot, 'checkout-bucket', 'expected', 'runscope-import-report.md'),
-        'utf8',
       ),
     );
   });

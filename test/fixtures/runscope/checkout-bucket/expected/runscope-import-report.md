@@ -1,6 +1,6 @@
 # Runscope import report
 
-Imported 2026-12-11 by stainlex 0.0.0 from checkout-bucket/tests.json, environments/production.json, environments/shared.json.
+Imported 2026-12-11 by stainlex __STAINLEX_VERSION__ from checkout-bucket/tests.json, environments/production.json, environments/shared.json.
 
 | Test | Steps | Converted | With changes | Manual | Unchanged % |
 |---|---|---|---|---|---|

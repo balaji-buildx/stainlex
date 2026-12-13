@@ -10,7 +10,7 @@ import { ImportConversion } from '../enums/import-conversion.enum.js';
 import type { IRunscopeEnvironment } from '../interfaces/i-runscope-environment.js';
 import type { IRunscopeImportRun } from '../interfaces/i-runscope-import-run.js';
 import type { IRunscopeTestExport } from '../interfaces/i-runscope-test-export.js';
-import { runImportPipeline } from './runscope-import-pipeline.spec-support.js';
+import { runImportPipeline } from '../test-support/runscope-import-pipeline.spec-support.js';
 
 const authChainBucket = join(
   dirname(fileURLToPath(import.meta.url)),

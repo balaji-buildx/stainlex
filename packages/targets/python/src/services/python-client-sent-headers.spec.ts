@@ -14,6 +14,7 @@ import {
 } from '@stainlex/sdk-model';
 import { beforeAll, describe, expect, it } from 'vitest';
 
+import { stainlexVersion } from '../../../../core/src/constants/stainlex-version.constant.js';
 import type { IPythonResourceLocation } from '../interfaces/i-python-resource-location.js';
 import {
   anthropicSurface,
@@ -477,7 +478,7 @@ describe('an API key sent once beside its scheme, as O sends it (M5a task 478)',
   it('writes O whole: send_as_query_param repeats the scheme query key, so the scheme alone sends it, once (O _client.py:378-386@b90fe1f)', async () => {
     expect(describeShapes(oneBusAway)).toEqual([]);
     const files = await createTestPythonModule().pythonWriter.write(oneBusAway, {
-      generatorVersion: '0.0.0',
+      generatorVersion: stainlexVersion,
     });
     const client = files.find(({ path }) => path === 'src/onebusaway/_client.py')?.content ?? '';
     const lines = client.split('\n').map((line) => line.trim());

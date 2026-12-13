@@ -13,7 +13,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { createStainlexCore, type IStainlexCore } from '@stainlex/core';
+import { createStainlexCore, type IStainlexCore, stainlexVersion } from '@stainlex/core';
 import {
   AjvCompilingValidatorSource,
   JsonFileMonitorStateStore,
@@ -107,7 +107,7 @@ async function startCore(): Promise<ICoreHarness> {
       monotonicClock: new FakeClock(),
       timer: new FakeTimer(clock),
       httpRequester: new LoopbackOnlyHttpRequester(new NodeHttpRequester(new FakeClock())),
-      generatorVersion: '0.0.0',
+      generatorVersion: stainlexVersion,
       stateStore: new RoutingMonitorStateStore(
         new GcsMonitorStateStore(client, validators),
         new JsonFileMonitorStateStore(validators),

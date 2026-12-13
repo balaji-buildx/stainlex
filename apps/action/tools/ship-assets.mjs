@@ -24,7 +24,6 @@ export const shippedTreeDirectory = 'tree';
  * `packages/conformance/.fixtures/` is deliberately absent: it is built at run time.
  */
 export const shippedWorkspacePaths = [
-  'packages/core/package.json',
   'packages/conformance/scenarios',
   'packages/conformance/fixtures',
   'packages/surface/readers',

@@ -3,6 +3,7 @@ export { coveringScenarioOutcomes } from './constants/covering-scenario-outcomes
 export { cliResultSchemaVersion } from './constants/cli-result-schema-version.constant.js';
 export { checkCommandTimeoutMs } from './constants/check-command-timeout.constant.js';
 export { childProcessKillGraceMs } from './constants/child-process-kill-grace.constant.js';
+export { stainlexVersion } from './constants/stainlex-version.constant.js';
 export { createStainlexCore } from './core.module.js';
 export { BuildStage } from './enums/build-stage.enum.js';
 export { ConformanceDriverMissingException } from './exceptions/conformance-driver-missing.exception.js';

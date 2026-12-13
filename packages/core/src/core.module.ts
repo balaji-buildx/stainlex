@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
 
 import {
@@ -24,6 +23,7 @@ import { createMigrateMethod } from './migrate.wiring.js';
 import { createReleaseStatusMethod } from './release.wiring.js';
 import { createMonitorMethods } from './monitor.wiring.js';
 import { checkCommandTimeoutMs } from './constants/check-command-timeout.constant.js';
+import { stainlexVersion } from './constants/stainlex-version.constant.js';
 import { childProcessKillGraceMs } from './constants/child-process-kill-grace.constant.js';
 import { watchDebounceMs } from './constants/watch-debounce.constant.js';
 import type { IBuildOutcome } from './interfaces/i-build-outcome.js';
@@ -33,7 +33,6 @@ import type { IConformanceRunnerParts } from './interfaces/i-conformance-runner-
 import type { IConformanceWiring } from './interfaces/i-conformance-wiring.js';
 import type { ICoreOptions } from './interfaces/i-core-options.js';
 import type { ILintWithInputs } from './interfaces/i-lint-with-inputs.js';
-import type { IPackageManifest } from './interfaces/i-package-manifest.js';
 import type { IPipelineParts } from './interfaces/i-pipeline-parts.js';
 import type { IWriterCheckWiring } from './interfaces/i-writer-check-wiring.js';
 import type { IStainlexCore } from './interfaces/i-stainlex-core.js';
@@ -81,7 +80,6 @@ export function createStainlexCore(options: ICoreOptions): IStainlexCore {
   const { sdkModelBuilderService, modelNamingService } = sdkModelModule;
   const { writers, shippedWriters, drivers } = createTargetModules(modelNamingService);
   const writerKitModule = createWriterKitModule(writers, options.random);
-  const version = readGeneratorVersion();
   const childProcessService = new ChildProcessService(new EnvService(), childProcessKillGraceMs);
   const pipelineParts: IPipelineParts = {
     configModule,
@@ -91,7 +89,7 @@ export function createStainlexCore(options: ICoreOptions): IStainlexCore {
     writerKitModule,
     childProcessService,
     workspaceRelativePathService: new WorkspaceRelativePathService(),
-    generatorVersion: version,
+    generatorVersion: stainlexVersion,
     clock: options.clock,
   };
   const { buildService, checkCommandRunnerService } = createBuildPipeline(
@@ -100,7 +98,7 @@ export function createStainlexCore(options: ICoreOptions): IStainlexCore {
   );
   const tools: IWriterCheckWiring = { writers, checkCommandRunnerService };
   return {
-    version,
+    version: stainlexVersion,
     configSchema: stainlessConfigSchema,
     ...createInitMethod(options, shippedWriters, {
       configModule,
@@ -285,18 +283,4 @@ function createWorkspaceAndWatchMethods(
       );
     },
   };
-}
-
-/**
- * Reads the generator's version from `@stainlex/core`'s own `package.json`, its one declaration.
- *
- * @remarks
- * The path is relative to this file, which sits one level below the package root both as source
- * (`src/`) and as build output (`dist/`). The manifest is stainlex's own file, shipped beside this
- * code and never user input, so it is typed rather than validated.
- */
-function readGeneratorVersion(): string {
-  const manifestPath = new URL('../package.json', import.meta.url);
-  const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as IPackageManifest;
-  return manifest.version;
 }
