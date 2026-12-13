@@ -1,0 +1,25 @@
+name: Release PR
+
+# release-please (release 0.1, R5): on each push to `main` it opens or updates the release PR, which bumps
+# `stainlexVersion` (through its `x-release-please-version` marker), `version.txt` and the manifest, and writes
+# `CHANGELOG.md`. Merging that PR creates the draft GitHub Release and its plain `v` tag. The config is
+# `release-please-config.json`.
+#
+# The action is pinned to the commit of its tag v5.0.2, looked up on GitHub's API on 2026-12-13. v5's only breaking
+# change from v4 is the node24 runtime; the inputs are unchanged.
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  release-please:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: googleapis/release-please-action@668c1de704f17c706ec89857d41bc761a4835d9a # v5.0.2
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
