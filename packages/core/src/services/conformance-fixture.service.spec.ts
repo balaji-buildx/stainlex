@@ -1,6 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import {
   existsSync,
+  lstatSync,
   mkdirSync,
   mkdtempSync,
   realpathSync,
@@ -14,6 +15,7 @@ import { join } from 'node:path';
 import type { IConformanceDriver } from '@stainlex/writer-kit';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { ConformancePackageLinkBlockedException } from '../exceptions/conformance-package-link-blocked.exception.js';
 import type { IConformanceRunnerParts } from '../interfaces/i-conformance-runner-parts.js';
 import { ConformanceFixtureService } from './conformance-fixture.service.js';
 import {
@@ -105,13 +107,29 @@ describe('ConformanceFixtureService.linkInstalledPackages', () => {
       'junction',
     );
 
+    const linkPath = join(fixtureRoot, 'node_modules', 'fake-dependency');
+
     await service.linkInstalledPackages(driver, fixtureRoot);
+    const relinked = lstatSync(linkPath, { bigint: true }).ino;
     await service.linkInstalledPackages(driver, fixtureRoot);
 
-    expect(realpathSync(join(fixtureRoot, 'node_modules', 'fake-dependency'))).toBe(
-      realpathSync(join(installed, 'fake-dependency')),
-    );
+    expect(realpathSync(linkPath)).toBe(realpathSync(join(installed, 'fake-dependency')));
     expect(existsSync(join(movedInstallation, 'index.js'))).toBe(true);
+    // The same link, not one deleted and made again.
+    expect(lstatSync(linkPath, { bigint: true }).ino).toBe(relinked);
+  });
+
+  it('refuses a real directory where a link goes, and deletes nothing in it', async () => {
+    const fixtureRoot = createFixtureRoot();
+    const blockingDirectory = join(fixtureRoot, 'node_modules', 'fake-dependency');
+    mkdirSync(blockingDirectory, { recursive: true });
+    writeFileSync(join(blockingDirectory, 'kept.txt'), 'kept\n');
+
+    const linking = service.linkInstalledPackages(driver, fixtureRoot);
+
+    await expect(linking).rejects.toThrow(ConformancePackageLinkBlockedException);
+    await expect(linking).rejects.toThrow(blockingDirectory);
+    expect(existsSync(join(blockingDirectory, 'kept.txt'))).toBe(true);
   });
 
   it('links nothing for a driver that names no packages', async () => {

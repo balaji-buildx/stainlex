@@ -1,4 +1,4 @@
-import { cp, mkdir, readFile, realpath, rm, symlink, writeFile } from 'node:fs/promises';
+import { cp, lstat, mkdir, readFile, realpath, rm, symlink, writeFile } from 'node:fs/promises';
 import { dirname, join, relative } from 'node:path';
 
 import {
@@ -22,6 +22,7 @@ import { childProcessStoppingRefusal } from '../constants/child-process-stopping
 import { compileOutputLimitChars } from '../constants/conformance-output-limit.constant.js';
 import { toToolEnvironment } from '../constants/tool-environment.constant.js';
 import { ConformanceFixtureBuildException } from '../exceptions/conformance-fixture-build.exception.js';
+import { ConformancePackageLinkBlockedException } from '../exceptions/conformance-package-link-blocked.exception.js';
 import { ConformanceStoppedException } from '../exceptions/conformance-stopped.exception.js';
 import type { IBuildOutcome } from '../interfaces/i-build-outcome.js';
 import type { IConformanceRunnerParts } from '../interfaces/i-conformance-runner-parts.js';
@@ -119,11 +120,14 @@ export class ConformanceFixtureService {
    *   compile, and a link serves the compile and the run alike with no change to the driver's isolated
    *   environment (D70 layer 4).
    * - A directory junction on Windows, which needs no elevation; a symbolic link elsewhere.
-   * - A link already pointing at the installed package is kept. Any other entry at its place, such as a
-   *   link left by an installation since moved, is removed without recursion, so a link's target is
-   *   never followed, and linked again.
+   * - A link already pointing at the installed package is kept. Any other link at its place, such as one
+   *   left by an installation since moved, is removed without recursion, so a link's target is never
+   *   followed, and linked again. A real directory there is refused and never deleted.
+   * - Two non-isolated runs on one built fixtures directory may race between the removal and the link;
+   *   such runs already share and recreate each other's fixture folders, so they are unsupported (D78).
    *
    * @throws CheckCommandUnavailableException when stainlex's installation lacks a package.
+   * @throws ConformancePackageLinkBlockedException when a real directory sits where a link goes.
    */
   async linkInstalledPackages(driver: IConformanceDriver, fixtureRoot: string): Promise<void> {
     for (const packageName of driver.installedPackageNames ?? []) {
@@ -134,10 +138,23 @@ export class ConformanceFixtureService {
       if ((await this.resolveLinkedPath(linkPath)) === installedPath) {
         continue;
       }
-      await rm(linkPath, { force: true });
+      await this.removeStaleLink(packageName, linkPath);
       await mkdir(dirname(linkPath), { recursive: true });
       await symlink(installedPath, linkPath, 'junction');
     }
+  }
+
+  /**
+   * Removes whatever link sits where a package's link goes, without following it.
+   *
+   * @throws ConformancePackageLinkBlockedException when a real directory sits there instead.
+   */
+  private async removeStaleLink(packageName: string, linkPath: string): Promise<void> {
+    const entry = await lstat(linkPath).catch(() => null);
+    if (entry?.isDirectory() === true) {
+      throw new ConformancePackageLinkBlockedException(packageName, linkPath);
+    }
+    await rm(linkPath, { force: true });
   }
 
   /**
