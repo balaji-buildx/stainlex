@@ -12,6 +12,7 @@ import {
 import { ExitCodeService } from './exit-code.service.js';
 
 const readme = readFileSync(new URL('../../README.md', import.meta.url), 'utf8');
+const repositoryReadme = readFileSync(new URL('../../../../README.md', import.meta.url), 'utf8');
 
 /**
  * Prints the help of one command line and returns the commands it lists.
@@ -52,6 +53,11 @@ describe('the npm README', () => {
       expect(target).toMatch(/^https:\/\//u);
     }
     expect(readme).not.toMatch(/\]\((?!https:\/\/)/u);
+  });
+
+  it('links SECURITY.md from both READMEs', () => {
+    expect(repositoryReadme).toContain('](SECURITY.md)');
+    expect(readme).toContain('](https://github.com/balaji-buildx/stainlex/blob/main/SECURITY.md)');
   });
 
   it('names only commands the CLI registers', async () => {
