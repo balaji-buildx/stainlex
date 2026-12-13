@@ -14,8 +14,9 @@ name: Release
 # - `gate` is the full CI (`ci.yml`, called as a reusable workflow), which includes the `release-tarball` e2e
 #   shard (task 1123);
 # - `build` packs the tarball once with `pnpm pack:cli` (task 1107), writes `SHA256SUMS` and uploads both as one
-#   artefact. Every later job downloads that artefact; none installs or builds again, so what is published is the
-#   file CI passed.
+#   artefact. Every later job downloads that artefact and none installs or builds again, so every later job
+#   handles the one file `build` packed, from the same commit CI passed. It is not the tarball CI's own
+#   `release-tarball` shard packed and tested: that shard packs its own copy from the same commit.
 #
 # Every external action is pinned to the commit `ci.yml` already uses. The gate's `./.github/workflows/ci.yml` is
 # a local reusable workflow, taken from the same commit as this file, so it needs no SHA. Sources, retrieved

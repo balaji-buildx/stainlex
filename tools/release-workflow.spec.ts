@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
-import { type Document, isMap, isScalar, isSeq, parseDocument } from 'yaml';
+import { type Document, isMap, isScalar, isSeq, type ParsedNode, parseDocument } from 'yaml';
 
 import { stainlexVersion } from '../packages/core/src/constants/stainlex-version.constant.ts';
 import type {
@@ -34,12 +34,30 @@ const jobPermissions: Readonly<Record<string, IWorkflowValues>> = {
 };
 
 /**
+ * Finds the value under a key path in nested YAML maps, walking the parsed nodes' own items so every
+ * step stays typed.
+ *
+ * @param node - the node to start from; absent or not a map finds nothing.
+ * @param keys - the keys to follow, outermost first.
+ * @returns the node at the end of the path, or `undefined` when a key is missing.
+ */
+function findNode(
+  node: ParsedNode | null | undefined,
+  keys: readonly string[],
+): ParsedNode | null | undefined {
+  return keys.reduce<ParsedNode | null | undefined>((current, key) => {
+    if (!isMap(current)) return undefined;
+    return current.items.find((pair) => isScalar(pair.key) && pair.key.value === key)?.value;
+  }, node);
+}
+
+/**
  * Reads a YAML scalar node as text.
  *
  * @param node - the node, of any kind.
  * @returns the scalar's value as a string, or `undefined` when the node is absent or not a scalar.
  */
-function readScalar(node: unknown): string | undefined {
+function readScalar(node: ParsedNode | null | undefined): string | undefined {
   return isScalar(node) ? String(node.value) : undefined;
 }
 
@@ -49,7 +67,7 @@ function readScalar(node: unknown): string | undefined {
  * @param node - the map node; absent or not a map reads as empty.
  * @returns each key with its value as a string.
  */
-function readValues(node: unknown): IWorkflowValues {
+function readValues(node: ParsedNode | null | undefined): IWorkflowValues {
   if (!isMap(node)) return {};
   return Object.fromEntries(
     node.items.map((pair) => [readScalar(pair.key) ?? '', readScalar(pair.value) ?? '']),
@@ -57,19 +75,19 @@ function readValues(node: unknown): IWorkflowValues {
 }
 
 /**
- * Reads one step of a job, narrowing each YAML node rather than casting the parse result.
+ * Reads one step of a job.
  *
  * @param node - the step's map node.
  * @returns the step's name, action, script, inputs and environment.
  */
-function readStep(node: unknown): IWorkflowStep {
+function readStep(node: ParsedNode | null): IWorkflowStep {
   if (!isMap(node)) throw new Error('A workflow step is not a map.');
   return {
-    name: readScalar(node.get('name', true)),
-    uses: readScalar(node.get('uses', true)),
-    run: readScalar(node.get('run', true)),
-    with: readValues(node.get('with', true)),
-    env: readValues(node.get('env', true)),
+    name: readScalar(findNode(node, ['name'])),
+    uses: readScalar(findNode(node, ['uses'])),
+    run: readScalar(findNode(node, ['run'])),
+    with: readValues(findNode(node, ['with'])),
+    env: readValues(findNode(node, ['env'])),
   };
 }
 
@@ -79,18 +97,18 @@ function readStep(node: unknown): IWorkflowStep {
  * @param workflow - the parsed workflow.
  * @returns the jobs in file order.
  */
-function readJobs(workflow: Document): IWorkflowJob[] {
-  const jobsNode = workflow.get('jobs', true);
+function readJobs(workflow: Document.Parsed): IWorkflowJob[] {
+  const jobsNode = findNode(workflow.contents, ['jobs']);
   if (!isMap(jobsNode)) throw new Error('The workflow has no jobs map.');
   return jobsNode.items.map((pair) => {
     const jobNode = pair.value;
     if (!isMap(jobNode)) throw new Error('A workflow job is not a map.');
-    const needsNode = jobNode.get('needs', true);
-    const stepsNode = jobNode.get('steps', true);
-    const permissionsNode = jobNode.get('permissions', true);
+    const needsNode = findNode(jobNode, ['needs']);
+    const stepsNode = findNode(jobNode, ['steps']);
+    const permissionsNode = findNode(jobNode, ['permissions']);
     return {
       id: readScalar(pair.key) ?? '',
-      uses: readScalar(jobNode.get('uses', true)),
+      uses: readScalar(findNode(jobNode, ['uses'])),
       needs: isSeq(needsNode)
         ? needsNode.items.map((item) => readScalar(item) ?? '')
         : [readScalar(needsNode)].filter((need) => need !== undefined),
@@ -107,12 +125,28 @@ function readJobs(workflow: Document): IWorkflowJob[] {
  * @param workflow - the parsed workflow.
  * @returns its group and whether a newer run cancels an older one.
  */
-function readConcurrency(workflow: Document): IWorkflowConcurrency {
+function readConcurrency(workflow: Document.Parsed): IWorkflowConcurrency {
   return {
-    group: readScalar(workflow.getIn(['concurrency', 'group'], true)) ?? '',
+    group: readScalar(findNode(workflow.contents, ['concurrency', 'group'])) ?? '',
     cancelInProgress:
-      readScalar(workflow.getIn(['concurrency', 'cancel-in-progress'], true)) === 'true',
+      readScalar(findNode(workflow.contents, ['concurrency', 'cancel-in-progress'])) === 'true',
   };
+}
+
+/**
+ * Resolves a concurrency group the way GitHub does for a run, for the two expressions `ci.yml`'s group
+ * uses. A called workflow sees its caller's `github` context, so `github.workflow` is the caller's name.
+ *
+ * @param group - the group as written, possibly with `github.workflow` and `github.ref` expressions.
+ * @param workflowName - the name of the workflow the run was started from.
+ * @param ref - the ref the run is on.
+ * @returns the group name; GitHub compares group names case-insensitively, so it is lower-cased.
+ */
+function resolveConcurrencyGroup(group: string, workflowName: string, ref: string): string {
+  return group
+    .replace(/\$\{\{ github\.workflow \}\}/gu, workflowName)
+    .replace(/\$\{\{ github\.ref \}\}/gu, ref)
+    .toLowerCase();
 }
 
 /**
@@ -174,8 +208,9 @@ describe('the release workflow', () => {
   });
 
   it('gives each job only the permissions it needs', () => {
-    expect(readValues(releaseWorkflow.get('permissions', true))).toEqual({});
-    expect(isMap(releaseWorkflow.get('permissions', true))).toBe(true);
+    const workflowPermissions = findNode(releaseWorkflow.contents, ['permissions']);
+    expect(isMap(workflowPermissions)).toBe(true);
+    expect(readValues(workflowPermissions)).toEqual({});
     for (const job of releaseJobs) {
       expect(job.permissions, job.id).toEqual(jobPermissions[job.id]);
       const checksOut = job.steps.some(
@@ -234,7 +269,7 @@ describe('the release workflow', () => {
 
   it('reads dry-run as a boolean input', () => {
     const dryRun = readValues(
-      releaseWorkflow.getIn(['on', 'workflow_dispatch', 'inputs', 'dry-run'], true),
+      findNode(releaseWorkflow.contents, ['on', 'workflow_dispatch', 'inputs', 'dry-run']),
     );
     expect(dryRun.type).toBe('boolean');
     expect(dryRun.default).toBe('true');
@@ -245,11 +280,19 @@ describe('the release workflow', () => {
   it('never shares a concurrency group with ci.yml', () => {
     const release = readConcurrency(releaseWorkflow);
     const ci = readConcurrency(ciWorkflow);
-    expect(release).toEqual({ group: 'release', cancelInProgress: false });
-    expect(ci.group).not.toBe(release.group);
-    // A called workflow sees the caller's `github` context, so the gate's CI run is grouped under
-    // "Release", never with a CI run started by hand on the same ref (which would cancel it).
-    expect(ci.group).toMatch(/\$\{\{ github\.workflow \}\}/u);
+    expect(release.cancelInProgress).toBe(false);
+    expect(release.group).not.toContain('$');
+    const releaseName = readScalar(findNode(releaseWorkflow.contents, ['name'])) ?? '';
+    const ciName = readScalar(findNode(ciWorkflow.contents, ['name'])) ?? '';
+    const refs = ['refs/tags/v0.1.0', 'refs/heads/main', 'refs/heads/release', 'release'];
+    for (const ref of refs) {
+      // The gate's CI run (called from the release) and a CI run started by hand on the same ref.
+      const calledGroup = resolveConcurrencyGroup(ci.group, releaseName, ref);
+      const manualGroup = resolveConcurrencyGroup(ci.group, ciName, ref);
+      expect(calledGroup, ref).not.toBe(release.group.toLowerCase());
+      expect(manualGroup, ref).not.toBe(release.group.toLowerCase());
+      expect(calledGroup, ref).not.toBe(manualGroup);
+    }
     expect(releaseJobs.filter((job) => job.id !== 'gate').map((job) => job.uses)).not.toContain(
       './.github/workflows/ci.yml',
     );

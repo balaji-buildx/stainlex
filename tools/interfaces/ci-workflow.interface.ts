@@ -11,7 +11,13 @@ export interface ICiShardFilters {
   filters: string[];
 }
 
-/** The name-to-value map of a workflow's or a job's `permissions`, `with` or `env`. */
+/**
+ * The name-to-value map of a workflow's or a job's `permissions`, `with` or `env`.
+ *
+ * A type alias rather than an interface: ESLint's `consistent-indexed-object-style` refuses an index-signature
+ * interface and `no-empty-object-type` an empty one extending `Record`. It follows `IDependencyGroup` and
+ * `ISeedEnvironment` in this folder.
+ */
 export type IWorkflowValues = Readonly<Record<string, string>>;
 
 /** One step of a workflow job, as the release workflow's spec reads it. */

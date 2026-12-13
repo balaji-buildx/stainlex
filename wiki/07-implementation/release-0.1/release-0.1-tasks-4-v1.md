@@ -68,6 +68,8 @@ over `data/*.test.ts`) and `pnpm generate`. Merged and deployed only at R8 1179,
   the names ruled (1154); R0.6's `npm-first-publish` Environment exists; the website lane's PR open, not merged.
 - [ ] **1171 Public.** Make `balaji-buildx/stainlex` public; enable private vulnerability reporting (D-16); check the
   manifest's `repository` (exact case) and the README links resolve.
+  - Create a tag ruleset on `v*`: only the release flow (release-please) may create a matching tag, and no one may
+    move (update or force-push) or delete one, so `release.yml`'s plain-tag check stands for a tag nobody can retarget.
 - [ ] **1172 The release PR.** Merge the release-please PR for `0.1.0`: it bumps `stainlexVersion`, `version.txt` and
   the manifest, writes `CHANGELOG.md`, creates the plain tag `v0.1.0` (`force-tag-creation`) and a **draft** Release
   (R-15). Nothing is public yet.
