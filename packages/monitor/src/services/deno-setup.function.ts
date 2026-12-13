@@ -51,17 +51,24 @@ export async function findForeignDirectory(target: IDenoSetupTarget): Promise<st
 }
 
 /**
- * Tells whether a directory exists, holds no marker, and holds something setup did not put there.
+ * Tells whether setup must refuse to replace a path: it exists and is not a directory setup can vouch for.
  *
  * @param directory - the directory setup would replace.
  * @param ownEntries - the names setup itself writes there before its marker.
- * @returns `false` for a missing directory, one that cannot be read, or one with the marker.
+ * @returns `false` only for a missing path (`ENOENT`), or a directory that holds the marker or nothing but
+ *   `ownEntries`; `true` for any other directory and for a path that cannot be read as one (a regular file,
+ *   `ENOTDIR`; no permission, `EACCES`), which `replaceDirectory` would otherwise delete.
  */
 async function isForeignDirectory(
   directory: string,
   ownEntries: readonly string[],
 ): Promise<boolean> {
-  const entries = await readdir(directory).catch((): string[] => []);
+  let entries: string[];
+  try {
+    entries = await readdir(directory);
+  } catch (error) {
+    return !(error instanceof Error && 'code' in error && error.code === 'ENOENT');
+  }
   return (
     !entries.includes(denoSetupMarkerName) && entries.some((entry) => !ownEntries.includes(entry))
   );

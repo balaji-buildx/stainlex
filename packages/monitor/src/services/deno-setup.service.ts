@@ -165,7 +165,7 @@ export class DenoSetupService {
     if (foreignDirectory !== null) {
       return toError(
         'Monitor/DenoSetupFailed',
-        `${foreignDirectory} exists and was not set up by stainlex (no ${denoSetupMarkerName}); it was left as it is. Empty it, or choose another directory.`,
+        `${foreignDirectory} exists and is not a directory stainlex set up (no ${denoSetupMarkerName}); it was left as it is. Move it away, or choose another directory.`,
       );
     }
     const executable = await this.fetchExecutable(target, announce, signal);

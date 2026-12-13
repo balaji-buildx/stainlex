@@ -298,6 +298,23 @@ describe('DenoSetupService (R2, task 1114)', () => {
     expect(runner.requests).toHaveLength(0);
   });
 
+  it('refuses a regular file at the Deno directory path, deleting nothing', async () => {
+    const runner = new RecordingDenoCacheRunner();
+    const notADirectory = join(cacheDirectory, 'notes.txt');
+    writeFileSync(notADirectory, "the user's notes");
+    const outcome = await createService(
+      runner,
+      pins,
+      createEnvironment({ denoDirectory: notADirectory }),
+    ).setUp(createRequest(), silent, signal);
+    expect(outcome.diagnostics.map(({ code }) => code)).toEqual(['Monitor/DenoSetupFailed']);
+    expect(outcome.diagnostics[0]?.message).toContain(notADirectory);
+    expect(readFileSync(notADirectory, 'utf8')).toBe("the user's notes");
+    expect(outcome.fetchedUrls).toEqual([]);
+    expect(handle.listRecordedRequests()).toHaveLength(0);
+    expect(runner.requests).toHaveLength(0);
+  });
+
   it('lists every URL before fetching it', async () => {
     const runner = new RecordingDenoCacheRunner();
     const heard: string[] = [];
