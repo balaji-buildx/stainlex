@@ -61,7 +61,34 @@ describe('the monitor workflow templates', () => {
     expect(text).toContain('concurrency:');
     expect(text).toContain('npx --yes @stainlex/cli@1.2.3 monitor run --due --runner-interval 5m');
     expect(text).toContain('UNCONFIRMED');
-    expect(text).toContain('published @stainlex/cli release (task 992)');
+  });
+
+  it('sets up Deno in the workflow before running scripted checks', () => {
+    const github = readFileSync(join(run(quiet).root, githubPath), 'utf8');
+    const setup = 'run: npx --yes @stainlex/cli@1.2.3 monitor setup';
+    expect(github).toContain(setup);
+    expect(github.indexOf(setup)).toBeLessThan(github.indexOf('monitor run --due'));
+    const gitlabRun = run(quiet, MonitorRunnerTarget.gitlab);
+    const gitlab = readFileSync(
+      join(gitlabRun.root, gitlabRun.outcome.writtenPaths[0] ?? ''),
+      'utf8',
+    );
+    const gitlabSetup = '- npx --yes @stainlex/cli@1.2.3 monitor setup';
+    expect(gitlab).toContain(gitlabSetup);
+    expect(gitlab.indexOf(gitlabSetup)).toBeLessThan(gitlab.indexOf('monitor run --due'));
+    for (const text of [github, gitlab]) {
+      expect(text).not.toContain('seed:deno');
+      expect(text).not.toContain('STAINLEX_DENO_DIR');
+    }
+  });
+
+  it('names no task number in a template', () => {
+    for (const ci of [MonitorRunnerTarget.github, MonitorRunnerTarget.gitlab]) {
+      const { root, outcome } = run(quiet, ci);
+      expect(readFileSync(join(root, outcome.writtenPaths[0] ?? ''), 'utf8')).not.toMatch(
+        /\btasks? \d+/i,
+      );
+    }
   });
 
   it('maps every env name the checks use from secrets, sorted', () => {

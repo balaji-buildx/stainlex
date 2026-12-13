@@ -8,8 +8,7 @@
 # the newest by prefix). GitHub may delay or skip scheduled runs. `actions/upload-artifact` is pinned to the commit
 # stainlex's own CI pins (v7.0.1); the run page lists the HTML report the Slack card's "View full run" opens.
 #
-# The install line needs the published @stainlex/cli release (task 992); until then replace it with a local
-# install of stainlex.
+# Both stainlex steps run the published @stainlex/cli release the install line names.
 #
 # GitHub disables a scheduled workflow after 60 days without repository activity in a public repository. If the
 # scheduler stops, nothing runs and nothing is sent.
@@ -39,10 +38,9 @@ jobs:
           restore-keys: |
             stainlex-monitor-state-
       # Scripted checks (Runscope scripts) need Deno and its library cache; stainlex never downloads either at run
-      # time. Until the release bundles them (task 992), run `pnpm seed:deno` in a stainlex checkout and add to this
-      # step's `env:` the absolute paths it seeded:
-      #   STAINLEX_TOOLCHAIN_DENO: /path/to/stainlex/.cache/deno/deno
-      #   STAINLEX_DENO_DIR: /path/to/stainlex/.cache/deno-dir
+      # time. `monitor setup` installs both once, before the monitors run; delete this step if no check has a script.
+      - name: Set up Deno for scripted checks
+        run: __INSTALL_COMMAND__ monitor setup
       - name: Run the due monitors
         run: __INSTALL_COMMAND__ monitor run --due --runner-interval 5m --state .stainlex/monitor-state.json
         # __ENVIRONMENT_BLOCK__
