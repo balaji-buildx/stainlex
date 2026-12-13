@@ -12,52 +12,71 @@ the decisions D-1 to D-17 are on [tasks 1](release-0.1-tasks-v1.md) and bind eve
 [tasks 3](release-0.1-tasks-3-v1.md). Stainlex is the open-source SDK generator with the full functionality of
 Stainless and native `stainless.yml` migration. Paths are under `packages/monitor/src/` unless they say otherwise.
 
-## R2. `stainlex monitor setup` (1110-1115)
+## R2. `stainlex monitor setup` (1110-1116)
 
 ### Task 1110: spike, Deno setup facts (S)
-- **Question.** (a) Does `deno cache --no-config --lock=deno.lock` for the four `npm:` libraries honour
-  `NPM_CONFIG_REGISTRY`, and which packuments and tarballs (the libraries' dependency closure) does it request? (b)
-  Which hosts does the pinned Deno release URL redirect through (for `NodeHttpRequester`'s `allowedHosts`)? (c) Can a
-  `NodeScriptedServer` serving those packuments and the real tarballs stand in for the registry?
+- **Question.** On Deno 2.9.8: (a) the exact flag that makes `deno cache --no-config --lock=deno.lock` refuse any
+  package or integrity not already in the lock (`--frozen` is expected), and the shape of the lock it reads; (b) does
+  it honour `NPM_CONFIG_REGISTRY` (Deno's environment-variable reference says so) and which packuments and tarballs
+  (the libraries' closure) does it request; (c) which hosts does the pinned Deno release URL redirect through (for
+  `allowedHosts`); (d) can a `NodeScriptedServer` serving those packuments and tarballs stand in for the registry; (e)
+  does Deno's update check run when stderr is piped, and does `DENO_NO_UPDATE_CHECK=1` stop it?
 - **Do.** Only with D-14's approval: one `curl -sIL` of the pinned linux-x64 asset URL; `deno cache` against a local
   logging registry proxy under `.cache/spike-1110/` (never committed). Without approval: record "not run" and stop.
-- **Pass.** (a) and (c) yes, with the request list; (b) the host list.
-- **Fallback.** If `deno cache` ignores the variable, 1114 writes a `.npmrc` with `registry=` into the scratch
-  directory it runs in; if (c) fails, 1123's setup case serves only the Deno zip and runs `deno cache` against the
-  seeded tarball cache of 1120.
+- **Pass.** (a) the flag and a frozen run that fails on one altered integrity; (b) and (d) yes, with the request list;
+  (c) the host list; (e) observed either way (R-18 sets the variable regardless).
+- **Fallback.** (a) If 2.9.8 has no frozen flag, 1114 compares the lock `deno cache` wrote with the pinned one, entry by
+  entry, and deletes the DENO_DIR on any difference. (b) If the variable is ignored, 1114 writes an `.npmrc` with
+  `registry=` into its scratch directory. (d) If the fake fails, 1123's setup case serves only the Deno zip and runs
+  `deno cache` against 1120's seeded tarballs.
 - **Files.** A dated note on [F48](../02-spec/f48-stainlex-monitor.md). **Commit:** `docs(wiki): Deno setup downloads,
-  observed (R2)`. **Depends on:** D-14. **Produces:** the host list and request list for 1114, 1120, 1123.
+  observed (R2)`. **Depends on:** D-14. **Produces:** the flag, the lock shape, the hosts and the request list for
+  1111, 1114, 1120, 1123.
 
-### Task 1111: the Deno pins move into the product (S)
-- **Files.** `constants/deno-pins.constant.ts` (create; `denoPins: IDenoPins`, the content of `tools/seeds/deno.json`
-  verbatim); `interfaces/i-deno-pins.ts`, `i-deno-platform-pin.ts`, `i-deno-library-pin.ts`;
-  `packages/monitor/src/index.ts` (export); `tools/seed-deno.mjs` (`loadDenoPins` imports the constant);
-  `tools/seeds/deno.json` deleted; `docker/monitor/Dockerfile` and `tools/monitor-docker.spec.ts` (the deno stage
-  reads the constant with `node --input-type=module`, until 1132 replaces the stage).
-- **Behaviour.** One copy of the pins; the CI seed key (`computeDenoCacheKey`) is unchanged for the same values.
-- **Tests.** `it('computes the same seed key from the constant')` (`tools/seed-offline-caches.spec.ts`); the docker
-  spec's "takes the Deno version from the pins" case.
-- **Commit:** `refactor(monitor): the Deno pins as one product constant (R2)`. **Depends on:** —.
+### Task 1111: the Deno pins, with a full lock, move into the product (M)
+- **Files.** `packages/monitor/src/constants/deno-pins.constant.ts` (create; `denoPins: IDenoPins`: today's
+  `tools/seeds/deno.json` values plus `lock`, the full `deno.lock` of the four libraries with every package's
+  integrity, from one `pnpm seed:deno` run, R-18); `packages/monitor/src/interfaces/i-deno-pins.ts`,
+  `i-deno-platform.ts`, `i-deno-library.ts` (moved from `tools/interfaces/seed-plan.interface.ts:233-262`, which keeps
+  only re-exports or drops them as nothing else names them) and `i-deno-lock.ts` (1110's shape);
+  `packages/monitor/src/index.ts` (exports); `tools/seed-deno.mjs` (`loadDenoPins` imports the constant; it writes
+  `lock` into its scratch directory and runs `deno cache` frozen, with `DENO_NO_UPDATE_CHECK=1`) and
+  `tools/seed-deno.d.mts`; `tools/seeds/deno.json` deleted; the comments naming it in
+  `packages/monitor/src/constants/monitor-bundle.constant.ts:47` and `.github/workflows/ci.yml:110`;
+  `docker/monitor/Dockerfile` and `tools/monitor-docker.spec.ts` (the deno stage reads the constant with `node
+  --input-type=module`, until 1132 replaces the stage).
+- **Behaviour.** One copy of the pins and the lock; the CI seed key (`computeDenoCacheKey`) gains the lock, so a lock
+  change re-seeds.
+- **Tests.** `it('keys the seed on the version, the zip hash, the libraries and the lock')`
+  (`tools/seed-offline-caches.spec.ts`); `it('carries an integrity for every package in the lock')`
+  (`packages/monitor/src/constants/deno-pins.constant.spec.ts`); the docker spec's "takes the Deno version from the
+  pins" case.
+- **Commit:** `refactor(monitor): the Deno pins and their full lock as one product constant (R2)`. **Depends on:** 1110.
 
 ### Task 1112: the setup diagnostics (S)
 - **Files.** `wiki/02-spec/f04-diagnostics.md`: a dated addition of four rows, "Specified on" F48, Error:
   `Monitor/DenoPlatformUnsupported` (no pinned build for this OS and architecture), `Monitor/DenoDownloadMismatch` (a
-  download's sha256 differs from the pin), `Monitor/DenoLibraryMismatch` (a library's locked integrity differs),
-  `Monitor/DenoSetupFailed` (a download or `deno cache` failed; names the URL or the exit); the catalogue regenerated
-  by `node tools/generate-diagnostic-catalogue.mjs`. Names to confirm (1153).
+  download's sha256 differs from the pin), `Monitor/DenoLibraryMismatch` (a package's integrity differs from the
+  pinned lock, or the frozen cache refused it), `Monitor/DenoSetupFailed` (a download or `deno cache` failed; names the
+  URL or the exit); `packages/diagnostics/src/constants/stainlex-diagnostics.constant.ts` regenerated by `node
+  tools/generate-diagnostic-catalogue.mjs`. Names to confirm (1153).
 - **Tests.** `node tools/generate-diagnostic-catalogue.mjs --check`; `it('catalogues Monitor/DenoDownloadMismatch at
-  Error, owner F48')`; `python tools/verify-wiki.py`.
+  Error, owner F48')` in `packages/diagnostics/src/constants/diagnostic-catalogue.constant.spec.ts`, where M16's
+  rows are asserted; `python tools/verify-wiki.py`.
 - **Commit:** `feat(diagnostics): the monitor setup diagnostics (R2)`. **Depends on:** —. **Produces:** the four codes.
 
 ### Task 1113: Deno found in the cache (M)
 - **Files.** `packages/core/src/services/env.service.ts` (`resolveDenoDirectory`: `STAINLEX_DENO_DIR`, else
   `join(resolveCacheDirectory(), 'deno-dir')`); `packages/core/src/services/toolchain.service.ts` (Deno:
-  `STAINLEX_TOOLCHAIN_DENO`, then `<cache>/deno/<denoPins.version>/deno[.exe]` when it exists, then `PATH`);
-  `packages/core/src/constants/external-toolchains.constant.ts`, `constants/script-sandbox.constant.ts`,
-  `services/monitor-bundle-refusal.service.ts` (every `pnpm seed:deno` hint becomes "run `stainlex monitor setup`");
-  `constants/deno-setup.constant.ts` (`denoCacheLayout`: the `deno/<version>` and `deno-dir` names, one copy).
-- **Behaviour.** With no variable set, `monitor run`, `daemon` and `bundle` use what setup wrote; both variables still
-  win.
+  `STAINLEX_TOOLCHAIN_DENO`, then `<cache>/deno/<version>/<platform>-<arch>/deno[.exe]` for this host when it exists,
+  then `PATH`); `packages/monitor/src/constants/deno-setup.constant.ts` (`denoCacheLayout`, one copy of those names);
+  every `pnpm seed:deno` hint becomes "run `stainlex monitor setup`": `packages/core/src/constants/external-toolchains.constant.ts`,
+  `packages/monitor/src/constants/script-sandbox.constant.ts`, `packages/monitor/src/services/monitor-bundle-refusal.service.ts`,
+  and the JSDoc of `packages/monitor/src/services/deno.script-sandbox.ts:60` and `step-script.service.ts:40`; the
+  specs quoting the hint: `toolchain.service.spec.ts`, `deno.script-sandbox*.spec.ts`,
+  `aws-lambda.deno.acceptance.spec.ts`, `cli-program.monitor-serve.spec.ts`, `monitor-bundle.service.spec.ts`,
+  `step-executor.script.spec.ts`, `tools/check-toolchains.spec.ts`.
+- **Behaviour.** With no variable set, `monitor run`, `daemon` and `bundle` use what setup wrote; both variables win.
 - **Tests.** `it('defaults the Deno directory to the cache')` (replaces `defaults STAINLEX_DENO_DIR to
   .cache/deno-dir`); `it('resolves deno from the setup cache before PATH')`, `it('resolves deno from
   STAINLEX_TOOLCHAIN_DENO before the setup cache')` (`toolchain.service.spec.ts`); `it('names stainlex monitor setup
@@ -65,50 +84,76 @@ Stainless and native `stainless.yml` migration. Paths are under `packages/monito
 - **Commit:** `feat(core): find the Deno that monitor setup wrote (R2)`. **Depends on:** 1102, 1111.
 
 ### Task 1114: the setup service (M)
-- **Files.** `services/deno-setup.service.ts` (`DenoSetupService.setUp(request: IDenoSetupRequest, signal:
-  AbortSignal): Promise<IDenoSetupOutcome>`); `interfaces/i-deno-setup-request.ts` (`platform`, `arch`,
-  `cacheDirectory`, `releaseUrl`, `npmRegistry: string | null`), `i-deno-setup-outcome.ts` (`fetchedUrls`,
-  `denoPath`, `denoDirectory`, `isAlreadySetUp`, `diagnostics`); `services/deno-archive.function.ts`
-  (`extractDenoExecutable(archive: Uint8Array): Uint8Array`, moved from `tools/seed-deno.mjs`, which imports it);
-  `services/deno-library-integrity.function.ts` (`findLibraryMismatches(lockText: string, libraries: readonly
-  IDenoLibraryPin[]): readonly string[]`, moved likewise); the module parts and core's wiring (`NodeHttpRequester` with
-  1110's `allowedHosts`, core's `IProcessRunner`, `EnvService`).
-- **Behaviour.** Picks the pin for the platform or raises `DenoPlatformUnsupported`; downloads through `IHttpRequester`
-  and refuses a sha256 mismatch before writing anything; extracts into a temp directory beside the target and renames;
-  runs `deno cache` (with `NPM_CONFIG_REGISTRY` when set, D-7) into a fresh DENO_DIR; checks the lock; writes the
-  `.seed-key` marker last, so a failure never leaves a trusted cache. A matching marker means no request at all.
+- **Files.** `packages/monitor/src/services/deno-setup.service.ts` (`DenoSetupService.setUp(request:
+  IDenoSetupRequest, signal: AbortSignal): Promise<IDenoSetupOutcome>`); `interfaces/i-deno-setup-request.ts`
+  (`platform`, `arch`, `cacheDirectory`, `releaseUrl`, `npmRegistry: string | null`, `isBinaryOnly`),
+  `i-deno-setup-outcome.ts` (`fetchedUrls`, `denoPath`, `denoDirectory`, `isAlreadySetUp`, `diagnostics`);
+  `services/deno-archive.function.ts` (`extractDenoExecutable(archive: Uint8Array): Uint8Array`, moved from
+  `tools/seed-deno.mjs`, which imports it); `services/deno-library-integrity.function.ts`
+  (`findLibraryMismatches(lockText: string, lock: IDenoLock): readonly string[]`, today's `verifyLibraryIntegrity`
+  widened to every package of the pinned lock); `services/deno.script-sandbox.ts` (its environment gains
+  `DENO_NO_UPDATE_CHECK: '1'`); `interfaces/i-monitor-core.ts` (`setUpDeno(request: IDenoSetupRequest, signal:
+  AbortSignal): Promise<IDenoSetupOutcome>`); the module parts and core's wiring (`NodeHttpRequester` with 1110's
+  `allowedHosts`, core's `IProcessRunner`, `EnvService`).
+- **Behaviour.** Every refusal is a diagnostic in the outcome (1112's rows), never an exception. It picks the pin or
+  raises `DenoPlatformUnsupported`; downloads through `IHttpRequester` and refuses a sha256 mismatch before writing;
+  extracts into a temp directory beside the target and renames; writes the pinned lock into a scratch directory and
+  runs `deno cache` frozen (1110's flag) with `DENO_NO_UPDATE_CHECK=1` and, when set, `NPM_CONFIG_REGISTRY`, into a
+  fresh DENO_DIR; checks the written lock against the pin; writes the `.seed-key` marker last, so a failure never
+  leaves a trusted cache. A matching marker means no request at all.
 - **Tests.** `services/deno-setup.service.spec.ts` (fake pins and archive from a `NodeScriptedServer`, a fake
   `IProcessRunner`): `it('refuses a download whose sha256 differs and writes no marker')`; `it('fetches nothing when
-  Deno is already set up')`; `it('refuses linux-arm64 with DenoPlatformUnsupported')`; `it('raises DenoLibraryMismatch
-  when a locked integrity differs')`; `it('passes NPM_CONFIG_REGISTRY to deno cache')`; `it('lists every URL before
-  fetching it')`; `tools/seed-offline-caches.spec.ts` unchanged.
-- **Commit:** `feat(monitor): download and check the pinned Deno and script libraries (R2)`. **Depends on:** 1110,
-  1112, 1113. **Produces:** `DenoSetupService`; `IMonitorCore.setUpDeno` for 1115.
+  Deno is already set up')`; `it('refuses linux-arm64 with DenoPlatformUnsupported')`; `it('runs deno cache against the
+  frozen pinned lock')`; `it('raises DenoLibraryMismatch when any locked integrity differs')`; `it('passes
+  NPM_CONFIG_REGISTRY and DENO_NO_UPDATE_CHECK to deno cache')`; `it('lists every URL before fetching it')`;
+  `it('runs scripts with DENO_NO_UPDATE_CHECK=1')` (`deno.script-sandbox.spec.ts`).
+- **Commit:** `feat(monitor): download and check the pinned Deno and every script package (R2)`. **Depends on:** 1110,
+  1111, 1112, 1113. **Produces:** `DenoSetupService`, `IMonitorCore.setUpDeno` for 1115, 1116.
 
 ### Task 1115: the `monitor setup` command (M)
-- **Files.** `apps/cli/src/services/monitor-setup-command.service.ts`, `interfaces/i-monitor-setup-command-options.ts`
-  (none but the globals; `--platform` only if D-8 is approved, as its own S task); `monitor-command.service.ts`
-  (registers it; its "eight subcommands" JSDoc corrected); `apps/cli/src/services/monitor-reporter.service.ts` (`fetching <url>` before each
-  download, then the cache paths, or `already set up at <path>`); `--format json` per F42.
+- **Files.** `apps/cli/src/services/monitor-setup-command.service.ts`,
+  `apps/cli/src/interfaces/i-monitor-setup-command-options.ts` (the globals only); `apps/cli/src/services/monitor-command.service.ts`
+  (registers it; its "eight subcommands" JSDoc corrected); `apps/cli/src/services/monitor-reporter.service.ts`
+  (`fetching <url>` before each download, then the cache paths, or `already set up at <path>`); `--format json` per
+  F42; `apps/cli/README.md` (the quick start gains `monitor setup`).
 - **Behaviour.** Exit 0 on success or already set up, 1 on a diagnostic, 3 on an internal fault. The only command
   that uses the network (P8).
 - **Tests.** `apps/cli/src/services/cli-program.monitor-setup.spec.ts`: `it('prints each URL before fetching it and
   the cache it wrote')`; `it('exits 0 and fetches nothing when already set up')`; `it('exits 1 with
-  Monitor/DenoDownloadMismatch on a tampered download')`; `it('reports JSON under --format json')`.
-- **Commit:** `feat(cli): stainlex monitor setup (R2)`. **Depends on:** 1114. **Produces:** the command R3, R4 and the
-  docs use.
+  Monitor/DenoDownloadMismatch on a tampered download')`; `it('reports JSON under --format json')`; 1108's
+  `cli-readme.spec.ts` green with the new line.
+- **Commit:** `feat(cli): stainlex monitor setup (R2)`. **Depends on:** 1108, 1114. **Produces:** the command R3, R4
+  and the docs use.
+
+### Task 1116: `monitor setup --platform` (R-21) (S)
+- **Files.** `apps/cli/src/interfaces/i-monitor-setup-command-options.ts` (`platform: string | null`);
+  `monitor-setup-command.service.ts` (`--platform <os-arch>`, one of the pinned `<platform>-<arch>` pairs, e.g.
+  `linux-x64`); `IDenoSetupRequest` built with `isBinaryOnly: true` for a foreign platform (the binary into
+  `<cache>/deno/<version>/<platform>-<arch>/`, sha256-checked; no `deno cache`, which a foreign binary cannot run; the
+  host's DENO_DIR is set up first when missing); `apps/cli/src/services/monitor-bundle-command.service.ts` (with no
+  `STAINLEX_TOOLCHAIN_DENO`, the aws-lambda layer takes `<cache>/deno/<version>/linux-x64/deno`).
+- **Behaviour.** An unpinned value raises `Monitor/DenoPlatformUnsupported` (P1). The bundle's refusal hint names
+  `stainlex monitor setup --platform linux-x64`.
+- **Tests.** `it('downloads only the linux-x64 binary with --platform linux-x64')`; `it('refuses --platform
+  linux-arm64')` (`cli-program.monitor-setup.spec.ts`); `it('bundles the Lambda layer with the Deno setup fetched for
+  linux-x64')` (`monitor-bundle.service.spec.ts` or the bundle command's spec).
+- **Commit:** `feat(cli): monitor setup --platform for the Lambda layer's Deno (R2)`. **Depends on:** 1115.
 
 ## R3. Install tests from the tarball (1120-1123)
 
 ### Task 1120: the offline install seed (S)
 - **Files.** `tools/seed-release-install.mjs` (create, uses the network; `pnpm seed:release-install`): packs the CLI
   (`packCli`), then `npm install --cache .cache/npm-release` of the tarball into a throwaway directory, so its whole
-  dependency tree is in that npm cache; keeps the pinned Deno zip as `.cache/deno-archive/<asset>` and, per 1110, the
-  library packuments and tarballs under `.cache/deno-registry/`; records the key (the shrinkwrap's integrity list,
-  the pins) through `tools/lib/seed-cache.mjs`; `tools/seed-release-install.d.mts`; root `package.json`.
-- **Tests.** `tools/seed-release-install.spec.ts`: `it('keys the seed on the shrinkwrap and the Deno pins')`;
+  dependency tree is in that npm cache; keeps the pinned Deno zips for this host and linux-x64 as
+  `.cache/deno-archive/<asset>` and, per 1110, the packuments and tarballs of every package in the pinned lock under
+  `.cache/deno-registry/`, each checked against the lock's integrity; records the key (the shrinkwrap's integrity
+  list, the pins and the lock) through `tools/lib/seed-cache.mjs`; `tools/seed-release-install.d.mts`; root
+  `package.json`. From 1122 on the tarball spec runs inside `pnpm check`, so every machine runs `pnpm
+  seed:release-install` once, as for `seed:deno`; the README's contributor setup section says so.
+- **Tests.** `tools/seed-release-install.spec.ts`: `it('keys the seed on the shrinkwrap, the Deno pins and the lock')`;
+  `it('refuses a seeded tarball whose integrity differs from the lock')`;
   `it('names pnpm seed:release-install when the seed is missing')`.
-- **Commit:** `build(release): an offline seed for the tarball install test (R3)`. **Depends on:** 1107, 1110.
+- **Commit:** `build(release): an offline seed for the tarball install test (R3)`. **Depends on:** 1107, 1110, 1111.
 
 ### Task 1121: `hash-build-output.mjs --cli` (S)
 - **Files.** `tools/hash-build-output.mjs` (`--cli <path>`, default `apps/cli/dist/main.js`; the bin is run with
@@ -120,7 +165,7 @@ Stainless and native `stainless.yml` migration. Paths are under `packages/monito
 - **Files.** `test/e2e/release-tarball.e2e.spec.ts` (create); `test/e2e/release-tarball-support.ts` (`packCli` once
   per suite; an empty project under `resolveSuiteScratchRoot('release-tarball')`, outside the repository; `npm
   install --offline --cache <seed> <tarball>` with `npm`, never pnpm; `NODE_PATH` unset; `STAINLEX_CACHE_DIR` in
-  scratch).
+  scratch). The suite fails with "run `pnpm seed:release-install`" when the seed is missing.
 - **Tests.** `it('installs the tarball with npm into an empty project, offline')`; `it('prints the release version')`
   (`--version` equals `stainlexVersion`); `it('builds the TypeScript fixture byte-identical to the repository build')`
   (1121's manifest from the installed bin against the repository build's, `compare-determinism.mjs` exit 0);
@@ -132,11 +177,13 @@ Stainless and native `stainless.yml` migration. Paths are under `packages/monito
   `release-tarball`, restoring the Deno and release-install seeds as `build-and-unit` restores the Deno seed);
   `tools/ci-e2e-shards.spec.ts` passes unchanged.
 - **Tests.** `it('imports a Runscope export, generates checks and runs them against the scripted server')`
-  (`auth-chain-bucket` and its `scripted-server.json`); `it('writes a GitHub workflow and an aws-lambda bundle')`;
+  (`auth-chain-bucket` and its `scripted-server.json`); `it('writes a GitHub workflow and an aws-lambda bundle')`
+  (the bundle's checks include a script, so the case first runs `monitor setup --platform linux-x64` against the
+  loopback servers, on Windows and Linux alike, R-21);
   `it('sets up Deno from a local server and runs a scripted check')` (`STAINLEX_DENO_RELEASE_URL` and
   `NPM_CONFIG_REGISTRY` at loopback servers of the seeded zip and registry; `scripted-bucket`); `it('refuses a tampered
   Deno archive with Monitor/DenoDownloadMismatch')`; `it('makes no request outside loopback')` (the servers' logs).
-- **Commit:** `test(release): run every monitor command family from the installed CLI (R3)`. **Depends on:** 1115,
+- **Commit:** `test(release): run every monitor command family from the installed CLI (R3)`. **Depends on:** 1116,
   1122. R3's check: green on Windows (pre-push) and Linux (the shard).
 
 ## R4. The monitor image (1130-1134)
@@ -168,7 +215,7 @@ Stainless and native `stainless.yml` migration. Paths are under `packages/monito
   monitor setup` with `STAINLEX_CACHE_DIR=/opt/stainlex-cache`; the runtime stage on the same base with `npm install
   -g --ignore-scripts /tmp/stainlex-cli.tgz`, the seeded cache copied, `STAINLEX_CACHE_DIR` set, `USER node`,
   `VOLUME /state`, `WORKDIR /work`, `ENTRYPOINT ["stainlex", "monitor", "daemon", "--state", "/state/state.json"]`,
-  `HEALTHCHECK CMD ["node", "/opt/stainlex/healthcheck.mjs"]`, OCI labels from `ARG VERSION`, `ARG REVISION`
+  `COPY healthcheck.mjs /opt/stainlex/healthcheck.mjs`, `HEALTHCHECK CMD ["node", "/opt/stainlex/healthcheck.mjs"]`, OCI labels from `ARG VERSION`, `ARG REVISION`
   (`org.opencontainers.image.source`, `.version`, `.licenses=AGPL-3.0-or-later`, `.revision`); every `FROM` pinned to
   `linux/amd64` (R-12); `.dockerignore` (root) deleted (D-11); `.gitignore` (`docker/monitor/*.tgz`);
   `tools/monitor-docker.spec.ts` (rewritten cases).
@@ -192,8 +239,8 @@ Stainless and native `stainless.yml` migration. Paths are under `packages/monito
 
 ### Task 1134: the image smoke test (S)
 - **Files.** `docker/monitor/smoke-test.sh` (create; given an image reference: `docker run --network none` with
-  `docker/monitor/smoke/` mounted, starts `smoke/server.mjs` on loopback inside the container and runs `stainlex
-  monitor run --dir /smoke/monitors`, a check with a script; asserts exit 0, `id -u` not 0, and the image under
+  `docker/monitor/smoke/` mounted and `--entrypoint sh` (the image's entrypoint is the daemon), starts
+  `smoke/server.mjs` on loopback inside the container and runs `stainlex monitor run --dir /smoke/monitors`, a check with a script; asserts exit 0, `id -u` not 0, and the image under
   600 MB from `docker image inspect`); `docker/monitor/smoke/monitors/scripted.yml`, `smoke/server.mjs`.
 - **Behaviour.** Run by hand and by 1143's image job; never by `pnpm check` (no Docker in specs).
 - **Tests.** `it('runs the smoke check offline, as non-root, under 600 MB')` (`tools/monitor-docker.spec.ts`, over the

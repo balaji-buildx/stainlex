@@ -35,6 +35,13 @@ Phase 3 (MCP servers, the generated CLI) comes in later versions.
 | R-12 | Image architectures | **amd64 only for 0.1.0**, documented (Apple silicon runs it under emulation). arm64 at 0.2, once a pinned linux-arm64 Deno joins the seed |
 | R-13 | Image healthcheck | Healthy while the daemon's state file is fresh: written within 2 × its shortest schedule, and at least every 5 minutes. Read-only, with no API call |
 | R-14 | Fixes in 0.1.0 | Fix the garbled `matchesSchema` failure line in the CLI. On the website: use the six open-source tools' repo-hosted logos (Hurl, Gatus, Step CI, openstatus, OpenAPI Generator, Hey API), each after checking its repo licence covers the logo; keep Cloudflare's company logo for Cloudflare Forge |
+| R-15 | Release order | **Draft first, published last.** release-please runs with `draft: true`, `force-tag-creation: true` and `include-component-in-tag: false`, so the tag is plain `v0.1.0` and the Release starts as a draft. The release workflow un-drafts it only after the npm and image jobs succeed (ruled 2026-12-13) |
+| R-16 | Version bumps before 1.0 | `feat` bumps the minor and `fix` the patch: `bump-minor-pre-major` only, never `bump-patch-for-minor-pre-major`. `release-as: 0.1.0` is removed once 0.1.0 ships (ruled 2026-12-13) |
+| R-17 | Image visibility | The GHCR package is made **public** at launch, right after the first image push and at the same time as the repo (irreversible) (ruled 2026-12-13) |
+| R-18 | Deno supply chain | **Pin and verify everything.** The pins carry a full `deno.lock` (every package's integrity), and `deno cache` runs against it with a frozen lockfile, so no registry or mirror can swap a tarball. Every Deno child process gets `DENO_NO_UPDATE_CHECK=1` (P8) (ruled 2026-12-13) |
+| R-19 | First npm publish | From the release workflow with a **one-time granular token**: scoped to the `@stainlex` org, "Bypass 2FA" on, 1-day expiry, stored only in a protected GitHub Environment with a required reviewer, used only by the npm job, never logged, revoked straight after. Trusted publishing (OIDC) takes over (ruled 2026-12-13) |
+| R-20 | Trusted-publisher window | Confirm from npm's official docs whether a trusted publisher lapses when no OIDC publish succeeds within about 2 days. If it does, the launch runbook publishes a small 0.1.1 inside the window to activate it (ruled 2026-12-13) |
+| R-21 | Lambda Deno from any OS | `stainlex monitor setup --platform linux-x64` fetches the Linux Deno the AWS Lambda layer needs, so Windows and macOS users can bundle scripted checks (ruled 2026-12-13) |
 
 ## The release path (R0–R8)
 
@@ -170,7 +177,8 @@ actions pinned by SHA, least-privilege jobs, `persist-credentials: false`.
 release-please files for generated SDKs (S5); here it runs on stainlex itself. A standing release PR holds the next
 version, and merging it creates the tag that the release workflow publishes.
 
-**Check:** a dry run of the workflow on a fork or a `-rc` version publishes nothing and passes every job.
+**Check:** a dry run of the workflow on the public repo, on the release tag with `dry-run: true`, publishes nothing and
+passes every job (controller ruling 2026-12-13: a private fork cannot produce provenance).
 
 ### R6. Docs, website and names
 
@@ -222,7 +230,7 @@ These replace obfuscation:
 
 | Version | Contents |
 |---|---|
-| 0.1.x | Fixes from launch feedback: the garbled `matchesSchema` failure line, the unconfirmed subtest uuid match (needs a real bucket export), install issues per OS |
+| 0.1.x | Fixes from launch feedback: the unconfirmed subtest uuid match (needs a real bucket export), install issues per OS |
 | 0.2 | Phase 3 M8–M10: the MCP server (F31) and the generated Go CLI (F30) for customers' SDKs; arm64 images once the Deno seed has linux-arm64 |
 | 0.3 | M11–M12: `stainlex mcp` (F47) and the phase 3 parity proof |
 | 1.0 | The criteria to be written as a D-entry before 0.3 ends: a stable `stainless.yml` and check-file contract, a documented deprecation policy, and Windows, macOS and Linux CI |
@@ -248,4 +256,5 @@ About 25 tasks across R1–R7, in three lanes after R1 lands:
 
 R1 is on the critical path. A task plan with briefs follows once this page is approved.
 
-The task plan: [tasks 1](release-0.1-tasks-v1.md), [tasks 2](release-0.1-tasks-2-v1.md) and [tasks 3](release-0.1-tasks-3-v1.md).
+The task plan: [tasks 1](release-0.1-tasks-v1.md), [tasks 2](release-0.1-tasks-2-v1.md), [tasks 3](release-0.1-tasks-3-v1.md) and
+[tasks 4](release-0.1-tasks-4-v1.md).
