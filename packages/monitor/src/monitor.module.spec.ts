@@ -3,6 +3,8 @@ import { createSourcePositionsModule } from '@stainlex/source-positions';
 import { Ajv } from 'ajv';
 import { describe, expect, it } from 'vitest';
 
+import { stainlexVersion } from '../../core/src/constants/stainlex-version.constant.js';
+
 import { SpecPointerService } from '@stainlex/openapi';
 
 import { AjvCompilingValidatorSource } from './services/ajv-compiling.validator-source.js';
@@ -44,7 +46,7 @@ describe('createMonitorModule (F48, task 912)', () => {
       timer: new GlobalTimer(),
       yamlSourceService: createSourcePositionsModule().yamlSourceService,
       diagnosticsModule: createDiagnosticsModule(),
-      generatorVersion: '0.0.0',
+      generatorVersion: stainlexVersion,
       loadApiModel: { load: () => Promise.resolve(null) },
       specPointerService: new SpecPointerService(),
       validatorSource: new AjvCompilingValidatorSource(),
@@ -117,7 +119,7 @@ describe('createMonitorModule (F48, task 912)', () => {
       timer: new GlobalTimer(),
       yamlSourceService: createSourcePositionsModule().yamlSourceService,
       diagnosticsModule: createDiagnosticsModule(),
-      generatorVersion: '0.0.0',
+      generatorVersion: stainlexVersion,
       loadApiModel: { load: () => Promise.resolve(null) },
       specPointerService: new SpecPointerService(),
       validatorSource: new AjvCompilingValidatorSource(),

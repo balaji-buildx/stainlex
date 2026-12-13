@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { dirname, join, relative } from 'node:path';
 
-import { createStainlexCore, type IStainlexCore } from '@stainlex/core';
+import { createStainlexCore, type IStainlexCore, stainlexVersion } from '@stainlex/core';
 import {
   type IMonitorRunReport,
   type IMonitorState,
@@ -109,7 +109,7 @@ function buildCore(): IStainlexCore {
       monotonicClock: new FakeClock(),
       timer: new FakeTimer(clock),
       httpRequester: new LoopbackOnlyHttpRequester(new NodeHttpRequester(new FakeClock())),
-      generatorVersion: '0.0.0',
+      generatorVersion: stainlexVersion,
     },
   });
 }

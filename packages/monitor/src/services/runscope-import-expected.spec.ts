@@ -17,7 +17,11 @@ import { beforeAll, describe, expect, it } from 'vitest';
 
 import type { IRunscopeImportRun } from '../interfaces/i-runscope-import-run.js';
 import { monitorCheckFileSchema } from '../schemas/monitor-check-file.schema.js';
-import { runImportPipeline } from './runscope-import-pipeline.spec-support.js';
+import {
+  readExpectedImportFile,
+  runImportPipeline,
+  toExpectedImportText,
+} from '../test-support/runscope-import-pipeline.spec-support.js';
 
 const fixturesRoot = join(
   dirname(fileURLToPath(import.meta.url)),
@@ -53,11 +57,13 @@ describe.each(buckets)('the Runscope import of %s', (bucket) => {
     if (!existsSync(expectedRoot)) {
       for (const file of run.plannedFiles) {
         mkdirSync(dirname(join(expectedRoot, file.path)), { recursive: true });
-        writeFileSync(join(expectedRoot, file.path), file.text, { encoding: 'utf8' });
+        writeFileSync(join(expectedRoot, file.path), toExpectedImportText(file.text), {
+          encoding: 'utf8',
+        });
       }
     }
     for (const file of run.plannedFiles) {
-      expect(file.text).toBe(readFileSync(join(expectedRoot, file.path), 'utf8'));
+      expect(file.text).toBe(readExpectedImportFile(join(expectedRoot, file.path)));
       expect(file.text).not.toContain('\r');
     }
   });

@@ -5,6 +5,7 @@ import {
   ChildProcessService,
   childProcessKillGraceMs,
   EnvService,
+  stainlexVersion,
   ToolchainService,
 } from '@stainlex/core';
 import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics';
@@ -165,7 +166,7 @@ export class F37SdkRepository {
               keepFiles,
               specHash: build.specHash,
               configHash: build.configHash,
-              generatorVersion: '0.0.0',
+              generatorVersion: stainlexVersion,
             },
             collector,
           );

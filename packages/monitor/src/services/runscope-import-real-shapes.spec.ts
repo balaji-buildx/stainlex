@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import type { IClock } from '@stainlex/writer-kit';
 import { afterAll, describe, expect, it } from 'vitest';
 
+import { stainlexVersion } from '../../../core/src/constants/stainlex-version.constant.js';
 import type { IRunscopeImportOutcome } from '../interfaces/i-runscope-import-outcome.js';
 import { createRunscopeImportService } from '../runscope-import.wiring.js';
 import { SecretSentinelScanner } from '../test-support/secret-sentinel.spec-support.js';
@@ -164,7 +165,7 @@ async function importTests(
   const outcome = await createRunscopeImportService({
     clock: fixedClock,
     httpRequester: { send: () => Promise.reject(new Error('a file import sends nothing')) },
-    generatorVersion: '0.0.0',
+    generatorVersion: stainlexVersion,
   }).importRunscope({
     filePaths: [exportPath],
     bucketKey: null,

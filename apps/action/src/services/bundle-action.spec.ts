@@ -38,7 +38,6 @@ describe('bundle-action', () => {
       'tree/merge-grammars/tree-sitter-typescript.wasm',
       'tree/merge-grammars/tree-sitter-python.wasm',
       'tree/merge-grammars/tree-sitter-go.wasm',
-      'tree/packages/core/package.json',
       'tree/packages/conformance/scenarios',
       'tree/packages/conformance/fixtures',
       'tree/packages/surface/readers/read_surface.py',
