@@ -17,6 +17,7 @@ import {
   resolveSuiteScratchRoot,
   testTimeoutMs,
 } from './e2e-support.js';
+import { toCacheConformanceDirectories } from '../../apps/cli/src/constants/conformance-directories.constant.js';
 import { scenariosDirectory } from '../../packages/conformance/src/index.js';
 import {
   describePrereleaseInterpreter,
@@ -61,6 +62,9 @@ const allPassTitle =
 
 const scratchRoot = resolveSuiteScratchRoot('m4-python-skeleton');
 
+/** Where the SDKs are built: the CLI's layout under this suite's scratch as its cache (release 0.1, D-6). */
+const { builtFixturesDirectory } = toCacheConformanceDirectories(scratchRoot);
+
 /**
  * Lays out the conformance directories: the two scenarios and the reduced fixture.
  *
@@ -84,7 +88,7 @@ function layOutConformanceDirectories(): Record<
   return {
     scenariosDirectory: join(conformanceRoot, 'scenarios'),
     fixturesDirectory: join(conformanceRoot, 'fixtures'),
-    builtFixturesDirectory: join(conformanceRoot, '.fixtures'),
+    builtFixturesDirectory,
   };
 }
 
@@ -129,13 +133,7 @@ describe('M4 Python walking skeleton: client/f10-acceptance-1 through the Python
   });
 
   it('builds the skeleton SDK beside its Python driver', () => {
-    const fixtureRoot = join(
-      scratchRoot,
-      'conformance',
-      '.fixtures',
-      'python-default',
-      scenarioFixtureName,
-    );
+    const fixtureRoot = join(builtFixturesDirectory, 'python-default', scenarioFixtureName);
     expect(readdirSync(join(fixtureRoot, 'sdk', 'src', 'acme')).sort()).toContain('_client.py');
     expect(readdirSync(join(fixtureRoot, 'conformance')).sort()).toEqual([
       'driver.py',
@@ -147,14 +145,7 @@ describe('M4 Python walking skeleton: client/f10-acceptance-1 through the Python
   });
 
   it("writes no TypeScript text: Python's README and api.md and the language-neutral artefacts beside the Python source", () => {
-    const sdkRoot = join(
-      scratchRoot,
-      'conformance',
-      '.fixtures',
-      'python-default',
-      scenarioFixtureName,
-      'sdk',
-    );
+    const sdkRoot = join(builtFixturesDirectory, 'python-default', scenarioFixtureName, 'sdk');
     const paths = listFiles(sdkRoot);
     expect(paths.filter((path) => !path.startsWith('src/'))).toEqual([
       '.github/workflows/ci.yml',

@@ -50,6 +50,15 @@ const nodeRequire = createRequire(import.meta.url);
 const envService = new EnvService();
 const childProcessService = new ChildProcessService(envService, childProcessKillGraceMs * 5);
 
+/**
+ * The cache directory every CLI and bin child gets as `STAINLEX_CACHE_DIR`, inside the suites' scratch
+ * (release 0.1, D-6), so no e2e run writes to the user's own cache. It sits inside the repository, so
+ * the conformance builds under it resolve the fixtures' dependencies offline (D78).
+ */
+const cacheEnvironment: Readonly<Record<string, string>> = {
+  STAINLEX_CACHE_DIR: join(scratchRoot, 'cache'),
+};
+
 /** How long one child process may run before its tree is killed and the test fails. */
 const childTimeoutMs = 240_000;
 
@@ -226,7 +235,8 @@ export function withoutCheckCommandFindings(result: IJsonReport): IJsonReport['d
  * @param cwd - where it runs.
  * @param args - the command line after `stainlex`.
  * @param timeoutMs - how long it may run; defaults to one child's limit.
- * @param environment - variables to set on top of the inherited environment.
+ * @param environment - variables to set on top of the inherited environment and
+ *   `STAINLEX_CACHE_DIR`, which points into the suites' scratch unless this sets it.
  * @returns how it ended and what it printed.
  */
 export function runCli(
@@ -239,7 +249,7 @@ export function runCli(
     command: process.execPath,
     args: [cliPath, ...args],
     cwd,
-    environment,
+    environment: { ...cacheEnvironment, ...environment },
     timeoutMs,
     outputLimitChars: cliOutputLimitChars,
     isEnvironmentIsolated: false,
@@ -252,7 +262,8 @@ export function runCli(
  * @param bin - the bin's module specifier, for example `typescript/bin/tsc`.
  * @param args - its arguments.
  * @param cwd - where it runs.
- * @param environment - variables to set on top of the inherited environment.
+ * @param environment - variables to set on top of the inherited environment and
+ *   `STAINLEX_CACHE_DIR`, which points into the suites' scratch unless this sets it.
  * @returns how it ended and what it printed.
  */
 export function runBin(
@@ -265,7 +276,7 @@ export function runBin(
     command: process.execPath,
     args: [nodeRequire.resolve(bin), ...args],
     cwd,
-    environment,
+    environment: { ...cacheEnvironment, ...environment },
     timeoutMs: childTimeoutMs,
     outputLimitChars: toolOutputLimitChars,
     isEnvironmentIsolated: false,

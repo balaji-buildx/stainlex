@@ -12,7 +12,12 @@ import {
 } from '@stainlex/core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { type IDocumentedItemScenario, testTimeoutMs } from './e2e-support.js';
+import {
+  type IDocumentedItemScenario,
+  resolveSuiteScratchRoot,
+  testTimeoutMs,
+} from './e2e-support.js';
+import { toCacheConformanceDirectories } from '../../apps/cli/src/constants/conformance-directories.constant.js';
 import { scenariosDirectory } from '../../packages/conformance/src/index.js';
 
 /**
@@ -24,11 +29,12 @@ import { scenariosDirectory } from '../../packages/conformance/src/index.js';
  *
  * There is one `it` per scenario id, read from the scenarios directory when the file is collected,
  * so adding a scenario needs no edit here (plan page, "Adding a scenario"). `vitest run --project e2e
- * -t <id>` runs one. The run happens once, in `beforeAll`; the fixtures' SDKs are left in
- * `packages/conformance/.fixtures/` on purpose, because a second run in the same checkout must pass
- * without any cleanup (Review Focus 4). So this file runs without `isIsolated` (OD-68(b)), and is the
- * one e2e file that uses the shared `.fixtures/`: the others run conformance `--isolated`, so the e2e
- * files can run in parallel with this one.
+ * -t <id>` runs one. The run happens once, in `beforeAll`, with the CLI's directories: the fixtures'
+ * SDKs are built under this suite's cache directory, `<scratch>/conformance/.fixtures/`, never under
+ * the package (release 0.1, D-6), and left there on purpose, because a second run in the same checkout
+ * must pass without any cleanup (Review Focus 4). So this file runs without `isIsolated` (OD-68(b)),
+ * and is the one e2e file that reuses its built fixtures: the others run conformance `--isolated`, so
+ * the e2e files can run in parallel with this one.
  */
 
 /** The file extension of a scenario. */
@@ -119,6 +125,9 @@ describe('M2a conformance: every scenario against the TypeScript target', () => 
   const core: IStainlexCore = createStainlexCore({
     clock: new SystemClock(),
     random: new CryptoRandom(),
+    conformanceDirectories: toCacheConformanceDirectories(
+      resolveSuiteScratchRoot('m2a-conformance'),
+    ),
   });
   let report: IConformanceReport;
 

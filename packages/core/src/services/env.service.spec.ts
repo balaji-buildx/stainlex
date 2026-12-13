@@ -1,10 +1,85 @@
+import type * as nodeOs from 'node:os';
+import { isAbsolute, join, resolve } from 'node:path';
+
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { EnvService } from './env.service.js';
 
+/** The home directory `os.homedir()` answers in these specs, so a platform default is predictable. */
+const fakeHomeDirectory = join('/home', 'acme');
+
+vi.mock('node:os', async (importOriginal) => ({
+  ...(await importOriginal<typeof nodeOs>()),
+  homedir: (): string => fakeHomeDirectory,
+}));
+
+/** The real `process.platform`, restored after each spec that pretends to be another platform. */
+const realPlatform = process.platform;
+
+/**
+ * Makes `process.platform` read as another platform until {@link restorePlatform}.
+ *
+ * @param platform - the platform to pretend to be.
+ */
+function stubPlatform(platform: NodeJS.Platform): void {
+  Object.defineProperty(process, 'platform', { value: platform, configurable: true });
+}
+
+/** Puts the real `process.platform` back. */
+function restorePlatform(): void {
+  stubPlatform(realPlatform);
+}
+
 describe('EnvService', () => {
   afterEach(() => {
     vi.unstubAllEnvs();
+    restorePlatform();
+  });
+
+  it('resolves STAINLEX_CACHE_DIR before the platform default', () => {
+    stubPlatform('linux');
+    vi.stubEnv('XDG_CACHE_HOME', '/xdg');
+    vi.stubEnv('STAINLEX_CACHE_DIR', '/custom/cache');
+    expect(new EnvService().resolveCacheDirectory()).toBe(resolve('/custom/cache'));
+
+    vi.stubEnv('STAINLEX_CACHE_DIR', '');
+    expect(new EnvService().resolveCacheDirectory()).toBe(join('/xdg', 'stainlex'));
+  });
+
+  it('resolves a relative STAINLEX_CACHE_DIR to an absolute path', () => {
+    vi.stubEnv('STAINLEX_CACHE_DIR', join('relative', 'cache'));
+
+    const cacheDirectory = new EnvService().resolveCacheDirectory();
+
+    expect(cacheDirectory).toBe(join(process.cwd(), 'relative', 'cache'));
+    expect(isAbsolute(cacheDirectory)).toBe(true);
+  });
+
+  it('uses LOCALAPPDATA on win32 and XDG_CACHE_HOME else ~/.cache on linux', () => {
+    vi.stubEnv('STAINLEX_CACHE_DIR', '');
+    vi.stubEnv('LOCALAPPDATA', 'C:/Users/acme/AppData/Local');
+    vi.stubEnv('XDG_CACHE_HOME', '/xdg');
+
+    stubPlatform('win32');
+    expect(new EnvService().resolveCacheDirectory()).toBe(
+      join('C:/Users/acme/AppData/Local', 'stainlex'),
+    );
+    stubPlatform('linux');
+    expect(new EnvService().resolveCacheDirectory()).toBe(join('/xdg', 'stainlex'));
+
+    vi.stubEnv('XDG_CACHE_HOME', '');
+    expect(new EnvService().resolveCacheDirectory()).toBe(
+      join(fakeHomeDirectory, '.cache', 'stainlex'),
+    );
+  });
+
+  it('uses ~/Library/Caches on darwin', () => {
+    vi.stubEnv('STAINLEX_CACHE_DIR', '');
+    stubPlatform('darwin');
+
+    expect(new EnvService().resolveCacheDirectory()).toBe(
+      join(fakeHomeDirectory, 'Library', 'Caches', 'stainlex'),
+    );
   });
 
   it('the isolated environment keeps PATH and SYSTEMROOT and drops HTTP_PROXY, HTTPS_PROXY, NO_PROXY and NODE_OPTIONS', () => {
