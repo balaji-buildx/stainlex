@@ -390,3 +390,10 @@ serves must fail, so the suite proves it reaches Prism through that variable and
 their runtime packages (`internal/apijson/*_test.go`, `packages/param/*_test.go` and others; 11 in H `8dd4897`, 5 in
 O `f279718`, listed in the [F23](f23-go-status.md) checklist fixtures). stainlex writes none. Owner: **phase 3**
 (controller ruling), as they change neither the SDK's surface nor its behaviour.
+
+**2026-12-13 (release 0.1, task 1100): Prism bundles with esbuild, observed.** Throwaway script in `.cache/spike-1100/`.
+- **Command.** esbuild 0.28.2 API: `@stoplight/prism-cli@5.16.0/dist/index.js`, `bundle`, `platform: node`, `format: cjs`,
+  `target: node24`, `metafile`, one `onResolve` sending `jsonc-parser` to its `lib/esm/main.js`. Then `node prism.cjs mock
+  -p 4010 -h 127.0.0.1 packages/conformance/fixtures/basic/openapi.yml`. Outcome: **pass**, 10,738,386 bytes, `GET /accounts/tego`
+  returned 200 (401 without the bearer header). No `@scarf/scarf` input. The plugin is needed: `jsonc-parser`'s UMD entry
+  fails at start otherwise. Unresolved dynamic requires are runtime-only (yargs config-file `require`s, lodash probes).
