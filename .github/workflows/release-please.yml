@@ -1,0 +1,27 @@
+name: Release PR
+
+# release-please (release 0.1, R5): on each push to `main` it opens or updates the release PR, which bumps
+# `stainlexVersion` (through its `x-release-please-version` marker), `version.txt` and the manifest, and writes
+# `CHANGELOG.md`. Merging that PR creates the draft GitHub Release and its plain `v` tag. The config is
+# `release-please-config.json`.
+#
+# TODO(controller): the action's commit SHA is not recorded in raw 13 or in any workflow, so none is invented here.
+# Replace `REPLACE_WITH_FULL_COMMIT_SHA` with the full commit SHA of the `v4` release and keep the version comment;
+# `tools/release-please-config.spec.ts` ("pins the release-please action by SHA") then turns green and its
+# `it.fails` must become `it`.
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  release-please:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: googleapis/release-please-action@REPLACE_WITH_FULL_COMMIT_SHA # v4
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
