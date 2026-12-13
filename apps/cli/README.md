@@ -73,7 +73,8 @@ cosign verify ghcr.io/balaji-buildx/stainlex-monitor:<version> \
 **The release files.** Download `SHA256SUMS` and the files it lists from the GitHub Release, then check them:
 
 ```sh
-sha256sum -c SHA256SUMS
+sha256sum -c SHA256SUMS        # Linux
+shasum -a 256 -c SHA256SUMS    # macOS
 ```
 
 To report a vulnerability, see the [security policy](https://github.com/balaji-buildx/stainlex/blob/main/SECURITY.md).

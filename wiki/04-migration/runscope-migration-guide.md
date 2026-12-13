@@ -15,18 +15,12 @@ repository on GitHub or GitLab for the schedule. Every command below is checked 
 [agent guide](../../docs/agents/monitor.md); for what each Runscope field becomes, see the
 [mapping](runscope-mapping.md).
 
-**Install.** Publishing is not approved yet, so the first line works only once a release exists (replace `<version>`).
-Until then, run stainlex from a checkout of its repository. Everywhere below, `stainlex` means either; from a checkout,
-read it as `node apps/cli/dist/main.js`.
+**Install.** Install the CLI from npm, or run it without installing (replace `<version>`). Everywhere below,
+`stainlex` means the installed command.
 
 ```sh
+npm i -g @stainlex/cli
 npx --yes @stainlex/cli@<version> --version
-```
-
-```sh
-pnpm install
-pnpm build
-node apps/cli/dist/main.js --version
 ```
 
 ## 1. Export the bucket from Runscope (about 2 minutes)
@@ -155,13 +149,11 @@ This writes `.github/workflows/stainlex-monitor.yml` and never overwrites a file
 GitLab use `stainlex monitor init --ci gitlab`, which writes a job to paste into `.gitlab-ci.yml` (and see the
 [agent guide](../../docs/agents/monitor.md) section 7 for the pipeline schedule it also needs). The workflow runs every
 five minutes, runs the checks that are due, keeps its state in the CI cache and uploads the HTML report as an artifact.
-It uses the install line from the top of this page, so it needs a published release: until then, edit its `run:` line
-to install from a checkout.
+It installs with the `npx` line from the top of this page, runs `monitor setup`, and caches `.stainlex/cache`.
 
-**Scripts need Deno.** Imported scripts run in Deno, which stainlex never downloads at run time. Run `pnpm seed:deno`
-in a stainlex checkout, then set `STAINLEX_TOOLCHAIN_DENO` to the Deno it seeded and `STAINLEX_DENO_DIR` to the
-absolute path of its `.cache/deno-dir`, both locally and in CI; the generated workflow has a commented block for them.
-Without them every scripted step fails as `script`.
+**Scripts need Deno.** Imported scripts run in Deno, which `monitor run` never downloads. Run
+`stainlex monitor setup` once locally; the generated workflow runs it in CI. Without it every scripted step fails as
+`script`.
 
 Then give the workflow your secrets:
 

@@ -29,7 +29,7 @@ Cloud Run needs no bundle: its image runs `monitor serve`, which answers `POST /
 | Scripts | yes, in a Linux x64 Deno layer | no: `monitor bundle` refuses them | yes, Deno in the image |
 | Secrets | masked SAM parameters become function variables | `wrangler secret put NAME` | Secret Manager, by name |
 | No overlap | reserved concurrency 1, no retries, late fires dropped | a D1 lease | max instances 1, concurrency 1 |
-| Needs | `sam validate` first; bundle on Linux x64 or set `STAINLEX_TOOLCHAIN_DENO` | Paid plan, 30 s CPU (raw 12 G11); `STAINLEX_MONITOR_REPORT_BUCKET_NAME` names the R2 bucket on the card | private service, Cloud Scheduler OIDC, retries 0 (`monitor serve` answers 500 on a failed run); `STAINLEX_MONITOR_DEPLOY_*` inputs, so no environment name may start with that |
+| Needs | `sam validate` first; `stainlex monitor setup --platform linux-x64` before bundling | Paid plan, 30 s CPU (raw 12 G11); `STAINLEX_MONITOR_REPORT_BUCKET_NAME` names the R2 bucket on the card | private service, Cloud Scheduler OIDC, retries 0 (`monitor serve` answers 500 on a failed run); `STAINLEX_MONITOR_DEPLOY_*` inputs, so no environment name may start with that |
 
 - **One-minute floor.** Each runner fires once a minute (design §4; Workers' floor UNCONFIRMED); a check's own
   `schedule` still rules. **`STAINLEX_MONITOR_ENVIRONMENT`** (optional) runs every check in one named environment, like `--environment`.
@@ -50,6 +50,10 @@ monitor guide, section 9.
 | `Monitor/ApiModelUnavailable` | Error | A check needs the SDK model in its own environment and it could not be built. Pass `--spec` and `--config`, or run from the project. |
 | `Monitor/BundleScriptUnsupported` | Error | The target cannot run a script: Workers has no Deno, and a Lambda bundle needs a Linux x64 Deno. Use Lambda with one, Cloud Run, or CI. |
 | `Monitor/BundleTooLarge` | Error | The bundle is over the target's size cap. Remove checks or the Deno layer. |
+| `Monitor/DenoPlatformUnsupported` | Error | `monitor setup --platform` names a machine with no pinned Deno. Use one of the platforms the command lists. |
+| `Monitor/DenoDownloadMismatch` | Error | The Deno archive's SHA-256 differs from the pin, so nothing was written. Run `monitor setup` again; if it repeats, report it. |
+| `Monitor/DenoLibraryMismatch` | Error | The pinned script libraries failed their checksums or lock. Nothing was written; run `monitor setup` again. |
+| `Monitor/DenoSetupFailed` | Error | Deno could not be downloaded, unpacked or run to cache the libraries. The message names the cause; fix it and run `monitor setup` again. |
 | `Monitor/BundleRuntimeMissing` | Error | The prebuilt runtime is missing from the CLI install. Reinstall stainlex. |
 | `Monitor/RunLeaseHeld` | Warning | Workers: another run holds the lease. This run did nothing; it frees itself. |
 | `Monitor/StateConflict` | Warning | Cloud Run: the state changed while the run was going. The state was kept; the report and Slack stand. |
