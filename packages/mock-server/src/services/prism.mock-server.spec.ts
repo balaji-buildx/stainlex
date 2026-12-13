@@ -1,22 +1,14 @@
-import {
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readdirSync,
-  readFileSync,
-  rmdirSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer as createHttpServer } from 'node:http';
 import { createServer, type Server, type Socket } from 'node:net';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { mockServerHost } from '@stainlex/sdk-model';
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { shippedPrismEntry } from '../constants/shipped-prism-entry.constant.js';
 import { MockServerStartException } from '../exceptions/mock-server-start.exception.js';
 import type { ILaunchRequest } from '../interfaces/i-launch-request.js';
 import type { ILaunchedProcess } from '../interfaces/i-launched-process.js';
@@ -271,32 +263,39 @@ describe('PrismMockServer', () => {
   });
 
   it('never takes a Prism outside the repository for the shipped copy, and falls back to the installed one', async () => {
-    // Where a lookup climbing out of `dist/tree/` would land from a source checkout (review of task 1106).
-    const outsideDirectory = fileURLToPath(new URL('../../../../../prism/', import.meta.url));
-    const outsideEntry = join(outsideDirectory, 'prism.cjs');
-    const createdDirectory = !existsSync(outsideDirectory);
-    const createdEntry = !existsSync(outsideEntry);
-    mkdirSync(outsideDirectory, { recursive: true });
-    if (createdEntry) {
-      writeFileSync(outsideEntry, '');
-    }
+    // A fake checkout inside a temp directory: `<temp>/repository/packages/mock-server/src/services/`,
+    // with a stray Prism at the checkout's parent, `<temp>/prism/prism.cjs`, where a lookup climbing out
+    // of `dist/tree/` would land (review of task 1106). Nothing is written outside the temp directory.
+    const directory = mkdtempSync(join(tmpdir(), 'stainlex-prism-outside-'));
+    const moduleUrl = pathToFileURL(
+      join(
+        directory,
+        'repository',
+        'packages',
+        'mock-server',
+        'src',
+        'services',
+        'prism.mock-server.ts',
+      ),
+    );
+    const strayEntry = join(directory, shippedPrismEntry);
+    mkdirSync(dirname(strayEntry), { recursive: true });
+    writeFileSync(strayEntry, '');
+    // The shipped-copy lookup, derived as the server derives it: `dist/tree/` is four levels up.
+    const shippedPrism = join(fileURLToPath(new URL('../../../../', moduleUrl)), shippedPrismEntry);
     const launcher = new FakeProcessLauncher(true);
     try {
-      const handle = await new PrismMockServer(launcher).start(
+      const handle = await new PrismMockServer(launcher, () => null, shippedPrism).start(
         fixtureSpecPath,
         await findFreePort(),
       );
       await handle.stop();
 
-      expect(launcher.launches[0]?.args[0]).not.toBe(outsideEntry);
+      expect(shippedPrism.startsWith(join(directory, 'repository'))).toBe(true);
+      expect(launcher.launches[0]?.args[0]).not.toBe(strayEntry);
       expect(launcher.launches[0]?.args[0]).toMatch(/prism-cli[\\/]dist[\\/]index\.js$/);
     } finally {
-      if (createdEntry) {
-        rmSync(outsideEntry);
-      }
-      if (createdDirectory) {
-        rmdirSync(outsideDirectory);
-      }
+      rmSync(directory, { recursive: true, force: true });
     }
   });
 
