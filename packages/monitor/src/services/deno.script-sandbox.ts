@@ -9,6 +9,7 @@ import {
   ToolchainKind,
 } from '@stainlex/writer-kit';
 
+import { denoChildEnvironment } from '../constants/deno-setup.constant.js';
 import {
   allowedHostPattern,
   denoHeapLimitExitCodes,
@@ -53,11 +54,12 @@ const denoRunFlags: readonly string[] = [
  *
  * @remarks
  * The child is started through writer-kit's `IProcessRunner`, which production binds to core's one
- * `ChildProcessService`, so `stop` and `kill` reach it. It is environment-isolated and gets only `DENO_DIR` and
- * `NO_COLOR` on top of the few variables every child keeps, so no secret reaches the script but the variables the
- * check hands it. Deno is resolved through `IToolchain` when a script runs, never when the sandbox is built, so a run
- * with no script needs no Deno. Every failure is an outcome of kind `script`; only a missing Deno throws
- * (`IToolchain.resolve`'s `ToolchainNotFoundException`, whose hint names `stainlex monitor setup`).
+ * `ChildProcessService`, so `stop` and `kill` reach it. It is environment-isolated and gets only `DENO_DIR`,
+ * `NO_COLOR` and `DENO_NO_UPDATE_CHECK=1` on top of the few variables every child keeps, so no secret reaches the
+ * script but the variables the check hands it. Deno is resolved through `IToolchain` when a script runs, never when
+ * the sandbox is built, so a run with no script needs no Deno. Every failure is an outcome of kind `script`; only a
+ * missing Deno throws (`IToolchain.resolve`'s `ToolchainNotFoundException`, whose hint names
+ * `stainlex monitor setup`).
  */
 export class DenoScriptSandbox implements IScriptSandbox {
   private readonly denoDirectory: string;
@@ -114,7 +116,7 @@ export class DenoScriptSandbox implements IScriptSandbox {
       command: this.toolchain.resolve(ToolchainKind.deno),
       args: [...denoRunFlags, ...netFlags, this.shimPath],
       cwd: dirname(this.shimPath),
-      environment: { DENO_DIR: this.denoDirectory, NO_COLOR: '1' },
+      environment: { DENO_DIR: this.denoDirectory, NO_COLOR: '1', ...denoChildEnvironment },
       timeoutMs: Math.min(request.timeoutMs + denoStartupAllowanceMs, request.deadlineMs),
       outputLimitChars: scriptOutputLimitChars,
       isEnvironmentIsolated: true,

@@ -94,6 +94,7 @@ async function runCli(
     importRunscope: () => Promise.resolve({ ...writtenOutcome, reportText: '', fidelity: [] }),
     generate: () => Promise.resolve(writtenOutcome),
     bundle: () => Promise.resolve({ ...writtenOutcome, summary: null }),
+    setUpDeno: () => Promise.reject(new Error('unexpected')),
     explain: () => ({ checks: [] }),
     ...overrides,
   };

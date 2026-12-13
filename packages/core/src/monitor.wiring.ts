@@ -72,6 +72,7 @@ export function createMonitorMethods(
       new GcsRunReportStore(gcsClient),
       new FileRunReportStore(),
     ),
+    processRunner: pipelineParts.childProcessService,
     scriptSandbox: new DenoScriptSandbox(
       pipelineParts.childProcessService,
       new ToolchainService(new EnvService()),

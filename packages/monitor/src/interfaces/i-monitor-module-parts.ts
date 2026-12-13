@@ -2,7 +2,7 @@ import type { IMonotonicClock } from '@stainlex/conformance';
 import type { IDiagnosticsModule } from '@stainlex/diagnostics';
 import type { SpecPointerService } from '@stainlex/openapi';
 import type { YamlSourceService } from '@stainlex/source-positions';
-import type { IClock } from '@stainlex/writer-kit';
+import type { IClock, IProcessRunner } from '@stainlex/writer-kit';
 
 import type { IHttpRequester } from '../ports/http-requester.port.js';
 import type { IMonitorFileSource } from '../ports/monitor-file-source.port.js';
@@ -34,6 +34,8 @@ export interface IMonitorModuleParts {
   stateStore: IMonitorStateStore;
   /** Writes each run's HTML report and keeps the daemon's newest few. */
   reportStore: IRunReportStore;
+  /** Runs `deno cache` for `monitor setup`; production binds core's one `ChildProcessService`. */
+  processRunner: IProcessRunner;
   /** Runs the steps' before and after scripts. */
   scriptSandbox: IScriptSandbox;
   /** Lists and reads the monitors directory's files. */

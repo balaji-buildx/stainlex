@@ -267,7 +267,17 @@ export { JunitReportService } from './services/junit-report.service.js';
 export { MonitorExplainService } from './services/monitor-explain.service.js';
 export type { IDaemonPassMemory } from './interfaces/i-daemon-pass-memory.js';
 export type { IDaemonPassScope } from './interfaces/i-daemon-pass-scope.js';
-export { denoCacheLayout } from './constants/deno-setup.constant.js';
+export {
+  denoCacheArguments,
+  denoCacheLayout,
+  denoCacheLockFileName,
+  denoCacheModuleFileName,
+  denoChildEnvironment,
+} from './constants/deno-setup.constant.js';
+export { extractDenoExecutable } from './services/deno-archive.function.js';
+export type { IDenoSetupListener } from './interfaces/i-deno-setup-listener.js';
+export type { IDenoSetupOutcome } from './interfaces/i-deno-setup-outcome.js';
+export type { IDenoSetupRequest } from './interfaces/i-deno-setup-request.js';
 export { denoPins } from './constants/deno-pins.constant.js';
 export type { IDenoCacheLayout } from './interfaces/i-deno-cache-layout.js';
 export type { IDenoLibrary } from './interfaces/i-deno-library.js';

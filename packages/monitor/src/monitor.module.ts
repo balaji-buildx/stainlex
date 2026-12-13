@@ -9,6 +9,7 @@ import { createRunscopeImportService } from './runscope-import.wiring.js';
 import { runMonitorOnce } from './run-monitor-once.function.js';
 import { monitorCheckFileSchema } from './schemas/monitor-check-file.schema.js';
 import { monitorRunReportSchema } from './schemas/monitor-run-report.schema.js';
+import { DenoSetupService } from './services/deno-setup.service.js';
 import { GenerateChainService } from './services/generate-chain.service.js';
 import { GenerateStepBuilderService } from './services/generate-step-builder.service.js';
 import { MonitorExplainService } from './services/monitor-explain.service.js';
@@ -24,7 +25,7 @@ import { NoRunLease } from './services/no.run-lease.js';
  * @returns the monitor `IStainlexCore.monitor` exposes.
  * @remarks
  * The two schemas, `run` (with its state store, transitions and Slack notification, task 941), `daemon` (task 944),
- * `init`, `import runscope`, `generate`, `bundle` (M16) and `explain` are all served (pre-flight C3).
+ * `init`, `import runscope`, `generate`, `bundle` (M16), `setUpDeno` (R2) and `explain` are all served (pre-flight C3).
  */
 export function createMonitorModule(parts: IMonitorModuleParts): IMonitorCore {
   const initService = createMonitorInitService(parts);
@@ -46,6 +47,7 @@ export function createMonitorModule(parts: IMonitorModuleParts): IMonitorCore {
     random: new GlobalRandom(),
   };
   const monitorRunService = createMonitorRunner(runnerParts);
+  const denoSetupService = new DenoSetupService(parts.httpRequester, parts.processRunner);
   const monitorDaemonService = new MonitorDaemonService(monitorRunService, checkFileLoader, parts);
   return {
     checkFileSchema: monitorCheckFileSchema,
@@ -57,6 +59,7 @@ export function createMonitorModule(parts: IMonitorModuleParts): IMonitorCore {
     importRunscope: (request) => runscopeImportService.importRunscope(request),
     generate: (request) => monitorGenerateService.generate(request),
     bundle: (request) => monitorBundleService.bundle(request),
+    setUpDeno: (request, listener, signal) => denoSetupService.setUp(request, listener, signal),
     explain: (report) => monitorExplainService.explain(report),
   };
 }

@@ -88,6 +88,7 @@ export const uncalledWorkspaceWatchAndConformanceMethods: Pick<
     importRunscope: failUncalled,
     generate: failUncalled,
     bundle: failUncalled,
+    setUpDeno: failUncalled,
     explain: failUncalled,
   },
 };

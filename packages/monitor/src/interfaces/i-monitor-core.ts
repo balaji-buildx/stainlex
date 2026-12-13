@@ -1,5 +1,8 @@
 import type { SchemaObject } from 'ajv';
 
+import type { IDenoSetupListener } from './i-deno-setup-listener.js';
+import type { IDenoSetupOutcome } from './i-deno-setup-outcome.js';
+import type { IDenoSetupRequest } from './i-deno-setup-request.js';
 import type { IMonitorBundleOutcome } from './i-monitor-bundle-outcome.js';
 import type { IMonitorBundleRequest } from './i-monitor-bundle-request.js';
 import type { IMonitorDaemonRequest } from './i-monitor-daemon-request.js';
@@ -93,6 +96,23 @@ export interface IMonitorCore {
    *   load's own among them) and the bundle's summary; a refused bundle writes nothing.
    */
   bundle(request: IMonitorBundleRequest): Promise<IMonitorBundleOutcome>;
+
+  /**
+   * Downloads the pinned Deno and caches the script libraries against the pinned lock (`monitor setup`, R2): the one
+   * monitor method that uses the network on purpose (P8).
+   *
+   * @param request - the platform, the cache directory, the release URL, the registry and whether only the binary is
+   *   wanted.
+   * @param listener - hears each URL before it is fetched, so the CLI prints it first.
+   * @param signal - interrupts the download; an interrupted setup writes nothing.
+   * @returns the URLs fetched, the paths, whether it was already set up, and any `Monitor/Deno*` refusal; a refusal
+   *   is a diagnostic, never a rejection.
+   */
+  setUpDeno(
+    request: IDenoSetupRequest,
+    listener: IDenoSetupListener,
+    signal: AbortSignal,
+  ): Promise<IDenoSetupOutcome>;
 
   /**
    * Explains each failed check of a run report (`monitor explain`, design §12).

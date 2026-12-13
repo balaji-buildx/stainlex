@@ -39,6 +39,7 @@ describe('createMonitorModule (F48, task 912)', () => {
       slackNotifier: { post: () => Promise.reject(new Error('no Slack post here')) },
       stateStore: new JsonFileMonitorStateStore(new AjvCompilingValidatorSource()),
       reportStore: new FileRunReportStore(),
+      processRunner: { run: () => Promise.reject(new Error('no process runs here')) },
       scriptSandbox: { runScript: () => Promise.reject(new Error('no script runs here')) },
       fileSource: new NodeMonitorFileSource(),
       timer: new GlobalTimer(),
@@ -101,6 +102,7 @@ describe('createMonitorModule (F48, task 912)', () => {
         write: () => Promise.resolve({ isWritten: true, problem: null, isConflict: false }),
       },
       reportStore: { write: () => Promise.resolve(), prune: () => Promise.resolve() },
+      processRunner: { run: () => Promise.reject(new Error('no process runs here')) },
       scriptSandbox: { runScript: () => Promise.reject(new Error('no script runs here')) },
       fileSource: new InMemoryMonitorFileSource([
         {
