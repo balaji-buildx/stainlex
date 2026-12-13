@@ -269,14 +269,14 @@ is the dated note on the [Runscope mapping](../04-migration/runscope-mapping.md)
 of the pinned linux-x64 asset and `deno cache` through a local logging proxy; nothing published, no login.
 
 - **Frozen flag.** `deno cache --no-config --lock=deno.lock --frozen <module>` (`--frozen=true`, `--frozen-lockfile`
-  also work; `--help` lists `--frozen-lockfile`). It exits 1 with "The lockfile is out of date" when the lock lacks any
+  also work). It exits 1 with "The lockfile is out of date" when the lock lacks any
   package the module needs (an empty lock, a missing lock file) and with "Failed reading lockfile ... npm package
   'loupe' was not found" when an entry's dependency is absent. An altered integrity fails with "Tarball checksum did not
   match" (exit 1) with or without `--frozen`; `--frozen` is what refuses additions. A pristine lock passes (exit 0)
   into an empty `DENO_DIR`.
 - **Lock shape** (version `"5"`, npm-only libraries: no `remote` or `redirects`). `specifiers` maps each `npm:` import
-  to its version; `npm` holds every package in the closure, keyed `name@version`, with `integrity` and a sorted
-  `dependencies` list of bare names (`deprecated: true` appears for crypto-js 3.1.2):
+  to its version; `npm` holds every package in the closure, keyed `name@version`, with `integrity` and a
+  `dependencies` list of bare names:
 
   ```json
   { "version": "5", "specifiers": { "npm:chai@4.3.8": "4.3.8" },
