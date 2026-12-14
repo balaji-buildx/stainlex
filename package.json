@@ -22,6 +22,7 @@
     "test:parity": "pnpm build && vitest run --project parity --reporter=verbose",
     "parity:fetch": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON test/parity/fetch-spec.ts",
     "reference:fetch": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON test/reference/fetch-reference.ts",
+    "reference:pack": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON test/reference/pack-reference-sources.ts",
     "benchmark:fetch": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON test/benchmark/fetch-benchmark-spec.ts",
     "benchmark": "pnpm build && node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON test/benchmark/run-benchmark.ts",
     "format": "prettier --write .",

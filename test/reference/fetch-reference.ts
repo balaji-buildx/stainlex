@@ -8,11 +8,10 @@
 // Run by Node directly, with its built-in type stripping, so it uses only erasable TypeScript and
 // imports nothing but Node built-ins and the fetcher.
 
-import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { fetchReferenceFixture } from './reference-fetcher.ts';
+import { fetchReferenceFixture, listReferenceFixtureNames } from './reference-fetcher.ts';
 
 /** `test/reference/`: one directory per fixture, each holding a `reference.json`. */
 const referenceRoot = fileURLToPath(new URL('.', import.meta.url));
@@ -20,24 +19,12 @@ const referenceRoot = fileURLToPath(new URL('.', import.meta.url));
 /** Where the fetched files are kept: git-ignored, so none is committed. */
 const cacheRoot = join(referenceRoot, '.cache');
 
-/**
- * Lists the fixtures to fetch.
- *
- * @param requested - the fixture named on the command line, if any.
- * @returns that fixture, or every directory below `test/reference/` that holds a `reference.json`.
- */
-function listFixtureNames(requested: string | undefined): string[] {
-  if (requested !== undefined) {
-    return [requested];
-  }
-  return readdirSync(referenceRoot, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory() && entry.name !== '.cache')
-    .map((entry) => entry.name)
-    .filter((name) => readdirSync(join(referenceRoot, name)).includes('reference.json'))
-    .sort();
-}
+/** The fixture named on the command line, if any; else every fixture is fetched. */
+const requestedFixture = process.argv[2];
+const fixtureNames =
+  requestedFixture === undefined ? listReferenceFixtureNames(referenceRoot) : [requestedFixture];
 
-for (const name of listFixtureNames(process.argv[2])) {
+for (const name of fixtureNames) {
   try {
     const pinsWritten = await fetchReferenceFixture(
       join(referenceRoot, name, 'reference.json'),
