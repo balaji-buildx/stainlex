@@ -1,5 +1,5 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { join, relative, sep } from 'node:path';
+import { join, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
@@ -67,6 +67,72 @@ function listKnownFlags(page: string): Set<string> {
     ...globalFlagNames,
     ...pageCommands.flatMap((command) => command.options.map((option) => option.long)),
   ]);
+}
+
+/**
+ * The registered command a code span or code line names (`stainlex schema --result` names
+ * `schema`), or undefined when it names none.
+ */
+function findNamedCommandPath(code: string): string | undefined {
+  const words = (/stainlex((?: [a-z][\w-]*)+)/u.exec(code)?.[1] ?? '').trim().split(' ');
+  const paths = words.map((_word, index) => words.slice(0, index + 1).join(' '));
+  return paths.filter((path) => commandsByPath.has(path)).pop();
+}
+
+/**
+ * The flags a command accepts: its own, its parents' and the global flags.
+ */
+function listFlagsOfCommand(path: string): Set<string> {
+  const words = path.split(' ');
+  const lineage = words.map((_word, index) => words.slice(0, index + 1).join(' '));
+  return new Set([
+    ...globalFlagNames,
+    ...lineage.flatMap((ancestor) =>
+      (commandsByPath.get(ancestor)?.options ?? []).map((option) => option.long),
+    ),
+  ]);
+}
+
+/**
+ * The flags in a page's hand-written text that the CLI does not have.
+ *
+ * @remarks
+ * A flag in a code span or code line that also names a `stainlex <path>` command is checked
+ * against that command, its parents and the global flags, so it may appear on any page. Any other
+ * flag is checked against the page's own command and the global flags.
+ *
+ * @param page - the page, relative to `docs/cli`.
+ * @param text - the page's hand-written text.
+ */
+function findUnknownFlags(page: string, text: string): string[] {
+  const unknown: string[] = [];
+  const checkAgainst = (code: string, known: Set<string>): void => {
+    unknown.push(...(code.match(flagPattern) ?? []).filter((flag) => !known.has(flag)));
+  };
+  let isInFence = false;
+  const bareLines = text.split('\n').map((line) => {
+    if (line.startsWith('```')) {
+      isInFence = !isInFence;
+      return '';
+    }
+    const fencedPath = isInFence ? findNamedCommandPath(line) : undefined;
+    if (fencedPath !== undefined) {
+      checkAgainst(line, listFlagsOfCommand(fencedPath));
+      return '';
+    }
+    return isInFence
+      ? line
+      : line.replace(/`([^`]+)`/gu, (span, code: string) => {
+          const spanPath = findNamedCommandPath(code);
+          if (spanPath === undefined) {
+            return span;
+          }
+          checkAgainst(code, listFlagsOfCommand(spanPath));
+          return '';
+        });
+  });
+  checkAgainst(bareLines.join('\n'), listKnownFlags(page));
+  return unknown;
 }
 
 /**
@@ -142,18 +208,34 @@ describe('the CLI reference', () => {
     }
   });
 
-  it('names only flags that exist outside the generated blocks', () => {
+  it('names only flags that exist, bare ones on the page command, qualified ones on theirs', () => {
     for (const page of listCliPages()) {
-      const known = listKnownFlags(page);
-      const flags = readHandWrittenText(page).match(flagPattern) ?? [];
-
-      for (const flag of flags) {
-        expect(
-          known,
-          `${relative(repositoryRoot, join(cliDocsDirectory, page))}: ${flag}`,
-        ).toContain(flag);
-      }
+      expect(findUnknownFlags(page, readHandWrittenText(page)), page).toEqual([]);
     }
+  });
+
+  it('accepts a flag named with its command on any page', () => {
+    expect(findUnknownFlags('commands/lint.md', 'Run `stainlex schema --result` first.')).toEqual(
+      [],
+    );
+    expect(
+      findUnknownFlags('commands/lint.md', '```sh\nstainlex schema --result --format json\n```'),
+    ).toEqual([]);
+  });
+
+  it('refuses a flag named with a command that lacks it', () => {
+    expect(findUnknownFlags('commands/lint.md', 'Run `stainlex schema --bogus`.')).toEqual([
+      '--bogus',
+    ]);
+    expect(findUnknownFlags('commands/lint.md', '```sh\nstainlex schema --watch\n```')).toEqual([
+      '--watch',
+    ]);
+  });
+
+  it('refuses a bare flag the page command lacks', () => {
+    expect(findUnknownFlags('commands/schema.md', 'Pass `--bogus`.')).toEqual(['--bogus']);
+    expect(findUnknownFlags('commands/schema.md', 'Pass `--watch`.')).toEqual(['--watch']);
+    expect(findUnknownFlags('commands/lint.md', 'Pass `--result`.')).toEqual(['--result']);
   });
 
   it('names only commands the CLI registers', () => {
