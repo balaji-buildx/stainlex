@@ -45,7 +45,7 @@ export const defaultNpmRegistry = 'https://registry.npmjs.org/';
 /** The marker setup writes last into each directory it fills, holding the setup key; a matching one means set up. */
 export const denoSetupMarkerName = '.seed-key';
 
-/** The pinned lock's file name in the scratch directory `deno cache` runs in. */
+/** The pinned lock's file name, in the scratch directory `deno cache` runs in and in each script run's own. */
 export const denoCacheLockFileName = 'deno.lock';
 
 /** The module importing every script library, in the scratch directory `deno cache` runs in. */
@@ -64,13 +64,19 @@ export const denoCacheArguments: readonly string[] = [
 ];
 
 /**
+ * What Deno says when a frozen run needs a package the lock lacks (spike 1110): on `deno cache`'s stderr, and as the
+ * error a script's out-of-lock `import()` rejects with (task 1132 review).
+ */
+export const denoLockOutOfDateMarker = 'The lockfile is out of date';
+
+/**
  * What Deno prints on stderr when the frozen cache refuses the lock (spike 1110): a tarball whose checksum differs
  * from its locked integrity, a package the lock lacks, and a lock entry whose dependency is missing. Each maps to
  * `Monitor/DenoLibraryMismatch`.
  */
 export const denoLibraryRefusalMarkers: readonly string[] = [
   'Tarball checksum did not match',
-  'The lockfile is out of date',
+  denoLockOutOfDateMarker,
   'Failed reading lockfile',
 ];
 

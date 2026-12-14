@@ -12,8 +12,9 @@
 //      `.cache/deno-dir/`), with `DENO_NO_UPDATE_CHECK=1`. Frozen, Deno refuses any package or integrity the
 //      lock does not already hold (spike 1110, F48 note of 2026-12-13).
 //
-// Every run after that is offline: `deno run --no-prompt --cached-only --no-config --no-lock <script>` with
-// `DENO_DIR` set loads the libraries from the cache (observed on Windows, F48 note of 2026-12-11, spike 904).
+// Every run after that is offline: `deno run --no-prompt --cached-only --no-config --lock=<pinned lock> --frozen
+// <script>` with `DENO_DIR` set loads the libraries from the cache (spike 904; the lock since task 1132, because a
+// frozen cache holds npm metadata only for the four libraries).
 // The key covers the version, this platform's zip hash, the libraries and the lock, so a cache restored on
 // another platform, or after a lock change, misses.
 //
