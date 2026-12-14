@@ -195,9 +195,10 @@ describe('DenoScriptSandbox (F48, task 957)', () => {
       '--no-prompt',
       '--cached-only',
       '--no-config',
-      '--no-lock',
+      '--frozen',
       '--v8-flags=--max-old-space-size=128',
     ]);
+    expect(request?.args[6]).toMatch(/^--lock=.+deno\.lock$/u);
     expect(request?.args.some((argument) => argument.startsWith('--allow'))).toBe(false);
     expect(request?.args.at(-1)).toMatch(/sandbox[\\/]runscope-shim\.ts$/u);
   });
