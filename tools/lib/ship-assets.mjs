@@ -121,13 +121,20 @@ export function createAssetTreePlugin(repositoryRoot) {
  * @param {string} repositoryRoot the repository root
  * @param {string} outDirectory the bundle's `dist/`
  * @param {readonly string[]} workspacePaths the workspace paths to ship, relative to `repositoryRoot`
+ * @param {(source: string) => boolean} [isShipped] whether a file or directory under them is shipped
+ *   (default: all of it); the CLI leaves the runtimes' specs out of its published package
  */
-export async function copyWorkspaceAssets(repositoryRoot, outDirectory, workspacePaths) {
+export async function copyWorkspaceAssets(
+  repositoryRoot,
+  outDirectory,
+  workspacePaths,
+  isShipped = () => true,
+) {
   for (const workspacePath of workspacePaths) {
     await cp(
       join(repositoryRoot, workspacePath),
       join(outDirectory, shippedTreeDirectory, workspacePath),
-      { recursive: true },
+      { recursive: true, filter: isShipped },
     );
   }
 }

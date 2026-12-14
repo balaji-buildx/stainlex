@@ -9,6 +9,7 @@
   },
   "scripts": {
     "build": "pnpm -r --if-present build",
+    "pack:cli": "node apps/cli/tools/pack-cli.mjs",
     "check": "pnpm harness && pnpm lint && pnpm typecheck && pnpm build && pnpm check:toolchains && pnpm test && pnpm test:e2e",
     "check:toolchains": "node tools/check-toolchains.mjs",
     "check:matrix": "pnpm build && node tools/check-matrix.mjs",

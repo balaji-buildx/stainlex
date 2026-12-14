@@ -1,11 +1,12 @@
 /**
  * Copies the given workspace paths into `<outDirectory>/tree/`, keeping each path's repository-relative
- * layout.
+ * layout, less any file or directory `isShipped` refuses (default: none).
  */
 export function copyWorkspaceAssets(
   repositoryRoot: string,
   outDirectory: string,
   workspacePaths: readonly string[],
+  isShipped?: (source: string) => boolean,
 ): Promise<void>;
 
 /** The workspace paths the action ships, which the CLI's list extends. */

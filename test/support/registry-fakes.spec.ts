@@ -11,7 +11,8 @@ import { startFakeNpmRegistry } from './fake-npm-registry.mts';
 import { startFakePypiIndex } from './fake-pypi-index.mts';
 import { addGoModuleFromTag, startFakeGoProxy } from './go-proxy-from-tag.mts';
 import type { IFakeRegistry } from './interfaces/i-registry-fakes.js';
-import { findNpmCli, runGit, runTool } from './registry-tool-runner.mts';
+import { findNpmCli } from '../../tools/lib/npm-cli.mjs';
+import { runGit, runTool } from './registry-tool-runner.mts';
 import { buildStoredZip } from './stored-zip.mts';
 
 /**

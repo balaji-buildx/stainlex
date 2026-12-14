@@ -49,6 +49,16 @@ const cliWorkspacePaths = [
   'packages/monitor-runners/dist/runtime',
 ];
 
+/**
+ * Whether a workspace file is shipped in the CLI's tree: everything but specs. The target runtimes keep
+ * their `*.spec.ts` beside the code, and the writers already skip them, so they are dead weight in the
+ * published package, which the tarball check (task 1107) refuses to carry.
+ *
+ * @param {string} source a file or directory under a shipped workspace path
+ * @returns {boolean} `false` for a `*.spec.*` file
+ */
+const isShippedAsset = (source) => !/\.spec\.[^\\/]*$/.test(source);
+
 const packageRoot = fileURLToPath(new URL('..', import.meta.url));
 const repositoryRoot = resolve(packageRoot, '..', '..');
 
@@ -125,7 +135,7 @@ export async function buildCliBundle(outDirectory, externals) {
     metafile: true,
   });
   await copySideAssets(packageRoot, distDirectory, Object.keys(metafile.inputs));
-  await copyWorkspaceAssets(repositoryRoot, distDirectory, cliWorkspacePaths);
+  await copyWorkspaceAssets(repositoryRoot, distDirectory, cliWorkspacePaths, isShippedAsset);
   await copyGrammarFiles(repositoryRoot, distDirectory);
   await buildPrismBundle(distDirectory);
 }

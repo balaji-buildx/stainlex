@@ -21,7 +21,7 @@ import {
 import { VersionRulesService } from '../../packages/release/src/services/version-rules.service.js';
 import type { IFakeNpmRegistry } from '../support/interfaces/i-registry-fakes.js';
 import type { IScriptedGithubApi } from '../support/interfaces/i-scripted-github-api.js';
-import { findNpmCli } from '../support/registry-tool-runner.mts';
+import { findNpmCli } from '../../tools/lib/npm-cli.mjs';
 import { replaceOnce } from '../support/replace-once.mjs';
 import { copyFixture, repositoryRoot, runJson, runTool } from './e2e-support.js';
 import type { IF39ReleaseRepository } from './interfaces/i-f39-release-repository.js';
