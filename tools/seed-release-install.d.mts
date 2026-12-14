@@ -10,6 +10,9 @@ import type { IToolchainPackageLock } from '../apps/action/tools/toolchain-lockf
 /** The pnpm script that seeds the release-install caches. */
 export const seedCommand: string;
 
+/** The registry the seed fetches from, without a trailing slash; npm keys the seeded cache by its URLs. */
+export const registryUrl: string;
+
 /** Computes the cache key: the shrinkwrap's integrity list, the Deno pins, the two zips' hashes and the lock. */
 export function computeReleaseInstallCacheKey(
   shrinkwrap: IToolchainPackageLock,

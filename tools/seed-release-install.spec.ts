@@ -224,6 +224,7 @@ describe('the release install seed', () => {
     expect(steps).toHaveLength(1);
     expect(steps[0]?.args.slice(0, 3)).toEqual(['ci', '--cache', join(root, '.cache/npm-release')]);
     expect(steps[0]?.args).not.toContain('install');
+    expect(steps[0]?.args).toContain('https://registry.npmjs.org/');
     expect(steps[0]?.cwd).toMatch(/package$/u);
   });
 

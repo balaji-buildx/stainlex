@@ -160,6 +160,8 @@ jobs:
   #      uv, Python and Go on the runner (D97, D103).
   #   5. `go-checks`: the Go vet, build and gofmt gate and the Go 1.22.12 conformance matrix (M5b task 468),
   #      alone because it runs ~13 minutes beside the other Go files; it has its own `timeoutMinutes`.
+  #   6. `release-tarball`: the packed CLI installed offline with npm from the release-install seed and run
+  #      from its install (release 0.1, R3, task 1122); `release.yml` runs the same shard.
   # Every file under `test/e2e` belongs to exactly one shard: `tools/ci-e2e-shards.spec.ts` fails otherwise.
   e2e:
     name: E2E ${{ matrix.shard.name }}
@@ -179,6 +181,8 @@ jobs:
           - name: go-checks
             files: m5-go-checks
             timeoutMinutes: 90
+          - name: release-tarball
+            files: release-tarball
     runs-on: ubuntu-latest
     timeout-minutes: ${{ matrix.shard.timeoutMinutes || 60 }}
     steps:
@@ -206,6 +210,41 @@ jobs:
         env:
           pnpm_config_store_dir: ${{ runner.temp }}/sdk-seed/store
           pnpm_config_cache_dir: ${{ runner.temp }}/sdk-seed/cache
+      # The `release-tarball` shard installs the packed CLI offline from the npm cache `pnpm seed:release-install`
+      # fills. As for the Deno seed in `build-and-unit`, the key is the one the tool computes and records in
+      # its `.seed-key` marker (the shrinkwrap's integrity list, the Deno pins and the lock), read after
+      # `pnpm build` because the tool imports `@stainlex/monitor`, and saved right after the seed. A miss
+      # seeds once, online; the suite then runs offline.
+      - name: Compute the release-install seed cache key
+        if: matrix.shard.name == 'release-tarball'
+        id: release-install-seed-key
+        run: |
+          node --input-type=module -e "
+          import { planReleaseInstallSeed } from './tools/seed-release-install.mjs';
+          console.log('key=' + planReleaseInstallSeed(process.cwd()).cacheKey);
+          " >> "$GITHUB_OUTPUT"
+      - name: Restore the release-install seed
+        if: matrix.shard.name == 'release-tarball'
+        id: release-install-seed-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            .cache/npm-release
+            .cache/deno-archive
+            .cache/deno-registry
+          key: release-install-${{ steps.release-install-seed-key.outputs.key }}
+      - name: Seed the release install
+        if: matrix.shard.name == 'release-tarball' && steps.release-install-seed-cache.outputs.cache-hit != 'true'
+        run: pnpm seed:release-install
+      - name: Save the release-install seed
+        if: matrix.shard.name == 'release-tarball' && steps.release-install-seed-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            .cache/npm-release
+            .cache/deno-archive
+            .cache/deno-registry
+          key: ${{ steps.release-install-seed-cache.outputs.cache-primary-key }}
       # The `python-go` shard's toolchains and offline caches (the Pythons, Go, wheelhouse, Go modules and
       # reference SDKs), the same action `build-and-unit` uses.
       - name: Set up the toolchains and seeds
