@@ -9,11 +9,11 @@ milestone: release 0.1
 
 Every new user-facing name that release 0.1 adds, with the current choice, a recommendation and alternatives, for the
 maintainer to pick ([release 0.1 plan](release-0.1-plan-v1.md), task 1153). **Decided by the maintainer 2026-12-14:
-every row on this page is kept as recommended** ("names are fine, approved"; task 1154 was docs only). The form follows the [M13 names page](phase-3/m13-monitor-names-to-confirm-v1.md).
+every row on this page is kept as recommended** ("names are fine, approved"; task 1154 was docs only). The form follows the [M13 names page](../phase-3/m13-monitor-names-to-confirm-v1.md).
 
 Every name below was taken from the code on `release/0.1`; the "Where" cells were re-checked against it on 2026-12-14. A user types a user-facing name, and renaming one after the release breaks a script, a
 Dockerfile or an alert rule, so section 1 is the priority; the code names in section 2 cost only a refactor. The rules
-are in [naming conventions](conventions/naming-conventions-v1.md).
+are in [naming conventions](../conventions/naming-conventions-v1.md).
 
 ## 1. User-facing names (priority) - decided: all kept
 
@@ -64,7 +64,7 @@ printed in reports and matched by alert rules, so settle it before the release.
 The maintainer kept every user-facing row below on 2026-12-14, including the `monitor init --ci` alias. The pages' internal
 code names are deferred until after 0.1.0 (see each page's status).
 
-### 3.1 M13: [monitor names to confirm](phase-3/m13-monitor-names-to-confirm-v1.md), section 1
+### 3.1 M13: [monitor names to confirm](../phase-3/m13-monitor-names-to-confirm-v1.md), section 1
 
 | Group | Names (kept) |
 |---|---|
@@ -76,7 +76,7 @@ code names are deferred until after 0.1.0 (see each page's status).
 | 1.6 run-report fields (7) | `logLines`, `scriptsRun`, `scriptsPassed`, `overlapSkipped`, `missedRuns`, `recovered`, `maxAttempts` |
 | 1.7 diagnostic codes (21) | `Monitor/ApiModelUnavailable` through `Monitor/StateUnreadable`, listed on the M13 page; `Monitor/OperationUnknown` may merge into `Monitor/OperationNotFound` |
 
-### 3.2 M16: [serverless runners names to confirm](phase-3/m16-serverless-runners-names-to-confirm-v1.md), section 1
+### 3.2 M16: [serverless runners names to confirm](../phase-3/m16-serverless-runners-names-to-confirm-v1.md), section 1
 
 | Group | Names (kept) | Settled earlier (2026-12-12) |
 |---|---|---|

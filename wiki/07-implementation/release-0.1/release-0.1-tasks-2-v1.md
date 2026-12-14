@@ -29,7 +29,7 @@ Stainless and native `stainless.yml` migration. Paths are under `packages/monito
   entry, and deletes the DENO_DIR on any difference. (b) If the variable is ignored, 1114 writes an `.npmrc` with
   `registry=` into its scratch directory. (d) If the fake fails, 1123's setup case serves only the Deno zip and runs
   `deno cache` against 1120's seeded tarballs.
-- **Files.** A dated note on [F48](../02-spec/f48-stainlex-monitor.md). **Commit:** `docs(wiki): Deno setup downloads,
+- **Files.** A dated note on [F48](../../02-spec/f48-stainlex-monitor.md). **Commit:** `docs(wiki): Deno setup downloads,
   observed (R2)`. **Depends on:** D-14. **Produces:** the flag, the lock shape, the hosts and the request list for
   1111, 1114, 1120, 1123.
 

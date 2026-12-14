@@ -18,8 +18,8 @@ milestone: release 0.1
 source". Stainlex is the open-source SDK generator with the full functionality of Stainless and native `stainless.yml`
 migration.
 
-**Spec.** The [release 0.1 plan](release-0.1-plan-v1.md) (R-1 to R-21, R0-R8); [F39](../02-spec/f39-publishing.md)
-for the npm rules (first publish by hand, idempotent publish); [F48](../02-spec/f48-stainlex-monitor.md) for the
+**Spec.** The [release 0.1 plan](release-0.1-plan-v1.md) (R-1 to R-21, R0-R8); [F39](../../02-spec/f39-publishing.md)
+for the npm rules (first publish by hand, idempotent publish); [F48](../../02-spec/f48-stainlex-monitor.md) for the
 monitor. A ruling against a recommendation under "Decisions for the maintainer" changes the named briefs before
 dispatch. The branch is the release integration branch the controller names, from `main` `67372afc`; lanes stack on it
 in `C:/AtoaWorkspace/stainlex/worktrees/release-lane-*`, checked free first. Website tasks run in
@@ -27,8 +27,8 @@ in `C:/AtoaWorkspace/stainlex/worktrees/release-lane-*`, checked free first. Web
 
 ## Global constraints
 
-- **Every M13 and M16 global constraint holds** ([M13 plan](phase-3/m13-monitor-plan-v1.md) and
-  [M16 plan](phase-3/m16-serverless-runners-plan-v1.md) "Global constraints"): code limits (300 counted lines a file,
+- **Every M13 and M16 global constraint holds** ([M13 plan](../phase-3/m13-monitor-plan-v1.md) and
+  [M16 plan](../phase-3/m16-serverless-runners-plan-v1.md) "Global constraints"): code limits (300 counted lines a file,
   60 a function, complexity 8), code style (`I`-prefixed interfaces in `interfaces/`, enums, typed `DomainException`s,
   detailed JSDoc, no `any`, no inline object types, no `eslint-disable`), placement, ports not globals, diagnostics
   first in F4, wiki and commit rules. This list adds to them.
@@ -158,7 +158,7 @@ are right-sized, each with its own test cycle.
 ## R0. Prerequisites (maintainer checklist)
 
 - [ ] **R0.1 The name.** Run the quick trademark search (USPTO, EUIPO, the Indian IP office) and send the result; the
-  controller records D140 in the [phase 3 decision log](../06-decisions/decision-log-phase-3.md), closing D10 (R-7).
+  controller records D140 in the [phase 3 decision log](../../06-decisions/decision-log-phase-3.md), closing D10 (R-7).
   Blocks only on a conflict.
 - [ ] **R0.2 The repo goes public** on publishing day (R8 1171), not before.
 - [ ] **R0.3 The npm org** `stainlex`: add a second owner or record 2FA recovery codes offline.
@@ -180,7 +180,7 @@ are right-sized, each with its own test cycle.
 - **Pass.** It answers the request and the metafile has no `@scarf/scarf` input; record the bundle's size.
 - **Fallback.** R-8's fallback: Prism stays an exact-pinned dependency and `PrismMockServer` spawns it with
   `SCARF_ANALYTICS=false` (1106's fallback branch).
-- **Files.** A dated note on [F35](../02-spec/f35-tests-and-mock-server-status.md) with the command and outcome.
+- **Files.** A dated note on [F35](../../02-spec/f35-tests-and-mock-server-status.md) with the command and outcome.
   **Commit:** `docs(wiki): Prism bundled with esbuild, observed (R1)`. **Depends on:** —. **Produces:** 1106's branch.
 
 ### Task 1101: one version constant (M)

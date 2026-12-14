@@ -152,8 +152,8 @@ functionality of Stainless and native `stainless.yml` migration.
 - **Files.** `wiki/07-implementation/release-0.1-names-to-confirm-v1.md` (create; the M13 names page's form): `monitor
   setup`, `--platform`, `STAINLEX_CACHE_DIR`, `STAINLEX_DENO_RELEASE_URL`, the four `Monitor/Deno*` codes,
   `daemon-health.json` and its fields, `stainlexVersion`, `pnpm pack:cli`, the image name; plus a list of the open
-  user-facing rows of the [M13](phase-3/m13-monitor-names-to-confirm-v1.md) and
-  [M16](phase-3/m16-serverless-runners-names-to-confirm-v1.md) pages (R6.3); the folder index row (controller).
+  user-facing rows of the [M13](../phase-3/m13-monitor-names-to-confirm-v1.md) and
+  [M16](../phase-3/m16-serverless-runners-names-to-confirm-v1.md) pages (R6.3); the folder index row (controller).
 - **Commit:** `docs(wiki): release 0.1 names to confirm (R6)`. **Depends on:** —.
 
 ### Task 1154: apply the names ruling (size after the ruling)
@@ -175,6 +175,6 @@ functionality of Stainless and native `stainless.yml` migration.
 - **Do.** The full gate (`pnpm check`, `pnpm test` at `--maxWorkers=2`, `pnpm typecheck`, lint), the determinism
   compare against `main` `67372afc`, `release-tarball.e2e.spec.ts` on Windows, `pnpm pack:cli` with its checks,
   `python tools/verify-wiki.py`, `python tools/generate-exports.py`; dated notes on F42 and F48 that release 0.1 is
-  built, pending R8; task 992's row on the [M13 tasks 3](phase-3/m13-monitor-plan-tasks-3-v1.md) page noted as
+  built, pending R8; task 992's row on the [M13 tasks 3](../phase-3/m13-monitor-plan-tasks-3-v1.md) page noted as
   carried by this plan.
 - **Commit:** `chore(release): the release 0.1 gate (R6)`. **Depends on:** every repository task.
