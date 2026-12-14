@@ -342,8 +342,7 @@ describe('the release workflow', () => {
     expect(gate?.passesSecrets).toBe(false);
     expect(listJobsAfter(releaseJobs, 'gate')).toContain('build');
     expect(ciWorkflow.hasIn(['on', 'workflow_call'])).toBe(true);
-    // TODO(1123): uncomment once task 1123 adds the `release-tarball` e2e shard to ci.yml.
-    // expect(ciText).toMatch(/^ {10}- name: release-tarball$/mu);
+    expect(ciText).toMatch(/^ {10}- name: release-tarball$/mu);
   });
 
   it('refuses a version that differs from stainlexVersion', () => {
