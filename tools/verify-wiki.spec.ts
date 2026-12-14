@@ -53,6 +53,16 @@ describe('verify-wiki: which markdown is a wiki page', () => {
     ).toEqual(['skipped', 'checked', 'checked']);
   });
 
+  it('skips the packed CLI output under apps/cli/release/, and no other markdown beside it', () => {
+    expect(
+      classify([
+        'apps/cli/release/README.md',
+        'apps/cli/release/dist/tree/packages/targets/typescript/runtime/src/internal/qs/README.md',
+        'apps/cli/docs/release/notes.md',
+      ]),
+    ).toEqual(['skipped', 'skipped', 'checked']);
+  });
+
   it('checks markdown under any other dist/ or runtime/ directory: only the runtime trees and the action bundle are skipped', () => {
     expect(
       classify([
