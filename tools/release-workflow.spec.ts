@@ -1,6 +1,7 @@
 import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
@@ -620,6 +621,76 @@ describe('the github-release job', () => {
     expect(script.indexOf('gh release upload')).toBeLessThan(script.indexOf('--draft=false'));
     expect(listJobsAfter(releaseJobs, 'image')).toContain('github-release');
     expect(listJobsAfter(releaseJobs, 'npm')).toContain('github-release');
+  });
+
+  /**
+   * Runs the publish step's script with bash against a stand-in `gh` that serves a draft release, so the re-run
+   * paths run for real. The stand-in logs each `release` call (verb and arguments) to stdout.
+   *
+   * @param attachedContent - what the release already holds, by asset name; `{}` for a fresh draft.
+   * @returns the script's exit status and what the stand-in `gh` logged.
+   */
+  function runPublishScript(attachedContent: Readonly<Record<string, string>>): {
+    status: number | null;
+    log: string;
+  } {
+    const version = '0.1.0';
+    const base = mkdtempSync(join(tmpdir(), 'release-job-'));
+    const local = join(base, 'local');
+    const remote = join(base, 'remote');
+    mkdirSync(local);
+    mkdirSync(remote);
+    writeFileSync(join(local, `stainlex-cli-${version}.tgz`), 'new tarball');
+    writeFileSync(join(local, 'SHA256SUMS'), 'new sums');
+    for (const [name, content] of Object.entries(attachedContent)) {
+      writeFileSync(join(remote, name), content);
+    }
+    const names = Object.keys(attachedContent).join('\n');
+    const standIn = [
+      'gh() {',
+      '  echo "gh $*"',
+      '  if [[ "$1 $2" == "release view" ]]; then',
+      '    if [[ "$*" == *isDraft* ]]; then echo true; else printf "%b\n" "$GH_ASSETS"; fi',
+      '  fi',
+      '  if [[ "$1 $2" == "release download" ]]; then',
+      '    cp "$GH_REMOTE/$5" "$7/$5"',
+      '  fi',
+      '}',
+    ].join('\n');
+    const exports = [
+      `export VERSION='${version}' DRY_RUN='false'`,
+      `export GH_ASSETS='${names}' GH_REMOTE='${remote.replaceAll(sep, '/')}'`,
+    ].join('\n');
+    const script = `${exports}\n${standIn}\ncd '${local.replaceAll(sep, '/')}'\n${publishStep?.run ?? ''}`;
+    const result = spawnSync('bash', ['-c', script], { encoding: 'utf8' });
+    return { status: result.status, log: result.stdout };
+  }
+
+  it('skips an attached asset whose SHA-256 matches and still publishes', () => {
+    const outcome = runPublishScript({
+      'stainlex-cli-0.1.0.tgz': 'new tarball',
+      SHA256SUMS: 'new sums',
+    });
+    expect(outcome.status).toBe(0);
+    expect(outcome.log).not.toContain('release upload');
+    expect(outcome.log).toContain('release edit v0.1.0 --draft=false');
+  });
+
+  it('uploads what is missing on a fresh draft', () => {
+    const outcome = runPublishScript({});
+    expect(outcome.status).toBe(0);
+    expect(outcome.log).toContain('release upload v0.1.0 stainlex-cli-0.1.0.tgz');
+    expect(outcome.log).toContain('release upload v0.1.0 SHA256SUMS');
+  });
+
+  it('refuses an attached asset that differs, and leaves the release a draft', () => {
+    const outcome = runPublishScript({
+      'stainlex-cli-0.1.0.tgz': 'stale tarball',
+      SHA256SUMS: 'new sums',
+    });
+    expect(outcome.status).not.toBe(0);
+    expect(outcome.log).not.toContain('release upload');
+    expect(outcome.log).not.toContain('--draft=false');
   });
 
   it('leaves the release a draft in a dry run', () => {

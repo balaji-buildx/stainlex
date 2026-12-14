@@ -403,13 +403,16 @@ jobs:
   # Attaches the `build` job's tarball and `SHA256SUMS` to the draft Release release-please created on the tag
   # `v<version>` (R-15), then publishes that draft. It is the last job: it waits for `npm` and `image`, so a Release
   # is never public for a version whose npm package or image failed to publish. It needs no checkout: `gh` is told
-  # the repository with `--repo`, and the only files it handles are the artefact's. A dry run verifies the files and
+  # the repository with `GH_REPO`, and the only files it handles are the artefact's. A dry run verifies the files and
   # checks that the draft is there, but uploads nothing and leaves it a draft.
   #
   # The assets keep the names `build` gave them (`stainlex-cli-<version>.tgz`, `SHA256SUMS`), which are the names
   # `SHA256SUMS` lists, so the documented `sha256sum -c SHA256SUMS` works on a download of the Release. Raw 13 and
-  # the plan do not allow `--clobber`, so a re-run checks first: an asset already attached is skipped, never
-  # replaced, and un-drafting a Release that is already public is a no-op.
+  # the plan do not allow `--clobber`, so a re-run checks first: an asset already attached is downloaded and
+  # compared by SHA-256 with ours. A match is skipped; a difference fails the job before the draft is published,
+  # so a stale asset from an earlier run is never published beside this run's `SHA256SUMS`, and a person deletes
+  # it on purpose. Un-drafting a Release that is already public is a no-op. A dry run needs the draft to exist,
+  # so it fails before release-please has opened one.
   github-release:
     name: Attach the assets and publish the release
     needs: [npm, image]
@@ -450,7 +453,15 @@ jobs:
           attached="$(gh release view "${tag}" --json assets --jq '.assets[].name')"
           for asset in "stainlex-cli-${VERSION}.tgz" SHA256SUMS; do
             if grep -qxF -- "${asset}" <<< "${attached}"; then
-              echo "${asset} is already attached to ${tag}; skipped."
+              existing_dir="$(mktemp -d)"
+              gh release download "${tag}" --pattern "${asset}" --dir "${existing_dir}"
+              ours="$(sha256sum "${asset}" | cut -d ' ' -f 1)"
+              theirs="$(sha256sum "${existing_dir}/${asset}" | cut -d ' ' -f 1)"
+              if [[ "${ours}" != "${theirs}" ]]; then
+                echo "${asset} on ${tag} differs from this run's (attached ${theirs}, ours ${ours}); delete it and re-run." >&2
+                exit 1
+              fi
+              echo "${asset} is already attached to ${tag} and identical; skipped."
             else
               gh release upload "${tag}" "${asset}"
             fi
