@@ -130,13 +130,18 @@ describe('DenoScriptSandbox pinned lock (R2, R-18)', () => {
       }
       cpSync(seededNpmCache, join(denoDirectory, 'npm'), { recursive: true });
       // A frozen `deno cache` writes `registry.json` only for the libraries the module imports (task 1132), so the
-      // transitive packages keep their tarballs but lose their metadata.
+      // transitive packages keep their tarballs but lose their metadata. A fresh seed is already in that shape and an
+      // older one still holds the metadata, so a missing file is fine; a missing package is not.
       const libraryNames = new Set(denoPins.libraries.map(({ specifier }) => specifier));
       Object.keys(denoPins.lock.npm)
         .filter((key) => !libraryNames.has(`npm:${key}`))
         .map((key) => key.slice(0, key.lastIndexOf('@')))
         .forEach((name) => {
-          rmSync(join(denoDirectory, 'npm', registryFolder, name, 'registry.json'));
+          const packageDirectory = join(denoDirectory, 'npm', registryFolder, name);
+          if (!existsSync(packageDirectory)) {
+            throw new Error(`The seeded cache lacks ${name}; run \`pnpm seed:deno\`.`);
+          }
+          rmSync(join(packageDirectory, 'registry.json'), { force: true });
         });
     });
 
