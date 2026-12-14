@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
@@ -17,7 +17,6 @@ function readRepositoryFile(relativePath: string): string {
 
 const dockerfile = readRepositoryFile('docker/monitor/Dockerfile');
 const compose = readRepositoryFile('docker/monitor/compose.example.yml');
-const dockerIgnore = readRepositoryFile('.dockerignore');
 
 /** The Dockerfile's instruction lines: comments and blank lines dropped. */
 const dockerfileInstructions = dockerfile
@@ -25,26 +24,76 @@ const dockerfileInstructions = dockerfile
   .filter((line) => line.trim() !== '' && !line.trimStart().startsWith('#'))
   .join('\n');
 
+/** The seed stage's instructions: from its `FROM` up to the next stage's. */
+const seedStage = dockerfileInstructions.slice(
+  dockerfileInstructions.indexOf(' AS seed\n'),
+  dockerfileInstructions.lastIndexOf('\nFROM '),
+);
+
+/** The runtime stage's instructions: from the last `FROM` to the end. */
+const runtimeStage = dockerfileInstructions.slice(dockerfileInstructions.lastIndexOf('\nFROM '));
+
+/** The base every stage builds on: the version tag, then the image index digest. */
+const pinnedBaseImage = /^node:24\.22\.2-bookworm-slim@sha256:[0-9a-f]{64}$/u;
+
 describe('the monitor daemon image files', () => {
-  it('runs the daemon with the state on /state', () => {
-    expect(dockerfileInstructions).toContain('VOLUME /state');
-    expect(dockerfileInstructions).toContain(
-      'ENTRYPOINT ["node", "/app/apps/cli/dist/main.js", "monitor", "daemon", "--state", "/state/state.json"]',
+  it('installs the CLI from the packed tarball and copies no checkout', () => {
+    const install = 'npm install -g --ignore-scripts /tmp/stainlex-cli.tgz';
+    expect(seedStage).toContain(install);
+    expect(runtimeStage).toContain(install);
+    // The build context is docker/monitor/: only the tarball and the health script are taken from it.
+    const contextSources = [
+      ...dockerfileInstructions.matchAll(/^COPY (?!--from=)(?:--\S+ )*(\S+) /gmu),
+      ...dockerfileInstructions.matchAll(/--mount=type=bind,source=([^,\s]+)/gu),
+    ].map((match) => match[1]);
+    expect(new Set(contextSources)).toEqual(new Set(['stainlex-cli.tgz', 'healthcheck.mjs']));
+    expect(dockerfileInstructions).not.toMatch(/\/app\b|pnpm|corepack|COPY \. /u);
+    expect(existsSync(join(repositoryRoot, '.dockerignore'))).toBe(false);
+    expect(readRepositoryFile('.gitignore')).toMatch(/^docker\/monitor\/\*\.tgz$/mu);
+  });
+
+  it('seeds Deno with stainlex monitor setup', () => {
+    expect(dockerfileInstructions).toMatch(/^FROM --platform=linux\/amd64 node:\S+ AS seed$/mu);
+    expect(seedStage).toContain('STAINLEX_CACHE_DIR=/opt/stainlex-cache');
+    expect(seedStage).toMatch(/^RUN stainlex monitor setup$/mu);
+    expect(runtimeStage).toContain(
+      'COPY --from=seed --chown=node:node /opt/stainlex-cache /opt/stainlex-cache',
+    );
+    expect(runtimeStage).toContain('STAINLEX_CACHE_DIR=/opt/stainlex-cache');
+    // monitor setup downloads and checks the pinned Deno itself (D-11): no second pin, no hand download.
+    expect(dockerfileInstructions).not.toMatch(/\bdeno[-@ /]v?\d+\.\d+\.\d+|curl|sha256sum/u);
+  });
+
+  it('runs stainlex monitor daemon with the state on /state', () => {
+    expect(runtimeStage).toContain('VOLUME /state');
+    expect(runtimeStage).toContain('WORKDIR /work');
+    expect(runtimeStage).toContain(
+      'ENTRYPOINT ["stainlex", "monitor", "daemon", "--state", "/state/state.json"]',
     );
   });
 
-  it('takes the Deno version from the pins', () => {
-    expect(dockerfileInstructions).toContain(
-      'COPY packages/monitor/src/constants/deno-pins.constant.ts',
+  it('checks health with the health script', () => {
+    expect(runtimeStage).toContain('COPY healthcheck.mjs /opt/stainlex/healthcheck.mjs');
+    // The grace before the daemon's first health write is the start period, not the script (D-9).
+    expect(runtimeStage).toMatch(
+      /^HEALTHCHECK --interval=60s --timeout=10s --start-period=2m --retries=3 CMD \["node", "\/opt\/stainlex\/healthcheck\.mjs"\]$/mu,
     );
-    expect(dockerfileInstructions).toContain('seed.releaseUrl');
-    expect(dockerfileInstructions).toContain('linux.sha256');
-    expect(dockerfileInstructions).not.toMatch(/\bdeno[-@ /]v?\d+\.\d+\.\d+/u);
-    expect(dockerfileInstructions).toContain(
-      'COPY --chown=node:node .cache/deno-dir /opt/deno-dir',
+    expect(dockerfileInstructions.match(/^HEALTHCHECK /gmu)).toHaveLength(1);
+    // The script's default file is the one the daemon writes beside /state/state.json.
+    expect(readRepositoryFile('docker/monitor/healthcheck.mjs')).toContain(
+      "const defaultHealthPath = '/state/daemon-health.json';",
     );
-    expect(dockerfileInstructions).toContain('DENO_DIR=/opt/deno-dir');
-    expect(dockerfileInstructions).toContain('STAINLEX_DENO_DIR=/opt/deno-dir');
+  });
+
+  it('labels the image with source, version, licence and revision', () => {
+    expect(runtimeStage).toMatch(/^ARG VERSION$/mu);
+    expect(runtimeStage).toMatch(/^ARG REVISION$/mu);
+    expect(runtimeStage).toContain(
+      'org.opencontainers.image.source="https://github.com/balaji-buildx/stainlex"',
+    );
+    expect(runtimeStage).toMatch(/org\.opencontainers\.image\.version="\$\{VERSION\}"/u);
+    expect(runtimeStage).toContain('org.opencontainers.image.licenses="AGPL-3.0-or-later"');
+    expect(runtimeStage).toMatch(/org\.opencontainers\.image\.revision="\$\{REVISION\}"/u);
   });
 
   it('runs as a non-root user', () => {
@@ -52,38 +101,23 @@ describe('the monitor daemon image files', () => {
     expect(userLines.at(-1)).toBe('USER node');
   });
 
-  it('pins the base image to a version tag, never latest', () => {
+  it('pins the base image to a version tag and a digest, never latest', () => {
     const baseImages = [
       ...dockerfileInstructions.matchAll(/^FROM (?:--platform=\S+ )?(\S+)/gmu),
     ].map((match) => match[1] ?? '');
-    expect(baseImages.length).toBeGreaterThan(0);
-    for (const image of baseImages) {
-      expect(image).toMatch(/^node:\d+\.\d+\.\d+-/u);
-    }
-  });
-
-  it('copies the sandbox shim and the templates', () => {
-    // Both ride along in the whole /app copy; the build stage must not exclude either from the context.
-    expect(dockerfileInstructions).toContain('COPY . .');
-    expect(dockerfileInstructions).toContain('COPY --from=build --chown=node:node /app /app');
-    expect(dockerfile).toContain('packages/monitor/sandbox/runscope-shim.ts');
-    expect(dockerfile).toContain('packages/monitor/templates/');
-    expect(dockerIgnore).not.toMatch(/^\/?packages\/monitor\/(sandbox|templates)/mu);
-    expect(readRepositoryFile('packages/monitor/sandbox/runscope-shim.ts')).not.toBe('');
+    expect(baseImages).toHaveLength(2);
+    expect(baseImages[0]).toMatch(pinnedBaseImage);
+    expect(baseImages[1]).toBe(baseImages[0]);
   });
 
   it('bakes no secret or .env into the image', () => {
-    expect(dockerIgnore).toMatch(/^\.env\*$/mu);
-    expect(dockerIgnore).toContain('node_modules');
-    expect(dockerIgnore).toContain('.cache/*');
-    expect(dockerIgnore).toContain('!.cache/deno-dir');
     expect(dockerfileInstructions).not.toMatch(
       /\bENV\b[^\n]*(WEBHOOK|TOKEN|SECRET|PASSWORD|KEY)/iu,
     );
     expect(dockerfileInstructions).not.toMatch(
       /\bARG\b[^\n]*(WEBHOOK|TOKEN|SECRET|PASSWORD|KEY)/iu,
     );
-    expect(dockerfileInstructions).not.toMatch(/COPY[^\n]*\.env/u);
+    expect(dockerfileInstructions).not.toMatch(/\.env\b|\.npmrc/u);
     expect(compose).toContain('env_file:');
     expect(compose).not.toMatch(/https:\/\/hooks\.slack\.com/u);
   });
