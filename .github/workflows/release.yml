@@ -5,11 +5,12 @@ name: Release
 #   gh workflow run Release --ref v<version> -f version=<version>
 # `dry-run` defaults to true, so a run publishes nothing unless it is unticked on purpose.
 #
-# `rehearse` (default false) is a private rehearsal of the image push and signing before launch (runbook 1173b). With
+# `rehearse` (default false) is a private rehearsal of the image push and signing before launch (runbook 1173). With
 # it ticked, the image job logs in, pushes, checks the layers, signs and verifies for real, but only to the separate
 # repository `ghcr.io/balaji-buildx/stainlex-monitor-rehearsal`, under the one tag `rehearsal-<run id>`; it never
-# touches the real repository. The npm and github-release jobs are skipped, so a rehearsal never publishes to npm and
-# never un-drafts. It must run with `dry-run` ticked: the `version` job refuses `rehearse` with `dry-run` unticked.
+# touches the real repository. The npm and github-release jobs run their dry-run paths, so one run checks every job: a
+# rehearsal never publishes to npm and never un-drafts. It must run with `dry-run` ticked: the `version` job refuses
+# `rehearse` with `dry-run` unticked.
 #
 # The tag ref matters beyond the version check: cosign's keyless identity is this file at the run's ref, and the
 # docs tell users to verify the image against `.github/workflows/release.yml@refs/tags/v<version>`.
@@ -162,11 +163,10 @@ jobs:
   # Once 1175 deletes it, npm trusted publishing (OIDC) publishes with the job's id-token instead: the trusted
   # publisher on npmjs.com names this workflow and this Environment. `id-token: write` is needed either way,
   # because `--provenance` signs with that token.
-  # A rehearsal skips the job entirely.
+  # A rehearsal (always a dry run) runs the dry-run path.
   npm:
     name: Publish to npm
     needs: build
-    if: ${{ !inputs.rehearse }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: npm-first-publish
@@ -414,11 +414,10 @@ jobs:
   # so a stale asset from an earlier run is never published beside this run's `SHA256SUMS`, and a person deletes
   # it on purpose. Un-drafting a Release that is already public is a no-op. A dry run needs the draft to exist,
   # so it fails before release-please has opened one.
-  # A rehearsal skips the job entirely: it never uploads or un-drafts.
+  # A rehearsal (always a dry run) runs the dry-run path: it never uploads or un-drafts.
   github-release:
     name: Attach the assets and publish the release
     needs: [npm, image]
-    if: ${{ !inputs.rehearse }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

@@ -157,16 +157,16 @@ are right-sized, each with its own test cycle.
 
 ## R0. Prerequisites (maintainer checklist)
 
-- [ ] **R0.1 The name.** Run the quick trademark search (USPTO, EUIPO, the Indian IP office) and send the result; the
+- [x] **R0.1 The name.** Done 2026-12-14: USPTO and EUIPO clean, India not searched (D140). Run the quick trademark search (USPTO, EUIPO, the Indian IP office) and send the result; the
   controller records D140 in the [phase 3 decision log](../../06-decisions/decision-log-phase-3.md), closing D10 (R-7).
   Blocks only on a conflict.
 - [ ] **R0.2 The repo goes public** on publishing day (R8 1171), not before.
-- [ ] **R0.3 The npm org** `stainlex`: add a second owner or record 2FA recovery codes offline.
+- [x] **R0.3 The npm org** (done 2026-12-14: a second owner added and recovery codes saved offline) `stainlex`: add a second owner or record 2FA recovery codes offline.
 - [ ] **R0.4 GHCR:** nothing to set up before launch; `release.yml` uses `GITHUB_TOKEN` with `packages: write`, and
   the package is made public at R8 1176 (R-17).
-- [ ] **R0.6 The protected Environment.** Create the GitHub Environment `npm-first-publish` with the maintainer as
+- [ ] **R0.6 The protected Environment.** Created 2026-12-14 without a reviewer (a private repo on the free plan refuses one); add the maintainer as required reviewer at 1171, before 1174. Create the GitHub Environment `npm-first-publish` with the maintainer as
   required reviewer and no secret yet (R-19; the token is added at R8 1174).
-- [ ] **R0.5 Rule the open decisions above** (those not marked ruled), and approve or refuse D-14's network for spikes 1110 and 1140.
+- [x] **R0.5 Rule the open decisions above** (2026-12-14: D-1 to D-17 and the spike network accepted as built and gated by 1156) (those not marked ruled), and approve or refuse D-14's network for spikes 1110 and 1140.
 
 ## R1. One bundled CLI package (1100-1108)
 
