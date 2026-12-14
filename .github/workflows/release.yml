@@ -413,9 +413,11 @@ jobs:
   # so a stale asset from an earlier run is never published beside this run's `SHA256SUMS`, and a person deletes
   # it on purpose. Un-drafting a Release that is already public is a no-op. A dry run needs the draft to exist,
   # so it fails before release-please has opened one.
+  # A rehearsal skips the job entirely: it never uploads or un-drafts.
   github-release:
     name: Attach the assets and publish the release
     needs: [npm, image]
+    if: ${{ !inputs.rehearse }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

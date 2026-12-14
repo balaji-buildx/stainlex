@@ -702,6 +702,6 @@ describe('the github-release job', () => {
     expect(exitIndex).toBeGreaterThan(0);
     expect(exitIndex).toBeLessThan(script.indexOf('gh release upload'));
     expect(exitIndex).toBeLessThan(script.indexOf('gh release edit'));
-    expect(releaseSteps.filter((step) => step.run?.includes('{{') === true)).toEqual([]);
+    expect(releaseJobSteps.filter((step) => step.run?.includes('{{') === true)).toEqual([]);
   });
 });
