@@ -243,7 +243,7 @@ export async function publishToGoProxyFake(
           GOPROXY: proxy.proxyUrl,
           GOSUMDB: 'off',
           GONOSUMDB: '*',
-          GOFLAGS: '-mod=mod',
+          GOFLAGS: '-mod=mod -modcacherw',
           GOWORK: 'off',
           GOMODCACHE: join(root, 'go-mod-cache'),
           GOTOOLCHAIN: 'local',
