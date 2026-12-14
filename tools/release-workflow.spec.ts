@@ -78,12 +78,14 @@ function readValues(node: ParsedNode | null | undefined): IWorkflowValues {
  * Reads one step of a job.
  *
  * @param node - the step's map node.
- * @returns the step's name, action, script, inputs and environment.
+ * @returns the step's id, name, condition, action, script, inputs and environment.
  */
 function readStep(node: ParsedNode | null): IWorkflowStep {
   if (!isMap(node)) throw new Error('A workflow step is not a map.');
   return {
+    id: readScalar(findNode(node, ['id'])),
     name: readScalar(findNode(node, ['name'])),
+    if: readScalar(findNode(node, ['if'])),
     uses: readScalar(findNode(node, ['uses'])),
     run: readScalar(findNode(node, ['run'])),
     with: readValues(findNode(node, ['with'])),
@@ -115,6 +117,7 @@ function readJobs(workflow: Document.Parsed): IWorkflowJob[] {
       permissions: permissionsNode === undefined ? undefined : readValues(permissionsNode),
       passesSecrets: jobNode.has('secrets'),
       environment: readScalar(findNode(jobNode, ['environment'])),
+      env: readValues(findNode(jobNode, ['env'])),
       steps: isSeq(stepsNode) ? stepsNode.items.map(readStep) : [],
     };
   });
@@ -175,6 +178,40 @@ const releaseJobs = readJobs(releaseWorkflow);
 const releaseSteps = releaseJobs.flatMap((job) => job.steps);
 const npmJob = releaseJobs.find((job) => job.id === 'npm');
 const versionCheckRun = releaseSteps.find((step) => step.name === versionCheckStepName)?.run ?? '';
+const imageJob = releaseJobs.find((job) => job.id === 'image');
+const imageSteps = imageJob?.steps ?? [];
+
+/** The public image the release pushes and signs (R-4). */
+const imageRepository = 'ghcr.io/balaji-buildx/stainlex-monitor';
+
+/** The condition every publishing step of the image job carries, so a dry run skips it. */
+const notDryRunPattern = /^\$\{\{ !inputs\.dry-run \}\}$/u;
+
+/**
+ * Finds the first step of the image job whose script, or action, contains a piece of text.
+ *
+ * @param text - the text to look for in the step's `run`, or else in its `uses`.
+ * @returns the step's index in the job, or -1 when no step has it.
+ */
+function findImageStepIndex(text: string): number {
+  return imageSteps.findIndex(
+    (step) => step.run?.includes(text) === true || step.uses?.includes(text) === true,
+  );
+}
+
+/**
+ * Expands the image job's push tags the way bash does at run time, for one version.
+ *
+ * @param tagArguments - the `--tag` values as written in the push script, such as `${IMAGE_REPOSITORY}:latest`.
+ * @param version - the `version` input.
+ * @returns each tag with the repository and the version filled in.
+ */
+function expandPushTags(tagArguments: readonly string[], version: string): string[] {
+  const words = tagArguments.map((tag) => `"${tag}"`).join(' ');
+  const script = `IMAGE_REPOSITORY='${imageJob?.env.IMAGE_REPOSITORY ?? ''}' VERSION='${version}'\nprintf '%s\\n' ${words}`;
+  const output = spawnSync('bash', ['-c', script], { encoding: 'utf8' }).stdout;
+  return output.split('\n').filter((line) => line !== '');
+}
 
 /**
  * Runs the `version` job's check script with bash from the repository root.
@@ -322,5 +359,103 @@ describe('the release workflow', () => {
     expect(steps[publishIndex]?.env.DRY_RUN).toMatch(/^\$\{\{ inputs\.dry-run \}\}$/u);
     expect(steps[publishIndex]?.run).toContain('--dry-run');
     expect(npmJob?.needs).toEqual(['build']);
+  });
+});
+
+describe('the image job', () => {
+  it('loads, smoke-tests and scans before pushing', () => {
+    const order = [
+      'sha256sum --check',
+      'docker/monitor/stainlex-cli.tgz',
+      'docker/setup-buildx-action@',
+      '--load',
+      'docker/monitor/smoke-test.sh',
+      'aquasecurity/trivy-action@',
+      '--push',
+      'cosign sign',
+    ].map(findImageStepIndex);
+    expect(
+      order.every((index) => index >= 0),
+      order.join(','),
+    ).toBe(true);
+    expect([...order].sort((left, right) => left - right)).toEqual(order);
+    expect(imageJob?.needs).toEqual(['build']);
+    const load = imageSteps[findImageStepIndex('--load')];
+    expect(load?.run).toContain('--platform linux/amd64');
+    expect(load?.run).toMatch(/--build-arg "VERSION=\$\{VERSION\}"/u);
+    expect(load?.run).toMatch(/--build-arg "REVISION=\$\{REVISION\}"/u);
+    expect(load?.env.VERSION).toMatch(/^\$\{\{ inputs\.version \}\}$/u);
+    expect(load?.env.REVISION).toMatch(/^\$\{\{ github\.sha \}\}$/u);
+    expect(load?.run).toMatch(/--tag "\$\{LOCAL_IMAGE\}"/u);
+    const smoke = imageSteps[findImageStepIndex('docker/monitor/smoke-test.sh')];
+    expect(smoke?.run).toMatch(/bash docker\/monitor\/smoke-test\.sh "\$\{LOCAL_IMAGE\}"/u);
+    const scan = imageSteps[findImageStepIndex('aquasecurity/trivy-action@')];
+    expect(scan?.with['image-ref']).toMatch(/^\$\{\{ env\.LOCAL_IMAGE \}\}$/u);
+    expect(scan?.with['exit-code']).toBe('1');
+    expect(scan?.with.severity).toBe('CRITICAL');
+    expect(scan?.with.version).toMatch(/^v\d+\.\d+\.\d+$/u);
+    expect(imageJob?.env.LOCAL_IMAGE).not.toContain('/');
+  });
+
+  it('pushes with SBOM and provenance only in the push build', () => {
+    const builds = imageSteps.filter((step) => step.run?.includes('docker buildx build') === true);
+    expect(builds).toHaveLength(2);
+    const [load, push] = builds;
+    expect(load?.run).toContain('--load');
+    expect(load?.run).toContain('--provenance=false --sbom=false');
+    expect(load?.run).not.toContain('--push');
+    expect(push?.run).toContain('--push');
+    expect(push?.run).toContain('--sbom=true --provenance=mode=max');
+    expect(push?.run).not.toContain('--load');
+    expect(push?.run).toContain('--platform linux/amd64');
+    expect(push?.env).toEqual(load?.env);
+    const builder = imageSteps.find(
+      (step) => step.uses?.startsWith('docker/setup-buildx-action@') === true,
+    );
+    expect(builder?.with.driver).toBe('docker-container');
+  });
+
+  it('pushes three tags: version, minor and latest', () => {
+    expect(imageJob?.env.IMAGE_REPOSITORY).toBe(imageRepository);
+    const push = imageSteps[findImageStepIndex('--push')];
+    const tagArguments = [...(push?.run ?? '').matchAll(/--tag "([^"]+)"/gu)].map(
+      (match) => match[1] ?? '',
+    );
+    expect(expandPushTags(tagArguments, '0.1.0')).toEqual([
+      `${imageRepository}:0.1.0`,
+      `${imageRepository}:0.1`,
+      `${imageRepository}:latest`,
+    ]);
+  });
+
+  it('signs the pushed digest with keyless cosign', () => {
+    const push = imageSteps[findImageStepIndex('--push')];
+    expect(push?.id).toBe('push');
+    expect(push?.run).toContain('--metadata-file');
+    expect(push?.run).toContain('"containerimage.digest"');
+    expect(push?.run).toMatch(/>> "\$\{GITHUB_OUTPUT\}"/u);
+    const sign = imageSteps[findImageStepIndex('cosign sign')];
+    expect(sign?.env.DIGEST).toMatch(/^\$\{\{ steps\.push\.outputs\.digest \}\}$/u);
+    expect(sign?.run).toMatch(/cosign sign --yes "\$\{IMAGE_REPOSITORY\}@\$\{DIGEST\}"/u);
+    expect(sign?.run).not.toMatch(/--key\b/u);
+    const installer = imageSteps.find(
+      (step) => step.uses?.startsWith('sigstore/cosign-installer@') === true,
+    );
+    expect(installer?.with['cosign-release']).toMatch(/^v\d+\.\d+\.\d+$/u);
+    const login = imageSteps.find((step) => step.uses?.startsWith('docker/login-action@') === true);
+    expect(login?.with.registry).toBe('ghcr.io');
+    expect(login?.with.password).toMatch(/^\$\{\{ github\.token \}\}$/u);
+    expect(imageJob?.permissions?.['id-token']).toBe('write');
+  });
+
+  it('pushes and signs nothing in a dry run', () => {
+    const publishing = imageSteps.filter(
+      (step) =>
+        step.run?.includes('--push') === true ||
+        step.run?.includes('cosign sign') === true ||
+        step.uses?.startsWith('docker/login-action@') === true,
+    );
+    expect(publishing).toHaveLength(3);
+    expect(publishing.filter((step) => !notDryRunPattern.test(step.if ?? ''))).toEqual([]);
   });
 });

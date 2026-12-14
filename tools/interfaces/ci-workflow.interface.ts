@@ -22,7 +22,11 @@ export type IWorkflowValues = Readonly<Record<string, string>>;
 
 /** One step of a workflow job, as the release workflow's spec reads it. */
 export interface IWorkflowStep {
+  /** The step's `id`, by which later steps read its outputs (`steps.<id>.outputs`). */
+  id?: string;
   name?: string;
+  /** The step's `if` condition as written, such as `${{ !inputs.dry-run }}`; absent when it always runs. */
+  if?: string;
   /** The action the step runs: `owner/repository@ref`, or a local `./` path. */
   uses?: string;
   /** The shell script the step runs. */
@@ -44,6 +48,8 @@ export interface IWorkflowJob {
   passesSecrets: boolean;
   /** The deployment Environment the job runs in (`environment`), when it names one. */
   environment?: string;
+  /** The job-level `env`, which every step of the job sees. */
+  env: IWorkflowValues;
   steps: IWorkflowStep[];
 }
 

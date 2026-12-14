@@ -18,9 +18,12 @@ name: Release
 #   handles the one file `build` packed, from the same commit CI passed. It is not the tarball CI's own
 #   `release-tarball` shard packed and tested: that shard packs its own copy from the same commit;
 # - `npm` checks `SHA256SUMS` and publishes that tarball with provenance (`tools/release/publish-cli-npm.sh`), in
-#   the `npm-first-publish` Environment, the only place the first publish's token is read.
+#   the `npm-first-publish` Environment, the only place the first publish's token is read;
+# - `image` builds the monitor image from that tarball, smoke-tests and scans it, then pushes it to GHCR with an
+#   SBOM and provenance and signs its digest with keyless cosign. A dry run builds and checks, and pushes nothing.
 #
-# Every external action is pinned to the commit `ci.yml` already uses. The gate's `./.github/workflows/ci.yml` is
+# Every external action is pinned by a full commit SHA: the ones `ci.yml` uses to the commit it uses, the image
+# job's own as its comment says. The gate's `./.github/workflows/ci.yml` is
 # a local reusable workflow, taken from the same commit as this file, so it needs no SHA. Sources, retrieved
 # 2026-12-13: https://docs.github.com/en/actions/how-tos/reuse-automations/reuse-workflows (same commit) and
 # https://docs.github.com/en/actions/reference/workflows-and-actions/reusing-workflow-configurations (the called
@@ -180,3 +183,140 @@ jobs:
             publish_flags+=(--dry-run)
           fi
           bash tools/release/publish-cli-npm.sh "${RUNNER_TEMP}/cli-tarball/stainlex-cli-${VERSION}.tgz" "${publish_flags[@]}"
+
+  # Builds the monitor image from the `build` job's tarball, checks it, then pushes it to GHCR with an SBOM and build
+  # provenance and signs it with a keyless cosign signature (R4, R5, R-10). In order:
+  # 1. `docker buildx build --load` into the runner's Docker, with no attestations, because the classic image store
+  #    cannot hold them (raw 13 (d));
+  # 2. `smoke-test.sh` (task 1134) and trivy on that loaded image; a critical CVE with a fix fails the job;
+  # 3. unless `dry-run`, `docker buildx build --push --sbom=true --provenance=mode=max`, the same build on the same
+  #    `docker-container` builder, so every layer comes from step 1's cache and the pushed layers are the checked
+  #    ones. That driver keeps attestations in the registry with `--push` (raw 13 (d));
+  # 4. unless `dry-run`, `cosign sign` on the digest the push reports, never on a tag, which can move.
+  #
+  # cosign signs with the job's id-token (`id-token: write`), so the certificate's identity is this file at the run's
+  # ref, `https://github.com/balaji-buildx/stainlex/.github/workflows/release.yml@refs/tags/v<version>` (the `version`
+  # job refuses any other ref), issued by `https://token.actions.githubusercontent.com`. That is what the docs tell
+  # users to pass to `cosign verify`. GHCR takes the job's own `GITHUB_TOKEN` (`packages: write`), so no secret is
+  # read. The package starts private; making it public is the runbook's manual step (R-17).
+  #
+  # The actions this job adds are pinned to the commit of their latest release, looked up 2026-12-14 with
+  # `gh api repos/<owner>/<repository>/releases/latest` and `git/ref/tags/<tag>` (an annotated tag dereferenced to its
+  # commit). The tools they install are pinned too: trivy to its latest release and cosign to the release
+  # cosign-installer checks against a digest held in the action itself. The trivy database is not pinned: a scan
+  # against an old database would miss the CVEs it exists to catch.
+  image:
+    name: Build, check, push and sign the monitor image
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+    env:
+      # The public image (R-4), the one place its name is written in this job.
+      IMAGE_REPOSITORY: ghcr.io/balaji-buildx/stainlex-monitor
+      # The loaded image the checks run on. It has no registry, so nothing can push it by mistake.
+      LOCAL_IMAGE: stainlex-monitor:release-check
+    steps:
+      # For the Dockerfile and the smoke test; nothing is installed or built from the checkout.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: cli-tarball
+          path: ${{ runner.temp }}/cli-tarball
+      # The image is built from the bytes `build` packed and summed; a mismatch stops the job before any build.
+      - name: Verify SHA256SUMS
+        shell: bash
+        working-directory: ${{ runner.temp }}/cli-tarball
+        run: |
+          set -euo pipefail
+          sha256sum --check --strict SHA256SUMS
+      # The Dockerfile bind-mounts the tarball from its context under this one name (git-ignored).
+      - name: Put the tarball in the build context
+        shell: bash
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          cp "${RUNNER_TEMP}/cli-tarball/stainlex-cli-${VERSION}.tgz" docker/monitor/stainlex-cli.tgz
+      # A `docker-container` builder: BuildKit for the Dockerfile's bind mount, and attestations kept on push.
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        with:
+          driver: docker-container
+      # The inputs reach every script only through the environment, never spliced into its text.
+      - name: Build the image into Docker
+        shell: bash
+        env:
+          VERSION: ${{ inputs.version }}
+          REVISION: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          docker buildx build --platform linux/amd64 --load --provenance=false --sbom=false \
+            --build-arg "VERSION=${VERSION}" --build-arg "REVISION=${REVISION}" \
+            --tag "${LOCAL_IMAGE}" docker/monitor
+      # Offline, as non-root and under 600 MB, with a scripted check run to exit 0.
+      - name: Smoke-test the image
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash docker/monitor/smoke-test.sh "${LOCAL_IMAGE}"
+      # Every flag is explicit (raw 13 (f)): exit 1 on a critical CVE that has a fix. The action's own trivy cache is
+      # off, so each release scans with a freshly downloaded database.
+      - name: Scan the image with trivy
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ env.LOCAL_IMAGE }}
+          version: v0.77.0
+          severity: CRITICAL
+          ignore-unfixed: 'true'
+          exit-code: '1'
+          cache: 'false'
+      # The action logs out again when the job ends.
+      - name: Log in to GHCR
+        if: ${{ !inputs.dry-run }}
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      # The same platform, build arguments and context as the loaded build, so it is served from that build's cache.
+      # The digest is the image index the push wrote, read from buildx's metadata file and checked for its shape.
+      - name: Push the image with its SBOM and provenance
+        id: push
+        if: ${{ !inputs.dry-run }}
+        shell: bash
+        env:
+          VERSION: ${{ inputs.version }}
+          REVISION: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          metadata="${RUNNER_TEMP}/image-metadata.json"
+          docker buildx build --platform linux/amd64 --push --sbom=true --provenance=mode=max \
+            --build-arg "VERSION=${VERSION}" --build-arg "REVISION=${REVISION}" \
+            --tag "${IMAGE_REPOSITORY}:${VERSION}" \
+            --tag "${IMAGE_REPOSITORY}:${VERSION%.*}" \
+            --tag "${IMAGE_REPOSITORY}:latest" \
+            --metadata-file "${metadata}" docker/monitor
+          digest="$(jq -r '."containerimage.digest"' "${metadata}")"
+          if [[ ! "${digest}" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+            echo "The push reported no image digest ('${digest}')." >&2
+            exit 1
+          fi
+          echo "digest=${digest}" >> "${GITHUB_OUTPUT}"
+      # Installed in a dry run too, so the dry run proves the install.
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        with:
+          cosign-release: v3.1.5
+      # Keyless: no key, the job's id-token. `--yes` accepts the upload to the public transparency log.
+      - name: Sign the pushed digest
+        if: ${{ !inputs.dry-run }}
+        shell: bash
+        env:
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: |
+          set -euo pipefail
+          cosign sign --yes "${IMAGE_REPOSITORY}@${DIGEST}"
