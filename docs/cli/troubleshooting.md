@@ -7,7 +7,7 @@ group: Reference
 
 # CLI troubleshooting: common errors and fixes
 
-This CLI troubleshooting page lists the most common stainlex errors and how to fix them. Each entry starts with the exact message, or a short symptom when there is none. Run with `--debug` to get more detail. A diagnostic code such as `Monitor/DenoSetupFailed` has its own page at `https://stainlex.dev/diagnostics/<code>`.
+This CLI troubleshooting page lists the most common stainlex errors and how to fix them. Each entry starts with the exact message, or a short symptom when there is none. Run with `--debug` to get more detail. Each diagnostic code, such as `Monitor/DenoSetupFailed`, has its own page in the [diagnostics index](https://stainlex.dev/diagnostics).
 
 ## Install and setup
 
