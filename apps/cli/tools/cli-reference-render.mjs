@@ -39,7 +39,7 @@ function describeDefault(option) {
     return option.defaultDescription;
   }
   const { defaultValue } = option;
-  const isUnset = defaultValue === undefined || defaultValue === false;
+  const isUnset = defaultValue === undefined || defaultValue === null || defaultValue === false;
   const isEmptyList = Array.isArray(defaultValue) && defaultValue.length === 0;
   return isUnset || isEmptyList ? undefined : `\`${String(defaultValue)}\``;
 }
@@ -117,7 +117,10 @@ export function renderCommandBlock(command, globalOptions, commandsByPath) {
     (path) =>
       `- [\`stainlex ${path}\`](${toPageFileName(path)}): ${commandsByPath.get(path)?.description ?? ''}`,
   );
-  const globalNames = globalOptions.map((option) => `\`${option.long}\``).join(', ');
+  const globalNames = globalOptions
+    .filter((option) => option.long !== '--version')
+    .map((option) => `\`${option.long}\``)
+    .join(', ');
   const lines = [
     '**Usage**',
     '',

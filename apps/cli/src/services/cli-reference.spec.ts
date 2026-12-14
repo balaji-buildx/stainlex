@@ -8,6 +8,7 @@ import {
   generatedEnd,
   generatedStart,
   planPages,
+  renderCommandBlock,
   replaceGeneratedBlock,
   toPageFileName,
 } from '../../tools/cli-reference-render.mjs';
@@ -110,6 +111,23 @@ describe('the CLI reference', () => {
       expect(replaceGeneratedBlock(text, page.block, page.relativePath), page.relativePath).toBe(
         text,
       );
+    }
+  });
+
+  it('prints no default for an option whose default is null or unset', () => {
+    const [command] = commands;
+    const option = { ...globalOptions[1], flags: '--x <y>', long: '--x', description: 'x' };
+    const block = (defaultValue: null | undefined): string =>
+      renderCommandBlock(
+        { ...command, options: [{ ...option, defaultValue }] } as ICliCommandDoc,
+        globalOptions,
+        commandsByPath,
+      );
+
+    expect(block(null)).not.toContain('default:');
+    expect(block(undefined)).not.toContain('default:');
+    for (const page of planPages(commands, globalOptions)) {
+      expect(page.block, page.relativePath).not.toMatch(/default: `?(null|undefined)/u);
     }
   });
 

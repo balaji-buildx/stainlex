@@ -17,11 +17,11 @@ stainlex monitor setup [flags]
 
 - `--platform <os-arch>`
 
-  fetch the Deno binary for another platform (win32-x64, linux-x64, darwin-arm64, darwin-x64); the aws-lambda layer needs linux-x64 (default: `null`)
+  fetch the Deno binary for another platform (win32-x64, linux-x64, darwin-arm64, darwin-x64); the aws-lambda layer needs linux-x64
 
 **Global flags**
 
-Every command also takes the [global flags](../global-flags.md): `--version`, `--spec`, `--allow-remote-refs`, `--config`, `--format`, `--fail-on`, `--verbose`, `--debug`, `--help`.
+Every command also takes the [global flags](../global-flags.md): `--spec`, `--allow-remote-refs`, `--config`, `--format`, `--fail-on`, `--verbose`, `--debug`, `--help`.
 <!-- generated:end -->
 
 ## Rules

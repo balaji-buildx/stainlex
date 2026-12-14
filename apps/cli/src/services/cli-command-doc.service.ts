@@ -106,12 +106,12 @@ export class CliCommandDocService {
    */
   private describeValue(option: Option): Partial<ICliOptionDoc> {
     const valueName = valueNamePattern.exec(option.flags)?.[1];
-    // Commander types a default as `any`; every default in this program is a string, a boolean, a
-    // number or a list of strings, which `ICliOptionDoc.defaultValue` names.
-    const defaultValue = option.defaultValue as ICliOptionDoc['defaultValue'];
+    // Commander types a default as `any`, which lint refuses to assign uncast. A `.default(null)`
+    // option has none to print.
+    const defaultValue = option.defaultValue as ICliOptionDoc['defaultValue'] | null;
     return {
       ...(valueName === undefined ? {} : { valueName }),
-      ...(defaultValue === undefined ? {} : { defaultValue }),
+      ...(defaultValue === undefined || defaultValue === null ? {} : { defaultValue }),
       ...(option.defaultValueDescription === undefined
         ? {}
         : { defaultDescription: option.defaultValueDescription }),
