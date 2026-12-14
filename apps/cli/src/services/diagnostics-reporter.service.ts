@@ -265,6 +265,7 @@ export class DiagnosticsReporterService {
     const { workspace } = status;
     if (format === OutputFormat.json) {
       const report: IWorkspaceStatusReport = {
+        schemaVersion: cliResultSchemaVersion,
         workspaceFile: workspace.workspaceFilePath,
         config: workspace.configPath,
         specs: workspace.specPaths,
