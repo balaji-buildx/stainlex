@@ -16,7 +16,9 @@ name: Release
 # - `build` packs the tarball once with `pnpm pack:cli` (task 1107), writes `SHA256SUMS` and uploads both as one
 #   artefact. Every later job downloads that artefact and none installs or builds again, so every later job
 #   handles the one file `build` packed, from the same commit CI passed. It is not the tarball CI's own
-#   `release-tarball` shard packed and tested: that shard packs its own copy from the same commit.
+#   `release-tarball` shard packed and tested: that shard packs its own copy from the same commit;
+# - `npm` checks `SHA256SUMS` and publishes that tarball with provenance (`tools/release/publish-cli-npm.sh`), in
+#   the `npm-first-publish` Environment, the only place the first publish's token is read.
 #
 # Every external action is pinned to the commit `ci.yml` already uses. The gate's `./.github/workflows/ci.yml` is
 # a local reusable workflow, taken from the same commit as this file, so it needs no SHA. Sources, retrieved
@@ -123,3 +125,58 @@ jobs:
             apps/cli/release/SHA256SUMS
           if-no-files-found: error
           retention-days: 7
+
+  # Publishes the `build` job's tarball to npm with provenance (R5), through `tools/release/publish-cli-npm.sh`.
+  # It runs in the protected `npm-first-publish` Environment (R-19), which has a required reviewer, so a run
+  # waits for approval before this job starts. The one-time `NPM_TOKEN` of the first publish (runbook 1174) is an
+  # Environment secret: this is the only job that reads it, and only the publish step gets it, through `env:`.
+  # Once 1175 deletes it, npm trusted publishing (OIDC) publishes with the job's id-token instead: the trusted
+  # publisher on npmjs.com names this workflow and this Environment. `id-token: write` is needed either way,
+  # because `--provenance` signs with that token.
+  npm:
+    name: Publish to npm
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: npm-first-publish
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      # Only for the publish script; nothing is installed or built from the checkout.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # No `registry-url`, so setup-node writes no npm config; the script writes its own, outside the workspace.
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version-file: .nvmrc
+      # F39's pinned npm (`publishNpmVersion`): trusted publishing needs a recent npm, and the script refuses any
+      # other version.
+      - run: npm install --global npm@11.6.2
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: cli-tarball
+          path: ${{ runner.temp }}/cli-tarball
+      # The bytes published are the bytes `build` packed and summed; a mismatch stops the job before any publish.
+      - name: Verify SHA256SUMS
+        shell: bash
+        working-directory: ${{ runner.temp }}/cli-tarball
+        run: |
+          set -euo pipefail
+          sha256sum --check --strict SHA256SUMS
+      # The inputs and the token reach the script only through the environment, never spliced into its text.
+      # A dry run passes `--dry-run`, so npm uploads nothing and the script never sets up the token.
+      - name: Publish the tarball
+        shell: bash
+        env:
+          VERSION: ${{ inputs.version }}
+          DRY_RUN: ${{ inputs.dry-run }}
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          set -euo pipefail
+          publish_flags=()
+          if [[ "${DRY_RUN}" == 'true' ]]; then
+            publish_flags+=(--dry-run)
+          fi
+          bash tools/release/publish-cli-npm.sh "${RUNNER_TEMP}/cli-tarball/stainlex-cli-${VERSION}.tgz" "${publish_flags[@]}"

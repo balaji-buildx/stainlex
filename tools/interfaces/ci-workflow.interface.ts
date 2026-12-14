@@ -42,6 +42,8 @@ export interface IWorkflowJob {
   permissions?: IWorkflowValues;
   /** Whether the job passes anything through `secrets`. */
   passesSecrets: boolean;
+  /** The deployment Environment the job runs in (`environment`), when it names one. */
+  environment?: string;
   steps: IWorkflowStep[];
 }
 

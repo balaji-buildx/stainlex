@@ -114,6 +114,7 @@ function readJobs(workflow: Document.Parsed): IWorkflowJob[] {
         : [readScalar(needsNode)].filter((need) => need !== undefined),
       permissions: permissionsNode === undefined ? undefined : readValues(permissionsNode),
       passesSecrets: jobNode.has('secrets'),
+      environment: readScalar(findNode(jobNode, ['environment'])),
       steps: isSeq(stepsNode) ? stepsNode.items.map(readStep) : [],
     };
   });
@@ -172,6 +173,7 @@ function listJobsAfter(jobs: readonly IWorkflowJob[], jobId: string): string[] {
 
 const releaseJobs = readJobs(releaseWorkflow);
 const releaseSteps = releaseJobs.flatMap((job) => job.steps);
+const npmJob = releaseJobs.find((job) => job.id === 'npm');
 const versionCheckRun = releaseSteps.find((step) => step.name === versionCheckStepName)?.run ?? '';
 
 /**
@@ -296,5 +298,29 @@ describe('the release workflow', () => {
     expect(releaseJobs.filter((job) => job.id !== 'gate').map((job) => job.uses)).not.toContain(
       './.github/workflows/ci.yml',
     );
+  });
+
+  it('reads NPM_TOKEN only in the npm job, from its environment', () => {
+    expect(npmJob?.environment).toBe('npm-first-publish');
+    expect(releaseText.match(/secrets\./gu)).toEqual(['secrets.']);
+    const tokenSteps = releaseSteps.filter((step) => step.env.NPM_TOKEN !== undefined);
+    expect(tokenSteps).toHaveLength(1);
+    expect(tokenSteps[0]?.env.NPM_TOKEN).toMatch(/^\$\{\{ secrets\.NPM_TOKEN \}\}$/u);
+    expect(npmJob?.steps).toContain(tokenSteps[0]);
+    expect(releaseSteps.filter((step) => step.run?.includes('{{') === true)).toEqual([]);
+    expect(npmJob?.passesSecrets).toBe(false);
+  });
+
+  it('verifies SHA256SUMS before publishing, and passes --dry-run when dry-run is set', () => {
+    const steps = npmJob?.steps ?? [];
+    const verifyIndex = steps.findIndex((step) => step.run?.includes('sha256sum --check') === true);
+    const publishIndex = steps.findIndex(
+      (step) => step.run?.includes('tools/release/publish-cli-npm.sh') === true,
+    );
+    expect(verifyIndex).toBeGreaterThanOrEqual(0);
+    expect(publishIndex).toBeGreaterThan(verifyIndex);
+    expect(steps[publishIndex]?.env.DRY_RUN).toMatch(/^\$\{\{ inputs\.dry-run \}\}$/u);
+    expect(steps[publishIndex]?.run).toContain('--dry-run');
+    expect(npmJob?.needs).toEqual(['build']);
   });
 });
