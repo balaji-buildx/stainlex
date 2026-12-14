@@ -33,8 +33,8 @@ const seedStage = dockerfileInstructions.slice(
 /** The runtime stage's instructions: from the last `FROM` to the end. */
 const runtimeStage = dockerfileInstructions.slice(dockerfileInstructions.lastIndexOf('\nFROM '));
 
-/** The pinned base every stage builds on. */
-const baseImage = 'node:24.22.2-bookworm-slim';
+/** The base every stage builds on: the version tag, then the image index digest. */
+const pinnedBaseImage = /^node:24\.22\.2-bookworm-slim@sha256:[0-9a-f]{64}$/u;
 
 describe('the monitor daemon image files', () => {
   it('installs the CLI from the packed tarball and copies no checkout', () => {
@@ -53,7 +53,7 @@ describe('the monitor daemon image files', () => {
   });
 
   it('seeds Deno with stainlex monitor setup', () => {
-    expect(dockerfileInstructions).toContain(`FROM --platform=linux/amd64 ${baseImage} AS seed\n`);
+    expect(dockerfileInstructions).toMatch(/^FROM --platform=linux\/amd64 node:\S+ AS seed$/mu);
     expect(seedStage).toContain('STAINLEX_CACHE_DIR=/opt/stainlex-cache');
     expect(seedStage).toMatch(/^RUN stainlex monitor setup$/mu);
     expect(runtimeStage).toContain(
@@ -101,11 +101,13 @@ describe('the monitor daemon image files', () => {
     expect(userLines.at(-1)).toBe('USER node');
   });
 
-  it('pins the base image to a version tag, never latest', () => {
+  it('pins the base image to a version tag and a digest, never latest', () => {
     const baseImages = [
       ...dockerfileInstructions.matchAll(/^FROM (?:--platform=\S+ )?(\S+)/gmu),
     ].map((match) => match[1] ?? '');
-    expect(baseImages).toEqual([baseImage, baseImage]);
+    expect(baseImages).toHaveLength(2);
+    expect(baseImages[0]).toMatch(pinnedBaseImage);
+    expect(baseImages[1]).toBe(baseImages[0]);
   });
 
   it('bakes no secret or .env into the image', () => {

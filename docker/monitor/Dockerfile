@@ -20,15 +20,17 @@
 #
 # Every stage is pinned to linux/amd64 (R-12): the Deno pins (deno-pins.constant.ts in @stainlex/monitor) have no
 # arm64 Linux build, so an arm64 image would fail every scripted check. Apple silicon runs it under emulation.
-#
-# The base is pinned by version tag, as before; it is not pinned by digest.
+
+# Both stages use the same base, pinned by its version tag and by the digest of its multi-arch image index (from
+# `docker buildx imagetools inspect node:24.22.2-bookworm-slim`), so a re-pushed tag cannot change the image.
 
 # --- Seed: download the pinned Deno and cache the script libraries -------------------------------------------------
 # `stainlex monitor setup` downloads the pinned Deno, checks its SHA-256 against the pins and runs `deno cache` over
 # the script libraries (D-11), so the image needs no second Deno pin and no hand-written download. Everything it
-# writes goes under STAINLEX_CACHE_DIR, which the runtime stage copies whole. This is the only stage that uses the
-# network on purpose; the runtime then runs every scripted check offline.
-FROM --platform=linux/amd64 node:24.22.2-bookworm-slim AS seed
+# writes goes under STAINLEX_CACHE_DIR, which the runtime stage copies whole. The build uses the network in three
+# places: this setup (GitHub for Deno, the npm registry for the script libraries) and each stage's `npm install -g`
+# (the npm registry for the CLI's dependencies). The running container fetches nothing to set Deno up.
+FROM --platform=linux/amd64 node:24.22.2-bookworm-slim@sha256:01d566e8d94d8c619591d78652babfccd3c6992a3dffa9ed5ab39e11cf6c70e9 AS seed
 ENV STAINLEX_CACHE_DIR=/opt/stainlex-cache
 # The tarball is bind-mounted for the one RUN rather than copied, so it leaves no layer behind. --ignore-scripts:
 # the package needs no install script, and none from its dependencies may run.
@@ -37,7 +39,7 @@ RUN --mount=type=bind,source=stainlex-cli.tgz,target=/tmp/stainlex-cli.tgz \
 RUN stainlex monitor setup
 
 # --- Runtime: the released CLI, the seeded cache and nothing else -------------------------------------------------
-FROM --platform=linux/amd64 node:24.22.2-bookworm-slim
+FROM --platform=linux/amd64 node:24.22.2-bookworm-slim@sha256:01d566e8d94d8c619591d78652babfccd3c6992a3dffa9ed5ab39e11cf6c70e9
 
 # The OCI labels. The release workflow passes VERSION (the npm version, such as 0.1.0) and REVISION (the commit
 # the tarball was packed from); a hand build should pass both too, or the two labels are empty.
