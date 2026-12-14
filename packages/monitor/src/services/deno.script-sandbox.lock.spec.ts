@@ -31,7 +31,10 @@ const seededDeno = join(
   process.platform === 'win32' ? 'deno.exe' : 'deno',
 );
 
-/** The seeded `DENO_DIR`, whose older seeding holds every package's registry metadata. */
+/**
+ * The checkout's seeded `DENO_DIR`: a fresh seed holds registry metadata only for the four libraries, an older one for
+ * every package.
+ */
 const seededDenoDirectory = join(repositoryRoot, '.cache', 'deno-dir');
 
 /** The seeded `DENO_DIR`'s npm cache, holding the 11-package closure. */
@@ -174,7 +177,10 @@ describe('DenoScriptSandbox pinned lock (R2, R-18)', () => {
 
     it.each([
       ['the cache a frozen setup writes', (): string => denoDirectory],
-      ['a cache holding every package metadata', (): string => seededDenoDirectory],
+      [
+        'the checkout seeded cache as it is (a fresh seed lacks transitive metadata, an older one holds it)',
+        (): string => seededDenoDirectory,
+      ],
     ])(
       'names the pinned libraries when a script imports a package outside the lock, over %s',
       async (_cacheName, resolveDenoDirectory) => {
