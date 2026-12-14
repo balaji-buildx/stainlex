@@ -1,11 +1,13 @@
 ---
 title: M13 monitor names to confirm (v1)
 version: 1
-status: ready for the maintainer's confirmation, 2026-12-11
+status: decided by the maintainer 2026-12-14: user-facing names kept (including the `monitor init --ci` alias); internal code names deferred until after 0.1.0
 milestone: M13
 ---
 
 # Monitor names to confirm (v1)
+
+**Ruling, 2026-12-14.** The maintainer kept every user-facing name on this page: the commands and flags, environment variables, template slots, diagnostic codes, and image and file names. The internal code names (interfaces, constants and functions, with their recommended renames) are **deferred until after 0.1.0**; no rename is applied.
 
 Every new **stainlex** `monitor` (F48) name, with the current choice and one or two alternatives, for the maintainer to
 pick ([design §19](m13-monitor-design-v1.md), task 990). Naming is suggest-and-confirm: nothing here is final.

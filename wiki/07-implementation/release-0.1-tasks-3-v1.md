@@ -161,6 +161,7 @@ functionality of Stainless and native `stainless.yml` migration.
   three names pages marked "decided".
 - **Tests.** Each renamed name's existing specs, updated; `pnpm harness`; the determinism compare.
 - **Commit:** `refactor(monitor): the public names as ruled before 0.1.0 (R6)`. **Depends on:** the ruling.
+- **Ruled 2026-12-14.** The ruling kept every name, so 1154 was docs only (`docs(wiki): the release 0.1 names as ruled (R6)`); the internal renames were deferred until after 0.1.0.
 - **Sizing.** Unsized until 1153 is ruled; the controller re-sizes it and splits it per package before dispatch.
 
 ### Task 1155: `SECURITY.md` and verifying a release (S)
