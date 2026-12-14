@@ -1,0 +1,473 @@
+name: Release
+
+# Releases stainlex (release 0.1, R5). Run by hand on the release tag that release-please created with its draft
+# Release (R-15), with the version that tag names:
+#   gh workflow run Release --ref v<version> -f version=<version>
+# `dry-run` defaults to true, so a run publishes nothing unless it is unticked on purpose.
+#
+# `rehearse` (default false) is a private rehearsal of the image push and signing before launch (runbook 1173b). With
+# it ticked, the image job logs in, pushes, checks the layers, signs and verifies for real, but only to the separate
+# repository `ghcr.io/balaji-buildx/stainlex-monitor-rehearsal`, under the one tag `rehearsal-<run id>`; it never
+# touches the real repository. The npm and github-release jobs are skipped, so a rehearsal never publishes to npm and
+# never un-drafts. It must run with `dry-run` ticked: the `version` job refuses `rehearse` with `dry-run` unticked.
+#
+# The tag ref matters beyond the version check: cosign's keyless identity is this file at the run's ref, and the
+# docs tell users to verify the image against `.github/workflows/release.yml@refs/tags/v<version>`.
+#
+# The jobs, each with only the permissions it needs and no credentials kept in any checkout:
+# - `version` refuses a run that is not on the plain tag `refs/tags/v<version>`, or whose version differs from
+#   `stainlexVersion` at that tag;
+# - `gate` is the full CI (`ci.yml`, called as a reusable workflow), which includes the `release-tarball` e2e
+#   shard (task 1123);
+# - `build` packs the tarball once with `pnpm pack:cli` (task 1107), writes `SHA256SUMS` and uploads both as one
+#   artefact. Every later job downloads that artefact and none installs or builds again, so every later job
+#   handles the one file `build` packed, from the same commit CI passed. It is not the tarball CI's own
+#   `release-tarball` shard packed and tested: that shard packs its own copy from the same commit;
+# - `npm` checks `SHA256SUMS` and publishes that tarball with provenance (`tools/release/publish-cli-npm.sh`), in
+#   the `npm-first-publish` Environment, the only place the first publish's token is read;
+# - `image` builds the monitor image from that tarball, smoke-tests and scans it, then pushes it to GHCR with an
+#   SBOM and provenance and signs its digest with keyless cosign. A dry run builds and checks, and pushes nothing.
+# - `github-release` attaches the tarball and `SHA256SUMS` to release-please's draft Release and publishes it last,
+#   once `npm` and `image` have succeeded. A dry run uploads nothing and leaves the draft.
+#
+# Every external action is pinned by a full commit SHA: the ones `ci.yml` uses to the commit it uses, the image
+# job's own as its comment says. The gate's `./.github/workflows/ci.yml` is
+# a local reusable workflow, taken from the same commit as this file, so it needs no SHA. Sources, retrieved
+# 2026-12-13: https://docs.github.com/en/actions/how-tos/reuse-automations/reuse-workflows (same commit) and
+# https://docs.github.com/en/actions/reference/workflows-and-actions/reusing-workflow-configurations (the called
+# workflow sees the caller's `github` context, and can only keep or reduce the caller job's token permissions).
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'The version to release, without the v, such as 0.1.0. It must equal stainlexVersion at the tag.'
+        required: true
+        type: string
+      dry-run:
+        description: 'Run every job but publish nothing. Untick only for the real release.'
+        required: true
+        type: boolean
+        default: true
+      rehearse:
+        description: 'Push and sign the image for real, but only to the private rehearsal repository; skip npm and the Release. Needs dry-run ticked.'
+        required: true
+        type: boolean
+        default: false
+
+# One release at a time, and a run is never cancelled part-way through publishing: a second run waits. The
+# group is not `ci.yml`'s, whose newer runs cancel older ones.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+# Nothing by default; each job grants its own.
+permissions: {}
+
+jobs:
+  version:
+    name: Check the tag and the version
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # A rehearsal pushes and signs for real, so it is allowed only beside `dry-run`: with both a real release and a
+      # rehearsal asked for, the run stops here, before any other job starts.
+      - name: Check the run mode
+        shell: bash
+        env:
+          DRY_RUN: ${{ inputs.dry-run }}
+          REHEARSE: ${{ inputs.rehearse }}
+        run: |
+          set -euo pipefail
+          if [[ "${REHEARSE}" == 'true' && "${DRY_RUN}" != 'true' ]]; then
+            echo "rehearse and an unticked dry-run cannot be combined: a rehearsal publishes only to the rehearsal repository. Tick dry-run to rehearse, or untick rehearse for the real release." >&2
+            exit 1
+          fi
+      # The input reaches the script only through the environment, never spliced into its text.
+      - name: Check the tag and stainlexVersion
+        shell: bash
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          if [[ ! "${VERSION}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "The version '${VERSION}' is not MAJOR.MINOR.PATCH." >&2
+            exit 1
+          fi
+          if [[ "${GITHUB_REF}" != "refs/tags/v${VERSION}" ]]; then
+            echo "Run this on the tag v${VERSION} (--ref v${VERSION}); this run is on ${GITHUB_REF}." >&2
+            exit 1
+          fi
+          constant="$(sed -nE "s/^export const stainlexVersion = '([^']+)';.*$/\1/p" packages/core/src/constants/stainlex-version.constant.ts)"
+          if [[ "${constant}" != "${VERSION}" ]]; then
+            echo "The version ${VERSION} differs from stainlexVersion '${constant}' at ${GITHUB_REF}." >&2
+            exit 1
+          fi
+
+  gate:
+    name: Full CI
+    needs: version
+    permissions:
+      contents: read
+    uses: ./.github/workflows/ci.yml
+
+  build:
+    name: Pack the tarball
+    needs: gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-workspace
+      # The bundle reads build output (`packages/monitor-runners/dist/runtime`), so the workspace builds first.
+      - run: pnpm build
+      - run: pnpm pack:cli
+      # `npm pack` names a scoped package's tarball `<scope>-<name>-<version>.tgz`. The sums are written beside
+      # it with the bare file name, so `sha256sum --check SHA256SUMS` works wherever both are downloaded.
+      - name: Write SHA256SUMS
+        shell: bash
+        working-directory: apps/cli/release
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          tarball="stainlex-cli-${VERSION}.tgz"
+          if [[ ! -f "${tarball}" ]]; then
+            echo "pnpm pack:cli wrote no ${tarball}." >&2
+            exit 1
+          fi
+          sha256sum "${tarball}" > SHA256SUMS
+      # Kept 7 days, so a failed later job can be re-run on the same file.
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: cli-tarball
+          path: |
+            apps/cli/release/stainlex-cli-${{ inputs.version }}.tgz
+            apps/cli/release/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 7
+
+  # Publishes the `build` job's tarball to npm with provenance (R5), through `tools/release/publish-cli-npm.sh`.
+  # It runs in the protected `npm-first-publish` Environment (R-19), which has a required reviewer, so a run
+  # waits for approval before this job starts. The one-time `NPM_TOKEN` of the first publish (runbook 1174) is an
+  # Environment secret: this is the only job that reads it, and only the publish step gets it, through `env:`.
+  # Once 1175 deletes it, npm trusted publishing (OIDC) publishes with the job's id-token instead: the trusted
+  # publisher on npmjs.com names this workflow and this Environment. `id-token: write` is needed either way,
+  # because `--provenance` signs with that token.
+  # A rehearsal skips the job entirely.
+  npm:
+    name: Publish to npm
+    needs: build
+    if: ${{ !inputs.rehearse }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: npm-first-publish
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      # Only for the publish script; nothing is installed or built from the checkout.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # No `registry-url`, so setup-node writes no npm config; the script writes its own, outside the workspace.
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version-file: .nvmrc
+      # F39's pinned npm (`publishNpmVersion`): trusted publishing needs a recent npm, and the script refuses any
+      # other version.
+      - run: npm install --global npm@11.6.2
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: cli-tarball
+          path: ${{ runner.temp }}/cli-tarball
+      # The bytes published are the bytes `build` packed and summed; a mismatch stops the job before any publish.
+      - name: Verify SHA256SUMS
+        shell: bash
+        working-directory: ${{ runner.temp }}/cli-tarball
+        run: |
+          set -euo pipefail
+          sha256sum --check --strict SHA256SUMS
+      # The inputs and the token reach the script only through the environment, never spliced into its text.
+      # A dry run passes `--dry-run`, so npm uploads nothing and the script never sets up the token.
+      - name: Publish the tarball
+        shell: bash
+        env:
+          VERSION: ${{ inputs.version }}
+          DRY_RUN: ${{ inputs.dry-run }}
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          set -euo pipefail
+          publish_flags=()
+          if [[ "${DRY_RUN}" == 'true' ]]; then
+            publish_flags+=(--dry-run)
+          fi
+          bash tools/release/publish-cli-npm.sh "${RUNNER_TEMP}/cli-tarball/stainlex-cli-${VERSION}.tgz" "${publish_flags[@]}"
+
+  # Builds the monitor image from the `build` job's tarball, checks it, then pushes it to GHCR with an SBOM and build
+  # provenance and signs it with a keyless cosign signature (R4, R5, R-10). In order:
+  # 1. `docker buildx build --load` into the runner's Docker, with no attestations, because the classic image store
+  #    cannot hold them (raw 13 (d));
+  # 2. `smoke-test.sh` (task 1134) and trivy on that loaded image; a critical CVE with a fix fails the job;
+  # 3. unless `dry-run`, `docker buildx build --push` with an SBOM and `--provenance=mode=max`, the same build on the same
+  #    `docker-container` builder, so every layer comes from step 1's cache and the pushed layers are the checked
+  #    ones. That driver keeps attestations in the registry with `--push` (raw 13 (d));
+  # 4. unless `dry-run`, a check that the pushed image holds exactly the loaded image's layers (their diff IDs), so a
+  #    cache miss that rebuilt anything untested stops the job before it signs;
+  # 5. unless `dry-run`, `cosign sign` on the digest the push reports, never on a tag, which can move, then
+  #    `cosign verify` of that digest against the identity and issuer the docs give users.
+  #
+  # A rehearsal (`rehearse`, which always comes with `dry-run`) runs steps 3 to 5 too, to the rehearsal repository with
+  # its one tag instead of the real repository's three. `IMAGE_REPOSITORY` is the one place that choice is made.
+  #
+  # cosign signs with the job's id-token (`id-token: write`), so the certificate's identity is this file at the run's
+  # ref, `https://github.com/balaji-buildx/stainlex/.github/workflows/release.yml@refs/tags/v<version>` (the `version`
+  # job refuses any other ref), issued by `https://token.actions.githubusercontent.com`. That is what the docs tell
+  # users to pass to `cosign verify`. GHCR takes the job's own `GITHUB_TOKEN` (`packages: write`), so no secret is
+  # read. The package starts private; making it public is the runbook's manual step (R-17).
+  #
+  # The actions this job adds are pinned to the commit of their latest release, looked up 2026-12-14 with
+  # `gh api repos/<owner>/<repository>/releases/latest` and `git/ref/tags/<tag>` (an annotated tag dereferenced to its
+  # commit). The tools they install are pinned too: trivy to its latest release and cosign to the release
+  # cosign-installer checks against a digest held in the action itself. The trivy database is not pinned: a scan
+  # against an old database would miss the CVEs it exists to catch. The two images BuildKit runs are pinned by the
+  # digest of their multi-arch image index, looked up 2026-12-14 with `docker buildx imagetools inspect <image>:<tag>`:
+  # the builder `moby/buildkit:v0.35.2` and the SBOM generator `docker/buildkit-syft-scanner:1.13.0`. On that date
+  # each digest equalled the floating tag buildx would otherwise use (`buildx-stable-1`, `stable-1`).
+  image:
+    name: Build, check, push and sign the monitor image
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+    env:
+      # The repository the job pushes to, the one place it is chosen: the public image (R-4), or in a rehearsal the
+      # separate rehearsal repository, so a rehearsal can never write the real one.
+      IMAGE_REPOSITORY: ${{ inputs.rehearse && 'ghcr.io/balaji-buildx/stainlex-monitor-rehearsal' || 'ghcr.io/balaji-buildx/stainlex-monitor' }}
+      # The loaded image the checks run on. It has no registry, so nothing can push it by mistake.
+      LOCAL_IMAGE: stainlex-monitor:release-check
+      # The image that writes the SBOM attestation on push, pinned (see above) instead of BuildKit's floating default.
+      SBOM_GENERATOR: docker/buildkit-syft-scanner:1.13.0@sha256:a190379321cf51fba8c284a1834555b55e7bf58d577d574db23370461defc430
+    steps:
+      # For the Dockerfile and the smoke test; nothing is installed or built from the checkout.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: cli-tarball
+          path: ${{ runner.temp }}/cli-tarball
+      # The image is built from the bytes `build` packed and summed; a mismatch stops the job before any build.
+      - name: Verify SHA256SUMS
+        shell: bash
+        working-directory: ${{ runner.temp }}/cli-tarball
+        run: |
+          set -euo pipefail
+          sha256sum --check --strict SHA256SUMS
+      # The Dockerfile bind-mounts the tarball from its context under this one name (git-ignored).
+      - name: Put the tarball in the build context
+        shell: bash
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          cp "${RUNNER_TEMP}/cli-tarball/stainlex-cli-${VERSION}.tgz" docker/monitor/stainlex-cli.tgz
+      # A `docker-container` builder: BuildKit for the Dockerfile's bind mount, and attestations kept on push. Its
+      # BuildKit image is pinned (see above): it runs every `RUN` and writes the provenance that is signed.
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        with:
+          driver: docker-container
+          driver-opts: image=moby/buildkit:v0.35.2@sha256:806a47f64ca083ba5729962932a9a5221cce2caf09948e20e671161835091f0c
+      # The inputs reach every script only through the environment, never spliced into its text.
+      - name: Build the image into Docker
+        shell: bash
+        env:
+          VERSION: ${{ inputs.version }}
+          REVISION: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          docker buildx build --platform linux/amd64 --load --provenance=false --sbom=false \
+            --build-arg "VERSION=${VERSION}" --build-arg "REVISION=${REVISION}" \
+            --tag "${LOCAL_IMAGE}" docker/monitor
+      # Offline, as non-root and under 600 MB, with a scripted check run to exit 0.
+      - name: Smoke-test the image
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash docker/monitor/smoke-test.sh "${LOCAL_IMAGE}"
+      # Every flag is explicit (raw 13 (f)): exit 1 on a critical CVE that has a fix. The action's own trivy cache is
+      # off, so each release scans with a freshly downloaded database.
+      - name: Scan the image with trivy
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ env.LOCAL_IMAGE }}
+          version: v0.77.0
+          severity: CRITICAL
+          ignore-unfixed: 'true'
+          exit-code: '1'
+          cache: 'false'
+      # The action logs out again when the job ends.
+      - name: Log in to GHCR
+        if: ${{ !inputs.dry-run || inputs.rehearse }}
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      # The same platform, build arguments and context as the loaded build, so it is served from that build's cache.
+      # A real release pushes the version, minor and latest tags; a rehearsal pushes only `rehearsal-<run id>`.
+      # The digest is the image index the push wrote, read from buildx's metadata file and checked for its shape.
+      - name: Push the image with its SBOM and provenance
+        id: push
+        if: ${{ !inputs.dry-run || inputs.rehearse }}
+        shell: bash
+        env:
+          VERSION: ${{ inputs.version }}
+          REVISION: ${{ github.sha }}
+          REHEARSE: ${{ inputs.rehearse }}
+        run: |
+          set -euo pipefail
+          metadata="${RUNNER_TEMP}/image-metadata.json"
+          if [[ "${REHEARSE}" == 'true' ]]; then
+            tags=(--tag "${IMAGE_REPOSITORY}:rehearsal-${GITHUB_RUN_ID}")
+          else
+            tags=(--tag "${IMAGE_REPOSITORY}:${VERSION}" --tag "${IMAGE_REPOSITORY}:${VERSION%.*}" --tag "${IMAGE_REPOSITORY}:latest")
+          fi
+          docker buildx build --platform linux/amd64 --push \
+            --attest "type=sbom,generator=${SBOM_GENERATOR}" --provenance=mode=max \
+            --build-arg "VERSION=${VERSION}" --build-arg "REVISION=${REVISION}" \
+            "${tags[@]}" --metadata-file "${metadata}" docker/monitor
+          digest="$(jq -r '."containerimage.digest"' "${metadata}")"
+          if [[ ! "${digest}" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+            echo "The push reported no image digest ('${digest}')." >&2
+            exit 1
+          fi
+          echo "digest=${digest}" >> "${GITHUB_OUTPUT}"
+      # The push is served from the loaded build's cache, but a cache miss would rebuild with the network and push an
+      # image nobody tested. Its layers' diff IDs must equal the loaded image's, or the job stops and nothing is
+      # signed. The config and index digests differ by design (attestations, a fresh `created` time); the layers do
+      # not. buildx reports `.image` as the image itself for one platform, or keyed by platform for several.
+      - name: Check the pushed image holds the tested layers
+        if: ${{ !inputs.dry-run || inputs.rehearse }}
+        shell: bash
+        env:
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: |
+          set -euo pipefail
+          tested="$(docker image inspect "${LOCAL_IMAGE}" | jq -c '.[0].RootFS.Layers')"
+          pushed="$(docker buildx imagetools inspect "${IMAGE_REPOSITORY}@${DIGEST}" --format '{{json .}}' \
+            | jq -c '.image | if has("rootfs") then . else .["linux/amd64"] end | .rootfs.diff_ids')"
+          if [[ "${tested}" == 'null' || "${tested}" == '[]' || "${pushed}" != "${tested}" ]]; then
+            echo "The pushed image ${DIGEST} does not hold the tested layers, so it is not signed." >&2
+            echo "Tested: ${tested}" >&2
+            echo "Pushed: ${pushed}" >&2
+            exit 1
+          fi
+      # Installed in a dry run too, so the dry run proves the install.
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        with:
+          cosign-release: v3.1.5
+      # Keyless: no key, the job's id-token. `--yes` accepts the upload to the public transparency log.
+      - name: Sign the pushed digest
+        if: ${{ !inputs.dry-run || inputs.rehearse }}
+        shell: bash
+        env:
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: |
+          set -euo pipefail
+          cosign sign --yes "${IMAGE_REPOSITORY}@${DIGEST}"
+      # The signature must verify with the identity and issuer the docs tell users to pass, so a release never ships a
+      # signature its users cannot check.
+      - name: Verify the signature
+        if: ${{ !inputs.dry-run || inputs.rehearse }}
+        shell: bash
+        env:
+          DIGEST: ${{ steps.push.outputs.digest }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          cosign verify "${IMAGE_REPOSITORY}@${DIGEST}" \
+            --certificate-identity "https://github.com/balaji-buildx/stainlex/.github/workflows/release.yml@refs/tags/v${VERSION}" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com
+
+  # Attaches the `build` job's tarball and `SHA256SUMS` to the draft Release release-please created on the tag
+  # `v<version>` (R-15), then publishes that draft. It is the last job: it waits for `npm` and `image`, so a Release
+  # is never public for a version whose npm package or image failed to publish. It needs no checkout: `gh` is told
+  # the repository with `GH_REPO`, and the only files it handles are the artefact's. A dry run verifies the files and
+  # checks that the draft is there, but uploads nothing and leaves it a draft.
+  #
+  # The assets keep the names `build` gave them (`stainlex-cli-<version>.tgz`, `SHA256SUMS`), which are the names
+  # `SHA256SUMS` lists, so the documented `sha256sum -c SHA256SUMS` works on a download of the Release. Raw 13 and
+  # the plan do not allow `--clobber`, so a re-run checks first: an asset already attached is downloaded and
+  # compared by SHA-256 with ours. A match is skipped; a difference fails the job before the draft is published,
+  # so a stale asset from an earlier run is never published beside this run's `SHA256SUMS`, and a person deletes
+  # it on purpose. Un-drafting a Release that is already public is a no-op. A dry run needs the draft to exist,
+  # so it fails before release-please has opened one.
+  # A rehearsal skips the job entirely: it never uploads or un-drafts.
+  github-release:
+    name: Attach the assets and publish the release
+    needs: [npm, image]
+    if: ${{ !inputs.rehearse }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: cli-tarball
+          path: ${{ runner.temp }}/cli-tarball
+      # The bytes attached are the bytes `build` packed and summed; a mismatch stops the job before any upload.
+      - name: Verify SHA256SUMS
+        shell: bash
+        working-directory: ${{ runner.temp }}/cli-tarball
+        run: |
+          set -euo pipefail
+          sha256sum --check --strict SHA256SUMS
+      # The inputs and the token reach the script only through the environment, never spliced into its text.
+      # `inputs.dry-run` counts as a dry run unless it is an explicit `false`.
+      - name: Attach the assets and publish the draft release
+        shell: bash
+        working-directory: ${{ runner.temp }}/cli-tarball
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ inputs.version }}
+          DRY_RUN: ${{ inputs.dry-run }}
+        run: |
+          set -euo pipefail
+          tag="v${VERSION}"
+          is_draft="$(gh release view "${tag}" --json isDraft --jq '.isDraft')"
+          if [[ "${DRY_RUN}" != 'false' ]]; then
+            echo "Dry run: the release ${tag} (draft: ${is_draft}) is left as it is and nothing is uploaded."
+            exit 0
+          fi
+          existing_dir="$(mktemp -d)"
+          trap 'rm -rf "${existing_dir}"' EXIT
+          attached="$(gh release view "${tag}" --json assets --jq '.assets[].name')"
+          for asset in "stainlex-cli-${VERSION}.tgz" SHA256SUMS; do
+            if grep -qxF -- "${asset}" <<< "${attached}"; then
+              gh release download "${tag}" --pattern "${asset}" --dir "${existing_dir}"
+              ours="$(sha256sum "${asset}" | cut -d ' ' -f 1)"
+              theirs="$(sha256sum "${existing_dir}/${asset}" | cut -d ' ' -f 1)"
+              if [[ "${ours}" != "${theirs}" ]]; then
+                echo "${asset} on ${tag} differs from this run's (attached ${theirs}, ours ${ours}); delete it and re-run." >&2
+                exit 1
+              fi
+              echo "${asset} is already attached to ${tag} and identical; skipped."
+            else
+              gh release upload "${tag}" "${asset}"
+            fi
+          done
+          gh release edit "${tag}" --draft=false
