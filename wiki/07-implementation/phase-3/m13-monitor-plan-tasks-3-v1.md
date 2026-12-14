@@ -261,6 +261,10 @@ tasks in its "Depends on" cell and produces the test or record in its fourth cel
   `SecretSentinelScanner` from `@stainlex/monitor/test-support` (905).
 - **Dated 2026-12-11 (controller, pre-flight C24).** 991: may start without 989 (the user's real exports); the proof
   page records 989 as pending.
+- **Dated 2026-12-14 (release 0.1, task 1156).** 992: carried by the
+  [release 0.1 plan](../release-0.1/release-0.1-plan-v1.md), which builds the release (the `@stainlex/cli` tarball,
+  `stainlex monitor setup`, the GHCR monitor image and `release.yml`) and closes 992 at R8 with a D-entry once 0.1.0
+  is published. Nothing is published before the maintainer's R8 launch.
 
 ---
 
