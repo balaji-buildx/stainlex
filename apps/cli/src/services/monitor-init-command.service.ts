@@ -2,6 +2,7 @@ import { MonitorRunnerTarget } from '@stainlex/monitor';
 import { type Command, Option } from 'commander';
 
 import { monitorDefaultCheckDirectory } from '../constants/monitor-command-defaults.constant.js';
+import { ExitCode } from '../enums/exit-code.enum.js';
 import type { ICliOptions } from '../interfaces/i-cli-options.js';
 import type { ICommandRun } from '../interfaces/i-command-run.js';
 import type { IMonitorInitCommandOptions } from '../interfaces/i-monitor-init-command-options.js';
@@ -25,6 +26,12 @@ export class MonitorInitCommandService {
    * Adds `init --target <target> [--dir <dir>] [--output <path>]`, with `--ci` as an alias of `--target`: writes the
    * target's deploy files (the scheduled CI workflow, or a serverless runner's files), never over a file.
    *
+   * @remarks
+   * `--target` is checked by hand, as `adopt` checks `--frozen-at`, not with `makeOptionMandatory`: commander checks a
+   * mandatory option before the action runs and reads only its own value, so the hidden `--ci` alias alone would be
+   * refused. The check raises commander's own message and code, and the help marks the option `(required)`, since
+   * commander's help marks no mandatory option.
+   *
    * @param monitor - the `monitor` command.
    * @param commandRun - the run the command calls the monitor for and records its exit code on.
    */
@@ -33,7 +40,7 @@ export class MonitorInitCommandService {
       .command('init')
       .description('Write the deploy files that run the checks on a schedule, never over a file.')
       .addOption(
-        new Option('--target <target>', 'what to write the deploy files for')
+        new Option('--target <target>', 'what to write the deploy files for (required)')
           .choices(Object.values(MonitorRunnerTarget))
           .conflicts('ci'),
       )
@@ -51,7 +58,10 @@ export class MonitorInitCommandService {
         const { format } = command.optsWithGlobals<ICliOptions>();
         const target = options.target ?? options.ci;
         if (target === undefined) {
-          command.error("required option '--target <target>' not specified");
+          command.error("error: required option '--target <target>' not specified", {
+            exitCode: ExitCode.usage,
+            code: 'commander.missingMandatoryOptionValue',
+          });
         }
         const outcome = commandRun.stainlexCore.monitor.init({
           ci: target,
