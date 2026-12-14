@@ -49,6 +49,19 @@ const firstRetryDelayMs = 10_000;
 /** The longest wait a `Retry-After` header can ask for. */
 const longestRetryDelayMs = 120_000;
 
+/**
+ * Copies of pinned files whose own source cannot be relied on, keyed by the pinned SHA-256. The Anthropic spec's
+ * Stainless bucket no longer serves it and web.archive.org times out from GitHub's runners, so it is re-hosted
+ * unchanged as an asset of the `fixture-anthropic-04225437` release. A mirror is tried first; the pin still checks
+ * every byte, and the pinned URL is the fallback.
+ */
+export const pinnedFileMirrors: ReadonlyMap<string, string> = new Map([
+  [
+    '04225437444990f383d0581df2f07022baab6ad510de0f3a8bd6b07c38d83cc9',
+    'https://github.com/stainlexhq/stainlex/releases/download/fixture-anthropic-04225437/anthropic-04225437444990f383d0581df2f07022baab6ad510de0f3a8bd6b07c38d83cc9.yml',
+  ],
+]);
+
 /** Reads one URL, as the global `fetch` does. */
 export type FetchFunction = (url: string, init?: RequestInit) => Promise<Response>;
 
@@ -151,6 +164,30 @@ export function storeCacheFile(cachePath: string, bytes: Uint8Array): void {
 }
 
 /**
+ * Downloads a pinned file's bytes from its mirror (`pinnedFileMirrors`) when it has one, else from its pinned URL;
+ * when the mirror fails or serves other bytes, the pinned URL is tried. The caller checks the SHA-256 again.
+ *
+ * @param url - the pinned URL.
+ * @param pinnedSha256 - the SHA-256 the decoded bytes must have.
+ * @param fetchFunction - `fetch` in the script, a stub in tests.
+ * @returns the decoded bytes.
+ */
+async function downloadPinnedBytes(
+  url: string,
+  pinnedSha256: string,
+  fetchFunction: FetchFunction,
+): Promise<Uint8Array> {
+  const mirrorUrl = pinnedFileMirrors.get(pinnedSha256);
+  if (mirrorUrl !== undefined) {
+    const mirrored = await downloadBytes(mirrorUrl, fetchFunction).catch(() => undefined);
+    if (mirrored !== undefined && toSha256(mirrored) === pinnedSha256) {
+      return mirrored;
+    }
+  }
+  return downloadBytes(url, fetchFunction);
+}
+
+/**
  * Fetches one pinned file into the cache unless it is already cached with its SHA-256.
  *
  * @remarks
@@ -174,7 +211,9 @@ export async function fetchPinnedFile(
     return false;
   }
   const bytes =
-    pinnedSha256 === toSha256(emptyBytes) ? emptyBytes : await downloadBytes(url, fetchFunction);
+    pinnedSha256 === toSha256(emptyBytes)
+      ? emptyBytes
+      : await downloadPinnedBytes(url, pinnedSha256, fetchFunction);
   const sha256 = toSha256(bytes);
   if (sha256 !== pinnedSha256) {
     throw new ReferenceHashMismatchException(url, pinnedSha256, sha256);

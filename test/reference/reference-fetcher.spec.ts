@@ -29,6 +29,7 @@ import {
   fetchReferenceFixture,
   isReferenceFixture,
   pinSourceFiles,
+  pinnedFileMirrors,
   type FetchFunction,
   type WaitFunction,
 } from './reference-fetcher.ts';
@@ -116,6 +117,32 @@ describe('reference fetcher: pinned downloads of a reference fixture', () => {
     const fetchFunction: FetchFunction = () => Promise.resolve(new Response(null, { status: 404 }));
 
     await expect(downloadBytes(specUrl, fetchFunction)).rejects.toThrow(`${specUrl} answered 404.`);
+  });
+
+  it('tries a mirrored pin at its mirror first, then at its pinned URL', async () => {
+    const [mirroredSha256, mirrorUrl] = [...pinnedFileMirrors][0] ?? ['', ''];
+    const requestedUrls: string[] = [];
+    const fetchFunction: FetchFunction = (url) => {
+      requestedUrls.push(url);
+      return Promise.resolve(new Response(null, { status: 404 }));
+    };
+
+    await expect(
+      fetchPinnedFile(specUrl, mirroredSha256, join(cacheRoot, 'spec.yml'), fetchFunction),
+    ).rejects.toThrow(`${specUrl} answered 404.`);
+    expect(requestedUrls).toEqual([mirrorUrl, specUrl]);
+  });
+
+  it('never asks a mirror for a pin that has none', async () => {
+    const requestedUrls: string[] = [];
+    const fetchFunction: FetchFunction = (url) => {
+      requestedUrls.push(url);
+      return Promise.resolve(new Response(content));
+    };
+
+    await fetchPinnedFile(specUrl, contentSha256, join(cacheRoot, 'spec.yml'), fetchFunction);
+
+    expect(requestedUrls).toEqual([specUrl]);
   });
 
   it('retries a rate limit with doubling backoff, then downloads', async () => {
