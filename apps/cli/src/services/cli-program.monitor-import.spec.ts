@@ -206,6 +206,18 @@ describe('stainlex monitor import runscope (F48, task 961)', () => {
     expect(texts.filter((text) => text.includes(token))).toEqual([]);
   });
 
+  it('refuses a run with no export file and no --bucket, naming both, and writes nothing', async () => {
+    const out = createOutputDirectory();
+    const { exitCode, stdout, stderr } = await runCli(['--out', out]);
+
+    expect(exitCode).toBe(ExitCode.usage);
+    expect(stdout).toBe('');
+    expect(stderr).toBe(
+      'error: Name the Runscope export files to read, or a bucket to pull with --bucket <key>.\n',
+    );
+    expect(listFiles(out)).toEqual([]);
+  });
+
   it('exits 1 naming an existing file', async () => {
     const out = createOutputDirectory();
     writeFileSync(join(out, 'environments.yml'), 'mine\n');
