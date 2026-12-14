@@ -1,7 +1,8 @@
 ---
 title: stainlex workspace init
 description: "Write .stainless/workspace.json in the current directory; never overwrites."
-order: 14
+order: 4
+group: Migrate
 ---
 
 # stainlex workspace init

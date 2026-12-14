@@ -1,7 +1,8 @@
 ---
 title: stainlex monitor init
 description: "Write the deploy files that run the checks on a schedule, never over a file."
-order: 20
+order: 9
+group: Monitor
 ---
 
 # stainlex monitor init

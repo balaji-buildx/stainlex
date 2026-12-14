@@ -1,7 +1,8 @@
 ---
 title: stainlex monitor generate
 description: "Write starter checks from the SDK model, never over a file."
-order: 23
+order: 5
+group: Monitor
 ---
 
 # stainlex monitor generate

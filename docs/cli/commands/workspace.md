@@ -1,7 +1,8 @@
 ---
 title: stainlex workspace
 description: "Create or show the workspace file."
-order: 13
+order: 3
+group: Migrate
 ---
 
 # stainlex workspace

@@ -1,7 +1,8 @@
 ---
 title: stainlex monitor daemon
 description: "Run every check when it is due, until interrupted."
-order: 18
+order: 7
+group: Monitor
 ---
 
 # stainlex monitor daemon

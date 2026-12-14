@@ -1,7 +1,8 @@
 ---
 title: stainlex monitor import runscope
 description: "Convert Runscope export files, or a bucket pulled through its API."
-order: 22
+order: 4
+group: Monitor
 ---
 
 # stainlex monitor import runscope

@@ -1,7 +1,8 @@
 ---
 title: stainlex monitor bundle
 description: "Write a deployable bundle of the checks for a serverless runner, never over a file."
-order: 24
+order: 10
+group: Monitor
 ---
 
 # stainlex monitor bundle

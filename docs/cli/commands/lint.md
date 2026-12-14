@@ -2,6 +2,7 @@
 title: stainlex lint
 description: "Load the config and spec and print diagnostics only."
 order: 2
+group: Get started
 ---
 
 # stainlex lint

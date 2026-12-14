@@ -1,7 +1,8 @@
 ---
 title: stainlex monitor explain
 description: "Explain each failed check of a run report and say what to run next."
-order: 26
+order: 11
+group: Monitor
 ---
 
 # stainlex monitor explain

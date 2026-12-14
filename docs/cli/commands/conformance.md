@@ -1,7 +1,8 @@
 ---
 title: stainlex conformance
 description: "Run the conformance scenarios against a target."
-order: 12
+order: 1
+group: Test
 ---
 
 # stainlex conformance

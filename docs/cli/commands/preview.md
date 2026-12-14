@@ -1,7 +1,8 @@
 ---
 title: stainlex preview
 description: "Show what the working tree changes against a base: diagnostics delta, SDK diff and breaking changes."
-order: 8
+order: 2
+group: Build and release
 ---
 
 # stainlex preview

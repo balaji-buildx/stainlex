@@ -1,7 +1,8 @@
 ---
 title: stainlex monitor schema
 description: "Print the bundled check-file JSON schema."
-order: 27
+order: 12
+group: Monitor
 ---
 
 # stainlex monitor schema

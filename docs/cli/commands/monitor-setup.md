@@ -1,7 +1,8 @@
 ---
 title: stainlex monitor setup
 description: "Download the pinned Deno and cache the script libraries, so monitor run works offline."
-order: 25
+order: 2
+group: Monitor
 ---
 
 # stainlex monitor setup

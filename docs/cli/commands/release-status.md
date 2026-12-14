@@ -1,7 +1,8 @@
 ---
 title: stainlex release status
 description: "Print the next version, the changelog preview and the maturity-ladder position."
-order: 11
+order: 5
+group: Build and release
 ---
 
 # stainlex release status

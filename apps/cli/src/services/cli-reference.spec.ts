@@ -12,6 +12,7 @@ import {
   replaceGeneratedBlock,
   toPageFileName,
 } from '../../tools/cli-reference-render.mjs';
+import { cliCommandGroups } from '../constants/cli-command-groups.constant.js';
 import type { ICliCommandDoc } from '../interfaces/i-cli-command-doc.js';
 import {
   CapturingReporter,
@@ -104,7 +105,7 @@ describe('the CLI reference', () => {
   });
 
   it('keeps every generated block current (run pnpm docs:cli)', () => {
-    for (const page of planPages(commands, globalOptions)) {
+    for (const page of planPages(commands, globalOptions, cliCommandGroups)) {
       const file = join(repositoryRoot, ...page.relativePath.split('/'));
       const text = readFileSync(file, 'utf8');
 
@@ -112,6 +113,16 @@ describe('the CLI reference', () => {
         text,
       );
     }
+  });
+
+  it('puts every registered command in exactly one group, and names no command that is not registered', () => {
+    const grouped = cliCommandGroups.flatMap((group) => group.commands);
+
+    expect(
+      commands.map((command) => command.path).filter((path) => !grouped.includes(path)),
+    ).toEqual([]);
+    expect(grouped.filter((path) => !commandsByPath.has(path))).toEqual([]);
+    expect(grouped.filter((path, index) => grouped.indexOf(path) !== index)).toEqual([]);
   });
 
   it('prints no default for an option whose default is null or unset', () => {
@@ -126,7 +137,7 @@ describe('the CLI reference', () => {
 
     expect(block(null)).not.toContain('default:');
     expect(block(undefined)).not.toContain('default:');
-    for (const page of planPages(commands, globalOptions)) {
+    for (const page of planPages(commands, globalOptions, cliCommandGroups)) {
       expect(page.block, page.relativePath).not.toMatch(/default: `?(null|undefined)/u);
     }
   });

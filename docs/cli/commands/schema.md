@@ -2,6 +2,7 @@
 title: stainlex schema
 description: "Print the bundled config JSON schema."
 order: 3
+group: Get started
 ---
 
 # stainlex schema

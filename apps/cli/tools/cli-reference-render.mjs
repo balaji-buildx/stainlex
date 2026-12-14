@@ -4,7 +4,7 @@
 // Only the text between `<!-- generated:start -->` and `<!-- generated:end -->` is ever written to
 // an existing page; everything outside the markers is hand-written (F42). A page that does not
 // exist is created as a skeleton with front-matter, the marker block and empty hand-written
-// headings. Output is deterministic: registration order, LF line endings, no wrapping.
+// headings. The `group` and `order` front-matter keys of a command page are generated too. Output is deterministic: registration order, LF line endings, no wrapping.
 
 import { existsSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
@@ -149,24 +149,57 @@ export function renderGlobalFlagsBlock(globalOptions) {
 }
 
 /**
- * The command map: one row per command, linking its page.
+ * The command map: one small table per group, in group order, each row linking a command's page.
  *
  * @param {readonly import('../src/interfaces/i-cli-command-doc.js').ICliCommandDoc[]} commands
+ * @param {readonly import('../src/interfaces/i-cli-command-group.js').ICliCommandGroup[]} groups
  * @param {string} linkPrefix what the page's links to command pages start with
  * @returns {string} the block, ending in a newline
  */
-export function renderCommandMapBlock(commands, linkPrefix) {
-  const rows = commands.map((command) => {
-    const text = command.description.replaceAll('|', '\\|');
-    return `| [\`stainlex ${command.path}\`](${linkPrefix}${toPageFileName(command.path)}) | ${text} |`;
-  });
-  return `${['| Command | What it does |', '|---|---|', ...rows].join('\n')}\n`;
+export function renderCommandMapBlock(commands, groups, linkPrefix) {
+  const commandsByPath = new Map(commands.map((command) => [command.path, command]));
+  const tables = [...groups]
+    .sort((first, second) => first.order - second.order)
+    .map((group) => {
+      const rows = group.commands.map((path) => {
+        const text = (commandsByPath.get(path)?.description ?? '').replaceAll('|', '\\|');
+        return `| [\`stainlex ${path}\`](${linkPrefix}${toPageFileName(path)}) | ${text} |`;
+      });
+      return [`### ${group.name}`, '', '| Command | What it does |', '|---|---|', ...rows].join(
+        '\n',
+      );
+    });
+  return `${tables.join('\n\n')}\n`;
+}
+
+/**
+ * Checks every command is in exactly one group and every grouped path is a command.
+ *
+ * @param {readonly import('../src/interfaces/i-cli-command-doc.js').ICliCommandDoc[]} commands
+ * @param {readonly import('../src/interfaces/i-cli-command-group.js').ICliCommandGroup[]} groups
+ * @returns {void}
+ * @throws {Error} naming each command without a group, each grouped path that is not a command and
+ *   each path in two groups.
+ */
+function assertGroupsCoverCommands(commands, groups) {
+  const grouped = groups.flatMap((group) => group.commands);
+  const paths = commands.map((command) => command.path);
+  const problems = [
+    ...paths.filter((path) => !grouped.includes(path)).map((path) => `${path} has no group`),
+    ...grouped.filter((path) => !paths.includes(path)).map((path) => `${path} is not a command`),
+    ...grouped
+      .filter((path, index) => grouped.indexOf(path) !== index)
+      .map((path) => `${path} is in two groups`),
+  ];
+  if (problems.length > 0) {
+    throw new Error(`cliCommandGroups: ${problems.join('; ')}.`);
+  }
 }
 
 /**
  * A new page: front-matter, the heading, the marker block and the given hand-written part.
  *
- * @param {{ title: string, description: string, order: number, block: string, body: string }} page
+ * @param {{ title: string, description: string, order: number, group?: string, block: string, body: string }} page
  * @returns {string} the page's text
  */
 function renderSkeleton(page) {
@@ -175,6 +208,7 @@ function renderSkeleton(page) {
     `title: ${page.title}`,
     `description: ${JSON.stringify(page.description)}`,
     `order: ${page.order}`,
+    ...(page.group === undefined ? [] : [`group: ${page.group}`]),
     '---',
     '',
     `# ${page.title}`,
@@ -204,27 +238,34 @@ function renderCommandBody() {
  *
  * @param {readonly import('../src/interfaces/i-cli-command-doc.js').ICliCommandDoc[]} commands
  * @param {readonly import('../src/interfaces/i-cli-option-doc.js').ICliOptionDoc[]} globalOptions
- * @returns {{ relativePath: string, block: string, skeleton: string }[]} the pages, POSIX paths under the repository
+ * @param {readonly import('../src/interfaces/i-cli-command-group.js').ICliCommandGroup[]} groups
+ * @returns {{ relativePath: string, block: string, skeleton: string, frontMatter?: Record<string, string | number> }[]} the pages, POSIX paths under the repository; a command page also carries the front-matter keys the generator owns
+ * @throws {Error} when a command has no group or a group names no command.
  */
-export function planPages(commands, globalOptions) {
+export function planPages(commands, globalOptions, groups) {
+  assertGroupsCoverCommands(commands, groups);
   const commandsByPath = new Map(commands.map((command) => [command.path, command]));
-  const commandPages = commands.map((command, index) => {
+  const commandPages = commands.map((command) => {
     const block = renderCommandBlock(command, globalOptions, commandsByPath);
+    const group = groups.find((candidate) => candidate.commands.includes(command.path));
+    const order = (group?.commands.indexOf(command.path) ?? 0) + 1;
     return {
       relativePath: `docs/cli/commands/${toPageFileName(command.path)}`,
       block,
+      frontMatter: { order, group: group?.name ?? '' },
       skeleton: renderSkeleton({
         title: `stainlex ${command.path}`,
         description: command.description,
-        order: index + 1,
+        order,
+        group: group?.name,
         block,
         body: renderCommandBody(),
       }),
     };
   });
   const globalBlock = renderGlobalFlagsBlock(globalOptions);
-  const indexBlock = renderCommandMapBlock(commands, 'commands/');
-  const mapBlock = renderCommandMapBlock(commands, '');
+  const indexBlock = renderCommandMapBlock(commands, groups, 'commands/');
+  const mapBlock = renderCommandMapBlock(commands, groups, '');
   return [
     {
       relativePath: 'docs/cli/index.md',
@@ -282,10 +323,29 @@ export function replaceGeneratedBlock(text, block, relativePath) {
 }
 
 /**
+ * Sets the front-matter keys the generator owns, adding a key the page lacks.
+ *
+ * @param {string} text the page's text, which starts with its front-matter
+ * @param {Record<string, string | number>} keys each key and its value
+ * @returns {string} the page with those keys set
+ */
+export function replaceFrontMatterKeys(text, keys) {
+  const end = text.indexOf('\n---', 4);
+  let head = text.slice(0, end);
+  for (const [key, value] of Object.entries(keys)) {
+    const pattern = new RegExp(`^${key}: .*$`, 'mu');
+    head = pattern.test(head)
+      ? head.replace(pattern, () => `${key}: ${value}`)
+      : `${head}\n${key}: ${value}`;
+  }
+  return head + text.slice(end);
+}
+
+/**
  * Brings every page's generated block up to date, or only reports the stale ones.
  *
  * @param {string} root the repository root the pages live under
- * @param {readonly { relativePath: string, block: string, skeleton: string }[]} pages from {@link planPages}
+ * @param {readonly { relativePath: string, block: string, skeleton: string, frontMatter?: Record<string, string | number> }[]} pages from {@link planPages}
  * @param {boolean} isCheck when true, nothing is written
  * @returns {Promise<string[]>} the pages that were stale or missing
  */
@@ -297,7 +357,10 @@ export async function syncPages(root, pages, isCheck) {
     const next =
       current === undefined
         ? page.skeleton
-        : replaceGeneratedBlock(current, page.block, page.relativePath);
+        : replaceFrontMatterKeys(
+            replaceGeneratedBlock(current, page.block, page.relativePath),
+            page.frontMatter ?? {},
+          );
     if (next !== current) {
       stale.push(page.relativePath);
       if (!isCheck) {

@@ -1,7 +1,8 @@
 ---
 title: stainlex diff
 description: "Diff the SDK public surface between two revisions of the spec and config."
-order: 6
+order: 3
+group: Build and release
 ---
 
 # stainlex diff

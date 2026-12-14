@@ -41,8 +41,13 @@ describe('generate-cli-reference', () => {
 
     const generated = await readFile(lintPage, 'utf8');
     expect(generated).toMatch(/^---\ntitle: stainlex lint\n/u);
+    expect(generated).toContain('group: Get started');
     expect(generated).toContain('## Rules\n\nTODO');
     expect(generated).not.toContain('\r');
+
+    await writeFile(lintPage, generated.replace('group: Get started', 'group: Wrong'));
+    expect(runGenerator(root, '--check').status).toBe(1);
+    await writeFile(lintPage, generated);
 
     const handWritten = generated.replace('TODO: write this section.', 'Hand-written text.');
     await writeFile(lintPage, handWritten.replace('`--watch`', '`--watching`'));

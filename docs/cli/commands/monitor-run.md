@@ -1,7 +1,8 @@
 ---
 title: stainlex monitor run
 description: "Run the checks once, post to Slack and write the state file."
-order: 17
+order: 6
+group: Monitor
 ---
 
 # stainlex monitor run

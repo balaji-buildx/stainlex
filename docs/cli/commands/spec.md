@@ -2,6 +2,7 @@
 title: stainlex spec
 description: "Print the spec after openapi.transforms."
 order: 4
+group: Get started
 ---
 
 # stainlex spec

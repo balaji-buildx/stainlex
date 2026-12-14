@@ -1,7 +1,8 @@
 ---
 title: stainlex release
 description: "Show the release state of this repository."
-order: 10
+order: 4
+group: Build and release
 ---
 
 # stainlex release

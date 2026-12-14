@@ -1,7 +1,8 @@
 ---
 title: stainlex monitor
 description: "Run API checks against your SDK and its API."
-order: 16
+order: 1
+group: Monitor
 ---
 
 # stainlex monitor

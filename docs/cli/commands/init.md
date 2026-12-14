@@ -1,7 +1,8 @@
 ---
 title: stainlex init
 description: "Write a first config guessed from the spec, never over a file, and lint it."
-order: 5
+order: 1
+group: Get started
 ---
 
 # stainlex init

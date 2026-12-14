@@ -1,7 +1,8 @@
 ---
 title: stainlex workspace status
 description: "Print the workspace a run here would use."
-order: 15
+order: 5
+group: Migrate
 ---
 
 # stainlex workspace status

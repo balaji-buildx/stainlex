@@ -29,7 +29,7 @@ const repositoryRoot = resolve(packageRoot, '..', '..');
  *
  * The pipeline is a stub: describing the commands registers them and never runs one.
  *
- * @returns {Promise<{ commands: readonly import('../src/interfaces/i-cli-command-doc.js').ICliCommandDoc[], globalOptions: readonly import('../src/interfaces/i-cli-option-doc.js').ICliOptionDoc[] }>}
+ * @returns {Promise<{ commands: readonly import('../src/interfaces/i-cli-command-doc.js').ICliCommandDoc[], globalOptions: readonly import('../src/interfaces/i-cli-option-doc.js').ICliOptionDoc[], groups: readonly import('../src/interfaces/i-cli-command-group.js').ICliCommandGroup[] }>}
  */
 async function loadCommandDocs() {
   register('./source-loader.mjs', import.meta.url);
@@ -47,7 +47,9 @@ async function loadCommandDocs() {
     new ExitCodeService(),
     process,
   );
+  const { cliCommandGroups } = await import(sourceUrl('constants/cli-command-groups.constant.ts'));
   return {
+    groups: cliCommandGroups,
     commands: service.describeCommands(),
     globalOptions: service.describeGlobalOptions(),
   };
@@ -57,8 +59,12 @@ const { values } = parseArgs({
   options: { check: { type: 'boolean' }, root: { type: 'string' } },
 });
 const root = resolve(values.root ?? repositoryRoot);
-const { commands, globalOptions } = await loadCommandDocs();
-const stale = await syncPages(root, planPages(commands, globalOptions), values.check === true);
+const { commands, globalOptions, groups } = await loadCommandDocs();
+const stale = await syncPages(
+  root,
+  planPages(commands, globalOptions, groups),
+  values.check === true,
+);
 
 if (values.check === true && stale.length > 0) {
   console.log(

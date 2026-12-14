@@ -1,7 +1,8 @@
 ---
 title: stainlex adopt
 description: "Adopt a Stainless-generated SDK repository: regenerate its baseline in a scratch clone, classify the drift, commit and verify the adoption, and with --push publish it (F46)."
-order: 9
+order: 2
+group: Migrate
 ---
 
 # stainlex adopt

@@ -1,7 +1,8 @@
 ---
 title: stainlex monitor serve
 description: "Serve POST /run, which runs the due checks once (Cloud Run)."
-order: 19
+order: 8
+group: Monitor
 ---
 
 # stainlex monitor serve

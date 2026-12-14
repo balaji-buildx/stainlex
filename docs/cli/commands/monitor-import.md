@@ -1,7 +1,8 @@
 ---
 title: stainlex monitor import
 description: "Convert Runscope tests to check files, never over a file."
-order: 21
+order: 3
+group: Monitor
 ---
 
 # stainlex monitor import

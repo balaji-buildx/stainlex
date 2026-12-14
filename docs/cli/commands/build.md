@@ -2,6 +2,7 @@
 title: stainlex build
 description: "Build every enabled target and run its checks."
 order: 1
+group: Build and release
 ---
 
 # stainlex build

@@ -1,7 +1,8 @@
 ---
 title: stainlex migrate
 description: "Report how every key of an existing stainless.yml and every spec extension is handled."
-order: 7
+order: 1
+group: Migrate
 ---
 
 # stainlex migrate

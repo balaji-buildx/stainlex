@@ -1,4 +1,5 @@
 import type { ICliCommandDoc } from '../src/interfaces/i-cli-command-doc.js';
+import type { ICliCommandGroup } from '../src/interfaces/i-cli-command-group.js';
 import type { ICliOptionDoc } from '../src/interfaces/i-cli-option-doc.js';
 
 /** Opens the generated block of a page. */
@@ -14,6 +15,8 @@ export interface ICliReferencePage {
   block: string;
   /** The whole page, written when it does not exist. */
   skeleton: string;
+  /** The front-matter keys the generator owns, on a command page. */
+  frontMatter?: Record<string, string | number>;
 }
 
 /** The file name of a command's page, for example `monitor-import-runscope.md`. */
@@ -32,6 +35,7 @@ export function renderGlobalFlagsBlock(globalOptions: readonly ICliOptionDoc[]):
 /** The command map table, linking each command page under `linkPrefix`. */
 export function renderCommandMapBlock(
   commands: readonly ICliCommandDoc[],
+  groups: readonly ICliCommandGroup[],
   linkPrefix: string,
 ): string;
 
@@ -39,7 +43,11 @@ export function renderCommandMapBlock(
 export function planPages(
   commands: readonly ICliCommandDoc[],
   globalOptions: readonly ICliOptionDoc[],
+  groups: readonly ICliCommandGroup[],
 ): ICliReferencePage[];
+
+/** Sets the front-matter keys the generator owns. */
+export function replaceFrontMatterKeys(text: string, keys: Record<string, string | number>): string;
 
 /** Replaces the text between the markers; throws when a marker is missing. */
 export function replaceGeneratedBlock(text: string, block: string, relativePath: string): string;
