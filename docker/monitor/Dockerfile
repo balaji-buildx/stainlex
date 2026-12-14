@@ -31,8 +31,8 @@
 # places: this setup (GitHub for Deno, the npm registry for the script libraries) and each stage's `npm ci` (the
 # npm registry for the CLI's dependencies). The running container fetches nothing to set Deno up.
 #
-# How the CLI is installed, in both stages. The tarball is unpacked into /opt/stainlex and `npm ci` runs there, so
-# the package's npm-shrinkwrap.json is the root lockfile, which `npm ci` installs exactly: every dependency at the
+# How the CLI is installed, in both stages. The tarball is unpacked into /opt/stainlex/cli and `npm ci` runs there,
+# so the package's npm-shrinkwrap.json is the root lockfile, which `npm ci` installs exactly: every dependency at the
 # version and integrity the release was tested with. `npm install [-g] <tarball>` would not do that: npm honours a
 # dependency's shrinkwrap only when the registry marks the version as having one, which a local tarball never is,
 # so it re-resolves the whole tree. --omit=dev installs no dev dependency; --ignore-scripts runs no install script,
@@ -42,12 +42,12 @@
 FROM --platform=linux/amd64 node:24.22.2-bookworm-slim@sha256:01d566e8d94d8c619591d78652babfccd3c6992a3dffa9ed5ab39e11cf6c70e9 AS seed
 ENV STAINLEX_CACHE_DIR=/opt/stainlex-cache
 RUN --mount=type=bind,source=stainlex-cli.tgz,target=/tmp/stainlex-cli.tgz \
-    mkdir -p /opt/stainlex \
-    && tar -xzf /tmp/stainlex-cli.tgz -C /opt/stainlex --strip-components=1 \
-    && cd /opt/stainlex \
+    mkdir -p /opt/stainlex/cli \
+    && tar -xzf /tmp/stainlex-cli.tgz -C /opt/stainlex/cli --strip-components=1 \
+    && cd /opt/stainlex/cli \
     && npm ci --omit=dev --ignore-scripts \
     && chmod 0755 dist/stainlex.mjs \
-    && ln -s /opt/stainlex/dist/stainlex.mjs /usr/local/bin/stainlex
+    && ln -s /opt/stainlex/cli/dist/stainlex.mjs /usr/local/bin/stainlex
 # Setup runs on the same installed tree the runtime ships, so it seeds with the tested dependencies.
 RUN stainlex monitor setup
 
@@ -68,16 +68,16 @@ LABEL org.opencontainers.image.source="https://github.com/balaji-buildx/stainlex
 ENV NODE_ENV=production \
     STAINLEX_CACHE_DIR=/opt/stainlex-cache
 
-# The same install as the seed stage (see there), from the same tarball: the package in /opt/stainlex with exactly
-# the production dependencies its shrinkwrap pins, and `stainlex` on the PATH. The npm cache is dropped from the
-# layer.
+# The same install as the seed stage (see there), from the same tarball: the package in /opt/stainlex/cli with
+# exactly the production dependencies its shrinkwrap pins, and `stainlex` on the PATH. The npm cache is dropped from
+# the layer.
 RUN --mount=type=bind,source=stainlex-cli.tgz,target=/tmp/stainlex-cli.tgz \
-    mkdir -p /opt/stainlex \
-    && tar -xzf /tmp/stainlex-cli.tgz -C /opt/stainlex --strip-components=1 \
-    && cd /opt/stainlex \
+    mkdir -p /opt/stainlex/cli \
+    && tar -xzf /tmp/stainlex-cli.tgz -C /opt/stainlex/cli --strip-components=1 \
+    && cd /opt/stainlex/cli \
     && npm ci --omit=dev --ignore-scripts \
     && chmod 0755 dist/stainlex.mjs \
-    && ln -s /opt/stainlex/dist/stainlex.mjs /usr/local/bin/stainlex \
+    && ln -s /opt/stainlex/cli/dist/stainlex.mjs /usr/local/bin/stainlex \
     && npm cache clean --force
 
 # The seeded Deno and script-library cache, owned by the user the daemon runs as, because Deno writes to its
@@ -85,7 +85,8 @@ RUN --mount=type=bind,source=stainlex-cli.tgz,target=/tmp/stainlex-cli.tgz \
 COPY --from=seed --chown=node:node /opt/stainlex-cache /opt/stainlex-cache
 
 # The health script (D-9). It reads /state/daemon-health.json, which the daemon rewrites on every pass beside
-# /state/state.json, and exits 1 when the file is stale, missing or invalid.
+# /state/state.json, and exits 1 when the file is stale, missing or invalid. It sits beside the package folder
+# (/opt/stainlex/cli), never inside it, so that folder holds only the package.
 COPY healthcheck.mjs /opt/stainlex/healthcheck.mjs
 
 # /state holds the state file and the health file; /work/monitors is where the checks are mounted. Both are owned

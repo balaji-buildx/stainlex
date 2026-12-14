@@ -38,14 +38,14 @@ const pinnedBaseImage = /^node:24\.22\.2-bookworm-slim@sha256:[0-9a-f]{64}$/u;
 
 describe('the monitor daemon image files', () => {
   it('installs the CLI from the packed tarball and copies no checkout', () => {
-    // Unpacked into /opt/stainlex, where `npm ci` installs exactly the package's npm-shrinkwrap.json. An
+    // Unpacked into /opt/stainlex/cli, where `npm ci` installs exactly the package's npm-shrinkwrap.json. An
     // `npm install <tarball>` re-resolves the tree, because npm honours a dependency's shrinkwrap only when the
     // registry marks it, and a local tarball is never marked.
     const install = [
-      'tar -xzf /tmp/stainlex-cli.tgz -C /opt/stainlex --strip-components=1',
-      'cd /opt/stainlex',
+      'tar -xzf /tmp/stainlex-cli.tgz -C /opt/stainlex/cli --strip-components=1',
+      'cd /opt/stainlex/cli',
       'npm ci --omit=dev --ignore-scripts',
-      'ln -s /opt/stainlex/dist/stainlex.mjs /usr/local/bin/stainlex',
+      'ln -s /opt/stainlex/cli/dist/stainlex.mjs /usr/local/bin/stainlex',
     ];
     for (const stage of [seedStage, runtimeStage]) {
       for (const step of install) {
@@ -86,6 +86,8 @@ describe('the monitor daemon image files', () => {
 
   it('checks health with the health script', () => {
     expect(runtimeStage).toContain('COPY healthcheck.mjs /opt/stainlex/healthcheck.mjs');
+    // The package folder holds only the package: nothing is copied into it.
+    expect(dockerfileInstructions).not.toMatch(/^COPY [^\n]*\/opt\/stainlex\/cli\b/mu);
     // The grace before the daemon's first health write is the start period, not the script (D-9).
     expect(runtimeStage).toMatch(
       /^HEALTHCHECK --interval=60s --timeout=10s --start-period=2m --retries=3 CMD \["node", "\/opt\/stainlex\/healthcheck\.mjs"\]$/mu,
