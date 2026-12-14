@@ -75,6 +75,12 @@ over `data/*.test.ts`) and `pnpm generate`. Merged and deployed only at R8 1179,
   (R-15). Nothing is public yet.
 - [ ] **1173 Dry run, the R5 check.** Run `release.yml` on `v0.1.0` with `version: 0.1.0`, `dry-run: true`; every job
   passes and nothing is published, pushed, signed or un-drafted (controller ruling 2026-12-13).
+- [ ] **1173b Rehearse the image push.** Run `release.yml` on `v0.1.0` with `version: 0.1.0`, `dry-run: true` and
+  `rehearse: true` (the `version` job refuses `rehearse` with `dry-run` unticked). The npm and github-release jobs are
+  skipped, so no Environment approval is asked and nothing reaches npm or the Release. Confirm the image job's push,
+  layer check, sign and verify steps pass against `ghcr.io/balaji-buildx/stainlex-monitor-rehearsal`, tag
+  `rehearsal-<run id>`. Then delete the `stainlex-monitor-rehearsal` package on GitHub: Packages → Package settings →
+  Delete.
 - [ ] **1174 First publish (R-19).** On npmjs.com create a granular token: scope the `@stainlex` org, read and write,
   **"Bypass two-factor authentication" on**, expiry 1 day (raw 13 (b); if the form cannot scope the org, stop and
   ask). Add it as `NPM_TOKEN` to the `npm-first-publish` Environment only. Run `release.yml` on `v0.1.0` with
@@ -121,7 +127,7 @@ over `data/*.test.ts`) and `pnpm generate`. Merged and deployed only at R8 1179,
 | R4.1-R4.5 image stages, runtime settings, amd64, templates, tags | 1132, 1133, 1143 |
 | R4 check: builds from tarball, scripted check offline, non-root, under 600 MB, no critical CVE | 1132, 1134, 1143 |
 | R5.1-R5.5 gate, build, npm, image, release; changelog | 1141-1145 |
-| R5 check: the dry run on the public repo publishes nothing | 1173 (with 1141-1144's `dry-run` paths) |
+| R5 check: the dry run on the public repo publishes nothing | 1173 (with 1141-1144's `dry-run` paths); 1173b rehearses the image push and signing |
 | R6.1 repo docs; R6.2 website; R6.3 names | 1151, 1152; 1160-1164; 1153, 1154 |
 | R6.4 the CLI fix; R6.5 the logos | 1150, 1162; 1161 |
 | R7 provenance, SBOM, cosign, `SHA256SUMS`, `SECURITY.md`, tarball guard and secret scan | 1142, 1143, 1144, 1155, 1107 |

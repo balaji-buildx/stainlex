@@ -111,6 +111,7 @@ function readJobs(workflow: Document.Parsed): IWorkflowJob[] {
     return {
       id: readScalar(pair.key) ?? '',
       uses: readScalar(findNode(jobNode, ['uses'])),
+      if: readScalar(findNode(jobNode, ['if'])),
       needs: isSeq(needsNode)
         ? needsNode.items.map((item) => readScalar(item) ?? '')
         : [readScalar(needsNode)].filter((need) => need !== undefined),
@@ -184,8 +185,26 @@ const imageSteps = imageJob?.steps ?? [];
 /** The public image the release pushes and signs (R-4). */
 const imageRepository = 'ghcr.io/balaji-buildx/stainlex-monitor';
 
-/** The condition every publishing step of the image job carries, so a dry run skips it. */
-const notDryRunPattern = /^\$\{\{ !inputs\.dry-run \}\}$/u;
+/** The separate repository a rehearsal pushes to, never the public one. */
+const rehearsalRepository = 'ghcr.io/balaji-buildx/stainlex-monitor-rehearsal';
+
+/**
+ * The condition every publishing step of the image job carries: it runs in a real release or a rehearsal, and a real
+ * dry run skips it. The `version` job refuses `rehearse` without `dry-run`, so a rehearsal is always also a dry run.
+ */
+const publishConditionPattern = /^\$\{\{ !inputs\.dry-run \|\| inputs\.rehearse \}\}$/u;
+
+/** The condition on each job a rehearsal skips. */
+const notRehearsalPattern = /^\$\{\{ !inputs\.rehearse \}\}$/u;
+
+/** The jobs a rehearsal never runs: it never publishes to npm and never un-drafts the Release. */
+const jobsSkippedInRehearsal = ['npm', 'github-release'];
+
+/** The step of the `version` job that refuses `rehearse` with `dry-run` unticked. */
+const runModeStepName = 'Check the run mode';
+
+/** The run id the push script sees in the spec, so the rehearsal tag is known. */
+const fakeRunId = '4242';
 
 /**
  * Finds the first step of the image job whose script, or action, contains a piece of text.
@@ -200,17 +219,48 @@ function findImageStepIndex(text: string): number {
 }
 
 /**
- * Expands the image job's push tags the way bash does at run time, for one version.
+ * Resolves the image job's `IMAGE_REPOSITORY` the way GitHub evaluates its `inputs.rehearse && … || …` expression.
  *
- * @param tagArguments - the `--tag` values as written in the push script, such as `${IMAGE_REPOSITORY}:latest`.
- * @param version - the `version` input.
- * @returns each tag with the repository and the version filled in.
+ * @param rehearse - the `rehearse` input.
+ * @returns the repository the job pushes to; empty when the expression is not in that form.
  */
-function expandPushTags(tagArguments: readonly string[], version: string): string[] {
-  const words = tagArguments.map((tag) => `"${tag}"`).join(' ');
-  const script = `IMAGE_REPOSITORY='${imageJob?.env.IMAGE_REPOSITORY ?? ''}' VERSION='${version}'\nprintf '%s\\n' ${words}`;
-  const output = spawnSync('bash', ['-c', script], { encoding: 'utf8' }).stdout;
-  return output.split('\n').filter((line) => line !== '');
+function resolveImageRepository(rehearse: boolean): string {
+  const choice = /^\$\{\{ inputs\.rehearse && '([^']+)' \|\| '([^']+)' \}\}$/u.exec(
+    imageJob?.env.IMAGE_REPOSITORY ?? '',
+  );
+  return (rehearse ? choice?.[1] : choice?.[2]) ?? '';
+}
+
+/**
+ * Runs the image job's push script with bash, its `docker` and `jq` replaced by shell functions: the fake `docker`
+ * prints its arguments and pushes nothing, and the fake `jq` answers a well-formed digest.
+ *
+ * @param rehearse - the `rehearse` input.
+ * @returns the tags the script asked `docker buildx build` to push; empty when the script failed.
+ */
+function runPushScript(rehearse: boolean): string[] {
+  const pushRun = imageSteps[findImageStepIndex('--push')]?.run ?? '';
+  const fakes = `docker() { printf '%s\\n' "$@"; }\njq() { echo 'sha256:${'0'.repeat(64)}'; }`;
+  const variables = `export VERSION='0.1.0' REVISION='0123abc' REHEARSE='${String(rehearse)}' IMAGE_REPOSITORY='${resolveImageRepository(rehearse)}' SBOM_GENERATOR='${imageJob?.env.SBOM_GENERATOR ?? ''}' GITHUB_RUN_ID='${fakeRunId}' RUNNER_TEMP='/tmp' GITHUB_OUTPUT='/dev/null'`;
+  const result = spawnSync('bash', ['-c', `${fakes}\n${variables}\n${pushRun}`], {
+    encoding: 'utf8',
+  });
+  if (result.status !== 0) return [];
+  const words = result.stdout.split('\n');
+  return words.flatMap((word, index) => (word === '--tag' ? [words[index + 1] ?? ''] : []));
+}
+
+/**
+ * Runs the `version` job's run-mode check with bash.
+ *
+ * @param rehearse - the `rehearse` input.
+ * @param dryRun - the `dry-run` input.
+ * @returns the script's exit status.
+ */
+function runRunModeCheck(rehearse: boolean, dryRun: boolean): number | null {
+  const runModeRun = releaseSteps.find((step) => step.name === runModeStepName)?.run ?? '';
+  const script = `export REHEARSE='${String(rehearse)}' DRY_RUN='${String(dryRun)}'\n${runModeRun}`;
+  return spawnSync('bash', ['-c', script], { encoding: 'utf8' }).status;
 }
 
 /**
@@ -415,7 +465,7 @@ describe('the image job', () => {
     );
     expect(push?.run).not.toContain('--load');
     expect(push?.run).toContain('--platform linux/amd64');
-    expect(push?.env).toEqual(load?.env);
+    expect(push?.env).toMatchObject(load?.env ?? {});
     const builder = imageSteps.find(
       (step) => step.uses?.startsWith('docker/setup-buildx-action@') === true,
     );
@@ -426,12 +476,8 @@ describe('the image job', () => {
   });
 
   it('pushes three tags: version, minor and latest', () => {
-    expect(imageJob?.env.IMAGE_REPOSITORY).toBe(imageRepository);
-    const push = imageSteps[findImageStepIndex('--push')];
-    const tagArguments = [...(push?.run ?? '').matchAll(/--tag "([^"]+)"/gu)].map(
-      (match) => match[1] ?? '',
-    );
-    expect(expandPushTags(tagArguments, '0.1.0')).toEqual([
+    expect(resolveImageRepository(false)).toBe(imageRepository);
+    expect(runPushScript(false)).toEqual([
       `${imageRepository}:0.1.0`,
       `${imageRepository}:0.1`,
       `${imageRepository}:latest`,
@@ -458,16 +504,64 @@ describe('the image job', () => {
     expect(imageJob?.permissions?.['id-token']).toBe('write');
   });
 
-  it('pushes and signs nothing in a dry run', () => {
+  it('a real dry run still pushes nothing', () => {
     const publishing = imageSteps.filter(
       (step) =>
         step.run?.includes('--push') === true ||
         step.run?.includes('cosign sign') === true ||
+        step.run?.includes('cosign verify') === true ||
         step.run?.includes('RootFS.Layers') === true ||
         step.uses?.startsWith('docker/login-action@') === true,
     );
-    expect(publishing).toHaveLength(4);
-    expect(publishing.filter((step) => !notDryRunPattern.test(step.if ?? ''))).toEqual([]);
+    expect(publishing).toHaveLength(5);
+    expect(publishing.filter((step) => !publishConditionPattern.test(step.if ?? ''))).toEqual([]);
+    // A real dry run has `rehearse` unticked, its default, so `!inputs.dry-run || inputs.rehearse` is false.
+    const rehearse = readValues(
+      findNode(releaseWorkflow.contents, ['on', 'workflow_dispatch', 'inputs', 'rehearse']),
+    );
+    expect(rehearse.type).toBe('boolean');
+    expect(rehearse.default).toBe('false');
+  });
+
+  it('a rehearsal pushes only to the rehearsal repository', () => {
+    expect(resolveImageRepository(true)).toBe(rehearsalRepository);
+    expect(runPushScript(true)).toEqual([`${rehearsalRepository}:rehearsal-${fakeRunId}`]);
+    // Every script names the repository only through IMAGE_REPOSITORY, so the choice above is the only one.
+    expect(imageSteps.filter((step) => step.run?.includes('ghcr.io') === true)).toEqual([]);
+  });
+
+  it('a rehearsal skips npm and github-release', () => {
+    const skipped = releaseJobs.filter((job) => jobsSkippedInRehearsal.includes(job.id));
+    expect(skipped.map((job) => job.id)).toContain('npm');
+    expect(skipped.filter((job) => !notRehearsalPattern.test(job.if ?? ''))).toEqual([]);
+    expect(imageJob?.if).toBeUndefined();
+  });
+
+  it('refuses a rehearsal with dry-run unticked, in the version job', () => {
+    const versionJob = releaseJobs.find((job) => job.id === 'version');
+    expect(versionJob?.steps.map((step) => step.name)).toContain(runModeStepName);
+    expect(runRunModeCheck(true, false)).not.toBe(0);
+    expect(runRunModeCheck(true, true)).toBe(0);
+    expect(runRunModeCheck(false, false)).toBe(0);
+    expect(runRunModeCheck(false, true)).toBe(0);
+  });
+
+  it('a rehearsal signs and verifies with cosign', () => {
+    const order = ['cosign sign', 'cosign verify'].map(findImageStepIndex);
+    expect(order[0]).toBeGreaterThanOrEqual(0);
+    expect(order[1]).toBeGreaterThan(order[0] ?? 0);
+    const [sign, verify] = order.map((index) => imageSteps[index]);
+    expect(sign?.if).toMatch(publishConditionPattern);
+    expect(verify?.if).toMatch(publishConditionPattern);
+    expect(verify?.env.DIGEST).toMatch(/^\$\{\{ steps\.push\.outputs\.digest \}\}$/u);
+    expect(verify?.env.VERSION).toMatch(/^\$\{\{ inputs\.version \}\}$/u);
+    expect(verify?.run).toMatch(/cosign verify "\$\{IMAGE_REPOSITORY\}@\$\{DIGEST\}"/u);
+    expect(verify?.run).toMatch(
+      /--certificate-identity "https:\/\/github\.com\/balaji-buildx\/stainlex\/\.github\/workflows\/release\.yml@refs\/tags\/v\$\{VERSION\}"/u,
+    );
+    expect(verify?.run).toContain(
+      '--certificate-oidc-issuer https://token.actions.githubusercontent.com',
+    );
   });
 
   it('signs only after the pushed layers match the tested ones', () => {

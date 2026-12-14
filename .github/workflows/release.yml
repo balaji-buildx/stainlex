@@ -5,6 +5,12 @@ name: Release
 #   gh workflow run Release --ref v<version> -f version=<version>
 # `dry-run` defaults to true, so a run publishes nothing unless it is unticked on purpose.
 #
+# `rehearse` (default false) is a private rehearsal of the image push and signing before launch (runbook 1173b). With
+# it ticked, the image job logs in, pushes, checks the layers, signs and verifies for real, but only to the separate
+# repository `ghcr.io/balaji-buildx/stainlex-monitor-rehearsal`, under the one tag `rehearsal-<run id>`; it never
+# touches the real repository. The npm and github-release jobs are skipped, so a rehearsal never publishes to npm and
+# never un-drafts. It must run with `dry-run` ticked: the `version` job refuses `rehearse` with `dry-run` unticked.
+#
 # The tag ref matters beyond the version check: cosign's keyless identity is this file at the run's ref, and the
 # docs tell users to verify the image against `.github/workflows/release.yml@refs/tags/v<version>`.
 #
@@ -40,6 +46,11 @@ on:
         required: true
         type: boolean
         default: true
+      rehearse:
+        description: 'Push and sign the image for real, but only to the private rehearsal repository; skip npm and the Release. Needs dry-run ticked.'
+        required: true
+        type: boolean
+        default: false
 
 # One release at a time, and a run is never cancelled part-way through publishing: a second run waits. The
 # group is not `ci.yml`'s, whose newer runs cancel older ones.
@@ -61,6 +72,19 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # A rehearsal pushes and signs for real, so it is allowed only beside `dry-run`: with both a real release and a
+      # rehearsal asked for, the run stops here, before any other job starts.
+      - name: Check the run mode
+        shell: bash
+        env:
+          DRY_RUN: ${{ inputs.dry-run }}
+          REHEARSE: ${{ inputs.rehearse }}
+        run: |
+          set -euo pipefail
+          if [[ "${REHEARSE}" == 'true' && "${DRY_RUN}" != 'true' ]]; then
+            echo "rehearse and an unticked dry-run cannot be combined: a rehearsal publishes only to the rehearsal repository. Tick dry-run to rehearse, or untick rehearse for the real release." >&2
+            exit 1
+          fi
       # The input reaches the script only through the environment, never spliced into its text.
       - name: Check the tag and stainlexVersion
         shell: bash
@@ -136,9 +160,11 @@ jobs:
   # Once 1175 deletes it, npm trusted publishing (OIDC) publishes with the job's id-token instead: the trusted
   # publisher on npmjs.com names this workflow and this Environment. `id-token: write` is needed either way,
   # because `--provenance` signs with that token.
+  # A rehearsal skips the job entirely.
   npm:
     name: Publish to npm
     needs: build
+    if: ${{ !inputs.rehearse }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: npm-first-publish
@@ -189,12 +215,16 @@ jobs:
   # 1. `docker buildx build --load` into the runner's Docker, with no attestations, because the classic image store
   #    cannot hold them (raw 13 (d));
   # 2. `smoke-test.sh` (task 1134) and trivy on that loaded image; a critical CVE with a fix fails the job;
-  # 3. unless `dry-run`, `docker buildx build --push --sbom=true --provenance=mode=max`, the same build on the same
+  # 3. unless `dry-run`, `docker buildx build --push` with an SBOM and `--provenance=mode=max`, the same build on the same
   #    `docker-container` builder, so every layer comes from step 1's cache and the pushed layers are the checked
   #    ones. That driver keeps attestations in the registry with `--push` (raw 13 (d));
   # 4. unless `dry-run`, a check that the pushed image holds exactly the loaded image's layers (their diff IDs), so a
   #    cache miss that rebuilt anything untested stops the job before it signs;
-  # 5. unless `dry-run`, `cosign sign` on the digest the push reports, never on a tag, which can move.
+  # 5. unless `dry-run`, `cosign sign` on the digest the push reports, never on a tag, which can move, then
+  #    `cosign verify` of that digest against the identity and issuer the docs give users.
+  #
+  # A rehearsal (`rehearse`, which always comes with `dry-run`) runs steps 3 to 5 too, to the rehearsal repository with
+  # its one tag instead of the real repository's three. `IMAGE_REPOSITORY` is the one place that choice is made.
   #
   # cosign signs with the job's id-token (`id-token: write`), so the certificate's identity is this file at the run's
   # ref, `https://github.com/balaji-buildx/stainlex/.github/workflows/release.yml@refs/tags/v<version>` (the `version`
@@ -220,8 +250,9 @@ jobs:
       packages: write
       id-token: write
     env:
-      # The public image (R-4), the one place its name is written in this job.
-      IMAGE_REPOSITORY: ghcr.io/balaji-buildx/stainlex-monitor
+      # The repository the job pushes to, the one place it is chosen: the public image (R-4), or in a rehearsal the
+      # separate rehearsal repository, so a rehearsal can never write the real one.
+      IMAGE_REPOSITORY: ${{ inputs.rehearse && 'ghcr.io/balaji-buildx/stainlex-monitor-rehearsal' || 'ghcr.io/balaji-buildx/stainlex-monitor' }}
       # The loaded image the checks run on. It has no registry, so nothing can push it by mistake.
       LOCAL_IMAGE: stainlex-monitor:release-check
       # The image that writes the SBOM attestation on push, pinned (see above) instead of BuildKit's floating default.
@@ -286,30 +317,34 @@ jobs:
           cache: 'false'
       # The action logs out again when the job ends.
       - name: Log in to GHCR
-        if: ${{ !inputs.dry-run }}
+        if: ${{ !inputs.dry-run || inputs.rehearse }}
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ github.token }}
       # The same platform, build arguments and context as the loaded build, so it is served from that build's cache.
+      # A real release pushes the version, minor and latest tags; a rehearsal pushes only `rehearsal-<run id>`.
       # The digest is the image index the push wrote, read from buildx's metadata file and checked for its shape.
       - name: Push the image with its SBOM and provenance
         id: push
-        if: ${{ !inputs.dry-run }}
+        if: ${{ !inputs.dry-run || inputs.rehearse }}
         shell: bash
         env:
           VERSION: ${{ inputs.version }}
           REVISION: ${{ github.sha }}
+          REHEARSE: ${{ inputs.rehearse }}
         run: |
           set -euo pipefail
           metadata="${RUNNER_TEMP}/image-metadata.json"
+          if [[ "${REHEARSE}" == 'true' ]]; then
+            tags=(--tag "${IMAGE_REPOSITORY}:rehearsal-${GITHUB_RUN_ID}")
+          else
+            tags=(--tag "${IMAGE_REPOSITORY}:${VERSION}" --tag "${IMAGE_REPOSITORY}:${VERSION%.*}" --tag "${IMAGE_REPOSITORY}:latest")
+          fi
           docker buildx build --platform linux/amd64 --push             --attest "type=sbom,generator=${SBOM_GENERATOR}" --provenance=mode=max \
             --build-arg "VERSION=${VERSION}" --build-arg "REVISION=${REVISION}" \
-            --tag "${IMAGE_REPOSITORY}:${VERSION}" \
-            --tag "${IMAGE_REPOSITORY}:${VERSION%.*}" \
-            --tag "${IMAGE_REPOSITORY}:latest" \
-            --metadata-file "${metadata}" docker/monitor
+            "${tags[@]}" --metadata-file "${metadata}" docker/monitor
           digest="$(jq -r '."containerimage.digest"' "${metadata}")"
           if [[ ! "${digest}" =~ ^sha256:[0-9a-f]{64}$ ]]; then
             echo "The push reported no image digest ('${digest}')." >&2
@@ -321,14 +356,15 @@ jobs:
       # signed. The config and index digests differ by design (attestations, a fresh `created` time); the layers do
       # not. buildx reports `.image` as the image itself for one platform, or keyed by platform for several.
       - name: Check the pushed image holds the tested layers
-        if: ${{ !inputs.dry-run }}
+        if: ${{ !inputs.dry-run || inputs.rehearse }}
         shell: bash
         env:
           DIGEST: ${{ steps.push.outputs.digest }}
         run: |
           set -euo pipefail
           tested="$(docker image inspect "${LOCAL_IMAGE}" | jq -c '.[0].RootFS.Layers')"
-          pushed="$(docker buildx imagetools inspect "${IMAGE_REPOSITORY}@${DIGEST}" --format '{{json .}}'             | jq -c '.image | if has("rootfs") then . else .["linux/amd64"] end | .rootfs.diff_ids')"
+          pushed="$(docker buildx imagetools inspect "${IMAGE_REPOSITORY}@${DIGEST}" --format '{{json .}}' \
+            | jq -c '.image | if has("rootfs") then . else .["linux/amd64"] end | .rootfs.diff_ids')"
           if [[ "${tested}" == 'null' || "${tested}" == '[]' || "${pushed}" != "${tested}" ]]; then
             echo "The pushed image ${DIGEST} does not hold the tested layers, so it is not signed." >&2
             echo "Tested: ${tested}" >&2
@@ -341,10 +377,23 @@ jobs:
           cosign-release: v3.1.5
       # Keyless: no key, the job's id-token. `--yes` accepts the upload to the public transparency log.
       - name: Sign the pushed digest
-        if: ${{ !inputs.dry-run }}
+        if: ${{ !inputs.dry-run || inputs.rehearse }}
         shell: bash
         env:
           DIGEST: ${{ steps.push.outputs.digest }}
         run: |
           set -euo pipefail
           cosign sign --yes "${IMAGE_REPOSITORY}@${DIGEST}"
+      # The signature must verify with the identity and issuer the docs tell users to pass, so a release never ships a
+      # signature its users cannot check.
+      - name: Verify the signature
+        if: ${{ !inputs.dry-run || inputs.rehearse }}
+        shell: bash
+        env:
+          DIGEST: ${{ steps.push.outputs.digest }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          cosign verify "${IMAGE_REPOSITORY}@${DIGEST}" \
+            --certificate-identity "https://github.com/balaji-buildx/stainlex/.github/workflows/release.yml@refs/tags/v${VERSION}" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com

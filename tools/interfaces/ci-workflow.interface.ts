@@ -40,6 +40,8 @@ export interface IWorkflowJob {
   id: string;
   /** The reusable workflow the job calls, when it calls one instead of running steps. */
   uses?: string;
+  /** The job's `if` condition as written, such as `${{ !inputs.rehearse }}`; absent when it always runs. */
+  if?: string;
   /** The jobs this one waits for (`needs`), always as a list. */
   needs: string[];
   /** The job's own `permissions`; `undefined` when the job declares none. */
