@@ -7,6 +7,11 @@
 // `buildToolchainProject`, so npm users install what stainlex is tested with. It is deterministic: the
 // keys are sorted, nothing carries a timestamp, and the caller writes it with `\n` line endings.
 //
+// npm honours the shrinkwrap only for an install from a registry: it learns a dependency has one from
+// the packument's `_hasShrinkwrap`, which registry.npmjs.org sets at publish when the tarball holds the
+// file, and npm never sets it itself. `npm install <local tarball>`, with or without `-g`, resolves the
+// tree afresh, so any test of what users get installs through a registry (`release-shrinkwrap.install.spec.ts`).
+//
 // No runtime import of a workspace package: this file loads `stainlexVersion` and the release constants
 // as source with Node's type stripping, before anything is built.
 
