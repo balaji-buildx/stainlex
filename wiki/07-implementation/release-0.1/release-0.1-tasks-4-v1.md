@@ -79,7 +79,8 @@ over `data/*.test.ts`) and `pnpm generate`. Merged and deployed only at R8 1179,
   `rehearse: true` (the `version` job refuses `rehearse` with `dry-run` unticked). The npm and github-release jobs are
   skipped, so no Environment approval is asked and nothing reaches npm or the Release. Confirm the image job's push,
   layer check, sign and verify steps pass against `ghcr.io/balaji-buildx/stainlex-monitor-rehearsal`, tag
-  `rehearsal-<run id>`. Then delete the `stainlex-monitor-rehearsal` package on GitHub: Packages → Package settings →
+  `rehearsal-<run id>`. The signing leaves a permanent public Rekor transparency-log entry for the rehearsal digest;
+  that is expected and cannot be removed. Then delete the `stainlex-monitor-rehearsal` package on GitHub: Packages → Package settings →
   Delete.
 - [ ] **1174 First publish (R-19).** On npmjs.com create a granular token: scope the `@stainlex` org, read and write,
   **"Bypass two-factor authentication" on**, expiry 1 day (raw 13 (b); if the form cannot scope the org, stop and

@@ -533,7 +533,7 @@ describe('the image job', () => {
 
   it('a rehearsal skips npm and github-release', () => {
     const skipped = releaseJobs.filter((job) => jobsSkippedInRehearsal.includes(job.id));
-    expect(skipped.map((job) => job.id)).toContain('npm');
+    expect(skipped.map((job) => job.id).sort()).toEqual(['github-release', 'npm']);
     expect(skipped.filter((job) => !notRehearsalPattern.test(job.if ?? ''))).toEqual([]);
     expect(imageJob?.if).toBeUndefined();
   });

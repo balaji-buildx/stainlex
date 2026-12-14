@@ -344,7 +344,8 @@ jobs:
           else
             tags=(--tag "${IMAGE_REPOSITORY}:${VERSION}" --tag "${IMAGE_REPOSITORY}:${VERSION%.*}" --tag "${IMAGE_REPOSITORY}:latest")
           fi
-          docker buildx build --platform linux/amd64 --push             --attest "type=sbom,generator=${SBOM_GENERATOR}" --provenance=mode=max \
+          docker buildx build --platform linux/amd64 --push \
+            --attest "type=sbom,generator=${SBOM_GENERATOR}" --provenance=mode=max \
             --build-arg "VERSION=${VERSION}" --build-arg "REVISION=${REVISION}" \
             "${tags[@]}" --metadata-file "${metadata}" docker/monitor
           digest="$(jq -r '."containerimage.digest"' "${metadata}")"
@@ -452,10 +453,11 @@ jobs:
             echo "Dry run: the release ${tag} (draft: ${is_draft}) is left as it is and nothing is uploaded."
             exit 0
           fi
+          existing_dir="$(mktemp -d)"
+          trap 'rm -rf "${existing_dir}"' EXIT
           attached="$(gh release view "${tag}" --json assets --jq '.assets[].name')"
           for asset in "stainlex-cli-${VERSION}.tgz" SHA256SUMS; do
             if grep -qxF -- "${asset}" <<< "${attached}"; then
-              existing_dir="$(mktemp -d)"
               gh release download "${tag}" --pattern "${asset}" --dir "${existing_dir}"
               ours="$(sha256sum "${asset}" | cut -d ' ' -f 1)"
               theirs="$(sha256sum "${existing_dir}/${asset}" | cut -d ' ' -f 1)"
