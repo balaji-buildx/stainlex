@@ -11,6 +11,8 @@ import type { IDiagnostic } from '@stainlex/diagnostics';
  * POSIX-separated. Its schema is `workspaceStatusSchema`.
  */
 export interface IWorkspaceStatusReport {
+  /** `cliResultSchemaVersion`: the document is one of the results `stainlex schema --result` publishes. */
+  schemaVersion: number;
   /** The workspace file, or `null` when discovery fell back to the current directory. */
   workspaceFile: string | null;
   /** The config file. */

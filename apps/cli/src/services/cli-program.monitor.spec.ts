@@ -281,10 +281,16 @@ describe('stainlex monitor', () => {
     expect(exitCode).toBe(ExitCode.usage);
   });
 
-  it('requires --target (or --ci) for monitor init', async () => {
-    const { exitCode } = await runCli(['monitor', 'init']);
+  it('requires --target (or --ci) for monitor init, as a usage error and in its help', async () => {
+    const { exitCode, stderr } = await runCli(['monitor', 'init']);
+    const help = await runCli(['monitor', 'init', '--help']);
 
     expect(exitCode).toBe(ExitCode.usage);
+    expect(stderr).toBe("error: required option '--target <target>' not specified\n");
+    expect(help.stdout).toMatch(
+      /--target <target>\s+what to write the deploy files for \(required\)/,
+    );
+    expect(help.stdout).not.toContain('--ci');
   });
 
   it('lists planned paths as would-write only under --dry-run', async () => {
@@ -344,7 +350,12 @@ describe('stainlex monitor', () => {
         Promise.resolve({ ...bundledOutcome, writtenPaths: [], isFailing: true, summary: null }),
     });
 
+    const help = await runCli(['monitor', 'bundle', '--help']);
+
     expect(missing.exitCode).toBe(ExitCode.usage);
+    expect(help.stdout).toMatch(
+      /--target <target>\s+the serverless runner to bundle for \(required\)/,
+    );
     expect(refused.exitCode).toBe(ExitCode.failed);
     expect(refused.stdout).not.toContain('Bundled');
   });

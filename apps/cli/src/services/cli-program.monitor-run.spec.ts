@@ -714,3 +714,19 @@ describe('stainlex monitor run (F48, task 941)', () => {
     expect(stdout.endsWith('</testsuites>\n')).toBe(true);
   });
 });
+
+describe('stainlex monitor with a missing --dir (release 0.1)', () => {
+  it.each([
+    [['run', '--no-notify']],
+    [['init', '--target', 'github']],
+    [['bundle', '--target', 'cloudflare-workers']],
+  ])('monitor %j with a missing --dir exits 2 naming the directory', async (command) => {
+    const missing = join(writeWorkspace({}).directory, 'nothere');
+    const { exitCode, stdout, stderr } = await runCli(['monitor', ...command, '--dir', missing]);
+    expect(exitCode).toBe(ExitCode.usage);
+    expect(stdout).toBe('');
+    expect(stderr).toBe(
+      `error: No checks directory at ${missing}. Create it, or name another with --dir.\n`,
+    );
+  });
+});

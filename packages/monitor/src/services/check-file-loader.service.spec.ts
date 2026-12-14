@@ -1,3 +1,5 @@
+import { join } from 'node:path';
+
 import { describe, expect, it } from 'vitest';
 
 import { DiagnosticSeverity } from '@stainlex/diagnostics';
@@ -13,6 +15,26 @@ ${extra}steps:
 `;
 
 describe('CheckFileLoaderService', () => {
+  it.each([
+    ['is missing', join(writeMonitorDirectory({}), 'nothere')],
+    ['is a file', join(writeMonitorDirectory({ 'a.txt': 'not a directory' }), 'a.txt')],
+  ])(
+    'refuses a check directory that %s as invalid usage, never the raw file-system error',
+    (_case, directory) => {
+      let thrown: unknown = null;
+      try {
+        loader.load(directory);
+      } catch (error) {
+        thrown = error;
+      }
+      expect(thrown).toMatchObject({
+        code: 'checkDirectoryMissing',
+        exitCode: 2,
+        message: `No checks directory at ${directory}. Create it, or name another with --dir.`,
+      });
+    },
+  );
+
   it('locates a schema error at its line and column', () => {
     const directory = writeMonitorDirectory({
       'a.monitor.yml': 'name: a\nretries: 9\nsteps:\n  - pause: 2s\n',

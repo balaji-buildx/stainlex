@@ -445,6 +445,18 @@ describe('MonitorDaemonService (F48, task 944)', () => {
     });
   });
 
+  it('refuses a missing check directory before its first pass, never looping on it', async () => {
+    const harness = buildHarness();
+    const missing = { ...harness, directory: join(harness.directory, 'nothere') };
+    const timer = new FakeTimer(harness.clock);
+
+    await expect(
+      runDaemon(missing, new ScriptedRequester(harness.clock), timer, null),
+    ).rejects.toMatchObject({ code: 'checkDirectoryMissing', exitCode: 2 });
+    expect(missing.passFailures).toEqual([]);
+    expect(missing.reports).toEqual([]);
+  });
+
   it('keeps running when the health file cannot be written', async () => {
     const harness = buildHarness();
     mkdirSync(join(harness.directory, 'state', 'daemon-health.json'), { recursive: true });
