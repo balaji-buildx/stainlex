@@ -261,11 +261,17 @@ export async function canImport(python: string, module: string): Promise<boolean
 }
 
 /**
- * Runs `mypy .` in the SDK's root, as `scripts/lint` does, with a cache shared across the SDKs.
+ * Runs `mypy .` in the SDK's root, as `scripts/lint` does.
+ *
+ * The cache must be the SDK's own. mypy records each module under its path as given, which `mypy .`
+ * makes relative (`src/acme/...` in every SDK), and trusts a cached module whose path, size and
+ * whole-second mtime match without hashing the file. The SDKs share their package name and are written
+ * within the same second, so a shared cache let one SDK's modules stand in for another's (a CI-only
+ * "Cannot find implementation or library stub" on Linux).
  *
  * @param python - the venv's Python.
  * @param sdkDirectory - the SDK's root.
- * @param cacheDirectory - mypy's cache, so the third-party modules are read once.
+ * @param cacheDirectory - mypy's cache for this SDK and Python alone.
  * @returns the error lines and the summary line.
  * @throws Error with mypy's output when it printed no summary: it crashed or never checked.
  */
