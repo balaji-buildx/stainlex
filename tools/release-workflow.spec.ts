@@ -582,3 +582,55 @@ describe('the image job', () => {
     expect(check?.run).toContain('exit 1');
   });
 });
+
+describe('the github-release job', () => {
+  const releaseJob = releaseJobs.find((job) => job.id === 'github-release');
+  const releaseJobSteps = releaseJob?.steps ?? [];
+  const publishStep = releaseJobSteps.find((step) => step.run?.includes('gh release') === true);
+
+  it("attaches the tarball and SHA256SUMS to the tag's draft release", () => {
+    const download = releaseJobSteps.find(
+      (step) => step.uses?.startsWith('actions/download-artifact@') === true,
+    );
+    expect(download?.with.name).toBe('cli-tarball');
+    const verifyIndex = releaseJobSteps.findIndex(
+      (step) => step.run?.includes('sha256sum --check --strict SHA256SUMS') === true,
+    );
+    expect(verifyIndex).toBeGreaterThanOrEqual(0);
+    const publishIndex = releaseJobSteps.findIndex((step) => step === publishStep);
+    expect(publishIndex).toBeGreaterThan(verifyIndex);
+    expect(publishStep?.run).toMatch(/gh release upload "\$\{tag\}" "\$\{asset\}"/u);
+    expect(publishStep?.run).toMatch(/tag="v\$\{VERSION\}"/u);
+    // The names uploaded are the bare names `build` wrote into SHA256SUMS, so `sha256sum -c` works on a download.
+    expect(publishStep?.run).toMatch(/"stainlex-cli-\$\{VERSION\}\.tgz" SHA256SUMS/u);
+    expect(publishStep?.run).not.toContain('--clobber');
+    expect(publishStep?.run).toContain('grep -qxF');
+    expect(publishStep?.env.GH_TOKEN).toMatch(/^\$\{\{ github\.token \}\}$/u);
+    expect(publishStep?.env.VERSION).toMatch(/^\$\{\{ inputs\.version \}\}$/u);
+    expect(releaseJob?.permissions).toEqual({ contents: 'write' });
+  });
+
+  it('publishes the draft only after the npm and image jobs succeed', () => {
+    expect([...(releaseJob?.needs ?? [])].sort()).toEqual(['image', 'npm']);
+    const publishingJobs = releaseJobs.filter((job) =>
+      job.steps.some((step) => step.run?.includes('--draft=false') === true),
+    );
+    expect(publishingJobs.map((job) => job.id)).toEqual(['github-release']);
+    const script = publishStep?.run ?? '';
+    expect(script.indexOf('gh release upload')).toBeLessThan(script.indexOf('--draft=false'));
+    expect(listJobsAfter(releaseJobs, 'image')).toContain('github-release');
+    expect(listJobsAfter(releaseJobs, 'npm')).toContain('github-release');
+  });
+
+  it('leaves the release a draft in a dry run', () => {
+    expect(publishStep?.env.DRY_RUN).toMatch(/^\$\{\{ inputs\.dry-run \}\}$/u);
+    const script = publishStep?.run ?? '';
+    // Anything but an explicit `false` is a dry run, and it exits before the first upload or edit.
+    expect(script).toContain(`"\${DRY_RUN}" != 'false'`);
+    const exitIndex = script.indexOf('exit 0');
+    expect(exitIndex).toBeGreaterThan(0);
+    expect(exitIndex).toBeLessThan(script.indexOf('gh release upload'));
+    expect(exitIndex).toBeLessThan(script.indexOf('gh release edit'));
+    expect(releaseSteps.filter((step) => step.run?.includes('{{') === true)).toEqual([]);
+  });
+});

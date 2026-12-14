@@ -27,6 +27,8 @@ name: Release
 #   the `npm-first-publish` Environment, the only place the first publish's token is read;
 # - `image` builds the monitor image from that tarball, smoke-tests and scans it, then pushes it to GHCR with an
 #   SBOM and provenance and signs its digest with keyless cosign. A dry run builds and checks, and pushes nothing.
+# - `github-release` attaches the tarball and `SHA256SUMS` to release-please's draft Release and publishes it last,
+#   once `npm` and `image` have succeeded. A dry run uploads nothing and leaves the draft.
 #
 # Every external action is pinned by a full commit SHA: the ones `ci.yml` uses to the commit it uses, the image
 # job's own as its comment says. The gate's `./.github/workflows/ci.yml` is
@@ -397,3 +399,60 @@ jobs:
           cosign verify "${IMAGE_REPOSITORY}@${DIGEST}" \
             --certificate-identity "https://github.com/balaji-buildx/stainlex/.github/workflows/release.yml@refs/tags/v${VERSION}" \
             --certificate-oidc-issuer https://token.actions.githubusercontent.com
+
+  # Attaches the `build` job's tarball and `SHA256SUMS` to the draft Release release-please created on the tag
+  # `v<version>` (R-15), then publishes that draft. It is the last job: it waits for `npm` and `image`, so a Release
+  # is never public for a version whose npm package or image failed to publish. It needs no checkout: `gh` is told
+  # the repository with `--repo`, and the only files it handles are the artefact's. A dry run verifies the files and
+  # checks that the draft is there, but uploads nothing and leaves it a draft.
+  #
+  # The assets keep the names `build` gave them (`stainlex-cli-<version>.tgz`, `SHA256SUMS`), which are the names
+  # `SHA256SUMS` lists, so the documented `sha256sum -c SHA256SUMS` works on a download of the Release. Raw 13 and
+  # the plan do not allow `--clobber`, so a re-run checks first: an asset already attached is skipped, never
+  # replaced, and un-drafting a Release that is already public is a no-op.
+  github-release:
+    name: Attach the assets and publish the release
+    needs: [npm, image]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: cli-tarball
+          path: ${{ runner.temp }}/cli-tarball
+      # The bytes attached are the bytes `build` packed and summed; a mismatch stops the job before any upload.
+      - name: Verify SHA256SUMS
+        shell: bash
+        working-directory: ${{ runner.temp }}/cli-tarball
+        run: |
+          set -euo pipefail
+          sha256sum --check --strict SHA256SUMS
+      # The inputs and the token reach the script only through the environment, never spliced into its text.
+      # `inputs.dry-run` counts as a dry run unless it is an explicit `false`.
+      - name: Attach the assets and publish the draft release
+        shell: bash
+        working-directory: ${{ runner.temp }}/cli-tarball
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ inputs.version }}
+          DRY_RUN: ${{ inputs.dry-run }}
+        run: |
+          set -euo pipefail
+          tag="v${VERSION}"
+          is_draft="$(gh release view "${tag}" --json isDraft --jq '.isDraft')"
+          if [[ "${DRY_RUN}" != 'false' ]]; then
+            echo "Dry run: the release ${tag} (draft: ${is_draft}) is left as it is and nothing is uploaded."
+            exit 0
+          fi
+          attached="$(gh release view "${tag}" --json assets --jq '.assets[].name')"
+          for asset in "stainlex-cli-${VERSION}.tgz" SHA256SUMS; do
+            if grep -qxF -- "${asset}" <<< "${attached}"; then
+              echo "${asset} is already attached to ${tag}; skipped."
+            else
+              gh release upload "${tag}" "${asset}"
+            fi
+          done
+          gh release edit "${tag}" --draft=false
