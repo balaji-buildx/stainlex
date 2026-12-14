@@ -7,6 +7,8 @@ group: Build and release
 
 # stainlex diff
 
+Builds two revisions of the repository that holds the spec and the config, and prints what changed in the SDK's public surface and in the SDK model. `head` defaults to the working tree. Use `--breaking` to turn breaking changes into diagnostics and to compile the baseline tests against the new output.
+
 <!-- generated:start -->
 **Usage**
 
@@ -36,16 +38,71 @@ Every command also takes the [global flags](../global-flags.md): `--spec`, `--al
 
 ## Rules
 
-TODO: write this section.
+- Run it inside a git repository. An unknown revision exits 2.
+- Without `--breaking`, `diff` prints `breaking` lines but exits 0, because it raises no `Breaking/*` diagnostics.
+- With `--breaking`, an unacknowledged break is an Error, and the command exits 1. Breaks acknowledged in `diagnostics.ignored` do not fail it.
+- `--sdk-repo` names the repository whose baseline tests the compile check uses. The default is the base build's own tests.
+- A side that does not build, or a missing toolchain, exits 2.
 
 ## Examples
 
-TODO: write this section.
+**Diff the working tree against HEAD**
+
+```sh
+$ stainlex diff HEAD
+```
+
+```text
+additive added typescript:Acme.Accounts#health
+breaking removed typescript:Acme.Accounts#retrieve
+additive added typescript:Acme.accounts.health
+breaking removed typescript:Acme.accounts.retrieve
+0 diagnostic(s), 0 acknowledged; the run succeeded.
+```
+
+**Fail on breaking changes**
+
+```sh
+$ stainlex diff HEAD --breaking
+```
+
+```text
+additive added typescript:Acme.Accounts#health
+breaking removed typescript:Acme.Accounts#retrieve
+…
+Checked 5 baseline test file(s) of typescript.
+error Breaking/BaselineTestFailed [typescript]
+  The baseline test tests/api-resources/accounts.test.ts (symbol retrieve) no longer type-checks against the new output: TS2339: Property 'retrieve' does not exist on type 'Accounts'.
+…
+3 diagnostic(s), 0 acknowledged; the run failed.
+```
+
+**Name a revision that does not exist**
+
+```sh
+$ stainlex diff nosuchrev
+```
+
+```text
+error: No commit 'nosuchrev' in the git repository <dir>.
+```
 
 ## Exit codes
 
-TODO: write this section.
+| Code | Meaning |
+|---|---|
+| 0 | No diagnostic at or above `--fail-on`. |
+| 1 | A diagnostic at or above `--fail-on`, such as an unacknowledged break under `--breaking`. |
+| 2 | Invalid usage, an unknown revision, a side that does not build or a missing toolchain. |
+| 3 | Internal error. |
+
+## JSON output
+
+`--format json` prints `schemaVersion`, `isFailing`, `base`, `head`, `targets`, `modelDiff`, `baselines`, `diagnostics` and `acknowledged`. Print the schema with the result option of [`stainlex schema`](schema.md).
 
 ## See also
 
-TODO: write this section.
+- [`stainlex preview`](preview.md)
+- [`stainlex build`](build.md)
+- [`stainlex release status`](release-status.md)
+- [Output formats](../output-formats.md)

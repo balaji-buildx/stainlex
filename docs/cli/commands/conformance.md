@@ -7,6 +7,8 @@ group: Test
 
 # stainlex conformance
 
+Runs the conformance scenarios against the driver of one target. Without a filter it also audits that every contract row is covered. Use it to check that a generated SDK behaves as the contract says.
+
 <!-- generated:start -->
 **Usage**
 
@@ -45,16 +47,72 @@ Every command also takes the [global flags](../global-flags.md): `--spec`, `--al
 
 ## Rules
 
-TODO: write this section.
+- `--target` is required.
+- A target must have a driver: today `typescript`, `python` and `go`. The Python driver needs uv or Python, and the Go driver needs Go.
+- `--scenario` is repeatable. A pattern matches `<row>/<id>` or `<id>`, and `*` matches any run of characters except `/`.
+- A filtered run skips the row-coverage audit.
+- `--runtime` takes the path of a JS runtime executable, not a command name. The default is stainlex's own Node.
+- `--isolated` builds the fixtures in a fresh directory and removes it after the run.
+- `--build-variant` picks one build variant, such as `v2` for Go. The default is every variant.
+- Drivers run in an isolated environment. See [Environment](../environment.md).
 
 ## Examples
 
-TODO: write this section.
+**Run one row of scenarios**
+
+```sh
+$ stainlex conformance --target typescript --scenario 'timeouts/*' --isolated
+```
+
+```text
+PASS timeouts/f12-acceptance-6
+1 passed, 0 failed; rows covered 1/12
+```
+
+**Print the result as JSON**
+
+```sh
+$ stainlex conformance --target typescript --scenario 'timeouts/*' --isolated --format json
+```
+
+```text
+{
+  "schemaVersion": 6,
+  "target": "typescript",
+  "runtime": null,
+  "results": [ { "id": "f12-acceptance-6", "fixture": "client-core-static", "row": "timeouts", "outcome": "pass", "failures": [] } ],
+  "uncoveredRows": [],
+  "exceptedRows": [],
+  "isFailing": false
+}
+```
+
+**Name a target with no driver**
+
+```sh
+$ stainlex conformance --target nope
+```
+
+```text
+error: The nope target has no conformance driver. Targets with one: typescript, python, go.
+```
 
 ## Exit codes
 
-TODO: write this section.
+| Code | Meaning |
+|---|---|
+| 0 | Every scenario passed. |
+| 1 | A scenario failed, or an unfiltered run left a contract row uncovered. |
+| 2 | Invalid usage, a target with no driver, an invalid scenario, or no scenario matched. |
+| 3 | Internal error. |
+
+## JSON output
+
+`--format json` prints `schemaVersion`, `target`, `runtime`, `results`, `uncoveredRows`, `exceptedRows` and `isFailing`. Print the schema with the result option of [`stainlex schema`](schema.md).
 
 ## See also
 
-TODO: write this section.
+- [`stainlex build`](build.md)
+- [`stainlex diff`](diff.md)
+- [Environment](../environment.md)
+- [Exit codes](../exit-codes.md)
