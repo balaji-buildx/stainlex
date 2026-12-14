@@ -12,7 +12,7 @@ Only the latest `0.1.x` release receives security fixes.
 ## Reporting a vulnerability
 
 Report it privately through GitHub's private vulnerability reporting: open the
-[Security tab](https://github.com/balaji-buildx/stainlex/security) of the repository and choose
+[Security tab](https://github.com/stainlexhq/stainlex/security) of the repository and choose
 **Report a vulnerability**. Please do not open a public issue or pull request for a security problem.
 
 ## What to report

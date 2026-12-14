@@ -91,7 +91,7 @@ describe('the Cloud Run deploy files', () => {
 
   it('derives from the released monitor image at the CLI version', () => {
     const { dockerfile } = writeFiles();
-    expect(dockerfile).toMatch(/^FROM ghcr\.io\/balaji-buildx\/stainlex-monitor:1\.2\.3$/mu);
+    expect(dockerfile).toMatch(/^FROM ghcr\.io\/stainlexhq\/stainlex-monitor:1\.2\.3$/mu);
   });
 
   it('sets max instances 1 and concurrency 1', () => {

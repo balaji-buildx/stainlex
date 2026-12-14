@@ -1,4 +1,4 @@
-# The image for `stainlex monitor daemon` (F48, release 0.1 R4), published as ghcr.io/balaji-buildx/stainlex-monitor.
+# The image for `stainlex monitor daemon` (F48, release 0.1 R4), published as ghcr.io/stainlexhq/stainlex-monitor.
 #
 # It is built from the packed npm tarball, the exact file being released, never from a source checkout. The build
 # context is this directory, docker/monitor/, and it must hold that tarball under the name `stainlex-cli.tgz`. The
@@ -58,7 +58,7 @@ FROM --platform=linux/amd64 node:24.22.2-bookworm-slim@sha256:01d566e8d94d8c6195
 # the tarball was packed from); a hand build should pass both too, or the two labels are empty.
 ARG VERSION
 ARG REVISION
-LABEL org.opencontainers.image.source="https://github.com/balaji-buildx/stainlex" \
+LABEL org.opencontainers.image.source="https://github.com/stainlexhq/stainlex" \
       org.opencontainers.image.version="${VERSION}" \
       org.opencontainers.image.licenses="AGPL-3.0-or-later" \
       org.opencontainers.image.revision="${REVISION}"

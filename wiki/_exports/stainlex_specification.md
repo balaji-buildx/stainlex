@@ -13269,7 +13269,7 @@ pinned Deno 2.9.8 (Windows, seeded binary, offline with the proxies pointed at a
 
 *Note 2026-12-14, release 0.1 is built, pending R8 (task 1156):* the monitor ships in the bundled `@stainlex/cli`
 package, with `stainlex monitor setup` downloading the pinned Deno and script libraries into the user's cache (R-2),
-and as the image `ghcr.io/balaji-buildx/stainlex-monitor` with them preinstalled (R-4);
+and as the image `ghcr.io/stainlexhq/stainlex-monitor` with them preinstalled (R-4);
 `docker/monitor/compose.example.yml` runs the published image. The release gate checked that the built AWS Lambda
 runner bundle no longer carries `--no-lock`. Nothing is published yet: the image and the npm package are the
 maintainer's R8 launch in the [release 0.1 plan](../07-implementation/release-0.1/release-0.1-plan-v1.md).

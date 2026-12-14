@@ -33,7 +33,7 @@ in `C:/AtoaWorkspace/stainlex/worktrees/release-lane-*`, checked free first. Web
   detailed JSDoc, no `any`, no inline object types, no `eslint-disable`), placement, ports not globals, diagnostics
   first in F4, wiki and commit rules. This list adds to them.
 - **The roadmap binds.** R-1 one bundled package; R-2 Deno only through `monitor setup`; R-3 `0.1.0` on `latest`; R-4
-  GHCR `ghcr.io/balaji-buildx/stainlex-monitor`; R-5 no obfuscation; R-8 Prism bundled, else the `SCARF_ANALYTICS`
+  GHCR `ghcr.io/stainlexhq/stainlex-monitor`; R-5 no obfuscation; R-8 Prism bundled, else the `SCARF_ANALYTICS`
   guard; R-9 release-please; R-10 provenance, SBOM, cosign and `SHA256SUMS`; R-11 Linux CI plus Windows pre-push;
   R-12 amd64 only; R-13 freshness healthcheck; R-14 the `matchesSchema` line and the six logos; R-15 draft Release
   first, published last; R-16 `feat` → minor, `fix` → patch before 1.0; R-17 the GHCR image public at launch; R-18
@@ -253,7 +253,7 @@ are right-sized, each with its own test cycle.
 - **Files.** `apps/cli/tools/release-manifest.mjs` (create; exports `buildReleaseManifest(repositoryRoot: string):
   IReleaseManifest`, the interface `{ packageJson, shrinkwrap }` in `release-manifest.d.mts`): R1.6's fields with `version: stainlexVersion`, `bin: { stainlex:
   './dist/stainlex.mjs' }`, `engines.node: '>=24.18'`, `repository`/`homepage`/`bugs` on
-  `github.com/balaji-buildx/stainlex` (exact case, as provenance requires), `files: ['dist/', 'LICENSE',
+  `github.com/stainlexhq/stainlex` (exact case, as provenance requires), `files: ['dist/', 'LICENSE',
   'LICENSE-EXCEPTION', 'README.md', 'npm-shrinkwrap.json']`, `publishConfig.provenance: true`; `dependencies` from
   `releaseDependencyNames` (1104); `apps/action/tools/toolchain-lockfile.mjs` (`buildToolchainProject(repositoryRoot,
   options: IToolchainProjectOptions)`, options `name`, `version`, `isPrivate`, `packageNames`, typed in
@@ -295,7 +295,7 @@ are right-sized, each with its own test cycle.
   every later stage uses.
 
 ### Task 1108: the npm README (S)
-- **Files.** `apps/cli/README.md` (create): absolute `https://github.com/balaji-buildx/stainlex` links; install
+- **Files.** `apps/cli/README.md` (create): absolute `https://github.com/stainlexhq/stainlex` links; install
   (`npm i -g @stainlex/cli`, `npx @stainlex/cli`), Node 24.18+; the five commands (`init`, `lint`, `build`, `migrate`,
   `adopt`); the monitor quick start (`monitor import runscope`, `generate`, `run`, `init --target github`; 1115 adds
   `setup`); the image; that npm installs the shipped `npm-shrinkwrap.json` while pnpm and yarn ignore it; the licence

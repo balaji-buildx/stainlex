@@ -228,9 +228,9 @@ Stainless and native `stainless.yml` migration. Paths are under `packages/monito
 
 ### Task 1133: the templates follow (S)
 - **Files.** `packages/monitor/templates/gcp-Dockerfile.cloud-run` (`FROM
-  ghcr.io/balaji-buildx/stainlex-monitor:__STAINLEX_VERSION__`; the entrypoint `exec stainlex monitor serve ...`; the
+  ghcr.io/stainlexhq/stainlex-monitor:__STAINLEX_VERSION__`; the entrypoint `exec stainlex monitor serve ...`; the
   header names the published image); `gcp-deploy-cloud-run.sh` (its header comment: pull, not build);
-  `docker/monitor/compose.example.yml` (`image: ghcr.io/balaji-buildx/stainlex-monitor:0.1`, no `build:`);
+  `docker/monitor/compose.example.yml` (`image: ghcr.io/stainlexhq/stainlex-monitor:0.1`, no `build:`);
   `services/gcp-template.spec.ts`; `tools/monitor-docker.spec.ts`.
 - **Tests.** `it('derives from the released monitor image at the CLI version')` (`gcp-template.spec.ts`); `it('pulls
   the released image in the compose example')`; `it('names one image in the Dockerfile header, the template and the

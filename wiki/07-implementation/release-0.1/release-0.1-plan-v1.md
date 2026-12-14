@@ -24,7 +24,7 @@ Phase 3 (MCP servers, the generated CLI) comes in later versions.
 | R-1 | npm package shape | **One bundled `@stainlex/cli`.** All 20 workspace packages are bundled into one package with pinned dependencies, as `apps/action` is built today |
 | R-2 | Deno for scripted checks | A **`stainlex monitor setup`** command downloads the pinned Deno and script libraries, checked against their sha256, into the user's cache. It runs only when asked, with no telemetry. The image ships them preinstalled |
 | R-3 | First version and channel | **`0.1.0` on npm `latest`**, so `npx @stainlex/cli …` works as the website shows. Before 1.0 a breaking change bumps the minor version |
-| R-4 | Image registry | **GHCR**: `ghcr.io/balaji-buildx/stainlex-monitor` (U-1(a)) |
+| R-4 | Image registry | **GHCR**: `ghcr.io/stainlexhq/stainlex-monitor` (U-1(a)) |
 | R-5 | Obfuscation (BLA and similar) | **Not used.** Stainlex is AGPL and its source is public. Obfuscated output would look like a supply-chain attack, break user debugging and go against shipping readable source. Trust comes from provenance and signatures instead (R7) |
 | R-6 | npm orgs | The maintainer owns the npm orgs **`stainlex`** and **`getstainlex`** (created 2026-12-13). `@getstainlex` is held in reserve |
 | R-7 | The public name | **"stainlex" is final**, closing D10. Before launch, a quick trademark search (USPTO, EUIPO, the Indian IP office) is run and its result recorded. It blocks only if it finds a conflict |
@@ -148,7 +148,7 @@ Rebuild `docker/monitor/Dockerfile` around the released package instead of the w
    - OCI labels: source, version, licence, revision.
 3. **Platform:** amd64 only, because the Deno seed has no linux-arm64 build. arm64 follows once it does.
 4. **Templates follow:**
-   - `gcp-Dockerfile.cloud-run` uses `FROM ghcr.io/balaji-buildx/stainlex-monitor:<version>` and the `stainlex`
+   - `gcp-Dockerfile.cloud-run` uses `FROM ghcr.io/stainlexhq/stainlex-monitor:<version>` and the `stainlex`
      entrypoint;
    - `compose.example.yml` pulls the image instead of building it;
    - `tools/monitor-docker.spec.ts` is updated.
@@ -221,7 +221,7 @@ These replace obfuscation:
 5. Re-run the workflow's image and release jobs.
 6. **Verify:**
    - `npx @stainlex/cli --version` on Windows, macOS and Linux;
-   - `docker run ghcr.io/balaji-buildx/stainlex-monitor:0.1.0`;
+   - `docker run ghcr.io/stainlexhq/stainlex-monitor:0.1.0`;
    - `npm view @stainlex/cli` shows provenance;
    - `cosign verify` on the image.
 7. Deploy the website with the release copy, apply any pending D1 migration, and lift the blog M1 gate.
