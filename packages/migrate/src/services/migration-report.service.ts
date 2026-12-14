@@ -189,7 +189,7 @@ export class MigrationReportService {
     steps.push('Run `stainlex build` to generate the SDKs.');
     if (!result.isFailing) {
       steps.push(
-        'Then run `stainlex adopt <repo>` for each SDK repository (coming in this phase).',
+        'Then run `stainlex adopt <repo> --frozen-at <time>` for each SDK repository; `stainlex adopt --help` lists its steps and flags.',
       );
     }
     return steps;
