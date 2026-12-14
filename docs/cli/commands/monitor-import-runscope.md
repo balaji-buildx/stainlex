@@ -7,6 +7,8 @@ group: Monitor
 
 # stainlex monitor import runscope
 
+Convert Runscope (sold today as BlazeMeter API Monitoring) export files, or a bucket pulled read-only through the Runscope API, into check files and an import report. It never overwrites a file. Secrets move to `{{env.NAME}}` references.
+
 <!-- generated:start -->
 **Usage**
 
@@ -47,16 +49,81 @@ Every command also takes the [global flags](../global-flags.md): `--spec`, `--al
 
 ## Rules
 
-TODO: write this section.
+- Requires one or more export files, or `--bucket`. With neither, the command is a usage error.
+- `--bucket` requires a token in the variable that `--token-env` names. That is `RUNSCOPE_ACCESS_TOKEN` by default. Without it you get a usage error.
+- Requires every named file to be a Runscope export. A file that is not one is a `Monitor/*` failure, not a usage error.
+- Refuses the whole batch when any target file already exists. It writes nothing, also under `--dry-run`.
+- With `--dry-run` it prints `Would write <path>` lines and the import report. It writes no file, and not the report either.
+- Writes `environments.yml` and `runscope-import-report.md` under `--out`, next to one `<test>.monitor.yml` per test.
+- Pass the exported `tests.json`, the environment files and `schedules.json` as `[files...]`.
 
 ## Examples
 
-TODO: write this section.
+Look first. A dry run writes nothing:
+
+```sh
+$ stainlex monitor import runscope export/tests.json export/environments/shared.json export/environments/production.json --dry-run
+Would write monitors/cart-lifecycle.monitor.yml
+Would write monitors/payment-flow.monitor.yml
+Would write monitors/order-history.monitor.yml
+Would write monitors/catalogue.monitor.yml
+Would write monitors/environments.yml
+Would write monitors/runscope-import-report.md
+# Runscope import report
+
+Imported 2026-12-14 by stainlex 0.0.0 from export/tests.json, environments/shared.json, environments/production.json.
+
+| Test | Steps | Converted | With changes | Manual | Unchanged % |
+|---|---|---|---|---|---|
+| cart-lifecycle | 8 | 8 | 0 | 0 | 100.0% |
+| catalogue | 8 | 8 | 0 | 0 | 100.0% |
+| order-history | 6 | 6 | 0 | 0 | 100.0% |
+| payment-flow | 8 | 8 | 0 | 0 | 100.0% |
+
+## Converted
+- import settings: No cookies carry across steps, as in stainlex. — `/environments/0/preserve_cookies`
+…
+```
+
+Write the files, then run the same command again:
+
+```sh
+$ stainlex monitor import runscope export/tests.json export/environments/shared.json export/environments/production.json
+Wrote monitors/cart-lifecycle.monitor.yml
+Wrote monitors/payment-flow.monitor.yml
+Wrote monitors/order-history.monitor.yml
+Wrote monitors/catalogue.monitor.yml
+Wrote monitors/environments.yml
+Wrote monitors/runscope-import-report.md
+$ stainlex monitor import runscope export/tests.json export/environments/shared.json export/environments/production.json
+error Monitor/ImportTargetExists
+  cart-lifecycle.monitor.yml already exists and was not overwritten. Move it or choose another directory.
+…
+```
+
+Pull a bucket with no token set:
+
+```sh
+$ stainlex monitor import runscope --bucket checkout
+error: No Runscope token was found: set the RUNSCOPE_ACCESS_TOKEN environment variable.
+```
 
 ## Exit codes
 
-TODO: write this section.
+| Code | Meaning |
+|---|---|
+| 0 | The check files and the report were written, or listed under `--dry-run`. |
+| 1 | A `Monitor/*` error, such as `Monitor/ImportTargetExists`, or a file that is not a Runscope export. |
+| 2 | Invalid usage: no files and no `--bucket`, or a missing token. |
+| 3 | An internal fault in stainlex. |
+
+## JSON output
+
+`--format json` prints the write outcome `{plannedPaths, writtenPaths, diagnostics, isFailing}`, plus `reportText` and `fidelity`, a list of `{test, steps, unchanged, withChanges, manual}`. Paths carry the `--out` prefix as you gave it. There is no published schema.
 
 ## See also
 
-TODO: write this section.
+- [Migrate Runscope tests to stainlex monitor](../quickstarts/migrate-from-runscope.md)
+- [Migrate from Runscope in 10 minutes](../../../wiki/04-migration/runscope-migration-guide.md)
+- [What each Runscope field becomes](../../../wiki/04-migration/runscope-mapping.md)
+- [`monitor run`](monitor-run.md), [`monitor init`](monitor-init.md)

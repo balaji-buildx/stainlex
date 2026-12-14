@@ -92,6 +92,7 @@ The CLI needs Node 24.18 or later.
 - [Exit codes](exit-codes.md)
 - [Environment](environment.md)
 - [Commands](commands/index.md)
+- [Quickstarts](quickstarts/index.md)
 
 ## Later phases
 

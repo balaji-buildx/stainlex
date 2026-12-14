@@ -7,6 +7,8 @@ group: Monitor
 
 # stainlex monitor serve
 
+Serve `POST /run`, which runs the due checks once per call. This is the entry point of the Cloud Run deployment. It listens until SIGINT or SIGTERM.
+
 <!-- generated:start -->
 **Usage**
 
@@ -43,16 +45,51 @@ Every command also takes the [global flags](../global-flags.md): `--spec`, `--al
 
 ## Rules
 
-TODO: write this section.
+- Requires `--port` to be a whole number from 0 to 65535. The port is `--port`, else the `PORT` variable, else 8080.
+- Requires `--dir` to name an existing directory. Otherwise it is a usage error.
+- `--state` and `--report-prefix` take a directory or file, or a `gs://` path.
+- Listens on `0.0.0.0` and has no authentication of its own. Cloud Run IAM and Cloud Scheduler provide it.
+- Answers `POST /run` only. Any other method or path gets 404 with an empty body.
+- Runs one run at a time. A second call while one runs gets 429 and `{"error":"A run is already in flight."}`.
+- A failed run gets 500 and `{"error":"The run failed."}`, and the reason goes to stderr.
+- Reads the environment name from `STAINLEX_MONITOR_ENVIRONMENT`. It takes no environment flag.
+- Posts to Slack when a check has a webhook. There is no opt-out. It prints nothing at startup.
 
 ## Examples
 
-TODO: write this section.
+Call it on port 4602:
+
+```sh
+$ curl -s -i http://127.0.0.1:4602/
+HTTP/1.1 404 Not Found
+$ curl -s -i -X POST http://127.0.0.1:4602/run
+HTTP/1.1 200 OK
+Content-Type: application/json
+{"checks":1,"failed":0,"messagesSent":0,"isLeaseHeld":false}
+```
+
+Pass a port that does not exist:
+
+```sh
+$ stainlex monitor serve --port 99999
+error: option '--port <n>' argument '99999' is invalid. Expected a whole number from 0 to 65535.
+```
 
 ## Exit codes
 
-TODO: write this section.
+| Code | Meaning |
+|---|---|
+| 0 | Stopped gracefully. |
+| 2 | Invalid usage, such as a bad `--port` or a missing check directory. |
+| 3 | An internal fault in stainlex, or the port could not be opened. |
+| 130, 143 | Interrupted by SIGINT or SIGTERM. |
+
+## JSON output
+
+`POST /run` answers `{"checks":N,"failed":N,"messagesSent":N,"isLeaseHeld":bool}`. There is no published schema.
 
 ## See also
 
-TODO: write this section.
+- [`monitor init`](monitor-init.md)
+- [`monitor daemon`](monitor-daemon.md)
+- [Run your monitor off your production cloud](../../agents/monitor-off-production-cloud.md)
