@@ -3,13 +3,19 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { createStainlexCore, type IBuildOutcome, type IStainlexCore } from '@stainlex/core';
+import {
+  cliResultSchemaVersion,
+  createStainlexCore,
+  type IBuildOutcome,
+  type IStainlexCore,
+} from '@stainlex/core';
 import { DiagnosticSeverity } from '@stainlex/diagnostics';
 import { Ajv } from 'ajv';
 import { afterAll, describe, expect, it } from 'vitest';
 
 import { ExitCode } from '../enums/exit-code.enum.js';
 import type { IJsonReport } from '../interfaces/i-json-report.js';
+import { resultSchema } from '../schemas/result.schema.js';
 import { workspaceStatusSchema } from '../schemas/workspace-status.schema.js';
 import { CliProgramService } from './cli-program.service.js';
 import {
@@ -172,6 +178,7 @@ describe('stainlex workspace', () => {
     expect(run).toMatchObject({ exitCode: ExitCode.success, stderr: '' });
     const report: unknown = JSON.parse(run.stdout);
     expect(report).toEqual({
+      schemaVersion: cliResultSchemaVersion,
       workspaceFile: '.stainless/workspace.json',
       config: 'stainless.yml',
       specs: ['openapi.yml'],
@@ -181,6 +188,7 @@ describe('stainlex workspace', () => {
     });
     const validate = new Ajv().compile(workspaceStatusSchema);
     expect(validate(report)).toBe(true);
+    expect(new Ajv().compile(resultSchema)(report)).toBe(true);
     expect(run.stdout.endsWith('}\n')).toBe(true);
   });
 

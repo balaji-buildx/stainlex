@@ -332,11 +332,15 @@ describe('stainlex conformance', () => {
     expect(stderr).toContain("error: The conformance runtime '/tools/missing.exe'");
   });
 
-  it('--target is required', async () => {
+  it('--target is required, and its help says so', async () => {
     const { exitCode, requests } = await runCli(['conformance']);
+    const help = await runCli(['conformance', '--help']);
 
     expect(exitCode).toBe(ExitCode.usage);
     expect(requests).toEqual([]);
+    expect(help.stdout).toMatch(
+      /--target <target>\s+the target whose conformance driver runs \(required\)/,
+    );
   });
 
   it('a failed scenario exits 1', async () => {

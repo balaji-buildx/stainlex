@@ -69,12 +69,16 @@ export class MonitorDaemonService {
    *   failed pass.
    * @param signal - ends the daemon (the CLI's first SIGINT or SIGTERM); the run in flight is abandoned.
    * @returns once `signal` has aborted and the run in flight, if any, has ended; a failed pass never ends it.
+   * @throws CheckDirectoryMissingException before the first pass, when the check directory is missing: a pass that
+   *   fails later, once the directory is gone, is reported and the daemon goes on.
    */
   async run(
     request: IMonitorDaemonRequest,
     onRun: IMonitorRunListener,
     signal: AbortSignal,
   ): Promise<void> {
+    // A missing check directory refuses the daemon here, before the loop that would fail on it every pass.
+    this.loader.load(request.checkDirectory);
     const scope: IDaemonPassScope = { request, onRun, signal };
     let memory: IDaemonPassMemory = {
       coveredUntilByName: new Map(),
