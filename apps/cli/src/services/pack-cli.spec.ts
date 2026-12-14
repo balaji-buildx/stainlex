@@ -126,6 +126,11 @@ ${filler.repeat(2)}
 `,
       kind: 'PEM private key',
     },
+    {
+      // The key as a JSON string holds it: escaped `\n`s, not line breaks, between the header and the body.
+      value: `{"privateKey": "${pemHeader}\\n${filler.repeat(2)}\\n"}`,
+      kind: 'PEM private key',
+    },
   ];
   return values.map((planted, index) => ({ ...planted, file: `leak-${index}.txt` }));
 }

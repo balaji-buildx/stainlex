@@ -49,7 +49,8 @@ const shippedFixtureDirectories = actionWorkspacePaths
  * - AWS: long-term `AKIA` and temporary STS `ASIA` access key ids;
  * - Slack: `xoxa`, `xoxb`, `xoxe`, `xoxo`, `xoxp`, `xoxr` and `xoxs` tokens, `xapp` app tokens and
  *   incoming-webhook URLs;
- * - a PEM private key: its `BEGIN … PRIVATE KEY` line followed by base64 key material.
+ * - a PEM private key: its `BEGIN … PRIVATE KEY` line followed by base64 key material, with real
+ *   line breaks or escaped `\n` / `\r` ones, as a key pasted into a JSON or JS string holds them.
  */
 const secretPatterns = [
   { name: 'npm token', pattern: /\bnpm_[A-Za-z0-9]{36}\b/ },
@@ -66,7 +67,7 @@ const secretPatterns = [
   { name: 'Slack webhook URL', pattern: /hooks\.slack\.com\/services\/[A-Za-z0-9]/ },
   {
     name: 'PEM private key',
-    pattern: /-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY-----\s*[A-Za-z0-9+/=]{40,}/,
+    pattern: /-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY-----(?:\s|\\[nr])*[A-Za-z0-9+/=]{40,}/,
   },
 ];
 
