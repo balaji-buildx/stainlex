@@ -307,6 +307,7 @@ describe('GitRepositoryService writes', () => {
         writeFileSync(
           join(repositoryPath, '.git', 'hooks', hook),
           `#!/bin/sh\necho ran >> '${markerPath.split(sep).join('/')}'\nexit 1\n`,
+          { mode: 0o755 },
         );
       }
       const service = new GitRepositoryService(new RecordingProcessRunner(), gitExecutable);
