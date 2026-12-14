@@ -362,7 +362,7 @@ See [`stainlex lint`](commands/lint.md).
 | 2 | Invalid usage: an unknown flag, a bad value, or missing input such as a file or directory. | Read the `error:` line. Fix the command. |
 | 3 | An internal fault in stainlex. | Report a bug. Run again with `--debug` and attach the stack trace. |
 
-Open an issue at <https://github.com/balaji-buildx/stainlex/issues>. See [Exit codes](exit-codes.md).
+Open an issue at <https://github.com/stainlexhq/stainlex/issues>. See [Exit codes](exit-codes.md).
 
 ### Piping into `head` stops the output but the exit code is not 0
 

@@ -55,7 +55,7 @@ Add `--format json`. `stainlex schema --result` prints the schema of the result 
 
 ## How do I report a bug?
 
-Open an issue at <https://github.com/balaji-buildx/stainlex/issues>. Say which command you ran, the output, and the output of `--version`. For exit 3, add the stack trace from `--debug`.
+Open an issue at <https://github.com/stainlexhq/stainlex/issues>. Say which command you ran, the output, and the output of `--version`. For exit 3, add the stack trace from `--debug`.
 
 ## What licence is it under?
 
