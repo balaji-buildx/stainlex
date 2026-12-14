@@ -20,7 +20,10 @@ import {
   denoHeapLimitSignals,
   denoSetupCommand,
   denoStartupAllowanceMs,
+  outOfLockImportMarkers,
+  outOfLockImportReason,
   scriptHeapLimitMb,
+  scriptLockDirectoryPrefix,
   scriptOutputLimitChars,
 } from '../constants/script-sandbox.constant.js';
 import { MonitorFailureKind } from '../enums/monitor-failure-kind.enum.js';
@@ -63,10 +66,10 @@ const denoRunFlags: readonly string[] = [
  * script but the variables the check hands it. Each run reads the libraries against `denoPins.lock`, the lock setup
  * cached them with, written to a temporary directory for that run and removed after it: a frozen `deno cache` writes
  * npm metadata only for the four libraries, so a lockless run cannot resolve their transitive packages offline (task
- * 1132). Deno is resolved through `IToolchain` when a script runs, never when the sandbox is built, so a run with no
- * script needs no Deno. Every failure is an outcome of kind `script`; only a
- * missing Deno throws (`IToolchain.resolve`'s `ToolchainNotFoundException`, whose hint names
- * `stainlex monitor setup`).
+ * 1132). So a run needs a writable `os.tmpdir()`. Deno is resolved through `IToolchain` when a script runs, never
+ * when the sandbox is built, so a run with no script needs no Deno. Every failure is an outcome of kind `script`, a
+ * lock that cannot be written included; only a missing Deno throws (`IToolchain.resolve`'s
+ * `ToolchainNotFoundException`, whose hint names `stainlex monitor setup`).
  */
 export class DenoScriptSandbox implements IScriptSandbox {
   private readonly denoDirectory: string;
@@ -103,15 +106,40 @@ export class DenoScriptSandbox implements IScriptSandbox {
         `the sandbox cannot allow the host ${JSON.stringify(refusedHost)}`,
       );
     }
-    const lockDirectory = await mkdtemp(join(tmpdir(), 'stainlex-deno-run-'));
+    let lockDirectory: string;
     try {
-      const lockPath = join(lockDirectory, denoCacheLockFileName);
-      await writeFile(lockPath, JSON.stringify(denoPins.lock));
-      const processOutcome = await this.processRunner.run(this.toProcessRequest(request, lockPath));
-      return toScriptOutcome(request, processOutcome);
-    } finally {
-      await rm(lockDirectory, { recursive: true, force: true });
+      lockDirectory = await mkdtemp(join(tmpdir(), scriptLockDirectoryPrefix));
+    } catch (error) {
+      return toFailedOutcome(request, toLockWriteFailure(error));
     }
+    try {
+      return await this.runWithLock(request, join(lockDirectory, denoCacheLockFileName));
+    } finally {
+      // Best effort: a directory left behind holds one small lock, and must never fail a script that ran.
+      await rm(lockDirectory, { recursive: true, force: true, maxRetries: 3 }).catch(
+        () => undefined,
+      );
+    }
+  }
+
+  /**
+   * Writes the pinned lock, then runs the script against it.
+   *
+   * @param request - the script.
+   * @param lockPath - where this run's copy of the pinned lock goes, in its own temporary directory.
+   * @returns the script's outcome, or a `script` failure naming the error code when the lock cannot be written.
+   */
+  private async runWithLock(
+    request: IScriptRunRequest,
+    lockPath: string,
+  ): Promise<IScriptRunOutcome> {
+    try {
+      await writeFile(lockPath, JSON.stringify(denoPins.lock));
+    } catch (error) {
+      return toFailedOutcome(request, toLockWriteFailure(error));
+    }
+    const processOutcome = await this.processRunner.run(this.toProcessRequest(request, lockPath));
+    return toScriptOutcome(request, processOutcome);
   }
 
   /**
@@ -167,8 +195,27 @@ function toScriptOutcome(
     );
   }
   const { variables, assertions, logLines, error } = shimResult;
-  const failure = error === null ? null : { kind: MonitorFailureKind.script, reason: error };
-  return { variables, assertions, logLines, failure };
+  if (error === null) {
+    return { variables, assertions, logLines, failure: null };
+  }
+  const isOutOfLockImport = outOfLockImportMarkers.some((marker) => error.includes(marker));
+  const reason = isOutOfLockImport ? outOfLockImportReason : error;
+  return { variables, assertions, logLines, failure: { kind: MonitorFailureKind.script, reason } };
+}
+
+/**
+ * Names why the run's copy of the pinned lock could not be written.
+ *
+ * @param error - what `mkdtemp` or `writeFile` rejected with.
+ * @returns the reason, naming the temporary directory and the error code but never the run's random path, so the
+ *   same fault reads the same on every run (P3).
+ */
+function toLockWriteFailure(error: unknown): string {
+  const code =
+    error instanceof Error && 'code' in error && typeof error.code === 'string'
+      ? error.code
+      : 'an unknown error';
+  return `the sandbox could not write the pinned lock into ${tmpdir()} (${code})`;
 }
 
 /**

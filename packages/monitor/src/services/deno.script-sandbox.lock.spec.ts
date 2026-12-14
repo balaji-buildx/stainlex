@@ -12,6 +12,8 @@ import {
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { denoPins } from '../constants/deno-pins.constant.js';
+import { outOfLockImportReason } from '../constants/script-sandbox.constant.js';
+import { MonitorFailureKind } from '../enums/monitor-failure-kind.enum.js';
 import { MonitorStepStatus } from '../enums/monitor-step-status.enum.js';
 import { ScriptPhase } from '../enums/script-phase.enum.js';
 import type { IScriptRunRequest } from '../interfaces/i-script-run-request.js';
@@ -29,8 +31,11 @@ const seededDeno = join(
   process.platform === 'win32' ? 'deno.exe' : 'deno',
 );
 
+/** The seeded `DENO_DIR`, whose older seeding holds every package's registry metadata. */
+const seededDenoDirectory = join(repositoryRoot, '.cache', 'deno-dir');
+
 /** The seeded `DENO_DIR`'s npm cache, holding the 11-package closure. */
-const seededNpmCache = join(repositoryRoot, '.cache', 'deno-dir', 'npm');
+const seededNpmCache = join(seededDenoDirectory, 'npm');
 
 /** The registry folder Deno files npm packages under, inside `DENO_DIR/npm`. */
 const registryFolder = 'registry.npmjs.org';
@@ -161,5 +166,29 @@ describe('DenoScriptSandbox pinned lock (R2, R-18)', () => {
         failure: null,
       });
     });
+
+    it.each([
+      ['the cache a frozen setup writes', (): string => denoDirectory],
+      ['a cache holding every package metadata', (): string => seededDenoDirectory],
+    ])(
+      'names the pinned libraries when a script imports a package outside the lock, over %s',
+      async (_cacheName, resolveDenoDirectory) => {
+        const toolchain: IToolchain = { resolve: () => seededDeno };
+        const sandbox = new DenoScriptSandbox(
+          new IsolatedProcessRunner(),
+          toolchain,
+          resolveDenoDirectory(),
+        );
+
+        const outcome = await sandbox.runScript(
+          createScriptRequest("await import('npm:moment@2.29.3');"),
+        );
+
+        expect(outcome.failure).toEqual({
+          kind: MonitorFailureKind.script,
+          reason: outOfLockImportReason,
+        });
+      },
+    );
   });
 });

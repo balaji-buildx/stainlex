@@ -302,6 +302,27 @@ of the pinned linux-x64 asset and `deno cache` through a local logging proxy; no
   none, though it does see `deno upgrade`'s `dl.deno.land:443`), with and without `DENO_NO_UPDATE_CHECK=1`. A terminal
   run was not observable here (UNCONFIRMED); R-18 sets the variable regardless.
 
+*Note 2026-12-14, scripts run against the pinned lock (task 1132 finding, release 0.1 R2, R-18):* observed on the
+pinned Deno 2.9.8 (Windows, seeded binary, offline with the proxies pointed at a closed port).
+
+- **The finding.** Setup's frozen `deno cache` writes npm `registry.json` only for the four libraries the module
+  imports; the seven transitive packages keep their tarballs and lose their metadata. A lockless
+  `deno run --cached-only --no-lock` then fails offline with `npm package not found in cache: "assertion-error"`, so
+  every scripted check failed after setup, in the image and on hosts.
+- **The run flags now.** `deno run --no-prompt --cached-only --no-config --frozen --lock=<file>
+  --v8-flags=--max-old-space-size=128 [--allow-net=<hosts>] <shim>`, with `DENO_NO_UPDATE_CHECK=1`. Each script run
+  writes `denoPins.lock` into its own `os.tmpdir()` directory and removes it after, so a run needs a writable
+  temporary directory; a lock that cannot be written fails that step as `script`, never the run. This supersedes
+  `--no-lock` in [design §10](../07-implementation/phase-3/m13-monitor-design-v1.md); the spike lines above that show
+  `--no-lock` stay as observed.
+- **An import outside the lock.** A script's `import()` of an unlocked package rejects inside the shim with
+  `Failed loading <registry>/<package>` over the cache a frozen setup writes (Deno re-resolves the graph and lacks
+  the transitive metadata), and with `The lockfile is out of date` over a cache holding every package's metadata. Both
+  map to one fixed reason naming the pinned libraries, never Deno's `--frozen=false` remedy.
+- **Follow-up.** The phase 3 MCP design ([m9 design](../07-implementation/phase-3/m9-mcp-design-v1.md)) plans its Deno
+  runs with `--no-lock`. If that path loads npm packages from a frozen cache it repeats this failure and conflicts
+  with R-18.
+
 ---
 
 **Depends on:** [F1](f01-openapi-ingestion.md), [F4](f04-diagnostics.md), [F6](f06-resources-and-methods.md),

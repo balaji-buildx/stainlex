@@ -1,3 +1,6 @@
+import { denoPins } from './deno-pins.constant.js';
+import { denoLockOutOfDateMarker } from './deno-setup.constant.js';
+
 /** The most characters kept of a script's stdout and of its stderr (design §10). */
 export const scriptOutputLimitChars = 65_536;
 
@@ -44,3 +47,24 @@ export const scriptTimeoutMs = 5_000;
  * time, which the check's deadline still cuts.
  */
 export const denoStartupAllowanceMs = 15_000;
+
+/** The prefix of the temporary directory each script run writes its copy of the pinned lock into (R-18). */
+export const scriptLockDirectoryPrefix = 'stainlex-deno-run-';
+
+/**
+ * What a script's `import()` of a package outside the pinned lock rejects with (task 1132 review, observed on Deno
+ * 2.9.8): `Failed loading <registry>/<package>` over the cache a frozen setup writes, where Deno cannot re-resolve the
+ * graph offline, and the lock's own refusal over a cache holding every package's metadata.
+ */
+export const outOfLockImportMarkers: readonly string[] = [
+  'Failed loading ',
+  denoLockOutOfDateMarker,
+];
+
+/**
+ * The fixed reason of a script that imports a package the pinned lock lacks (R-18, task 1132 review). Deno's own line
+ * names `--frozen=false`, a remedy the user must not apply, and setup cannot add a package the pins lack.
+ */
+export const outOfLockImportReason = `the script imports a package outside the pinned script libraries (${denoPins.libraries
+  .map(({ specifier }) => specifier)
+  .join(', ')})`;
