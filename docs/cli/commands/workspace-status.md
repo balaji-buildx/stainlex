@@ -7,6 +7,8 @@ group: Migrate
 
 # stainlex workspace status
 
+Prints the workspace a run in this directory would use: the workspace file, the config, the specs, the targets and the pinned generator version. Use it to check what stainlex picks up before you build.
+
 <!-- generated:start -->
 **Usage**
 
@@ -21,16 +23,43 @@ Every command also takes the [global flags](../global-flags.md): `--spec`, `--al
 
 ## Rules
 
-TODO: write this section.
+- Takes no flags of its own. It uses the global `--spec` and `--config`, and does not use `--fail-on`.
+- With no config found, it exits 2 with `No stainless config file …`.
+- Only `--format json` changes the output. Every other format prints the text form.
 
 ## Examples
 
-TODO: write this section.
+**Print the workspace as JSON**
+
+```sh
+$ stainlex workspace status --format json
+```
+
+```text
+{
+  "workspaceFile": ".stainless/workspace.json",
+  "config": "stainless.yml",
+  "specs": [ "openapi.yml" ],
+  "targets": [ { "target": "typescript", "outputPath": "out/typescript" } ],
+  "generatorVersion": null,
+  "diagnostics": []
+}
+```
 
 ## Exit codes
 
-TODO: write this section.
+| Code | Meaning |
+|---|---|
+| 0 | The workspace was printed. |
+| 2 | Invalid usage, or no config found. |
+| 3 | Internal error. |
+
+## JSON output
+
+`--format json` prints `workspaceFile`, `config`, `specs`, `targets`, `generatorVersion` and `diagnostics`. Print the schema with the result option of [`stainlex schema`](schema.md).
 
 ## See also
 
-TODO: write this section.
+- [`stainlex workspace init`](workspace-init.md)
+- [`stainlex workspace`](workspace.md)
+- [Output formats](../output-formats.md)

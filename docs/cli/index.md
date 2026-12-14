@@ -6,6 +6,31 @@ order: 1
 
 # stainlex CLI reference
 
+The stainlex CLI is an open-source, Stainless-compatible SDK generator. It reads an unchanged `stainless.yml` and an OpenAPI spec, and writes SDKs. It can also adopt an SDK repository that Stainless generated, with its custom code intact.
+
+## Install
+
+```sh
+npm i -g @stainlex/cli
+```
+
+Or run it without installing:
+
+```sh
+npx @stainlex/cli --help
+```
+
+The CLI needs Node 24.18 or later.
+
+## Conventions
+
+- Every command starts with `stainlex`. A command with subcommands, such as `workspace`, is a group: `stainlex workspace init`.
+- [Global flags](global-flags.md) work before or after the command.
+- Examples start with `$`. Output follows in its own block. `…` marks trimmed output.
+- A command that finds nothing at or above `--fail-on` exits 0. See [Exit codes](exit-codes.md).
+- `--format json` prints one document you can parse. See [Output formats](output-formats.md).
+- Each command page lists Usage and Flags, which are generated from the command line itself, then Rules, Examples, Exit codes, JSON output and See also.
+
 <!-- generated:start -->
 ### Get started
 
@@ -63,6 +88,11 @@ order: 1
 ## Topics
 
 - [Global flags](global-flags.md)
+- [Output formats](output-formats.md)
+- [Exit codes](exit-codes.md)
+- [Environment](environment.md)
 - [Commands](commands/index.md)
 
-TODO: list the other topic pages and the later-phase commands.
+## Later phases
+
+The studio and lsp commands are registered but not built yet. They exit 2 and name the phase that adds them. They have no pages.

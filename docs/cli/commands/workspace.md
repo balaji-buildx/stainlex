@@ -7,6 +7,8 @@ group: Migrate
 
 # stainlex workspace
 
+The group for the workspace file, `.stainless/workspace.json`. `init` writes it and `status` shows what a run in this directory would use. Running it alone prints its help.
+
 <!-- generated:start -->
 **Usage**
 
@@ -26,16 +28,38 @@ Every command also takes the [global flags](../global-flags.md): `--spec`, `--al
 
 ## Rules
 
-TODO: write this section.
+- Takes no flags of its own, only the [global flags](../global-flags.md).
 
 ## Examples
 
-TODO: write this section.
+**List the subcommands**
+
+```sh
+$ stainlex workspace --help
+```
+
+```text
+Usage: stainlex workspace [options] [command]
+
+Create or show the workspace file.
+
+Options:
+  -h, --help      display help for command
+
+Commands:
+  init [options]  Write .stainless/workspace.json in the current directory;
+                  never overwrites.
+…
+```
 
 ## Exit codes
 
-TODO: write this section.
+| Code | Meaning |
+|---|---|
+| 0 | The help was printed. |
 
 ## See also
 
-TODO: write this section.
+- [`stainlex workspace init`](workspace-init.md)
+- [`stainlex workspace status`](workspace-status.md)
+- [`stainlex init`](init.md)

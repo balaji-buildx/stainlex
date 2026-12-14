@@ -7,6 +7,8 @@ group: Migrate
 
 # stainlex adopt
 
+Takes over an SDK repository that Stainless generated. It regenerates the baseline in a scratch clone under `.stainlex/adopt/<repo-name>/`, classifies the drift, commits and verifies the adoption, and with `--push` publishes it. The repository itself is never written. Only `--push` and `--rollback` write to its remote, and never by force.
+
 <!-- generated:start -->
 **Usage**
 
@@ -55,16 +57,73 @@ Every command also takes the [global flags](../global-flags.md): `--spec`, `--al
 
 ## Rules
 
-TODO: write this section.
+- A fresh adoption requires `--frozen-at`, an ISO 8601 time such as `2026-11-13T09:00:00Z`. A missing or unparsable value exits 2.
+- `--push` requires `--bot-identity`.
+- `--bot-identity` takes `Name <email>`.
+- `--resume` and `--rollback` exclude each other.
+- Under `--resume` or `--rollback`, the flags that only a fresh adoption reads are refused: `--frozen-at`, `--bot-identity`, `--config-repo`, `--transformed-spec`, `--spec` and `--config`. `--rollback` also refuses `--push`.
+- `--spec` and `--config` go together, both from the export, or neither.
+- `--config-repo` and `--transformed-spec` must name paths that exist.
+- `--resume` and `--rollback` need a recorded adoption: run `stainlex adopt` from the directory the adoption ran in.
+- A dirty repository, lost commits, or a scratch clone that already exists or would lie inside the repository also exit 2.
 
 ## Examples
 
-TODO: write this section.
+**Adopt a repository that is not a Stainless layout**
+
+```sh
+$ stainlex adopt sdk --frozen-at 2026-11-13T09:00:00Z
+```
+
+```text
+fatal Adoption/NotStainlessLayout
+  The repository has no generated branch.
+1 diagnostic(s); the run failed.
+
+# stainlex adopt report
+
+## Layout
+
+Not run: an earlier step stopped the run. See Findings.
+…
+```
+
+**Push without a bot identity**
+
+```sh
+$ stainlex adopt sdk --frozen-at 2026-11-13T09:00:00Z --push
+```
+
+```text
+error: adopt --push needs --bot-identity, the adoption commit's author.
+```
+
+**Resume with nothing to resume**
+
+```sh
+$ stainlex adopt sdk --resume
+```
+
+```text
+error: Cannot resume or roll back the adoption at <work>/.stainlex/adopt/sdk: there is no scratch clone. …
+```
 
 ## Exit codes
 
-TODO: write this section.
+| Code | Meaning |
+|---|---|
+| 0 | The adoption passed with no unsuppressed Error or Fatal. |
+| 1 | An unsuppressed Error or Fatal, or the push failed. The report prints first. An unpinned run fails unless a reasoned `diagnostics.ignored` entry for `Adoption/InputsUnpinned` confirms it. |
+| 2 | Invalid usage or a refusal. |
+| 3 | Internal error. |
+
+## JSON output
+
+`--format json` prints `schemaVersion`, `layout`, `preconditions`, `manualSteps`, `pinning`, `drift`, `invariant`, `releaseState` and `hostedServices`. Print the schema with the result option of [`stainlex schema`](schema.md).
 
 ## See also
 
-TODO: write this section.
+- [`stainlex migrate`](migrate.md)
+- [`stainlex build`](build.md)
+- [`stainlex release status`](release-status.md)
+- [Exit codes](../exit-codes.md)

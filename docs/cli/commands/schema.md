@@ -7,6 +7,8 @@ group: Get started
 
 # stainlex schema
 
+Prints the bundled JSON schema of the config file. With `--result` it prints the schema of the documents that `--format json` produces. Use it to validate a config in an editor or a script.
+
 <!-- generated:start -->
 **Usage**
 
@@ -27,16 +29,42 @@ Every command also takes the [global flags](../global-flags.md): `--spec`, `--al
 
 ## Rules
 
-TODO: write this section.
+- `--format` is ignored: the output is always indented JSON on stdout.
 
 ## Examples
 
-TODO: write this section.
+**Save the config schema**
+
+```sh
+$ stainlex schema > config-schema.json
+```
+
+**Print the result schema**
+
+```sh
+$ stainlex schema --result
+```
+
+```text
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "stainlex --format json results",
+  "anyOf": [ … ]
+}
+```
 
 ## Exit codes
 
-TODO: write this section.
+| Code | Meaning |
+|---|---|
+| 0 | The schema was printed. |
+
+## JSON output
+
+The output is itself a JSON schema. `--result` prints the one schema that covers the `--format json` result of the commands that have one.
 
 ## See also
 
-TODO: write this section.
+- [`stainlex lint`](lint.md)
+- [`stainlex spec`](spec.md)
+- [Output formats](../output-formats.md)

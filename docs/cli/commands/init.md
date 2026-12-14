@@ -7,6 +7,8 @@ group: Get started
 
 # stainlex init
 
+Guesses a first config from your OpenAPI spec and writes `stainlex.yml` and `.stainless/workspace.json`, then lints the result. Use it to start a project. It never overwrites a file: a second run writes `stainlex.init.yml` beside the first and prints the difference.
+
 <!-- generated:start -->
 **Usage**
 
@@ -27,16 +29,67 @@ Every command also takes the [global flags](../global-flags.md): `--spec`, `--al
 
 ## Rules
 
-TODO: write this section.
+- Takes no `--config`, because it writes a config and does not read one. Name the spec with `--spec`.
+- Needs a spec: `--spec`, `openapi_spec` in `.stainless/workspace.json`, or an `openapi.yml` or `openapi.json` in the working directory.
+- `--format pretty` lists the files written, then the lint output. Any other format prints the same document as `lint`.
 
 ## Examples
 
-TODO: write this section.
+**Write a first config**
+
+```sh
+$ stainlex init --org acme
+```
+
+```text
+Wrote stainlex.yml
+Wrote .stainless/workspace.json
+warning Config/NormalizerV2Unverified stainlex.yml:5:1 edition
+  The V2 normalizer, which edition 2026-05-06 switches on, implements every documented difference from V1, but undocumented differences may remain (F7).
+  fix: Review the generated diff before releasing, or set settings.normalizer: v1 to opt out.
+…
+4 diagnostic(s); the run succeeded.
+```
+
+**Run it again in the same directory**
+
+```sh
+$ stainlex init --org acme
+```
+
+```text
+Wrote stainlex.init.yml
+--- stainlex.yml
++++ stainlex.init.yml
+…
+```
+
+**Pass a config by mistake**
+
+```sh
+$ stainlex init --config stainless.yml
+```
+
+```text
+error: init writes a config and does not read one, so it takes no --config; name the spec with --spec.
+```
 
 ## Exit codes
 
-TODO: write this section.
+| Code | Meaning |
+|---|---|
+| 0 | The files were written and the lint found nothing at or above `--fail-on`. |
+| 1 | The lint found a diagnostic at or above `--fail-on`. |
+| 2 | Invalid usage, such as `--config`, or no spec found. |
+| 3 | Internal error. |
+
+## JSON output
+
+`--format json` prints the same document as [`lint`](lint.md). Print its schema with the result option of [`stainlex schema`](schema.md).
 
 ## See also
 
-TODO: write this section.
+- [`stainlex lint`](lint.md)
+- [`stainlex workspace init`](workspace-init.md)
+- [`stainlex build`](build.md)
+- [Exit codes](../exit-codes.md)
