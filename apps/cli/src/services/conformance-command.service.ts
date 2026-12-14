@@ -33,7 +33,7 @@ export class ConformanceCommandService {
     program
       .command('conformance')
       .description('Run the conformance scenarios against a target.')
-      .requiredOption('--target <target>', 'the target whose conformance driver runs')
+      .requiredOption('--target <target>', 'the target whose conformance driver runs (required)')
       .addOption(
         new Option(
           '--scenario <pattern>',

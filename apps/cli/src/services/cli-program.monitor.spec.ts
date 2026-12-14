@@ -350,7 +350,12 @@ describe('stainlex monitor', () => {
         Promise.resolve({ ...bundledOutcome, writtenPaths: [], isFailing: true, summary: null }),
     });
 
+    const help = await runCli(['monitor', 'bundle', '--help']);
+
     expect(missing.exitCode).toBe(ExitCode.usage);
+    expect(help.stdout).toMatch(
+      /--target <target>\s+the serverless runner to bundle for \(required\)/,
+    );
     expect(refused.exitCode).toBe(ExitCode.failed);
     expect(refused.stdout).not.toContain('Bundled');
   });

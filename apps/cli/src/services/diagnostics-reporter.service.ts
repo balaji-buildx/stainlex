@@ -328,20 +328,21 @@ export class DiagnosticsReporterService {
   }
 
   /**
-   * Ends the process quietly, with exit code `0`, once the reader of stdout has closed (`stainlex --help | head -1`,
-   * or a large `--format json` piped into `head`). Called once, by the entry point.
+   * Drops stdout's output quietly once its reader has closed (`stainlex --help | head -1`, or a large
+   * `--format json` piped into `head`), so the run ends with the exit code it decides itself. Called once, by the
+   * entry point.
    *
    * @remarks
    * A write after the reader closed fails with `EPIPE`, which Node raises as an `error` event on stdout; unhandled,
-   * it prints a stack trace and exits `1`. Nothing more can reach that reader, so the process ends at once, as a
-   * well-behaved CLI does. Any other stdout error is thrown again, as before.
+   * it prints a stack trace and exits `1`. Nothing more can reach that reader, so every such failure is ignored and
+   * the run goes on: a run that succeeds exits `0`, and one that fails keeps its `1` or `2`, so `set -o pipefail`
+   * still sees the failure. Any other stdout error is thrown again, as before.
    */
-  exitQuietlyWhenReaderCloses(): void {
+  ignoreClosedReader(): void {
     process.stdout.on('error', (error: NodeJS.ErrnoException) => {
       if (error.code !== 'EPIPE') {
         throw error;
       }
-      process.exit(ExitCode.success);
     });
   }
 

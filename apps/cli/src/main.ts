@@ -18,14 +18,14 @@ import { ExitCodeService } from './services/exit-code.service.js';
 // before the process ends. The pipeline is created inside the run, so a wiring failure exits 3,
 // and the process's own SIGINT and SIGTERM stop every child stainlex started (a repeat signal
 // kills them all at once and exits). Conformance builds go under the cache directory, never under
-// the installed package (release 0.1, D-6). A stdout reader that closes early ends the run quietly
-// with 0, never an EPIPE stack trace.
+// the installed package (release 0.1, D-6). A stdout reader that closes early is ignored, never an
+// EPIPE stack trace, and the run keeps its own exit code.
 const { diagnosticJsonService } = createDiagnosticsModule();
 const diagnosticsReporterService = new DiagnosticsReporterService(
   diagnosticJsonService,
   new DiffReportService(diagnosticJsonService),
 );
-diagnosticsReporterService.exitQuietlyWhenReaderCloses();
+diagnosticsReporterService.ignoreClosedReader();
 const cliProgramService = new CliProgramService(
   () =>
     createStainlexCore({

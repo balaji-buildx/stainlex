@@ -50,7 +50,7 @@ export class MonitorBundleCommandService {
         'Write a deployable bundle of the checks for a serverless runner, never over a file.',
       )
       .addOption(
-        new Option('--target <target>', 'the serverless runner to bundle for')
+        new Option('--target <target>', 'the serverless runner to bundle for (required)')
           .choices(Object.values(MonitorBundleTarget))
           .makeOptionMandatory(),
       )
