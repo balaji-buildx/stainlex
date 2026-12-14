@@ -13,6 +13,7 @@ import {
 import { planReleaseInstallSeed } from '../../tools/seed-release-install.mjs';
 import { isLoopbackHost } from '../support/egress-sentinel.mts';
 import { notFoundReply, startRegistryServer } from '../support/registry-fake-server.mts';
+import type { IEgressAttempt, IEgressSentinel } from '../support/interfaces/i-egress-sentinel.js';
 import type { IRegistryReply } from '../support/interfaces/i-registry-fakes.js';
 import { repositoryRoot } from './e2e-support.js';
 import type { IDenoMirror, IInstalledCli } from './interfaces/i-release-tarball.js';
@@ -51,6 +52,52 @@ export const cardsSourceArguments: readonly string[] = [
   '--spec',
   join(cardsFixture, 'openapi.yml'),
 ];
+
+/** The host the egress control asks for: `.invalid` never resolves, and the sentinel refuses it first. */
+const egressControlHost = 'egress-control.invalid';
+
+/**
+ * Builds the variables that route an installed CLI's requests, and those of the Deno children that inherit its
+ * environment (`deno cache`), through the egress sentinel's refusing proxy, loopback excepted. Node's `fetch` honours
+ * them only with `NODE_USE_ENV_PROXY=1`.
+ *
+ * @param sentinel - the started sentinel.
+ * @returns the variables, to merge into every run of the installed CLI.
+ * @remarks The script sandbox starts Deno with an isolated environment (`DENO_DIR` and its own flags), so a script's
+ *   Deno gets no proxy: a request a script made beyond loopback would go unseen here. The scripts these cases run make
+ *   none, and the sandbox's `--allow-net` names only the check's hosts.
+ */
+export function toWatchedEnvironment(sentinel: IEgressSentinel): Readonly<Record<string, string>> {
+  return { ...sentinel.environment, NODE_USE_ENV_PROXY: '1' };
+}
+
+/**
+ * Proves the sentinel sees what the installed CLI requests: `monitor setup` against a release URL beyond loopback is
+ * refused by the proxy, which records it. The attempts are then cleared, so the suite starts from none.
+ *
+ * @param installed - the installed CLI.
+ * @param sentinel - the started sentinel.
+ * @returns what the sentinel recorded for the control.
+ */
+export async function runEgressControl(
+  installed: IInstalledCli,
+  sentinel: IEgressSentinel,
+): Promise<readonly IEgressAttempt[]> {
+  await runInstalledCli(installed, installed.scratchDirectory, ['monitor', 'setup'], {
+    ...toWatchedEnvironment(sentinel),
+    STAINLEX_CACHE_DIR: join(installed.scratchDirectory, 'egress-control-cache'),
+    STAINLEX_DENO_RELEASE_URL: `https://${egressControlHost}/deno`,
+  });
+  const attempts = [...sentinel.attempts];
+  sentinel.clear();
+  return attempts;
+}
+
+/** The attempt the egress control must leave: the CLI's `CONNECT` for the control host, refused by the proxy. */
+export const egressControlAttempt: IEgressAttempt = {
+  source: 'proxy',
+  target: `${egressControlHost}:443`,
+};
 
 /** The route the check generated from the cards fixture calls, `cards.list`, answered with an empty list. */
 export const cardsListRoute: IScriptedRoute = {

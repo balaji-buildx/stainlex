@@ -1,8 +1,8 @@
-import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { stainlexVersion } from '@stainlex/core';
+import { type IChildProcessOutcome, stainlexVersion } from '@stainlex/core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import type { IToolchainPackageLock } from '../../apps/action/tools/toolchain-lockfile.mjs';
@@ -11,10 +11,13 @@ import type { IJsonReport } from '../../apps/cli/src/interfaces/i-json-report.js
 import { checkCommandCodes, repositoryRoot, testTimeoutMs } from './e2e-support.js';
 import type { IDenoSetupOutcome, IMonitorWriteOutcome } from '../../packages/monitor/src/index.js';
 import type { IScriptedServerHandle } from '../../packages/monitor/src/test-support/monitor.spec-support.js';
+import { startEgressSentinel } from '../support/egress-sentinel.mts';
+import type { IEgressSentinel } from '../support/interfaces/i-egress-sentinel.js';
 import type { IDenoMirror, IInstalledCli } from './interfaces/i-release-tarball.js';
 import {
   cardsListRoute,
   cardsSourceArguments,
+  egressControlAttempt,
   importBucket,
   listAnnouncedUrls,
   listCheckOutcomes,
@@ -23,11 +26,13 @@ import {
   listPrintedUrls,
   provideCheckVariables,
   resolveDenoAsset,
+  runEgressControl,
   signedQuery,
   startBucketServer,
   startDenoMirror,
   toMonitorRunArguments,
   toSetupEnvironment,
+  toWatchedEnvironment,
   writeProductionEnvironment,
 } from './release-tarball-monitor-support.js';
 import {
@@ -185,17 +190,22 @@ describe('the packed CLI installed with npm', () => {
 /** The lines `monitor setup` prints after the URLs once it has set this machine up. */
 const setUpLabels = ['Deno', 'Script libraries'];
 
+/** The first four bytes of an ELF executable, the Linux Deno the `aws-lambda` layer ships. */
+const elfMagic = Buffer.from([0x7f, 0x45, 0x4c, 0x46]);
+
 /** This machine's pinned Deno zip. */
 const hostAsset = resolveDenoAsset(`${process.platform}-${process.arch}`);
 
 describe('the monitor commands of the installed CLI', () => {
-  /** What every command that makes a request printed: `setup`, `run` and `bundle`. */
+  /** What every watched command printed: `generate`, `run`, `setup`, `init` and `bundle`. */
   const requestingOutputs: string[] = [];
   const servers: IScriptedServerHandle[] = [];
   let mirror: IDenoMirror;
+  let sentinel: IEgressSentinel;
 
   /**
-   * Runs the installed CLI in the scratch directory and keeps what it printed for the loopback case.
+   * Runs the installed CLI in the scratch directory behind the egress sentinel's proxy, and keeps what it printed for
+   * the loopback case.
    *
    * @param args - the command line after `stainlex`.
    * @param environment - the run's own variables.
@@ -204,18 +214,25 @@ describe('the monitor commands of the installed CLI', () => {
   async function runRequesting(
     args: readonly string[],
     environment: Readonly<Record<string, string>> = {},
-  ): ReturnType<typeof runInstalledCli> {
-    const run = await runInstalledCli(installed, installed.scratchDirectory, args, environment);
+  ): Promise<IChildProcessOutcome> {
+    const run = await runInstalledCli(installed, installed.scratchDirectory, args, {
+      ...toWatchedEnvironment(sentinel),
+      ...environment,
+    });
     requestingOutputs.push(run.output);
     return run;
   }
 
   beforeAll(async () => {
-    mirror = await startDenoMirror();
-  });
+    [mirror, sentinel] = await Promise.all([startDenoMirror(), startEgressSentinel()]);
+    // The control: the sentinel must see what the installed CLI requests, or an empty record proves nothing.
+    expect(await runEgressControl(installed, sentinel)).toEqual([egressControlAttempt]);
+  }, testTimeoutMs);
 
   afterAll(async () => {
-    await Promise.all([mirror.release, mirror.registry, ...servers].map((server) => server.stop()));
+    await Promise.all(
+      [mirror.release, mirror.registry, sentinel, ...servers].map((server) => server.stop()),
+    );
   });
 
   it(
@@ -228,11 +245,7 @@ describe('the monitor commands of the installed CLI', () => {
 
       const importRun = await importBucket(installed, 'auth-chain-bucket', imported, server.origin);
       const generateArgs = ['--format', 'json', ...cardsSourceArguments, 'monitor', 'generate'];
-      const generateRun = await runInstalledCli(installed, installed.scratchDirectory, [
-        ...generateArgs,
-        '--out',
-        generated,
-      ]);
+      const generateRun = await runRequesting([...generateArgs, '--out', generated]);
       writeProductionEnvironment(generated, server.origin);
       const importedRun = await runRequesting(
         toMonitorRunArguments(imported, []),
@@ -268,17 +281,13 @@ describe('the monitor commands of the installed CLI', () => {
       const checks = join(installed.scratchDirectory, 'scripted-bundle');
       const bundle = join(installed.scratchDirectory, 'bundle');
 
-      const setup = await runRequesting(
-        ['monitor', 'setup', '--platform', 'linux-x64'],
-        environment,
-      );
+      const setupArgs = ['monitor', 'setup', '--platform', 'linux-x64'];
+      const setup = await runRequesting(setupArgs, environment);
       const importRun = await importBucket(installed, 'scripted-bucket', checks, server.origin);
       const initArgs = ['monitor', 'init', '--target', 'github', '--dir', checks];
-      const init = await runInstalledCli(installed, installed.scratchDirectory, initArgs);
-      const bundleRun = await runRequesting(
-        ['monitor', 'bundle', '--target', 'aws-lambda', '--dir', checks, '--out', bundle],
-        environment,
-      );
+      const init = await runRequesting(initArgs);
+      const bundleArgs = ['monitor', 'bundle', '--target', 'aws-lambda', '--dir', checks];
+      const bundleRun = await runRequesting([...bundleArgs, '--out', bundle], environment);
 
       expect(setup.exitCode, setup.output).toBe(0);
       expect(listAnnouncedUrls(setup.stdout)).toContain(
@@ -286,16 +295,10 @@ describe('the monitor commands of the installed CLI', () => {
       );
       expect(importRun.exitCode, importRun.output).toBe(0);
       expect(init.exitCode, init.output).toBe(0);
-      expect(
-        readFileSync(
-          join(installed.scratchDirectory, '.github/workflows/stainlex-monitor.yml'),
-          'utf8',
-        ),
-      ).toContain('monitor run --due');
+      const workflow = join(installed.scratchDirectory, '.github/workflows/stainlex-monitor.yml');
+      expect(readFileSync(workflow, 'utf8')).toContain('monitor run --due');
       expect(bundleRun.exitCode, bundleRun.output).toBe(0);
-      expect(readFileSync(join(bundle, 'layer/bin/deno')).subarray(0, 4)).toEqual(
-        Buffer.from([0x7f, 0x45, 0x4c, 0x46]),
-      );
+      expect(readFileSync(join(bundle, 'layer/bin/deno')).subarray(0, 4)).toEqual(elfMagic);
       expect(JSON.parse(readFileSync(join(bundle, 'bundle-summary.json'), 'utf8'))).toMatchObject({
         target: 'aws-lambda',
         scripts: 7,
@@ -316,7 +319,7 @@ describe('the monitor commands of the installed CLI', () => {
       const setup = await runRequesting(['monitor', 'setup'], environment);
       const importRun = await importBucket(installed, 'scripted-bucket', checks, server.origin);
       const run = await runRequesting(toMonitorRunArguments(checks, []), {
-        ...environment,
+        STAINLEX_CACHE_DIR: cacheDirectory,
         ...provideCheckVariables(checks),
       });
       const announced = listAnnouncedUrls(setup.stdout);
@@ -326,7 +329,6 @@ describe('the monitor commands of the installed CLI', () => {
       expect([...announced].sort()).toEqual(listHostSetupUrls(mirror));
       expect(lines.slice(0, announced.length)).toEqual(announced.map((url) => `fetching ${url}`));
       expect(lines.slice(announced.length).map((line) => line.split(':')[0])).toEqual(setUpLabels);
-      expect(setup.output).not.toContain(signedQuery);
       expect(importRun.exitCode, importRun.output).toBe(0);
       expect(run.exitCode, run.output).toBe(0);
       expect(listCheckOutcomes(run.stdout)).toEqual([
@@ -351,11 +353,18 @@ describe('the monitor commands of the installed CLI', () => {
       expect(run.exitCode, run.output).toBe(1);
       expect(outcome.diagnostics.map(({ code }) => code)).toEqual(['Monitor/DenoDownloadMismatch']);
       expect(outcome.fetchedUrls).toEqual([`${mirror.release.origin}/tampered/${hostAsset}`]);
-      expect(existsSync(join(cacheDirectory, 'deno'))).toBe(false);
+      expect(existsSync(cacheDirectory) ? readdirSync(cacheDirectory) : []).toEqual([]);
     },
     testTimeoutMs,
   );
 
+  /*
+   * No request leaves loopback, by three records: the egress sentinel saw no attempt from any watched run (its
+   * refusing proxy, honoured by the CLI's `fetch` and by `deno cache`, which inherits the CLI's environment); every
+   * URL any watched run printed is loopback; and every request the mirror received was announced first.
+   * Named limits: `import runscope` of local files runs unwatched (it reads files only), and a script's own Deno is
+   * started with an isolated environment, so a request a script made would reach neither the proxy nor a log.
+   */
   it('makes no request outside loopback', () => {
     const printed = listPrintedUrls(requestingOutputs);
     const announced = new Set(requestingOutputs.flatMap((output) => listAnnouncedUrls(output)));
@@ -363,8 +372,10 @@ describe('the monitor commands of the installed CLI', () => {
       requests.map(({ path }) => `${origin}${new URL(path, origin).pathname}`),
     );
 
+    expect(sentinel.attempts).toEqual([]);
     expect(printed.length).toBeGreaterThan(0);
     expect(listNonLoopbackUrls(printed)).toEqual([]);
+    expect(requestingOutputs.filter((output) => output.includes(signedQuery))).toEqual([]);
     expect(received.filter((url) => !announced.has(url))).toEqual([]);
     expect(listHostSetupUrls(mirror).filter((url) => !received.includes(url))).toEqual([]);
   });
