@@ -6,6 +6,8 @@
 # `deploy-cloud-run.sh` does so and pushes it.
 FROM ghcr.io/balaji-buildx/stainlex-monitor:__STAINLEX_VERSION__
 COPY --chown=node:node monitors /work/monitors
+# The base image's HEALTHCHECK reads a file `monitor serve` never writes; Cloud Run uses its own probes.
+HEALTHCHECK NONE
 # The base image's entry point is in exec form, which does not expand variables, so it is replaced whole with a
 # shell form that does: the paths come from the variables `service.yaml` sets. `exec` makes node the main process,
 # so Cloud Run's stop signal reaches it. `monitor serve` listens on the port Cloud Run sets.

@@ -168,6 +168,10 @@ describe('the Cloud Run image template', () => {
     expect(cloudRunInstructions.match(/^ENTRYPOINT /gmu)).toHaveLength(1);
   });
 
+  it('turns off the inherited daemon healthcheck', () => {
+    expect(cloudRunInstructions).toMatch(/^HEALTHCHECK NONE$/mu);
+  });
+
   it('names one image in the Dockerfile header, the template and the compose example', () => {
     const header = cloudRunDockerfile.slice(0, cloudRunDockerfile.indexOf('\nFROM '));
     const composeInstructions = compose
