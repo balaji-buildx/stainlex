@@ -344,7 +344,7 @@ describe('the release workflow', () => {
     expect(tokenSteps).toHaveLength(1);
     expect(tokenSteps[0]?.env.NPM_TOKEN).toMatch(/^\$\{\{ secrets\.NPM_TOKEN \}\}$/u);
     expect(npmJob?.steps).toContain(tokenSteps[0]);
-    expect(releaseSteps.filter((step) => step.run?.includes('{{') === true)).toEqual([]);
+    expect(releaseSteps.filter((step) => step.run?.includes(`\${{`) === true)).toEqual([]);
     expect(npmJob?.passesSecrets).toBe(false);
   });
 
@@ -372,6 +372,7 @@ describe('the image job', () => {
       'docker/monitor/smoke-test.sh',
       'aquasecurity/trivy-action@',
       '--push',
+      'RootFS.Layers',
       'cosign sign',
     ].map(findImageStepIndex);
     expect(
@@ -405,7 +406,13 @@ describe('the image job', () => {
     expect(load?.run).toContain('--provenance=false --sbom=false');
     expect(load?.run).not.toContain('--push');
     expect(push?.run).toContain('--push');
-    expect(push?.run).toContain('--sbom=true --provenance=mode=max');
+    expect(push?.run).toMatch(
+      /--attest "type=sbom,generator=\$\{SBOM_GENERATOR\}" --provenance=mode=max/u,
+    );
+    expect(load?.run).not.toContain('--attest');
+    expect(imageJob?.env.SBOM_GENERATOR).toMatch(
+      /^docker\/buildkit-syft-scanner:\d+\.\d+\.\d+@sha256:[0-9a-f]{64}$/u,
+    );
     expect(push?.run).not.toContain('--load');
     expect(push?.run).toContain('--platform linux/amd64');
     expect(push?.env).toEqual(load?.env);
@@ -413,6 +420,9 @@ describe('the image job', () => {
       (step) => step.uses?.startsWith('docker/setup-buildx-action@') === true,
     );
     expect(builder?.with.driver).toBe('docker-container');
+    expect(builder?.with['driver-opts']).toMatch(
+      /^image=moby\/buildkit:v\d+\.\d+\.\d+@sha256:[0-9a-f]{64}$/u,
+    );
   });
 
   it('pushes three tags: version, minor and latest', () => {
@@ -453,9 +463,28 @@ describe('the image job', () => {
       (step) =>
         step.run?.includes('--push') === true ||
         step.run?.includes('cosign sign') === true ||
+        step.run?.includes('RootFS.Layers') === true ||
         step.uses?.startsWith('docker/login-action@') === true,
     );
-    expect(publishing).toHaveLength(3);
+    expect(publishing).toHaveLength(4);
     expect(publishing.filter((step) => !notDryRunPattern.test(step.if ?? ''))).toEqual([]);
+  });
+
+  it('signs only after the pushed layers match the tested ones', () => {
+    const order = ['--push', 'RootFS.Layers', 'cosign sign'].map(findImageStepIndex);
+    expect(
+      order.every((index) => index >= 0),
+      order.join(','),
+    ).toBe(true);
+    expect([...order].sort((left, right) => left - right)).toEqual(order);
+    const check = imageSteps[findImageStepIndex('RootFS.Layers')];
+    expect(check?.env.DIGEST).toMatch(/^\$\{\{ steps\.push\.outputs\.digest \}\}$/u);
+    expect(check?.run).toMatch(/docker image inspect "\$\{LOCAL_IMAGE\}"/u);
+    expect(check?.run).toMatch(
+      /docker buildx imagetools inspect "\$\{IMAGE_REPOSITORY\}@\$\{DIGEST\}"/u,
+    );
+    expect(check?.run).toContain('.rootfs.diff_ids');
+    expect(check?.run).toMatch(/"\$\{pushed\}" != "\$\{tested\}"/u);
+    expect(check?.run).toContain('exit 1');
   });
 });

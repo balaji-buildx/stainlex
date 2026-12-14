@@ -192,7 +192,9 @@ jobs:
   # 3. unless `dry-run`, `docker buildx build --push --sbom=true --provenance=mode=max`, the same build on the same
   #    `docker-container` builder, so every layer comes from step 1's cache and the pushed layers are the checked
   #    ones. That driver keeps attestations in the registry with `--push` (raw 13 (d));
-  # 4. unless `dry-run`, `cosign sign` on the digest the push reports, never on a tag, which can move.
+  # 4. unless `dry-run`, a check that the pushed image holds exactly the loaded image's layers (their diff IDs), so a
+  #    cache miss that rebuilt anything untested stops the job before it signs;
+  # 5. unless `dry-run`, `cosign sign` on the digest the push reports, never on a tag, which can move.
   #
   # cosign signs with the job's id-token (`id-token: write`), so the certificate's identity is this file at the run's
   # ref, `https://github.com/balaji-buildx/stainlex/.github/workflows/release.yml@refs/tags/v<version>` (the `version`
@@ -204,7 +206,10 @@ jobs:
   # `gh api repos/<owner>/<repository>/releases/latest` and `git/ref/tags/<tag>` (an annotated tag dereferenced to its
   # commit). The tools they install are pinned too: trivy to its latest release and cosign to the release
   # cosign-installer checks against a digest held in the action itself. The trivy database is not pinned: a scan
-  # against an old database would miss the CVEs it exists to catch.
+  # against an old database would miss the CVEs it exists to catch. The two images BuildKit runs are pinned by the
+  # digest of their multi-arch image index, looked up 2026-12-14 with `docker buildx imagetools inspect <image>:<tag>`:
+  # the builder `moby/buildkit:v0.35.2` and the SBOM generator `docker/buildkit-syft-scanner:1.13.0`. On that date
+  # each digest equalled the floating tag buildx would otherwise use (`buildx-stable-1`, `stable-1`).
   image:
     name: Build, check, push and sign the monitor image
     needs: build
@@ -219,6 +224,8 @@ jobs:
       IMAGE_REPOSITORY: ghcr.io/balaji-buildx/stainlex-monitor
       # The loaded image the checks run on. It has no registry, so nothing can push it by mistake.
       LOCAL_IMAGE: stainlex-monitor:release-check
+      # The image that writes the SBOM attestation on push, pinned (see above) instead of BuildKit's floating default.
+      SBOM_GENERATOR: docker/buildkit-syft-scanner:1.13.0@sha256:a190379321cf51fba8c284a1834555b55e7bf58d577d574db23370461defc430
     steps:
       # For the Dockerfile and the smoke test; nothing is installed or built from the checkout.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -243,10 +250,12 @@ jobs:
         run: |
           set -euo pipefail
           cp "${RUNNER_TEMP}/cli-tarball/stainlex-cli-${VERSION}.tgz" docker/monitor/stainlex-cli.tgz
-      # A `docker-container` builder: BuildKit for the Dockerfile's bind mount, and attestations kept on push.
+      # A `docker-container` builder: BuildKit for the Dockerfile's bind mount, and attestations kept on push. Its
+      # BuildKit image is pinned (see above): it runs every `RUN` and writes the provenance that is signed.
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
         with:
           driver: docker-container
+          driver-opts: image=moby/buildkit:v0.35.2@sha256:806a47f64ca083ba5729962932a9a5221cce2caf09948e20e671161835091f0c
       # The inputs reach every script only through the environment, never spliced into its text.
       - name: Build the image into Docker
         shell: bash
@@ -295,7 +304,7 @@ jobs:
         run: |
           set -euo pipefail
           metadata="${RUNNER_TEMP}/image-metadata.json"
-          docker buildx build --platform linux/amd64 --push --sbom=true --provenance=mode=max \
+          docker buildx build --platform linux/amd64 --push             --attest "type=sbom,generator=${SBOM_GENERATOR}" --provenance=mode=max \
             --build-arg "VERSION=${VERSION}" --build-arg "REVISION=${REVISION}" \
             --tag "${IMAGE_REPOSITORY}:${VERSION}" \
             --tag "${IMAGE_REPOSITORY}:${VERSION%.*}" \
@@ -307,6 +316,25 @@ jobs:
             exit 1
           fi
           echo "digest=${digest}" >> "${GITHUB_OUTPUT}"
+      # The push is served from the loaded build's cache, but a cache miss would rebuild with the network and push an
+      # image nobody tested. Its layers' diff IDs must equal the loaded image's, or the job stops and nothing is
+      # signed. The config and index digests differ by design (attestations, a fresh `created` time); the layers do
+      # not. buildx reports `.image` as the image itself for one platform, or keyed by platform for several.
+      - name: Check the pushed image holds the tested layers
+        if: ${{ !inputs.dry-run }}
+        shell: bash
+        env:
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: |
+          set -euo pipefail
+          tested="$(docker image inspect "${LOCAL_IMAGE}" | jq -c '.[0].RootFS.Layers')"
+          pushed="$(docker buildx imagetools inspect "${IMAGE_REPOSITORY}@${DIGEST}" --format '{{json .}}'             | jq -c '.image | if has("rootfs") then . else .["linux/amd64"] end | .rootfs.diff_ids')"
+          if [[ "${tested}" == 'null' || "${tested}" == '[]' || "${pushed}" != "${tested}" ]]; then
+            echo "The pushed image ${DIGEST} does not hold the tested layers, so it is not signed." >&2
+            echo "Tested: ${tested}" >&2
+            echo "Pushed: ${pushed}" >&2
+            exit 1
+          fi
       # Installed in a dry run too, so the dry run proves the install.
       - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
         with:
