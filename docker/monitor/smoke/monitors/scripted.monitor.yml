@@ -1,0 +1,17 @@
+# The smoke check (task 1134): one request to the loopback server that docker/monitor/smoke-test.sh starts, and one
+# script. The script uses `_` (underscore), one of the four pinned script libraries, and `chai`, another; the sandbox
+# runs offline against the pinned lock, so the step fails if the libraries are not cached in the image. The file
+# keeps the `.monitor.yml` suffix the check loader requires.
+name: scripted
+steps:
+  - name: loopback server answers
+    request:
+      method: GET
+      url: http://127.0.0.1:18089/
+    assert:
+      - source: status
+        is: equals
+        value: 200
+    scripts:
+      after: |
+        chai.expect(_.max([3, 9, 4])).to.equal(9);
