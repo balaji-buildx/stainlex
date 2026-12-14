@@ -124,6 +124,23 @@ describe('DenoScriptSandbox registry (R2, the registry setup cached against)', (
     expect(request?.environment.NPM_CONFIG_REGISTRY).toBe('https://mirror.example:8443/npm/');
   });
 
+  it.each(['', 'not a url', 'localhost:4873/'])(
+    'fails the script, without starting Deno, when the record holds %j, naming the record',
+    async (content) => {
+      writeRecord(content);
+      const runner = new RecordingProcessRunner();
+
+      const outcome = await new DenoScriptSandbox(runner, toolchain, denoDirectory).runScript(
+        scriptRequest,
+      );
+
+      expect(runner.requests).toEqual([]);
+      expect(outcome.failure?.kind).toBe(MonitorFailureKind.script);
+      expect(outcome.failure?.reason).toContain(join(denoDirectory, denoRegistryRecordName));
+      expect(outcome.failure?.reason).toContain('holds no http or https registry URL');
+    },
+  );
+
   it('fails the script, without starting Deno, when the record cannot be read', async () => {
     mkdirSync(join(denoDirectory, denoRegistryRecordName));
     const runner = new RecordingProcessRunner();

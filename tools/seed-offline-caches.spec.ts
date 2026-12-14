@@ -596,14 +596,14 @@ describe('the Deno seed', () => {
       });
 
       it('refuses a registry that is not a URL before downloading', async () => {
-        vi.stubEnv('NPM_CONFIG_REGISTRY', 'not a url');
+        vi.stubEnv('NPM_CONFIG_REGISTRY', 'localhost:4873');
         const downloads: string[] = [];
         const download = (url: string): Promise<Buffer> => {
           downloads.push(url);
           return Promise.resolve(zip);
         };
         await expect(seedDeno(root, download, windows, noCache, crafted)).rejects.toThrow(
-          /is not a URL/u,
+          'NPM_CONFIG_REGISTRY "localhost:4873" is not an http or https URL; nothing was fetched.',
         );
         expect(downloads).toEqual([]);
       });

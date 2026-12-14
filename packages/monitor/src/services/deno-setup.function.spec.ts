@@ -6,7 +6,13 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { denoSetupMarkerName } from '../constants/deno-setup.constant.js';
 import type { IDenoSetupTarget } from '../interfaces/i-deno-setup-target.js';
-import { findForeignDirectory, toNpmRegistryUrl } from './deno-setup.function.js';
+import { denoPins } from '../constants/deno-pins.constant.js';
+import {
+  findForeignDirectory,
+  findRegistryRefusal,
+  listRegistryUrls,
+  toNpmRegistryUrl,
+} from './deno-setup.function.js';
 
 describe('findForeignDirectory (R2, task 1114)', () => {
   let root: string;
@@ -80,5 +86,42 @@ describe('toNpmRegistryUrl (R2)', () => {
     ['a text that is not a URL, given a slash for deno cache to refuse', 'not a url', 'not a url/'],
   ])('maps %s', (_name, registry, expected) => {
     expect(toNpmRegistryUrl(registry)).toBe(expected);
+  });
+});
+
+describe('findRegistryRefusal (R2)', () => {
+  it.each([
+    ['unset, which means the npm registry', null],
+    [
+      'an https URL with credentials and a query',
+      'https://user:secret@mirror.example/npm?token=abc',
+    ],
+    ['an http URL with a port', 'http://127.0.0.1:4873'],
+  ])('accepts %s', (_name, registry) => {
+    expect(findRegistryRefusal(registry)).toBeNull();
+  });
+
+  it.each([
+    ['text that is not a URL', 'not a url'],
+    ['a scheme-less host and port, which parses with the scheme localhost:', 'localhost:4873'],
+    ['a scheme-less registry host and port', 'registry.example.com:8080/'],
+    ['a scheme other than http or https', 'ftp://mirror.example/npm/'],
+  ])('refuses %s, naming the value as it was given', (_name, registry) => {
+    expect(findRegistryRefusal(registry)).toBe(
+      `NPM_CONFIG_REGISTRY ${JSON.stringify(registry)} is not an http or https URL; nothing was fetched.`,
+    );
+  });
+});
+
+describe('listRegistryUrls (R2)', () => {
+  it('joins each package to the path of a registry with a query, as Deno does, dropping the query', () => {
+    const urls = listRegistryUrls(
+      denoPins,
+      toNpmRegistryUrl('https://mirror.example/npm?token=abc'),
+    );
+
+    expect(urls).toContain('https://mirror.example/npm/chai');
+    expect(urls).toContain('https://mirror.example/npm/chai/-/chai-4.3.8.tgz');
+    expect(urls.filter((url) => url.includes('token'))).toEqual([]);
   });
 });

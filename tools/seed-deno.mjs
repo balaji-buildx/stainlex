@@ -39,6 +39,7 @@ import {
   denoPins,
   denoRegistryRecordName,
   extractDenoExecutable,
+  findRegistryRefusal,
   toNpmRegistryUrl,
   toRegistryRecord,
 } from '@stainlex/monitor';
@@ -197,8 +198,8 @@ async function fetchArchive(url) {
  *   the `deno cache` step; defaults to `runStep`.
  * @param {import('@stainlex/monitor').IDenoPins} [pins] - the pins; defaults to `denoPins`.
  * @returns {Promise<string>} the cache key.
- * @throws {Error} when `NPM_CONFIG_REGISTRY` is not a URL (nothing is seeded), the zip's hash differs (nothing is
- *   installed) or `deno cache` fails.
+ * @throws {Error} when `NPM_CONFIG_REGISTRY` is not an http or https URL (nothing is seeded), the
+ *   zip's hash differs (nothing is installed) or `deno cache` fails.
  */
 export async function seedDeno(
   repositoryRoot,
@@ -208,13 +209,12 @@ export async function seedDeno(
   pins = denoPins,
 ) {
   const plan = planDenoSeed(repositoryRoot, host, undefined, pins);
-  const registry = toNpmRegistryUrl(new EnvService().resolveNpmRegistry());
-  // Deno falls back to npm's own registry for one it cannot parse, so a bad mirror would be ignored silently.
-  if (!URL.canParse(registry)) {
-    throw new Error(
-      `NPM_CONFIG_REGISTRY ${JSON.stringify(registry)} is not a URL; nothing was seeded.`,
-    );
+  const configuredRegistry = new EnvService().resolveNpmRegistry();
+  const registryRefusal = findRegistryRefusal(configuredRegistry);
+  if (registryRefusal !== null) {
+    throw new Error(registryRefusal);
   }
+  const registry = toNpmRegistryUrl(configuredRegistry);
   rmSync(join(plan.denoDirectory, KEY_MARKER), { force: true });
   const archive = await download(plan.archiveUrl);
   verifyDenoArchive(archive, plan.archiveSha256);

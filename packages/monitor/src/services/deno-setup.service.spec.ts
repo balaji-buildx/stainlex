@@ -245,7 +245,7 @@ describe('DenoSetupService (R2, task 1114)', () => {
       signal,
     );
     expect(outcome.diagnostics.map(({ code }) => code)).toEqual(['Monitor/DenoSetupFailed']);
-    expect(outcome.diagnostics[0]?.message).toContain('"not a url" is not a URL');
+    expect(outcome.diagnostics[0]?.message).toContain('"not a url" is not an http or https URL');
     expect([heard, runner.requests, handle.listRecordedRequests()]).toEqual([[], [], []]);
   });
 

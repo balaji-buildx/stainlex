@@ -32,6 +32,7 @@ import {
   scriptOutputLimitChars,
 } from '../constants/script-sandbox.constant.js';
 import { MonitorFailureKind } from '../enums/monitor-failure-kind.enum.js';
+import { DenoRegistryRecordInvalidException } from '../exceptions/deno-registry-record-invalid.exception.js';
 import type { IScriptRunOutcome } from '../interfaces/i-script-run-outcome.js';
 import type { IScriptRunRequest } from '../interfaces/i-script-run-request.js';
 import type { IScriptShimResult } from '../interfaces/i-script-shim-result.js';
@@ -77,7 +78,7 @@ const denoRunFlags: readonly string[] = [
  * it: a frozen `deno cache` writes npm metadata only for the four libraries, so a lockless run cannot resolve their
  * transitive packages offline (task 1132). So a run needs a writable `os.tmpdir()`. Deno is resolved through
  * `IToolchain` when a script runs, never when the sandbox is built, so a run with no script needs no Deno. Every
- * failure is an outcome of kind `script`, a lock that cannot be written or a record that cannot be read included;
+ * failure is an outcome of kind `script`, a lock that cannot be written or a record that cannot be used included;
  * only a missing Deno throws (`IToolchain.resolve`'s `ToolchainNotFoundException`, whose hint names `stainlex monitor
  * setup`).
  */
@@ -153,15 +154,26 @@ export class DenoScriptSandbox implements IScriptSandbox {
     try {
       mirror = await readRecordedMirror(this.denoDirectory);
     } catch (error) {
-      const record = join(this.denoDirectory, denoRegistryRecordName);
-      return toFailedOutcome(
-        request,
-        `the sandbox could not read ${record} (${readErrorCode(error)})`,
-      );
+      return toFailedOutcome(request, this.toRecordReadFailure(error));
     }
     const processRequest = this.toProcessRequest(request, lockPath, mirror);
     const processOutcome = await this.processRunner.run(processRequest);
     return toScriptOutcome(request, processOutcome);
+  }
+
+  /**
+   * Names why the `DENO_DIR`'s registry record could not be used.
+   *
+   * @param error - what {@link readRecordedMirror} threw.
+   * @returns the message of a {@link DenoRegistryRecordInvalidException}, or the read failure naming the record and the
+   *   error code.
+   */
+  private toRecordReadFailure(error: unknown): string {
+    if (error instanceof DenoRegistryRecordInvalidException) {
+      return error.message;
+    }
+    const record = join(this.denoDirectory, denoRegistryRecordName);
+    return `the sandbox could not read ${record} (${readErrorCode(error)})`;
   }
 
   /**

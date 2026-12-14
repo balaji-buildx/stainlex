@@ -10,6 +10,7 @@ import {
   denoRegistryRecordName,
   denoSetupMarkerName,
 } from '../constants/deno-setup.constant.js';
+import { DenoRegistryRecordInvalidException } from '../exceptions/deno-registry-record-invalid.exception.js';
 import type { IDenoPins } from '../interfaces/i-deno-pins.js';
 import type { IDenoSetupTarget } from '../interfaces/i-deno-setup-target.js';
 import type { INpmPackageKey } from '../interfaces/i-npm-package-key.js';
@@ -115,24 +116,45 @@ export function toNpmRegistryUrl(registry: string | null): string {
 }
 
 /**
- * Refuses a registry that is not a URL, before anything is fetched: Deno falls back to npm's own registry for one it
- * cannot parse (checked on 2.9.8), so the setting would otherwise be ignored silently (P1).
+ * Names why a registry cannot be used, before anything is fetched: Deno falls back to npm's own registry for one it
+ * cannot parse (checked on 2.9.8), so the setting would otherwise be ignored silently (P1). Setup and
+ * `tools/seed-deno.mjs` both call this, so they refuse the same values with the same message.
  *
- * @param target - the registry {@link toNpmRegistryUrl} gave, and whether the libraries are cached at all.
- * @param registry - the registry as the environment gave it, for the message.
- * @returns `Monitor/DenoSetupFailed` naming the registry, or `null` for a URL or a binary-only setup, which reads none.
+ * @param registry - `NPM_CONFIG_REGISTRY` as core's `EnvService.resolveNpmRegistry` reads it, or `null` when unset.
+ * @returns the refusal, naming the value as given, when {@link toNpmRegistryUrl} of it is not an http or https URL
+ *   (text that does not parse, a scheme-less `localhost:4873`, which parses with the scheme `localhost:`, or another
+ *   scheme); otherwise `null`.
+ */
+export function findRegistryRefusal(registry: string | null): string | null {
+  return isHttpUrl(toNpmRegistryUrl(registry))
+    ? null
+    : `NPM_CONFIG_REGISTRY ${JSON.stringify(registry)} is not an http or https URL; nothing was fetched.`;
+}
+
+/**
+ * Refuses setup's registry through {@link findRegistryRefusal}, unless the setup caches no library.
+ *
+ * @param target - whether the libraries are cached at all.
+ * @param registry - the registry as the environment gave it.
+ * @returns `Monitor/DenoSetupFailed` with that refusal, or `null` for a usable registry or a binary-only setup, which
+ *   reads none.
  */
 export function toRegistryRefusal(
   target: IDenoSetupTarget,
   registry: string | null,
 ): IDiagnostic | null {
-  if (target.denoDirectory === null || URL.canParse(target.npmRegistry)) {
-    return null;
-  }
-  return toError(
-    'Monitor/DenoSetupFailed',
-    `NPM_CONFIG_REGISTRY ${JSON.stringify(registry)} is not a URL; nothing was fetched.`,
-  );
+  const refusal = target.denoDirectory === null ? null : findRegistryRefusal(registry);
+  return refusal === null ? null : toError('Monitor/DenoSetupFailed', refusal);
+}
+
+/**
+ * Tells whether a text is an absolute http or https URL.
+ *
+ * @param text - the registry or the record.
+ * @returns `true` when it parses and its scheme is `http:` or `https:`.
+ */
+function isHttpUrl(text: string): boolean {
+  return URL.canParse(text) && ['http:', 'https:'].includes(new URL(text).protocol);
 }
 
 /**
@@ -157,17 +179,22 @@ export function toRegistryRecord(registry: string): string {
  * @param denoDirectory - the `DENO_DIR`.
  * @returns the recorded registry, or `null` when it is {@link defaultNpmRegistry} or there is no record (a cache from
  *   before the record, taken to be npm's own).
- * @throws the read error when the record exists but cannot be read.
+ * @throws the read error when the record exists but cannot be read, and {@link DenoRegistryRecordInvalidException}
+ *   when it holds no http or https URL.
  */
 export async function readRecordedMirror(denoDirectory: string): Promise<string | null> {
+  const recordPath = join(denoDirectory, denoRegistryRecordName);
   let registry: string;
   try {
-    registry = (await readFile(join(denoDirectory, denoRegistryRecordName), 'utf8')).trim();
+    registry = (await readFile(recordPath, 'utf8')).trim();
   } catch (error) {
     if (error instanceof Error && 'code' in error && error.code === 'ENOENT') {
       return null;
     }
     throw error;
+  }
+  if (!isHttpUrl(registry)) {
+    throw new DenoRegistryRecordInvalidException(recordPath);
   }
   return registry === defaultNpmRegistry ? null : registry;
 }
@@ -212,16 +239,18 @@ export async function replaceDirectory(source: string, destination: string): Pro
  * library, then the tarball of every package in the lock.
  *
  * @param pins - the libraries and the lock.
- * @param registry - the registry, with a trailing slash.
- * @returns the URLs, in that order. UNCONFIRMED for a scoped package, which the pins do not hold.
+ * @param registry - the registry {@link toNpmRegistryUrl} gave, its path ending in a slash.
+ * @returns the URLs, in that order, each joined to the registry's path as Deno joins them, so a query or a fragment
+ *   on the registry is dropped. UNCONFIRMED for a scoped package, which the pins do not hold.
  */
 export function listRegistryUrls(pins: IDenoPins, registry: string): string[] {
   const packuments = Object.keys(pins.lock.specifiers).map(
-    (specifier) => `${registry}${splitPackageKey(specifier.replace(/^npm:/u, '')).name}`,
+    (specifier) => new URL(splitPackageKey(specifier.replace(/^npm:/u, '')).name, registry).href,
   );
   const tarballs = Object.keys(pins.lock.npm).map((key) => {
     const { name, version } = splitPackageKey(key);
-    return `${registry}${name}/-/${name.slice(name.lastIndexOf('/') + 1)}-${version}.tgz`;
+    const fileName = `${name.slice(name.lastIndexOf('/') + 1)}-${version}.tgz`;
+    return new URL(`${name}/-/${fileName}`, registry).href;
   });
   return [...packuments, ...tarballs];
 }
