@@ -95,14 +95,44 @@ export async function writeMarkers(target: IDenoSetupTarget): Promise<void> {
 
 /**
  * Maps a registry to the form `deno cache` fetches the script libraries from, which setup, the seed and the record
- * share.
+ * share: the trailing slash goes on the URL's path, so a query or a fragment stays intact after it.
  *
  * @param registry - `NPM_CONFIG_REGISTRY` as core's `EnvService.resolveNpmRegistry` reads it, or `null` when unset.
- * @returns that registry, or {@link defaultNpmRegistry} for `null`, with a trailing slash.
+ * @returns that registry, or {@link defaultNpmRegistry} for `null`, its path ending in a slash. A text that is not a
+ *   URL is returned with a slash appended, unparsed, for setup to refuse as `Monitor/DenoSetupFailed` and the seed to
+ *   throw on; mapping never throws.
  */
 export function toNpmRegistryUrl(registry: string | null): string {
   const chosen = registry ?? defaultNpmRegistry;
-  return chosen.endsWith('/') ? chosen : `${chosen}/`;
+  if (!URL.canParse(chosen)) {
+    return chosen.endsWith('/') ? chosen : `${chosen}/`;
+  }
+  const url = new URL(chosen);
+  if (!url.pathname.endsWith('/')) {
+    url.pathname = `${url.pathname}/`;
+  }
+  return url.href;
+}
+
+/**
+ * Refuses a registry that is not a URL, before anything is fetched: Deno falls back to npm's own registry for one it
+ * cannot parse (checked on 2.9.8), so the setting would otherwise be ignored silently (P1).
+ *
+ * @param target - the registry {@link toNpmRegistryUrl} gave, and whether the libraries are cached at all.
+ * @param registry - the registry as the environment gave it, for the message.
+ * @returns `Monitor/DenoSetupFailed` naming the registry, or `null` for a URL or a binary-only setup, which reads none.
+ */
+export function toRegistryRefusal(
+  target: IDenoSetupTarget,
+  registry: string | null,
+): IDiagnostic | null {
+  if (target.denoDirectory === null || URL.canParse(target.npmRegistry)) {
+    return null;
+  }
+  return toError(
+    'Monitor/DenoSetupFailed',
+    `NPM_CONFIG_REGISTRY ${JSON.stringify(registry)} is not a URL; nothing was fetched.`,
+  );
 }
 
 /**

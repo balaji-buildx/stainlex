@@ -38,6 +38,7 @@ import {
   toCacheRefusal,
   toError,
   toNpmRegistryUrl,
+  toRegistryRefusal,
   writeMarkers,
 } from './deno-setup.function.js';
 
@@ -109,7 +110,9 @@ export class DenoSetupService {
       fetchedUrls.push(url);
       listener.onFetch(url);
     };
-    const diagnostic = await this.install(target, announce, signal);
+    const diagnostic =
+      toRegistryRefusal(target, this.environment.npmRegistry) ??
+      (await this.install(target, announce, signal));
     const diagnostics = diagnostic === null ? [] : [diagnostic];
     return { fetchedUrls, ...paths, isAlreadySetUp: false, diagnostics };
   }

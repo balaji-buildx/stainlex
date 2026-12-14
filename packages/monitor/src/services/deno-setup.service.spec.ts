@@ -235,6 +235,20 @@ describe('DenoSetupService (R2, task 1114)', () => {
     );
   });
 
+  it('refuses a registry that is not a URL before fetching anything', async () => {
+    const runner = new RecordingDenoCacheRunner();
+    const heard: string[] = [];
+    const invalid = createEnvironment({ npmRegistry: 'not a url' });
+    const outcome = await createService(runner, pins, invalid).setUp(
+      createRequest(),
+      { onFetch: (url: string): void => void heard.push(url) },
+      signal,
+    );
+    expect(outcome.diagnostics.map(({ code }) => code)).toEqual(['Monitor/DenoSetupFailed']);
+    expect(outcome.diagnostics[0]?.message).toContain('"not a url" is not a URL');
+    expect([heard, runner.requests, handle.listRecordedRequests()]).toEqual([[], [], []]);
+  });
+
   it('announces a redirect before following it', async () => {
     await handle.stop();
     handle = await scriptedServer.start([

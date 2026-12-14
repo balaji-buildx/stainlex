@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { denoSetupMarkerName } from '../constants/deno-setup.constant.js';
 import type { IDenoSetupTarget } from '../interfaces/i-deno-setup-target.js';
-import { findForeignDirectory } from './deno-setup.function.js';
+import { findForeignDirectory, toNpmRegistryUrl } from './deno-setup.function.js';
 
 describe('findForeignDirectory (R2, task 1114)', () => {
   let root: string;
@@ -51,5 +51,34 @@ describe('findForeignDirectory (R2, task 1114)', () => {
     expect(await findForeignDirectory(createTarget(join(root, 'notes.txt')))).toBe(
       join(root, 'notes.txt'),
     );
+  });
+});
+
+describe('toNpmRegistryUrl (R2)', () => {
+  it.each([
+    ['the npm registry when unset', null, 'https://registry.npmjs.org/'],
+    [
+      'a URL that already ends in a slash, unchanged',
+      'http://127.0.0.1:4874/npm/',
+      'http://127.0.0.1:4874/npm/',
+    ],
+    [
+      'a URL with no path, given the root path',
+      'https://mirror.example:8443',
+      'https://mirror.example:8443/',
+    ],
+    [
+      'a path without its slash, given one',
+      'http://127.0.0.1:4874/mirror',
+      'http://127.0.0.1:4874/mirror/',
+    ],
+    [
+      'a query and a fragment, kept after the slash on the path',
+      'https://mirror.example/npm?token=abc#frag',
+      'https://mirror.example/npm/?token=abc#frag',
+    ],
+    ['a text that is not a URL, given a slash for deno cache to refuse', 'not a url', 'not a url/'],
+  ])('maps %s', (_name, registry, expected) => {
+    expect(toNpmRegistryUrl(registry)).toBe(expected);
   });
 });

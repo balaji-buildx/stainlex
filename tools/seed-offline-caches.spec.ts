@@ -595,6 +595,19 @@ describe('the Deno seed', () => {
         );
       });
 
+      it('refuses a registry that is not a URL before downloading', async () => {
+        vi.stubEnv('NPM_CONFIG_REGISTRY', 'not a url');
+        const downloads: string[] = [];
+        const download = (url: string): Promise<Buffer> => {
+          downloads.push(url);
+          return Promise.resolve(zip);
+        };
+        await expect(seedDeno(root, download, windows, noCache, crafted)).rejects.toThrow(
+          /is not a URL/u,
+        );
+        expect(downloads).toEqual([]);
+      });
+
       it('fetches with the credentials of the mirror but records it without them', async () => {
         vi.stubEnv('NPM_CONFIG_REGISTRY', 'http://user:secret@127.0.0.1:4874/mirror/');
         const steps: ISeedCommand[] = [];
