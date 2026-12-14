@@ -12,15 +12,19 @@ import {
 } from '@stainlex/writer-kit';
 
 import { denoPins } from '../constants/deno-pins.constant.js';
-import { denoCacheLockFileName, denoChildEnvironment } from '../constants/deno-setup.constant.js';
+import {
+  denoCacheLockFileName,
+  denoChildEnvironment,
+  denoLockOutOfDateMarker,
+} from '../constants/deno-setup.constant.js';
 import {
   allowedHostPattern,
   denoHeapLimitExitCodes,
   denoHeapLimitMarker,
   denoHeapLimitSignals,
+  denoPackageLoadFailurePattern,
   denoSetupCommand,
   denoStartupAllowanceMs,
-  outOfLockImportMarkers,
   outOfLockImportReason,
   scriptHeapLimitMb,
   scriptLockDirectoryPrefix,
@@ -198,7 +202,8 @@ function toScriptOutcome(
   if (error === null) {
     return { variables, assertions, logLines, failure: null };
   }
-  const isOutOfLockImport = outOfLockImportMarkers.some((marker) => error.includes(marker));
+  const isOutOfLockImport =
+    denoPackageLoadFailurePattern.test(error) || error.includes(denoLockOutOfDateMarker);
   const reason = isOutOfLockImport ? outOfLockImportReason : error;
   return { variables, assertions, logLines, failure: { kind: MonitorFailureKind.script, reason } };
 }

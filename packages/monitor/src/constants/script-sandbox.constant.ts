@@ -1,5 +1,4 @@
 import { denoPins } from './deno-pins.constant.js';
-import { denoLockOutOfDateMarker } from './deno-setup.constant.js';
 
 /** The most characters kept of a script's stdout and of its stderr (design §10). */
 export const scriptOutputLimitChars = 65_536;
@@ -52,14 +51,14 @@ export const denoStartupAllowanceMs = 15_000;
 export const scriptLockDirectoryPrefix = 'stainlex-deno-run-';
 
 /**
- * What a script's `import()` of a package outside the pinned lock rejects with (task 1132 review, observed on Deno
- * 2.9.8): `Failed loading <registry>/<package>` over the cache a frozen setup writes, where Deno cannot re-resolve the
- * graph offline, and the lock's own refusal over a cache holding every package's metadata.
+ * What a script's `import()` of a package outside the pinned lock rejects with over the cache a frozen setup writes,
+ * where Deno cannot re-resolve the graph offline (task 1132 review, observed on Deno 2.9.8):
+ * `TypeError: Failed loading https://registry.npmjs.org/left-pad for package "left-pad"`. Anchored to that whole shape,
+ * so a script's own error that merely mentions "Failed loading" keeps its message. Over a cache holding every
+ * package's metadata the same import rejects with `denoLockOutOfDateMarker` instead.
  */
-export const outOfLockImportMarkers: readonly string[] = [
-  'Failed loading ',
-  denoLockOutOfDateMarker,
-];
+export const denoPackageLoadFailurePattern =
+  /^TypeError: Failed loading https?:\/\/\S+ for package "[^"]+"/u;
 
 /**
  * The fixed reason of a script that imports a package the pinned lock lacks (R-18, task 1132 review). Deno's own line
