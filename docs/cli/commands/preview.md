@@ -83,7 +83,7 @@ error: preview --watch cannot print --format json, one document for several runs
 
 ## JSON output
 
-`--format json` prints `schemaVersion`, `isFailing`, `base`, `diagnostics` (`introduced` and `fixed`) and `breaking`, a diff document. Print the schema with the result option of [`stainlex schema`](schema.md).
+`--format json` prints `schemaVersion`, `isFailing`, `base`, `diagnostics` (`introduced` and `fixed`) and `breaking`, a diff document. Print the schema with [`stainlex schema --result`](schema.md).
 
 ## See also
 

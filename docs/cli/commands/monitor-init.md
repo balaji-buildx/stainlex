@@ -77,6 +77,15 @@ $ stainlex monitor init --target aws-lambda --format json
 { "plannedPaths": [ "template.yaml" ], "writtenPaths": [ "template.yaml" ], "diagnostics": [], "isFailing": false }
 ```
 
+Leave out `--target`:
+
+```sh
+$ stainlex monitor init
+error: required option '--target <target>' not specified
+```
+
+It exits 2 and writes nothing. A missing check directory fails the same way as in [`monitor run`](monitor-run.md).
+
 ## Exit codes
 
 | Code | Meaning |

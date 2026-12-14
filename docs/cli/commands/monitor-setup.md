@@ -38,7 +38,34 @@ Every command also takes the [global flags](../global-flags.md): `--spec`, `--al
 
 ## Examples
 
-When setup succeeds it prints `Deno: <path>` and `Script libraries: <dir>`, or `already set up at <path>`.
+Set up Deno and the script libraries, then run it again (output from Windows, with `STAINLEX_CACHE_DIR` set to `C:\sxcache`):
+
+```sh
+$ stainlex monitor setup
+fetching https://github.com/denoland/deno/releases/download/v2.9.8/deno-x86_64-pc-windows-msvc.zip
+fetching …
+fetching https://registry.npmjs.org/chai
+fetching https://registry.npmjs.org/crypto-js
+fetching https://registry.npmjs.org/moment
+fetching https://registry.npmjs.org/underscore
+fetching https://registry.npmjs.org/assertion-error/-/assertion-error-1.1.0.tgz
+fetching https://registry.npmjs.org/chai/-/chai-4.3.8.tgz
+fetching https://registry.npmjs.org/check-error/-/check-error-1.0.3.tgz
+fetching https://registry.npmjs.org/crypto-js/-/crypto-js-3.1.2.tgz
+fetching https://registry.npmjs.org/deep-eql/-/deep-eql-4.1.4.tgz
+fetching https://registry.npmjs.org/get-func-name/-/get-func-name-2.0.2.tgz
+fetching https://registry.npmjs.org/loupe/-/loupe-2.3.7.tgz
+fetching https://registry.npmjs.org/moment/-/moment-2.29.4.tgz
+fetching https://registry.npmjs.org/pathval/-/pathval-1.1.1.tgz
+fetching https://registry.npmjs.org/type-detect/-/type-detect-4.1.0.tgz
+fetching https://registry.npmjs.org/underscore/-/underscore-1.13.6.tgz
+Deno: C:\sxcache\deno.9.8\win32-x64\deno.exe
+Script libraries: C:\sxcache\deno-dir
+$ stainlex monitor setup
+already set up at C:\sxcache\deno.9.8\win32-x64\deno.exe
+```
+
+This output was captured against a loopback mirror of the Deno release and the npm registry, so it runs offline. The loopback host is replaced here by the real GitHub and npm URLs the default run prints. The second `fetching …` line is GitHub's redirect to a signed download URL, printed without its query, and is shortened here.
 
 Download from a mirror that answers 404 (output from Windows):
 

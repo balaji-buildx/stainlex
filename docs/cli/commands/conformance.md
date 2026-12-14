@@ -108,7 +108,7 @@ error: The nope target has no conformance driver. Targets with one: typescript, 
 
 ## JSON output
 
-`--format json` prints `schemaVersion`, `target`, `runtime`, `results`, `uncoveredRows`, `exceptedRows` and `isFailing`. Print the schema with the result option of [`stainlex schema`](schema.md).
+`--format json` prints `schemaVersion`, `target`, `runtime`, `results`, `uncoveredRows`, `exceptedRows` and `isFailing`. Print the schema with [`stainlex schema --result`](schema.md).
 
 ## See also
 

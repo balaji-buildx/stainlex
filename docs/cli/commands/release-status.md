@@ -77,7 +77,7 @@ error: Cannot read 'release-please-config.json': the file does not exist.
 
 ## JSON output
 
-`--format json` prints `schemaVersion`, `isFailing`, `currentVersion`, `nextVersion`, `changelogPreview`, `maturity` and `diagnostics`. Print the schema with the result option of [`stainlex schema`](schema.md).
+`--format json` prints `schemaVersion`, `isFailing`, `currentVersion`, `nextVersion`, `changelogPreview`, `maturity` and `diagnostics`. Print the schema with [`stainlex schema --result`](schema.md).
 
 ## See also
 

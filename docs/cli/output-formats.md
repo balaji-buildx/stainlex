@@ -63,7 +63,8 @@ Diagnostics go to stdout for `lint`, `build`, `diff`, `preview`, `migrate` and `
 - `migrate`;
 - `adopt`;
 - `release status`;
-- `conformance`.
+- `conformance`;
+- `workspace init` and `workspace status`.
 
 Every document carries `schemaVersion`. Print the schema with:
 
@@ -73,7 +74,6 @@ $ stainlex schema --result
 
 These results have their own shape:
 
-- `workspace status` prints `workspaceFile`, `config`, `specs`, `targets`, `generatorVersion` and `diagnostics`.
 - `monitor run` has its own schema: `stainlex monitor schema --report`.
 - `spec --transformed` prints the spec itself, so it has no stainlex schema.
 

@@ -115,7 +115,7 @@ error: --repo, --config-repo, --transformed-spec and --build-record need --check
 
 ## JSON output
 
-`--format json` prints the report with `schemaVersion`, `inputs`, `editions`, `summary`, `keys`, `extensions`, `findings`, `hostedServices`, `nextSteps` and `result`. Print the schema with the result option of [`stainlex schema`](schema.md).
+`--format json` prints the report with `schemaVersion`, `inputs`, `editions`, `summary`, `keys`, `extensions`, `findings`, `hostedServices`, `nextSteps` and `result`. Print the schema with [`stainlex schema --result`](schema.md).
 
 ## See also
 

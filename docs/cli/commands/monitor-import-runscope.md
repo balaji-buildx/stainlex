@@ -108,6 +108,15 @@ $ stainlex monitor import runscope --bucket checkout
 error: No Runscope token was found: set the RUNSCOPE_ACCESS_TOKEN environment variable.
 ```
 
+Name neither files nor a bucket:
+
+```sh
+$ stainlex monitor import runscope
+error: Name the Runscope export files to read, or a bucket to pull with --bucket <key>.
+```
+
+It exits 2 and writes nothing.
+
 ## Exit codes
 
 | Code | Meaning |

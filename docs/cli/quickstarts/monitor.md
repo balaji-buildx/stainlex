@@ -14,9 +14,15 @@ This API monitoring CLI quickstart takes about five minutes. You write checks fo
 
 ```sh
 $ npx @stainlex/cli monitor setup
-Deno: <path>
-Script libraries: <dir>
+fetching https://github.com/denoland/deno/releases/download/v2.9.8/deno-x86_64-pc-windows-msvc.zip
+fetching …
+fetching https://registry.npmjs.org/chai
+…
+Deno: C:\sxcache\deno.9.8\win32-x64\deno.exe
+Script libraries: C:\sxcache\deno-dir
 ```
+
+This is real output from Windows, captured against a loopback mirror and shortened. The loopback host is replaced by the real GitHub and npm URLs. See [`monitor setup`](../commands/monitor-setup.md) for the whole list.
 
 This downloads the pinned Deno and caches the script libraries. Checks with scripts need it. Skip it if yours have none.
 
@@ -26,11 +32,11 @@ If you have an OpenAPI spec and a `stainless.yml`, generate starter checks from 
 
 ```sh
 $ npx @stainlex/cli monitor generate
+Wrote monitors/generated/cards.monitor.yml
 warning Monitor/GenerateMethodSkipped
   cards.retrieve was left out: card_id has no example, and no list whose items have an id gives one to take it from.
 warning Monitor/GenerateMethodSkipped
   accounts.cards.list was left out: it needs a path parameter.
-Wrote monitors/generated/cards.monitor.yml
 ```
 
 It wrote one check file and left out two methods it cannot call. It never overwrites a file.
@@ -51,19 +57,27 @@ steps:
 
 ## 3. Run the API monitoring checks
 
-```sh
-$ npx @stainlex/cli monitor run
-PASS health (21 ms)
-FAIL orders (22 ms)
-  orders failed at step 1 of 1: GET http://127.0.0.1:4599/orders (attempt 1 of 1)
-  • status equals 200: expected equals 200, got 500
-  • Response: 500 in 16 ms
-    {"error":"database unavailable"}
-1 of 2 checks passed, 1 failed, 0 skipped; Slack: 0 sent, 0 failed
+A generated check reads the API's base URL from the environment named on the command line, and its token from
+`CARDS_TOKEN`. Name the environment in `monitors/generated/environments.yml`:
+
+```yaml
+environments:
+  production:
+    baseUrl: https://api.example.com
 ```
 
-This output is from two sample checks. `health` passed and `orders` failed, so the command exited 1. It also wrote the
-HTML report `.stainlex/monitor-report.html`. Open it in a browser to see every step.
+Then run the checks:
+
+```sh
+$ CARDS_TOKEN=my-token npx @stainlex/cli monitor run --dir monitors/generated --environment production
+PASS cards (21 ms)
+1 of 1 checks passed, 0 failed, 0 skipped; Slack: 0 sent, 0 failed
+```
+
+This output is real. It ran the generated `cards` check against a local server that answers `GET /cards` with an
+empty list, so `baseUrl` there was a loopback address. A failing check exits 1. Without `CARDS_TOKEN` the check fails
+with `unresolvedVariable: no value for env.CARDS_TOKEN`. Each run also writes the HTML report
+`.stainlex/monitor-report.html`. Open it in a browser to see every step.
 
 ## 4. Run them on a schedule
 

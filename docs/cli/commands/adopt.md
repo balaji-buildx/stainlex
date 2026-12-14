@@ -119,7 +119,7 @@ error: Cannot resume or roll back the adoption at <work>/.stainlex/adopt/sdk: th
 
 ## JSON output
 
-`--format json` prints `schemaVersion`, `layout`, `preconditions`, `manualSteps`, `pinning`, `drift`, `invariant`, `releaseState` and `hostedServices`. Print the schema with the result option of [`stainlex schema`](schema.md).
+`--format json` prints `schemaVersion`, `layout`, `preconditions`, `manualSteps`, `pinning`, `drift`, `invariant`, `releaseState` and `hostedServices`. Print the schema with [`stainlex schema --result`](schema.md).
 
 ## See also
 

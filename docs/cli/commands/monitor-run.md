@@ -127,6 +127,15 @@ $ stainlex monitor run health --format json
 }
 ```
 
+Name a check directory that does not exist:
+
+```sh
+$ stainlex monitor run --dir nothere
+error: No checks directory at nothere. Create it, or name another with --dir.
+```
+
+It exits 2.
+
 ## Exit codes
 
 | Code | Meaning |

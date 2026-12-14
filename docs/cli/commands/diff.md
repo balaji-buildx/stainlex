@@ -98,7 +98,7 @@ error: No commit 'nosuchrev' in the git repository <dir>.
 
 ## JSON output
 
-`--format json` prints `schemaVersion`, `isFailing`, `base`, `head`, `targets`, `modelDiff`, `baselines`, `diagnostics` and `acknowledged`. Print the schema with the result option of [`stainlex schema`](schema.md).
+`--format json` prints `schemaVersion`, `isFailing`, `base`, `head`, `targets`, `modelDiff`, `baselines`, `diagnostics` and `acknowledged`. Print the schema with [`stainlex schema --result`](schema.md).
 
 ## See also
 

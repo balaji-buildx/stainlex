@@ -85,7 +85,7 @@ error: init writes a config and does not read one, so it takes no --config; name
 
 ## JSON output
 
-`--format json` prints the same document as [`lint`](lint.md). Print its schema with the result option of [`stainlex schema`](schema.md).
+`--format json` prints the same document as [`lint`](lint.md). Print its schema with [`stainlex schema --result`](schema.md).
 
 ## See also
 

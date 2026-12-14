@@ -106,7 +106,7 @@ error: --config-branch builds locally; it takes neither --push nor --resume.
 
 ## JSON output
 
-`--format json` prints the same document as [`lint`](lint.md), with `writtenTargets` and `failedTargets` filled in. Print the schema with the result option of [`stainlex schema`](schema.md).
+`--format json` prints the same document as [`lint`](lint.md), with `writtenTargets` and `failedTargets` filled in. Print the schema with [`stainlex schema --result`](schema.md).
 
 ## See also
 

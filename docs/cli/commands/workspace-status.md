@@ -37,6 +37,7 @@ $ stainlex workspace status --format json
 
 ```text
 {
+  "schemaVersion": 6,
   "workspaceFile": ".stainless/workspace.json",
   "config": "stainless.yml",
   "specs": [ "openapi.yml" ],
@@ -56,7 +57,7 @@ $ stainlex workspace status --format json
 
 ## JSON output
 
-`--format json` prints `workspaceFile`, `config`, `specs`, `targets`, `generatorVersion` and `diagnostics`. Print the schema with the result option of [`stainlex schema`](schema.md).
+`--format json` prints `schemaVersion`, `workspaceFile`, `config`, `specs`, `targets`, `generatorVersion` and `diagnostics`. Print the schema with [`stainlex schema --result`](schema.md).
 
 ## See also
 

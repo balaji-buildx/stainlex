@@ -115,8 +115,8 @@ that page marks UNCONFIRMED or competitor-sourced keeps that label here.
   target. Stainlex's are phase 5 (F29, F30, F31).
 - **Hosted UI and docs.** Scalar and the hosted tools have web dashboards and docs portals. Stainlex's Studio is phase
   3, and its docs site (F45) is phase 5.
-- **Maturity and support.** Commercial vendors offer paid support and longer track records. Stainlex has no npm
-  release yet and is built from source.
+- **Maturity and support.** Commercial vendors offer paid support and longer track records. Stainlex is new: it installs with
+  `npm i -g @stainlex/cli` from 0.1.0.
 
 ## Search terms this positioning answers
 
