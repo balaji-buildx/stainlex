@@ -36,6 +36,9 @@ const runtimeStage = dockerfileInstructions.slice(dockerfileInstructions.lastInd
 /** The base every stage builds on: the version tag, then the image index digest. */
 const pinnedBaseImage = /^node:24\.22\.2-bookworm-slim@sha256:[0-9a-f]{64}$/u;
 
+/** The one published image name every file that mentions the monitor image must carry. */
+const monitorImageName = 'ghcr.io/balaji-buildx/stainlex-monitor';
+
 describe('the monitor daemon image files', () => {
   it('installs the CLI from the packed tarball and copies no checkout', () => {
     const install = 'npm install -g --ignore-scripts /tmp/stainlex-cli.tgz';
@@ -127,6 +130,11 @@ describe('the monitor daemon image files', () => {
     expect(compose).toContain('monitor-state:/state');
   });
 
+  it('pulls the released image in the compose example', () => {
+    expect(compose).toContain(`    image: ${monitorImageName}:0.1\n`);
+    expect(compose).not.toMatch(/^\s+build:/mu);
+  });
+
   it('pins every stage and the compose service to linux/amd64', () => {
     const fromLines = dockerfileInstructions.split('\n').filter((line) => line.startsWith('FROM '));
     expect(fromLines.length).toBeGreaterThan(0);
@@ -148,16 +156,29 @@ const cloudRunInstructions = cloudRunDockerfile
   .join('\n');
 
 describe('the Cloud Run image template', () => {
-  it('derives from the monitor image and adds the checks', () => {
-    expect(cloudRunInstructions).toContain('FROM stainlex-monitor\n');
+  it('derives from the released monitor image at the CLI version', () => {
+    expect(cloudRunInstructions).toContain(`FROM ${monitorImageName}:__STAINLEX_VERSION__\n`);
     expect(cloudRunInstructions).toContain('COPY --chown=node:node monitors /work/monitors');
   });
 
   it('starts monitor serve with the variables expanded', () => {
     expect(cloudRunInstructions).toContain(
-      'ENTRYPOINT ["sh", "-c", "exec node /app/apps/cli/dist/main.js monitor serve --state \\"$STAINLEX_MONITOR_STATE\\" --report-prefix \\"$STAINLEX_MONITOR_REPORTS\\""]',
+      'ENTRYPOINT ["sh", "-c", "exec stainlex monitor serve --state \\"$STAINLEX_MONITOR_STATE\\" --report-prefix \\"$STAINLEX_MONITOR_REPORTS\\""]',
     );
     expect(cloudRunInstructions.match(/^ENTRYPOINT /gmu)).toHaveLength(1);
+  });
+
+  it('names one image in the Dockerfile header, the template and the compose example', () => {
+    const header = cloudRunDockerfile.slice(0, cloudRunDockerfile.indexOf('\nFROM '));
+    const composeInstructions = compose
+      .split('\n')
+      .filter((line) => !line.trimStart().startsWith('#'))
+      .join('\n');
+    const imageNames = [header, cloudRunInstructions, composeInstructions].flatMap((text) =>
+      [...text.matchAll(/ghcr\.io\/[\w./-]+?(?=[:\s`]|$)/gmu)].map((match) => match[0]),
+    );
+    expect(imageNames).toHaveLength(3);
+    expect(new Set(imageNames)).toEqual(new Set([monitorImageName]));
   });
 
   it('bakes no secret and sets no port', () => {
