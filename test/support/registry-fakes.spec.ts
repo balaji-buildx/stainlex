@@ -248,7 +248,7 @@ describe('fake Go proxy from a tag', () => {
     const goEnvironment = {
       GOPROXY: proxy.proxyUrl,
       GOSUMDB: 'off',
-      GOFLAGS: '-mod=mod',
+      GOFLAGS: '-mod=mod -modcacherw',
       GOMODCACHE: join(workRoot, 'gomodcache'),
       GOTOOLCHAIN: 'local',
     };

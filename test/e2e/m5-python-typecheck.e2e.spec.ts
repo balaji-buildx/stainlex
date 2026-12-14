@@ -198,7 +198,7 @@ describe('M5a gate 427: pyright strict and mypy report 0 errors on the Python SD
       const { errors, summary } = await runMypy(
         python,
         sdkDirectory,
-        join(scratchRoot, `mypy-cache-${version}`),
+        join(scratchRoot, `mypy-cache-${version}-${name}`),
       );
 
       expect(errors.filter((line) => !line.startsWith(noxfileErrorPrefix))).toEqual([]);

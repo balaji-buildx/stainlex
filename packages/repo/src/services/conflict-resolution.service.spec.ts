@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { chmodSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -297,6 +297,7 @@ describe('ConflictResolutionService: the AST merge in the cherry-pick', () => {
   });
 
   it('keeps the executable mode the three versions share', async () => {
+    chmodSync(join(repositoryPath, 'src', 'client.ts'), 0o755);
     git(repositoryPath, ['update-index', '--chmod=+x', 'src/client.ts']);
     git(repositoryPath, ['commit', '--quiet', '-m', 'executable']);
     git(repositoryPath, ['branch', '--force', 'generated', 'main']);

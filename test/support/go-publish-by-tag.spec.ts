@@ -73,7 +73,7 @@ describe('Go publishes by tag (F39, task 581)', () => {
       GOPROXY: pathToFileURL(proxyRoot).href,
       GOSUMDB: 'off',
       GONOSUMDB: '*',
-      GOFLAGS: '-mod=mod',
+      GOFLAGS: '-mod=mod -modcacherw',
       GOMODCACHE: join(workRoot, 'gomodcache'),
       GOTOOLCHAIN: 'local',
     };
