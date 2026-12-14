@@ -195,11 +195,8 @@ const rehearsalRepository = 'ghcr.io/balaji-buildx/stainlex-monitor-rehearsal';
  */
 const publishConditionPattern = /^\$\{\{ !inputs\.dry-run \|\| inputs\.rehearse \}\}$/u;
 
-/** The condition on each job a rehearsal skips. */
-const notRehearsalPattern = /^\$\{\{ !inputs\.rehearse \}\}$/u;
-
-/** The jobs a rehearsal never runs: it never publishes to npm and never un-drafts the Release. */
-const jobsSkippedInRehearsal = ['npm', 'github-release'];
+/** The jobs a rehearsal runs on their dry-run path: it never publishes to npm and never un-drafts the Release. */
+const jobsDryRunInRehearsal = ['npm', 'github-release'];
 
 /** The step of the `version` job that refuses `rehearse` with `dry-run` unticked. */
 const runModeStepName = 'Check the run mode';
@@ -530,10 +527,11 @@ describe('the image job', () => {
     expect(imageSteps.filter((step) => step.run?.includes('ghcr.io') === true)).toEqual([]);
   });
 
-  it('a rehearsal skips npm and github-release', () => {
-    const skipped = releaseJobs.filter((job) => jobsSkippedInRehearsal.includes(job.id));
-    expect(skipped.map((job) => job.id).sort()).toEqual(['github-release', 'npm']);
-    expect(skipped.filter((job) => !notRehearsalPattern.test(job.if ?? ''))).toEqual([]);
+  it('a rehearsal runs npm and github-release on their dry-run path', () => {
+    const dryRunJobs = releaseJobs.filter((job) => jobsDryRunInRehearsal.includes(job.id));
+    expect(dryRunJobs.map((job) => job.id).sort()).toEqual(['github-release', 'npm']);
+    // No job condition skips them; their publish steps read `inputs.dry-run`, which a rehearsal always ticks.
+    expect(dryRunJobs.filter((job) => job.if !== undefined)).toEqual([]);
     expect(imageJob?.if).toBeUndefined();
   });
 
