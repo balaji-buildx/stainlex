@@ -17,6 +17,14 @@ set -euo pipefail
 # The image to test: a tag or a digest reference. Refuse to run without one.
 image="${1:?usage: smoke-test.sh <image-reference>}"
 
+# A reference that starts with `-` would be read by docker as an option, so refuse it before docker sees it.
+case "$image" in
+  -*)
+    echo "smoke test failed: '$image' is not an image reference (it starts with '-')" >&2
+    exit 1
+    ;;
+esac
+
 # The directory of this script, so the smoke files are found wherever the script is run from.
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
@@ -27,12 +35,26 @@ limit_bytes=600000000
 port=18089
 
 # The commands run inside the container. `--entrypoint sh` replaces the image's entrypoint (the daemon). The server
-# starts in the background on loopback, the shell prints the user id the container runs as, and `monitor run` runs
+# starts in the background on loopback, and the shell waits (up to 50 tries, 0.1 s apart, 5 s in all) until it accepts
+# a connection, so `monitor run` never races the server's start; it fails with a clear message if it never does. The
+# shell prints the user id the container runs as, and `monitor run` runs
 # the one check once, with no state file written outside /tmp, no Slack and no report file. `exec` is not used for
 # the run, so the shell's exit status is the run's exit status.
 inside='
 node /smoke/server.mjs '"$port"' &
 server=$!
+ready=0
+for _ in $(seq 1 50); do
+  if node -e "require(\"node:net\").connect('"$port"', \"127.0.0.1\").on(\"connect\", () => process.exit(0)).on(\"error\", () => process.exit(1))"; then
+    ready=1
+    break
+  fi
+  sleep 0.1
+done
+if [ "$ready" -ne 1 ]; then
+  echo "smoke server did not accept a connection on port '"$port"' within 5 s" >&2
+  exit 1
+fi
 echo "uid=$(id -u)"
 stainlex monitor run --dir /smoke/monitors --state /tmp/state.json --no-notify --no-report-file
 status=$?

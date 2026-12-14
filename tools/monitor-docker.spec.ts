@@ -229,4 +229,16 @@ describe('the monitor image smoke test', () => {
     expect(port).toBeDefined();
     expect(smokeCheck).toContain(`http://127.0.0.1:${String(port)}/`);
   });
+
+  it('waits for its server and refuses option-like references', () => {
+    // A reference starting with `-` is refused before any docker command.
+    expect(smokeScript).toMatch(/case "\$image" in\n\s+-\*\)/u);
+    expect(smokeScript.indexOf('case "$image" in')).toBeLessThan(smokeScript.indexOf('docker run'));
+    // The server is polled with a bounded loop, and a clear failure ends the run before `monitor run`.
+    expect(smokeScript).toContain('for _ in $(seq 1 50); do');
+    expect(smokeScript).toContain('smoke server did not accept a connection');
+    expect(smokeScript.indexOf('smoke server did not accept')).toBeLessThan(
+      smokeScript.indexOf('stainlex monitor run'),
+    );
+  });
 });
