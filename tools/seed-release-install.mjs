@@ -14,7 +14,7 @@
 //   2. keeps the pinned Deno zips for this host and for linux-x64 as `.cache/deno-archive/<asset>`, each checked
 //      against its pinned SHA-256;
 //   3. keeps the packument and the tarball of every package of the pinned Deno lock under `.cache/deno-registry/`
-//      (`<name>/packument.json` and `<name>/-/<basename>-<version>.tgz`, the layout the fake registry of spike 1110
+//      (`<name>/packument.json`, reduced to the locked version, and `<name>/-/<basename>-<version>.tgz`, the layout the fake registry of spike 1110
 //      serves), each tarball checked against the lock's integrity.
 //
 // The key covers the shrinkwrap's integrity list, the Deno pins, the two zips' hashes and the lock, so a change to
@@ -253,7 +253,6 @@ export function verifyInstalledTree(projectDirectory, shrinkwrap) {
       .map(([path, entry]) => [`${toPackageName(path)}@${entry.version}`, entry.integrity]),
   );
   const mismatches = Object.entries(installed)
-    .filter(([path]) => path !== 'node_modules/@stainlex/cli')
     .map(([path, entry]) => ({ key: `${toPackageName(path)}@${entry.version}`, entry }))
     .filter(({ key, entry }) => locked.get(key) !== entry.integrity)
     .map(
@@ -265,6 +264,63 @@ export function verifyInstalledTree(projectDirectory, shrinkwrap) {
       `npm installed ${String(mismatches.length)} package(s) that differ from the shrinkwrap:\n${mismatches.join('\n')}`,
     );
   }
+}
+
+/**
+ * Copies a JSON value with every object's keys sorted, so its serialisation does not depend on the source's order.
+ *
+ * @param {*} value - a parsed JSON value.
+ * @returns {*} the same value with sorted keys at every depth.
+ */
+function sortKeys(value) {
+  if (Array.isArray(value)) {
+    return value.map(sortKeys);
+  }
+  if (value !== null && typeof value === 'object') {
+    return Object.fromEntries(
+      Object.keys(value)
+        .sort()
+        .map((key) => [key, sortKeys(value[key])]),
+    );
+  }
+  return value;
+}
+
+/**
+ * Reduces a downloaded packument to the locked version, so what is kept is pinned and deterministic: the live
+ * document grows with every publish. The kept version carries its manifest as the registry served it, with `dist`
+ * cut to the lock's integrity and the kept tarball's path under `.cache/deno-registry/`.
+ *
+ * @param {Buffer} packument - the packument as downloaded.
+ * @param {import('./interfaces/seed-plan.interface.ts').IReleaseInstallRegistryPackage} entry - the locked package.
+ * @returns {string} the reduced packument: sorted keys, two-space indent, `
+` line endings.
+ * @throws {Error} when the packument has no locked version, or its `dist.integrity` is not the lock's.
+ */
+export function reducePackument(packument, entry) {
+  const subject = `The packument of ${entry.name}`;
+  const manifest = JSON.parse(packument.toString('utf8')).versions?.[entry.version];
+  if (manifest === undefined) {
+    throw new Error(`${subject} does not list the locked version ${entry.version}.`);
+  }
+  if (manifest.dist?.integrity !== entry.integrity) {
+    throw new Error(
+      `${subject} gives ${entry.version} integrity ${String(manifest.dist?.integrity)}, not the locked ${entry.integrity}.`,
+    );
+  }
+  const tarball = new URL(entry.tarballUrl).pathname.slice(1);
+  return `${JSON.stringify(
+    sortKeys({
+      name: entry.name,
+      'dist-tags': { latest: entry.version },
+      versions: {
+        [entry.version]: { ...manifest, dist: { integrity: entry.integrity, tarball } },
+      },
+    }),
+    null,
+    2,
+  )}
+`;
 }
 
 /**
@@ -381,7 +437,10 @@ export async function seedReleaseInstall(repositoryRoot, overrides = {}) {
     const tarball = await download(entry.tarballUrl);
     verifyIntegrity(tarball, entry.integrity, `${entry.name}@${entry.version}`);
     writeKept(entry.tarballPath, tarball);
-    writeKept(entry.packumentPath, await download(entry.packumentUrl));
+    writeKept(
+      entry.packumentPath,
+      Buffer.from(reducePackument(await download(entry.packumentUrl), entry)),
+    );
   }
   for (const directory of directories) {
     markSeeded(directory, plan.cacheKey);

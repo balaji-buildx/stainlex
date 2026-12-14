@@ -1,5 +1,6 @@
 import type {
   IReleaseInstallSeedDependencies,
+  IReleaseInstallRegistryPackage,
   IReleaseInstallSeedPlan,
   ISeedHost,
 } from './interfaces/seed-plan.interface.ts';
@@ -40,6 +41,9 @@ export function verifyInstalledTree(
   projectDirectory: string,
   shrinkwrap: IToolchainPackageLock,
 ): void;
+
+/** Reduces a downloaded packument to the locked version, deterministically; throws when the version or its integrity is not the lock's. */
+export function reducePackument(packument: Buffer, entry: IReleaseInstallRegistryPackage): string;
 
 /** Packs and installs the CLI online, keeps the Deno zips and registry files, records the key in all three caches and returns it. */
 export function seedReleaseInstall(
