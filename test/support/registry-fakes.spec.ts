@@ -76,6 +76,41 @@ describe('fake npm registry', () => {
   });
 });
 
+describe('fake npm registry shrinkwrap flag', () => {
+  it('marks a published version `_hasShrinkwrap` only when its tarball holds npm-shrinkwrap.json', async () => {
+    const registry = track(await startFakeNpmRegistry());
+    const project = join(workRoot, 'npm-shrinkwrap-project');
+    mkdirSync(project);
+    const userconfig = join(workRoot, 'npmrc-shrinkwrap');
+    writeFileSync(
+      userconfig,
+      `//127.0.0.1:${new URL(registry.origin).port}/:_authToken=secret
+`,
+    );
+    const npm = (...args: string[]): ReturnType<typeof runTool> =>
+      runTool(
+        process.execPath,
+        [findNpmCli(), ...args, '--registry', registry.origin, '--userconfig', userconfig],
+        { cwd: project, environment: { npm_config_cache: join(workRoot, 'npm-cache-shrinkwrap') } },
+      );
+
+    writeFileSync(join(project, 'package.json'), '{"name":"@acme/locked","version":"1.0.0"}');
+    await npm('publish', '--access', 'public');
+    writeFileSync(join(project, 'package.json'), '{"name":"@acme/locked","version":"1.0.1"}');
+    writeFileSync(
+      join(project, 'npm-shrinkwrap.json'),
+      '{"name":"@acme/locked","version":"1.0.1","lockfileVersion":3,"requires":true,"packages":{}}',
+    );
+    await npm('publish', '--access', 'public');
+
+    const versions = registry.readPackument('@acme/locked')?.versions;
+    expect(versions?.['1.0.0']?._hasShrinkwrap).toBe(false);
+    expect(versions?.['1.0.1']?._hasShrinkwrap).toBe(true);
+    const view = await npm('view', '@acme/locked@1.0.1', '_hasShrinkwrap');
+    expect(view.stdout.trim()).toBe('true');
+  });
+});
+
 describe('fake PyPI index', () => {
   it('takes `uv publish`, serves `pip download`, and refuses a second upload of one file', async () => {
     const index = track(await startFakePypiIndex());

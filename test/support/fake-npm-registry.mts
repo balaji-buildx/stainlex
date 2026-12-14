@@ -1,5 +1,8 @@
+import { gunzipSync } from 'node:zlib';
+
 import type {
   IFakeNpmPackument,
+  IFakeNpmPublishBody,
   IFakeNpmRegistry,
   IRegistryReply,
 } from './interfaces/i-registry-fakes.js';
@@ -13,6 +16,54 @@ const distTagsPattern = /^\/-\/package\/(?<name>.+)\/dist-tags(?:\/(?<tag>[^/]+)
 
 type Packuments = Map<string, IFakeNpmPackument>;
 
+/** The tar entry npm packs a package's shrinkwrap as. */
+const shrinkwrapEntryName = 'package/npm-shrinkwrap.json';
+
+/** The size of a tar block, and of an entry's header. */
+const tarBlockSize = 512;
+
+/**
+ * Tells whether a gzipped tar holds the shrinkwrap, by walking its entry headers.
+ *
+ * @param tarball - the `.tgz` bytes `npm publish` attached.
+ * @returns `true` when an entry is named `package/npm-shrinkwrap.json`.
+ */
+function holdsShrinkwrap(tarball: Buffer): boolean {
+  const tar = gunzipSync(tarball);
+  let offset = 0;
+  while (offset + tarBlockSize <= tar.length && tar[offset] !== 0) {
+    const nameField = tar.subarray(offset, offset + 100);
+    const nameEnd = nameField.indexOf(0);
+    const name = nameField.toString('utf8', 0, nameEnd === -1 ? nameField.length : nameEnd);
+    if (name === shrinkwrapEntryName) {
+      return true;
+    }
+    const size = Number.parseInt(tar.toString('ascii', offset + 124, offset + 136), 8);
+    offset += tarBlockSize + Math.ceil(size / tarBlockSize) * tarBlockSize;
+  }
+  return false;
+}
+
+/**
+ * Marks each published version `_hasShrinkwrap`, as registry.npmjs.org does at publish: npm honours a
+ * dependency's shrinkwrap only when the packument says so.
+ *
+ * @param incoming - the PUT body, with its attached tarballs.
+ * @returns the versions with the flag set from their tarball.
+ */
+function flagShrinkwraps(incoming: IFakeNpmPublishBody): IFakeNpmPackument['versions'] {
+  return Object.fromEntries(
+    Object.entries(incoming.versions).map(([version, manifest]) => {
+      const attachment = Object.entries(incoming._attachments).find(([fileName]) =>
+        fileName.endsWith(`-${version}.tgz`),
+      )?.[1];
+      const hasShrinkwrap =
+        attachment !== undefined && holdsShrinkwrap(Buffer.from(attachment.data, 'base64'));
+      return [version, { ...manifest, _hasShrinkwrap: hasShrinkwrap }];
+    }),
+  );
+}
+
 /**
  * Stores a published packument, refusing any version the registry already holds.
  *
@@ -22,7 +73,7 @@ type Packuments = Map<string, IFakeNpmPackument>;
  * @returns `200`, or `403` naming the repeated versions with nothing changed.
  */
 function publish(packuments: Packuments, name: string, body: Buffer): IRegistryReply {
-  const incoming = JSON.parse(body.toString('utf8')) as IFakeNpmPackument;
+  const incoming = JSON.parse(body.toString('utf8')) as IFakeNpmPublishBody;
   const held = packuments.get(name);
   const repeated = Object.keys(incoming.versions).filter(
     (version) => held?.versions[version] !== undefined,
@@ -34,7 +85,7 @@ function publish(packuments: Packuments, name: string, body: Buffer): IRegistryR
   }
   packuments.set(name, {
     name,
-    versions: { ...held?.versions, ...incoming.versions },
+    versions: { ...held?.versions, ...flagShrinkwraps(incoming) },
     'dist-tags': { ...held?.['dist-tags'], ...incoming['dist-tags'] },
   });
   return toJsonReply(200, { ok: true });
@@ -88,7 +139,8 @@ function answerDistTags(
  * @returns the started fake.
  * @remarks
  * Served routes, as spike 554 settled them against npm 11.19.1:
- * - `PUT /<name>` publishes the packument in the body, tarball attachments dropped. A version the
+ * - `PUT /<name>` publishes the packument in the body, tarball attachments dropped, each version marked
+ *   `_hasShrinkwrap` from whether its tarball holds `npm-shrinkwrap.json`, as npmjs does. A version the
  *   registry already holds is refused with `403` and nothing changes, as the real registry does;
  * - `GET /<name>` is the packument, `404` before any publish;
  * - `GET /-/package/<name>/dist-tags` lists the tags; `PUT .../dist-tags/<tag>` points one at a
