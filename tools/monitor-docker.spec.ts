@@ -203,3 +203,30 @@ describe('the Cloud Run image template', () => {
     expect(cloudRunInstructions).not.toMatch(/\b(ENV|ARG|EXPOSE)\b/u);
   });
 });
+
+const smokeScript = readRepositoryFile('docker/monitor/smoke-test.sh');
+const smokeCheck = readRepositoryFile('docker/monitor/smoke/monitors/scripted.monitor.yml');
+
+describe('the monitor image smoke test', () => {
+  it('runs the smoke check offline, as non-root, under 600 MB', () => {
+    // Strict mode, so a failing command ends the script.
+    expect(smokeScript).toMatch(/^set -euo pipefail$/mu);
+    // Offline, with the image's daemon entrypoint replaced and the smoke files mounted.
+    expect(smokeScript).toContain('docker run --rm --network none --entrypoint sh');
+    expect(smokeScript).toContain('/smoke:ro');
+    expect(smokeScript).toContain('stainlex monitor run --dir /smoke/monitors');
+    // The exit code, the user and the size are each asserted.
+    expect(smokeScript).toContain('if [ "$status" -ne 0 ]');
+    expect(smokeScript).toContain('id -u');
+    expect(smokeScript).toContain('[ "$uid" = "0" ]');
+    expect(smokeScript).toContain("docker image inspect --format '{{.Size}}'");
+    expect(smokeScript).toContain('limit_bytes=600000000');
+    // The check has a script, and the script uses one of the pinned libraries.
+    expect(smokeCheck).toMatch(/^\s+scripts:\n\s+after:/mu);
+    expect(smokeCheck).toContain('_.max');
+    // The check calls the loopback port the script starts the server on.
+    const port = /^port=(\d+)$/mu.exec(smokeScript)?.[1];
+    expect(port).toBeDefined();
+    expect(smokeCheck).toContain(`http://127.0.0.1:${String(port)}/`);
+  });
+});
