@@ -79,7 +79,7 @@ async function isForeignDirectory(
 /**
  * Writes each filled directory's marker, the last write of a setup, so only a finished setup is trusted. Just before
  * the `DENO_DIR`'s marker it records the registry the libraries were cached against ({@link denoRegistryRecordName}),
- * which the script sandbox reads back.
+ * without credentials ({@link toRegistryRecord}), which the script sandbox reads back.
  *
  * @param target - the directories, the registry and the key.
  * @returns once the binary's marker, and the `DENO_DIR`'s record and marker unless binary-only, are written.
@@ -87,7 +87,8 @@ async function isForeignDirectory(
 export async function writeMarkers(target: IDenoSetupTarget): Promise<void> {
   await writeFile(join(target.binaryDirectory, denoSetupMarkerName), target.setupKey);
   if (target.denoDirectory !== null) {
-    await writeFile(join(target.denoDirectory, denoRegistryRecordName), target.npmRegistry);
+    const record = toRegistryRecord(target.npmRegistry);
+    await writeFile(join(target.denoDirectory, denoRegistryRecordName), record);
     await writeFile(join(target.denoDirectory, denoSetupMarkerName), target.setupKey);
   }
 }
@@ -102,6 +103,21 @@ export async function writeMarkers(target: IDenoSetupTarget): Promise<void> {
 export function toNpmRegistryUrl(registry: string | null): string {
   const chosen = registry ?? defaultNpmRegistry;
   return chosen.endsWith('/') ? chosen : `${chosen}/`;
+}
+
+/**
+ * Maps the registry `deno cache` fetched from to what {@link denoRegistryRecordName} holds: no user name, password,
+ * query or fragment, so no credential is written into the `DENO_DIR` that the Lambda layer and the image ship. Deno
+ * files packages by the registry's host and path only (checked on Deno 2.9.8: a cache filled through
+ * `http://user:secret@host/?token=…` is found with `http://host/`), so the record still names the same cache.
+ *
+ * @param registry - the registry {@link toNpmRegistryUrl} gave, which `deno cache` has already accepted.
+ * @returns the scheme, host and path, the path ending in a slash.
+ */
+export function toRegistryRecord(registry: string): string {
+  const url = new URL(registry);
+  const path = url.pathname.endsWith('/') ? url.pathname : `${url.pathname}/`;
+  return `${url.protocol}//${url.host}${path}`;
 }
 
 /**

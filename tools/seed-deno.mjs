@@ -11,8 +11,9 @@
 //      libraries (S18) into the repo-local `DENO_DIR` that `STAINLEX_DENO_DIR` names (default
 //      `.cache/deno-dir/`), with `DENO_NO_UPDATE_CHECK=1`. Frozen, Deno refuses any package or integrity the
 //      lock does not already hold (spike 1110, F48 note of 2026-12-13). It fetches from `NPM_CONFIG_REGISTRY`
-//      when set (a mirror, D-7) and records that registry in the `DENO_DIR` (`.npm-registry`), as `monitor setup`
-//      does, because Deno files the packages under the registry's host and the script sandbox must name it.
+//      when set (a mirror, D-7) and records that registry, without credentials, in the `DENO_DIR`
+//      (`.npm-registry`), as `monitor setup` does, because Deno files the packages under the registry's host
+//      and the script sandbox must name it.
 //
 // Every run after that is offline: `deno run --no-prompt --cached-only --no-config --lock=<pinned lock> --frozen
 // <script>` with `DENO_DIR` set loads the libraries from the cache (spike 904; the lock since task 1132, because a
@@ -39,6 +40,7 @@ import {
   denoRegistryRecordName,
   extractDenoExecutable,
   toNpmRegistryUrl,
+  toRegistryRecord,
 } from '@stainlex/monitor';
 
 import {
@@ -184,8 +186,8 @@ async function fetchArchive(url) {
 /**
  * Clears the `DENO_DIR` marker so a failed re-seed never leaves a trusted marker beside a bad cache, downloads and
  * verifies Deno, caches the libraries into `DENO_DIR` online against the pinned lock with `deno cache --frozen` from
- * the registry `NPM_CONFIG_REGISTRY` names (npm's own when unset), records that registry in `DENO_DIR` for the script
- * sandbox, and records the key in both.
+ * the registry `NPM_CONFIG_REGISTRY` names (npm's own when unset), records that registry without credentials in
+ * `DENO_DIR` for the script sandbox, and records the key in both.
  *
  * @param {string} repositoryRoot - the stainlex checkout.
  * @param {(url: string) => Promise<Buffer>} [download] - fetches the zip; defaults to `fetch`.
@@ -227,7 +229,7 @@ export async function seedDeno(
   } finally {
     rmSync(scratchDirectory, { recursive: true, force: true });
   }
-  writeFileSync(join(plan.denoDirectory, denoRegistryRecordName), registry);
+  writeFileSync(join(plan.denoDirectory, denoRegistryRecordName), toRegistryRecord(registry));
   markSeeded(plan.binaryDirectory, plan.cacheKey);
   markSeeded(plan.denoDirectory, plan.cacheKey);
   return plan.cacheKey;

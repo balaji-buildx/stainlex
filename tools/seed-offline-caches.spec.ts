@@ -594,6 +594,20 @@ describe('the Deno seed', () => {
           'http://127.0.0.1:4874/mirror/',
         );
       });
+
+      it('fetches with the credentials of the mirror but records it without them', async () => {
+        vi.stubEnv('NPM_CONFIG_REGISTRY', 'http://user:secret@127.0.0.1:4874/mirror/');
+        const steps: ISeedCommand[] = [];
+        const record = (step: ISeedCommand): void => void steps.push(step);
+        await seedDeno(root, () => Promise.resolve(zip), windows, record, crafted);
+        const plan = planDenoSeed(root, windows, '.cache/deno-dir', crafted);
+        expect(steps[0]?.env?.NPM_CONFIG_REGISTRY).toBe(
+          'http://user:secret@127.0.0.1:4874/mirror/',
+        );
+        expect(readFileSync(join(plan.denoDirectory, denoRegistryRecordName), 'utf8')).toBe(
+          'http://127.0.0.1:4874/mirror/',
+        );
+      });
     });
   });
 });

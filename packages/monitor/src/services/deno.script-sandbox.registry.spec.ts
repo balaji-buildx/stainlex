@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -13,7 +13,9 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { denoRegistryRecordName } from '../constants/deno-setup.constant.js';
 import { MonitorFailureKind } from '../enums/monitor-failure-kind.enum.js';
 import { ScriptPhase } from '../enums/script-phase.enum.js';
+import type { IDenoSetupTarget } from '../interfaces/i-deno-setup-target.js';
 import type { IScriptRunRequest } from '../interfaces/i-script-run-request.js';
+import { writeMarkers } from './deno-setup.function.js';
 import { DenoScriptSandbox } from './deno.script-sandbox.js';
 
 /** A process runner that records its request and ends as a Deno that wrote nothing. */
@@ -99,6 +101,27 @@ describe('DenoScriptSandbox registry (R2, the registry setup cached against)', (
     const request = await runOnce();
 
     expect(request?.environment).not.toHaveProperty('NPM_CONFIG_REGISTRY');
+  });
+
+  it('records a mirror without credentials, query or fragment, and the sandbox passes that cache key', async () => {
+    const binaryDirectory = join(denoDirectory, 'bin');
+    mkdirSync(binaryDirectory);
+    const target: IDenoSetupTarget = {
+      archiveUrl: 'http://127.0.0.1:9/deno.zip',
+      archiveSha256: '0'.repeat(64),
+      binaryDirectory,
+      denoPath: join(binaryDirectory, 'deno'),
+      denoDirectory,
+      npmRegistry: 'https://user:secret@mirror.example:8443/npm/?token=abc#frag',
+      setupKey: 'key',
+    };
+
+    await writeMarkers(target);
+    const record = readFileSync(join(denoDirectory, denoRegistryRecordName), 'utf8');
+    const request = await runOnce();
+
+    expect(record).toBe('https://mirror.example:8443/npm/');
+    expect(request?.environment.NPM_CONFIG_REGISTRY).toBe('https://mirror.example:8443/npm/');
   });
 
   it('fails the script, without starting Deno, when the record cannot be read', async () => {
