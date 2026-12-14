@@ -16,6 +16,7 @@ import {
   denoCacheLockFileName,
   denoChildEnvironment,
   denoLockOutOfDateMarker,
+  denoRegistryRecordName,
 } from '../constants/deno-setup.constant.js';
 import {
   allowedHostPattern,
@@ -36,6 +37,7 @@ import type { IScriptRunRequest } from '../interfaces/i-script-run-request.js';
 import type { IScriptShimResult } from '../interfaces/i-script-shim-result.js';
 import type { IScriptSandbox } from '../ports/script-sandbox.port.js';
 import { validateScriptShimResult } from '../schemas/script-shim-result.schema.js';
+import { readRecordedMirror } from './deno-setup.function.js';
 
 /**
  * The Runscope shim Deno runs: `packages/monitor/sandbox/runscope-shim.ts`, from `src/services/` or `dist/services/`.
@@ -67,13 +69,17 @@ const denoRunFlags: readonly string[] = [
  * The child is started through writer-kit's `IProcessRunner`, which production binds to core's one
  * `ChildProcessService`, so `stop` and `kill` reach it. It is environment-isolated and gets only `DENO_DIR`,
  * `NO_COLOR` and `DENO_NO_UPDATE_CHECK=1` on top of the few variables every child keeps, so no secret reaches the
- * script but the variables the check hands it. Each run reads the libraries against `denoPins.lock`, the lock setup
- * cached them with, written to a temporary directory for that run and removed after it: a frozen `deno cache` writes
- * npm metadata only for the four libraries, so a lockless run cannot resolve their transitive packages offline (task
- * 1132). So a run needs a writable `os.tmpdir()`. Deno is resolved through `IToolchain` when a script runs, never
- * when the sandbox is built, so a run with no script needs no Deno. Every failure is an outcome of kind `script`, a
- * lock that cannot be written included; only a missing Deno throws (`IToolchain.resolve`'s
- * `ToolchainNotFoundException`, whose hint names `stainlex monitor setup`).
+ * script but the variables the check hands it. Deno files npm packages under the registry's host, so when the
+ * `DENO_DIR` records a mirror ({@link denoRegistryRecordName}, written by setup) the child also gets
+ * `NPM_CONFIG_REGISTRY` naming it; `--cached-only` still keeps it off the network (P8). The record, never the user's
+ * environment, decides, so a cache stays usable after the mirror is unset. Each run reads the libraries against
+ * `denoPins.lock`, the lock setup cached them with, written to a temporary directory for that run and removed after
+ * it: a frozen `deno cache` writes npm metadata only for the four libraries, so a lockless run cannot resolve their
+ * transitive packages offline (task 1132). So a run needs a writable `os.tmpdir()`. Deno is resolved through
+ * `IToolchain` when a script runs, never when the sandbox is built, so a run with no script needs no Deno. Every
+ * failure is an outcome of kind `script`, a lock that cannot be written or a record that cannot be read included;
+ * only a missing Deno throws (`IToolchain.resolve`'s `ToolchainNotFoundException`, whose hint names `stainlex monitor
+ * setup`).
  */
 export class DenoScriptSandbox implements IScriptSandbox {
   private readonly denoDirectory: string;
@@ -127,11 +133,12 @@ export class DenoScriptSandbox implements IScriptSandbox {
   }
 
   /**
-   * Writes the pinned lock, then runs the script against it.
+   * Writes the pinned lock, reads the mirror the `DENO_DIR` records, then runs the script against both.
    *
    * @param request - the script.
    * @param lockPath - where this run's copy of the pinned lock goes, in its own temporary directory.
-   * @returns the script's outcome, or a `script` failure naming the error code when the lock cannot be written.
+   * @returns the script's outcome, or a `script` failure naming the error code when the lock cannot be written or the
+   *   registry record exists but cannot be read; Deno is not started then.
    */
   private async runWithLock(
     request: IScriptRunRequest,
@@ -142,7 +149,18 @@ export class DenoScriptSandbox implements IScriptSandbox {
     } catch (error) {
       return toFailedOutcome(request, toLockWriteFailure(error));
     }
-    const processOutcome = await this.processRunner.run(this.toProcessRequest(request, lockPath));
+    let mirror: string | null;
+    try {
+      mirror = await readRecordedMirror(this.denoDirectory);
+    } catch (error) {
+      const record = join(this.denoDirectory, denoRegistryRecordName);
+      return toFailedOutcome(
+        request,
+        `the sandbox could not read ${record} (${readErrorCode(error)})`,
+      );
+    }
+    const processRequest = this.toProcessRequest(request, lockPath, mirror);
+    const processOutcome = await this.processRunner.run(processRequest);
     return toScriptOutcome(request, processOutcome);
   }
 
@@ -151,19 +169,33 @@ export class DenoScriptSandbox implements IScriptSandbox {
    *
    * @param request - the script.
    * @param lockPath - this run's copy of the pinned lock, in its own temporary directory.
+   * @param mirror - the registry the `DENO_DIR` was cached against, passed as `NPM_CONFIG_REGISTRY`; `null` for npm's
+   *   own, which Deno uses unset.
    * @returns the child process: `deno run <flags> --lock=<lockPath> [--allow-net=<hosts>] <shim>`, the script, its
    *   context and its time limit on stdin. Its own timeout is the script's limit plus {@link denoStartupAllowanceMs},
    *   cut to the check's deadline.
    */
-  private toProcessRequest(request: IScriptRunRequest, lockPath: string): IChildProcessRequest {
+  private toProcessRequest(
+    request: IScriptRunRequest,
+    lockPath: string,
+    mirror: string | null,
+  ): IChildProcessRequest {
     const hosts = [...new Set(request.allowedHosts)].sort();
     // No hosts, no flag: an empty `--allow-net` would allow every host.
     const netFlags = hosts.length === 0 ? [] : [`--allow-net=${hosts.join(',')}`];
+    const environment: Record<string, string> = {
+      DENO_DIR: this.denoDirectory,
+      NO_COLOR: '1',
+      ...denoChildEnvironment,
+    };
+    if (mirror !== null) {
+      environment.NPM_CONFIG_REGISTRY = mirror;
+    }
     return {
       command: this.toolchain.resolve(ToolchainKind.deno),
       args: [...denoRunFlags, `--lock=${lockPath}`, ...netFlags, this.shimPath],
       cwd: dirname(this.shimPath),
-      environment: { DENO_DIR: this.denoDirectory, NO_COLOR: '1', ...denoChildEnvironment },
+      environment,
       timeoutMs: Math.min(request.timeoutMs + denoStartupAllowanceMs, request.deadlineMs),
       outputLimitChars: scriptOutputLimitChars,
       isEnvironmentIsolated: true,
@@ -216,11 +248,19 @@ function toScriptOutcome(
  *   same fault reads the same on every run (P3).
  */
 function toLockWriteFailure(error: unknown): string {
-  const code =
-    error instanceof Error && 'code' in error && typeof error.code === 'string'
-      ? error.code
-      : 'an unknown error';
-  return `the sandbox could not write the pinned lock into ${tmpdir()} (${code})`;
+  return `the sandbox could not write the pinned lock into ${tmpdir()} (${readErrorCode(error)})`;
+}
+
+/**
+ * Reads the error code of a file-system failure.
+ *
+ * @param error - what a `node:fs` call rejected with.
+ * @returns its `code`, such as `EACCES`, or `an unknown error` when it has none.
+ */
+function readErrorCode(error: unknown): string {
+  return error instanceof Error && 'code' in error && typeof error.code === 'string'
+    ? error.code
+    : 'an unknown error';
 }
 
 /**

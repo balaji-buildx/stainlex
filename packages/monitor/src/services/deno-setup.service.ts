@@ -8,7 +8,6 @@ import type { IProcessRunner } from '@stainlex/writer-kit';
 
 import { denoPins } from '../constants/deno-pins.constant.js';
 import {
-  defaultNpmRegistry,
   denoCacheArguments,
   denoCacheLayout,
   denoCacheLockFileName,
@@ -38,6 +37,7 @@ import {
   replaceDirectory,
   toCacheRefusal,
   toError,
+  toNpmRegistryUrl,
   writeMarkers,
 } from './deno-setup.function.js';
 
@@ -130,7 +130,6 @@ export class DenoSetupService {
       platformName,
     );
     const executableSuffix = platform.platform === 'win32' ? '.exe' : '';
-    const registry = this.environment.npmRegistry ?? defaultNpmRegistry;
     const keyLines = [
       `deno ${this.pins.version}`,
       platformName,
@@ -143,7 +142,7 @@ export class DenoSetupService {
       binaryDirectory,
       denoPath: join(binaryDirectory, `${denoCacheLayout.executableName}${executableSuffix}`),
       denoDirectory: request.isBinaryOnly ? null : this.environment.denoDirectory,
-      npmRegistry: registry.endsWith('/') ? registry : `${registry}/`,
+      npmRegistry: toNpmRegistryUrl(this.environment.npmRegistry),
       setupKey: createHash('sha256').update(keyLines.join('\n')).digest('hex'),
     };
   }

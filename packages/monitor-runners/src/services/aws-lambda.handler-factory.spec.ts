@@ -1,7 +1,11 @@
-import { resolve } from 'node:path';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
 
 import {
   AjvCompilingValidatorSource,
+  denoRegistryRecordName,
+  lambdaLayerPaths,
   MonitorBundleTarget,
   type IHttpRequester,
   type IMonitorDataModule,
@@ -202,6 +206,31 @@ describe('createLambdaHandler (F48, M16 task 1021)', () => {
     expect(request?.command).toBe('/opt/bin/deno');
     expect(request?.environment).toMatchObject({ DENO_DIR: resolve('/opt/deno-dir') });
     expect(request?.args.at(-1)).toBe(resolve('/opt/sandbox/runscope-shim.ts'));
+  });
+
+  it("passes the mirror the layer's DENO_DIR was cached against to Deno", async () => {
+    const layer = mkdtempSync(join(tmpdir(), 'stainlex-lambda-layer-'));
+    try {
+      const layerDenoDirectory = join(layer, lambdaLayerPaths.denoDirectory, '..', 'deno-dir');
+      mkdirSync(layerDenoDirectory, { recursive: true });
+      writeFileSync(join(layerDenoDirectory, denoRegistryRecordName), 'http://127.0.0.1:4874/');
+      const { adapters, processRequests } = fakeAdapters();
+      const denoPath = join(layerDenoDirectory, '..', 'bin', 'deno');
+      const handler = createLambdaHandler(
+        fakeData([buildSpecCheckFile({ name: 'a', script: 'log(1)' })], true),
+        fakeEnvironment({ ...baseVariables, STAINLEX_TOOLCHAIN_DENO: denoPath }),
+        adapters,
+      );
+
+      await handler();
+
+      expect(processRequests[0]?.environment).toMatchObject({
+        DENO_DIR: resolve(layerDenoDirectory),
+        NPM_CONFIG_REGISTRY: 'http://127.0.0.1:4874/',
+      });
+    } finally {
+      rmSync(layer, { recursive: true, force: true });
+    }
   });
 
   it('fails the cold start when the bundle has scripts and Deno is not named', () => {

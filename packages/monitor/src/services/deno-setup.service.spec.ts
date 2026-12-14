@@ -14,6 +14,7 @@ import { denoPins } from '../constants/deno-pins.constant.js';
 import {
   denoCacheArguments,
   denoCacheLayout,
+  denoRegistryRecordName,
   denoSetupMarkerName,
 } from '../constants/deno-setup.constant.js';
 import type { IDenoPins } from '../interfaces/i-deno-pins.js';
@@ -229,6 +230,9 @@ describe('DenoSetupService (R2, task 1114)', () => {
       'http://127.0.0.1:4874/mirror/',
     );
     expect(heard).toContain('http://127.0.0.1:4874/mirror/chai');
+    expect(readFileSync(join(mirror.denoDirectory, denoRegistryRecordName), 'utf8')).toBe(
+      'http://127.0.0.1:4874/mirror/',
+    );
   });
 
   it('announces a redirect before following it', async () => {

@@ -4,7 +4,12 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { denoPins as pins, extractDenoExecutable, type IDenoPins } from '@stainlex/monitor';
+import {
+  denoPins as pins,
+  denoRegistryRecordName,
+  extractDenoExecutable,
+  type IDenoPins,
+} from '@stainlex/monitor';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { ISeedCommand } from './interfaces/seed-plan.interface.ts';
@@ -526,6 +531,7 @@ describe('the Deno seed', () => {
         zip = buildZip([{ name: 'deno.exe', data: content, deflate: false }]);
         root = mkdtempSync(join(tmpdir(), 'stainlex-seed-deno-spec-'));
         vi.stubEnv('STAINLEX_DENO_DIR', '.cache/deno-dir');
+        vi.stubEnv('NPM_CONFIG_REGISTRY', '');
         crafted = {
           ...pins,
           platforms: pins.platforms.map((entry) => ({
@@ -570,6 +576,22 @@ describe('the Deno seed', () => {
         const plan = planDenoSeed(root, windows, '.cache/deno-dir', crafted);
         expect(readFileSync(join(plan.denoDirectory, '.seed-key'), 'utf8').trim()).toBe(
           plan.cacheKey,
+        );
+        expect(steps[0]?.env?.NPM_CONFIG_REGISTRY).toBe('https://registry.npmjs.org/');
+        expect(readFileSync(join(plan.denoDirectory, denoRegistryRecordName), 'utf8')).toBe(
+          'https://registry.npmjs.org/',
+        );
+      });
+
+      it('caches against NPM_CONFIG_REGISTRY and records it in DENO_DIR, as setup does', async () => {
+        vi.stubEnv('NPM_CONFIG_REGISTRY', 'http://127.0.0.1:4874/mirror');
+        const steps: ISeedCommand[] = [];
+        const record = (step: ISeedCommand): void => void steps.push(step);
+        await seedDeno(root, () => Promise.resolve(zip), windows, record, crafted);
+        const plan = planDenoSeed(root, windows, '.cache/deno-dir', crafted);
+        expect(steps[0]?.env?.NPM_CONFIG_REGISTRY).toBe('http://127.0.0.1:4874/mirror/');
+        expect(readFileSync(join(plan.denoDirectory, denoRegistryRecordName), 'utf8')).toBe(
+          'http://127.0.0.1:4874/mirror/',
         );
       });
     });

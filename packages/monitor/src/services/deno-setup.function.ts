@@ -5,7 +5,9 @@ import { DiagnosticSeverity, type IDiagnostic } from '@stainlex/diagnostics';
 import type { IChildProcessOutcome } from '@stainlex/writer-kit';
 
 import {
+  defaultNpmRegistry,
   denoLibraryRefusalMarkers,
+  denoRegistryRecordName,
   denoSetupMarkerName,
 } from '../constants/deno-setup.constant.js';
 import type { IDenoPins } from '../interfaces/i-deno-pins.js';
@@ -75,16 +77,53 @@ async function isForeignDirectory(
 }
 
 /**
- * Writes each filled directory's marker, the last write of a setup, so only a finished setup is trusted.
+ * Writes each filled directory's marker, the last write of a setup, so only a finished setup is trusted. Just before
+ * the `DENO_DIR`'s marker it records the registry the libraries were cached against ({@link denoRegistryRecordName}),
+ * which the script sandbox reads back.
  *
- * @param target - the directories and the key.
- * @returns once the binary's marker, and the `DENO_DIR`'s unless binary-only, hold the key.
+ * @param target - the directories, the registry and the key.
+ * @returns once the binary's marker, and the `DENO_DIR`'s record and marker unless binary-only, are written.
  */
 export async function writeMarkers(target: IDenoSetupTarget): Promise<void> {
   await writeFile(join(target.binaryDirectory, denoSetupMarkerName), target.setupKey);
   if (target.denoDirectory !== null) {
+    await writeFile(join(target.denoDirectory, denoRegistryRecordName), target.npmRegistry);
     await writeFile(join(target.denoDirectory, denoSetupMarkerName), target.setupKey);
   }
+}
+
+/**
+ * Maps a registry to the form `deno cache` fetches the script libraries from, which setup, the seed and the record
+ * share.
+ *
+ * @param registry - `NPM_CONFIG_REGISTRY` as core's `EnvService.resolveNpmRegistry` reads it, or `null` when unset.
+ * @returns that registry, or {@link defaultNpmRegistry} for `null`, with a trailing slash.
+ */
+export function toNpmRegistryUrl(registry: string | null): string {
+  const chosen = registry ?? defaultNpmRegistry;
+  return chosen.endsWith('/') ? chosen : `${chosen}/`;
+}
+
+/**
+ * Reads the mirror a `DENO_DIR`'s libraries were cached against, from its {@link denoRegistryRecordName}. Deno files
+ * npm packages under the registry's host, so a script run offline must name the same registry to find them.
+ *
+ * @param denoDirectory - the `DENO_DIR`.
+ * @returns the recorded registry, or `null` when it is {@link defaultNpmRegistry} or there is no record (a cache from
+ *   before the record, taken to be npm's own).
+ * @throws the read error when the record exists but cannot be read.
+ */
+export async function readRecordedMirror(denoDirectory: string): Promise<string | null> {
+  let registry: string;
+  try {
+    registry = (await readFile(join(denoDirectory, denoRegistryRecordName), 'utf8')).trim();
+  } catch (error) {
+    if (error instanceof Error && 'code' in error && error.code === 'ENOENT') {
+      return null;
+    }
+    throw error;
+  }
+  return registry === defaultNpmRegistry ? null : registry;
 }
 
 /**

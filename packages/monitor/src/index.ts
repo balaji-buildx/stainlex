@@ -274,8 +274,10 @@ export {
   denoCacheModuleFileName,
   denoChildEnvironment,
   denoLambdaPlatform,
+  denoRegistryRecordName,
 } from './constants/deno-setup.constant.js';
 export { extractDenoExecutable } from './services/deno-archive.function.js';
+export { toNpmRegistryUrl } from './services/deno-setup.function.js';
 export type { IDenoSetupEnvironment } from './interfaces/i-deno-setup-environment.js';
 export type { IDenoSetupListener } from './interfaces/i-deno-setup-listener.js';
 export type { IDenoSetupOutcome } from './interfaces/i-deno-setup-outcome.js';
