@@ -62,20 +62,46 @@ const waitOnTimer: WaitFunction = (delayMs) =>
   });
 
 /**
- * Chooses the wait before retry number `retry` (1 for the first): the response's `Retry-After` seconds when it
- * gives a number, capped at `longestRetryDelayMs`, else the doubling backoff.
+ * Chooses the wait before retry number `retry` (1 for the first): the `Retry-After` seconds when the response gives
+ * a number, capped at `longestRetryDelayMs`, else the doubling backoff.
  *
- * @param response - the retryable response.
+ * @param retryAfter - the response's `Retry-After` header, or `null` when there is none or no response came back.
  * @param retry - which retry this wait comes before, from 1.
  * @returns the wait in milliseconds.
  */
-function resolveRetryDelayMs(response: Response, retry: number): number {
-  const retryAfterSeconds = Number(response.headers.get('retry-after'));
+function resolveRetryDelayMs(retryAfter: string | null, retry: number): number {
+  const retryAfterSeconds = Number(retryAfter);
   const hasRetryAfter = Number.isFinite(retryAfterSeconds) && retryAfterSeconds > 0;
   if (hasRetryAfter) {
     return Math.min(retryAfterSeconds * 1000, longestRetryDelayMs);
   }
   return firstRetryDelayMs * 2 ** (retry - 1);
+}
+
+/**
+ * Fetches a URL, retrying a failed connection or a retryable status (`retryableStatuses`) with backoff, up to
+ * `downloadAttempts` tries in all. The last try's outcome stands: its response, or its connection error.
+ *
+ * @param url - where to download from.
+ * @param fetchFunction - `fetch` in the script, a stub in tests.
+ * @param headers - request headers.
+ * @param wait - waits between retries.
+ * @returns the first response that is not retryable, or the last try's response.
+ */
+async function fetchWithRetries(
+  url: string,
+  fetchFunction: FetchFunction,
+  headers: Readonly<Record<string, string>>,
+  wait: WaitFunction,
+): Promise<Response> {
+  for (let retry = 1; retry < downloadAttempts; retry += 1) {
+    const response = await fetchFunction(url, { headers }).catch(() => undefined);
+    if (response !== undefined && !retryableStatuses.includes(response.status)) {
+      return response;
+    }
+    await wait(resolveRetryDelayMs(response?.headers.get('retry-after') ?? null, retry));
+  }
+  return fetchFunction(url, { headers });
 }
 
 /**
@@ -86,15 +112,15 @@ function resolveRetryDelayMs(response: Response, retry: number): number {
  * decodes a labelled body, while archive.org serves the archived spec gzip-encoded without always
  * labelling it (R1 §0). Either way the caller hashes the decoded bytes.
  *
- * A rate limit or gateway error (`retryableStatuses`) is retried with backoff, up to `downloadAttempts` tries in
- * all; any other non-2xx status fails at once.
+ * A failed connection, a rate limit or a gateway error is retried with backoff (`fetchWithRetries`); any other
+ * non-2xx status fails at once.
  *
  * @param url - where to download from.
  * @param fetchFunction - `fetch` in the script, a stub in tests.
  * @param headers - request headers, if any.
  * @param wait - waits between retries; a real timer unless a test passes a stub.
  * @returns the decoded bytes.
- * @throws Error when the server answers with a status other than 2xx, after the retries for a retryable one.
+ * @throws Error when the server answers with a status other than 2xx, or the connection fails, after the retries.
  */
 export async function downloadBytes(
   url: string,
@@ -102,15 +128,7 @@ export async function downloadBytes(
   headers: Readonly<Record<string, string>> = {},
   wait: WaitFunction = waitOnTimer,
 ): Promise<Uint8Array> {
-  let response = await fetchFunction(url, { headers });
-  for (
-    let retry = 1;
-    retry < downloadAttempts && retryableStatuses.includes(response.status);
-    retry += 1
-  ) {
-    await wait(resolveRetryDelayMs(response, retry));
-    response = await fetchFunction(url, { headers });
-  }
+  const response = await fetchWithRetries(url, fetchFunction, headers, wait);
   if (!response.ok) {
     throw new Error(`${url} answered ${String(response.status)}.`);
   }

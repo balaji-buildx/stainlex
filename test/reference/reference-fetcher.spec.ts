@@ -159,6 +159,36 @@ describe('reference fetcher: pinned downloads of a reference fixture', () => {
     expect(waits).toEqual([30_000, 120_000]);
   });
 
+  it('retries a failed connection, then downloads', async () => {
+    let calls = 0;
+    const fetchFunction: FetchFunction = () => {
+      calls += 1;
+      return calls === 1
+        ? Promise.reject(new TypeError('fetch failed'))
+        : Promise.resolve(new Response('spec'));
+    };
+    const instantWait: WaitFunction = () => Promise.resolve();
+
+    const bytes = await downloadBytes(specUrl, fetchFunction, {}, instantWait);
+
+    expect(new TextDecoder().decode(bytes)).toBe('spec');
+    expect(calls).toBe(2);
+  });
+
+  it('rethrows the connection error of the last of five tries', async () => {
+    let calls = 0;
+    const fetchFunction: FetchFunction = () => {
+      calls += 1;
+      return Promise.reject(new TypeError('fetch failed'));
+    };
+    const instantWait: WaitFunction = () => Promise.resolve();
+
+    await expect(downloadBytes(specUrl, fetchFunction, {}, instantWait)).rejects.toThrow(
+      'fetch failed',
+    );
+    expect(calls).toBe(5);
+  });
+
   it('fails a rate limit that lasts five tries', async () => {
     let calls = 0;
     const fetchFunction: FetchFunction = () => {
