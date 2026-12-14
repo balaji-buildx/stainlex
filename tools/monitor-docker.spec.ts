@@ -38,9 +38,21 @@ const pinnedBaseImage = /^node:24\.22\.2-bookworm-slim@sha256:[0-9a-f]{64}$/u;
 
 describe('the monitor daemon image files', () => {
   it('installs the CLI from the packed tarball and copies no checkout', () => {
-    const install = 'npm install -g --ignore-scripts /tmp/stainlex-cli.tgz';
-    expect(seedStage).toContain(install);
-    expect(runtimeStage).toContain(install);
+    // Unpacked into /opt/stainlex, where `npm ci` installs exactly the package's npm-shrinkwrap.json. An
+    // `npm install <tarball>` re-resolves the tree, because npm honours a dependency's shrinkwrap only when the
+    // registry marks it, and a local tarball is never marked.
+    const install = [
+      'tar -xzf /tmp/stainlex-cli.tgz -C /opt/stainlex --strip-components=1',
+      'cd /opt/stainlex',
+      'npm ci --omit=dev --ignore-scripts',
+      'ln -s /opt/stainlex/dist/stainlex.mjs /usr/local/bin/stainlex',
+    ];
+    for (const stage of [seedStage, runtimeStage]) {
+      for (const step of install) {
+        expect(stage).toContain(step);
+      }
+    }
+    expect(dockerfileInstructions).not.toMatch(/npm (?:install|i)\b[^\n]*\.tgz/u);
     // The build context is docker/monitor/: only the tarball and the health script are taken from it.
     const contextSources = [
       ...dockerfileInstructions.matchAll(/^COPY (?!--from=)(?:--\S+ )*(\S+) /gmu),
