@@ -20,7 +20,7 @@ stainlex monitor bundle [flags]
 
 - `--target <target>`
 
-  the serverless runner to bundle for
+  the serverless runner to bundle for (required)
 
   Choices: aws-lambda, awsLambda, cloudflare-workers, cloudflareWorkers
 

@@ -20,7 +20,7 @@ stainlex monitor init [flags]
 
 - `--target <target>`
 
-  what to write the deploy files for
+  what to write the deploy files for (required)
 
   Choices: github, gitlab, aws-lambda, cloudflare-workers, gcp-cloud-run
 

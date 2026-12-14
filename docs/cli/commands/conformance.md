@@ -20,7 +20,7 @@ stainlex conformance [flags]
 
 - `--target <target>`
 
-  the target whose conformance driver runs
+  the target whose conformance driver runs (required)
 
   Required
 
