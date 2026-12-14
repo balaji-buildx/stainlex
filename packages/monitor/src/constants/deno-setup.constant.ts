@@ -45,6 +45,14 @@ export const defaultNpmRegistry = 'https://registry.npmjs.org/';
 /** The marker setup writes last into each directory it fills, holding the setup key; a matching one means set up. */
 export const denoSetupMarkerName = '.seed-key';
 
+/**
+ * The record of the registry the script libraries were cached against, written into the `DENO_DIR` by setup and
+ * `tools/seed-deno.mjs` just before the marker. Deno files npm packages under the registry's host, so the script
+ * sandbox hands that registry back to Deno; the record travels with the `DENO_DIR` into the Lambda layer and the
+ * image. A `DENO_DIR` without one was cached against {@link defaultNpmRegistry}.
+ */
+export const denoRegistryRecordName = '.npm-registry';
+
 /** The pinned lock's file name, in the scratch directory `deno cache` runs in and in each script run's own. */
 export const denoCacheLockFileName = 'deno.lock';
 

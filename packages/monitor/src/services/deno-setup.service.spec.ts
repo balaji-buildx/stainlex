@@ -14,6 +14,7 @@ import { denoPins } from '../constants/deno-pins.constant.js';
 import {
   denoCacheArguments,
   denoCacheLayout,
+  denoRegistryRecordName,
   denoSetupMarkerName,
 } from '../constants/deno-setup.constant.js';
 import type { IDenoPins } from '../interfaces/i-deno-pins.js';
@@ -229,6 +230,23 @@ describe('DenoSetupService (R2, task 1114)', () => {
       'http://127.0.0.1:4874/mirror/',
     );
     expect(heard).toContain('http://127.0.0.1:4874/mirror/chai');
+    expect(readFileSync(join(mirror.denoDirectory, denoRegistryRecordName), 'utf8')).toBe(
+      'http://127.0.0.1:4874/mirror/',
+    );
+  });
+
+  it('refuses a registry that is not a URL before fetching anything', async () => {
+    const runner = new RecordingDenoCacheRunner();
+    const heard: string[] = [];
+    const invalid = createEnvironment({ npmRegistry: 'not a url' });
+    const outcome = await createService(runner, pins, invalid).setUp(
+      createRequest(),
+      { onFetch: (url: string): void => void heard.push(url) },
+      signal,
+    );
+    expect(outcome.diagnostics.map(({ code }) => code)).toEqual(['Monitor/DenoSetupFailed']);
+    expect(outcome.diagnostics[0]?.message).toContain('"not a url" is not an http or https URL');
+    expect([heard, runner.requests, handle.listRecordedRequests()]).toEqual([[], [], []]);
   });
 
   it('announces a redirect before following it', async () => {

@@ -10,7 +10,10 @@
 //      scratch directory and runs `deno cache --frozen` once for a module importing the four `npm:` script
 //      libraries (S18) into the repo-local `DENO_DIR` that `STAINLEX_DENO_DIR` names (default
 //      `.cache/deno-dir/`), with `DENO_NO_UPDATE_CHECK=1`. Frozen, Deno refuses any package or integrity the
-//      lock does not already hold (spike 1110, F48 note of 2026-12-13).
+//      lock does not already hold (spike 1110, F48 note of 2026-12-13). It fetches from `NPM_CONFIG_REGISTRY`
+//      when set (a mirror, D-7) and records that registry, without credentials, in the `DENO_DIR`
+//      (`.npm-registry`), as `monitor setup` does, because Deno files the packages under the registry's host
+//      and the script sandbox must name it.
 //
 // Every run after that is offline: `deno run --no-prompt --cached-only --no-config --lock=<pinned lock> --frozen
 // <script>` with `DENO_DIR` set loads the libraries from the cache (spike 904; the lock since task 1132, because a
@@ -34,7 +37,11 @@ import {
   denoCacheModuleFileName,
   denoChildEnvironment,
   denoPins,
+  denoRegistryRecordName,
   extractDenoExecutable,
+  findRegistryRefusal,
+  toNpmRegistryUrl,
+  toRegistryRecord,
 } from '@stainlex/monitor';
 
 import {
@@ -179,8 +186,9 @@ async function fetchArchive(url) {
 
 /**
  * Clears the `DENO_DIR` marker so a failed re-seed never leaves a trusted marker beside a bad cache, downloads and
- * verifies Deno, caches the libraries into `DENO_DIR` online against the pinned lock with `deno cache --frozen`, and
- * records the key in both.
+ * verifies Deno, caches the libraries into `DENO_DIR` online against the pinned lock with `deno cache --frozen` from
+ * the registry `NPM_CONFIG_REGISTRY` names (npm's own when unset), records that registry without credentials in
+ * `DENO_DIR` for the script sandbox, and records the key in both.
  *
  * @param {string} repositoryRoot - the stainlex checkout.
  * @param {(url: string) => Promise<Buffer>} [download] - fetches the zip; defaults to `fetch`.
@@ -190,7 +198,8 @@ async function fetchArchive(url) {
  *   the `deno cache` step; defaults to `runStep`.
  * @param {import('@stainlex/monitor').IDenoPins} [pins] - the pins; defaults to `denoPins`.
  * @returns {Promise<string>} the cache key.
- * @throws {Error} when the zip's hash differs (nothing is installed) or `deno cache` fails.
+ * @throws {Error} when `NPM_CONFIG_REGISTRY` is not an http or https URL (nothing is seeded), the
+ *   zip's hash differs (nothing is installed) or `deno cache` fails.
  */
 export async function seedDeno(
   repositoryRoot,
@@ -200,6 +209,12 @@ export async function seedDeno(
   pins = denoPins,
 ) {
   const plan = planDenoSeed(repositoryRoot, host, undefined, pins);
+  const configuredRegistry = new EnvService().resolveNpmRegistry();
+  const registryRefusal = findRegistryRefusal(configuredRegistry);
+  if (registryRefusal !== null) {
+    throw new Error(registryRefusal);
+  }
+  const registry = toNpmRegistryUrl(configuredRegistry);
   rmSync(join(plan.denoDirectory, KEY_MARKER), { force: true });
   const archive = await download(plan.archiveUrl);
   verifyDenoArchive(archive, plan.archiveSha256);
@@ -216,11 +231,12 @@ export async function seedDeno(
       command: plan.executablePath,
       args: [...denoCacheArguments],
       cwd: scratchDirectory,
-      env: { DENO_DIR: plan.denoDirectory, ...denoChildEnvironment },
+      env: { DENO_DIR: plan.denoDirectory, NPM_CONFIG_REGISTRY: registry, ...denoChildEnvironment },
     });
   } finally {
     rmSync(scratchDirectory, { recursive: true, force: true });
   }
+  writeFileSync(join(plan.denoDirectory, denoRegistryRecordName), toRegistryRecord(registry));
   markSeeded(plan.binaryDirectory, plan.cacheKey);
   markSeeded(plan.denoDirectory, plan.cacheKey);
   return plan.cacheKey;

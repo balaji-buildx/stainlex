@@ -8,7 +8,6 @@ import type { IProcessRunner } from '@stainlex/writer-kit';
 
 import { denoPins } from '../constants/deno-pins.constant.js';
 import {
-  defaultNpmRegistry,
   denoCacheArguments,
   denoCacheLayout,
   denoCacheLockFileName,
@@ -38,6 +37,8 @@ import {
   replaceDirectory,
   toCacheRefusal,
   toError,
+  toNpmRegistryUrl,
+  toRegistryRefusal,
   writeMarkers,
 } from './deno-setup.function.js';
 
@@ -109,7 +110,9 @@ export class DenoSetupService {
       fetchedUrls.push(url);
       listener.onFetch(url);
     };
-    const diagnostic = await this.install(target, announce, signal);
+    const diagnostic =
+      toRegistryRefusal(target, this.environment.npmRegistry) ??
+      (await this.install(target, announce, signal));
     const diagnostics = diagnostic === null ? [] : [diagnostic];
     return { fetchedUrls, ...paths, isAlreadySetUp: false, diagnostics };
   }
@@ -130,7 +133,6 @@ export class DenoSetupService {
       platformName,
     );
     const executableSuffix = platform.platform === 'win32' ? '.exe' : '';
-    const registry = this.environment.npmRegistry ?? defaultNpmRegistry;
     const keyLines = [
       `deno ${this.pins.version}`,
       platformName,
@@ -143,7 +145,7 @@ export class DenoSetupService {
       binaryDirectory,
       denoPath: join(binaryDirectory, `${denoCacheLayout.executableName}${executableSuffix}`),
       denoDirectory: request.isBinaryOnly ? null : this.environment.denoDirectory,
-      npmRegistry: registry.endsWith('/') ? registry : `${registry}/`,
+      npmRegistry: toNpmRegistryUrl(this.environment.npmRegistry),
       setupKey: createHash('sha256').update(keyLines.join('\n')).digest('hex'),
     };
   }
