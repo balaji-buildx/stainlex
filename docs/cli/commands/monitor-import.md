@@ -7,6 +7,8 @@ group: Monitor
 
 # stainlex monitor import
 
+Convert Runscope tests to check files. It is a group with one subcommand, `monitor import runscope`. It never overwrites a file.
+
 <!-- generated:start -->
 **Usage**
 
@@ -25,16 +27,34 @@ Every command also takes the [global flags](../global-flags.md): `--spec`, `--al
 
 ## Rules
 
-TODO: write this section.
+- Requires the subcommand `runscope`. Nothing else is registered under `monitor import`.
 
 ## Examples
 
-TODO: write this section.
+```sh
+$ stainlex monitor import --help
+Usage: stainlex monitor import [options] [command]
+
+Convert Runscope tests to check files, never over a file.
+
+Options:
+  -h, --help                     display help for command
+
+Commands:
+  runscope [options] [files...]  Convert Runscope export files, or a bucket
+                                 pulled through its API.
+  help [command]                 display help for command
+```
 
 ## Exit codes
 
-TODO: write this section.
+| Code | Meaning |
+|---|---|
+| 0 | The help text was printed. |
+
+Every other code comes from [`monitor import runscope`](monitor-import-runscope.md).
 
 ## See also
 
-TODO: write this section.
+- [`monitor import runscope`](monitor-import-runscope.md)
+- [Migrate Runscope tests to stainlex monitor](../quickstarts/migrate-from-runscope.md)

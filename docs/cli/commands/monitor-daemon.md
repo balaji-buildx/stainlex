@@ -7,6 +7,8 @@ group: Monitor
 
 # stainlex monitor daemon
 
+Run every check when it is due, in this process, until you stop it. It keeps to the schedule of each check, never overlaps two runs, and shuts down on SIGINT or SIGTERM.
+
 <!-- generated:start -->
 **Usage**
 
@@ -39,16 +41,47 @@ Every command also takes the [global flags](../global-flags.md): `--spec`, `--al
 
 ## Rules
 
-TODO: write this section.
+- Requires `--dir` to name an existing directory. Otherwise it is a usage error.
+- Runs only checks that have a `schedule`. A check with no `schedule` never runs.
+- Always posts to Slack. It has no option to turn notifications off.
+- The only monitor command that accepts `--format jsonl`. It prints one compact report per run. Any other format prints one summary line per run.
+- A failed run prints one `error: <message>` line on stderr, whatever the format, and the daemon carries on.
+- Writes `.stainlex/daemon-health.json`, `.stainlex/monitor-state.json` and `.stainlex/reports/`.
+- Uses `HOSTNAME` or `COMPUTERNAME` as the runner label outside CI, unless you set `--label`.
 
 ## Examples
 
-TODO: write this section.
+Run it for a few seconds, then stop it. The `health` check has `schedule: {every: 1m}`:
+
+```sh
+$ stainlex monitor daemon --label docs-demo
+2026-12-14T10:46:06.151Z 1 of 1 checks passed, 0 failed, 0 skipped; Slack: 0 sent, 0 failed
+```
+
+Print one JSON report per run:
+
+```sh
+$ stainlex --format jsonl monitor daemon
+{"schemaVersion":1,"label":"monitor","startedAt":"2026-12-14T10:46:13.360Z","finishedAt":"2026-12-14T10:46:13.377Z","isFailing":false,"checks":[{"name":"health",…
+```
 
 ## Exit codes
 
-TODO: write this section.
+| Code | Meaning |
+|---|---|
+| 2 | Invalid usage, such as a missing check directory. |
+| 3 | An internal fault in stainlex. |
+| 130, 143 | Stopped by SIGINT or SIGTERM. This is how a normal run ends. |
+
+The daemon never exits 0 or 1 by itself.
+
+## JSON output
+
+`--format jsonl` prints one run report per line. Each line follows the run-report schema that [`monitor schema`](monitor-schema.md) prints.
 
 ## See also
 
-TODO: write this section.
+- [`monitor run`](monitor-run.md)
+- [`monitor serve`](monitor-serve.md)
+- [Run your monitor off your production cloud](../../agents/monitor-off-production-cloud.md)
+- [stainlex monitor, a guide for AI agents](../../agents/monitor.md)

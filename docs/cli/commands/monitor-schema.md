@@ -7,6 +7,8 @@ group: Monitor
 
 # stainlex monitor schema
 
+Print the JSON Schema of a check file. With `--report`, print the schema of the run report instead. Use it to validate checks in your editor, or the output of `monitor run --format json`.
+
 <!-- generated:start -->
 **Usage**
 
@@ -27,16 +29,36 @@ Every command also takes the [global flags](../global-flags.md): `--spec`, `--al
 
 ## Rules
 
-TODO: write this section.
+- `--report` prints the run report's schema. It is what `monitor run --format json` prints and `monitor explain` reads.
+- `--format` has no effect. The output is always JSON.
 
 ## Examples
 
-TODO: write this section.
+Print the check-file schema (16 638 bytes):
+
+```sh
+$ stainlex monitor schema
+{"type":"object","additionalProperties":false,"required":["name","steps"],"properties":{"name":{"type":"string","pattern":"^[a-z0-9][a-z0-9-]*$"},"description":{"type":"string"},"environment":{"type":"string",…
+```
+
+Print the run-report schema (8 895 bytes). Its `required` list is `schemaVersion`, `label`, `startedAt`, `finishedAt`, `isFailing`, `checks`, `notifications`, `diagnostics`, and `schemaVersion` is the constant `1`:
+
+```sh
+$ stainlex monitor schema --report
+```
 
 ## Exit codes
 
-TODO: write this section.
+| Code | Meaning |
+|---|---|
+| 0 | The schema was printed. |
+
+## JSON output
+
+The output is JSON Schema.
 
 ## See also
 
-TODO: write this section.
+- [`monitor run`](monitor-run.md)
+- [`monitor explain`](monitor-explain.md)
+- [stainlex monitor, a guide for AI agents](../../agents/monitor.md)

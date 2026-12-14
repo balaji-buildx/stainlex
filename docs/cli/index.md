@@ -64,5 +64,6 @@ order: 1
 
 - [Global flags](global-flags.md)
 - [Commands](commands/index.md)
+- [Quickstarts](quickstarts/index.md)
 
 TODO: list the other topic pages and the later-phase commands.

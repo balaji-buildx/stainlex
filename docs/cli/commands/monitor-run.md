@@ -7,6 +7,8 @@ group: Monitor
 
 # stainlex monitor run
 
+Run the checks once, post the result to Slack, and write the state file and an HTML report. The exit code says whether every check passed, so a CI job can act on it.
+
 <!-- generated:start -->
 **Usage**
 
@@ -63,16 +65,87 @@ Every command also takes the [global flags](../global-flags.md): `--spec`, `--al
 
 ## Rules
 
-TODO: write this section.
+- Takes check names as `[names...]`. With none, it runs every check. An unknown name is a usage error: `error: No check named nosuch (known: health, orders).`
+- Requires `--dir` to name an existing directory. Otherwise it is a usage error.
+- Requires `--runner-interval` to be a whole number and one of `s`, `m`, `h` or `d`, for example `15m`.
+- `--due` runs only the checks whose schedule is due. A check with no `schedule` is never due, so it runs none.
+- `--environment` overrides each check's own environment. A name that is not in `environments.yml` or the SDK model skips the check with a `Monitor/EnvironmentUnknown` error.
+- `--no-notify` posts nothing to Slack.
+- `--no-report-file` writes no HTML report. `--report-file` names the file; the default is `.stainlex/monitor-report.html`.
+- Writes the state file named by `--state`; the default is `.stainlex/monitor-state.json`.
+- Posts to Slack only when a check has a `slack.webhook` that is exactly one `{{env.NAME}}` reference.
+- The only command that accepts `--format junit`. `--format jsonl` is refused.
+- The first SIGINT or SIGTERM sends nothing and writes no file.
 
 ## Examples
 
-TODO: write this section.
+Run two checks. `health` passes and `orders` fails:
+
+```sh
+$ stainlex monitor run
+PASS health (21 ms)
+FAIL orders (22 ms)
+  orders failed at step 1 of 1: GET http://127.0.0.1:4599/orders (attempt 1 of 1)
+  • status equals 200: expected equals 200, got 500
+  • Response: 500 in 16 ms
+    {"error":"database unavailable"}
+1 of 2 checks passed, 1 failed, 0 skipped; Slack: 0 sent, 0 failed
+```
+
+Print JUnit XML for a CI test report:
+
+```sh
+$ stainlex monitor run --format junit
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="monitor" tests="2" failures="1" time="0.049">
+  <testsuite name="health" tests="1" failures="0" skipped="0" time="0.024">
+    <testcase name="1. GET http://127.0.0.1:4599/health" classname="health" time="0.021"/>
+  </testsuite>
+  <testsuite name="orders" tests="1" failures="1" skipped="0" time="0.025">
+    <testcase name="1. GET http://127.0.0.1:4599/orders" classname="orders" time="0.019">
+      <failure message="status equals 200: expected equals 200, got 500" type="assertion">status equals 200: expected equals 200, got 500
+Response: 500 in 19 ms
+{&quot;error&quot;:&quot;database unavailable&quot;}</failure>
+    </testcase>
+  </testsuite>
+</testsuites>
+```
+
+Run one check and print the report as JSON:
+
+```sh
+$ stainlex monitor run health --format json
+{
+  "schemaVersion": 1,
+  "label": "monitor",
+  "startedAt": "2026-12-14T10:44:27.486Z",
+  "finishedAt": "2026-12-14T10:44:27.514Z",
+  "isFailing": false,
+  "checks": [ { "name": "health", "file": "monitors/health.monitor.yml", "status": "passed", "attempts": 1, "maxAttempts": 1, "durationMs": 14.9, "steps": […], "recovered": false, "missedRuns": 0, "overlapSkipped": 0 } ],
+  "notifications": [],
+  "diagnostics": []
+}
+```
 
 ## Exit codes
 
-TODO: write this section.
+| Code | Meaning |
+|---|---|
+| 0 | Every check passed, or was skipped by its schedule. |
+| 1 | A check failed, a Slack message was not delivered, or a `Monitor/*` error was raised. |
+| 2 | Invalid usage: an unknown check name, a bad `--runner-interval`, or a missing check directory. |
+| 3 | An internal fault in stainlex. |
+| 130, 143 | Interrupted by SIGINT or SIGTERM. |
+
+## JSON output
+
+`--format json` prints the run report, with `schemaVersion: 1`. Its schema is the one [`monitor schema`](monitor-schema.md) prints for a report. [`monitor explain`](monitor-explain.md) reads this report.
 
 ## See also
 
-TODO: write this section.
+- [`monitor explain`](monitor-explain.md)
+- [`monitor daemon`](monitor-daemon.md)
+- [`monitor init`](monitor-init.md)
+- [`monitor schema`](monitor-schema.md)
+- [API monitoring CLI quickstart](../quickstarts/monitor.md)
+- [stainlex monitor, a guide for AI agents](../../agents/monitor.md)
