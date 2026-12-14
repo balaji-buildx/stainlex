@@ -4,11 +4,13 @@
 // THIS SCRIPT USES THE NETWORK. It is the only place the release install's inputs are fetched, each by pinned
 // version and hash:
 //
-//   1. packs the CLI (`packCli`, task 1107) and runs `npm install --cache .cache/npm-release` of that tarball into a
-//      throwaway directory, so the published package's whole dependency tree is in that npm cache. The shrinkwrap
-//      carries no `resolved` field, so npm takes each package from the registry by name and version and checks it
-//      against the shrinkwrap's integrity; the seed then reads the installed tree's hidden lockfile and refuses any
-//      package whose integrity is not the shrinkwrap's;
+//   1. packs the CLI (`packCli`, task 1107) and runs `npm ci --cache .cache/npm-release` in the packed package, where
+//      the shrinkwrap is a root lockfile, so the npm cache holds exactly the shrinkwrapped tree. It never installs
+//      the tarball itself: npm honours a dependency's shrinkwrap only when the registry's packument says
+//      `_hasShrinkwrap: true`, so `npm install <tarball>` re-resolves the tree afresh. The shrinkwrap carries no
+//      `resolved` field, so npm takes each package from the registry by name and version and checks it against
+//      the shrinkwrap's integrity; the seed then reads the installed tree's hidden lockfile and refuses any
+//      package whose version or integrity is not the shrinkwrap's;
 //   2. keeps the pinned Deno zips for this host and for linux-x64 as `.cache/deno-archive/<asset>`, each checked
 //      against its pinned SHA-256;
 //   3. keeps the packument and the tarball of every package of the pinned Deno lock under `.cache/deno-registry/`
@@ -34,7 +36,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { denoPins } from '@stainlex/monitor';
 
 import { buildReleaseManifest } from '../apps/cli/tools/release-manifest.mjs';
-import { findNpmCli, packCli } from '../apps/cli/tools/pack-cli.mjs';
+import { packCli } from '../apps/cli/tools/pack-cli.mjs';
+import { findNpmCli } from './lib/npm-cli.mjs';
 import { computeCacheKey, markSeeded, requireSeeded, runStep } from './lib/seed-cache.mjs';
 import { verifyDenoArchive } from './seed-deno.mjs';
 
@@ -236,7 +239,7 @@ function toPackageName(path) {
  * the shrinkwrap names (it has no `resolved` field to say where from) fails the seed instead of filling the cache.
  * Packages are matched by name and version, not by path, because npm may nest or hoist them differently.
  *
- * @param {string} projectDirectory - the throwaway project the tarball was installed into.
+ * @param {string} projectDirectory - the packed package the shrinkwrapped tree was installed into.
  * @param {import('../apps/action/tools/toolchain-lockfile.mjs').IToolchainPackageLock} shrinkwrap - the published
  *   package's shrinkwrap.
  * @throws {Error} listing every installed package the shrinkwrap does not hold at that version and integrity.
@@ -353,22 +356,19 @@ export async function seedReleaseInstall(repositoryRoot, overrides = {}) {
   const scratchDirectory = mkdtempSync(join(tmpdir(), 'stainlex-seed-release-install-'));
   try {
     const packed = await pack(join(scratchDirectory, 'package'));
-    const projectDirectory = join(scratchDirectory, 'project');
-    mkdirSync(projectDirectory);
     runInstall({
       command: 'npm',
       args: [
-        'install',
+        'ci',
         '--cache',
         plan.npmCacheDirectory,
         '--ignore-scripts',
         '--no-audit',
         '--no-fund',
-        packed.tarballPath,
       ],
-      cwd: projectDirectory,
+      cwd: packed.packageDirectory,
     });
-    verifyInstalledTree(projectDirectory, shrinkwrap);
+    verifyInstalledTree(packed.packageDirectory, shrinkwrap);
   } finally {
     rmSync(scratchDirectory, { recursive: true, force: true });
   }

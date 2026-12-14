@@ -41,6 +41,20 @@ export interface IFakeRegistry {
 export interface IFakeNpmVersion {
   readonly name: string;
   readonly version: string;
+  /** Whether the published tarball holds `npm-shrinkwrap.json`; the registry sets it at publish, never the npm client. */
+  readonly _hasShrinkwrap?: boolean;
+}
+
+/** One tarball `npm publish` attaches to the packument it PUTs. */
+export interface IFakeNpmAttachment {
+  /** The tarball, base64 encoded. */
+  readonly data: string;
+}
+
+/** The packument `npm publish` PUTs: the packument and the tarballs, named `<basename>-<version>.tgz`. */
+export interface IFakeNpmPublishBody extends IFakeNpmPackument {
+  /** The attached tarballs by file name. */
+  readonly _attachments: Readonly<Record<string, IFakeNpmAttachment>>;
 }
 
 /** The slice of an npm packument the fake stores and serves. */

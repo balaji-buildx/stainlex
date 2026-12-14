@@ -305,8 +305,8 @@ export interface IReleaseInstallSeedDependencies {
   /** Downloads a URL's bytes. */
   readonly download: (url: string) => Promise<Buffer>;
   /** Packs the CLI into a directory, as `packCli` does. */
-  readonly packCli: (outDirectory: string) => Promise<Pick<IPackedCli, 'tarballPath'>>;
-  /** Runs `npm install` of the tarball online into the throwaway project, filling the npm cache. */
+  readonly packCli: (outDirectory: string) => Promise<Pick<IPackedCli, 'packageDirectory'>>;
+  /** Runs `npm ci` online in the packed package, filling the npm cache with exactly the shrinkwrapped tree. */
   readonly runInstall: (step: ISeedCommand) => void;
   /** The machine. */
   readonly host: ISeedHost;

@@ -91,6 +91,7 @@ over `data/*.test.ts`) and `pnpm generate`. Merged and deployed only at R8 1179,
   `npx @stainlex/cli monitor setup` then a scripted check; an anonymous `docker pull` and `docker run
   ghcr.io/balaji-buildx/stainlex-monitor:0.1.0`, which becomes healthy; `npm audit signatures` in a scratch project
   shows provenance; `cosign verify` with raw 13's identity; `sha256sum -c SHA256SUMS` against the Release.
+  - `npm view @stainlex/cli@0.1.0 _hasShrinkwrap` prints `true`: npm honours the published shrinkwrap only then.
 - [ ] **1178 Activate trusted publishing (R-20).** If raw 13 (a) confirms a trusted publisher lapses without a
   successful OIDC publish within about 2 days (or leaves it unconfirmed), land a small fix and merge release-please's
   `0.1.1` PR inside that window, then run `release.yml` for `v0.1.1`: the npm job publishes through OIDC with no

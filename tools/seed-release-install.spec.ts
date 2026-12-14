@@ -104,7 +104,7 @@ describe('the release install seed', () => {
       },
       packCli: (outDirectory: string): ReturnType<IReleaseInstallSeedDependencies['packCli']> => {
         mkdirSync(outDirectory, { recursive: true });
-        return Promise.resolve({ tarballPath: join(outDirectory, 'stainlex-cli-0.1.0.tgz') });
+        return Promise.resolve({ packageDirectory: outDirectory });
       },
       runInstall: (step: ISeedCommand): void => {
         mkdirSync(join(step.cwd, 'node_modules'), { recursive: true });
@@ -181,6 +181,24 @@ describe('the release install seed', () => {
     await expect(
       seedReleaseInstall(root, toDependencies({ 'node_modules/a': 'sha512-other' }, served)),
     ).rejects.toThrow(/a@1\.0\.0: installed sha512-other, locked sha512-aaa/u);
+  });
+
+  it('fills the npm cache with npm ci in the packed package, never by installing the tarball', async () => {
+    const steps: ISeedCommand[] = [];
+    const dependencies = toDependencies({ 'node_modules/a': 'sha512-aaa' }, served);
+
+    await seedReleaseInstall(root, {
+      ...dependencies,
+      runInstall: (step: ISeedCommand): void => {
+        steps.push(step);
+        dependencies.runInstall(step);
+      },
+    });
+
+    expect(steps).toHaveLength(1);
+    expect(steps[0]?.args.slice(0, 3)).toEqual(['ci', '--cache', join(root, '.cache/npm-release')]);
+    expect(steps[0]?.args).not.toContain('install');
+    expect(steps[0]?.cwd).toMatch(/package$/u);
   });
 
   it('names pnpm seed:release-install when the seed is missing', async () => {
