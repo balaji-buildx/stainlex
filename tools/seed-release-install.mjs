@@ -44,8 +44,11 @@ import { verifyDenoArchive } from './seed-deno.mjs';
 /** The pnpm script that seeds these caches, named in the failure on a miss. */
 export const seedCommand = 'pnpm seed:release-install';
 
-/** The registry the packages are fetched from, without a trailing slash. */
-const registryUrl = 'https://registry.npmjs.org';
+/**
+ * The registry the packages are fetched from, without a trailing slash. npm keys its cache by URL, so an offline
+ * install from the seeded cache names this registry too (the tarball suite, task 1122).
+ */
+export const registryUrl = 'https://registry.npmjs.org';
 
 /** The npm cache the tarball's install fills, relative to the repository root. */
 const npmCache = '.cache/npm-release';
@@ -418,6 +421,8 @@ export async function seedReleaseInstall(repositoryRoot, overrides = {}) {
         'ci',
         '--cache',
         plan.npmCacheDirectory,
+        '--registry',
+        `${registryUrl}/`,
         '--ignore-scripts',
         '--no-audit',
         '--no-fund',
