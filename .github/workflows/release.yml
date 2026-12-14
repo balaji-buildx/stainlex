@@ -7,7 +7,7 @@ name: Release
 #
 # `rehearse` (default false) is a private rehearsal of the image push and signing before launch (runbook 1173). With
 # it ticked, the image job logs in, pushes, checks the layers, signs and verifies for real, but only to the separate
-# repository `ghcr.io/balaji-buildx/stainlex-monitor-rehearsal`, under the one tag `rehearsal-<run id>`; it never
+# repository `ghcr.io/stainlexhq/stainlex-monitor-rehearsal`, under the one tag `rehearsal-<run id>`; it never
 # touches the real repository. The npm and github-release jobs run their dry-run paths, so one run checks every job: a
 # rehearsal never publishes to npm and never un-drafts. It must run with `dry-run` ticked: the `version` job refuses
 # `rehearse` with `dry-run` unticked.
@@ -229,7 +229,7 @@ jobs:
   # its one tag instead of the real repository's three. `IMAGE_REPOSITORY` is the one place that choice is made.
   #
   # cosign signs with the job's id-token (`id-token: write`), so the certificate's identity is this file at the run's
-  # ref, `https://github.com/balaji-buildx/stainlex/.github/workflows/release.yml@refs/tags/v<version>` (the `version`
+  # ref, `https://github.com/stainlexhq/stainlex/.github/workflows/release.yml@refs/tags/v<version>` (the `version`
   # job refuses any other ref), issued by `https://token.actions.githubusercontent.com`. That is what the docs tell
   # users to pass to `cosign verify`. GHCR takes the job's own `GITHUB_TOKEN` (`packages: write`), so no secret is
   # read. The package starts private; making it public is the runbook's manual step (R-17).
@@ -254,7 +254,7 @@ jobs:
     env:
       # The repository the job pushes to, the one place it is chosen: the public image (R-4), or in a rehearsal the
       # separate rehearsal repository, so a rehearsal can never write the real one.
-      IMAGE_REPOSITORY: ${{ inputs.rehearse && 'ghcr.io/balaji-buildx/stainlex-monitor-rehearsal' || 'ghcr.io/balaji-buildx/stainlex-monitor' }}
+      IMAGE_REPOSITORY: ${{ inputs.rehearse && 'ghcr.io/stainlexhq/stainlex-monitor-rehearsal' || 'ghcr.io/stainlexhq/stainlex-monitor' }}
       # The loaded image the checks run on. It has no registry, so nothing can push it by mistake.
       LOCAL_IMAGE: stainlex-monitor:release-check
       # The image that writes the SBOM attestation on push, pinned (see above) instead of BuildKit's floating default.
@@ -398,7 +398,7 @@ jobs:
         run: |
           set -euo pipefail
           cosign verify "${IMAGE_REPOSITORY}@${DIGEST}" \
-            --certificate-identity "https://github.com/balaji-buildx/stainlex/.github/workflows/release.yml@refs/tags/v${VERSION}" \
+            --certificate-identity "https://github.com/stainlexhq/stainlex/.github/workflows/release.yml@refs/tags/v${VERSION}" \
             --certificate-oidc-issuer https://token.actions.githubusercontent.com
 
   # Attaches the `build` job's tarball and `SHA256SUMS` to the draft Release release-please created on the tag

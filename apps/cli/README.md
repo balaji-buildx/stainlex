@@ -4,7 +4,7 @@ Stainlex is an open-source SDK generator with the full functionality of Stainles
 `stainless.yml` natively, and it adopts existing Stainless-generated SDK repositories with their custom code
 intact.
 
-Source, docs and issues: <https://github.com/balaji-buildx/stainlex>.
+Source, docs and issues: <https://github.com/stainlexhq/stainlex>.
 
 ## Install
 
@@ -35,7 +35,7 @@ pnpm and yarn ignore a shrinkwrap file and resolve the dependency ranges in `pac
 | `stainlex adopt` | Adopts an existing Stainless-generated SDK repository, keeping its custom code. |
 
 Run `stainlex <command> --help` for each command's flags. The full documentation is at
-<https://github.com/balaji-buildx/stainlex>.
+<https://github.com/stainlexhq/stainlex>.
 
 ## Monitor quick start
 
@@ -49,7 +49,7 @@ stainlex monitor run               # run the checks once
 stainlex monitor init --target github   # write the workflow that runs them on a schedule
 ```
 
-To run the checks as a service, use the image `ghcr.io/balaji-buildx/stainlex-monitor` (linux/amd64 only).
+To run the checks as a service, use the image `ghcr.io/stainlexhq/stainlex-monitor` (linux/amd64 only).
 
 ## Verify a release
 
@@ -65,8 +65,8 @@ npm audit signatures
 **The monitor image.** It is signed keyless with cosign. Verify the signature of the release you pulled:
 
 ```sh
-cosign verify ghcr.io/balaji-buildx/stainlex-monitor:<version> \
-  --certificate-identity "https://github.com/balaji-buildx/stainlex/.github/workflows/release.yml@refs/tags/v<version>" \
+cosign verify ghcr.io/stainlexhq/stainlex-monitor:<version> \
+  --certificate-identity "https://github.com/stainlexhq/stainlex/.github/workflows/release.yml@refs/tags/v<version>" \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
 
@@ -77,16 +77,16 @@ sha256sum -c SHA256SUMS        # Linux
 shasum -a 256 -c SHA256SUMS    # macOS
 ```
 
-To report a vulnerability, see the [security policy](https://github.com/balaji-buildx/stainlex/blob/main/SECURITY.md).
+To report a vulnerability, see the [security policy](https://github.com/stainlexhq/stainlex/blob/main/SECURITY.md).
 
 ## Licence
 
 Stainlex is licensed under the GNU Affero General Public License, version 3 or (at your option) any later
-version: <https://github.com/balaji-buildx/stainlex/blob/main/LICENSE>.
+version: <https://github.com/stainlexhq/stainlex/blob/main/LICENSE>.
 
 **Generated output is not covered by the AGPL.** Every file stainlex writes into an SDK, artefact or
 repository it builds is yours to use under the licence your configuration names, or Apache-2.0 if it names
-none. See <https://github.com/balaji-buildx/stainlex/blob/main/LICENSE-EXCEPTION>.
+none. See <https://github.com/stainlexhq/stainlex/blob/main/LICENSE-EXCEPTION>.
 
 ## Privacy
 

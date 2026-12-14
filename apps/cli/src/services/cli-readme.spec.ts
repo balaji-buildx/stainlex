@@ -57,7 +57,7 @@ describe('the npm README', () => {
 
   it('links SECURITY.md from both READMEs', () => {
     expect(repositoryReadme).toContain('](SECURITY.md)');
-    expect(readme).toContain('](https://github.com/balaji-buildx/stainlex/blob/main/SECURITY.md)');
+    expect(readme).toContain('](https://github.com/stainlexhq/stainlex/blob/main/SECURITY.md)');
   });
 
   it('documents the cosign identity of the release workflow run on a version tag', () => {

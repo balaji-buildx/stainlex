@@ -66,7 +66,7 @@ over `data/*.test.ts`) and `pnpm generate`. Merged and deployed only at R8 1179,
 
 - [ ] **1170 Pre-flight.** 1156 green and the release branch merged to `main`; R0.1's search result recorded (D140);
   the names ruled (1154); R0.6's `npm-first-publish` Environment exists; the website lane's PR open, not merged.
-- [ ] **1171 Public.** Make `balaji-buildx/stainlex` public; enable private vulnerability reporting (D-16); check the
+- [ ] **1171 Public.** Make `stainlexhq/stainlex` public; enable private vulnerability reporting (D-16); check the
   manifest's `repository` (exact case) and the README links resolve.
   - Create a tag ruleset on `v*`: only the release flow (release-please) may create a matching tag, and no one may
     move (update or force-push) or delete one, so `release.yml`'s plain-tag check stands for a tag nobody can retarget.
@@ -80,7 +80,7 @@ over `data/*.test.ts`) and `pnpm generate`. Merged and deployed only at R8 1179,
     nothing uploaded or un-drafted. The npm job asks for the `npm-first-publish` Environment approval; approve it
     (no token exists yet, and a dry run publishes nothing);
   - the image job pushes, checks the layers, signs and verifies against
-    `ghcr.io/balaji-buildx/stainlex-monitor-rehearsal`, tag `rehearsal-<run id>`. The signing leaves a permanent
+    `ghcr.io/stainlexhq/stainlex-monitor-rehearsal`, tag `rehearsal-<run id>`. The signing leaves a permanent
     public Rekor transparency-log entry for the rehearsal digest; that is expected and cannot be removed.
   Every job passes, and nothing reaches npm, the real image repository or the Release. Then delete the
   `stainlex-monitor-rehearsal` package on GitHub: Packages → Package settings → Delete.
@@ -93,14 +93,14 @@ over `data/*.test.ts`) and `pnpm generate`. Merged and deployed only at R8 1179,
   the same bytes (`SHA256SUMS` against `npm view @stainlex/cli@0.1.0 dist.integrity` otherwise).
 - [ ] **1175 Revoke and hand over.** As soon as the npm job is green: delete `NPM_TOKEN` from the Environment and
   revoke the token on npmjs.com. Then `@stainlex/cli` → Settings → Trusted publisher: GitHub Actions,
-  `balaji-buildx/stainlex`, workflow `release.yml`, environment `npm-first-publish`, with publish permission granted
+  `stainlexhq/stainlex`, workflow `release.yml`, environment `npm-first-publish`, with publish permission granted
   if raw 13 (a) says it is explicit; set publishing access to "Require 2FA and disallow tokens".
 - [ ] **1176 The image goes public (R-17).** Right after the first push, the same day as 1171: the
   `stainlex-monitor` package on GitHub → Package settings → Change visibility → Public (irreversible); link it to the
   repository.
 - [ ] **1177 Verify.** `npx @stainlex/cli --version` prints `0.1.0` on Windows, macOS (by hand, R-11) and Linux;
   `npx @stainlex/cli monitor setup` then a scripted check; an anonymous `docker pull` and `docker run
-  ghcr.io/balaji-buildx/stainlex-monitor:0.1.0`, which becomes healthy; `npm audit signatures` in a scratch project
+  ghcr.io/stainlexhq/stainlex-monitor:0.1.0`, which becomes healthy; `npm audit signatures` in a scratch project
   shows provenance; `cosign verify` with raw 13's identity; `sha256sum -c SHA256SUMS` against the Release.
   - `npm view @stainlex/cli@0.1.0 _hasShrinkwrap` prints `true`: npm honours the published shrinkwrap only then.
 - [ ] **1178 Activate trusted publishing (R-20).** If raw 13 (a) confirms a trusted publisher lapses without a

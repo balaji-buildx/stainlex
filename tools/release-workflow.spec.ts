@@ -184,10 +184,10 @@ const imageJob = releaseJobs.find((job) => job.id === 'image');
 const imageSteps = imageJob?.steps ?? [];
 
 /** The public image the release pushes and signs (R-4). */
-const imageRepository = 'ghcr.io/balaji-buildx/stainlex-monitor';
+const imageRepository = 'ghcr.io/stainlexhq/stainlex-monitor';
 
 /** The separate repository a rehearsal pushes to, never the public one. */
-const rehearsalRepository = 'ghcr.io/balaji-buildx/stainlex-monitor-rehearsal';
+const rehearsalRepository = 'ghcr.io/stainlexhq/stainlex-monitor-rehearsal';
 
 /**
  * The condition every publishing step of the image job carries: it runs in a real release or a rehearsal, and a real
@@ -555,7 +555,7 @@ describe('the image job', () => {
     expect(verify?.env.VERSION).toMatch(/^\$\{\{ inputs\.version \}\}$/u);
     expect(verify?.run).toMatch(/cosign verify "\$\{IMAGE_REPOSITORY\}@\$\{DIGEST\}"/u);
     expect(verify?.run).toMatch(
-      /--certificate-identity "https:\/\/github\.com\/balaji-buildx\/stainlex\/\.github\/workflows\/release\.yml@refs\/tags\/v\$\{VERSION\}"/u,
+      /--certificate-identity "https:\/\/github\.com\/stainlexhq\/stainlex\/\.github\/workflows\/release\.yml@refs\/tags\/v\$\{VERSION\}"/u,
     );
     expect(verify?.run).toContain(
       '--certificate-oidc-issuer https://token.actions.githubusercontent.com',

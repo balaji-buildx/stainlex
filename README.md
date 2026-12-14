@@ -184,8 +184,8 @@ The API monitor also ships as a container image that runs `stainlex monitor daem
 already inside:
 
 ```sh
-docker pull ghcr.io/balaji-buildx/stainlex-monitor:0.1.0
-docker run -d --env-file .env -v "$PWD/monitors:/work/monitors:ro" -v monitor-state:/state   ghcr.io/balaji-buildx/stainlex-monitor:0.1.0
+docker pull ghcr.io/stainlexhq/stainlex-monitor:0.1.0
+docker run -d --env-file .env -v "$PWD/monitors:/work/monitors:ro" -v monitor-state:/state   ghcr.io/stainlexhq/stainlex-monitor:0.1.0
 ```
 
 The `.env` file holds the Slack webhook URL and the tokens your checks name. Never commit it. The
@@ -277,8 +277,8 @@ npm audit signatures
 **The monitor image.** It is signed keyless with cosign. Verify the signature of the release you pulled:
 
 ```sh
-cosign verify ghcr.io/balaji-buildx/stainlex-monitor:<version> \
-  --certificate-identity "https://github.com/balaji-buildx/stainlex/.github/workflows/release.yml@refs/tags/v<version>" \
+cosign verify ghcr.io/stainlexhq/stainlex-monitor:<version> \
+  --certificate-identity "https://github.com/stainlexhq/stainlex/.github/workflows/release.yml@refs/tags/v<version>" \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
 

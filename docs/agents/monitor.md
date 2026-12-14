@@ -29,7 +29,7 @@ generated workflows use `.stainlex/cache`), and running it again does nothing:
 stainlex monitor setup
 ```
 
-Or run the container `ghcr.io/balaji-buildx/stainlex-monitor:0.1.0`, which already holds Deno.
+Or run the container `ghcr.io/stainlexhq/stainlex-monitor:0.1.0`, which already holds Deno.
 
 ## 2. Write a check
 

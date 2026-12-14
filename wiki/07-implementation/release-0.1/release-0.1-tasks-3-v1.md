@@ -78,7 +78,7 @@ functionality of Stainless and native `stainless.yml` migration.
   linux/amd64 --load` with `VERSION` and `REVISION`, no attestations (a classic store cannot keep them); (2)
   `smoke-test.sh` (1134) and trivy on the loaded image, failing on a critical CVE; (3) unless `inputs.dry-run`, `docker
   buildx build --push --sbom=true --provenance=mode=max` from the same build cache, tags `0.1.0`, `0.1` and `latest`
-  on `ghcr.io/balaji-buildx/stainlex-monitor`; (4) `cosign sign --yes` the digest that push reports).
+  on `ghcr.io/stainlexhq/stainlex-monitor`; (4) `cosign sign --yes` the digest that push reports).
 - **Tests.** `it('loads, smoke-tests and scans before pushing')` (step order); `it('pushes with SBOM and provenance
   only in the push build')`; `it('pushes three tags: version, minor and latest')`; `it('signs the pushed digest with
   keyless cosign')`; `it('pushes and signs nothing in a dry run')`.
@@ -130,7 +130,7 @@ functionality of Stainless and native `stainless.yml` migration.
 
 ### Task 1151: the repository docs (M)
 - **Files.** `README.md` ("not published to npm yet" → `npm i -g @stainlex/cli` / `npx @stainlex/cli`; a Docker
-  section with `ghcr.io/balaji-buildx/stainlex-monitor:0.1.0`; the "phase 2 complete" badge → the npm version badge;
+  section with `ghcr.io/stainlexhq/stainlex-monitor:0.1.0`; the "phase 2 complete" badge → the npm version badge;
   `node .../apps/cli/dist/main.js` examples → `stainlex`); `docs/agents/monitor.md`, `monitor-serverless.md`,
   `monitor-off-production-cloud.md`, `monitor-steps.md` and `wiki/04-migration/runscope-migration-guide.md` (every
   `pnpm seed:deno` and "until the release bundles them (task 992)" → `stainlex monitor setup`; the image instead of
@@ -167,7 +167,7 @@ functionality of Stainless and native `stainless.yml` migration.
 ### Task 1155: `SECURITY.md` and verifying a release (S)
 - **Files.** `SECURITY.md` (create; D-16's channel, supported versions `0.1.x`, what to report, no bounty);
   `README.md` and `apps/cli/README.md` (a "Verify a release" section: `npm audit signatures`, `cosign verify
-  ghcr.io/balaji-buildx/stainlex-monitor:<version>` with the identity raw 13 gives, `sha256sum -c SHA256SUMS`).
+  ghcr.io/stainlexhq/stainlex-monitor:<version>` with the identity raw 13 gives, `sha256sum -c SHA256SUMS`).
 - **Tests.** `it('links SECURITY.md from both READMEs')` (`tools/readme.spec.ts`, extended).
 - **Commit:** `docs: the security policy and how to verify a release (R7)`. **Depends on:** 1140, 1151.
 

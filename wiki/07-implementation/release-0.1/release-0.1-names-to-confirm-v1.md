@@ -48,7 +48,7 @@ printed in reports and matched by alert rules, so settle it before the release.
 | `writtenAt` (`IDaemonHealth`) | `packages/monitor/src/interfaces/i-daemon-health.ts` | keep | `updatedAt`; `lastPassAt` | ISO 8601 UTC time of the write; `At` is the family of `IClock` times |
 | `staleAfter` (`IDaemonHealth`) | same | keep | `expiresAt`; `healthyUntil` | the time after which the daemon counts as hung; ceiling `daemonHealthCeilingMs` is 300 000 ms |
 | `stainlexVersion` | `packages/core/src/constants/stainlex-version.constant.ts`, exported from `@stainlex/core` | keep | `cliVersion`; `stainlexReleaseVersion` | the one version product code (`generatorVersion` in `core.module.ts`), the bundle and the manifest read; release-please bumps it |
-| `ghcr.io/balaji-buildx/stainlex-monitor` | `apps/cli/README.md`, `docker/monitor/Dockerfile`, `docker/monitor/compose.example.yml`; the release workflow that publishes it is planned (task 1143) | keep | `ghcr.io/balaji-buildx/stainlex`; `ghcr.io/stainlex/monitor` | linux/amd64. An organisation-owned path would outlive the maintainer's account but is a one-way move once users pull the image |
+| `ghcr.io/stainlexhq/stainlex-monitor` | `apps/cli/README.md`, `docker/monitor/Dockerfile`, `docker/monitor/compose.example.yml`; the release workflow that publishes it is planned (task 1143) | keep | `ghcr.io/stainlexhq/stainlex`; `ghcr.io/stainlex/monitor` | linux/amd64. An organisation-owned path would outlive the maintainer's account but is a one-way move once users pull the image |
 
 ## 2. Code names - decided: all kept
 
@@ -95,6 +95,6 @@ to `IMonitorRunOnceSummary`) are not applied.
 |---|---|
 | `STAINLEX_CACHE_DIR`, `STAINLEX_DENO_DIR`, `STAINLEX_DENO_RELEASE_URL` | environment variables users and the image set; a rename breaks their setup |
 | the four `Monitor/Deno*` codes | printed in reports and matched by alert rules |
-| the image name `ghcr.io/balaji-buildx/stainlex-monitor` | users pull it by name; the owner path is one-way |
+| the image name `ghcr.io/stainlexhq/stainlex-monitor` | users pull it by name; the owner path is one-way |
 | `monitor setup` and `--platform` | typed by every user of a script check |
 | `daemon-health.json` and its two fields | a custom `HEALTHCHECK` may read them |

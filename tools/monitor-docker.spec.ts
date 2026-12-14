@@ -37,7 +37,7 @@ const runtimeStage = dockerfileInstructions.slice(dockerfileInstructions.lastInd
 const pinnedBaseImage = /^node:24\.22\.2-bookworm-slim@sha256:[0-9a-f]{64}$/u;
 
 /** The one published image name every file that mentions the monitor image must carry. */
-const monitorImageName = 'ghcr.io/balaji-buildx/stainlex-monitor';
+const monitorImageName = 'ghcr.io/stainlexhq/stainlex-monitor';
 
 describe('the monitor daemon image files', () => {
   it('installs the CLI from the packed tarball and copies no checkout', () => {
@@ -106,7 +106,7 @@ describe('the monitor daemon image files', () => {
     expect(runtimeStage).toMatch(/^ARG VERSION$/mu);
     expect(runtimeStage).toMatch(/^ARG REVISION$/mu);
     expect(runtimeStage).toContain(
-      'org.opencontainers.image.source="https://github.com/balaji-buildx/stainlex"',
+      'org.opencontainers.image.source="https://github.com/stainlexhq/stainlex"',
     );
     expect(runtimeStage).toMatch(/org\.opencontainers\.image\.version="\$\{VERSION\}"/u);
     expect(runtimeStage).toContain('org.opencontainers.image.licenses="AGPL-3.0-or-later"');

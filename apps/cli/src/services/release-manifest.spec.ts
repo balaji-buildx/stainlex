@@ -56,7 +56,7 @@ describe('release-manifest', () => {
     ]);
     expect(manifest.packageJson.bin).toEqual({ stainlex: './dist/stainlex.mjs' });
     expect(manifest.packageJson.publishConfig).toEqual({ provenance: true });
-    expect(manifest.packageJson.repository.url).toContain('github.com/balaji-buildx/stainlex');
+    expect(manifest.packageJson.repository.url).toContain('github.com/stainlexhq/stainlex');
   });
 
   it('roots the shrinkwrap at @stainlex/cli and stainlexVersion', () => {
