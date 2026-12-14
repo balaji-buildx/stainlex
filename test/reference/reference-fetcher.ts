@@ -34,8 +34,49 @@ const listingHeaders: Readonly<Record<string, string>> = {
   'user-agent': 'stainlex-reference-fetch',
 };
 
+/**
+ * The statuses a download retries: a rate limit (archive.org answers 429 when CI jobs fetch the same pinned spec at
+ * once on a cold cache) and the gateway errors a busy host gives. Any other status fails at once.
+ */
+const retryableStatuses: readonly number[] = [429, 502, 503, 504];
+
+/** How many times a download is tried in all before a retryable status fails it. */
+const downloadAttempts = 5;
+
+/** The wait before the first retry; each later retry waits twice as long (10 s, 20 s, 40 s, 80 s). */
+const firstRetryDelayMs = 10_000;
+
+/** The longest wait a `Retry-After` header can ask for. */
+const longestRetryDelayMs = 120_000;
+
 /** Reads one URL, as the global `fetch` does. */
 export type FetchFunction = (url: string, init?: RequestInit) => Promise<Response>;
+
+/** Waits the given milliseconds; a real timer in the scripts, an instant stub in tests. */
+export type WaitFunction = (delayMs: number) => Promise<void>;
+
+/** Waits on a real timer. */
+const waitOnTimer: WaitFunction = (delayMs) =>
+  new Promise((resolve) => {
+    setTimeout(resolve, delayMs);
+  });
+
+/**
+ * Chooses the wait before retry number `retry` (1 for the first): the response's `Retry-After` seconds when it
+ * gives a number, capped at `longestRetryDelayMs`, else the doubling backoff.
+ *
+ * @param response - the retryable response.
+ * @param retry - which retry this wait comes before, from 1.
+ * @returns the wait in milliseconds.
+ */
+function resolveRetryDelayMs(response: Response, retry: number): number {
+  const retryAfterSeconds = Number(response.headers.get('retry-after'));
+  const hasRetryAfter = Number.isFinite(retryAfterSeconds) && retryAfterSeconds > 0;
+  if (hasRetryAfter) {
+    return Math.min(retryAfterSeconds * 1000, longestRetryDelayMs);
+  }
+  return firstRetryDelayMs * 2 ** (retry - 1);
+}
 
 /**
  * Downloads one URL's bytes, decompressing gzip before they are hashed.
@@ -45,18 +86,31 @@ export type FetchFunction = (url: string, init?: RequestInit) => Promise<Respons
  * decodes a labelled body, while archive.org serves the archived spec gzip-encoded without always
  * labelling it (R1 §0). Either way the caller hashes the decoded bytes.
  *
+ * A rate limit or gateway error (`retryableStatuses`) is retried with backoff, up to `downloadAttempts` tries in
+ * all; any other non-2xx status fails at once.
+ *
  * @param url - where to download from.
  * @param fetchFunction - `fetch` in the script, a stub in tests.
  * @param headers - request headers, if any.
+ * @param wait - waits between retries; a real timer unless a test passes a stub.
  * @returns the decoded bytes.
- * @throws Error when the server answers with a status other than 2xx.
+ * @throws Error when the server answers with a status other than 2xx, after the retries for a retryable one.
  */
 export async function downloadBytes(
   url: string,
   fetchFunction: FetchFunction,
   headers: Readonly<Record<string, string>> = {},
+  wait: WaitFunction = waitOnTimer,
 ): Promise<Uint8Array> {
-  const response = await fetchFunction(url, { headers });
+  let response = await fetchFunction(url, { headers });
+  for (
+    let retry = 1;
+    retry < downloadAttempts && retryableStatuses.includes(response.status);
+    retry += 1
+  ) {
+    await wait(resolveRetryDelayMs(response, retry));
+    response = await fetchFunction(url, { headers });
+  }
   if (!response.ok) {
     throw new Error(`${url} answered ${String(response.status)}.`);
   }

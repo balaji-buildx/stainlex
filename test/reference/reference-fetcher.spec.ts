@@ -30,6 +30,7 @@ import {
   isReferenceFixture,
   pinSourceFiles,
   type FetchFunction,
+  type WaitFunction,
 } from './reference-fetcher.ts';
 
 /** The decoded content every stub serves. */
@@ -115,6 +116,75 @@ describe('reference fetcher: pinned downloads of a reference fixture', () => {
     const fetchFunction: FetchFunction = () => Promise.resolve(new Response(null, { status: 404 }));
 
     await expect(downloadBytes(specUrl, fetchFunction)).rejects.toThrow(`${specUrl} answered 404.`);
+  });
+
+  it('retries a rate limit with doubling backoff, then downloads', async () => {
+    const statuses = [429, 503];
+    const fetchFunction: FetchFunction = () => {
+      const status = statuses.shift();
+      return Promise.resolve(
+        status === undefined ? new Response('spec') : new Response(null, { status }),
+      );
+    };
+    const waits: number[] = [];
+    const recordWait: WaitFunction = (delayMs) => {
+      waits.push(delayMs);
+      return Promise.resolve();
+    };
+
+    const bytes = await downloadBytes(specUrl, fetchFunction, {}, recordWait);
+
+    expect(new TextDecoder().decode(bytes)).toBe('spec');
+    expect(waits).toEqual([10_000, 20_000]);
+  });
+
+  it('waits what Retry-After asks, capped at two minutes', async () => {
+    const retryAfters = ['30', '600'];
+    const fetchFunction: FetchFunction = () => {
+      const retryAfter = retryAfters.shift();
+      return Promise.resolve(
+        retryAfter === undefined
+          ? new Response('spec')
+          : new Response(null, { status: 429, headers: { 'retry-after': retryAfter } }),
+      );
+    };
+    const waits: number[] = [];
+    const recordWait: WaitFunction = (delayMs) => {
+      waits.push(delayMs);
+      return Promise.resolve();
+    };
+
+    await downloadBytes(specUrl, fetchFunction, {}, recordWait);
+
+    expect(waits).toEqual([30_000, 120_000]);
+  });
+
+  it('fails a rate limit that lasts five tries', async () => {
+    let calls = 0;
+    const fetchFunction: FetchFunction = () => {
+      calls += 1;
+      return Promise.resolve(new Response(null, { status: 429 }));
+    };
+    const instantWait: WaitFunction = () => Promise.resolve();
+
+    await expect(downloadBytes(specUrl, fetchFunction, {}, instantWait)).rejects.toThrow(
+      `${specUrl} answered 429.`,
+    );
+    expect(calls).toBe(5);
+  });
+
+  it('never retries a status that is not a rate limit or gateway error', async () => {
+    let calls = 0;
+    const fetchFunction: FetchFunction = () => {
+      calls += 1;
+      return Promise.resolve(new Response(null, { status: 404 }));
+    };
+    const instantWait: WaitFunction = () => Promise.resolve();
+
+    await expect(downloadBytes(specUrl, fetchFunction, {}, instantWait)).rejects.toThrow(
+      'answered 404.',
+    );
+    expect(calls).toBe(1);
   });
 
   it('fetches a fixture spec and each pinned file below its cache directory', async () => {
