@@ -218,15 +218,18 @@ export async function installPackedCli(scratchDirectory: string): Promise<IInsta
  * @param installed - the installed CLI.
  * @param cwd - where it runs.
  * @param args - the command line after `stainlex`.
+ * @param environment - the run's own variables, on top of `STAINLEX_CACHE_DIR`, which they may replace.
  * @returns how it ended and what it printed.
  */
 export function runInstalledCli(
   installed: IInstalledCli,
   cwd: string,
   args: readonly string[],
+  environment: Readonly<Record<string, string>> = {},
 ): Promise<IChildProcessOutcome> {
   return runIsolatedNode([installed.binPath, ...args], cwd, {
     STAINLEX_CACHE_DIR: installed.cacheDirectory,
+    ...environment,
   });
 }
 

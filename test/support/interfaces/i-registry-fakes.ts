@@ -21,6 +21,8 @@ export interface IRegistryReply {
   readonly contentType: string;
   /** The body. */
   readonly body: string | Buffer;
+  /** The `Location` header of a redirect; absent on any other reply. */
+  readonly location?: string;
 }
 
 /** A started fake: its origin, its request log and its stop function. */

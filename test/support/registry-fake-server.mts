@@ -72,7 +72,10 @@ export async function startRegistryServer(route: RegistryRouter): Promise<IFakeR
       const reply = await Promise.resolve(route(method, target, body, contentType)).catch(
         (): IRegistryReply => ({ status: 500, contentType: 'text/plain', body: 'fake failed' }),
       );
-      response.writeHead(reply.status, { 'content-type': reply.contentType });
+      response.writeHead(reply.status, {
+        'content-type': reply.contentType,
+        ...(reply.location === undefined ? {} : { location: reply.location }),
+      });
       response.end(reply.body);
     })();
   });
