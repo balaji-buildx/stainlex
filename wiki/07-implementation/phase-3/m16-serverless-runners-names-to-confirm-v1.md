@@ -1,11 +1,13 @@
 ---
 title: M16 serverless runners names to confirm (v1)
 version: 1
-status: environment variables and D1 tables decided by the maintainer 2026-12-12; the rest awaits confirmation
+status: decided by the maintainer 2026-12-14: user-facing names kept (including the `monitor init --ci` alias); internal code names deferred until after 0.1.0 (environment variables and D1 tables were decided 2026-12-12)
 milestone: M16
 ---
 
 # Serverless runners names to confirm (v1)
+
+**Ruling, 2026-12-14.** The maintainer kept every user-facing name on this page: the commands and flags, environment variables, template slots, diagnostic codes, and image and file names. The internal code names (interfaces, constants and functions, with their recommended renames) are **deferred until after 0.1.0**; no rename is applied.
 
 Every new **stainlex** `monitor` name that M16 shipped (F48), with the current choice, alternatives and a
 recommendation, for the maintainer to rule on ([design §19](m16-serverless-runners-design-v1.md), task 1060). Naming is
