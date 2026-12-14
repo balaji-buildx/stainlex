@@ -36,7 +36,11 @@ export class MonitorDaemonCommandService {
       .command('daemon')
       .description('Run every check when it is due, until interrupted.')
       .option('--dir <dir>', 'the directory of the check files', monitorDefaultCheckDirectory)
-      .option('--state <file>', 'the state file', monitorDefaultStatePath)
+      .option(
+        '--state <file>',
+        "the file that keeps each check's last status and run time between runs",
+        monitorDefaultStatePath,
+      )
       .option('--environment <name>', "the environment to run in (default: each check's own)")
       .option('--label <text>', 'the label the report and the Slack header carry')
       .action(async (options: IMonitorDaemonCommandOptions, command: Command) => {

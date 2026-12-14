@@ -46,7 +46,7 @@ export class MonitorServeCommandService {
       .option('--dir <dir>', 'the directory of the check files', monitorDefaultCheckDirectory)
       .option(
         '--state <file|gs://bucket/object>',
-        'the state file, or a Cloud Storage object',
+        "the file, or the Cloud Storage object, that keeps each check's last status and run time between runs",
         monitorDefaultStatePath,
       )
       .option(

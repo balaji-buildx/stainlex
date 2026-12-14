@@ -40,7 +40,10 @@ export class MonitorImportCommandService {
       .command('runscope')
       .description('Convert Runscope export files, or a bucket pulled through its API.')
       .argument('[files...]', 'Runscope export files to read')
-      .option('--bucket <key>', 'pull this bucket through the Runscope API')
+      .option(
+        '--bucket <key>',
+        'the key of the Runscope bucket to pull through the API, using the token from --token-env',
+      )
       .option(
         '--token-env <NAME>',
         'the variable that holds the Runscope token',

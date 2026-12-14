@@ -46,7 +46,11 @@ export class MonitorRunCommandService {
       .description('Run the checks once, post to Slack and write the state file.')
       .argument('[names...]', 'the checks to run (default: every check)')
       .option('--dir <dir>', 'the directory of the check files', monitorDefaultCheckDirectory)
-      .option('--state <file>', 'the state file', monitorDefaultStatePath)
+      .option(
+        '--state <file>',
+        "the file that keeps each check's last status and run time between runs",
+        monitorDefaultStatePath,
+      )
       .option('--due', 'run only the checks whose schedule is due', false)
       .option('--environment <name>', "the environment to run in (default: each check's own)")
       .option('--label <text>', 'the label the report and the Slack header carry')
