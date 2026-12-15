@@ -120,6 +120,30 @@ over `data/*.test.ts`) and `pnpm generate`. Merged and deployed only at R8 1179,
 
 ---
 
+## After 0.1.3: the branch model and the lean release (2026-12-15, D141)
+
+Steps 1170-1180 above are the history of 0.1 and stay as written. From 0.1.3 on, releases follow
+[D141](../../06-decisions/decision-log-phase-3.md); `release.yml` no longer runs the full CI.
+
+1. **Develop.** Feature and fix branches open PRs into `develop`; `CI` must pass.
+2. **Freeze.** When `develop` holds what the release should, cut the branch: `git switch -c release/x.y develop`, then
+   push it. CI runs on every push to `release/**`. Only fixes go to the release branch from here; the next
+   features keep landing on `develop`.
+3. **PR to main.** Open a PR from `release/x.y` into `main`. It needs `CI` and `Source branch` green.
+4. **Release PR.** The merge makes release-please open (or update) the `chore(main): release x.y.z` PR on `main`.
+   Merge it: release-please creates the plain tag `vx.y.z` and its draft Release.
+5. **Publish.** The tag push starts `release.yml`, a real release: `version` checks the tag and `stainlexVersion`;
+   `build` packs once; `npm` waits for the `npm-first-publish` Environment's reviewer, then publishes through OIDC with
+   provenance; `image` builds, scans, pushes and signs; `github-release` attaches the assets and un-drafts last.
+6. **Back-merge.** Merge `main` back into `develop` so the version bump and `CHANGELOG.md` reach it.
+7. **Hotfix.** Branch `hotfix/<name>` from `main`, open a PR into `main`, then go to step 4. Back-merge into
+   `develop` and into any open `release/*` branch.
+
+A dry run or a rehearsal is still `gh workflow run Release --ref v<version> -f version=<version>` on an existing tag,
+with `dry-run` ticked (and `rehearse` for the image rehearsal).
+
+---
+
 ## Acceptance coverage
 
 | Roadmap stage, check or decision | Tasks |

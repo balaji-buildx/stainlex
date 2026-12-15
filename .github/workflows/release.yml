@@ -1,43 +1,44 @@
 name: Release
 
-# Releases stainlex (release 0.1, R5). Run by hand on the release tag that release-please created with its draft
-# Release (R-15), with the version that tag names:
-#   gh workflow run Release --ref v<version> -f version=<version>
-# `dry-run` defaults to true, so a run publishes nothing unless it is unticked on purpose.
+# Releases stainlex (release 0.1, R5; lean since D141). It runs when release-please's release PR is merged into `main`:
+# release-please then creates the plain tag `v<version>` and a draft Release (R-15), and the tag push starts this
+# workflow, which publishes with `dry-run` false. There is no full-CI job here: the release's safety comes from the
+# required `CI` and `Source branch` checks on the PRs into `main` (`ci.yml`, `pr-source-branch.yml`), which a
+# release or hotfix branch passed before its commit reached the tag. Every check that is not the full CI stays.
 #
-# `rehearse` (default false) is a private rehearsal of the image push and signing before launch (runbook 1173). With
-# it ticked, the image job logs in, pushes, checks the layers, signs and verifies for real, but only to the separate
-# repository `ghcr.io/stainlexhq/stainlex-monitor-rehearsal`, under the one tag `rehearsal-<run id>`; it never
-# touches the real repository. The npm and github-release jobs run their dry-run paths, so one run checks every job: a
-# rehearsal never publishes to npm and never un-drafts. It must run with `dry-run` ticked: the `version` job refuses
-# `rehearse` with `dry-run` unticked.
+# By hand, for a dry run or a rehearsal on a tag:
+#   gh workflow run Release --ref v<version> -f version=<version>
+# `dry-run` defaults to true there, so a manual run publishes nothing unless it is unticked on purpose. A tag push
+# has no inputs, so it is a real release: its version is the tag's name without the `v`.
+#
+# `rehearse` (default false) is a private rehearsal of the image push and signing (runbook 1173). With it ticked, the
+# image job logs in, pushes, checks the layers, signs and verifies for real, but only to the separate repository
+# `ghcr.io/stainlexhq/stainlex-monitor-rehearsal`, under the one tag `rehearsal-<run id>`; it never touches the real
+# repository. The npm and github-release jobs run their dry-run paths, so one run checks every job: a rehearsal never
+# publishes to npm and never un-drafts. It must run with `dry-run` ticked: the `version` job refuses `rehearse` with
+# `dry-run` unticked.
 #
 # The tag ref matters beyond the version check: cosign's keyless identity is this file at the run's ref, and the
 # docs tell users to verify the image against `.github/workflows/release.yml@refs/tags/v<version>`.
 #
 # The jobs, each with only the permissions it needs and no credentials kept in any checkout:
-# - `version` refuses a run that is not on the plain tag `refs/tags/v<version>`, or whose version differs from
-#   `stainlexVersion` at that tag;
-# - `gate` is the full CI (`ci.yml`, called as a reusable workflow), which includes the `release-tarball` e2e
-#   shard (task 1123);
+# - `version` resolves the version (the input, or the tag's name on a tag push) and refuses a run that is not on the
+#   plain tag `refs/tags/v<version>`, or whose version differs from `stainlexVersion` at that tag;
 # - `build` packs the tarball once with `pnpm pack:cli` (task 1107), writes `SHA256SUMS` and uploads both as one
 #   artefact. Every later job downloads that artefact and none installs or builds again, so every later job
-#   handles the one file `build` packed, from the same commit CI passed. It is not the tarball CI's own
-#   `release-tarball` shard packed and tested: that shard packs its own copy from the same commit;
+#   handles the one file `build` packed, from the tagged commit;
 # - `npm` checks `SHA256SUMS` and publishes that tarball with provenance (`tools/release/publish-cli-npm.sh`), in
-#   the `npm-first-publish` Environment, the only place the first publish's token is read;
+#   the `npm-first-publish` Environment, through npm trusted publishing (OIDC): no token is stored;
 # - `image` builds the monitor image from that tarball, smoke-tests and scans it, then pushes it to GHCR with an
 #   SBOM and provenance and signs its digest with keyless cosign. A dry run builds and checks, and pushes nothing.
 # - `github-release` attaches the tarball and `SHA256SUMS` to release-please's draft Release and publishes it last,
 #   once `npm` and `image` have succeeded. A dry run uploads nothing and leaves the draft.
 #
 # Every external action is pinned by a full commit SHA: the ones `ci.yml` uses to the commit it uses, the image
-# job's own as its comment says. The gate's `./.github/workflows/ci.yml` is
-# a local reusable workflow, taken from the same commit as this file, so it needs no SHA. Sources, retrieved
-# 2026-12-13: https://docs.github.com/en/actions/how-tos/reuse-automations/reuse-workflows (same commit) and
-# https://docs.github.com/en/actions/reference/workflows-and-actions/reusing-workflow-configurations (the called
-# workflow sees the caller's `github` context, and can only keep or reduce the caller job's token permissions).
+# job's own as its comment says.
 on:
+  push:
+    tags: ['v*']
   workflow_dispatch:
     inputs:
       version:
@@ -71,6 +72,8 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: read
+    outputs:
+      version: ${{ steps.resolve.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -88,11 +91,26 @@ jobs:
             echo "rehearse and an unticked dry-run cannot be combined: a rehearsal publishes only to the rehearsal repository. Tick dry-run to rehearse, or untick rehearse for the real release." >&2
             exit 1
           fi
-      # The input reaches the script only through the environment, never spliced into its text.
+      # A tag push has no inputs: its version is the tag's name without the `v`. The inputs reach the script only
+      # through the environment, never spliced into its text.
+      - name: Resolve the version
+        id: resolve
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          if [[ "${EVENT_NAME}" == 'push' ]]; then
+            version="${GITHUB_REF_NAME#v}"
+          else
+            version="${INPUT_VERSION}"
+          fi
+          echo "version=${version}" >> "${GITHUB_OUTPUT}"
       - name: Check the tag and stainlexVersion
         shell: bash
         env:
-          VERSION: ${{ inputs.version }}
+          VERSION: ${{ steps.resolve.outputs.version }}
         run: |
           set -euo pipefail
           if [[ ! "${VERSION}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
@@ -109,16 +127,9 @@ jobs:
             exit 1
           fi
 
-  gate:
-    name: Full CI
-    needs: version
-    permissions:
-      contents: read
-    uses: ./.github/workflows/ci.yml
-
   build:
     name: Pack the tarball
-    needs: gate
+    needs: version
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -137,7 +148,7 @@ jobs:
         shell: bash
         working-directory: apps/cli/release
         env:
-          VERSION: ${{ inputs.version }}
+          VERSION: ${{ needs.version.outputs.version }}
         run: |
           set -euo pipefail
           tarball="stainlex-cli-${VERSION}.tgz"
@@ -151,22 +162,20 @@ jobs:
         with:
           name: cli-tarball
           path: |
-            apps/cli/release/stainlex-cli-${{ inputs.version }}.tgz
+            apps/cli/release/stainlex-cli-${{ needs.version.outputs.version }}.tgz
             apps/cli/release/SHA256SUMS
           if-no-files-found: error
           retention-days: 7
 
   # Publishes the `build` job's tarball to npm with provenance (R5), through `tools/release/publish-cli-npm.sh`.
   # It runs in the protected `npm-first-publish` Environment (R-19), which has a required reviewer, so a run
-  # waits for approval before this job starts. The one-time `NPM_TOKEN` of the first publish (runbook 1174) is an
-  # Environment secret: this is the only job that reads it, and only the publish step gets it, through `env:`.
-  # Once 1175 deletes it, npm trusted publishing (OIDC) publishes with the job's id-token instead: the trusted
-  # publisher on npmjs.com names this workflow and this Environment. `id-token: write` is needed either way,
-  # because `--provenance` signs with that token.
+  # waits for approval before this job starts. npm trusted publishing (OIDC) publishes with the job's id-token: the
+  # trusted publisher on npmjs.com names this workflow and this Environment, so no token is stored or read.
+  # `--provenance` signs with the same id-token.
   # A rehearsal (always a dry run) runs the dry-run path.
   npm:
     name: Publish to npm
-    needs: build
+    needs: [version, build]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: npm-first-publish
@@ -196,14 +205,13 @@ jobs:
         run: |
           set -euo pipefail
           sha256sum --check --strict SHA256SUMS
-      # The inputs and the token reach the script only through the environment, never spliced into its text.
-      # A dry run passes `--dry-run`, so npm uploads nothing and the script never sets up the token.
+      # The inputs reach the script only through the environment, never spliced into its text. A dry run passes
+      # `--dry-run`, so npm uploads nothing. A tag push has no `dry-run` input, so it is a real publish.
       - name: Publish the tarball
         shell: bash
         env:
-          VERSION: ${{ inputs.version }}
+          VERSION: ${{ needs.version.outputs.version }}
           DRY_RUN: ${{ inputs.dry-run }}
-          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
           set -euo pipefail
           publish_flags=()
@@ -244,7 +252,7 @@ jobs:
   # each digest equalled the floating tag buildx would otherwise use (`buildx-stable-1`, `stable-1`).
   image:
     name: Build, check, push and sign the monitor image
-    needs: build
+    needs: [version, build]
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
@@ -279,7 +287,7 @@ jobs:
       - name: Put the tarball in the build context
         shell: bash
         env:
-          VERSION: ${{ inputs.version }}
+          VERSION: ${{ needs.version.outputs.version }}
         run: |
           set -euo pipefail
           cp "${RUNNER_TEMP}/cli-tarball/stainlex-cli-${VERSION}.tgz" docker/monitor/stainlex-cli.tgz
@@ -293,7 +301,7 @@ jobs:
       - name: Build the image into Docker
         shell: bash
         env:
-          VERSION: ${{ inputs.version }}
+          VERSION: ${{ needs.version.outputs.version }}
           REVISION: ${{ github.sha }}
         run: |
           set -euo pipefail
@@ -333,7 +341,7 @@ jobs:
         if: ${{ !inputs.dry-run || inputs.rehearse }}
         shell: bash
         env:
-          VERSION: ${{ inputs.version }}
+          VERSION: ${{ needs.version.outputs.version }}
           REVISION: ${{ github.sha }}
           REHEARSE: ${{ inputs.rehearse }}
         run: |
@@ -394,7 +402,7 @@ jobs:
         shell: bash
         env:
           DIGEST: ${{ steps.push.outputs.digest }}
-          VERSION: ${{ inputs.version }}
+          VERSION: ${{ needs.version.outputs.version }}
         run: |
           set -euo pipefail
           cosign verify "${IMAGE_REPOSITORY}@${DIGEST}" \
@@ -417,7 +425,7 @@ jobs:
   # A rehearsal (always a dry run) runs the dry-run path: it never uploads or un-drafts.
   github-release:
     name: Attach the assets and publish the release
-    needs: [npm, image]
+    needs: [version, npm, image]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -435,20 +443,20 @@ jobs:
           set -euo pipefail
           sha256sum --check --strict SHA256SUMS
       # The inputs and the token reach the script only through the environment, never spliced into its text.
-      # `inputs.dry-run` counts as a dry run unless it is an explicit `false`.
+      # Only an explicit `true` is a dry run: a tag push has no `dry-run` input, so it is a real release.
       - name: Attach the assets and publish the draft release
         shell: bash
         working-directory: ${{ runner.temp }}/cli-tarball
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          VERSION: ${{ inputs.version }}
+          VERSION: ${{ needs.version.outputs.version }}
           DRY_RUN: ${{ inputs.dry-run }}
         run: |
           set -euo pipefail
           tag="v${VERSION}"
           is_draft="$(gh release view "${tag}" --json isDraft --jq '.isDraft')"
-          if [[ "${DRY_RUN}" != 'false' ]]; then
+          if [[ "${DRY_RUN}" == 'true' ]]; then
             echo "Dry run: the release ${tag} (draft: ${is_draft}) is left as it is and nothing is uploaded."
             exit 0
           fi

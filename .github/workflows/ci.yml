@@ -11,16 +11,20 @@ name: CI
 # Stage 2: `build-and-unit`. Stage 3: `e2e` in four shards, and `determinism` (the Linux build
 # manifest). All on ubuntu: no Windows runners (user, 2026-11-10).
 
-# Run by hand only (user, 2026-11-10: each paid run counts). The local pre-push hook runs the full
-# check on every push; trigger CI at checkpoints with `gh workflow run CI --ref <branch>`.
+# Branch model (D141): feature and fix branches open PRs into `develop`; `release/x.y` is cut from `develop` at code
+# freeze and opens a PR into `main`; `hotfix/*` opens a PR into `main`. This workflow runs on every one of those PRs
+# and on pushes to `release/**` and `hotfix/**`, and by hand with `gh workflow run CI --ref <branch>`. The aggregate
+# job `CI` is the one required status check, and it is what makes a release safe: the tag release-please creates
+# on `main` is a commit that passed it. `release.yml` therefore runs no CI of its own.
 on:
+  pull_request:
+    branches: [main, develop]
+  push:
+    branches: ['release/**', 'hotfix/**']
   # Run the whole pipeline against any branch on demand.
   workflow_dispatch:
-  # The release workflow's `gate` job runs the whole pipeline on the release tag (release 0.1, R5).
-  workflow_call:
 
-# A newer manual run on the same ref cancels the older one. A called workflow sees its caller's `github` context,
-# so the release's gate is grouped under "Release" and a manual run on the same tag never cancels it.
+# A newer run on the same ref cancels the older one.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true

@@ -1,6 +1,6 @@
 ---
 title: Decision log — phase 3
-count: 11
+count: 12
 date: 2026-12-10
 ---
 
@@ -34,6 +34,8 @@ the rest is proposed. Each entry says what it costs if wrong.
 - **D139** holds that serverless runners in the user's own cloud account (AWS Lambda, Cloudflare Workers, Cloud
   Run) keep P8: stainlex ships bundles and deploy files and the user deploys them (approved by the maintainer,
   2026-12-12).
+- **D141** adopts a git-flow branch model (`develop`, `release/x.y`, `hotfix/*`, `main`) and makes `release.yml` lean:
+  it publishes on the `v*` tag release-please creates, with no CI gate of its own (the maintainer, 2026-12-15).
 
 ---
 
@@ -266,3 +268,28 @@ search before publishing; it blocks only on a conflict, and none was found.
 
 **Cost if wrong.** Medium. A later claim would mean renaming the npm package, the image and the site; nothing is
 published under the name until R8 1174.
+
+### D141 — A git-flow branch model, and a lean release
+
+Dated 2026-12-15; ruled by the maintainer on 2026-12-15. Replaces the manual, CI-gated release run of R5.
+
+- **Branches.** Feature and fix branches open PRs into `develop`. At code freeze `release/x.y` is cut from `develop`
+  and opens a PR into `main`. `hotfix/*` opens a PR into `main`. `main` takes pull requests only from `release/*`,
+  `hotfix/*` and release-please's own `release-please--*` branch.
+- **CI.** `ci.yml` runs on pull requests into `main` and `develop`, on pushes to `release/**` and `hotfix/**`, and by
+  hand. It is no longer a reusable workflow. The aggregate job `CI` is the required status check.
+- **Source branch.** Rulesets cannot restrict a pull request's source branch, so a small required check, `Source
+  branch` (`pr-source-branch.yml`), fails a PR into `main` from any other branch.
+- **Release.** `release.yml` keeps its name, its job that publishes in the Environment `npm-first-publish` with
+  `id-token: write`, and every safety check except the full CI. It starts on the push of the plain tag `v<version>`
+  that release-please creates (with a draft Release) when its PR merges into `main`, and by hand for a dry run or a
+  rehearsal. A tag push is a real release. The `gate` job is gone: the release's safety is the required `CI` on the
+  PR into `main`, which the tagged commit passed. The npm job publishes through trusted publishing only, so the
+  script no longer reads `NPM_TOKEN`.
+- **Dependabot** targets `develop`.
+
+**Why.** The release ran the full CI a second time on the tag, and a person had to start it. Gating the PR into
+`main` runs the same checks once, before the commit exists on `main`, and the tag then publishes by itself.
+
+**Cost if wrong.** Low. The branch rules are repository settings and the workflows are small; reverting means
+restoring `gate` and the manual run. A hotfix skips `develop`, so it must be merged back into `develop` after release.

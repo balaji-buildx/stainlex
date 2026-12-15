@@ -27,7 +27,6 @@ const versionCheckStepName = 'Check the tag and stainlexVersion';
 /** The permissions each release job needs, and nothing more (R5: least privilege). */
 const jobPermissions: Readonly<Record<string, IWorkflowValues>> = {
   version: { contents: 'read' },
-  gate: { contents: 'read' },
   build: { contents: 'read' },
   npm: { contents: 'read', 'id-token': 'write' },
   image: { contents: 'read', packages: 'write', 'id-token': 'write' },
@@ -317,7 +316,7 @@ describe('the release workflow', () => {
       (step) => step.uses?.startsWith('actions/upload-artifact@') === true,
     );
     expect(upload?.with.path).toMatch(
-      /^apps\/cli\/release\/stainlex-cli-\$\{\{ inputs\.version \}\}\.tgz$/mu,
+      /^apps\/cli\/release\/stainlex-cli-\$\{\{ needs\.version\.outputs\.version \}\}\.tgz$/mu,
     );
     expect(upload?.with.path).toContain('apps/cli/release/SHA256SUMS');
     expect(build?.steps.some((step) => step.run?.includes('> SHA256SUMS') === true)).toBe(true);
@@ -333,13 +332,46 @@ describe('the release workflow', () => {
     expect(installsAfterBuild.map((job) => job.id)).toEqual([]);
   });
 
-  it('runs the full CI before building', () => {
-    const gate = releaseJobs.find((job) => job.id === 'gate');
-    expect(gate?.uses).toBe('./.github/workflows/ci.yml');
-    expect(gate?.passesSecrets).toBe(false);
-    expect(listJobsAfter(releaseJobs, 'gate')).toContain('build');
-    expect(ciWorkflow.hasIn(['on', 'workflow_call'])).toBe(true);
+  it('has no CI gate: its safety is the required CI on the PR into main', () => {
+    expect(releaseJobs.map((job) => job.id)).not.toContain('gate');
+    expect(releaseJobs.filter((job) => job.needs.includes('gate'))).toEqual([]);
+    expect(releaseJobs.filter((job) => job.uses !== undefined)).toEqual([]);
+    expect(releaseText).not.toContain('./.github/workflows/ci.yml');
+    expect(ciWorkflow.hasIn(['on', 'workflow_call'])).toBe(false);
     expect(ciText).toMatch(/^ {10}- name: release-tarball$/mu);
+  });
+
+  it('runs on a push of a v* tag and by hand', () => {
+    const triggers = findNode(releaseWorkflow.contents, ['on']);
+    expect(isMap(triggers) && triggers.items.map((pair) => readScalar(pair.key))).toEqual([
+      'push',
+      'workflow_dispatch',
+    ]);
+    const tags = findNode(releaseWorkflow.contents, ['on', 'push', 'tags']);
+    expect(isSeq(tags) && tags.items.map((tag) => readScalar(tag))).toEqual(['v*']);
+    expect(findNode(releaseWorkflow.contents, ['on', 'push', 'branches'])).toBeUndefined();
+  });
+
+  it('takes the version from the tag on a tag push, and from the input otherwise', () => {
+    const versionJob = releaseJobs.find((job) => job.id === 'version');
+    const resolve = versionJob?.steps.find((step) => step.id === 'resolve');
+    expect(resolve?.env.INPUT_VERSION).toMatch(/^\$\{\{ inputs\.version \}\}$/u);
+    const outputFile = join(mkdtempSync(join(tmpdir(), 'release-resolve-')), 'output').replaceAll(
+      sep,
+      '/',
+    );
+    const run = (eventName: string, tag: string, input: string): string => {
+      writeFileSync(outputFile, '');
+      const script = `export EVENT_NAME='${eventName}' INPUT_VERSION='${input}' GITHUB_REF_NAME='${tag}' GITHUB_OUTPUT='${outputFile}'
+${resolve?.run ?? ''}`;
+      spawnSync('bash', ['-c', script], { encoding: 'utf8' });
+      return readFileSync(outputFile, 'utf8').trim();
+    };
+    expect(run('push', 'v1.2.3', '')).toBe('version=1.2.3');
+    expect(run('workflow_dispatch', 'v1.2.3', '4.5.6')).toBe('version=4.5.6');
+    expect(
+      versionJob?.steps.find((step) => step.name === versionCheckStepName)?.env.VERSION,
+    ).toMatch(/^\$\{\{ steps\.resolve\.outputs\.version \}\}$/u);
   });
 
   it('refuses a version that differs from stainlexVersion', () => {
@@ -368,31 +400,27 @@ describe('the release workflow', () => {
     const ci = readConcurrency(ciWorkflow);
     expect(release.cancelInProgress).toBe(false);
     expect(release.group).not.toContain('$');
+    expect(ci.cancelInProgress).toBe(true);
     const releaseName = readScalar(findNode(releaseWorkflow.contents, ['name'])) ?? '';
     const ciName = readScalar(findNode(ciWorkflow.contents, ['name'])) ?? '';
-    const refs = ['refs/tags/v0.1.0', 'refs/heads/main', 'refs/heads/release', 'release'];
-    for (const ref of refs) {
-      // The gate's CI run (called from the release) and a CI run started by hand on the same ref.
-      const calledGroup = resolveConcurrencyGroup(ci.group, releaseName, ref);
-      const manualGroup = resolveConcurrencyGroup(ci.group, ciName, ref);
-      expect(calledGroup, ref).not.toBe(release.group.toLowerCase());
-      expect(manualGroup, ref).not.toBe(release.group.toLowerCase());
-      expect(calledGroup, ref).not.toBe(manualGroup);
+    for (const ref of ['refs/tags/v0.1.0', 'refs/heads/main', 'refs/heads/release', 'release']) {
+      expect(resolveConcurrencyGroup(ci.group, ciName, ref), ref).not.toBe(
+        release.group.toLowerCase(),
+      );
     }
-    expect(releaseJobs.filter((job) => job.id !== 'gate').map((job) => job.uses)).not.toContain(
-      './.github/workflows/ci.yml',
-    );
+    expect(releaseName).toBe('Release');
   });
 
-  it('reads NPM_TOKEN only in the npm job, from its environment', () => {
+  it('publishes in the npm-first-publish Environment with OIDC and provenance, and reads no secret', () => {
     expect(npmJob?.environment).toBe('npm-first-publish');
-    expect(releaseText.match(/secrets\./gu)).toEqual(['secrets.']);
-    const tokenSteps = releaseSteps.filter((step) => step.env.NPM_TOKEN !== undefined);
-    expect(tokenSteps).toHaveLength(1);
-    expect(tokenSteps[0]?.env.NPM_TOKEN).toMatch(/^\$\{\{ secrets\.NPM_TOKEN \}\}$/u);
-    expect(npmJob?.steps).toContain(tokenSteps[0]);
-    expect(releaseSteps.filter((step) => step.run?.includes(`\${{`) === true)).toEqual([]);
+    expect(npmJob?.permissions).toEqual({ contents: 'read', 'id-token': 'write' });
+    expect(releaseText).not.toContain('secrets.');
+    expect(releaseText).not.toContain('NPM_TOKEN');
     expect(npmJob?.passesSecrets).toBe(false);
+    expect(
+      readFileSync(join(repositoryRoot, 'tools/release/publish-cli-npm.sh'), 'utf8'),
+    ).toContain('--provenance');
+    expect(releaseSteps.filter((step) => step.run?.includes(`\${{`) === true)).toEqual([]);
   });
 
   it('verifies SHA256SUMS before publishing, and passes --dry-run when dry-run is set', () => {
@@ -405,7 +433,7 @@ describe('the release workflow', () => {
     expect(publishIndex).toBeGreaterThan(verifyIndex);
     expect(steps[publishIndex]?.env.DRY_RUN).toMatch(/^\$\{\{ inputs\.dry-run \}\}$/u);
     expect(steps[publishIndex]?.run).toContain('--dry-run');
-    expect(npmJob?.needs).toEqual(['build']);
+    expect(npmJob?.needs).toEqual(['version', 'build']);
   });
 });
 
@@ -427,12 +455,12 @@ describe('the image job', () => {
       order.join(','),
     ).toBe(true);
     expect([...order].sort((left, right) => left - right)).toEqual(order);
-    expect(imageJob?.needs).toEqual(['build']);
+    expect(imageJob?.needs).toEqual(['version', 'build']);
     const load = imageSteps[findImageStepIndex('--load')];
     expect(load?.run).toContain('--platform linux/amd64');
     expect(load?.run).toMatch(/--build-arg "VERSION=\$\{VERSION\}"/u);
     expect(load?.run).toMatch(/--build-arg "REVISION=\$\{REVISION\}"/u);
-    expect(load?.env.VERSION).toMatch(/^\$\{\{ inputs\.version \}\}$/u);
+    expect(load?.env.VERSION).toMatch(/^\$\{\{ needs\.version\.outputs\.version \}\}$/u);
     expect(load?.env.REVISION).toMatch(/^\$\{\{ github\.sha \}\}$/u);
     expect(load?.run).toMatch(/--tag "\$\{LOCAL_IMAGE\}"/u);
     const smoke = imageSteps[findImageStepIndex('docker/monitor/smoke-test.sh')];
@@ -552,7 +580,7 @@ describe('the image job', () => {
     expect(sign?.if).toMatch(publishConditionPattern);
     expect(verify?.if).toMatch(publishConditionPattern);
     expect(verify?.env.DIGEST).toMatch(/^\$\{\{ steps\.push\.outputs\.digest \}\}$/u);
-    expect(verify?.env.VERSION).toMatch(/^\$\{\{ inputs\.version \}\}$/u);
+    expect(verify?.env.VERSION).toMatch(/^\$\{\{ needs\.version\.outputs\.version \}\}$/u);
     expect(verify?.run).toMatch(/cosign verify "\$\{IMAGE_REPOSITORY\}@\$\{DIGEST\}"/u);
     expect(verify?.run).toMatch(
       /--certificate-identity "https:\/\/github\.com\/stainlexhq\/stainlex\/\.github\/workflows\/release\.yml@refs\/tags\/v\$\{VERSION\}"/u,
@@ -604,12 +632,12 @@ describe('the github-release job', () => {
     expect(publishStep?.run).not.toContain('--clobber');
     expect(publishStep?.run).toContain('grep -qxF');
     expect(publishStep?.env.GH_TOKEN).toMatch(/^\$\{\{ github\.token \}\}$/u);
-    expect(publishStep?.env.VERSION).toMatch(/^\$\{\{ inputs\.version \}\}$/u);
+    expect(publishStep?.env.VERSION).toMatch(/^\$\{\{ needs\.version\.outputs\.version \}\}$/u);
     expect(releaseJob?.permissions).toEqual({ contents: 'write' });
   });
 
   it('publishes the draft only after the npm and image jobs succeed', () => {
-    expect([...(releaseJob?.needs ?? [])].sort()).toEqual(['image', 'npm']);
+    expect([...(releaseJob?.needs ?? [])].sort()).toEqual(['image', 'npm', 'version']);
     const publishingJobs = releaseJobs.filter((job) =>
       job.steps.some((step) => step.run?.includes('--draft=false') === true),
     );
@@ -693,8 +721,8 @@ describe('the github-release job', () => {
   it('leaves the release a draft in a dry run', () => {
     expect(publishStep?.env.DRY_RUN).toMatch(/^\$\{\{ inputs\.dry-run \}\}$/u);
     const script = publishStep?.run ?? '';
-    // Anything but an explicit `false` is a dry run, and it exits before the first upload or edit.
-    expect(script).toContain(`"\${DRY_RUN}" != 'false'`);
+    // Only an explicit `true` is a dry run (a tag push has no input), and it exits before the first upload or edit.
+    expect(script).toContain(`"\${DRY_RUN}" == 'true'`);
     const exitIndex = script.indexOf('exit 0');
     expect(exitIndex).toBeGreaterThan(0);
     expect(exitIndex).toBeLessThan(script.indexOf('gh release upload'));
