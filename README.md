@@ -301,6 +301,14 @@ material, the decisions, and the implementation plans. Read these first:
 3. [Code conventions](wiki/07-implementation/conventions/code-conventions-v1.md) and
    [naming conventions](wiki/07-implementation/conventions/naming-conventions-v1.md)
 
+**Which branch to open a pull request into:**
+
+- Features and fixes go to **`develop`**. Branch from `develop` and open the PR there; `CI` must pass.
+- Releases are cut from `develop` as `release/x.y`, which opens a PR into **`main`**. An urgent fix to a released
+  version is a `hotfix/*` branch from `main` with a PR into `main`.
+- `main` accepts pull requests only from `release/*`, `hotfix/*` and release-please's own branch. A PR into `main` from
+  anywhere else fails the `Source branch` check. The decision is [D141](wiki/06-decisions/decision-log-phase-3.md).
+
 **Development commands:**
 
 | Command | What it runs |

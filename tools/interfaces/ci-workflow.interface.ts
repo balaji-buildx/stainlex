@@ -60,3 +60,22 @@ export interface IWorkflowConcurrency {
   group: string;
   cancelInProgress: boolean;
 }
+
+/** The `branches` and `tags` filters of one `on:` trigger. */
+export interface IWorkflowTriggerFilter {
+  branches?: string[];
+  tags?: string[];
+}
+
+/** A workflow's `on` and `concurrency` and the names of its jobs, as the branch-model specs read them. */
+export interface IWorkflowTriggers {
+  on: {
+    pull_request?: IWorkflowTriggerFilter;
+    push?: IWorkflowTriggerFilter;
+    workflow_dispatch?: null;
+    workflow_call?: null;
+  };
+  concurrency: { group: string; 'cancel-in-progress': boolean };
+  permissions?: IWorkflowValues;
+  jobs: Record<string, { name: string; steps?: IWorkflowStep[] }>;
+}

@@ -13,7 +13,6 @@ import type { IFakeNpmRegistry } from '../test/support/interfaces/i-registry-fak
 import type {
   IPublishRunOptions,
   IPublishRunResult,
-  IRecordedUserConfig,
 } from './interfaces/release-publish.interface.ts';
 
 const repositoryRoot = fileURLToPath(new URL('..', import.meta.url));
@@ -24,14 +23,8 @@ const packageName = '@stainlex/cli';
 const packageVersion = '0.1.0';
 const tarballName = `stainlex-cli-${packageVersion}.tgz`;
 
-/** A token-shaped value no real registry ever issued, so a leak of it is easy to spot. */
-const plantedToken = 'npm_plantedTokenForTheSpecOnly0123456789';
-
 /** A registry nothing listens on: port 9 (discard) is never served on a test machine. */
 const unreachableRegistry = 'http://127.0.0.1:9/';
-
-/** The line the script stops with when the first publish has to be done with the runbook's token. */
-const firstPublishMessage = 'first publish: see the R8 runbook, task 1174';
 
 /**
  * The fake `npm` put first on `PATH`. `--version` answers the pinned npm version; `publish` records
@@ -47,8 +40,6 @@ case "$1" in
     ;;
   publish)
     printf '%s\\n' "$@" > "$FAKE_NPM_RECORD/arguments"
-    printf '%s' "$NPM_CONFIG_USERCONFIG" > "$FAKE_NPM_RECORD/userconfig-path"
-    cat "$NPM_CONFIG_USERCONFIG" > "$FAKE_NPM_RECORD/userconfig-text"
     ;;
   *)
     exec "$REAL_NPM" "$@"
@@ -116,7 +107,7 @@ describe('the npm publish script', () => {
   /**
    * Runs the publish script with bash, its `npm` the fake and its registry the fake registry.
    *
-   * @param options - the token, dry run and tracing for this run.
+   * @param options - the dry run and registry for this run.
    * @returns what the script printed and what the fake `npm publish` was asked to do.
    */
   async function runPublish(options: IPublishRunOptions): Promise<IPublishRunResult> {
@@ -124,9 +115,8 @@ describe('the npm publish script', () => {
     const scriptArguments = [join(workDirectory, tarballName)];
     if (options.dryRun === true) scriptArguments.push('--dry-run');
     let status: number | null = null;
-    const tracing = options.traced === true ? '-x' : '+x';
     // bash puts the fake first on its own PATH, so the path is converted the way bash spells it.
-    const launcher = `PATH="$(cd "$FAKE_NPM_BIN" && pwd):$PATH" exec bash ${tracing} "$@"`;
+    const launcher = `PATH="$(cd "$FAKE_NPM_BIN" && pwd):$PATH" exec bash +x "$@"`;
     const variables: Record<string, string> = {
       FAKE_NPM_BIN: join(workDirectory, 'bin'),
       REAL_NPM: realNpm,
@@ -137,7 +127,6 @@ describe('the npm publish script', () => {
       NPM_CONFIG_CACHE: join(workDirectory, 'cache'),
       NPM_CONFIG_FETCH_RETRIES: '0',
     };
-    if (options.token !== undefined) variables.NPM_TOKEN = options.token;
     // Isolated: no npm setting or token of the machine (or of the pnpm running vitest) reaches the run.
     const environment = new EnvService().resolveIsolatedEnvironment(variables);
     // Run without blocking: the fake registry answers from this same process.
@@ -154,16 +143,10 @@ describe('the npm publish script', () => {
       );
     });
     const argumentsText = readRecord(join(record, 'arguments'));
-    const userConfigPath = readRecord(join(record, 'userconfig-path'));
-    const userConfig: IRecordedUserConfig | undefined =
-      userConfigPath === undefined
-        ? undefined
-        : { path: userConfigPath, text: readRecord(join(record, 'userconfig-text')) ?? '' };
     return {
       status,
       output,
       publishArguments: argumentsText?.trimEnd().split('\n'),
-      publishUserConfig: userConfig,
     };
   }
 
@@ -182,44 +165,29 @@ describe('the npm publish script', () => {
 
   it('skips a version already on the registry', async () => {
     await seedRegistry([packageVersion]);
-    const run = await runPublish({ token: plantedToken });
+    const run = await runPublish({});
     expect(run.status, run.output).toBe(0);
     expect(run.output).toContain(`${packageName}@${packageVersion} is already on the registry`);
     expect(run.publishArguments).toBeUndefined();
   });
 
-  it('stops at the first-publish step when the package does not exist and no token is set', async () => {
-    const run = await runPublish({});
-    expect(run.status).not.toBe(0);
-    expect(run.output).toContain(firstPublishMessage);
-    expect(run.publishArguments).toBeUndefined();
-  });
-
   it('stops, publishing nothing, when the registry cannot be asked', async () => {
-    const run = await runPublish({ token: plantedToken, registry: unreachableRegistry });
+    const run = await runPublish({ registry: unreachableRegistry });
     expect(run.status).not.toBe(0);
-    expect(run.output).toContain(`npm view ${packageName} name failed`);
+    expect(run.output).toContain(`npm view ${packageName}@${packageVersion} version failed`);
     expect(run.publishArguments).toBeUndefined();
   });
 
   it('passes --dry-run and publishes nothing in a dry run', async () => {
-    const run = await runPublish({ token: plantedToken, dryRun: true });
+    const run = await runPublish({ dryRun: true });
     expect(run.status, run.output).toBe(0);
     expect(run.publishArguments).toContain('--dry-run');
-    expect(run.publishUserConfig?.path).toBe(join(workDirectory, 'userconfig'));
     expect(registry.requests.filter((request) => request.method === 'PUT')).toEqual([]);
   });
 
-  it('never prints the token', async () => {
-    await seedRegistry(['0.0.9']);
-    const run = await runPublish({ token: plantedToken, traced: true });
-    expect(run.status, run.output).toBe(0);
-    expect(run.output).not.toContain(plantedToken);
-    const userConfig = run.publishUserConfig;
-    // The literal reference `${NPM_TOKEN}`, which npm expands when it reads the file; never the token.
-    expect(userConfig?.text).toMatch(/^\/\/registry\.npmjs\.org\/:_authToken=\$\{NPM_TOKEN\}\n$/u);
-    expect(userConfig?.path.startsWith(join(workDirectory, 'runner-temp'))).toBe(true);
-    expect(existsSync(userConfig?.path ?? '')).toBe(false);
+  it('reads no token: publishing is trusted publishing only', () => {
+    expect(readFileSync(scriptPath, 'utf8')).not.toContain('NPM_TOKEN');
+    expect(releaseText).not.toContain('NPM_TOKEN');
   });
 
   it('publishes with the npm version F39 pins, installed by the npm job', () => {

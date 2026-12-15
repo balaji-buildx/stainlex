@@ -1,0 +1,19 @@
+# Dependency update PRs go to `develop`, like every other change (D141). `main` only takes release and hotfix
+# branches, so a Dependabot PR aimed at it would fail the `Source branch` check.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    target-branch: develop
+    schedule:
+      interval: weekly
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: develop
+    schedule:
+      interval: weekly
+  - package-ecosystem: docker
+    directory: /docker/monitor
+    target-branch: develop
+    schedule:
+      interval: weekly
