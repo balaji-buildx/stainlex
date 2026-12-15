@@ -600,8 +600,8 @@ importers:
   packages/targets/python:
     dependencies:
       '@astral-sh/ruff-wasm-nodejs':
-        specifier: 0.17.3
-        version: 0.17.3
+        specifier: 0.17.6
+        version: 0.17.6
       '@stainlex/sdk-model':
         specifier: workspace:*
         version: link:../../sdk-model
@@ -680,8 +680,8 @@ packages:
       zod:
         optional: true
 
-  '@astral-sh/ruff-wasm-nodejs@0.17.3':
-    resolution: {integrity: sha512-HDPHxflh9jFmBoOn/2SBP/6lkIMJH70zuzKBBdaaK0czXfR2a1izYsIR2UjR9nETl8clZc1Q6Av8WwariGvlVA==}
+  '@astral-sh/ruff-wasm-nodejs@0.17.6':
+    resolution: {integrity: sha512-gnDU+2SCeO86bgtpn0Hk2xegQS8xztuF7TbLI2obGimoJ/GK5gKfaFbseEFga+Dn+SNf4yLCB2+Plvhj8/o8iA==}
 
   '@aws-sdk/checksums@3.1002.8':
     resolution: {integrity: sha512-ZyhZXsDqSDjJaOeg5w22mjeJK0bb9W2zWURxyDBCBxO1IoaAmKfZtbldEsjZn4TdCYojcfTP2Ei/4gBmma9RzA==}
@@ -3862,7 +3862,7 @@ snapshots:
     dependencies:
       json-schema-to-ts: 3.1.1
 
-  '@astral-sh/ruff-wasm-nodejs@0.17.3': {}
+  '@astral-sh/ruff-wasm-nodejs@0.17.6': {}
 
   '@aws-sdk/checksums@3.1002.8':
     dependencies:
