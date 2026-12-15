@@ -52,3 +52,8 @@ allowBuilds:
   tree-sitter-javascript: false
   tree-sitter-python: false
   tree-sitter-typescript: false
+
+# Force a patched release of a vulnerable transitive dependency. cross-spawn < 7.1.0 carries CVE-2026-137199 (command
+# injection on Windows); it reaches the shipped CLI through execa. Drop an entry once every parent requires the fix.
+overrides:
+  cross-spawn: 7.1.0

@@ -51,7 +51,7 @@ fetching https://registry.npmjs.org/underscore
 fetching https://registry.npmjs.org/assertion-error/-/assertion-error-1.1.0.tgz
 fetching https://registry.npmjs.org/chai/-/chai-4.3.8.tgz
 fetching https://registry.npmjs.org/check-error/-/check-error-1.0.3.tgz
-fetching https://registry.npmjs.org/crypto-js/-/crypto-js-3.1.2.tgz
+fetching https://registry.npmjs.org/crypto-js/-/crypto-js-4.2.0.tgz
 fetching https://registry.npmjs.org/deep-eql/-/deep-eql-4.1.4.tgz
 fetching https://registry.npmjs.org/get-func-name/-/get-func-name-2.0.2.tgz
 fetching https://registry.npmjs.org/loupe/-/loupe-2.3.7.tgz

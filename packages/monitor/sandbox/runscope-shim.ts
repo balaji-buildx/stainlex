@@ -4,7 +4,7 @@
 // `log` go into the result's log lines. The member names are UNCONFIRMED until spike 902 (design §10).
 
 import chai from 'npm:chai@4.3.8';
-import CryptoJS from 'npm:crypto-js@3.1.2';
+import CryptoJS from 'npm:crypto-js@4.2.0';
 import moment from 'npm:moment@2.29.4';
 import underscore from 'npm:underscore@1.13.6';
 
@@ -86,6 +86,26 @@ interface IShimConsole {
 const AsyncFunction = (async (): Promise<void> => {
   await Promise.resolve();
 }).constructor as FunctionConstructor;
+
+/**
+ * CryptoJS as Runscope's sandbox exposed it: crypto-js 4.2.0, whose `PBKDF2` fills each option a script leaves out
+ * with crypto-js 3.1.2's default (128-bit key, 1 iteration, SHA-1), the release Runscope shipped (raw 11).
+ *
+ * @remarks
+ * 4.2.0 raised those defaults (SHA-256, 250 000 iterations; CVE-2023-46233), so an imported Runscope script calling
+ * `CryptoJS.PBKDF2(password, salt)` would otherwise derive a different key. An option the script sets is passed
+ * through unchanged. Everything else, random generation included, is 4.2.0's own.
+ */
+const runscopeCryptoJS: ICryptoJs = {
+  ...CryptoJS,
+  PBKDF2: (password, salt, options) =>
+    CryptoJS.PBKDF2(password, salt, {
+      keySize: 128 / 32,
+      iterations: 1,
+      hasher: CryptoJS.algo.SHA1,
+      ...options,
+    }),
+};
 
 /** The longest `expected` or `actual` text kept (appendix C.2). */
 const maxValueChars = 200;
@@ -242,7 +262,7 @@ async function runScript(input: IShimInput): Promise<void> {
     console,
     _: underscore,
     moment,
-    CryptoJS,
+    CryptoJS: runscopeCryptoJS,
     chai,
   };
   const script = new AsyncFunction(...Object.keys(globals), input.source) as (
