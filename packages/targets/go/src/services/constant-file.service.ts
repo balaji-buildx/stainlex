@@ -10,6 +10,7 @@ import {
   listWrittenMethods,
   listWrittenResources,
 } from '../constants/go-written-scope.constant.js';
+import { toGoStringLiteral } from '../constants/go-string-literal.constant.js';
 import { GoModelKind } from '../enums/go-model-kind.enum.js';
 import type { IGoConstantType } from '../interfaces/i-go-constant-type.js';
 import type { IGoDeclaredName } from '../interfaces/i-go-declared-name.js';
@@ -181,7 +182,7 @@ export class ConstantFileService {
               .alignColumns(
                 sorted.map(({ typeName, value }) => [
                   `type ${typeName} string`,
-                  `// Always ${JSON.stringify(value)}`,
+                  `// Always ${toGoStringLiteral(value)}`,
                 ]),
                 '',
               )
@@ -189,7 +190,7 @@ export class ConstantFileService {
             this.renderFunctions(
               sorted.map(({ typeName, value }) => ({
                 signature: `func (c ${typeName}) Default() ${typeName}`,
-                statement: `return ${JSON.stringify(value)}`,
+                statement: `return ${toGoStringLiteral(value)}`,
               })),
             ),
             this.renderFunctions(

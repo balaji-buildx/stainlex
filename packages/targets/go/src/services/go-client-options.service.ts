@@ -10,6 +10,7 @@ import {
   hasSecuritySelection,
   isWrittenEnvironment,
 } from '../constants/go-written-scope.constant.js';
+import { toGoStringLiteral } from '../constants/go-string-literal.constant.js';
 import type { IGoSdkContext } from '../interfaces/i-go-sdk-context.js';
 import type { GoCredentialOptionService } from './go-credential-option.service.js';
 import type { GoNamingService } from './go-naming.service.js';
@@ -117,7 +118,7 @@ export class GoClientOptionsService {
     return new Map([
       [
         'idempotency-header',
-        header === null ? '' : `const idempotencyHeader = ${JSON.stringify(header)}`,
+        header === null ? '' : `const idempotencyHeader = ${toGoStringLiteral(header)}`,
       ],
       ['security-schemes', ['var securitySchemes = []securityScheme{', ...rows, '}'].join('\n')],
       ['oauth-scopes', this.buildOAuthScopes(client)],
@@ -174,7 +175,7 @@ export class GoClientOptionsService {
       return '\t\tscopes := rootScopes';
     }
     return [
-      `\t\tscopes, isSent := requestconfig.SchemeScopes(config, ${JSON.stringify(tokenScheme.name)}, rootScopes)`,
+      `\t\tscopes, isSent := requestconfig.SchemeScopes(config, ${toGoStringLiteral(tokenScheme.name)}, rootScopes)`,
       '\t\tif !isSent {',
       '\t\t\treturn next(req)',
       '\t\t}',
@@ -209,10 +210,10 @@ export class GoClientOptionsService {
       : `${environment.baseUrl}/`;
     return [
       `// ${functionName} returns a RequestOption that sets the current`,
-      `// environment to be the "${environment.name}" environment. An environment specifies which base URL`,
+      `// environment to be the ${toGoStringLiteral(environment.name)} environment. An environment specifies which base URL`,
       '// to use by default.',
       `func ${functionName}() RequestOption {`,
-      `\treturn requestconfig.WithDefaultBaseURL("${baseUrl}")`,
+      `\treturn requestconfig.WithDefaultBaseURL(${toGoStringLiteral(baseUrl)})`,
       '}',
     ];
   }
@@ -224,7 +225,7 @@ export class GoClientOptionsService {
     const prelude = this.goCredentialOptionService.buildOptionPrelude(option, client);
     const wrapper = this.goCredentialOptionService.toWrapperName(option, client);
     return [
-      `// ${functionName} returns a RequestOption that sets the client setting "${option.name}".`,
+      `// ${functionName} returns a RequestOption that sets the client setting ${toGoStringLiteral(option.name)}.`,
       `func ${functionName}(value string) RequestOption {`,
       ...(prelude === null ? [] : [prelude]),
       `	return requestconfig.${wrapper}(func(r *requestconfig.RequestConfig) error {`,
