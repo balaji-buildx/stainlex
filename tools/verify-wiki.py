@@ -19,16 +19,19 @@ def is_checked_markdown(path):
     front-matter and index rules, checked by agent-brain/bin/brain-index. Nor is the CLI's npm README
     (apps/cli/README.md), which ships to npmjs.com as written, so it may carry no front matter. Nor is the
     gitignored output of `pnpm pack:cli` (apps/cli/release/), whose copies of that README and the runtime
-    trees exist only on a machine that has packed the CLI.
+    trees exist only on a machine that has packed the CLI. Nor is the root CHANGELOG.md, which release-please
+    writes and rewrites on every release, so it carries no front matter and is linked from the Release, not
+    from the wiki.
     """
     parts = path.split("/")
     in_runtime_tree = len(parts) > 3 and parts[:2] == ["packages", "targets"] and parts[3] == "runtime"
     in_action_dist = parts[:3] == ["apps", "action", "dist"]
     is_npm_readme = parts == ["apps", "cli", "README.md"]
     in_pack_output = parts[:3] == ["apps", "cli", "release"]
+    is_release_changelog = parts == ["CHANGELOG.md"]
     return ("node_modules" not in parts and parts[0] not in ("test", "agent-brain")
             and not in_runtime_tree and not in_action_dist and not is_npm_readme
-            and not in_pack_output)
+            and not in_pack_output and not is_release_changelog)
 
 
 # `--classify` reads POSIX paths, one per line, from stdin, prints `checked` or `skipped` for each and

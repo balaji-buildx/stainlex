@@ -10,8 +10,11 @@ type ExpectedValue = IMonitorAssertionConfig['value'];
 /** What a comparison reads: the actual and the expected value; `undefined` is a missing actual. */
 type ComparisonTest = (actual: JsonValue | undefined, expected: ExpectedValue) => boolean;
 
-/** A string that is a finite decimal number, such as `-4`, `1.5`, `.5` or `1e3`. */
-const decimalPattern = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/;
+/**
+ * A string that is a finite decimal number, such as `-4`, `1.5`, `.5` or `1e3`. The fraction is one optional
+ * `(?:\.\d*)?` group, so a long run of digits in a response that is not a number is rejected in linear time.
+ */
+const decimalPattern = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/;
 
 /** The operators of appendix A.4, one table so a new one is a row, not a branch. */
 const orderedTests: Readonly<Record<string, (actual: number, expected: number) => boolean>> = {

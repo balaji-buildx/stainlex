@@ -130,7 +130,7 @@ functionality of Stainless and native `stainless.yml` migration.
 
 ### Task 1151: the repository docs (M)
 - **Files.** `README.md` ("not published to npm yet" → `npm i -g @stainlex/cli` / `npx @stainlex/cli`; a Docker
-  section with `ghcr.io/stainlexhq/stainlex-monitor:0.1.0`; the "phase 2 complete" badge → the npm version badge;
+  section with `ghcr.io/stainlexhq/stainlex-monitor:0.1.1`; the "phase 2 complete" badge → the npm version badge;
   `node .../apps/cli/dist/main.js` examples → `stainlex`); `docs/agents/monitor.md`, `monitor-serverless.md`,
   `monitor-off-production-cloud.md`, `monitor-steps.md` and `wiki/04-migration/runscope-migration-guide.md` (every
   `pnpm seed:deno` and "until the release bundles them (task 992)" → `stainlex monitor setup`; the image instead of
