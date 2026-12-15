@@ -60,6 +60,12 @@ describe('TypeScriptNamingService', () => {
     expect(naming.toPropertyKey('x-request-id')).toBe("'x-request-id'");
   });
 
+  it('escapes a quoted property key so a wire name cannot end the literal (CodeQL js/incomplete-sanitization)', () => {
+    expect(naming.toPropertyKey("it's")).toBe("'it\\'s'");
+    expect(naming.toPropertyKey("a\\'; evil(); '")).toBe("'a\\\\\\'; evil(); \\''");
+    expect(naming.toPropertyKey('line\nbreak')).toBe("'line\\nbreak'");
+  });
+
   it('spells a name as title words for prose', () => {
     expect(naming.toTitleWords('api_key', casing)).toBe('API Key');
   });

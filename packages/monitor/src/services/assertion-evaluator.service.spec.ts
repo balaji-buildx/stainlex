@@ -211,6 +211,18 @@ describe('AssertionEvaluatorService', () => {
     expect(onJson('{"v":"-1.5"}', ComparisonOperator.isNumber)).toBe(holds));
   it('isNumber on text string: fails', () =>
     expect(onJson('{"v":"x1"}', ComparisonOperator.isNumber)).toBe(fails));
+  it.each(['1.', '.5', '+4', '1.5e3', '1E-2', '007'])('isNumber on decimal string %s: holds', (v) =>
+    expect(onJson(JSON.stringify({ v }), ComparisonOperator.isNumber)).toBe(holds),
+  );
+  it.each(['.', '1..2', '1e', 'e3', '--1'])('isNumber on string %s: fails', (v) =>
+    expect(onJson(JSON.stringify({ v }), ComparisonOperator.isNumber)).toBe(fails),
+  );
+  it('isNumber on a long run of digits that is not a number fails in linear time (CodeQL js/polynomial-redos)', () => {
+    const body = JSON.stringify({ v: `${'0'.repeat(200_000)}x` });
+    const startedAtMs = performance.now();
+    expect(onJson(body, ComparisonOperator.isNumber)).toBe(fails);
+    expect(performance.now() - startedAtMs).toBeLessThan(1000);
+  });
   it('lessThan on number: holds', () =>
     expect(onJson('{"v":1}', ComparisonOperator.lessThan, 2)).toBe(holds));
   it('lessThan on number: fails', () =>
