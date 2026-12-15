@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.2](https://github.com/stainlexhq/stainlex/compare/v0.1.1...v0.1.2) (2026-12-15)
+
+
+### Bug Fixes
+
+* **cli:** force cross-spawn 7.1.0 for CVE-2026-137199 ([cfabe5d](https://github.com/stainlexhq/stainlex/commit/cfabe5dc5ec98191492a5ef2b5fa495f36e43d38))
+* **monitor:** vendor crypto-js 4.2.0 with crypto-js 3.1.2's PBKDF2 defaults ([8738cf3](https://github.com/stainlexhq/stainlex/commit/8738cf3c2d5d36982261d9f01d6aea9c1d7df62a))
+
 ## [0.1.1](https://github.com/stainlexhq/stainlex/compare/v0.1.0...v0.1.1) (2026-12-15)
 
 
