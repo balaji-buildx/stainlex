@@ -291,12 +291,13 @@ export default tseslint.config(
     rules: { 'no-console': ['error', { allow: ['error'] }] },
   },
 
-  // `pnpm parity:fetch` and `pnpm reference:fetch` run under plain Node, outside any reporter, and print
-  // which files they stored.
+  // `pnpm parity:fetch`, `pnpm reference:fetch` and `pnpm reference:pack` run under plain Node, outside any
+  // reporter, and print which files they stored.
   {
     files: [
       'test/parity/fetch-spec.ts',
       'test/reference/fetch-reference.ts',
+      'test/reference/pack-reference-sources.ts',
       'test/benchmark/fetch-benchmark-spec.ts',
       'test/benchmark/run-benchmark.ts',
     ],
