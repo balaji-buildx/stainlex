@@ -1,0 +1,22 @@
+---
+title: Deploy stainlex monitor
+description: "Five step-by-step guides: run stainlex monitor checks on a schedule in GitHub Actions, GitLab CI, AWS Lambda, Cloudflare Workers or Google Cloud Run."
+order: 1
+group: Deploy monitors
+---
+
+# Deploy stainlex monitor
+
+Each guide takes the same example checks from your machine to a schedule on one platform: the files `stainlex monitor init` writes, the deploy, a check that it runs, what a failure looks like, the limits and the tear-down.
+
+| Guide | Runs on | Every | Scripts |
+|---|---|---|---|
+| [Schedule API tests in GitHub Actions](github-actions.md) | a GitHub Actions cron workflow | 5 minutes at most | yes |
+| [GitLab scheduled pipeline for API tests](gitlab-ci.md) | a GitLab pipeline schedule | 5 minutes at most; hourly on GitLab.com Free | yes |
+| [API monitoring with EventBridge Scheduler and AWS Lambda](aws-lambda.md) | a Lambda function | 1 minute | yes, in a Deno layer |
+| [Cloudflare Workers cron API monitoring](cloudflare-workers.md) | a Worker with a Cron Trigger | 1 minute | no |
+| [API monitoring with Cloud Scheduler and Cloud Run](gcp-cloud-run.md) | a private Cloud Run service | 1 minute | yes |
+
+The example checks are in [`monitors/`](monitors/), and the script-free set for Workers in [`monitors-workers/`](monitors-workers/).
+
+For every command and flag, see the [CLI reference](../index.md).
