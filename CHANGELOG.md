@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.1.1](https://github.com/stainlexhq/stainlex/compare/v0.1.0...v0.1.1) (2026-12-15)
+
+
+### Bug Fixes
+
+* **monitor:** read a decimal string in linear time ([d00a5d1](https://github.com/stainlexhq/stainlex/commit/d00a5d10bcf065d77edabfd9b59da42874d37b10))
+* **target-typescript:** escape a quoted property key fully ([80af419](https://github.com/stainlexhq/stainlex/commit/80af419a640d2950f2653094da2c9a228fc88aa0))
+* **wiki:** the release-please CHANGELOG.md is not a wiki page ([eff1a22](https://github.com/stainlexhq/stainlex/commit/eff1a22c1bf9a16cff9842d8ebf3e2c4388aa1a3))
+
 ## 0.1.0 (2026-12-15)
 
 
