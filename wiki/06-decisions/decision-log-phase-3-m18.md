@@ -25,7 +25,7 @@ cross-resource page item; Go writes `go.sum` and gofmt-clean comments. They ship
 ### D148 — Skip unsupported members with a warning, on request (approved 2026-12-15)
 
 Dated 2026-12-15; pending H-5 to H-8. Every unwritable-shape error carries a patch adding the target to the member's
-Stainless `skip` list, applied by `lint --fix`; `build --skip-unwritable` (name pending) skips them for one run, with
+Stainless `skip` list, applied by `lint --fix`; `build --skip-unsupported` (name pending) skips them for one run, with
 one Warning each and exit 0. A skipped member is absent, as with `skip`. Off by default.
 
 **Why.** One unsupported method blocked a whole SDK; P6 still holds because every skip is explicit and reported.

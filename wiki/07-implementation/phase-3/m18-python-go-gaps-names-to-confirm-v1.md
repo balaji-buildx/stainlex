@@ -1,7 +1,7 @@
 ---
 title: M18 Python and Go gaps names to confirm (v1)
 version: 1
-status: draft 2026-12-15, pending the maintainer
+status: confirmed 2026-12-15
 milestone: M18
 ---
 
@@ -14,6 +14,10 @@ names break scripts, CI gates or docs links once released, so they are all liste
 M16 ruling of 2026-12-14 (deferred where only internal). Stainless's own keys (`skip`, `readme_title`,
 `enable_v2`, `requirements-dev.lock`) are not new and are not listed.
 
+
+**Confirmed by the maintainer on 2026-12-15.** Every name below is kept as listed, except three: the skip flag is
+`--skip-unsupported`, the version code is `Toolchain/VersionMismatch`, and Python check environments live in the user
+cache directory, not in the project. The other designs and plans already use these names.
 ## 1. Flags
 
 | Name | Where | Alternatives | Recommendation |

@@ -222,7 +222,7 @@ the evaluation's 1.1.414 flags `contextlib.contextmanager` as deprecated (SC `10
 
 **Design (H-2 (d)).** The check runs the same command on the base output with the base tests, and a head error counts
 only when the same (file, rule, message) is absent from the base run. The pyright version is read once (`--version`);
-one Warning `Toolchain/VersionDiffers` names the pinned and the found version. **Cost:** one more type-check per
+one Warning `Toolchain/VersionMismatch` names the pinned and the found version. **Cost:** one more type-check per
 target per run (`--breaking` already takes 1–2 minutes). **Tests:** `it('reports nothing for diff --breaking HEAD
 HEAD')` under a stub pyright that always reports one error; `it('reports an error new in the head')`.
 
@@ -283,7 +283,7 @@ integer path parameter means no Python SDK; 18 Spotify methods meant no TypeScri
   `resources.*.models.*.skip`; Stainless's own keys, honoured today, `honoured-keys.constant.ts:303,325`). `lint --fix`
   applies it like the two patches it applies today (`lint-fix.service.ts:54-105`). A scheme's patch skips every method
   that uses it. A client-level shape has no patch.
-- **Flag path, opt-in.** `build --skip-unwritable` (name on the names page) synthesises the same exclusions in memory,
+- **Flag path, opt-in.** `build --skip-unsupported` (name on the names page) synthesises the same exclusions in memory,
   before `toWrittenModel`, then re-inspects: a skipped model that a written type still uses (`excludedModelUsed`,
   `resource-type-declaration.service.ts:315-338`) skips the methods that use it, until a fixed point. A client-level
   shape still blocks the target.
@@ -327,7 +327,7 @@ only an internal error's stack.
 
 - **Message:** what is not supported, in user words, and the two ways forward: "The python SDK cannot include
   `pets.retrieve` yet: integer path parameters are not supported. Skip it with `skip: [python]` on the method, or
-  build with `--skip-unwritable`."
+  build with `--skip-unsupported`."
 - **Detail** (new optional `detail` on `IDiagnostic`): the owner, the phase, the internal reason and the evidence refs.
   Printed under the message with `--debug`; always in `--format json`.
 - Every reason becomes a registry row with a user phrase and an internal reason (§6), so no shape is left with

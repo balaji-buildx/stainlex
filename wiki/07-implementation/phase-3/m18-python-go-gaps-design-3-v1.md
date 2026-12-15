@@ -187,7 +187,7 @@ target. Task 1371 writes the first numbers to a dated page; a threshold is a lat
   `requirements-dev.lock` (H-20). Each is reviewed through goldens; none changes a public name except P5's added type.
 - **Diagnostics:** message text changes (§5) are not part of P2's public surface; codes are unchanged. JSON gains
   `detail` and `skipped`; existing fields keep their meaning.
-- **Exit codes:** unchanged without `--skip-unwritable`, except C8's 2 → 1 for a blocked target (documented).
+- **Exit codes:** unchanged without `--skip-unsupported`, except C8's 2 → 1 for a blocked target (documented).
 - **`--breaking`:** verdicts move for TypeScript request-side enum additions (breaking → additive); release notes say so.
 
 ## 14. Testing
@@ -196,7 +196,7 @@ Every shape task: a golden, a parity expectation where a pin shows the shape, a 
 the existing parity suites unchanged elsewhere. The checks lane adds process specs that run pyright, mypy, pytest,
 `go build`, `go vet` and `go test` against Prism on the Petstore v3, Spotify and Honcho fixtures; these three become
 M18's acceptance specs (`m18-acceptance-petstore`, `-spotify`, `-honcho`): each target builds, without
-`--skip-unwritable`, and passes its checks. The determinism compare runs on every lane tip.
+`--skip-unsupported`, and passes its checks. The determinism compare runs on every lane tip.
 
 ## 15. Risks
 

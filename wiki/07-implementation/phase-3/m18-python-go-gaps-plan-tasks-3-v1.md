@@ -209,7 +209,7 @@ gofmt and `go vet` on its goldens.
 
 ### Task 1373: the gate (gate)
 - **Do.** The full CI; the three acceptance specs (Petstore v3, Spotify, Honcho build and pass their checks in Python
-  and Go without `--skip-unwritable`); the determinism compare; `python tools/verify-wiki.py`.
+  and Go without `--skip-unsupported`); the determinism compare; `python tools/verify-wiki.py`.
 - **Depends on:** 1372.
 
 ---

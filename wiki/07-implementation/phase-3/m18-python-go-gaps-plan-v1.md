@@ -45,7 +45,7 @@ integration branch from `develop`, named by the controller; lanes stack on it in
   specs; process specs use the seeded caches.
 - **No regression.** Every existing golden, parity and conformance spec passes unchanged unless the task names the
   change (design 3 §13).
-- **Opt-in.** Without `--skip-unwritable`, `build`'s verdicts and exit codes are 0.1.3's except C8 (task 1314).
+- **Opt-in.** Without `--skip-unsupported`, `build`'s verdicts and exit codes are 0.1.3's except C8 (task 1314).
 
 ## Review focus
 
@@ -87,7 +87,7 @@ makes generated output fail its own compiler or formatter.
 
 ### Task 1301: the baseline check reports only new errors (M)
 - **Files.** `packages/core/src/services/baseline-compile-check.service.ts` (run on the base output too; subtract by
-  file, rule and message); the pyright `--version` read in `baseline-check-invocation.ts`; the `Toolchain/VersionDiffers`
+  file, rule and message); the pyright `--version` read in `baseline-check-invocation.ts`; the `Toolchain/VersionMismatch`
   row on F4 and the regenerated catalogue.
 - **Tests.** `it('reports nothing for diff --breaking HEAD HEAD')` with a stub pyright that always reports one error;
   `it('reports an error new in the head')`; `it('warns once when pyright is not the pinned version')`.

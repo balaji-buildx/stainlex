@@ -54,7 +54,7 @@ waits on. Python paths are under `packages/targets/python/src` unless stated.
   **Produces:** the rows the shape lanes lift and 1370 renders.
 
 ### Task 1313: skip-and-warn (L)
-- **Files.** `packages/core/src/services/target-build.service.ts` (`--skip-unwritable`: synthesise exclusions before
+- **Files.** `packages/core/src/services/target-build.service.ts` (`--skip-unsupported`: synthesise exclusions before
   `toWrittenModel`, re-inspect to a fixed point; a client-level shape still blocks); a mapper from shape location to
   member (method, model, scheme); the `skip` patch on each `NotYetWritten` (design §4.2); `lint-fix.service.ts`
   applies it; `Unsupported/Skipped` on F4 and the catalogue; the summary line and JSON `skipped`; `apps/cli` the flag;
