@@ -268,6 +268,41 @@ describe('DenoScriptSandbox (F48, task 957)', () => {
     });
   });
 
+  it("fills CryptoJS.PBKDF2's unset options with crypto-js 3.1.2's defaults, as Runscope's sandbox did", async () => {
+    // Expected keys from crypto-js 3.1.2 itself (SHA-1, 1 iteration, 128-bit key); 4.2.0's defaults give others.
+    const outcome = await runAfter(
+      [
+        "variables.set('none', CryptoJS.PBKDF2('password', 'salt').toString());",
+        "variables.set('keySize', CryptoJS.PBKDF2('password', 'salt', { keySize: 8 }).toString());",
+        "variables.set('iterations', CryptoJS.PBKDF2('password', 'salt', { iterations: 1000 }).toString());",
+      ].join('\n'),
+    );
+    expect(outcome.failure).toBeNull();
+    expect(outcome.variables).toEqual({
+      none: '0c60c80f961f0e71f3a9b524af601206',
+      keySize: '0c60c80f961f0e71f3a9b524af6012062fe037a6e0f0eb94fe8fc46bdc637164',
+      iterations: '6e88be8bad7eae9d9e10aa061224034f',
+    });
+  });
+
+  it('passes the options a script sets to CryptoJS.PBKDF2 unchanged', async () => {
+    const outcome = await runAfter(
+      "variables.set('key', CryptoJS.PBKDF2('password', 'salt', { keySize: 8, iterations: 2, hasher: CryptoJS.algo.SHA256 }).toString());",
+    );
+    expect(outcome.failure).toBeNull();
+    expect(outcome.variables).toEqual({
+      key: 'ae4d0c95af6b46d32d0adff928f06dd02a303f8ef3c251dfd6e2d85a95474c43',
+    });
+  });
+
+  it('generates random bytes with CryptoJS.lib.WordArray.random', async () => {
+    const outcome = await runAfter(
+      "variables.set('random', CryptoJS.lib.WordArray.random(16).toString());",
+    );
+    expect(outcome.failure).toBeNull();
+    expect(outcome.variables.random).toMatch(/^[0-9a-f]{32}$/);
+  });
+
   it('returns log lines', async () => {
     const outcome = await runAfter("log('status', response.status); log({ id: 1 });");
     expect(outcome.logLines).toEqual(['status 200', '{"id":1}']);

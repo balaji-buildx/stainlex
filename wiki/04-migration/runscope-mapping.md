@@ -174,7 +174,7 @@ The full shape of an environment export is UNCONFIRMED: the example export has n
 | `before_scripts` | Run before the request in the sandbox | with changes | [§1.4](../99-method/raw/10-monitor-research.md) |
 | `script`, `pre_request_scripts`, `post_response_scripts` (environment and test level) | Run in the sandbox. Exact ordering is UNCONFIRMED | with changes | [§1.2](../99-method/raw/10-monitor-research.md) |
 | `script_library` and uploaded custom libraries | Reported. The importer cannot fetch uploaded code it was not given | manual | [§1.2](../99-method/raw/10-monitor-research.md) |
-| Underscore 1.13.6, Chai 4.3.8, Chai JSON-Schema, chai-fuzzy, Moment 2.29.4, CryptoJS 3.1.2, json2.js, marknote | Vendored in the sandbox where the licence allows. Any not vendored is reported | with changes | [§1.2](../99-method/raw/10-monitor-research.md) |
+| Underscore 1.13.6, Chai 4.3.8, Chai JSON-Schema, chai-fuzzy, Moment 2.29.4, CryptoJS 3.1.2, json2.js, marknote | Vendored in the sandbox where the licence allows. CryptoJS is crypto-js 4.2.0 with 3.1.2's PBKDF2 defaults for options a script leaves out (2026-12-15). Any not vendored is reported | with changes | [§1.2](../99-method/raw/10-monitor-research.md) |
 | Engine "V8-compatible 3.28" | Deno. Language features differ, so a script may behave differently. Reported per script | with changes | [§1.2](../99-method/raw/10-monitor-research.md) |
 
 ## 7. Auth

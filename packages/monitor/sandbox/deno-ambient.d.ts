@@ -25,6 +25,28 @@ interface IChai extends IScriptLibrary {
   readonly AssertionError: new (message?: string) => IChaiAssertionError;
 }
 
+/** The hash algorithms of CryptoJS the shim names. */
+interface ICryptoJsAlgorithms {
+  readonly SHA1: IScriptLibrary;
+}
+
+/** The options of `CryptoJS.PBKDF2`; each one a script leaves out takes the library's default. */
+interface ICryptoJsPbkdf2Options {
+  readonly keySize?: number;
+  readonly iterations?: number;
+  readonly hasher?: IScriptLibrary;
+}
+
+/** The parts of CryptoJS the shim reads; the rest is handed to the script untouched. */
+interface ICryptoJs extends IScriptLibrary {
+  readonly algo: ICryptoJsAlgorithms;
+  PBKDF2(
+    password: string | IScriptLibrary,
+    salt: string | IScriptLibrary,
+    options?: ICryptoJsPbkdf2Options,
+  ): IScriptLibrary;
+}
+
 /** Deno's standard input, as the shim reads it. */
 interface IDenoStdin {
   readonly readable: ReadableStream<Uint8Array>;
@@ -49,8 +71,8 @@ declare module 'npm:chai@4.3.8' {
   export default chai;
 }
 
-declare module 'npm:crypto-js@3.1.2' {
-  const CryptoJS: IScriptLibrary;
+declare module 'npm:crypto-js@4.2.0' {
+  const CryptoJS: ICryptoJs;
   export default CryptoJS;
 }
 

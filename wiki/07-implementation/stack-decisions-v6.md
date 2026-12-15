@@ -22,7 +22,7 @@ registry or release metadata on 2026-12-11, under `minimumReleaseAge: 10080` (se
 |---|---|---|
 | S1–S16 | As in v2–v5 | Unchanged |
 | S17 | Script runtime | **Deno 2.9.8** (MIT, released 2026-10-21), by per-platform SHA-256. |
-| S18 | Vendored script libraries | **`chai` 4.3.8, `moment` 2.29.4, `underscore` 1.13.6, `crypto-js` 3.1.2**, all MIT, as npm packages Deno loads, by integrity hash. |
+| S18 | Vendored script libraries | **`chai` 4.3.8, `moment` 2.29.4, `underscore` 1.13.6, `crypto-js` 4.2.0** (3.1.2 until 2026-12-15, see the crypto-js note), all MIT, as npm packages Deno loads, by integrity hash. |
 | S19 | Cron (U-3) | **`croner` 11.0.1** (MIT, no dependencies, npm provenance): UTC five-field parsing and next-fire computation. |
 | S20 | JSON Schema for OpenAPI 3.0 | **Ajv 8.20.0, as already pinned.** `nullable` needs no translation; `discriminator` needs the `discriminator: true` option. |
 
@@ -56,12 +56,17 @@ the seed (task 911). Integrity is the registry's `dist.integrity` (SHA-512, SRI)
 | `chai` | 4.3.8 | MIT | `sha512-vX4YvVVtxlfSZ2VecZgFUTU5qPCYsobVI2O9FmwEXBhDigYGQA6jRXCycIs1yJnnWbZ6/+a2zNIF5DfVCcJBFQ==` | `https://registry.npmjs.org/chai/-/chai-4.3.8.tgz` |
 | `moment` | 2.29.4 | MIT | `sha512-5LC9SOxjSc2HF6vO2CyuTDNivEdoz2IvyJJGj6X8DJ0eFyfszE0QiEd+iXmBvUP3WHxSjFH/vIsA0EN00cgr8w==` | `https://registry.npmjs.org/moment/-/moment-2.29.4.tgz` |
 | `underscore` | 1.13.6 | MIT | `sha512-+A5Sja4HP1M08MaXya7p5LvjuM7K6q/2EaC0+iovj/wOcMsTzMvDFbasi/oSapiwOlt252IqsKqPjCl7huKS0A==` | `https://registry.npmjs.org/underscore/-/underscore-1.13.6.tgz` |
-| `crypto-js` | 3.1.2 | MIT | `sha512-egolhMvFgIelOG34Goj51J6MUEMr2X8mSam6+54pXiPxcOAfRU68CgsELFsEI5hXZLk0hvUwc7y1VuHi+5RMIQ==` | `https://registry.npmjs.org/crypto-js/-/crypto-js-3.1.2.tgz` |
+| `crypto-js` | 4.2.0 | MIT | `sha512-KALDyEYgpY+Rlob/iriUtjV6d5Eq+Y191A5g4UqLAi8CyGP9N1+FdVbkc1SxKc2r4YAYqG8JzO2KGL+AizD70Q==` | `https://registry.npmjs.org/crypto-js/-/crypto-js-4.2.0.tgz` |
 
 - **crypto-js.** npm's `3.1.2` is the release of CryptoJS 3.1.2 (published 2013-05-07), so the name and version match
   raw 10 exactly. Releases before 4.2.0 have a published weak default in PBKDF2 (CVE-2023-46233, from memory and
   UNCONFIRMED against the advisory text). Matching Runscope's behaviour is the point of vendoring it, so the pin
   stays, and the script sandbox gives it no network and no secrets beyond the script's own variables.
+  **Amended 2026-12-15 (release 0.1.2):** the pin is now `crypto-js` 4.2.0, because trivy gates the monitor image on
+  3.1.2's critical CVEs (CVE-2023-46233, weak PBKDF2 defaults; CVE-2026-71851, insufficient entropy in random
+  generation). Runscope compatibility is kept in the shim: `CryptoJS.PBKDF2` fills each option a script leaves out
+  with 3.1.2's default (`keySize` 128/32, `iterations` 1, `hasher` SHA-1), so an imported script derives the same
+  key, and passes an option the script sets through unchanged. Random generation is 4.2.0's secure one.
 - **Not vendored, listed.** Chai JSON-Schema 1.1.0, chai-fuzzy, json2.js and marknote. This is the Fallback: none is
   pinned, and the importer reports each script that uses one as "needs attention".
 - **Rules check.** `minimumReleaseAge` passes for all four (every version is years old). `trustPolicy: no-downgrade`

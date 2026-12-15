@@ -368,7 +368,7 @@ describe('the Deno seed', () => {
       'npm:chai@4.3.8',
       'npm:moment@2.29.4',
       'npm:underscore@1.13.6',
-      'npm:crypto-js@3.1.2',
+      'npm:crypto-js@4.2.0',
     ]);
     expect(computeDenoCacheKey({ platform: 'linux', arch: 'x64' })).not.toBe(key);
     expect(() => computeDenoCacheKey({ platform: 'linux', arch: 'arm64' })).toThrow(

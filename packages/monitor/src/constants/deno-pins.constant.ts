@@ -57,16 +57,16 @@ export const denoPins: IDenoPins = {
         'sha512-+A5Sja4HP1M08MaXya7p5LvjuM7K6q/2EaC0+iovj/wOcMsTzMvDFbasi/oSapiwOlt252IqsKqPjCl7huKS0A==',
     },
     {
-      specifier: 'npm:crypto-js@3.1.2',
+      specifier: 'npm:crypto-js@4.2.0',
       integrity:
-        'sha512-egolhMvFgIelOG34Goj51J6MUEMr2X8mSam6+54pXiPxcOAfRU68CgsELFsEI5hXZLk0hvUwc7y1VuHi+5RMIQ==',
+        'sha512-KALDyEYgpY+Rlob/iriUtjV6d5Eq+Y191A5g4UqLAi8CyGP9N1+FdVbkc1SxKc2r4YAYqG8JzO2KGL+AizD70Q==',
     },
   ],
   lock: {
     version: '5',
     specifiers: {
       'npm:chai@4.3.8': '4.3.8',
-      'npm:crypto-js@3.1.2': '3.1.2',
+      'npm:crypto-js@4.2.0': '4.2.0',
       'npm:moment@2.29.4': '2.29.4',
       'npm:underscore@1.13.6': '1.13.6',
     },
@@ -93,9 +93,9 @@ export const denoPins: IDenoPins = {
           'sha512-iKEoDYaRmd1mxM90a2OEfWhjsjPpYPuQ+lMYsoxB126+t8fw7ySEO48nmDg5COTjxDI65/Y2OWpeEHk3ZOe8zg==',
         dependencies: ['get-func-name'],
       },
-      'crypto-js@3.1.2': {
+      'crypto-js@4.2.0': {
         integrity:
-          'sha512-egolhMvFgIelOG34Goj51J6MUEMr2X8mSam6+54pXiPxcOAfRU68CgsELFsEI5hXZLk0hvUwc7y1VuHi+5RMIQ==',
+          'sha512-KALDyEYgpY+Rlob/iriUtjV6d5Eq+Y191A5g4UqLAi8CyGP9N1+FdVbkc1SxKc2r4YAYqG8JzO2KGL+AizD70Q==',
         deprecated: true,
       },
       'deep-eql@4.1.4': {
