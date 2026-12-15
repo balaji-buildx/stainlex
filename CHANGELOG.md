@@ -5,20 +5,12 @@
 
 ### Bug Fixes
 
-* **target-go:** escape spec names in struct tags and string literals ([#12](https://github.com/stainlexhq/stainlex/issues/12)) ([f8b5dee](https://github.com/stainlexhq/stainlex/commit/f8b5dee1897ff3bee3ba02dffa7a39c6a1af87f1))
-* **target-go:** escape spec names in struct tags and string literals ([#12](https://github.com/stainlexhq/stainlex/issues/12)) ([1cd0b9d](https://github.com/stainlexhq/stainlex/commit/1cd0b9d1ead9ec133071d6299b3fe98a67b1da0a))
-* **target-go:** escape spec names in struct tags and string literals ([#12](https://github.com/stainlexhq/stainlex/issues/12)) ([73af396](https://github.com/stainlexhq/stainlex/commit/73af39685447059e95283eff67c7a8f3d3f788af))
-* **target-go:** escape spec names in struct tags and string literals ([#12](https://github.com/stainlexhq/stainlex/issues/12)) ([d15578e](https://github.com/stainlexhq/stainlex/commit/d15578ec0a0e89deade02c09e084f6bb90fa86b7))
-* **target-go:** escape spec names in struct tags and string literals ([#12](https://github.com/stainlexhq/stainlex/issues/12)) ([7293629](https://github.com/stainlexhq/stainlex/commit/7293629f7be7061ed30717a85a8a46aa6799388a))
+* **target-go:** escape spec names in struct tags and string literals ([#12](https://github.com/stainlexhq/stainlex/issues/12))
 
 
 ### Performance Improvements
 
-* **reference:** fetch each pinned source as one tarball from a release ([#3](https://github.com/stainlexhq/stainlex/issues/3)) ([f8b5dee](https://github.com/stainlexhq/stainlex/commit/f8b5dee1897ff3bee3ba02dffa7a39c6a1af87f1))
-* **reference:** fetch each pinned source as one tarball from a release ([#3](https://github.com/stainlexhq/stainlex/issues/3)) ([1cd0b9d](https://github.com/stainlexhq/stainlex/commit/1cd0b9d1ead9ec133071d6299b3fe98a67b1da0a))
-* **reference:** fetch each pinned source as one tarball from a release ([#3](https://github.com/stainlexhq/stainlex/issues/3)) ([73af396](https://github.com/stainlexhq/stainlex/commit/73af39685447059e95283eff67c7a8f3d3f788af))
-* **reference:** fetch each pinned source as one tarball from a release ([#3](https://github.com/stainlexhq/stainlex/issues/3)) ([d15578e](https://github.com/stainlexhq/stainlex/commit/d15578ec0a0e89deade02c09e084f6bb90fa86b7))
-* **reference:** fetch each pinned source as one tarball from a release ([#3](https://github.com/stainlexhq/stainlex/issues/3)) ([7293629](https://github.com/stainlexhq/stainlex/commit/7293629f7be7061ed30717a85a8a46aa6799388a))
+* **reference:** fetch each pinned source as one tarball from a release ([#3](https://github.com/stainlexhq/stainlex/issues/3))
 
 ## [0.1.2](https://github.com/stainlexhq/stainlex/compare/v0.1.1...v0.1.2) (2026-12-15)
 
