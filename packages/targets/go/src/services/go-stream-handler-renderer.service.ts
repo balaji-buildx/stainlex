@@ -2,6 +2,7 @@ import { type IStreamingHandlerModel, StreamingAction, StreamingMatch } from '@s
 import { listReachedHandlers } from '@stainlex/writer-kit';
 
 import { goJsonLinesHandlersSlot, goSseHandlersSlot } from '../constants/go-streaming.constant.js';
+import { toGoStringLiteral } from '../constants/go-string-literal.constant.js';
 import type { IGoStreamLoop } from '../interfaces/i-go-stream-loop.js';
 
 /** The indentation of a loop body in `Next`, where every handler line starts. */
@@ -79,10 +80,10 @@ export class GoStreamHandlerRenderer {
     switch (handler.match) {
       case StreamingMatch.event:
         return handler.eventTypes
-          .map((eventType) => `${loop.eventName ?? ''} == ${JSON.stringify(eventType ?? '')}`)
+          .map((eventType) => `${loop.eventName ?? ''} == ${toGoStringLiteral(eventType ?? '')}`)
           .join(' || ');
       case StreamingMatch.data:
-        return `bytes.HasPrefix(${loop.data}, []byte(${JSON.stringify(handler.dataStartsWith ?? '')}))`;
+        return `bytes.HasPrefix(${loop.data}, []byte(${toGoStringLiteral(handler.dataStartsWith ?? '')}))`;
       case StreamingMatch.fallthrough:
         return null;
     }
@@ -93,7 +94,7 @@ export class GoStreamHandlerRenderer {
     { action, errorProperty }: IStreamingHandlerModel,
     loop: IGoStreamLoop,
   ): string[] {
-    const property = JSON.stringify(errorProperty ?? '');
+    const property = toGoStringLiteral(errorProperty ?? '');
     switch (action) {
       case StreamingAction.yield:
         return [

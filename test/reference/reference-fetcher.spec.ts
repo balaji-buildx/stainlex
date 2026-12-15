@@ -30,9 +30,11 @@ import {
   isReferenceFixture,
   pinSourceFiles,
   pinnedFileMirrors,
+  pinnedSourceArchiveBaseUrl,
   type FetchFunction,
   type WaitFunction,
 } from './reference-fetcher.ts';
+import { writeArchive } from './reference-archive.ts';
 
 /** The decoded content every stub serves. */
 const content = new TextEncoder().encode('openapi: 3.1.0\n');
@@ -261,7 +263,8 @@ describe('reference fetcher: pinned downloads of a reference fixture', () => {
 
     await fetchFixture(fixture, cacheRoot, fetchFunction);
 
-    expect(calls()).toBe(2);
+    // The spec, the source's tarball (the stub's bytes are no tarball, so it stores nothing) and the one file.
+    expect(calls()).toBe(3);
     expect(existsSync(join(cacheRoot, 'example-spec.yml'))).toBe(true);
     expect(existsSync(join(cacheRoot, 'example-tests', 'tests', 'a b.py'))).toBe(true);
   });
@@ -280,7 +283,8 @@ describe('reference fetcher: pinned downloads of a reference fixture', () => {
 
     await fetchFixture(fixture, cacheRoot, fetchFunction);
 
-    expect(calls()).toBe(1);
+    // The source's tarball (no tarball, so it stores nothing), then the one file.
+    expect(calls()).toBe(2);
     expect(existsSync(join(cacheRoot, 'example-tests', 'tests', 'a.py'))).toBe(true);
   });
 
@@ -447,6 +451,113 @@ describe('reference fetcher: pinned downloads of a reference fixture', () => {
 
     expect(told).toEqual(['a.py:true', 'a.py:false']);
     expect(rawFileUrl(source, 'a.py')).toContain(source.commit);
+  });
+});
+
+describe('reference fetcher: a pinned source read from its tarball first', () => {
+  let cacheRoot = '';
+  const otherContent = new TextEncoder().encode('other\n');
+  const source: IPinnedSource = {
+    repository: 'example/sdk',
+    commit: 'a'.repeat(40),
+    cacheDirectory: 'example-source',
+    include: [],
+    files: [
+      { path: 'a.py', sha256: contentSha256 },
+      { path: 'b.py', sha256: contentSha256 },
+    ],
+  };
+  const archiveUrl = `${pinnedSourceArchiveBaseUrl}/example-source.tar.gz`;
+
+  beforeEach(() => {
+    cacheRoot = mkdtempSync(join(tmpdir(), 'stainlex-reference-'));
+  });
+
+  afterEach(() => {
+    rmSync(cacheRoot, { recursive: true, force: true });
+  });
+
+  /**
+   * Serves a tarball at the source's archive URL and the pinned content at every other URL, recording each URL.
+   *
+   * @param archive - the tarball's bytes, or `undefined` for a 404.
+   * @returns the stub and the URLs it was asked for, in order.
+   */
+  function routeArchive(archive: Uint8Array | undefined): {
+    fetchFunction: FetchFunction;
+    requestedUrls: string[];
+  } {
+    const requestedUrls: string[] = [];
+    const fetchFunction: FetchFunction = (url) => {
+      requestedUrls.push(url);
+      if (url !== archiveUrl) {
+        return Promise.resolve(new Response(content));
+      }
+      const response =
+        archive === undefined ? new Response(null, { status: 404 }) : new Response(archive);
+      return Promise.resolve(response);
+    };
+    return { fetchFunction, requestedUrls };
+  }
+
+  it('stores only the tarball entries that are pinned and match, then fetches the rest per file', async () => {
+    const archive = writeArchive([
+      { path: 'a.py', bytes: content },
+      { path: 'b.py', bytes: otherContent },
+      { path: 'unpinned.py', bytes: content },
+    ]);
+    const { fetchFunction, requestedUrls } = routeArchive(archive);
+    const told: string[] = [];
+
+    await fetchPinnedSource(source, cacheRoot, fetchFunction, (file, downloaded) => {
+      told.push(`${file.path}:${String(downloaded)}`);
+    });
+
+    expect(requestedUrls).toEqual([archiveUrl, rawFileUrl(source, 'b.py')]);
+    expect(told).toEqual(['a.py:true', 'b.py:true']);
+    expect(readFileSync(join(cacheRoot, 'example-source', 'b.py'))).toEqual(Buffer.from(content));
+    expect(readdirSync(join(cacheRoot, 'example-source')).sort()).toEqual(['a.py', 'b.py']);
+  });
+
+  it('refuses a whole tarball that names a path outside the source, and fetches per file', async () => {
+    const archive = writeArchive([
+      { path: '../escape.py', bytes: content },
+      { path: 'a.py', bytes: content },
+    ]);
+    const { fetchFunction, requestedUrls } = routeArchive(archive);
+
+    await fetchPinnedSource(source, cacheRoot, fetchFunction);
+
+    expect(existsSync(join(cacheRoot, 'escape.py'))).toBe(false);
+    expect(requestedUrls).toEqual([
+      archiveUrl,
+      rawFileUrl(source, 'a.py'),
+      rawFileUrl(source, 'b.py'),
+    ]);
+  });
+
+  it('falls back to every pinned URL when the tarball answers 404', async () => {
+    const { fetchFunction, requestedUrls } = routeArchive(undefined);
+
+    await fetchPinnedSource(source, cacheRoot, fetchFunction);
+
+    expect(requestedUrls).toEqual([
+      archiveUrl,
+      rawFileUrl(source, 'a.py'),
+      rawFileUrl(source, 'b.py'),
+    ]);
+    expect(existsSync(join(cacheRoot, 'example-source', 'b.py'))).toBe(true);
+  });
+
+  it('sends no request when every pinned file is already cached', async () => {
+    mkdirSync(join(cacheRoot, 'example-source'), { recursive: true });
+    writeFileSync(join(cacheRoot, 'example-source', 'a.py'), content);
+    writeFileSync(join(cacheRoot, 'example-source', 'b.py'), content);
+    const { fetchFunction, requestedUrls } = routeArchive(undefined);
+
+    await fetchPinnedSource(source, cacheRoot, fetchFunction);
+
+    expect(requestedUrls).toEqual([]);
   });
 });
 

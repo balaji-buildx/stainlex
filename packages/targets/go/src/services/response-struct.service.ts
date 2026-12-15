@@ -11,6 +11,7 @@ import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 import { orderGoFields } from '../constants/go-field-order.constant.js';
 import { goRootPackageScope, goTarget } from '../constants/go-target.constant.js';
 import { listResponseProperties } from '../constants/go-written-scope.constant.js';
+import { toGoStringLiteral, toGoStructTag } from '../constants/go-string-literal.constant.js';
 import { GoModelKind } from '../enums/go-model-kind.enum.js';
 import type { IGoDeclaredName } from '../interfaces/i-go-declared-name.js';
 import type { IGoSdkContext } from '../interfaces/i-go-sdk-context.js';
@@ -173,7 +174,7 @@ export class ResponseStructService {
         enumType.members.map((member, index) => ({
           // A deprecated constant's comment, `Deprecated:` and its message (A:message.go:4054@80df704).
           description: member.deprecation === null ? null : `Deprecated: ${member.deprecation}`,
-          cells: [names[index] ?? '', name, `= ${JSON.stringify(String(member.value))}`],
+          cells: [names[index] ?? '', name, `= ${toGoStringLiteral(String(member.value))}`],
         })),
       ),
       ')',
@@ -388,7 +389,7 @@ export class ResponseStructService {
     const rows = names.map((name, index) => [
       name,
       typeName,
-      `= ${JSON.stringify(String(type.members[index]?.value))}`,
+      `= ${toGoStringLiteral(String(type.members[index]?.value))}`,
     ]);
     return [
       ...(description === null ? [] : this.goSourceService.wrapComment(description, '')),
@@ -415,7 +416,7 @@ export class ResponseStructService {
     const valueLine =
       enumValues.length === 0
         ? null
-        : `Any of ${enumValues.map((value) => JSON.stringify(value)).join(', ')}.`;
+        : `Any of ${enumValues.map((value) => toGoStringLiteral(value)).join(', ')}.`;
     const description = [property.description, valueLine].filter((part) => part !== null);
     return {
       description: description.length === 0 ? null : description.join('\n\n'),
@@ -424,16 +425,16 @@ export class ResponseStructService {
   }
 
   /** A field's tags: a constant's `default`, else the `api` flag and a format's tag (H:build.go:115, 123, 214@8dd4897). */
-  private toTag(property: IPropertyModel): string {
-    const { type, wireName } = property;
+  private toTag({ type, wireName, isRequired }: IPropertyModel): string {
+    const name = toGoStringLiteral(wireName);
     if (type.kind === TypeReferenceKind.constant) {
-      return `\`json:"${wireName}" default:${JSON.stringify(String(type.value))}\``;
+      return toGoStructTag(`json:${name} default:${toGoStringLiteral(String(type.value))}`);
     }
     const format = this.goTypeService.toFormatTag(type);
-    if (property.isRequired) {
-      return `\`json:"${wireName}" api:"required"${format}\``;
+    if (isRequired) {
+      return toGoStructTag(`json:${name} api:"required"${format}`);
     }
-    return `\`json:"${wireName}"${type.isNullable ? ' api:"nullable"' : ''}${format}\``;
+    return toGoStructTag(`json:${name}${type.isNullable ? ' api:"nullable"' : ''}${format}`);
   }
 
   /**

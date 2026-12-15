@@ -1,4 +1,5 @@
 import type { IGoTestOmission } from '../interfaces/i-go-test-omission.js';
+import { toGoStringLiteral } from './go-string-literal.constant.js';
 
 /**
  * The address the generated mock tests call unless `TEST_API_BASE_URL` names another, the port
@@ -18,7 +19,7 @@ const mockTestsDisabledLine = '\tt.Skip("Mock server tests are disabled")';
  * @returns the line.
  */
 const renderSkipLine = (wireName: string, reason: string): string =>
-  `\tt.Skip(${JSON.stringify(`skipped: ${wireName} is ${reason}`)})`;
+  `\tt.Skip(${toGoStringLiteral(`skipped: ${wireName} is ${reason}`)})`;
 
 /**
  * The line that skips a test, if any: under `disable_mock_tests` every mock test is skipped, else a

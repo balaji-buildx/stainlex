@@ -12,6 +12,7 @@ import { goTarget } from '../constants/go-target.constant.js';
 import { listResponseProperties } from '../constants/go-written-scope.constant.js';
 import { orderGoFields } from '../constants/go-field-order.constant.js';
 import { arrayQueryFormats, nestedQueryFormats } from '../constants/go-params-methods.constant.js';
+import { toGoStringLiteral, toGoStructTag } from '../constants/go-string-literal.constant.js';
 import { GoParamsEncoding } from '../enums/go-params-encoding.enum.js';
 import { GoValueKeyword } from '../enums/go-value-keyword.enum.js';
 import type { IGoStructFieldDeclaration } from '../interfaces/i-go-struct-field-declaration.js';
@@ -206,7 +207,7 @@ export class V1StructService {
       entries: type.members.map(({ value }, index) => ({
         name: names[index] ?? '',
         type: enumName,
-        value: JSON.stringify(String(value)),
+        value: toGoStringLiteral(String(value)),
         comment: null,
         description: null,
         blankLineBefore: false,
@@ -334,7 +335,9 @@ export class V1StructService {
     return this.toField(
       this.v1TypeService.toFieldName(wireName, context),
       this.requireType(goType, `property ${ownerName}.${wireName}`),
-      `\`json:"${wireName}"${apiTag}${this.v1TypeService.toFormatTag(type)}\``,
+      toGoStructTag(
+        `json:${toGoStringLiteral(wireName)}${apiTag}${this.v1TypeService.toFormatTag(type)}`,
+      ),
       description,
     );
   }
@@ -353,7 +356,9 @@ export class V1StructService {
     return this.toField(
       this.v1TypeService.toFieldName(name, context),
       this.requireType(goType, `params field ${enumOwnerName}.${wireName}`),
-      `\`${encoding}:"${wireName}"${apiTag}${this.v1TypeService.toFormatTag(type)}\``,
+      toGoStructTag(
+        `${encoding}:${toGoStringLiteral(wireName)}${apiTag}${this.v1TypeService.toFormatTag(type)}`,
+      ),
       description,
     );
   }

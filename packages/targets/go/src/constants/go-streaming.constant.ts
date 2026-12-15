@@ -6,6 +6,7 @@ import {
 } from '@stainlex/sdk-model';
 
 import { isBarePrimitive } from './go-params-scope.constant.js';
+import { toGoStringLiteral } from './go-string-literal.constant.js';
 
 /**
  * What a streaming method's Go name adds to its method's: `NewStreaming` beside `New` for a stream a
@@ -116,7 +117,7 @@ export const toDriverStreamLines = (
   }
   return [
     '\t\tvar isStreamed bool',
-    `\t\tif _, err := decodeArg(call.Args, ${JSON.stringify(streamSwitch)}, false, &isStreamed); err != nil {`,
+    `\t\tif _, err := decodeArg(call.Args, ${toGoStringLiteral(streamSwitch)}, false, &isStreamed); err != nil {`,
     ...argumentFaultLines,
     '\t\tif isStreamed {',
     ...streamLines.map((line) => `\t${line}`),

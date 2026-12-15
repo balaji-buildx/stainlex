@@ -13,6 +13,7 @@ import {
   isParamsArgumentSent,
   requireHttpMethodConstant,
 } from './go-written-scope.constant.js';
+import { toGoStringLiteral } from './go-string-literal.constant.js';
 import type { IGoMethodResult } from '../interfaces/i-go-method-result.js';
 
 /**
@@ -118,7 +119,8 @@ export const prependResourceHeaders = (
   }
   const headerOptions = defaultHeaders
     .map(
-      ({ name, value }) => `option.WithHeader(${JSON.stringify(name)}, ${JSON.stringify(value)})`,
+      ({ name, value }) =>
+        `option.WithHeader(${toGoStringLiteral(name)}, ${toGoStringLiteral(value)})`,
     )
     .join(', ');
   const [firstLine, ...otherLines] = preludeLines;
@@ -155,9 +157,9 @@ export const toSecurityLines = (method: IMethodModel, client: IClientModel): str
     method.securityAlternatives.length === 0 ? [[]] : method.securityAlternatives;
   const literals = alternatives.map((alternative) => {
     const entries = alternative.map(({ schemeName, scopes }) => {
-      const sorted = [...new Set(scopes)].sort().map((scope) => JSON.stringify(scope));
+      const sorted = [...new Set(scopes)].sort().map((scope) => toGoStringLiteral(scope));
       const value = sorted.length === 0 ? 'nil' : `{${sorted.join(', ')}}`;
-      return `${JSON.stringify(schemeName)}: ${value}`;
+      return `${toGoStringLiteral(schemeName)}: ${value}`;
     });
     return `requestconfig.SecurityAlternative{${entries.join(', ')}}`;
   });
@@ -176,10 +178,10 @@ export const toSecurityLines = (method: IMethodModel, client: IClientModel): str
 export const toPathExpression = (path: string, valueExpressions: readonly string[]): string => {
   const relativePath = path.replace(/^\//, '');
   if (valueExpressions.length === 0) {
-    return `"${relativePath}"`;
+    return toGoStringLiteral(relativePath);
   }
   const format = relativePath.replaceAll('%', '%%').replace(pathParameterPattern, '%s');
-  return `fmt.Sprintf("${format}", ${valueExpressions.join(', ')})`;
+  return `fmt.Sprintf(${toGoStringLiteral(format)}, ${valueExpressions.join(', ')})`;
 };
 
 /**

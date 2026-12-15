@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.1.3](https://github.com/stainlexhq/stainlex/compare/v0.1.2...v0.1.3) (2026-12-15)
+
+
+### Bug Fixes
+
+* **target-go:** escape spec names in struct tags and string literals ([#12](https://github.com/stainlexhq/stainlex/issues/12))
+
+
+### Performance Improvements
+
+* **reference:** fetch each pinned source as one tarball from a release ([#3](https://github.com/stainlexhq/stainlex/issues/3))
+
 ## [0.1.2](https://github.com/stainlexhq/stainlex/compare/v0.1.1...v0.1.2) (2026-12-15)
 
 
