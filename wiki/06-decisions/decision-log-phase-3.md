@@ -303,7 +303,7 @@ Dated 2026-12-15; ruled by the maintainer on 2026-12-15. Replaces the manual, CI
 **Cost if wrong.** Low. The branch rules are repository settings and the workflows are small; reverting means
 restoring `gate` and the manual run. A hotfix skips `develop`, so it must be merged back into `develop` after release.
 
-### D142 — Run history in the user's store, and a self-hosted dashboard (proposed)
+### D142 — Run history in the user's store, and a self-hosted dashboard (approved 2026-12-15)
 
 Dated 2026-12-15; proposed, pending the maintainer's decisions G-3 to G-8 of the
 [M17 design](../07-implementation/phase-3/m17-monitor-gaps-design-v1.md).
@@ -320,12 +320,12 @@ on every M16 runner and behind private buckets.
 **Cost if wrong.** Low. History is opt-in and written after the state and alerts; dropping it removes a port, its
 adapters and a command.
 
-### D143 — Alert channels: Slack, email, PagerDuty and signed webhooks (proposed)
+### D143 — Alert channels: Slack, email, PagerDuty and signed webhooks (approved 2026-12-15)
 
 Dated 2026-12-15; proposed, pending G-9 to G-15 and G-25.
 
 - An `IAlertChannel` port of which today's Slack messages are one implementation; channels are named in
-  `monitors/monitor.yml` and chosen per check. Email goes through the user's SMTP server; PagerDuty sends trigger on
+  `monitors/config.yml` and chosen per check. Email goes through the user's SMTP server; PagerDuty sends trigger on
   failure and resolve on recovery with a stable `dedup_key`; webhooks are signed per Standard Webhooks v1.
 - Every delivery is recorded in the report, the history and the HTML report; a failed one fails `monitor run` (exit
   1), is written to stderr, and pings the heartbeat's fail URL.
@@ -334,7 +334,7 @@ Dated 2026-12-15; proposed, pending G-9 to G-15 and G-25.
 
 **Cost if wrong.** Low. Each channel is an adapter behind one port.
 
-### D144 — A heartbeat to a URL the user configures (proposed)
+### D144 — A heartbeat to a URL the user configures (approved 2026-12-15)
 
 Dated 2026-12-15; proposed, pending G-16 and G-17. After every finished run, each runner calls the user's heartbeat
 URL (a dead-man's switch such as healthchecks.io, Better Stack or Cronitor), or the user's fail URL when the monitor
@@ -344,7 +344,7 @@ itself is impaired. Stainlex ships no default URL and runs no heartbeat service.
 
 **Cost if wrong.** Low. One request per run, opt-in.
 
-### D145 — Several locations without a coordinator (proposed)
+### D145 — Several locations without a coordinator (approved 2026-12-15)
 
 Dated 2026-12-15; proposed, pending G-18 to G-21. The user deploys the same checks to several runners, each with
 its own `--location` and state, sharing one history store. With `quorum.minLocations` above 1, a location alerts only
@@ -357,7 +357,7 @@ the user's store are enough to elect one sender per change.
 **Cost if wrong.** Medium. Claims add a moving part to alerting; the default (`minLocations: 1`) keeps today's
 behaviour, so turning the quorum off is a configuration change.
 
-### D146 — Condition steps, and markers instead of silent drops (proposed)
+### D146 — Condition steps, and markers instead of silent drops (approved 2026-12-15)
 
 Dated 2026-12-15; proposed, pending G-22 and G-23. A block step (`if` plus `steps`) runs its steps only when a
 comparison holds, evaluated once per attempt with the assertion operators. The Runscope importer converts condition

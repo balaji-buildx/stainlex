@@ -38,7 +38,7 @@ free first).
 - **No network in any spec:** channels, PagerDuty and heartbeats hit `NodeScriptedServer` through
   `LoopbackOnlyHttpRequester`; SMTP is an in-memory `IMailTransport` or a loopback fake; stores are the M16
   in-memory fakes extended with create-only writes.
-- **Opt-in.** Without `monitor.yml`, `--history`, `--location`, `if` or markers, every M13 and M16 spec passes with
+- **Opt-in.** Without `config.yml`, `--history`, `--location`, `if` or markers, every M13 and M16 spec passes with
   unchanged assertions; the determinism compare runs in the seams (1202–1204).
 - **History, dashboard, quorum and heartbeat fail open:** never fail a check, never delay or suppress an alert.
 - **New dependency:** `nodemailer` only (task 1220), after its licence and release age pass the supply-chain rules.
@@ -69,7 +69,7 @@ Each failure mode is pinned by a named test; a reviewer checks the test exists a
 |---|---|---|---|---|
 | 1200 | spike | S | Provider facts: raw 14 (appendix §G G1–G6) | G-26 |
 | 1201 | seams | S | The thirteen new `Monitor/*` rows | — |
-| 1202 | seams | M | `monitor.yml`: schema, loader, `monitor schema --settings`, `alerts:` | G-2, G-9 |
+| 1202 | seams | M | `config.yml`: schema, loader, `monitor schema --settings`, `alerts:` | G-2, G-9 |
 | 1203 | seams | M | `runId`, `--location`, report additions | G-18, G-24 |
 | 1204 | seams | M | `IAlertChannel`, the fan-out, the Slack channel, `deliveries` | G-9, G-24 |
 | 1210–1216 | history | — | Store port and adapters, wiring, retention, `monitor dashboard`, `--dashboard` ([tasks 2](m17-monitor-gaps-plan-tasks-2-v1.md)) | G-3–G-8 |
@@ -127,18 +127,18 @@ export with condition steps for 1240 (about 15 min), approving the `nodemailer` 
 - **Commit:** `feat(diagnostics): the monitor gap diagnostics (F48)`. **Depends on:** —. **Produces:** the codes every
   later task raises. **Waits on:** the names page for the codes.
 
-### Task 1202: `monitor.yml` (M)
+### Task 1202: `config.yml` (M)
 - **Files.** `schemas/monitor-settings.schema.ts` (appendix §B rules); `interfaces/i-monitor-settings-file.ts`,
   `i-monitor-channel-config.ts`, `i-monitor-heartbeat-config.ts`, `i-monitor-history-config.ts`,
-  `i-monitor-quorum-config.ts`; `check-file-loader.service.ts` (reads `monitor.yml` when present, through
+  `i-monitor-quorum-config.ts`; `check-file-loader.service.ts` (reads `config.yml` when present, through
   `IMonitorFileSource`; `ICheckFileLoad.settings`); `check-file-semantic.service.ts` (`alerts:` names exist,
   `Monitor/AlertChannelUnknown`; every secret-bearing value is exactly `{{env.NAME}}`); `schemas/monitor-check-file.schema.ts`
   (`alerts`); `apps/cli` `monitor schema --settings`; `docs/cli/commands/monitor-schema.md`.
 - **Behaviour.** No file: `settings` is the empty default and nothing changes. A `slack:` route and `alerts:` combine.
-- **Tests.** `it('loads no settings and changes nothing when monitor.yml is absent')`; `it('refuses a literal routing
+- **Tests.** `it('loads no settings and changes nothing when config.yml is absent')`; `it('refuses a literal routing
   key with LiteralSecret')`; `it('raises AlertChannelUnknown for an unknown alerts name')`; `it('prints the settings
   schema')`; the loader specs unchanged; the determinism compare.
-- **Commit:** `feat(monitor): the monitor.yml settings file (F48)`. **Depends on:** 1201. **Waits on:** G-2, G-9.
+- **Commit:** `feat(monitor): the config.yml settings file (F48)`. **Depends on:** 1201. **Waits on:** G-2, G-9.
 
 ### Task 1203: run identity (M)
 - **Files.** `interfaces/i-monitor-run-report.ts` (appendix §A.2: `runId`, `location`, `heartbeat`);

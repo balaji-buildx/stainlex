@@ -65,10 +65,10 @@ self-review of the [M17 plan](m17-monitor-gaps-plan-v1.md), whose global constra
 ### Task 1244: the importer writes alert channels (M)
 - **Files.** `runscope-notification-mapper.service.ts` (emails → email channel, webhooks → webhook channel, a
   PagerDuty integration → PagerDuty channel, appendix §F; secrets moved to `{{env.NAME}}` by `ImportSecretService`);
-  `runscope-import-planner.service.ts` (writes `monitor.yml` only when absent, else prints "Add to monitor.yml");
+  `runscope-import-planner.service.ts` (writes `config.yml` only when absent, else prints "Add to config.yml");
   the report sections.
 - **Tests.** `it('writes an email channel with the recipients and no secret')`; `it('moves a PagerDuty routing key to
-  an environment reference')`; `it('prints the channel block when monitor.yml exists')`; the expected reports.
+  an environment reference')`; `it('prints the channel block when config.yml exists')`; the expected reports.
 - **Commit:** `feat(monitor): import Runscope notifications as alert channels (F48)`. **Depends on:** 1243, 1222,
   1202. **Waits on:** G-9.
 

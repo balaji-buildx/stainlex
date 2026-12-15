@@ -131,8 +131,8 @@ The history lane (1210–1216), the alerts lane (1220–1224) and the heartbeat 
 
 ### Task 1224: bundle and init for channels (S)
 - **Files.** `monitor-bundle-refusal.service.ts` (`BundleChannelUnsupported` for email on Workers);
-  `monitor-deploy-template.service.ts` (secret slots from `monitor.yml`'s `{{env.NAME}}` references, as from checks);
-  `monitor-bundle.service.ts` (copies `monitor.yml`).
+  `monitor-deploy-template.service.ts` (secret slots from `config.yml`'s `{{env.NAME}}` references, as from checks);
+  `monitor-bundle.service.ts` (copies `config.yml`).
 - **Tests.** `it('refuses an email channel for cloudflare-workers and writes nothing')`; `it('lists the routing key as
   a secret slot in template.yaml')`; `it('writes no secret value into any deploy file')`.
 - **Commit:** `feat(monitor): alert channels in bundles and deploy files (F48)`. **Depends on:** 1223.

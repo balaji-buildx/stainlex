@@ -41,17 +41,21 @@ and the maintainer's hands-on guide of CLI 0.1.3 (a private note; its findings a
 Each row: the question, the options (detail and trade-offs in the section named), the recommendation, and what it
 changes. Tasks that wait on a decision say so in the plan ("Waits on G-n").
 
-| # | Question | Options | Recommended (pending maintainer decision) | What it changes |
+**Ruled by the maintainer on 2026-12-15: every decision G-1 to G-26 takes the recommended option**, with one change:
+G-2's file is named `monitors/config.yml`. The importer's `ghost-inspector` fix stays in M17 (task 1242). D142 to
+D146 are approved.
+
+| # | Question | Options | Ruled 2026-12-15 (the recommendation unless noted) | What it changes |
 |---|---|---|---|---|
 | G-1 | Milestone order (§2.3) | (a) seams, then three parallel lanes (history → dashboard; alerts → heartbeat; conditions → importer), multi-location last; (b) the maintainer's list order, one lane; (c) heartbeat alone first as a quick release, then (a) | (a): multi-location needs both history and channels; the other lanes share nothing but the seams | the plan's order and estimate |
-| G-2 | Where monitor-wide settings live (§3.3) | (a) a new optional `monitors/monitor.yml`; (b) extend `environments.yml`; (c) CLI flags and runner variables only; (d) per-check keys only | (a): channels, heartbeat and quorum are set once, not per check; `environments.yml` rejects extra keys today | a new file, schema and loader |
+| G-2 | Where monitor-wide settings live (§3.3) | (a) a new optional `monitors/config.yml`; (b) extend `environments.yml`; (c) CLI flags and runner variables only; (d) per-check keys only | (a): channels, heartbeat and quorum are set once, not per check; `environments.yml` rejects extra keys today | a new file, schema and loader |
 | G-3 | History store layout (§4.4) | (a) one immutable record per run plus one rolling summary per location; (b) append to day segments (read-modify-write); (c) per-run records only, the dashboard scans them; (d) SQLite or D1 everywhere | (a): O(1) writes per run, no shared writer, the dashboard reads one object per location | the history port and every adapter |
 | G-4 | What a run record keeps (§4.4) | (a) the full redacted JSON run report; (b) a compact record per check (status, timing, the failing step's summary, deliveries); (c) compact always, plus the full report of failing runs, newest 100 per check | (c): matches Runscope's "last 100 failures in full" (BM-RET); (a) is about 1 GB a day at target load | storage size, dashboard drill-down |
 | G-5 | Retention (§4.6) | (a) the runner prunes whole UTC days older than `keepDays` (default 30), once a day; (b) bucket lifecycle rules only, documented; (c) both | (a): works on every store including the file and D1; lifecycle rules stay an optional user addition | a prune step per location per day |
 | G-6 | Dashboard form (§4.7) | (a) a static site written by `monitor dashboard`, and on every run when asked; (b) live pages served by `monitor serve` and `daemon`; (c) both; (d) a CLI query only | (a): works from a private bucket, Pages or a laptop; Cloud Run's `serve` is private by design (M16 §8) | a new command, an optional run flag |
 | G-7 | Dashboard data (§4.7) | (a) self-contained HTML with the data inline, no fetch; (b) an HTML shell that fetches JSON | (a): opens from `file://` and from a console download, like today's HTML report | page size; no JS fetch |
 | G-8 | History in GitHub Actions (§4.9) | (a) the user's object store, credentials through OIDC; (b) a git branch the workflow commits to, served by GitHub Pages; (c) `actions/cache` | (a); (b) as a documented alternative for repos that accept 288 commits a day; (c) is evicted | the CI template and guide |
-| G-9 | Alert channel configuration (§5.3) | (a) named channels in `monitor.yml`, checks pick them with `alerts:`, `default: true` channels apply to checks without it, `slack.webhook` kept; (b) inline channel objects per check; (c) both | (a): 100 checks share one SMTP and PagerDuty set-up; no break for today's files | the check schema, the loader |
+| G-9 | Alert channel configuration (§5.3) | (a) named channels in `config.yml`, checks pick them with `alerts:`, `default: true` channels apply to checks without it, `slack.webhook` kept; (b) inline channel objects per check; (c) both | (a): 100 checks share one SMTP and PagerDuty set-up; no break for today's files | the check schema, the loader |
 | G-10 | Email transport (§5.5) | (a) SMTP only through `nodemailer`, plain text; Workers refuse email at bundle time; (b) SMTP plus one HTTP API adapter for Workers; (c) a hand-written SMTP client; (d) provider HTTP APIs only | (a): every provider checked accepts SMTP relay (SES, SendGrid, Resend, Postmark); Workers users use the webhook channel | one dependency, one refusal |
 | G-11 | PagerDuty cadence (§5.6) | (a) trigger on the change to failing, resolve on recovery, the open incident kept in state, a failed delivery retried next run; (b) trigger on every failing run | (a): (b) reaches PagerDuty's 120 calls a minute per key (PD-RATE) at 100 failing checks | a state field |
 | G-12 | PagerDuty `dedup_key` (§5.6) | (a) `<prefix>/<check>`, prefix `stainlex` unless set; (b) add the location; (c) add the failure's start time | (a): the same key from every location lets PagerDuty merge them | cross-location merge |
@@ -134,7 +138,7 @@ it (spike 1200, network per G-26). Retrieved 2026-12-15.
 |---|---|---|
 | 1 | `IRunHistoryStore` with file, S3, R2, Cloud Storage and D1 adapters; `monitor dashboard`; `--history`, `--dashboard` | §4 |
 | 2 | `IAlertChannel`; Slack, email, PagerDuty and webhook channels; `deliveries` in the report and history | §5 |
-| 3 | `heartbeat:` in `monitor.yml`, pinged by every runner | §6 |
+| 3 | `heartbeat:` in `config.yml`, pinged by every runner | §6 |
 | 4 | `--location`, a shared history store, quorum and alert claims | §7 |
 | 5 | the condition block step; importer conversion and markers; the importer audit | §8 |
 
@@ -166,7 +170,7 @@ channel message, appendix §A.2), `heartbeat` (§6), and per step `condition` ev
 meaning: the Slack routes' results, unchanged, so today's parsers and `monitor explain` keep working. `isFailing`
 also counts a failed delivery on any channel, as it counts a failed Slack post today.
 
-### 3.3 `monitors/monitor.yml` (G-2)
+### 3.3 `monitors/config.yml` (G-2)
 
 An optional file beside `environments.yml`, loaded by the same loader, validated by a JSON Schema that
 `monitor schema --settings` prints (name to confirm), with `{{env.NAME}}` as the only form a secret takes. Keys:
@@ -274,7 +278,7 @@ last retry fails and escalates after N failures, Y minutes or Z% of locations (C
 
 ### 5.3 Configuration (G-9)
 
-`monitor.yml` names channels; a check picks them by name; a channel with `default: true` applies to every check
+`config.yml` names channels; a check picks them by name; a channel with `default: true` applies to every check
 without `alerts:`. Today's `slack: { webhook }` stays valid and is read as an inline Slack channel. Example and schema:
 appendix §B.
 

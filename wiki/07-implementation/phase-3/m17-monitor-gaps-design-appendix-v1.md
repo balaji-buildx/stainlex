@@ -68,7 +68,7 @@ IMonitorConditionConfig }`. `IConditionEvidence`: `left` and `right` as resolved
 
 `IMonitorCheckState.openAlerts?: string[]`: names of PagerDuty channels with a delivered, unresolved trigger, sorted.
 
-## §B `monitors/monitor.yml`
+## §B `monitors/config.yml`
 
 ```yaml
 channels:
@@ -151,7 +151,7 @@ hash of `runId`, channel and check, stable across retries), `webhook-timestamp` 
 | `Monitor/HistoryConflict` | Warning | the summary changed since read |
 | `Monitor/HistoryUnreadable` | Warning | `dashboard` or quorum cannot read a summary |
 | `Monitor/DashboardUnwritable` | Warning | the dashboard cannot be written |
-| `Monitor/AlertChannelUnknown` | Error | `alerts:` names a channel `monitor.yml` lacks |
+| `Monitor/AlertChannelUnknown` | Error | `alerts:` names a channel `config.yml` lacks |
 | `Monitor/AlertSecretMissing` | Error | a channel's `{{env.NAME}}` is unset |
 | `Monitor/AlertDeliveryFailed` | Error | a channel did not accept a message after its retries |
 | `Monitor/BundleChannelUnsupported` | Error | an email channel in a Workers bundle |
@@ -182,7 +182,7 @@ the four fixtures has exactly one marker; a condition with known fields converts
 | `ghost-inspector` (RS-API) / `ghost` | manual, left out; `ghost-inspector` reported as "not on the mapping page" | both spellings mapped; step marker |
 | `subtest` | `use` step or stub (unchanged) | unchanged |
 | `skipped: true` | written, runs; report only | written, plus a check marker naming the step |
-| `emails` | Slack route trigger or manual | an email channel in `monitor.yml` when absent, `alerts:` on the check (`withChanges`); recipients copied, never secrets |
+| `emails` | Slack route trigger or manual | an email channel in `config.yml` when absent, `alerts:` on the check (`withChanges`); recipients copied, never secrets |
 | `webhooks` | manual | a webhook channel (`withChanges`: payload differs); URL moved to `{{env.NAME}}` |
 | PagerDuty integration | manual | a PagerDuty channel; routing key to `{{env.NAME}}`, never copied (integration shape UNCONFIRMED, G7) |
 | other integrations, threshold triggers | manual | check marker |
@@ -191,8 +191,8 @@ the four fixtures has exactly one marker; a condition with known fields converts
 | schedules beyond the first | manual | check marker |
 | unknown fields | reported | check marker |
 
-The importer writes `monitor.yml` only when it does not exist (never over a file, as today); otherwise it prints the
-channel block in the report under "Add to monitor.yml".
+The importer writes `config.yml` only when it does not exist (never over a file, as today); otherwise it prints the
+channel block in the report under "Add to config.yml".
 
 ## §G UNCONFIRMED register
 

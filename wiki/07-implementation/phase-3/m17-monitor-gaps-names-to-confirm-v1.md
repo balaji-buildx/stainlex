@@ -31,7 +31,7 @@ cost only a refactor and follow the M16 ruling of 2026-12-14 (deferred where onl
 
 | Name | Where | Alternatives | Recommendation |
 |---|---|---|---|
-| `monitors/monitor.yml` | the settings file | `settings.yml`; `alerts.yml`; `stainlex-monitor.yml` | Keep. It holds more than alerts (heartbeat, history, quorum) |
+| `monitors/config.yml` | the settings file | `settings.yml`; `alerts.yml`; `stainlex-monitor.yml` | Keep. It holds more than alerts (heartbeat, history, quorum) |
 | `STAINLEX_MONITOR_HISTORY` | runners | `STAINLEX_MONITOR_HISTORY_PREFIX` | Keep. Same prefix rule as M16 (decided 2026-12-12) |
 | `STAINLEX_MONITOR_HISTORY_BUCKET` | Workers R2 binding | `STAINLEX_MONITOR_HISTORY_R2` | Keep. Matches `STAINLEX_MONITOR_REPORT_BUCKET` |
 | `STAINLEX_MONITOR_DASHBOARD` | runners | `STAINLEX_MONITOR_DASHBOARD_PREFIX` | Keep |
@@ -45,16 +45,16 @@ cost only a refactor and follow the M16 ruling of 2026-12-14 (deferred where onl
 
 | Name | Where | Alternatives | Recommendation |
 |---|---|---|---|
-| `channels` | `monitor.yml` | `alerts`; `notifiers`; `destinations` | Keep. `alerts` is the check's selector |
+| `channels` | `config.yml` | `alerts`; `notifiers`; `destinations` | Keep. `alerts` is the check's selector |
 | `alerts: [names]` | check file | `notifyVia`; `channels` | Keep |
 | `default: true` | a channel | `all: true`; `everyCheck: true` | Keep |
 | `slack`, `email`, `pagerduty`, `webhook` | channel kinds | `pagerDuty` | Keep. Lowercase, as the provider names are written in URLs |
 | `smtp`, `from`, `to` | email | `url`, `sender`, `recipients` | Keep. `smtp` says what the URL is |
 | `routingKey`, `severity`, `dedupKeyPrefix` | pagerduty | `integrationKey` | Keep. PagerDuty's field is `routing_key` (PD-SEND) |
 | `url`, `secret` | webhook | `signingSecret` | Keep |
-| `heartbeat.url`, `heartbeat.failUrl` | `monitor.yml` | `heartbeat.okUrl`; `heartbeat.ping`, `heartbeat.fail` | Keep |
-| `history.keepDays`, `history.failureDetailKept` | `monitor.yml` | `retentionDays`; `failuresKept` | Keep. `…Kept` matches `daemonReportsKept` |
-| `quorum.minLocations` | `monitor.yml` | `alertWhen.locations`; `minFailingLocations` | `minFailingLocations` is clearer about what is counted; choose one |
+| `heartbeat.url`, `heartbeat.failUrl` | `config.yml` | `heartbeat.okUrl`; `heartbeat.ping`, `heartbeat.fail` | Keep |
+| `history.keepDays`, `history.failureDetailKept` | `config.yml` | `retentionDays`; `failuresKept` | Keep. `…Kept` matches `daemonReportsKept` |
+| `quorum.minLocations` | `config.yml` | `alertWhen.locations`; `minFailingLocations` | `minFailingLocations` is clearer about what is counted; choose one |
 | `if`, `steps` | a condition step | `when`, `then`; `condition`, `steps` | `if`, `steps`. `if` is also a JSON Schema keyword, which only matters inside the schema source |
 | `left`, `is`, `right` | `if` | `value`/`expected`; `actual`/`value` | Keep. Runscope's `left_value`/`right_value` (RS-API); `is` as in assertions |
 | `unconverted` (step and check) | imported files | `todo`; `notImported`; `placeholder` | Keep. Says what it is |

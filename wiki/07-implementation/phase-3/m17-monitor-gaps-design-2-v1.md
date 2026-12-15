@@ -32,7 +32,7 @@ suffixes (BS-HB); Cronitor takes `?state=run|complete|fail` (CR-API).
 
 ### 6.3 Design (G-16, G-17)
 
-`monitor.yml` gains `heartbeat: { url: "{{env.NAME}}", failUrl: "{{env.NAME}}" }` (`failUrl` optional). The user
+`config.yml` gains `heartbeat: { url: "{{env.NAME}}", failUrl: "{{env.NAME}}" }` (`failUrl` optional). The user
 creates the check at the service they choose and sets its period to the runner's interval and its grace to about two
 intervals; stainlex never names, ships or calls a service of its own. Each URL is the user's full URL; stainlex does
 not append provider suffixes, so any of the three services, or a self-hosted healthchecks, works.
@@ -60,7 +60,7 @@ not append provider suffixes, so any of the three services, or a self-hosted hea
 
 ### 6.5 Open questions
 
-- Should `monitor init --target` write a commented `heartbeat` block into `monitor.yml` when it creates one?
+- Should `monitor init --target` write a commented `heartbeat` block into `config.yml` when it creates one?
   Recommended: yes, commented, naming no provider.
 
 ## 7. Gap 4 — several locations
@@ -93,7 +93,7 @@ keeps its own store and `monitor dashboard --history` repeats; there is then no 
 
 ### 7.5 Alerting without a coordinator (G-19, G-20)
 
-`monitor.yml` `quorum: { minLocations: n }` (default 1, which is today's behaviour: each location alerts on its own).
+`config.yml` `quorum: { minLocations: n }` (default 1, which is today's behaviour: each location alerts on its own).
 With `n > 1`, after its own run each location:
 
 1. reads every location's summary (one read per location) and takes each check's newest result per location that is
@@ -262,7 +262,7 @@ two channels per check (Slack and PagerDuty), a dashboard rewritten every run.
 
 ## 11. Migration and back-compatibility
 
-- Files without `monitor.yml`, `alerts:`, `if` or markers behave exactly as today; `slack:` keeps working.
+- Files without `config.yml`, `alerts:`, `if` or markers behave exactly as today; `slack:` keeps working.
 - Report: additive under `schemaVersion: 1` (G-24). State: additive `openAlerts` (G-25).
 - Existing deploys gain history only when the user adds `--history` (or the runner variable) and re-runs
   `monitor init --target` into a new directory to see the new permissions.
