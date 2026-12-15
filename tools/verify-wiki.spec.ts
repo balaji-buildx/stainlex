@@ -63,6 +63,14 @@ describe('verify-wiki: which markdown is a wiki page', () => {
     ).toEqual(['skipped', 'skipped', 'checked']);
   });
 
+  it('skips the root CHANGELOG.md, which release-please writes, and no other changelog', () => {
+    expect(classify(['CHANGELOG.md', 'wiki/CHANGELOG.md', 'apps/cli/CHANGELOG.md'])).toEqual([
+      'skipped',
+      'checked',
+      'checked',
+    ]);
+  });
+
   it('checks markdown under any other dist/ or runtime/ directory: only the runtime trees and the action bundle are skipped', () => {
     expect(
       classify([
@@ -78,6 +86,7 @@ describe('verify-wiki: which markdown is a wiki page', () => {
     const tracked = listTrackedMarkdown().filter(
       (path) =>
         path !== 'apps/cli/README.md' &&
+        path !== 'CHANGELOG.md' &&
         !(path.startsWith('packages/targets/') && path.split('/')[3] === 'runtime'),
     );
 
