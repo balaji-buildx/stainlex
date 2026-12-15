@@ -7,6 +7,7 @@ import type {
 } from '@stainlex/sdk-model';
 
 import type { IWebSocketNames } from '../interfaces/i-web-socket-names.js';
+import { LiteralTypeService } from './literal-type.service.js';
 
 /** The suffix of every security scheme's credential helper on the client base (ruling OD-5). */
 const authHelperSuffix = 'Auth';
@@ -37,6 +38,9 @@ const identifierPattern = /^[A-Za-z_$][A-Za-z0-9_$]*$/;
  * `ModelNamingService`, so type names and these names never disagree.
  */
 export class TypeScriptNamingService {
+  /** Writes a quoted property key as a single-quoted string literal. */
+  private readonly literalTypeService = new LiteralTypeService();
+
   /**
    * @param modelNamingService - cases words with the SDK model's casing.
    */
@@ -217,10 +221,14 @@ export class TypeScriptNamingService {
    * @param wireName - the name on the wire, for example `account_id` or `x-request-id`.
    * @returns the key as it appears in an interface: `account_id`, `'x-request-id'`.
    * @remarks
-   * Model and params properties keep their wire casing in TypeScript (F21, idioms).
+   * Model and params properties keep their wire casing in TypeScript (F21, idioms). A quoted key is
+   * written by `LiteralTypeService.renderLiteral`, the one string renderer, so a backslash, a quote or
+   * a line break in a spec's wire name cannot end the literal and write code into the SDK.
    */
   toPropertyKey(wireName: string): string {
-    return identifierPattern.test(wireName) ? wireName : `'${wireName.replace(/'/g, "\\'")}'`;
+    return identifierPattern.test(wireName)
+      ? wireName
+      : this.literalTypeService.renderLiteral(wireName);
   }
 
   /**
