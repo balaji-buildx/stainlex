@@ -347,14 +347,14 @@ itself is impaired. Stainlex ships no default URL and runs no heartbeat service.
 ### D145 — Several locations without a coordinator (approved 2026-12-15)
 
 Dated 2026-12-15; proposed, pending G-18 to G-21. The user deploys the same checks to several runners, each with
-its own `--location` and state, sharing one history store. With `quorum.minLocations` above 1, a location alerts only
+its own `--location` and state, sharing one history store. With `quorum.minFailingLocations` above 1, a location alerts only
 when that many fresh locations fail, and only the location whose create-only claim succeeds sends; a coordination
 fault makes it alert alone, never stay silent.
 
 **Why.** Runscope users relied on its 19 locations; P8 rules out a stainlex coordinator, and create-only writes in
 the user's store are enough to elect one sender per change.
 
-**Cost if wrong.** Medium. Claims add a moving part to alerting; the default (`minLocations: 1`) keeps today's
+**Cost if wrong.** Medium. Claims add a moving part to alerting; the default (`minFailingLocations: 1`) keeps today's
 behaviour, so turning the quorum off is a configuration change.
 
 ### D146 — Condition steps, and markers instead of silent drops (approved 2026-12-15)

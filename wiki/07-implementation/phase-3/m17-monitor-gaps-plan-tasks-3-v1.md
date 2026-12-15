@@ -89,9 +89,9 @@ self-review of the [M17 plan](m17-monitor-gaps-plan-v1.md), whose global constra
   key, R2 `onlyIf`, file `wx`); `services/quorum.service.ts` (freshness, failing, passing, unknown); the fan-out
   (send on a created claim; `deduplicated` on `exists`; alone on `unavailable`, `QuorumUnavailable`); the summary's
   `openClaim`; the state's last seen `seq`.
-- **Tests.** `it('decides unknown when fewer fresh locations than minLocations reported')`; `it('lets one of two
+- **Tests.** `it('decides unknown when fewer fresh locations than minFailingLocations reported')`; `it('lets one of two
   racing locations create the claim')`; `it('alerts alone when the claim write fails')`; `it('resolves only through a
-  resolve claim')`; `it('behaves as today with minLocations 1')`.
+  resolve claim')`; `it('behaves as today with minFailingLocations 1')`.
 - **Commit:** `feat(monitor): alert quorum across locations without a coordinator (F48)`.
   **Depends on:** 1250, 1215, 1223, 1200 (G3). **Waits on:** G-19, G-20.
 

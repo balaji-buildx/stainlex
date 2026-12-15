@@ -1,7 +1,7 @@
 ---
 title: M17 monitor gaps design (v1) — run history and dashboard, alert channels, heartbeat, locations, conditions
 version: 1
-status: draft 2026-12-15, every choice pending the maintainer's decisions (§0)
+status: approved 2026-12-15 (decisions G-1 to G-27 ruled, §0)
 milestone: M17
 ---
 
@@ -41,7 +41,7 @@ and the maintainer's hands-on guide of CLI 0.1.3 (a private note; its findings a
 Each row: the question, the options (detail and trade-offs in the section named), the recommendation, and what it
 changes. Tasks that wait on a decision say so in the plan ("Waits on G-n").
 
-**Ruled by the maintainer on 2026-12-15: every decision G-1 to G-26 takes the recommended option**, with one change:
+**Ruled by the maintainer on 2026-12-15: every decision G-1 to G-27 takes the recommended option**, with one change:
 G-2's file is named `monitors/config.yml`. The importer's `ghost-inspector` fix stays in M17 (task 1242). D142 to
 D146 are approved.
 
@@ -66,13 +66,14 @@ D146 are approved.
 | G-17 | Heartbeat request (§6.3) | (a) `GET`; (b) `POST` with a one-line summary body | (a): accepted by healthchecks.io and Cronitor (HC-API, CR-API); Better Stack's method is UNCONFIRMED | the ping |
 | G-18 | Location identity (§7.3) | (a) a new `--location <id>` flag and `STAINLEX_MONITOR_LOCATION`, default `default`; (b) reuse `--label`; (c) read it from the provider's metadata | (a): `label` is free text shown in Slack; a location must be a stable key | report field, keys |
 | G-19 | Alerting across locations (§7.5) | (a) quorum plus create-only claims in the shared history store, failing open; (b) each location alerts alone, labelled, PagerDuty merges by key; (c) one primary location alerts | (a); (b) stays the behaviour when no quorum is set | claims, a new port |
-| G-20 | Quorum default (§7.5) | (a) `minLocations: 1` (today's behaviour) unless set; (b) a majority of the fresh locations | (a): no change for single-location users | defaults |
+| G-20 | Quorum default (§7.5) | (a) `minFailingLocations: 1` (today's behaviour) unless set; (b) a majority of the fresh locations | (a): no change for single-location users | defaults |
 | G-21 | Sharing one store across providers (§7.4) | (a) the S3 adapter takes an endpoint, so Lambda, Cloud Run and the CLI reach R2 or any S3-compatible store; (b) each location keeps its own store, the dashboard merges several, no de-dup | (a) for de-dup; (b) still works for the dashboard (`--history` repeats) | one runner variable |
 | G-22 | Condition syntax (§8.3) | (a) a block step: `if:` plus `steps:`; (b) an `if:` guard key on any step; (c) an expression string | (a): Runscope's condition is a block evaluated once (RS-STEPS); (b) re-evaluates per step | the step schema, loader, executor |
 | G-23 | Importer markers (§8.6) | (a) a placeholder step `unconverted:` that never runs, and a check-level `unconverted:` list; (b) YAML comments only; (c) as (a) but the placeholder fails the check; (d) as (a) with the redacted source JSON inside | (a), the run marks the step `skipped` with a Warning; (c) is offered as a switch if the maintainer prefers loud | schema, loader, importer |
 | G-24 | Report shape (§3.2) | (a) add `runId`, `location`, `deliveries` and condition evidence to `schemaVersion: 1`, keep `notifications` as today; (b) `schemaVersion: 2` | (a): additive, `monitor explain` and CI parsers keep working | report schema |
-| G-25 | State shape (§5.6) | (a) an optional `openAlerts` list per check under `schemaVersion: 1`; (b) `schemaVersion: 2` with a migration | (a): an older CLI reading it replaces it as invalid content, today's rule, losing one recovery message once | state schema |
+| G-25 | State shape (§5.6) | (a) an optional `openIncidents` list per check under `schemaVersion: 1`; (b) `schemaVersion: 2` with a migration | (a): an older CLI reading it replaces it as invalid content, today's rule, losing one recovery message once | state schema |
 | G-26 | Network for spike 1200 (§1.3) | (a) read-only fetches of provider documentation, each recorded with its date, as M16's S-10; (b) none, UNCONFIRMED items stay marked | (a) | raw 14 |
+| G-27 | Where the dashboard's and report's theme tokens come from (§4.11) | (a) the website's `app/assets/css/tokens.css` stays the source; stainlex keeps a generated copy, and the website's `sync-stainlex-data` check fails when the copy drifts; (b) stainlex owns the tokens and the website imports them; (c) a hand-kept copy in stainlex with a dated note | (a), ruled 2026-12-15 | where a colour change is made |
 
 ## 1. Intent and constraints
 
@@ -174,7 +175,7 @@ also counts a failed delivery on any channel, as it counts a failed Slack post t
 
 An optional file beside `environments.yml`, loaded by the same loader, validated by a JSON Schema that
 `monitor schema --settings` prints (name to confirm), with `{{env.NAME}}` as the only form a secret takes. Keys:
-`channels`, `heartbeat`, `history` (`keepDays`, `failureDetailKept`), `quorum` (`minLocations`). Its shape is
+`channels`, `heartbeat`, `history` (`keepDays`, `failureDetailKept`), `quorum` (`minFailingLocations`). Its shape is
 appendix §B. Missing file: today's behaviour.
 
 ## 4. Gap 1 — run history and the dashboard
@@ -242,6 +243,24 @@ check (daily bars over `keepDays`, latency trend, the failure list with step, as
 of each alerting run). Each page is self-contained: data inline, no fetch, no external asset, so it opens from
 `file://`, from a console download of a private bucket, or from any static host the user picks (Pages, S3 website,
 Cloud Storage). `monitor run`, `daemon` and `serve` take `--dashboard <prefix>` to rewrite the site after each run.
+
+### 4.11 Look and feel: the dashboard and the run report (G-27)
+
+Maintainer requirement, 2026-12-15: the dashboard and the per-run HTML report look like the screens of other API
+monitors, in stainlex's own theme.
+- **Layout from the category:** Runscope's test list and run detail, Checkly's check overview, and Better Stack's
+  monitor page set the expectation: a check list with status per location, uptime for 24 h, 7 d and 30 d, a
+  response-time trend and a strip of recent results; a check page with daily bars, latency percentiles and the
+  failure list; a run page with each step's request, response status, timing, extracted variables and assertions
+  (pass or fail, with expected and actual values).
+- **stainlex's theme:** the website's design tokens (colour trio, surfaces, type, spacing, radius), light and dark
+  mode following `prefers-color-scheme`, and the site's restrained register: no decorative motion, status shown by
+  colour plus text so it never relies on colour alone, WCAG AA contrast.
+- **Constraints kept:** pages stay self-contained (G-7): styles and fonts inline or system fallbacks, no script fetch,
+  no external asset. The per-run report today (`html-run-report.constant.ts`) is plain styling with Slack's two
+  colours; it moves to the same theme and layout so a report linked from Slack and the dashboard read as one product.
+- **Mockups before code:** task 1217 produces static mockups (dashboard index, check page, run report; light and
+  dark; desktop and narrow) for the maintainer to approve before tasks 1215 and 1218 build them.
 
 ### 4.8 Options for the dashboard (G-6)
 
@@ -317,7 +336,7 @@ Events API v2 (PD-REF): `routing_key` from `{{env.NAME}}`; `trigger` when a chec
 failing, `resolve` when it recovers; `dedup_key` `<prefix>/<check>` (at most 255 characters, PD-SEND), prefix
 `stainlex` unless set; `payload.summary` the check's one-line failure (at most 1,024), `source` the location and label,
 `severity` from the channel (default `error`), `custom_details` the failing step and assertion. The state gains
-`openAlerts` per check: the channel names with a delivered trigger. A trigger that was not delivered is retried on the
+`openIncidents` per check: the channel names with a delivered trigger. A trigger that was not delivered is retried on the
 next failing run; a resolve that was not delivered stays open and is retried on the next passing run. `202` is
 delivered; `400` is failed with no retry; `429`, `5xx` and network errors are retried (PD-OVR).
 

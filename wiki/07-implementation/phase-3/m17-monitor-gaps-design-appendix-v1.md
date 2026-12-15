@@ -36,7 +36,7 @@ under `packages/monitor/src/` unless they name `packages/monitor-runners/src/` (
 
 `IDeliveryResult`: `channel` (name), `kind` (`slack`, `email`, `pagerduty`, `webhook`), `event` (`run`, `failed`,
 `recovered`, `missedRuns`, `trigger`, `resolve`), `checks` (names), `status` (`sent`, `failed`, `notSent`,
-`deduplicated`), `attempts`, `httpStatus` (number or `null`), `reason` (redacted, or `null`), `dedupedBy` (location
+`deduplicated`), `attempts`, `httpStatus` (number or `null`), `reason` (redacted, or `null`), `claimedBy` (location
 or `null`). Enums: `AlertChannelKind`, `DeliveryStatus` (`MonitorNotificationStatus` plus `deduplicated`).
 
 ### A.3 Run record (`IRunHistoryRecord`)
@@ -66,7 +66,7 @@ IMonitorConditionConfig }`. `IConditionEvidence`: `left` and `right` as resolved
 
 ### A.6 State addition
 
-`IMonitorCheckState.openAlerts?: string[]`: names of PagerDuty channels with a delivered, unresolved trigger, sorted.
+`IMonitorCheckState.openIncidents?: string[]`: names of PagerDuty channels with a delivered, unresolved trigger, sorted.
 
 ## §B `monitors/config.yml`
 
@@ -80,13 +80,13 @@ channels:
   incident-hook: { webhook: { url: "{{env.HOOK_URL}}", secret: "{{env.HOOK_SECRET}}" } }
 heartbeat: { url: "{{env.HEARTBEAT_URL}}", failUrl: "{{env.HEARTBEAT_FAIL_URL}}" }
 history: { keepDays: 30, failureDetailKept: 100 }
-quorum: { minLocations: 2 }
+quorum: { minFailingLocations: 2 }
 ```
 
 Rules: a channel holds exactly one of `slack`, `email`, `pagerduty`, `webhook`, plus `default` (boolean). Channel
 names follow the check-name pattern. Every secret-bearing value (`webhook`, `smtp`, `routingKey`, `url`, `secret`,
 heartbeat URLs) must be exactly `{{env.NAME}}` (`Monitor/LiteralSecret` otherwise). `keepDays` 1–400;
-`failureDetailKept` 0–1,000; `minLocations` 1–19. A check's `alerts:` names must exist (`Monitor/AlertChannelUnknown`).
+`failureDetailKept` 0–1,000; `minFailingLocations` 1–19. A check's `alerts:` names must exist (`Monitor/AlertChannelUnknown`).
 A check with `slack:` and `alerts:` gets both. `severity` is one of PagerDuty's `critical`, `error`, `warning`,
 `info` (UNCONFIRMED list, G6).
 
@@ -166,9 +166,9 @@ second run updates the summary, retention deletes an old day); `-2` (two runs ov
 no key collides). `m17-dashboard-acceptance-1` (the site opens from `file://` with no request; a check page shows
 the failure detail). `m17-alerts-acceptance-1` (one failing then recovering check: Slack, email, PagerDuty trigger
 then resolve with one `dedup_key`, a signed webhook verified by a reference Standard Webhooks verifier); `-2` (PagerDuty
-`500` then `202` on the next run; `openAlerts` right). `m17-heartbeat-acceptance-1` (`url` on a failing API run;
+`500` then `202` on the next run; `openIncidents` right). `m17-heartbeat-acceptance-1` (`url` on a failing API run;
 `failUrl` when Slack is down; nothing for an unset heartbeat). `m17-locations-acceptance-1` (three locations, one
-store, `minLocations: 2`: one location failing sends nothing; two send one trigger and one Slack message; recovery
+store, `minFailingLocations: 2`: one location failing sends nothing; two send one trigger and one Slack message; recovery
 sends one resolve); `-2` (claims unavailable: each location alerts, `QuorumUnavailable`). `m17-condition-acceptance-1`
 (true and false blocks, retry re-evaluation, Workers bundle runs it). `m17-import-acceptance-1` (every `manual` item of
 the four fixtures has exactly one marker; a condition with known fields converts).

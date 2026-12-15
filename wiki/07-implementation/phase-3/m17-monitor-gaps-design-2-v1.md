@@ -93,7 +93,7 @@ keeps its own store and `monitor dashboard --history` repeats; there is then no 
 
 ### 7.5 Alerting without a coordinator (G-19, G-20)
 
-`config.yml` `quorum: { minLocations: n }` (default 1, which is today's behaviour: each location alerts on its own).
+`config.yml` `quorum: { minFailingLocations: n }` (default 1, which is today's behaviour: each location alerts on its own).
 With `n > 1`, after its own run each location:
 
 1. reads every location's summary (one read per location) and takes each check's newest result per location that is
@@ -122,7 +122,7 @@ With `n > 1`, after its own run each location:
 | Option | Trade-off | Verdict |
 |---|---|---|
 | (a) quorum and create-only claims in the shared store, failing open | needs a store with create-only writes; at most one interval of extra delay for the slowest location | **Recommended (pending maintainer decision)** |
-| (b) each location alerts alone, labelled; PagerDuty merges by key | no new moving parts; Slack and email get one message per location | the behaviour at `minLocations: 1` |
+| (b) each location alerts alone, labelled; PagerDuty merges by key | no new moving parts; Slack and email get one message per location | the behaviour at `minFailingLocations: 1` |
 | (c) one primary location alerts from the others' history | simple; the primary is the single point of failure two runners were meant to remove | rejected in this table |
 | a stainlex coordinator | breaks P8 | not an option |
 
@@ -255,7 +255,7 @@ two channels per check (Slack and PagerDuty), a dashboard rewritten every run.
   (M13 appendix §I) covers every new file, record, summary, dashboard page and payload a spec writes.
 - History and dashboard hold redacted data only, the same redaction as the report. The dashboard is private by
   default (written where the user points it); the guide warns that publishing it publishes endpoints, failure text
-  and excerpts, and `--dashboard-no-excerpts` (name to confirm) leaves excerpts out.
+  and excerpts, and `--no-excerpts` (name to confirm) leaves excerpts out.
 - Webhooks are signed (G-13); the timestamp lets receivers refuse replays. SMTP uses `requireTLS`.
 - Least privilege: the M16 templates gain list and delete on the history prefix only, and create-only rights where the
   provider can express them.
@@ -263,7 +263,7 @@ two channels per check (Slack and PagerDuty), a dashboard rewritten every run.
 ## 11. Migration and back-compatibility
 
 - Files without `config.yml`, `alerts:`, `if` or markers behave exactly as today; `slack:` keeps working.
-- Report: additive under `schemaVersion: 1` (G-24). State: additive `openAlerts` (G-25).
+- Report: additive under `schemaVersion: 1` (G-24). State: additive `openIncidents` (G-25).
 - Existing deploys gain history only when the user adds `--history` (or the runner variable) and re-runs
   `monitor init --target` into a new directory to see the new permissions.
 - Re-importing a Runscope export writes markers; `import` still never writes over a file.
@@ -283,7 +283,7 @@ are appendix §E.
 | R2's create-only form is not what `onlyIf` offers | no quorum on Workers-only setups | spike 1200; fallback: quorum refused on R2 with `Monitor/QuorumUnavailable`, fail open |
 | D1's row-size limit is below the summary | summary writes fail | split per check (§9.2) |
 | Runscope condition exports differ from RS-API | wrong conversion | spike 1240 on a real export; markers for any unknown field |
-| A published dashboard leaks internal endpoints | exposure | private by default; the warning and `--dashboard-no-excerpts` |
+| A published dashboard leaks internal endpoints | exposure | private by default; the warning and `--no-excerpts` |
 
 ## 14. Decisions to record
 

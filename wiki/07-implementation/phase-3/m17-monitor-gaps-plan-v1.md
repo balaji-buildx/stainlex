@@ -1,7 +1,7 @@
 ---
 title: M17 monitor gaps plan (v1) — tasks 1200–1262, history, alerts, heartbeat, locations, conditions (F48)
 version: 1
-status: draft 2026-12-15, awaiting the maintainer's decisions G-1 to G-26 (design §0); nothing is dispatched before
+status: approved 2026-12-15; decisions G-1 to G-27 ruled (design §0); tasks 1215 and 1218 also wait on the approved mockups (1217)
 milestone: M17
 ---
 

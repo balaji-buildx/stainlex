@@ -64,9 +64,19 @@ The history lane (1210–1216), the alerts lane (1220–1224) and the heartbeat 
   details per check')`; `it('prunes nothing on the second run of a day')`.
 - **Commit:** `feat(monitor): run history retention (F48)`. **Depends on:** 1213. **Waits on:** G-5.
 
+### Task 1217: dashboard and run report mockups, for approval (M)
+- **Files.** `wiki/07-implementation/phase-3/m17-monitor-ui-mockups-v1.md` and static HTML mockups beside it (dashboard
+  index, check page, run report; light and dark; desktop and narrow), built from the design tokens G-27 names and
+  the layouts in design §4.11, with screenshots of each.
+- **Behaviour.** Design §4.11. Realistic data from the hands-on guide's checks (passes, a failing assertion, a
+  retried step, two locations). Status uses colour and a word; contrast WCAG AA in both modes.
+- **Tests.** An accessibility scan of each mockup (contrast, landmarks); the static scan for external requests.
+- **Commit:** `docs(m17): dashboard and run report mockups`. **Depends on:** 1203. **Waits on:** G-27 and the
+  maintainer's approval of the mockups (1215 and 1218 start only after it).
+
 ### Task 1215: `monitor dashboard` (L)
 - **Files.** `apps/cli/src/services/monitor-dashboard-command.service.ts` (`--history`, repeatable; `--out`;
-  `--dashboard-no-excerpts`); `services/dashboard-model.service.ts` (merges summaries per check and location; uptime
+  `--no-excerpts`); `services/dashboard-model.service.ts` (merges summaries per check and location; uptime
   24 h, 7 d, 30 d; p95; the last 50 results; the newest 5 failure details per check); `services/html-dashboard.service.ts`
   (self-contained pages, data inline, no script fetch, no external asset; the HTML report's styles reused);
   `templates/` none; writes through `IRunReportStore` (so every store can hold the site);
@@ -74,9 +84,10 @@ The history lane (1210–1216), the alerts lane (1220–1224) and the heartbeat 
 - **Behaviour.** Design §4.7. Empty history: an index saying no runs are recorded, never an error. A summary that
   cannot be read: the location is shown as unavailable with `HistoryUnreadable`.
 - **Tests.** `m17-dashboard-acceptance-1`; `it('renders the same bytes twice from the same history')`; `it('shows a
-  column per location')`; `it('leaves excerpts out with --dashboard-no-excerpts')`; `it('requests nothing when
+  column per location')`; `it('leaves excerpts out with --no-excerpts')`; `it('requests nothing when
   opened')` (a static scan for `fetch`, `http`, `src=` to another origin); the sentinel scan over every page.
-- **Commit:** `feat(monitor): a static dashboard from run history (F48)`. **Depends on:** 1214.
+- **Commit:** `feat(monitor): a static dashboard from run history (F48)`. **Depends on:** 1214, 1217 (approved
+  mockups).
   **Waits on:** G-6, G-7.
 
 ### Task 1216: `--dashboard` on every run, and CI (M)
@@ -89,6 +100,18 @@ The history lane (1210–1216), the alerts lane (1220–1224) and the heartbeat 
   **Waits on:** G-6, G-8.
 
 ## Alerts lane (1220–1224)
+
+### Task 1218: the run report in the stainlex theme (M)
+- **Files.** `packages/monitor/src/constants/html-run-report.constant.ts` and `services/html-run-report.service.ts`
+  (the approved run-report mockup: step list with request, status, timing, extracted variables and each assertion's
+  expected and actual values; location and run id; light and dark), sharing the theme module 1215 uses; the
+  `docs/cli` report page.
+- **Behaviour.** Design §4.11. Still one self-contained file, no script fetch, no external asset; the content and
+  the redaction are unchanged, only the presentation.
+- **Tests.** The existing `html-run-report.service.spec.ts` cases; `it('renders the same content in the new
+  layout')`; `it('requests nothing when opened')`; the sentinel scan.
+- **Commit:** `feat(monitor): the HTML run report in the stainlex theme (F48)`. **Depends on:** 1217 (approved
+  mockups), 1203.
 
 ### Task 1220: the email channel (M)
 - **Do first.** Check `nodemailer`'s licence and newest release against `minimumReleaseAge` and `trustPolicy`; record
@@ -103,12 +126,12 @@ The history lane (1210–1216), the alerts lane (1220–1224) and the heartbeat 
 
 ### Task 1221: the PagerDuty channel (M)
 - **Files.** `services/pagerduty.alert-channel.ts` (appendix §D.1); `interfaces/i-monitor-check-state.ts`
-  (`openAlerts`, appendix §A.6) and the state schema; `check-transition.service.ts` (trigger on the change to failing
+  (`openIncidents`, appendix §A.6) and the state schema; `check-transition.service.ts` (trigger on the change to failing
   or when failing with no open alert; resolve when passing with one); `constants/pagerduty.constant.ts` (the endpoint,
   limits from PD-SEND).
 - **Tests.** `it('sends one trigger on the first failure and none on the second')`; `it('retries a trigger that was
   not delivered on the next failing run')`; `it('resolves once on recovery')`; `it('cuts the dedup key to 255 and
-  the summary to 1,024 characters')`; `it('does not retry a 400')`; `it('reads a state without openAlerts')`.
+  the summary to 1,024 characters')`; `it('does not retry a 400')`; `it('reads a state without openIncidents')`.
 - **Commit:** `feat(monitor): a PagerDuty Events v2 alert channel (F48)`. **Depends on:** 1204, 1200 (G1, G6).
   **Waits on:** G-11, G-12, G-25.
 

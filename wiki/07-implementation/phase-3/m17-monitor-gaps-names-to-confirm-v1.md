@@ -1,7 +1,7 @@
 ---
 title: M17 monitor gaps names to confirm (v1)
 version: 1
-status: draft 2026-12-15, every name pending the maintainer
+status: confirmed 2026-12-15
 milestone: M17
 ---
 
@@ -17,13 +17,17 @@ cost only a refactor and follow the M16 ruling of 2026-12-14 (deferred where onl
 
 ## 1. Commands and flags
 
+**Confirmed by the maintainer on 2026-12-15.** Every name below is kept as listed, except three: `quorum.minLocations` becomes
+`quorum.minFailingLocations`, `openAlerts` becomes `openIncidents`, and `--dashboard-no-excerpts` becomes `--no-excerpts`.
+A delivery records `deduplicated` and `claimedBy`. The other designs and plans already use these names.
+
 | Name | Where | Alternatives | Recommendation |
 |---|---|---|---|
 | `monitor dashboard` | new command | `monitor history`; `monitor report` | Keep. It writes a dashboard; `report` is already the per-run HTML file |
 | `--history <dir\|s3://…\|gs://…>` | `run`, `daemon`, `serve`, `dashboard` | `--history-store`; `--store` | Keep. Pairs with `--state` |
 | `--dashboard <prefix>` | `run`, `daemon`, `serve` | `--dashboard-out`; `--write-dashboard` | Keep |
 | `--out <dir\|prefix>` | `dashboard` | `--output` | `--output`, to match `monitor init --output` |
-| `--dashboard-no-excerpts` | `dashboard`, and with `--dashboard` | `--no-excerpts`; `--redact-bodies` | `--no-excerpts`: shorter, and commander's `--no-` form reads naturally |
+| `--no-excerpts` | `dashboard`, and with `--dashboard` | `--no-excerpts`; `--redact-bodies` | `--no-excerpts`: shorter, and commander's `--no-` form reads naturally |
 | `--location <id>` | `run`, `daemon`, `serve` | `--region`; `--site` | Keep. Not every place is a cloud region (CI, an office); Runscope says "locations" (BM-LOC) |
 | `monitor schema --settings` | `schema` | `monitor schema settings`; `--file settings` | Keep. A flag, as the schema command prints one schema at a time |
 
@@ -54,7 +58,7 @@ cost only a refactor and follow the M16 ruling of 2026-12-14 (deferred where onl
 | `url`, `secret` | webhook | `signingSecret` | Keep |
 | `heartbeat.url`, `heartbeat.failUrl` | `config.yml` | `heartbeat.okUrl`; `heartbeat.ping`, `heartbeat.fail` | Keep |
 | `history.keepDays`, `history.failureDetailKept` | `config.yml` | `retentionDays`; `failuresKept` | Keep. `…Kept` matches `daemonReportsKept` |
-| `quorum.minLocations` | `config.yml` | `alertWhen.locations`; `minFailingLocations` | `minFailingLocations` is clearer about what is counted; choose one |
+| `quorum.minFailingLocations` | `config.yml` | `alertWhen.locations`; `minFailingLocations` | `minFailingLocations` is clearer about what is counted; choose one |
 | `if`, `steps` | a condition step | `when`, `then`; `condition`, `steps` | `if`, `steps`. `if` is also a JSON Schema keyword, which only matters inside the schema source |
 | `left`, `is`, `right` | `if` | `value`/`expected`; `actual`/`value` | Keep. Runscope's `left_value`/`right_value` (RS-API); `is` as in assertions |
 | `unconverted` (step and check) | imported files | `todo`; `notImported`; `placeholder` | Keep. Says what it is |
@@ -67,9 +71,9 @@ cost only a refactor and follow the M16 ruling of 2026-12-14 (deferred where onl
 | `runId` | report, history, payloads | `id`; `runKey` | Keep |
 | `location` | report | `region` | Keep, as `--location` |
 | `deliveries` | report | `alerts`; `messages` | Keep. `notifications` stays for Slack |
-| `deduplicated`, `dedupedBy` | a delivery | `suppressed`; `claimedBy` | `deduplicated` and `claimedBy` (says who sent it) |
+| `deduplicated`, `claimedBy` | a delivery | `suppressed`; `claimedBy` | `deduplicated` and `claimedBy` (says who sent it) |
 | `heartbeat.status`: `pinged`, `failed`, `notConfigured` | report | `sent` | Keep |
-| `openAlerts` | state | `openIncidents` | `openIncidents`: it lists PagerDuty incidents |
+| `openIncidents` | state | `openIncidents` | `openIncidents`: it lists PagerDuty incidents |
 | webhook event types `check.failed`, `check.recovered`, `check.missedRuns`, `run.completed` | payload | `monitor.check.failed` | Keep |
 
 ## 5. Diagnostic codes
