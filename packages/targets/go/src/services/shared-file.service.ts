@@ -7,6 +7,7 @@ import {
   isSharedModel,
   listReferencedModelNames,
 } from '../constants/go-written-scope.constant.js';
+import { toGoStringLiteral } from '../constants/go-string-literal.constant.js';
 import { GoSurface } from '../enums/go-surface.enum.js';
 import type { IGoSdkContext } from '../interfaces/i-go-sdk-context.js';
 import type { IGoTypeContext } from '../interfaces/i-go-type-context.js';
@@ -248,7 +249,7 @@ export class SharedFileService {
    */
   private toConstantAliasComment(value: string, context: IGoSdkContext): string {
     return context.namingContext.surface === GoSurface.v2
-      ? `Equals "${value}"`
+      ? `Equals ${toGoStringLiteral(value)}`
       : 'This is an alias to an internal value.';
   }
 

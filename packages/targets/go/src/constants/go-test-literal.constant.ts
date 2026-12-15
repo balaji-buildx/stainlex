@@ -1,5 +1,6 @@
 import { GoSurface } from '../enums/go-surface.enum.js';
 import type { IGoSdkContext } from '../interfaces/i-go-sdk-context.js';
+import { toGoStringLiteral } from './go-string-literal.constant.js';
 
 /** The Go types a generated test writes a value of: the untagged primitives both surfaces share. */
 export const goTestScalarTypes: ReadonlySet<string> = new Set([
@@ -60,7 +61,7 @@ export const writeGoTestLiteral = (
   isBare: boolean,
 ): string => {
   const { packageName, namingContext } = context;
-  const plain = typeof value === 'string' ? JSON.stringify(value) : String(value);
+  const plain = typeof value === 'string' ? toGoStringLiteral(value) : String(value);
   if (namingContext.surface === GoSurface.v2) {
     return isBare ? plain : `${packageName}.${optionalHelpers.get(goType) ?? ''}(${plain})`;
   }

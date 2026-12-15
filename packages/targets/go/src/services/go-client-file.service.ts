@@ -11,6 +11,7 @@ import {
   hasSecuritySelection,
   listWrittenChildResources,
 } from '../constants/go-written-scope.constant.js';
+import { toGoStringLiteral } from '../constants/go-string-literal.constant.js';
 import { GoSurface } from '../enums/go-surface.enum.js';
 import type { IGoSdkContext } from '../interfaces/i-go-sdk-context.js';
 import type { IGoWrittenResource } from '../interfaces/i-go-written-resource.js';
@@ -347,11 +348,11 @@ export class GoClientFileService {
     ];
     return [
       ...reads.flatMap(({ variable, functionName }) => [
-        `\tif o, ok := os.LookupEnv("${variable}"); ok {`,
+        `\tif o, ok := os.LookupEnv(${toGoStringLiteral(variable)}); ok {`,
         `\t\tdefaults = append(defaults, option.${functionName}(o))`,
         '\t}',
       ]),
-      `\tif o, ok := os.LookupEnv("${prefix}_CUSTOM_HEADERS"); ok {`,
+      `\tif o, ok := os.LookupEnv(${toGoStringLiteral(`${prefix}_CUSTOM_HEADERS`)}); ok {`,
       '\t\tfor _, line := range strings.Split(o, "\\n") {',
       '\t\t\tcolon := strings.Index(line, ":")',
       '\t\t\tif colon >= 0 {',

@@ -30,6 +30,7 @@ import {
   listWrittenResources,
   toGoNotYetWrittenShape,
 } from '../constants/go-written-scope.constant.js';
+import { toGoStringLiteral } from '../constants/go-string-literal.constant.js';
 import { GoModelKind } from '../enums/go-model-kind.enum.js';
 import { GoSurface } from '../enums/go-surface.enum.js';
 import type { IGoMethodResult } from '../interfaces/i-go-method-result.js';
@@ -223,8 +224,8 @@ export class GoStreamingMethodService {
    */
   private toSwitchLine({ format, paramDiscriminator }: IMethodStreamingModel): string {
     return paramDiscriminator === null
-      ? `\topts = append([]option.RequestOption{option.WithHeader("Accept", ${JSON.stringify(goStreamAcceptMediaTypes[format])})}, opts...)`
-      : `\topts = append(opts, option.WithJSONSet(${JSON.stringify(paramDiscriminator)}, true))`;
+      ? `\topts = append([]option.RequestOption{option.WithHeader("Accept", ${toGoStringLiteral(goStreamAcceptMediaTypes[format])})}, opts...)`
+      : `\topts = append(opts, option.WithJSONSet(${toGoStringLiteral(paramDiscriminator)}, true))`;
   }
 
   /** The v2 refusals of one stream (see the class remarks), in that order. */

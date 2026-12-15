@@ -2,6 +2,7 @@ import type { ISdkModel } from '@stainlex/sdk-model';
 
 import { resolveGoClientName } from '../constants/go-target.constant.js';
 import { isWrittenEnvironment } from '../constants/go-written-scope.constant.js';
+import { toGoStringLiteral } from '../constants/go-string-literal.constant.js';
 import { GoSurface } from '../enums/go-surface.enum.js';
 import type { IGoDriverFileParts } from '../interfaces/i-go-driver-file-parts.js';
 import type { IGoTypeContext } from '../interfaces/i-go-type-context.js';
@@ -119,7 +120,7 @@ export class GoDriverFileService {
             '\tswitch name {',
             `\tcase "${idempotencyKeyOptionName}":`,
             '\t\ttext, err := decodeOption[string](name, value)',
-            `\t\treturn []option.RequestOption{option.WithHeader(${JSON.stringify(header)}, text)}, err`,
+            `\t\treturn []option.RequestOption{option.WithHeader(${toGoStringLiteral(header)}, text)}, err`,
             '\t}',
           ]),
       '\treturn builtInRequestOption(name, value)',
@@ -151,7 +152,7 @@ export class GoDriverFileService {
   private buildOptionCases(context: IGoTypeContext): string[] {
     const { namingContext } = context;
     return context.model.client.options.flatMap((option) => [
-      `\tcase "${option.name}":`,
+      `\tcase ${toGoStringLiteral(option.name)}:`,
       '\t\ttext, err := decodeOption[string](name, value)',
       `\t\treturn []option.RequestOption{option.${this.parts.goNamingService.toOptionFunctionName(option, namingContext)}(text)}, err`,
     ]);
@@ -177,7 +178,7 @@ export class GoDriverFileService {
       '\t\t}',
       '\t\tswitch text {',
       ...environments.flatMap((environment) => [
-        `\t\tcase "${environment.name}":`,
+        `\t\tcase ${toGoStringLiteral(environment.name)}:`,
         `\t\t\treturn []option.RequestOption{option.${this.parts.goNamingService.toEnvironmentFunctionName(environment, context.namingContext)}()}, nil`,
       ]),
       '\t\tdefault:',

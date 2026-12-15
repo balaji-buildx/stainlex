@@ -17,6 +17,7 @@ import {
   listWrittenMethods,
   listWrittenResources,
 } from '../constants/go-written-scope.constant.js';
+import { toGoStringLiteral } from '../constants/go-string-literal.constant.js';
 import { GoSurface } from '../enums/go-surface.enum.js';
 import type { IGoDriverFileParts } from '../interfaces/i-go-driver-file-parts.js';
 import type { IGoTypeContext } from '../interfaces/i-go-type-context.js';
@@ -84,7 +85,7 @@ export class GoDriverCallService {
     const wireNames = [
       ...[...positionalArguments, ...fields].map(({ wireName }) => wireName),
       ...(streamSwitch === null ? [] : [streamSwitch]),
-    ].map((wireName) => `, "${wireName}"`);
+    ].map((wireName) => `, ${toGoStringLiteral(wireName)}`);
     const callArguments = [
       'ctx',
       ...positionalArguments.map((_parameter, index) => `arg${index}`),
@@ -95,13 +96,13 @@ export class GoDriverCallService {
       .map((name) => this.parts.goNamingService.toExportedName(name, namingContext))
       .join('.');
     return [
-      `\tcase "${resource.resourcePath.join('.')}.${method.name}":`,
+      `\tcase ${toGoStringLiteral(`${resource.resourcePath.join('.')}.${method.name}`)}:`,
       `\t\tif err := checkArgs(call.Args${wireNames.join('')}); err != nil {`,
       ...argumentFaultLines,
       ...positionalArguments.flatMap((parameter, index) => [
         parameter === rawBody
-          ? `\t\targ${index}, err := readerArg(call.Args, "${parameter.wireName}")`
-          : `\t\targ${index}, err := requireArg[string](call.Args, "${parameter.wireName}")`,
+          ? `\t\targ${index}, err := readerArg(call.Args, ${toGoStringLiteral(parameter.wireName)})`
+          : `\t\targ${index}, err := requireArg[string](call.Args, ${toGoStringLiteral(parameter.wireName)})`,
         '\t\tif err != nil {',
         ...argumentFaultLines,
       ]),
@@ -283,7 +284,7 @@ export class GoDriverCallService {
       namingContext.surface === GoSurface.v1
         ? this.parts.v1TypeService.toFieldName(parameter.name, context)
         : this.parts.responseTypeService.toFieldName(parameter.name, context);
-    const head = `call.Args, "${parameter.wireName}", ${String(parameter.isRequired)}, &body.${fieldName}`;
+    const head = `call.Args, ${toGoStringLiteral(parameter.wireName)}, ${String(parameter.isRequired)}, &body.${fieldName}`;
     if (namingContext.surface === GoSurface.v2) {
       return `_, err := decodeArg(${head})`;
     }

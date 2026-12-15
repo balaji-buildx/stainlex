@@ -2,6 +2,7 @@ import type { IUnionTypeReference } from '@stainlex/sdk-model';
 import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 
 import { goRootPackageScope, goTarget } from '../constants/go-target.constant.js';
+import { toGoStringLiteral, toGoStructTag } from '../constants/go-string-literal.constant.js';
 import type { IGoDeclaredName } from '../interfaces/i-go-declared-name.js';
 import type { IGoSdkContext } from '../interfaces/i-go-sdk-context.js';
 import type { IGoStructField } from '../interfaces/i-go-struct-field.js';
@@ -138,10 +139,14 @@ export class UnionService {
   ): string {
     const variantList = variants.map(({ typeName }) => `[${typeName}]`).join(', ');
     const doc = `${unionName} contains all possible properties and values from ${variantList}.\n\nUse the [${unionName}.AsAny] method to switch on the variant.\n\nUse the methods beginning with 'As' to cast the union to one of its variants.`;
-    const values = variants.map(({ discriminatorValue }) => JSON.stringify(discriminatorValue));
+    const values = variants.map(({ discriminatorValue }) => toGoStringLiteral(discriminatorValue));
     const structFields: IGoStructField[] = fields.map((field) => ({
       description: this.toFieldDescription(field, values),
-      cells: [field.goName, field.goType, `\`json:"${field.wireName}"\``],
+      cells: [
+        field.goName,
+        field.goType,
+        toGoStructTag(`json:${toGoStringLiteral(field.wireName)}`),
+      ],
     }));
     return [
       ...this.goSourceService.wrapComment(doc, ''),
@@ -212,7 +217,7 @@ export class UnionService {
       `func (u ${unionName}) AsAny() ${this.toMarkerName(unionName)} {`,
       `\tswitch u.${discriminatorName} {`,
       ...variants.flatMap(({ discriminatorValue, methodName }) => [
-        `\tcase ${JSON.stringify(discriminatorValue)}:`,
+        `\tcase ${toGoStringLiteral(discriminatorValue)}:`,
         `\t\treturn u.${methodName}()`,
       ]),
       '\t}',

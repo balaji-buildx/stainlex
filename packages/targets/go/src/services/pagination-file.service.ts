@@ -8,8 +8,9 @@ import {
   listWrittenMethods,
   listWrittenResources,
 } from '../constants/go-written-scope.constant.js';
+import { toGoStringLiteral, toGoStructTag } from '../constants/go-string-literal.constant.js';
 import { GoSurface } from '../enums/go-surface.enum.js';
-import type { IGoPageScheme } from '../interfaces/i-go-page-scheme.js';
+import type { IGoPageField, IGoPageScheme } from '../interfaces/i-go-page-scheme.js';
 import type { IGoSdkContext } from '../interfaces/i-go-sdk-context.js';
 import type { GoSourceService } from './go-source.service.js';
 import type { PaginationSchemeService } from './pagination-scheme.service.js';
@@ -84,6 +85,18 @@ export class PaginationFileService {
     };
   }
 
+  /**
+   * A page field's tag: `json:"x"`, then `api:"nullable"` when it is nullable (A:pagination.go:24@80df704).
+   *
+   * @param field - the page field.
+   * @returns the struct tag as a Go literal, its wire name escaped (`toGoStringLiteral`).
+   */
+  private toTag({ wireName, isNullable }: IGoPageField): string {
+    return toGoStructTag(
+      `json:${toGoStringLiteral(wireName)}${isNullable ? ' api:"nullable"' : ''}`,
+    );
+  }
+
   /** A page type with its methods. */
   private renderPage(page: IGoPageScheme): string {
     const { typeName } = page;
@@ -92,9 +105,9 @@ export class PaginationFileService {
       ['ExtraFields', 'map[string]respjson.Field'],
       ['raw', 'string'],
     ];
-    const fields = page.fields.map(({ wireName, fieldName, goType, isNullable }) => ({
+    const fields = page.fields.map((field) => ({
       description: null,
-      cells: [fieldName, goType, `\`json:"${wireName}"${isNullable ? ' api:"nullable"' : ''}\``],
+      cells: [field.fieldName, field.goType, this.toTag(field)],
     }));
     return [
       `type ${typeName}[T any] struct {`,
@@ -155,7 +168,7 @@ export class PaginationFileService {
         'if next == "" {',
         '\treturn nil, nil',
         '}',
-        `err = cfg.Apply(option.WithQuery(${JSON.stringify(cursor.paramName)}, next))`,
+        `err = cfg.Apply(option.WithQuery(${toGoStringLiteral(cursor.paramName)}, next))`,
         'if err != nil {',
         '\treturn nil, err',
         '}',
@@ -168,7 +181,7 @@ export class PaginationFileService {
         '\t\treturn nil, nil',
         '\t}',
         '\tcfg := r.cfg.Clone(r.cfg.Context)',
-        `\terr = cfg.Apply(option.WithQuery(${JSON.stringify(paramName)}, next))`,
+        `\terr = cfg.Apply(option.WithQuery(${toGoStringLiteral(paramName)}, next))`,
         '\tif err != nil {',
         '\t\treturn nil, err',
         '\t}',
@@ -176,7 +189,7 @@ export class PaginationFileService {
     }
     return [
       '\tcfg := r.cfg.Clone(r.cfg.Context)',
-      `\tif r.cfg.Request.URL.Query().Has(${JSON.stringify(page.previous.paramName)}) {`,
+      `\tif r.cfg.Request.URL.Query().Has(${toGoStringLiteral(page.previous.paramName)}) {`,
       ...apply(page.previous, '\t\t'),
       '\t} else {',
       ...apply(page.next, '\t\t'),

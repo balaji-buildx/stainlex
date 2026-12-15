@@ -9,6 +9,7 @@ import {
 
 import type { IGoSdkContext } from '../interfaces/i-go-sdk-context.js';
 import type { GoNamingService } from './go-naming.service.js';
+import { toGoStringLiteral } from '../constants/go-string-literal.constant.js';
 
 /** The scheme word of a bearer token when `x-stainless-auth` names none. */
 const defaultBearerKeyword = 'Bearer';
@@ -164,7 +165,7 @@ export class GoCredentialOptionService {
       placement === ''
         ? ''
         : `, sent: func(r *RequestConfig) string { return ${this.toSentValue(scheme, context, tableBasicHeader)} }`;
-    return `\t{name: ${JSON.stringify(scheme.name)}, options: ${JSON.stringify(options.join(' and '))}, isSet: func(r *RequestConfig) bool { return ${checks.join(' && ')} }${placement}${sent}},`;
+    return `\t{name: ${toGoStringLiteral(scheme.name)}, options: ${toGoStringLiteral(options.join(' and '))}, isSet: func(r *RequestConfig) bool { return ${checks.join(' && ')} }${placement}${sent}},`;
   }
 
   /** The `header` or `query` field of a scheme's `securitySchemes` row, or none. */
@@ -175,7 +176,7 @@ export class GoCredentialOptionService {
     if (scheme.kind !== SecuritySchemeKind.apiKey) {
       return ', header: "Authorization"';
     }
-    const name = JSON.stringify(scheme.apiKeyName ?? '');
+    const name = toGoStringLiteral(scheme.apiKeyName ?? '');
     return this.isQueryKey(scheme) ? `, query: ${name}` : `, header: ${name}`;
   }
 
@@ -230,7 +231,7 @@ export class GoCredentialOptionService {
     field: string,
     context: IGoSdkContext,
   ): string[] {
-    const name = JSON.stringify(scheme.apiKeyName ?? '');
+    const name = toGoStringLiteral(scheme.apiKeyName ?? '');
     const sent = this.toSentValue(scheme, context, bodyBasicHeader);
     if (!this.isQueryKey(scheme)) {
       return [`\t\tr.${field} = value`, `\t\treturn r.Apply(WithHeader(${name}, ${sent}))`];
@@ -314,18 +315,18 @@ export class GoCredentialOptionService {
       const password = this.toRoleField(CredentialRole.password, scheme, context);
       const keyword = scheme.authKeyword ?? defaultBasicKeyword;
       if (scheme.isBase64Disabled) {
-        return `fmt.Sprintf("${keyword} %s:%s", *r.${username}, *r.${password})`;
+        return `fmt.Sprintf(${toGoStringLiteral(`${keyword} %s:%s`)}, *r.${username}, *r.${password})`;
       }
       const encoded = encodeBasic(username, password);
       return keyword === defaultBasicKeyword
         ? encoded
-        : `strings.Replace(${encoded}, "${defaultBasicKeyword}", "${keyword}", 1)`;
+        : `strings.Replace(${encoded}, "${defaultBasicKeyword}", ${toGoStringLiteral(keyword)}, 1)`;
     }
     const field = this.toRoleField(CredentialRole.value, scheme, context);
     if (scheme.kind === SecuritySchemeKind.apiKey) {
       return this.isQueryKey(scheme) ? `*r.${field}` : `r.${field}`;
     }
-    return `fmt.Sprintf("${scheme.authKeyword ?? defaultBearerKeyword} %s", r.${field})`;
+    return `fmt.Sprintf(${toGoStringLiteral(`${scheme.authKeyword ?? defaultBearerKeyword} %s`)}, r.${field})`;
   }
 
   /**
@@ -345,11 +346,11 @@ export class GoCredentialOptionService {
       return [`\t\tr.${field} = value`, '\t\treturn nil'];
     }
     const id = this.toRoleField(CredentialRole.clientId, scheme, context);
-    const scopes = [...new Set(scheme.rootScopes)].sort().map((scope) => JSON.stringify(scope));
+    const scopes = [...new Set(scheme.rootScopes)].sort().map((scope) => toGoStringLiteral(scope));
     const keyword = scheme.authKeyword ?? defaultBearerKeyword;
     return [
       `\t\tr.${field} = value`,
-      `\t\treturn r.Apply(WithMiddleware(clientCredentialsMiddleware(tokens, r, &r.${id}, &r.${field}, ${JSON.stringify(scheme.tokenUrl)}, []string{${scopes.join(', ')}}, ${JSON.stringify(keyword)})))`,
+      `\t\treturn r.Apply(WithMiddleware(clientCredentialsMiddleware(tokens, r, &r.${id}, &r.${field}, ${toGoStringLiteral(scheme.tokenUrl ?? '')}, []string{${scopes.join(', ')}}, ${toGoStringLiteral(keyword)})))`,
     ];
   }
 

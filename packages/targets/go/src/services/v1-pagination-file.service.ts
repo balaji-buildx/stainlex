@@ -9,6 +9,7 @@ import {
   listWrittenMethods,
   listWrittenResources,
 } from '../constants/go-written-scope.constant.js';
+import { toGoStringLiteral, toGoStructTag } from '../constants/go-string-literal.constant.js';
 import type { IGoSdkContext } from '../interfaces/i-go-sdk-context.js';
 import type { IGoStructFieldDeclaration } from '../interfaces/i-go-struct-field-declaration.js';
 import type { IGoV1PageField, IGoV1PageScheme } from '../interfaces/i-go-v1-page-scheme.js';
@@ -150,7 +151,7 @@ export class V1PaginationFileService {
   private toTag({ wireName, isRequired, isNullable }: IGoV1PageField): string {
     const flags = [...(isRequired ? ['required'] : []), ...(isNullable ? ['nullable'] : [])];
     const apiTag = flags.length === 0 ? '' : ` api:"${flags.join(',')}"`;
-    return `\`json:"${wireName}"${apiTag}\``;
+    return toGoStructTag(`json:${toGoStringLiteral(wireName)}${apiTag}`);
   }
 
   /** A page type with its methods. */
@@ -190,7 +191,7 @@ export class V1PaginationFileService {
    * (L:pagination.go:41-60@008aeaf), else the page's cursor (K:pagination.go:61-66@4b86a0d).
    */
   private renderCursorLines(page: IGoV1PageScheme): string[] {
-    const param = JSON.stringify(page.nextParamName);
+    const param = toGoStringLiteral(page.nextParamName);
     const applyLines = (value: string): string[] => [
       `\terr = cfg.Apply(option.WithQuery(${param}, ${value}))`,
       '\tif err != nil {',
@@ -230,7 +231,7 @@ export class V1PaginationFileService {
       '\t}',
       '\tcfg := r.cfg.Clone(r.cfg.Context)',
       '\tvalue := reflect.ValueOf(items[len(items)-1])',
-      `\tfield := value.FieldByName(${JSON.stringify(page.itemCursorFieldName)})`,
+      `\tfield := value.FieldByName(${toGoStringLiteral(page.itemCursorFieldName)})`,
       ...applyLines('field.Interface().(string)'),
     ];
   }

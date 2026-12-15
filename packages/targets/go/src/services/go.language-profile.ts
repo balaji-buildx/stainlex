@@ -28,6 +28,7 @@ import {
   listWrittenMethods,
   listWrittenResources,
 } from '../constants/go-written-scope.constant.js';
+import { toGoStringLiteral } from '../constants/go-string-literal.constant.js';
 import type { IGoWrittenResource } from '../interfaces/i-go-written-resource.js';
 import type { IGoNamingContext } from '../interfaces/i-go-naming-context.js';
 import type { GoApiMdService } from './go-api-md.service.js';
@@ -178,7 +179,7 @@ export class GoLanguageProfile implements ILanguageProfile {
 
   /** {@inheritDoc ILanguageProfile.toPropertyKey} */
   toPropertyKey(name: string): string {
-    return goIdentifierPattern.test(name) ? name : JSON.stringify(name);
+    return goIdentifierPattern.test(name) ? name : toGoStringLiteral(name);
   }
 
   /** {@inheritDoc ILanguageProfile.toTypeName} */
@@ -207,7 +208,7 @@ export class GoLanguageProfile implements ILanguageProfile {
 
   /** {@inheritDoc ILanguageProfile.toScalarLiteral} */
   toScalarLiteral(value: string | number | boolean): string {
-    return typeof value === 'string' ? JSON.stringify(value) : String(value);
+    return typeof value === 'string' ? toGoStringLiteral(value) : String(value);
   }
 
   /**

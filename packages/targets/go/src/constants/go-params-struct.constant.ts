@@ -11,6 +11,7 @@ import type { IGoParamsField } from '../interfaces/i-go-params-field.js';
 import type { IGoParamsStruct } from '../interfaces/i-go-params-struct.js';
 import { orderGoFields } from './go-field-order.constant.js';
 import { isBarePrimitive } from './go-params-scope.constant.js';
+import { toGoStringLiteral, toGoStructTag } from './go-string-literal.constant.js';
 
 /** The prefix of an optional or nullable primitive's Go type. */
 export const optPrefix = 'param.Opt[';
@@ -218,7 +219,7 @@ export function toDocumentedEnumType(type: TypeReference): TypeReference {
  * @param goType - its Go type.
  * @param encoding - its struct's encoding.
  * @param formatTag - its ` format:"…"` tag, or `''` (`GoTypeService.toFormatTag`).
- * @returns the struct tag, backquoted.
+ * @returns the struct tag as a Go literal (`toGoStructTag`), its wire name escaped (`toGoStringLiteral`).
  */
 export function toParamsFieldTag(
   field: IGoParamsField,
@@ -228,21 +229,23 @@ export function toParamsFieldTag(
 ): string {
   const { wireName } = field;
   if (field.location === ParameterLocation.header) {
-    return `\`header:"${wireName},omitzero" json:"-"\``;
+    return toGoStructTag(`header:${toGoStringLiteral(`${wireName},omitzero`)} json:"-"`);
   }
   if (field.location === ParameterLocation.path) {
-    return `\`path:"${wireName}" api:"required" json:"-"\``;
+    return toGoStructTag(`path:${toGoStringLiteral(wireName)} api:"required" json:"-"`);
   }
   if (goType.startsWith(constantPrefix)) {
-    return `\`json:"${wireName}" default:${JSON.stringify(toConstantValue(field))}\``;
+    return toGoStructTag(
+      `json:${toGoStringLiteral(wireName)} default:${toGoStringLiteral(toConstantValue(field))}`,
+    );
   }
   const isBare = isBarePrimitive(goType) && field.type.kind !== TypeReferenceKind.enum;
   const omitzero = isBare ? '' : ',omitzero';
   const api = field.isRequired ? ' api:"required"' : '';
   if (encoding === GoParamsEncoding.query) {
-    return `\`query:"${wireName}${omitzero}"${api} json:"-"\``;
+    return toGoStructTag(`query:${toGoStringLiteral(`${wireName}${omitzero}`)}${api} json:"-"`);
   }
-  return `\`json:"${wireName}${omitzero}"${api}${formatTag}\``;
+  return toGoStructTag(`json:${toGoStringLiteral(`${wireName}${omitzero}`)}${api}${formatTag}`);
 }
 
 /**
