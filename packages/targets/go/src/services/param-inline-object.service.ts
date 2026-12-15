@@ -6,6 +6,7 @@ import {
 } from '@stainlex/sdk-model';
 
 import { listRequestProperties } from '../constants/go-written-scope.constant.js';
+import { toGoStringLiteral } from '../constants/go-string-literal.constant.js';
 import { GoParamsEncoding } from '../enums/go-params-encoding.enum.js';
 import type { IGoParamsField } from '../interfaces/i-go-params-field.js';
 import type { IGoParamsInlineObject } from '../interfaces/i-go-params-inline-object.js';
@@ -131,7 +132,7 @@ export class ParamInlineObjectService {
         const cells = [wireName, ...values.map(({ value }) => String(value))];
         return [
           `\tapijson.RegisterFieldValidator[${struct.typeName}](`,
-          `\t\t${cells.map((cell) => JSON.stringify(cell)).join(', ')},`,
+          `\t\t${cells.map((cell) => toGoStringLiteral(cell)).join(', ')},`,
           '\t)',
         ];
       }),

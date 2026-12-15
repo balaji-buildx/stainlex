@@ -9,6 +9,7 @@ import {
 import { GoSurface } from '../enums/go-surface.enum.js';
 import type { IGoMethodResult } from '../interfaces/i-go-method-result.js';
 import { listPathArguments } from './go-written-scope.constant.js';
+import { toGoStringLiteral } from './go-string-literal.constant.js';
 
 /**
  * The `Accept` header a v2 method that returns raw bytes sends, prepended to its options after the
@@ -78,7 +79,7 @@ export const toRawResponseResult = (method: IMethodModel): IGoMethodResult => {
     destination: '&res',
     finalReturn: '\treturn res, err',
     preludeLines: [
-      `\topts = append([]option.RequestOption{option.WithHeader("Accept", "${acceptType}")}, opts...)`,
+      `\topts = append([]option.RequestOption{option.WithHeader("Accept", ${toGoStringLiteral(acceptType)})}, opts...)`,
     ],
     isPaged: false,
   };
@@ -173,7 +174,7 @@ export const toRawBodyOptionLines = (method: IMethodModel, surface: GoSurface): 
   findRawBody(method, surface) === null
     ? []
     : [
-        `\topts = append([]option.RequestOption{option.WithRequestBody("${method.requestMediaType ?? ''}", ${goRawBodyArgumentName})}, opts...)`,
+        `\topts = append([]option.RequestOption{option.WithRequestBody(${toGoStringLiteral(method.requestMediaType ?? '')}, ${goRawBodyArgumentName})}, opts...)`,
       ];
 
 /**

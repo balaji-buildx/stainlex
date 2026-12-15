@@ -33,6 +33,7 @@ import {
   listWrittenMethods,
   toParamsArgumentName,
 } from '../constants/go-written-scope.constant.js';
+import { toGoStringLiteral } from '../constants/go-string-literal.constant.js';
 import { GoSurface } from '../enums/go-surface.enum.js';
 import type { IGoMethodArguments } from '../interfaces/i-go-method-arguments.js';
 import type { IGoMethodResult } from '../interfaces/i-go-method-result.js';
@@ -343,7 +344,7 @@ export class GoServiceRenderer {
     }
     return listHeaderFields(method).flatMap(({ name, wireName }) => [
       `\tfor _, v := range ${paramsArgument}.${this.parts.responseTypeService.toFieldName(name, context)} {`,
-      `\t\topts = append(opts, option.WithHeaderAdd("${wireName}", fmt.Sprintf("%v", v)))`,
+      `\t\topts = append(opts, option.WithHeaderAdd(${toGoStringLiteral(wireName)}, fmt.Sprintf("%v", v)))`,
       '\t}',
     ]);
   }

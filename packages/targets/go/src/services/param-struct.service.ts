@@ -32,6 +32,7 @@ import {
   toParamsStructFields,
   toRequiredFieldsLine,
 } from '../constants/go-params-struct.constant.js';
+import { toGoStringLiteral } from '../constants/go-string-literal.constant.js';
 import { GoParamsEncoding } from '../enums/go-params-encoding.enum.js';
 import { GoSurface } from '../enums/go-surface.enum.js';
 import type { IGoDeclaredName } from '../interfaces/i-go-declared-name.js';
@@ -333,12 +334,12 @@ export class ParamStructService {
     );
     const isConstant = goType.startsWith(constantPrefix);
     const valueLine = isConstant
-      ? `This field can be elided, and will marshal its zero value as ${JSON.stringify(toConstantValue(field))}.`
+      ? `This field can be elided, and will marshal its zero value as ${toGoStringLiteral(toConstantValue(field))}.`
       : null;
     const enumLine =
       enumValues.length === 0
         ? null
-        : `Any of ${enumValues.map((value) => JSON.stringify(value)).join(', ')}.`;
+        : `Any of ${enumValues.map((value) => toGoStringLiteral(value)).join(', ')}.`;
     const lines = [field.description, valueLine ?? enumLine].filter((line) => line !== null);
     return {
       description: lines.length === 0 ? null : lines.join('\n\n'),

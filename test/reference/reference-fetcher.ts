@@ -6,7 +6,15 @@
 // TypeScript and imports nothing but Node built-ins, the pin helpers and types.
 
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { dirname, join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 
@@ -20,7 +28,9 @@ import {
   toSha256,
   treeUrl,
 } from '../parity/pinned-source.ts';
+import { readArchiveEntries } from './reference-archive.ts';
 import { ReferenceHashMismatchException } from './exceptions/reference-hash-mismatch.exception.ts';
+import type { IArchiveEntry } from './interfaces/i-archive-entry.js';
 import type { IPinnedSourceListing } from './interfaces/i-pinned-source-listing.js';
 import type { IReferenceConfigPin } from './interfaces/i-reference-config-pin.js';
 import type { IReferenceFixture } from './interfaces/i-reference-fixture.js';
@@ -61,6 +71,14 @@ export const pinnedFileMirrors: ReadonlyMap<string, string> = new Map([
     'https://github.com/stainlexhq/stainlex/releases/download/fixture-anthropic-04225437/anthropic-04225437444990f383d0581df2f07022baab6ad510de0f3a8bd6b07c38d83cc9.yml',
   ],
 ]);
+
+/**
+ * Where each pinned source is re-hosted, unchanged, as one `<cacheDirectory>.tar.gz` (`pnpm reference:pack`): the
+ * assets of the `fixture-reference-sources` release. A cold cache reads a source in one request instead of one per
+ * file; every entry is still checked against its pin, and the pinned URLs fill in whatever the tarball lacks.
+ */
+export const pinnedSourceArchiveBaseUrl =
+  'https://github.com/stainlexhq/stainlex/releases/download/fixture-reference-sources';
 
 /** Reads one URL, as the global `fetch` does. */
 export type FetchFunction = (url: string, init?: RequestInit) => Promise<Response>;
@@ -188,6 +206,17 @@ async function downloadPinnedBytes(
 }
 
 /**
+ * Says whether a file is already cached with its pinned SHA-256.
+ *
+ * @param cachePath - the file's absolute cache path.
+ * @param pinnedSha256 - the SHA-256 it must have.
+ * @returns `true` when the cached copy can be kept.
+ */
+function isCachedWithSha256(cachePath: string, pinnedSha256: string): boolean {
+  return existsSync(cachePath) && toSha256(readFileSync(cachePath)) === pinnedSha256;
+}
+
+/**
  * Fetches one pinned file into the cache unless it is already cached with its SHA-256.
  *
  * @remarks
@@ -207,7 +236,7 @@ export async function fetchPinnedFile(
   cachePath: string,
   fetchFunction: FetchFunction,
 ): Promise<boolean> {
-  if (existsSync(cachePath) && toSha256(readFileSync(cachePath)) === pinnedSha256) {
+  if (isCachedWithSha256(cachePath, pinnedSha256)) {
     return false;
   }
   const bytes =
@@ -223,7 +252,46 @@ export async function fetchPinnedFile(
 }
 
 /**
+ * Stores the files a source's tarball (`pinnedSourceArchiveBaseUrl`) holds for the pins that are not cached yet.
+ *
+ * @remarks
+ * An entry is kept only when its path is one of those pins and its SHA-256 is the pin; anything else in the
+ * tarball is ignored. A tarball that is missing, fails to download after the retries, or is truncated, malformed or
+ * names an unsafe path stores nothing, and the caller fetches every file from its pinned URL as before.
+ *
+ * @param source - the pinned source.
+ * @param uncachedFiles - its pins whose cached copy is missing or has another SHA-256.
+ * @param cacheRoot - the absolute cache directory.
+ * @param fetchFunction - `fetch` in the script, a stub in tests.
+ * @returns the paths stored from the tarball.
+ */
+async function storeSourceArchive(
+  source: IPinnedSource,
+  uncachedFiles: readonly IPinnedFile[],
+  cacheRoot: string,
+  fetchFunction: FetchFunction,
+): Promise<Set<string>> {
+  const archiveUrl = `${pinnedSourceArchiveBaseUrl}/${source.cacheDirectory}.tar.gz`;
+  const entries: IArchiveEntry[] = await downloadBytes(archiveUrl, fetchFunction)
+    .then(readArchiveEntries)
+    .catch(() => []);
+  const pins = new Map(uncachedFiles.map((file) => [file.path, file.sha256]));
+  const stored = new Set<string>();
+  for (const entry of entries) {
+    if (pins.get(entry.path) === toSha256(entry.bytes)) {
+      storeCacheFile(join(cacheRoot, source.cacheDirectory, entry.path), entry.bytes);
+      stored.add(entry.path);
+    }
+  }
+  return stored;
+}
+
+/**
  * Fetches every pinned file of a pinned source into `<cacheRoot>/<source.cacheDirectory>/`.
+ *
+ * @remarks
+ * When any pin is not cached, the source's tarball is read first (`storeSourceArchive`); the pins it did not fill
+ * are then fetched one by one from their pinned URLs. A complete cache sends no request.
  *
  * @param source - the pinned source.
  * @param cacheRoot - the absolute cache directory.
@@ -238,13 +306,22 @@ export async function fetchPinnedSource(
   fetchFunction: FetchFunction,
   onFile: (file: IPinnedFile, downloaded: boolean) => void = () => undefined,
 ): Promise<void> {
+  const uncachedFiles = source.files.filter(
+    (file) => !isCachedWithSha256(join(cacheRoot, source.cacheDirectory, file.path), file.sha256),
+  );
+  const archived =
+    uncachedFiles.length > 0
+      ? await storeSourceArchive(source, uncachedFiles, cacheRoot, fetchFunction)
+      : new Set<string>();
   for (const file of source.files) {
-    const downloaded = await fetchPinnedFile(
-      rawFileUrl(source, file.path),
-      file.sha256,
-      join(cacheRoot, source.cacheDirectory, file.path),
-      fetchFunction,
-    );
+    const downloaded =
+      archived.has(file.path) ||
+      (await fetchPinnedFile(
+        rawFileUrl(source, file.path),
+        file.sha256,
+        join(cacheRoot, source.cacheDirectory, file.path),
+        fetchFunction,
+      ));
     onFile(file, downloaded);
   }
 }
@@ -432,4 +509,18 @@ export async function fetchReferenceFixture(
   }
   await fetchFixture(pinned, cacheRoot, fetchFunction);
   return pinsWritten;
+}
+
+/**
+ * Lists the reference fixtures: every directory below `test/reference/` that holds a `reference.json`.
+ *
+ * @param referenceRoot - `test/reference/`.
+ * @returns the fixture names, sorted.
+ */
+export function listReferenceFixtureNames(referenceRoot: string): string[] {
+  return readdirSync(referenceRoot, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory() && entry.name !== '.cache')
+    .map((entry) => entry.name)
+    .filter((name) => readdirSync(join(referenceRoot, name)).includes('reference.json'))
+    .sort();
 }
