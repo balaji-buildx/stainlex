@@ -4,7 +4,9 @@ import { DiffReportService, type IStainlexCore } from '@stainlex/core';
 import { createDiagnosticsModule } from '@stainlex/diagnostics';
 
 import type { IHostProcess } from '../interfaces/i-host-process.js';
+import { CliProgramService } from './cli-program.service.js';
 import { DiagnosticsReporterService } from './diagnostics-reporter.service.js';
+import { ExitCodeService } from './exit-code.service.js';
 
 /** The Node process as the CLI sees it, minus the real exit: exit codes are recorded instead. */
 export class FakeHostProcess extends EventEmitter implements IHostProcess {
@@ -92,3 +94,30 @@ export const uncalledWorkspaceWatchAndConformanceMethods: Pick<
     explain: failUncalled,
   },
 };
+
+/**
+ * A `CliProgramService` over a pipeline none of whose methods may be called, for a spec that only
+ * reads the registered program (`--help`, `describeCommands`).
+ *
+ * @param reporter - where the program's output goes.
+ */
+export function createCliProgramServiceOverUncalledCore(
+  reporter: DiagnosticsReporterService,
+): CliProgramService {
+  const stainlexCore: IStainlexCore = {
+    ...uncalledWorkspaceWatchAndConformanceMethods,
+    version: '9.9.9',
+    build: failUncalled,
+    lint: failUncalled,
+    transformSpec: failUncalled,
+    configSchema: {},
+    stop: () => Promise.resolve(),
+    kill: () => undefined,
+  };
+  return new CliProgramService(
+    () => stainlexCore,
+    reporter,
+    new ExitCodeService(),
+    new FakeHostProcess(),
+  );
+}

@@ -1,15 +1,11 @@
 import { readFileSync } from 'node:fs';
 
-import type { IStainlexCore } from '@stainlex/core';
 import { describe, expect, it } from 'vitest';
 
-import { CliProgramService } from './cli-program.service.js';
 import {
   CapturingReporter,
-  FakeHostProcess,
-  uncalledWorkspaceWatchAndConformanceMethods,
+  createCliProgramServiceOverUncalledCore,
 } from './cli-program.spec-support.js';
-import { ExitCodeService } from './exit-code.service.js';
 
 const readme = readFileSync(new URL('../../README.md', import.meta.url), 'utf8');
 const repositoryReadme = readFileSync(new URL('../../../../README.md', import.meta.url), 'utf8');
@@ -21,23 +17,11 @@ const repositoryReadme = readFileSync(new URL('../../../../README.md', import.me
  * @returns the names under the help's `Commands:` heading.
  */
 async function listRegisteredCommands(args: readonly string[]): Promise<string[]> {
-  const stainlexCore: IStainlexCore = {
-    ...uncalledWorkspaceWatchAndConformanceMethods,
-    version: '9.9.9',
-    build: () => Promise.reject(new Error('unexpected')),
-    lint: () => Promise.reject(new Error('unexpected')),
-    transformSpec: () => Promise.reject(new Error('unexpected')),
-    configSchema: {},
-    stop: () => Promise.resolve(),
-    kill: () => undefined,
-  };
   const reporter = new CapturingReporter();
-  await new CliProgramService(
-    () => stainlexCore,
-    reporter,
-    new ExitCodeService(),
-    new FakeHostProcess(),
-  ).run(['node', 'stainlex', ...args, '--help'], '/work');
+  await createCliProgramServiceOverUncalledCore(reporter).run(
+    ['node', 'stainlex', ...args, '--help'],
+    '/work',
+  );
   const [, listing = ''] = reporter.stdout.split('Commands:');
   return [...listing.matchAll(/^ {2}(\w[\w-]*)/gmu)].map(([, name = '']) => name);
 }

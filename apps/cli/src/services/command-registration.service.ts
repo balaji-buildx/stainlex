@@ -94,7 +94,10 @@ export class CommandRegistrationService {
     program
       .command('spec')
       .description('Print the spec after openapi.transforms.')
-      .requiredOption('--transformed', 'print the spec after openapi.transforms')
+      .requiredOption(
+        '--transformed',
+        "print the spec after the config's openapi.transforms have run",
+      )
       .action((_options, command: Command) => this.runSpecTransform(commandRun, command));
     this.addInitCommand(program, commandRun);
     this.addServiceCommands(program, commandRun);

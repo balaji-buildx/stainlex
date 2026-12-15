@@ -1,0 +1,101 @@
+---
+title: stainlex CLI reference
+description: "Every stainlex command and flag, generated from the command line itself."
+order: 1
+---
+
+# stainlex CLI reference
+
+The stainlex CLI is an open-source, Stainless-compatible SDK generator. It reads an unchanged `stainless.yml` and an OpenAPI spec, and writes SDKs. It can also adopt an SDK repository that Stainless generated, with its custom code intact.
+
+## Install
+
+```sh
+npm i -g @stainlex/cli
+```
+
+Or run it without installing:
+
+```sh
+npx @stainlex/cli --help
+```
+
+The CLI needs Node 24.18 or later.
+
+## Conventions
+
+- Every command starts with `stainlex`. A command with subcommands, such as `workspace`, is a group: `stainlex workspace init`.
+- [Global flags](global-flags.md) work before or after the command.
+- Examples start with `$`. Output follows in its own block. `…` marks trimmed output.
+- A command that finds nothing at or above `--fail-on` exits 0. See [Exit codes](exit-codes.md).
+- `--format json` prints one document you can parse. See [Output formats](output-formats.md).
+- Each command page lists Usage and Flags, which are generated from the command line itself, then Rules, Examples, Exit codes, JSON output and See also.
+
+<!-- generated:start -->
+### Get started
+
+| Command | What it does |
+|---|---|
+| [`stainlex init`](commands/init.md) | Write a first config guessed from the spec, never over a file, and lint it. |
+| [`stainlex lint`](commands/lint.md) | Load the config and spec and print diagnostics only. |
+| [`stainlex schema`](commands/schema.md) | Print the bundled config JSON schema. |
+| [`stainlex spec`](commands/spec.md) | Print the spec after openapi.transforms. |
+
+### Build and release
+
+| Command | What it does |
+|---|---|
+| [`stainlex build`](commands/build.md) | Build every enabled target and run its checks. |
+| [`stainlex preview`](commands/preview.md) | Show what the working tree changes against a base: diagnostics delta, SDK diff and breaking changes. |
+| [`stainlex diff`](commands/diff.md) | Diff the SDK public surface between two revisions of the spec and config. |
+| [`stainlex release`](commands/release.md) | Show the release state of this repository. |
+| [`stainlex release status`](commands/release-status.md) | Print the next version, the changelog preview and the maturity-ladder position. |
+
+### Migrate
+
+| Command | What it does |
+|---|---|
+| [`stainlex migrate`](commands/migrate.md) | Report how every key of an existing stainless.yml and every spec extension is handled. |
+| [`stainlex adopt`](commands/adopt.md) | Adopt a Stainless-generated SDK repository: regenerate its baseline in a scratch clone, classify the drift, commit and verify the adoption, and with --push publish it (F46). |
+| [`stainlex workspace`](commands/workspace.md) | Create or show the workspace file. |
+| [`stainlex workspace init`](commands/workspace-init.md) | Write .stainless/workspace.json in the current directory; never overwrites. |
+| [`stainlex workspace status`](commands/workspace-status.md) | Print the workspace a run here would use. |
+
+### Test
+
+| Command | What it does |
+|---|---|
+| [`stainlex conformance`](commands/conformance.md) | Run the conformance scenarios against a target. |
+
+### Monitor
+
+| Command | What it does |
+|---|---|
+| [`stainlex monitor`](commands/monitor.md) | Run API checks against your SDK and its API. |
+| [`stainlex monitor setup`](commands/monitor-setup.md) | Download the pinned Deno and cache the script libraries, so monitor run works offline. |
+| [`stainlex monitor import`](commands/monitor-import.md) | Convert Runscope tests to check files, never over a file. |
+| [`stainlex monitor import runscope`](commands/monitor-import-runscope.md) | Convert Runscope export files, or a bucket pulled through its API. |
+| [`stainlex monitor generate`](commands/monitor-generate.md) | Write starter checks from the SDK model, never over a file. |
+| [`stainlex monitor run`](commands/monitor-run.md) | Run the checks once, post to Slack and write the state file. |
+| [`stainlex monitor daemon`](commands/monitor-daemon.md) | Run every check when it is due, until interrupted. |
+| [`stainlex monitor serve`](commands/monitor-serve.md) | Serve POST /run, which runs the due checks once (Cloud Run). |
+| [`stainlex monitor init`](commands/monitor-init.md) | Write the deploy files that run the checks on a schedule, never over a file. |
+| [`stainlex monitor bundle`](commands/monitor-bundle.md) | Write a deployable bundle of the checks for a serverless runner, never over a file. |
+| [`stainlex monitor explain`](commands/monitor-explain.md) | Explain each failed check of a run report and say what to run next. |
+| [`stainlex monitor schema`](commands/monitor-schema.md) | Print the bundled check-file JSON schema. |
+<!-- generated:end -->
+
+## Topics
+
+- [Global flags](global-flags.md)
+- [Output formats](output-formats.md)
+- [Exit codes](exit-codes.md)
+- [Environment](environment.md)
+- [Troubleshooting](troubleshooting.md)
+- [FAQ](faq.md)
+- [Commands](commands/index.md)
+- [Quickstarts](quickstarts/index.md)
+
+## Later phases
+
+The studio and lsp commands are registered but not built yet. They exit 2 and name the phase that adds them. They have no pages.

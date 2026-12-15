@@ -13,12 +13,12 @@ comes back. `stainlex monitor run` runs them, prints a report and sets an exit c
 
 ## 1. Install
 
-Install the CLI from npm, or run it without installing. The `npx` line is the one `stainlex monitor init` writes into
-the workflows it generates:
+Install the CLI with `npm i -g @stainlex/cli`. `stainlex monitor init` writes these lines into the workflows it
+generates, so a CI job needs no install step:
 
 ```sh
-npm i -g @stainlex/cli
-npx --yes @stainlex/cli@<version> monitor run
+npx --yes @stainlex/cli@0.1.0 monitor setup
+npx --yes @stainlex/cli@0.1.0 monitor run
 ```
 
 Everything below says `stainlex`. **Scripts need Deno**, which `monitor run` never downloads. Fetch it once with
