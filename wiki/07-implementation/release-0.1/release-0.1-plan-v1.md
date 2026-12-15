@@ -221,7 +221,7 @@ These replace obfuscation:
 5. Re-run the workflow's image and release jobs.
 6. **Verify:**
    - `npx @stainlex/cli --version` on Windows, macOS and Linux;
-   - `docker run ghcr.io/stainlexhq/stainlex-monitor:0.1.1`;
+   - `docker run ghcr.io/stainlexhq/stainlex-monitor:0.1.2`;
    - `npm view @stainlex/cli` shows provenance;
    - `cosign verify` on the image.
 7. Deploy the website with the release copy, apply any pending D1 migration, and lift the blog M1 gate.

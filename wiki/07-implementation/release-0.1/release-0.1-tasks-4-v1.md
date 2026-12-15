@@ -15,7 +15,7 @@ The website lane, the R8 launch runbook and the acceptance coverage table of the
 ## Website lane (1160-1164)
 
 In `C:/AtoaWorkspace/stainlex/website`, on a branch from its `origin/main`; its own conventions, `pnpm test` (vitest
-over `data/*.test.ts`) and `pnpm generate`. Merged and deployed only at R8 1179, after 0.1.1 is on npm.
+over `data/*.test.ts`) and `pnpm generate`. Merged and deployed only at R8 1179, after 0.1.2 is on npm.
 
 ### Task 1160: install copy from npm (M)
 - **Files.** `config/site.ts` (one `INSTALL_COMMAND`, `npm i -g @stainlex/cli`, replacing the three
@@ -49,18 +49,18 @@ over `data/*.test.ts`) and `pnpm generate`. Merged and deployed only at R8 1179,
 - **Commit:** `fix(site): the run log from a real run of the fixed CLI (R6)`. **Depends on:** 1150.
 
 ### Task 1163: pinned workflow examples (S)
-- **Files.** `config/site.ts` (`STAINLEX_VERSION = '0.1.1'`, the one copy); `data/monitor-solutions/gitlab-ci.ts`,
+- **Files.** `config/site.ts` (`STAINLEX_VERSION = '0.1.2'`, the one copy); `data/monitor-solutions/gitlab-ci.ts`,
   `github-actions.ts` and `content/docs/stainlex-monitor.md` (the workflow examples as `monitor init` writes them, with
   `npx --yes @stainlex/cli@${STAINLEX_VERSION}`); the quick start keeps unpinned `npx @stainlex/cli` (R6.2).
 - **Tests.** `it('pins the CLI version in every workflow example')` (`data/monitor-solutions/monitor-solutions.test.ts`).
 - **Commit:** `feat(site): workflow examples pin the released CLI (R6)`. **Depends on:** —.
 
 ### Task 1164: the Runscope claims at launch (S)
-- **Files.** `data/monitor-competitors.ts` (stainlex's `runscopeImport` cell, true once 0.1.1 includes the
+- **Files.** `data/monitor-competitors.ts` (stainlex's `runscopeImport` cell, true once 0.1.2 includes the
   importer); the import figure only if re-measured on the released CLI, with the date; `docs/launch-checklist.md` (the
   "Blog post M1 gate" and "Runscope import figure" items ticked with the run); `content/blog/runscope.md` in the deploy.
 - **Tests.** The existing `monitor-competitors.test.ts`; `it('dates the import figure to a released-CLI run')`.
-- **Commit:** `feat(site): lift the Runscope gate for the released importer (R6)`. **Depends on:** R8 1177 (0.1.1 verified on npm).
+- **Commit:** `feat(site): lift the Runscope gate for the released importer (R6)`. **Depends on:** R8 1177 (0.1.2 verified on npm).
 
 ## R8. Launch runbook (maintainer, with the controller)
 
@@ -70,15 +70,17 @@ over `data/*.test.ts`) and `pnpm generate`. Merged and deployed only at R8 1179,
   manifest's `repository` (exact case) and the README links resolve.
   - Create a tag ruleset on `v*`: only the release flow (release-please) may create a matching tag, and no one may
     move (update or force-push) or delete one, so `release.yml`'s plain-tag check stands for a tag nobody can retarget.
-> **Ruling 2026-12-15: the first npm version is 0.1.1.** release-please tagged `v0.1.0` (draft Release) on 2026-12-15,
-> but its release gate failed: verify-wiki rejected the new `CHANGELOG.md`, and a release tag can't move. 0.1.1 adds
-> that fix and the two real CodeQL findings (the monitor's number check in linear time; quoted TypeScript
-> property keys fully escaped). `v0.1.0` stays a tag that was never published. Steps 1172–1178 below name 0.1.1.
+> **Ruling 2026-12-15: the first npm version is 0.1.2.** `v0.1.0`'s release gate failed (verify-wiki rejected the new
+> `CHANGELOG.md`); `v0.1.1` added that fix and two real CodeQL findings, and its release run passed the gate, the
+> pack and the npm dry run, but trivy failed the image on three CRITICAL CVEs (`crypto-js` 3.1.2 in the script
+> sandbox, `cross-spawn` 7.0.6). 0.1.2 moves the sandbox to crypto-js 4.2.0 with 3.1.2's PBKDF2 defaults (Runscope
+> compatibility; `CryptoJS.algo.PBKDF2.create()` keeps 4.2.0's) and forces cross-spawn 7.1.0. A release tag can't
+> move, so `v0.1.0` and `v0.1.1` stay tags that were never published. Steps 1172–1177 below name 0.1.2.
 
-- [ ] **1172 The release PR.** Merge the release-please PR for `0.1.1`: it bumps `stainlexVersion`, `version.txt` and
-  the manifest, writes `CHANGELOG.md`, creates the plain tag `v0.1.1` (`force-tag-creation`) and a **draft** Release
+- [ ] **1172 The release PR.** Merge the release-please PR for `0.1.2`: it bumps `stainlexVersion`, `version.txt` and
+  the manifest, writes `CHANGELOG.md`, creates the plain tag `v0.1.2` (`force-tag-creation`) and a **draft** Release
   (R-15). Nothing is public yet.
-- [ ] **1173 Dry run and image rehearsal, the R5 check.** Run `release.yml` on `v0.1.1` with `version: 0.1.1`,
+- [ ] **1173 Dry run and image rehearsal, the R5 check.** Run `release.yml` on `v0.1.2` with `version: 0.1.2`,
   `dry-run: true` and `rehearse: true` (the `version` job refuses `rehearse` with `dry-run` unticked). One run covers
   both checks (ruling 2026-12-14: it was two runs, 1173 and 1173b, each behind a full CI gate):
   - the npm and github-release jobs take their dry-run paths: `npm publish --dry-run`, the draft Release checked,
@@ -91,11 +93,11 @@ over `data/*.test.ts`) and `pnpm generate`. Merged and deployed only at R8 1179,
   `stainlex-monitor-rehearsal` package on GitHub: Packages → Package settings → Delete.
 - [ ] **1174 First publish (R-19).** On npmjs.com create a granular token: scope the `@stainlex` org, read and write,
   **"Bypass two-factor authentication" on**, expiry 1 day (raw 13 (b); if the form cannot scope the org, stop and
-  ask). Add it as `NPM_TOKEN` to the `npm-first-publish` Environment only. Run `release.yml` on `v0.1.1` with
+  ask). Add it as `NPM_TOKEN` to the `npm-first-publish` Environment only. Run `release.yml` on `v0.1.2` with
   `dry-run: false` and approve the Environment when asked. The npm job publishes the build job's tarball with
   provenance; the image job pushes and signs; the github-release job attaches the assets and un-drafts the Release
   last. If a later job fails, use "Re-run failed jobs", which reuses the same build artefact, so npm and the image hold
-  the same bytes (`SHA256SUMS` against `npm view @stainlex/cli@0.1.1 dist.integrity` otherwise).
+  the same bytes (`SHA256SUMS` against `npm view @stainlex/cli@0.1.2 dist.integrity` otherwise).
 - [ ] **1175 Revoke and hand over.** As soon as the npm job is green: delete `NPM_TOKEN` from the Environment and
   revoke the token on npmjs.com. Then `@stainlex/cli` → Settings → Trusted publisher: GitHub Actions,
   `stainlexhq/stainlex`, workflow `release.yml`, environment `npm-first-publish`, with publish permission granted
@@ -103,18 +105,18 @@ over `data/*.test.ts`) and `pnpm generate`. Merged and deployed only at R8 1179,
 - [ ] **1176 The image goes public (R-17).** Right after the first push, the same day as 1171: the
   `stainlex-monitor` package on GitHub → Package settings → Change visibility → Public (irreversible); link it to the
   repository.
-- [ ] **1177 Verify.** `npx @stainlex/cli --version` prints `0.1.1` on Windows, macOS (by hand, R-11) and Linux;
+- [ ] **1177 Verify.** `npx @stainlex/cli --version` prints `0.1.2` on Windows, macOS (by hand, R-11) and Linux;
   `npx @stainlex/cli monitor setup` then a scripted check; an anonymous `docker pull` and `docker run
-  ghcr.io/stainlexhq/stainlex-monitor:0.1.1`, which becomes healthy; `npm audit signatures` in a scratch project
+  ghcr.io/stainlexhq/stainlex-monitor:0.1.2`, which becomes healthy; `npm audit signatures` in a scratch project
   shows provenance; `cosign verify` with raw 13's identity; `sha256sum -c SHA256SUMS` against the Release.
-  - `npm view @stainlex/cli@0.1.1 _hasShrinkwrap` prints `true`: npm honours the published shrinkwrap only then.
+  - `npm view @stainlex/cli@0.1.2 _hasShrinkwrap` prints `true`: npm honours the published shrinkwrap only then.
 - [ ] **1178 Activate trusted publishing (R-20).** If raw 13 (a) confirms a trusted publisher lapses without a
   successful OIDC publish within about 2 days (or leaves it unconfirmed), land a small fix and merge release-please's
-  `0.1.2` PR inside that window, then run `release.yml` for `v0.1.2`: the npm job publishes through OIDC with no
-  token. Check `npm view @stainlex/cli@0.1.2` shows its provenance. If raw 13 rules the lapse out, skip this step.
+  `0.1.3` PR inside that window, then run `release.yml` for `v0.1.3`: the npm job publishes through OIDC with no
+  token. Check `npm view @stainlex/cli@0.1.3` shows its provenance. If raw 13 rules the lapse out, skip this step.
 - [ ] **1179 Website.** Run 1164, merge the website lane, apply any pending D1 migration (`npx wrangler d1 migrations
   apply stainlex-waitlist --remote`), deploy, and check the install pages.
-- [ ] **1180 Record.** `release-as` was removed from `release-please-config.json` with 0.1.1 (R-16); add a D-entry that 0.1.1 is released, closing task 992; dated notes on F42 and F48.
+- [ ] **1180 Record.** `release-as` was removed from `release-please-config.json` with 0.1.1 (R-16); add a D-entry that 0.1.2 is released, closing task 992; dated notes on F42 and F48.
 
 ---
 
