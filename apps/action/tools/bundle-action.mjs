@@ -7,8 +7,8 @@
 //
 // The files a package reads from its own `import.meta.url` (target runtimes, conformance templates,
 // scenarios, fixtures), a dependency's side assets (Ruff's and web-tree-sitter's WebAssembly) and the
-// AST merge's grammar files are shipped beside the bundle; see `ship-assets.mjs`. A missing side asset
-// fails the build. The check toolchain's npm project, `dist/check-toolchain/` (`package.json` and a
+// AST merge's grammar files are shipped beside the bundle; see
+// `tools/lib/ship-assets.mjs`. A missing side asset fails the build. The check toolchain's npm project, `dist/check-toolchain/` (`package.json` and a
 // `package-lock.json` derived from `pnpm-lock.yaml`), is what the action installs with `npm ci` when a
 // runner names no toolchain (M6 task 596).
 //
@@ -27,30 +27,21 @@ import {
   checkToolchainManifestName,
   checkToolchainProjectDirectoryName,
 } from '../src/constants/check-toolchain.constant.ts';
+import { checkToolchainPackages } from './check-toolchain.mjs';
 import { buildToolchainProject } from './toolchain-lockfile.mjs';
 import {
+  actionWorkspacePaths,
+  commonJsShim,
   copyGrammarFiles,
   copySideAssets,
   copyWorkspaceAssets,
   createAssetTreePlugin,
-} from './ship-assets.mjs';
+} from '../../../tools/lib/ship-assets.mjs';
 
 const packageRoot = fileURLToPath(new URL('..', import.meta.url));
 const repositoryRoot = resolve(packageRoot, '..', '..');
 const { values } = parseArgs({ options: { out: { type: 'string' } } });
 const outDirectory = resolve(values.out ?? resolve(packageRoot, 'dist'));
-
-// A CommonJS dependency (TypeScript's compiler among them) calls `require` and reads `__filename`
-// and `__dirname`, none of which an ES module has, so the banner defines them. The imports are
-// aliased, because a bundled module may import `createRequire` or `fileURLToPath` under its own name.
-const commonJsShim = [
-  "import { createRequire as createBundleRequire } from 'node:module';",
-  "import { dirname as bundleDirname } from 'node:path';",
-  "import { fileURLToPath as bundleFileUrlToPath } from 'node:url';",
-  'const require = createBundleRequire(import.meta.url);',
-  'const __filename = bundleFileUrlToPath(import.meta.url);',
-  'const __dirname = bundleDirname(__filename);',
-];
 
 const { metafile } = await build({
   absWorkingDir: packageRoot,
@@ -68,9 +59,17 @@ const { metafile } = await build({
 });
 
 await copySideAssets(packageRoot, outDirectory, Object.keys(metafile.inputs));
-await copyWorkspaceAssets(repositoryRoot, outDirectory);
+await copyWorkspaceAssets(repositoryRoot, outDirectory, actionWorkspacePaths);
 await copyGrammarFiles(repositoryRoot, outDirectory);
-const toolchainProject = buildToolchainProject(repositoryRoot);
+/** The toolchain project's name in its `package.json`. */
+const toolchainProjectName = 'stainlex-check-toolchain';
+
+const toolchainProject = buildToolchainProject(repositoryRoot, {
+  name: toolchainProjectName,
+  version: '0.0.0',
+  isPrivate: true,
+  packageNames: checkToolchainPackages,
+});
 const toolchainDirectory = resolve(outDirectory, checkToolchainProjectDirectoryName);
 await mkdir(toolchainDirectory, { recursive: true });
 await writeFile(

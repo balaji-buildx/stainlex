@@ -1,0 +1,33 @@
+/**
+ * Copies the given workspace paths into `<outDirectory>/tree/`, keeping each path's repository-relative
+ * layout, less any file or directory `isShipped` refuses (default: none).
+ */
+export function copyWorkspaceAssets(
+  repositoryRoot: string,
+  outDirectory: string,
+  workspacePaths: readonly string[],
+  isShipped?: (source: string) => boolean,
+): Promise<void>;
+
+/** The workspace paths the action ships, which the CLI's list extends. */
+export const actionWorkspacePaths: readonly string[];
+
+/** The bundle banner's lines, defining `require`, `__filename` and `__dirname` for CommonJS dependencies. */
+export const commonJsShim: readonly string[];
+
+/** An esbuild plugin that points each workspace module's `import.meta.url` at its place under `dist/tree/`. */
+export function createAssetTreePlugin(repositoryRoot: string): import('esbuild').Plugin;
+
+/** Copies the AST merge's grammar files into `<outDirectory>/tree/merge-grammars/`. */
+export function copyGrammarFiles(repositoryRoot: string, outDirectory: string): Promise<void>;
+
+/**
+ * Copies each side asset beside the bundle.
+ *
+ * @throws Error when a side asset's module is not among the bundle's inputs.
+ */
+export function copySideAssets(
+  packageRoot: string,
+  outDirectory: string,
+  bundledInputs: readonly string[],
+): Promise<void>;

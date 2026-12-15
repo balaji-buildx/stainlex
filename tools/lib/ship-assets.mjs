@@ -12,19 +12,19 @@
 import { copyFile, cp, mkdir, readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 
-import { shippedMergeGrammarDirectory } from '../../../packages/repo/src/constants/merge-grammar-directory.constant.ts';
+import { shippedMergeGrammarDirectory } from '../../packages/repo/src/constants/merge-grammar-directory.constant.ts';
 import { dirname, join, relative, sep } from 'node:path';
 
 /** Where, under `dist/`, the repository-relative layout is shipped. */
 export const shippedTreeDirectory = 'tree';
 
 /**
- * The workspace paths, relative to the repository root, that packages read from `import.meta.url` and
- * `import.meta.dirname`. Each is a file or a directory; a directory is shipped whole.
+ * The workspace paths, relative to the repository root, that the generator packages read from
+ * `import.meta.url` and `import.meta.dirname`: what the action ships, and the base of what the CLI
+ * ships. Each is a file or a directory; a directory is shipped whole.
  * `packages/conformance/.fixtures/` is deliberately absent: it is built at run time.
  */
-export const shippedWorkspacePaths = [
-  'packages/core/package.json',
+export const actionWorkspacePaths = [
   'packages/conformance/scenarios',
   'packages/conformance/fixtures',
   'packages/surface/readers',
@@ -34,6 +34,24 @@ export const shippedWorkspacePaths = [
   'packages/targets/python/conformance',
   'packages/targets/typescript/runtime',
   'packages/targets/typescript/conformance',
+];
+
+/**
+ * The bundle's banner lines. A CommonJS dependency (TypeScript's compiler among them) calls `require`
+ * and reads `__filename` and `__dirname`, none of which an ES module has, so the banner defines them.
+ * The imports are aliased, because a bundled module may import `createRequire` or `fileURLToPath`
+ * under its own name; {@link createAssetTreePlugin}'s `import.meta.dirname` rewrite calls
+ * `bundleFileUrlToPath`. The three are `var`, not `const`: esbuild never sees the banner, so it renames
+ * a bundled module's own top-level `var __filename` (Prettier's) only when some other module reads the
+ * free `__filename`; a `const` here would then collide with it at load, and a second `var` is legal.
+ */
+export const commonJsShim = [
+  "import { createRequire as createBundleRequire } from 'node:module';",
+  "import { dirname as bundleDirname } from 'node:path';",
+  "import { fileURLToPath as bundleFileUrlToPath } from 'node:url';",
+  'var require = createBundleRequire(import.meta.url);',
+  'var __filename = bundleFileUrlToPath(import.meta.url);',
+  'var __dirname = bundleDirname(__filename);',
 ];
 
 /**
@@ -95,17 +113,28 @@ export function createAssetTreePlugin(repositoryRoot) {
 }
 
 /**
- * Copies {@link shippedWorkspacePaths} into `<outDirectory>/tree/`.
+ * Copies the given workspace paths into `<outDirectory>/tree/`, keeping each path's
+ * repository-relative layout. Each path is a file or a directory; a directory is shipped whole.
+ * Each bundle (the action's, the CLI's) names the paths its packages read from `import.meta.url`
+ * and `import.meta.dirname`, so the copier ships only what it is given.
  *
  * @param {string} repositoryRoot the repository root
- * @param {string} outDirectory the action's `dist/`
+ * @param {string} outDirectory the bundle's `dist/`
+ * @param {readonly string[]} workspacePaths the workspace paths to ship, relative to `repositoryRoot`
+ * @param {(source: string) => boolean} [isShipped] whether a file or directory under them is shipped
+ *   (default: all of it); the CLI leaves the runtimes' specs out of its published package
  */
-export async function copyWorkspaceAssets(repositoryRoot, outDirectory) {
-  for (const workspacePath of shippedWorkspacePaths) {
+export async function copyWorkspaceAssets(
+  repositoryRoot,
+  outDirectory,
+  workspacePaths,
+  isShipped = () => true,
+) {
+  for (const workspacePath of workspacePaths) {
     await cp(
       join(repositoryRoot, workspacePath),
       join(outDirectory, shippedTreeDirectory, workspacePath),
-      { recursive: true },
+      { recursive: true, filter: isShipped },
     );
   }
 }

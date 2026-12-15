@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { createStainlexCore } from '@stainlex/core';
+import { createStainlexCore, stainlexVersion } from '@stainlex/core';
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -125,7 +125,7 @@ describe('f48-acceptance-3', () => {
             },
           },
           httpRequester: new LoopbackOnlyHttpRequester(new NodeHttpRequester(new FakeClock())),
-          generatorVersion: '0.0.0',
+          generatorVersion: stainlexVersion,
         },
       });
       const request: IMonitorDaemonRequest = {

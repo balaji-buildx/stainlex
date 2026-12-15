@@ -34,8 +34,88 @@ const listingHeaders: Readonly<Record<string, string>> = {
   'user-agent': 'stainlex-reference-fetch',
 };
 
+/**
+ * The statuses a download retries: a rate limit (archive.org answers 429 when CI jobs fetch the same pinned spec at
+ * once on a cold cache) and the gateway errors a busy host gives. Any other status fails at once.
+ */
+const retryableStatuses: readonly number[] = [429, 502, 503, 504];
+
+/** How many times a download is tried in all before a retryable status fails it. */
+const downloadAttempts = 5;
+
+/** The wait before the first retry; each later retry waits twice as long (10 s, 20 s, 40 s, 80 s). */
+const firstRetryDelayMs = 10_000;
+
+/** The longest wait a `Retry-After` header can ask for. */
+const longestRetryDelayMs = 120_000;
+
+/**
+ * Copies of pinned files whose own source cannot be relied on, keyed by the pinned SHA-256. The Anthropic spec's
+ * Stainless bucket no longer serves it and web.archive.org times out from GitHub's runners, so it is re-hosted
+ * unchanged as an asset of the `fixture-anthropic-04225437` release. A mirror is tried first; the pin still checks
+ * every byte, and the pinned URL is the fallback.
+ */
+export const pinnedFileMirrors: ReadonlyMap<string, string> = new Map([
+  [
+    '04225437444990f383d0581df2f07022baab6ad510de0f3a8bd6b07c38d83cc9',
+    'https://github.com/stainlexhq/stainlex/releases/download/fixture-anthropic-04225437/anthropic-04225437444990f383d0581df2f07022baab6ad510de0f3a8bd6b07c38d83cc9.yml',
+  ],
+]);
+
 /** Reads one URL, as the global `fetch` does. */
 export type FetchFunction = (url: string, init?: RequestInit) => Promise<Response>;
+
+/** Waits the given milliseconds; a real timer in the scripts, an instant stub in tests. */
+export type WaitFunction = (delayMs: number) => Promise<void>;
+
+/** Waits on a real timer. */
+const waitOnTimer: WaitFunction = (delayMs) =>
+  new Promise((resolve) => {
+    setTimeout(resolve, delayMs);
+  });
+
+/**
+ * Chooses the wait before retry number `retry` (1 for the first): the `Retry-After` seconds when the response gives
+ * a number, capped at `longestRetryDelayMs`, else the doubling backoff.
+ *
+ * @param retryAfter - the response's `Retry-After` header, or `null` when there is none or no response came back.
+ * @param retry - which retry this wait comes before, from 1.
+ * @returns the wait in milliseconds.
+ */
+function resolveRetryDelayMs(retryAfter: string | null, retry: number): number {
+  const retryAfterSeconds = Number(retryAfter);
+  const hasRetryAfter = Number.isFinite(retryAfterSeconds) && retryAfterSeconds > 0;
+  if (hasRetryAfter) {
+    return Math.min(retryAfterSeconds * 1000, longestRetryDelayMs);
+  }
+  return firstRetryDelayMs * 2 ** (retry - 1);
+}
+
+/**
+ * Fetches a URL, retrying a failed connection or a retryable status (`retryableStatuses`) with backoff, up to
+ * `downloadAttempts` tries in all. The last try's outcome stands: its response, or its connection error.
+ *
+ * @param url - where to download from.
+ * @param fetchFunction - `fetch` in the script, a stub in tests.
+ * @param headers - request headers.
+ * @param wait - waits between retries.
+ * @returns the first response that is not retryable, or the last try's response.
+ */
+async function fetchWithRetries(
+  url: string,
+  fetchFunction: FetchFunction,
+  headers: Readonly<Record<string, string>>,
+  wait: WaitFunction,
+): Promise<Response> {
+  for (let retry = 1; retry < downloadAttempts; retry += 1) {
+    const response = await fetchFunction(url, { headers }).catch(() => undefined);
+    if (response !== undefined && !retryableStatuses.includes(response.status)) {
+      return response;
+    }
+    await wait(resolveRetryDelayMs(response?.headers.get('retry-after') ?? null, retry));
+  }
+  return fetchFunction(url, { headers });
+}
 
 /**
  * Downloads one URL's bytes, decompressing gzip before they are hashed.
@@ -45,18 +125,23 @@ export type FetchFunction = (url: string, init?: RequestInit) => Promise<Respons
  * decodes a labelled body, while archive.org serves the archived spec gzip-encoded without always
  * labelling it (R1 §0). Either way the caller hashes the decoded bytes.
  *
+ * A failed connection, a rate limit or a gateway error is retried with backoff (`fetchWithRetries`); any other
+ * non-2xx status fails at once.
+ *
  * @param url - where to download from.
  * @param fetchFunction - `fetch` in the script, a stub in tests.
  * @param headers - request headers, if any.
+ * @param wait - waits between retries; a real timer unless a test passes a stub.
  * @returns the decoded bytes.
- * @throws Error when the server answers with a status other than 2xx.
+ * @throws Error when the server answers with a status other than 2xx, or the connection fails, after the retries.
  */
 export async function downloadBytes(
   url: string,
   fetchFunction: FetchFunction,
   headers: Readonly<Record<string, string>> = {},
+  wait: WaitFunction = waitOnTimer,
 ): Promise<Uint8Array> {
-  const response = await fetchFunction(url, { headers });
+  const response = await fetchWithRetries(url, fetchFunction, headers, wait);
   if (!response.ok) {
     throw new Error(`${url} answered ${String(response.status)}.`);
   }
@@ -76,6 +161,30 @@ export function storeCacheFile(cachePath: string, bytes: Uint8Array): void {
   mkdirSync(dirname(cachePath), { recursive: true });
   writeFileSync(`${cachePath}.partial`, bytes);
   renameSync(`${cachePath}.partial`, cachePath);
+}
+
+/**
+ * Downloads a pinned file's bytes from its mirror (`pinnedFileMirrors`) when it has one, else from its pinned URL;
+ * when the mirror fails or serves other bytes, the pinned URL is tried. The caller checks the SHA-256 again.
+ *
+ * @param url - the pinned URL.
+ * @param pinnedSha256 - the SHA-256 the decoded bytes must have.
+ * @param fetchFunction - `fetch` in the script, a stub in tests.
+ * @returns the decoded bytes.
+ */
+async function downloadPinnedBytes(
+  url: string,
+  pinnedSha256: string,
+  fetchFunction: FetchFunction,
+): Promise<Uint8Array> {
+  const mirrorUrl = pinnedFileMirrors.get(pinnedSha256);
+  if (mirrorUrl !== undefined) {
+    const mirrored = await downloadBytes(mirrorUrl, fetchFunction).catch(() => undefined);
+    if (mirrored !== undefined && toSha256(mirrored) === pinnedSha256) {
+      return mirrored;
+    }
+  }
+  return downloadBytes(url, fetchFunction);
 }
 
 /**
@@ -102,7 +211,9 @@ export async function fetchPinnedFile(
     return false;
   }
   const bytes =
-    pinnedSha256 === toSha256(emptyBytes) ? emptyBytes : await downloadBytes(url, fetchFunction);
+    pinnedSha256 === toSha256(emptyBytes)
+      ? emptyBytes
+      : await downloadPinnedBytes(url, pinnedSha256, fetchFunction);
   const sha256 = toSha256(bytes);
   if (sha256 !== pinnedSha256) {
     throw new ReferenceHashMismatchException(url, pinnedSha256, sha256);

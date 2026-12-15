@@ -29,7 +29,9 @@ import {
   fetchReferenceFixture,
   isReferenceFixture,
   pinSourceFiles,
+  pinnedFileMirrors,
   type FetchFunction,
+  type WaitFunction,
 } from './reference-fetcher.ts';
 
 /** The decoded content every stub serves. */
@@ -115,6 +117,131 @@ describe('reference fetcher: pinned downloads of a reference fixture', () => {
     const fetchFunction: FetchFunction = () => Promise.resolve(new Response(null, { status: 404 }));
 
     await expect(downloadBytes(specUrl, fetchFunction)).rejects.toThrow(`${specUrl} answered 404.`);
+  });
+
+  it('tries a mirrored pin at its mirror first, then at its pinned URL', async () => {
+    const [mirroredSha256, mirrorUrl] = [...pinnedFileMirrors][0] ?? ['', ''];
+    const requestedUrls: string[] = [];
+    const fetchFunction: FetchFunction = (url) => {
+      requestedUrls.push(url);
+      return Promise.resolve(new Response(null, { status: 404 }));
+    };
+
+    await expect(
+      fetchPinnedFile(specUrl, mirroredSha256, join(cacheRoot, 'spec.yml'), fetchFunction),
+    ).rejects.toThrow(`${specUrl} answered 404.`);
+    expect(requestedUrls).toEqual([mirrorUrl, specUrl]);
+  });
+
+  it('never asks a mirror for a pin that has none', async () => {
+    const requestedUrls: string[] = [];
+    const fetchFunction: FetchFunction = (url) => {
+      requestedUrls.push(url);
+      return Promise.resolve(new Response(content));
+    };
+
+    await fetchPinnedFile(specUrl, contentSha256, join(cacheRoot, 'spec.yml'), fetchFunction);
+
+    expect(requestedUrls).toEqual([specUrl]);
+  });
+
+  it('retries a rate limit with doubling backoff, then downloads', async () => {
+    const statuses = [429, 503];
+    const fetchFunction: FetchFunction = () => {
+      const status = statuses.shift();
+      return Promise.resolve(
+        status === undefined ? new Response('spec') : new Response(null, { status }),
+      );
+    };
+    const waits: number[] = [];
+    const recordWait: WaitFunction = (delayMs) => {
+      waits.push(delayMs);
+      return Promise.resolve();
+    };
+
+    const bytes = await downloadBytes(specUrl, fetchFunction, {}, recordWait);
+
+    expect(new TextDecoder().decode(bytes)).toBe('spec');
+    expect(waits).toEqual([10_000, 20_000]);
+  });
+
+  it('waits what Retry-After asks, capped at two minutes', async () => {
+    const retryAfters = ['30', '600'];
+    const fetchFunction: FetchFunction = () => {
+      const retryAfter = retryAfters.shift();
+      return Promise.resolve(
+        retryAfter === undefined
+          ? new Response('spec')
+          : new Response(null, { status: 429, headers: { 'retry-after': retryAfter } }),
+      );
+    };
+    const waits: number[] = [];
+    const recordWait: WaitFunction = (delayMs) => {
+      waits.push(delayMs);
+      return Promise.resolve();
+    };
+
+    await downloadBytes(specUrl, fetchFunction, {}, recordWait);
+
+    expect(waits).toEqual([30_000, 120_000]);
+  });
+
+  it('retries a failed connection, then downloads', async () => {
+    let calls = 0;
+    const fetchFunction: FetchFunction = () => {
+      calls += 1;
+      return calls === 1
+        ? Promise.reject(new TypeError('fetch failed'))
+        : Promise.resolve(new Response('spec'));
+    };
+    const instantWait: WaitFunction = () => Promise.resolve();
+
+    const bytes = await downloadBytes(specUrl, fetchFunction, {}, instantWait);
+
+    expect(new TextDecoder().decode(bytes)).toBe('spec');
+    expect(calls).toBe(2);
+  });
+
+  it('rethrows the connection error of the last of five tries', async () => {
+    let calls = 0;
+    const fetchFunction: FetchFunction = () => {
+      calls += 1;
+      return Promise.reject(new TypeError('fetch failed'));
+    };
+    const instantWait: WaitFunction = () => Promise.resolve();
+
+    await expect(downloadBytes(specUrl, fetchFunction, {}, instantWait)).rejects.toThrow(
+      'fetch failed',
+    );
+    expect(calls).toBe(5);
+  });
+
+  it('fails a rate limit that lasts five tries', async () => {
+    let calls = 0;
+    const fetchFunction: FetchFunction = () => {
+      calls += 1;
+      return Promise.resolve(new Response(null, { status: 429 }));
+    };
+    const instantWait: WaitFunction = () => Promise.resolve();
+
+    await expect(downloadBytes(specUrl, fetchFunction, {}, instantWait)).rejects.toThrow(
+      `${specUrl} answered 429.`,
+    );
+    expect(calls).toBe(5);
+  });
+
+  it('never retries a status that is not a rate limit or gateway error', async () => {
+    let calls = 0;
+    const fetchFunction: FetchFunction = () => {
+      calls += 1;
+      return Promise.resolve(new Response(null, { status: 404 }));
+    };
+    const instantWait: WaitFunction = () => Promise.resolve();
+
+    await expect(downloadBytes(specUrl, fetchFunction, {}, instantWait)).rejects.toThrow(
+      'answered 404.',
+    );
+    expect(calls).toBe(1);
   });
 
   it('fetches a fixture spec and each pinned file below its cache directory', async () => {

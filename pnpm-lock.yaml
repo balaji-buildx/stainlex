@@ -29,6 +29,9 @@ importers:
       '@stainlex/mock-server':
         specifier: workspace:*
         version: link:packages/mock-server
+      '@stainlex/monitor':
+        specifier: workspace:*
+        version: link:packages/monitor
       '@stainlex/openapi':
         specifier: workspace:*
         version: link:packages/openapi
@@ -177,6 +180,10 @@ importers:
       yaml:
         specifier: ^2.9.1
         version: 2.9.1
+    devDependencies:
+      esbuild:
+        specifier: 0.28.2
+        version: 0.28.2
 
   packages/artefacts:
     dependencies:

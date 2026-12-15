@@ -16,13 +16,19 @@ def is_checked_markdown(path):
     an SDK runtime tree (packages/targets/*/runtime/), which ships into SDKs as written (the vendored
     qs's LICENSE.md and README.md), or in the action bundle's copy of that tree (apps/action/dist/), or
     in node_modules. Nor is the agent brain (agent-brain/), a memory store for coding agents with its own
-    front-matter and index rules, checked by agent-brain/bin/brain-index.
+    front-matter and index rules, checked by agent-brain/bin/brain-index. Nor is the CLI's npm README
+    (apps/cli/README.md), which ships to npmjs.com as written, so it may carry no front matter. Nor is the
+    gitignored output of `pnpm pack:cli` (apps/cli/release/), whose copies of that README and the runtime
+    trees exist only on a machine that has packed the CLI.
     """
     parts = path.split("/")
     in_runtime_tree = len(parts) > 3 and parts[:2] == ["packages", "targets"] and parts[3] == "runtime"
     in_action_dist = parts[:3] == ["apps", "action", "dist"]
+    is_npm_readme = parts == ["apps", "cli", "README.md"]
+    in_pack_output = parts[:3] == ["apps", "cli", "release"]
     return ("node_modules" not in parts and parts[0] not in ("test", "agent-brain")
-            and not in_runtime_tree and not in_action_dist)
+            and not in_runtime_tree and not in_action_dist and not is_npm_readme
+            and not in_pack_output)
 
 
 # `--classify` reads POSIX paths, one per line, from stdin, prints `checked` or `skipped` for each and
@@ -129,7 +135,7 @@ header("6. FRONT-MATTER")
 nofm = [rel(p) for p in md
         if "/raw/" not in rel(p) and "_exports" not in rel(p)
         and not read(p).startswith("---")
-        and rel(p) not in ("README.md", "CLAUDE.md")]
+        and rel(p) not in ("README.md", "CLAUDE.md", "SECURITY.md")]
 print("  pages without front-matter: %s" % (nofm or "none"))
 failures += len(nofm)
 for f in spec:

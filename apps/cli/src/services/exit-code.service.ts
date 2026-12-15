@@ -7,7 +7,7 @@ import type {
   IReleaseStatusOutcome,
 } from '@stainlex/core';
 import { DomainException } from '@stainlex/diagnostics';
-import type { IMonitorRunReport, IMonitorWriteOutcome } from '@stainlex/monitor';
+import type { IDenoSetupOutcome, IMonitorRunReport, IMonitorWriteOutcome } from '@stainlex/monitor';
 import { CommanderError } from 'commander';
 
 import { ExitCode } from '../enums/exit-code.enum.js';
@@ -111,6 +111,17 @@ export class ExitCodeService {
    */
   resolveMonitorWriteExitCode(outcome: IMonitorWriteOutcome): ExitCode {
     return outcome.isFailing ? ExitCode.failed : ExitCode.success;
+  }
+
+  /**
+   * The exit code of a `stainlex monitor setup` that finished (R2).
+   *
+   * @param outcome - what the setup did.
+   * @returns `1` when it refused with a `Monitor/Deno*` diagnostic, else `0`, whether it set up or found itself
+   *   already set up. A fault in stainlex itself throws instead, and exits through {@link resolveErrorExitCode}.
+   */
+  resolveMonitorSetupExitCode(outcome: IDenoSetupOutcome): ExitCode {
+    return outcome.diagnostics.length > 0 ? ExitCode.failed : ExitCode.success;
   }
 
   /**

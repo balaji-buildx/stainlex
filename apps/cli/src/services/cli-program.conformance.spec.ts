@@ -1,9 +1,14 @@
+import { tmpdir } from 'node:os';
+import { dirname, join, relative } from 'node:path';
+
 import {
   auditedContractRows,
   ConformanceBuildVariantUnknownException,
   ConformanceDriverMissingException,
   ConformanceRuntimeInvalidException,
   ContractRow,
+  defaultConformanceDirectories,
+  EnvService,
   type IConformanceReport,
   type IConformanceRequest,
   type IScenarioResult,
@@ -13,8 +18,9 @@ import {
   ScenarioPatternUnmatchedException,
 } from '@stainlex/core';
 import { Ajv } from 'ajv';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { toCacheConformanceDirectories } from '../constants/conformance-directories.constant.js';
 import { laterPhaseCommands } from '../constants/later-phase-commands.constant.js';
 import { ExitCode } from '../enums/exit-code.enum.js';
 import { CliProgramService } from './cli-program.service.js';
@@ -326,11 +332,15 @@ describe('stainlex conformance', () => {
     expect(stderr).toContain("error: The conformance runtime '/tools/missing.exe'");
   });
 
-  it('--target is required', async () => {
+  it('--target is required, and its help says so', async () => {
     const { exitCode, requests } = await runCli(['conformance']);
+    const help = await runCli(['conformance', '--help']);
 
     expect(exitCode).toBe(ExitCode.usage);
     expect(requests).toEqual([]);
+    expect(help.stdout).toMatch(
+      /--target <target>\s+the target whose conformance driver runs \(required\)/,
+    );
   });
 
   it('a failed scenario exits 1', async () => {
@@ -445,5 +455,26 @@ describe('stainlex conformance', () => {
         '',
       ].join('\n'),
     );
+  });
+});
+
+describe('stainlex conformance: where it builds', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('writes conformance builds under the cache directory, never the package', () => {
+    const cacheDirectory = join(tmpdir(), 'stainlex-cache');
+    vi.stubEnv('STAINLEX_CACHE_DIR', cacheDirectory);
+    const packageRoot = dirname(defaultConformanceDirectories.fixturesDirectory);
+
+    const directories = toCacheConformanceDirectories(new EnvService().resolveCacheDirectory());
+
+    expect(directories.builtFixturesDirectory).toBe(
+      join(cacheDirectory, 'conformance', '.fixtures'),
+    );
+    expect(relative(packageRoot, directories.builtFixturesDirectory).startsWith('..')).toBe(true);
+    expect(directories.scenariosDirectory).toBe(defaultConformanceDirectories.scenariosDirectory);
+    expect(directories.fixturesDirectory).toBe(defaultConformanceDirectories.fixturesDirectory);
   });
 });

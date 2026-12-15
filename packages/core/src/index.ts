@@ -3,6 +3,7 @@ export { coveringScenarioOutcomes } from './constants/covering-scenario-outcomes
 export { cliResultSchemaVersion } from './constants/cli-result-schema-version.constant.js';
 export { checkCommandTimeoutMs } from './constants/check-command-timeout.constant.js';
 export { childProcessKillGraceMs } from './constants/child-process-kill-grace.constant.js';
+export { stainlexVersion } from './constants/stainlex-version.constant.js';
 export { createStainlexCore } from './core.module.js';
 export { BuildStage } from './enums/build-stage.enum.js';
 export { ConformanceDriverMissingException } from './exceptions/conformance-driver-missing.exception.js';
@@ -10,6 +11,7 @@ export { ConformanceFixtureBuildException } from './exceptions/conformance-fixtu
 export { ConformanceBuildVariantUnknownException } from './exceptions/conformance-build-variant-unknown.exception.js';
 export { ConformanceRuntimeInvalidException } from './exceptions/conformance-runtime-invalid.exception.js';
 export { ConformanceStoppedException } from './exceptions/conformance-stopped.exception.js';
+export { ConformancePackageLinkBlockedException } from './exceptions/conformance-package-link-blocked.exception.js';
 export { CheckCommandUnavailableException } from './exceptions/check-command-unavailable.exception.js';
 export { InitConfigExistsException } from './exceptions/init-config-exists.exception.js';
 export { InitConfigInvalidException } from './exceptions/init-config-invalid.exception.js';
@@ -39,6 +41,9 @@ export {
   ScenarioInvalidException,
   ScenarioOutcomeKind,
 } from '@stainlex/conformance';
+// The CLI keeps the package's scenarios and fixtures and points the built fixtures at its cache
+// directory (release 0.1, D-6), so it passes these to `createStainlexCore`.
+export { defaultConformanceDirectories, type IConformanceDirectories } from '@stainlex/conformance';
 // `ChildProcessService.launch()` takes and returns these, so its callers need not import mock-server.
 export type { ILaunchedProcess, ILaunchRequest } from '@stainlex/mock-server';
 // `ChildProcessService.run()` takes and returns these, so its callers need not import writer-kit.

@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -11,7 +11,9 @@ import { startFakeNpmRegistry } from './fake-npm-registry.mts';
 import { startFakePypiIndex } from './fake-pypi-index.mts';
 import { addGoModuleFromTag, startFakeGoProxy } from './go-proxy-from-tag.mts';
 import type { IFakeRegistry } from './interfaces/i-registry-fakes.js';
-import { findNpmCli, runGit, runTool } from './registry-tool-runner.mts';
+import type { IToolchainPackageLock } from '../../apps/action/tools/toolchain-lockfile.mjs';
+import { findNpmCli } from '../../tools/lib/npm-cli.mjs';
+import { runGit, runTool } from './registry-tool-runner.mts';
 import { buildStoredZip } from './stored-zip.mts';
 
 /**
@@ -72,6 +74,82 @@ describe('fake npm registry', () => {
     );
     await expect(npm('publish', '--access', 'public')).rejects.toThrow(/403|previously published/);
     expect(Object.keys(registry.readPackument('@acme/widget')?.versions ?? {})).toEqual(['1.0.0']);
+  });
+});
+
+describe('fake npm registry shrinkwrap flag', () => {
+  it('marks a published version `_hasShrinkwrap` only when its tarball holds npm-shrinkwrap.json', async () => {
+    const registry = track(await startFakeNpmRegistry());
+    const project = join(workRoot, 'npm-shrinkwrap-project');
+    mkdirSync(project);
+    const userconfig = join(workRoot, 'npmrc-shrinkwrap');
+    writeFileSync(
+      userconfig,
+      `//127.0.0.1:${new URL(registry.origin).port}/:_authToken=secret
+`,
+    );
+    const npm = (...args: string[]): ReturnType<typeof runTool> =>
+      runTool(
+        process.execPath,
+        [findNpmCli(), ...args, '--registry', registry.origin, '--userconfig', userconfig],
+        { cwd: project, environment: { npm_config_cache: join(workRoot, 'npm-cache-shrinkwrap') } },
+      );
+
+    writeFileSync(join(project, 'package.json'), '{"name":"@acme/locked","version":"1.0.0"}');
+    await npm('publish', '--access', 'public');
+    writeFileSync(join(project, 'package.json'), '{"name":"@acme/locked","version":"1.0.1"}');
+    writeFileSync(
+      join(project, 'npm-shrinkwrap.json'),
+      '{"name":"@acme/locked","version":"1.0.1","lockfileVersion":3,"requires":true,"packages":{}}',
+    );
+    await npm('publish', '--access', 'public');
+
+    const versions = registry.readPackument('@acme/locked')?.versions;
+    expect(versions?.['1.0.0']?._hasShrinkwrap).toBe(false);
+    expect(versions?.['1.0.1']?._hasShrinkwrap).toBe(true);
+    const view = await npm('view', '@acme/locked@1.0.1', '_hasShrinkwrap');
+    expect(view.stdout.trim()).toBe('true');
+  });
+});
+
+describe('fake npm registry tarballs', () => {
+  it('serves each published tarball at its dist.tarball, so npm installs the version from it', async () => {
+    const registry = track(await startFakeNpmRegistry());
+    const project = join(workRoot, 'npm-tarball-project');
+    const consumer = join(workRoot, 'npm-tarball-consumer');
+    mkdirSync(project);
+    mkdirSync(consumer);
+    const userconfig = join(workRoot, 'npmrc-tarball');
+    writeFileSync(userconfig, `//127.0.0.1:${new URL(registry.origin).port}/:_authToken=secret\n`);
+    // Each directory gets its own npm cache: `npm publish` caches the tarball it packs, so a shared cache
+    // would install the version without ever asking the registry for it.
+    const npm = (cwd: string, ...args: string[]): ReturnType<typeof runTool> =>
+      runTool(
+        process.execPath,
+        [findNpmCli(), ...args, '--registry', registry.origin, '--userconfig', userconfig],
+        { cwd, environment: { npm_config_cache: join(cwd, '.npm-cache') } },
+      );
+    writeFileSync(join(project, 'package.json'), '{"name":"@acme/served","version":"1.2.3"}');
+    writeFileSync(join(project, 'index.js'), 'module.exports = 42;\n');
+    writeFileSync(join(consumer, 'package.json'), '{"name":"consumer","version":"1.0.0"}');
+
+    await npm(project, 'publish', '--access', 'public');
+    await npm(consumer, 'install', '--no-audit', '--no-fund', '@acme/served@1.2.3');
+
+    const dist = registry.readPackument('@acme/served')?.versions['1.2.3']?.dist;
+    expect(dist?.tarball).toBe(`${registry.origin}/@acme/served/-/served-1.2.3.tgz`);
+    const lock = JSON.parse(
+      readFileSync(join(consumer, 'package-lock.json'), 'utf8'),
+    ) as IToolchainPackageLock;
+    expect(lock.packages['node_modules/@acme/served']?.integrity).toBe(dist?.integrity);
+    expect(readFileSync(join(consumer, 'node_modules/@acme/served/index.js'), 'utf8')).toBe(
+      'module.exports = 42;\n',
+    );
+    expect(
+      registry.requests.filter(({ method, path }) => method === 'GET' && path.endsWith('.tgz')),
+    ).toHaveLength(1);
+    const missing = await fetch(`${registry.origin}/@acme/served/-/served-9.9.9.tgz`);
+    expect(missing.status).toBe(404);
   });
 });
 
@@ -170,7 +248,7 @@ describe('fake Go proxy from a tag', () => {
     const goEnvironment = {
       GOPROXY: proxy.proxyUrl,
       GOSUMDB: 'off',
-      GOFLAGS: '-mod=mod',
+      GOFLAGS: '-mod=mod -modcacherw',
       GOMODCACHE: join(workRoot, 'gomodcache'),
       GOTOOLCHAIN: 'local',
     };

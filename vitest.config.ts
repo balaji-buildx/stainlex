@@ -22,6 +22,7 @@ const processSpecs = [
   'apps/cli/src/services/cli-program.acceptance.spec.ts',
   'apps/cli/src/services/cli-program.diff.spec.ts',
   'apps/cli/src/services/cli-program.release.spec.ts',
+  'apps/cli/src/services/release-shrinkwrap.install.spec.ts',
   'apps/cli/src/services/cli-program.adopt-push.spec.ts',
   'apps/cli/src/services/build-integrate.acceptance.spec.ts',
   'apps/cli/src/services/build-integrate.merge-config-branch.acceptance.spec.ts',
@@ -40,6 +41,7 @@ const processSpecs = [
   'packages/migrate/src/services/adopt.acceptance.spec.ts',
   'packages/monitor/src/services/deno.script-sandbox.spec.ts',
   'packages/monitor/src/services/deno.script-sandbox.security.spec.ts',
+  'packages/monitor/src/services/deno.script-sandbox.lock.spec.ts',
   'packages/monitor/src/services/step-executor.script.spec.ts',
   'apps/cli/src/services/aws-lambda.deno.acceptance.spec.ts',
 ];

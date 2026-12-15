@@ -264,6 +264,72 @@ they show are confirmed, citing them and the BlazeMeter test-detail spec
 (<https://help.blazemeter.com/apidocs/api-monitoring/tests_test_detail.htm>, retrieved 2026-12-12). The confirmed list
 is the dated note on the [Runscope mapping](../04-migration/runscope-mapping.md) page.
 
+*Note 2026-12-13, Deno setup downloads, observed (task 1110, release 0.1 R2):* spike on the pinned Deno 2.9.8
+(Windows binary from the seed; the Linux asset only had its headers read). Network used as D-14 allows: one `curl -sIL`
+of the pinned linux-x64 asset and `deno cache` through a local logging proxy; nothing published, no login.
+
+- **Frozen flag.** `deno cache --no-config --lock=deno.lock --frozen <module>` (`--frozen=true`, `--frozen-lockfile`
+  also work). It exits 1 with "The lockfile is out of date" when the lock lacks any
+  package the module needs (an empty lock, a missing lock file) and with "Failed reading lockfile ... npm package
+  'loupe' was not found" when an entry's dependency is absent. An altered integrity fails with "Tarball checksum did not
+  match" (exit 1) with or without `--frozen`; `--frozen` is what refuses additions. A pristine lock passes (exit 0)
+  into an empty `DENO_DIR`.
+- **Lock shape** (version `"5"`, npm-only libraries: no `remote` or `redirects`). `specifiers` maps each `npm:` import
+  to its version; `npm` holds every package in the closure, keyed `name@version`, with `integrity` and a
+  `dependencies` list of bare names:
+
+  ```json
+  { "version": "5", "specifiers": { "npm:chai@4.3.8": "4.3.8" },
+    "npm": { "chai@4.3.8": { "integrity": "sha512-vX4Y...", "dependencies": ["assertion-error", "loupe"] } } }
+  ```
+
+  The four libraries' integrity values equal the seed pins; the closure is 11 packages (the four plus
+  assertion-error 1.1.0, check-error 1.0.3, deep-eql 4.1.4, get-func-name 2.0.2, loupe 2.3.7, pathval 1.1.1,
+  type-detect 4.1.0).
+- **Registry variable.** `NPM_CONFIG_REGISTRY=http://127.0.0.1:<port>/` is honoured: every request went to the proxy
+  (user agent `Deno/2.9.8`, `accept: */*`). An unfrozen run requests 11 packuments (`GET /<name>`) and 11 tarballs
+  (`GET /<name>/-/<name>-<version>.tgz`). A frozen run with the full lock requests only the four root packuments
+  (`/chai`, `/crypto-js`, `/moment`, `/underscore`) and the 11 tarballs: 15 requests.
+- **Fake registry.** A static server replaying those 15 recorded responses (packuments unmodified, their
+  `dist.tarball` still naming registry.npmjs.org) served a frozen `deno cache` into a fresh `DENO_DIR` (exit 0, 15
+  requests, no other host); Deno builds tarball URLs from the configured registry, not from `dist.tarball`. The same
+  fake with an altered lock failed on the checksum.
+- **Hosts for `allowedHosts`.** The linux-x64 asset URL answers `302` from `github.com` to
+  `release-assets.githubusercontent.com` (a signed, short-lived URL) and then `200`. So the Deno download needs
+  `github.com` and `release-assets.githubusercontent.com`; the registry needs `registry.npmjs.org`, or the host of the
+  `NPM_CONFIG_REGISTRY` value. UNCONFIRMED: other redirect hosts GitHub may use for other assets or later.
+- **Update check.** With stderr piped (not a terminal), `deno run` made no connection (a logging CONNECT proxy saw
+  none, though it does see `deno upgrade`'s `dl.deno.land:443`), with and without `DENO_NO_UPDATE_CHECK=1`. A terminal
+  run was not observable here (UNCONFIRMED); R-18 sets the variable regardless.
+
+*Note 2026-12-14, scripts run against the pinned lock (task 1132 finding, release 0.1 R2, R-18):* observed on the
+pinned Deno 2.9.8 (Windows, seeded binary, offline with the proxies pointed at a closed port).
+
+- **The finding.** Setup's frozen `deno cache` writes npm `registry.json` only for the four libraries the module
+  imports; the seven transitive packages keep their tarballs and lose their metadata. A lockless
+  `deno run --cached-only --no-lock` then fails offline with `npm package not found in cache: "assertion-error"`, so
+  every scripted check failed after setup, in the image and on hosts.
+- **The run flags now.** `deno run --no-prompt --cached-only --no-config --frozen --lock=<file>
+  --v8-flags=--max-old-space-size=128 [--allow-net=<hosts>] <shim>`, with `DENO_NO_UPDATE_CHECK=1`. Each script run
+  writes `denoPins.lock` into its own `os.tmpdir()` directory and removes it after, so a run needs a writable
+  temporary directory; a lock that cannot be written fails that step as `script`, never the run. This supersedes
+  `--no-lock` in [design §10](../07-implementation/phase-3/m13-monitor-design-v1.md); the spike lines above that show
+  `--no-lock` stay as observed.
+- **An import outside the lock.** A script's `import()` of an unlocked package rejects inside the shim with
+  `Failed loading <registry>/<package>` over the cache a frozen setup writes (Deno re-resolves the graph and lacks
+  the transitive metadata), and with `The lockfile is out of date` over a cache holding every package's metadata. Both
+  map to one fixed reason naming the pinned libraries, never Deno's `--frozen=false` remedy.
+- **Follow-up.** The phase 3 MCP design ([m9 design](../07-implementation/phase-3/m9-mcp-design-v1.md)) plans its Deno
+  runs with `--no-lock`. If that path loads npm packages from a frozen cache it repeats this failure and conflicts
+  with R-18.
+
+*Note 2026-12-14, release 0.1 is built, pending R8 (task 1156):* the monitor ships in the bundled `@stainlex/cli`
+package, with `stainlex monitor setup` downloading the pinned Deno and script libraries into the user's cache (R-2),
+and as the image `ghcr.io/stainlexhq/stainlex-monitor` with them preinstalled (R-4);
+`docker/monitor/compose.example.yml` runs the published image. The release gate checked that the built AWS Lambda
+runner bundle no longer carries `--no-lock`. Nothing is published yet: the image and the npm package are the
+maintainer's R8 launch in the [release 0.1 plan](../07-implementation/release-0.1/release-0.1-plan-v1.md).
+
 ---
 
 **Depends on:** [F1](f01-openapi-ingestion.md), [F4](f04-diagnostics.md), [F6](f06-resources-and-methods.md),

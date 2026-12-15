@@ -1,12 +1,14 @@
 # The Cloud Run image of the monitor runner (F48, M16). Written by `stainlex monitor init --target gcp-cloud-run`
 # (stainlex __STAINLEX_VERSION__) to `Dockerfile.cloud-run`; edit it freely, `init` never overwrites it.
 #
-# It derives from the `stainlex-monitor` image, built from the stainlex repository by
-# `docker build -f docker/monitor/Dockerfile -t stainlex-monitor .` (use the checkout of the same version), and adds
-# your checks. Build it from the directory that holds `monitors/`; `deploy-cloud-run.sh` does so and pushes it.
-FROM stainlex-monitor
+# It derives from the published `ghcr.io/stainlexhq/stainlex-monitor` image of the same stainlex version, which
+# docker pulls when it builds, and adds your checks. Build it from the directory that holds `monitors/`;
+# `deploy-cloud-run.sh` does so and pushes it.
+FROM ghcr.io/stainlexhq/stainlex-monitor:__STAINLEX_VERSION__
 COPY --chown=node:node monitors /work/monitors
+# The base image's HEALTHCHECK reads a file `monitor serve` never writes; Cloud Run uses its own probes.
+HEALTHCHECK NONE
 # The base image's entry point is in exec form, which does not expand variables, so it is replaced whole with a
 # shell form that does: the paths come from the variables `service.yaml` sets. `exec` makes node the main process,
 # so Cloud Run's stop signal reaches it. `monitor serve` listens on the port Cloud Run sets.
-ENTRYPOINT ["sh", "-c", "exec node /app/apps/cli/dist/main.js monitor serve --state \"$STAINLEX_MONITOR_STATE\" --report-prefix \"$STAINLEX_MONITOR_REPORTS\""]
+ENTRYPOINT ["sh", "-c", "exec stainlex monitor serve --state \"$STAINLEX_MONITOR_STATE\" --report-prefix \"$STAINLEX_MONITOR_REPORTS\""]

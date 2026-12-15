@@ -86,8 +86,16 @@ describe.skipIf(missingCacheReason !== null)(
       rmSync(scratchRoot, { recursive: true, force: true });
       mkdirSync(scratchRoot, { recursive: true });
       sentinel = await startEgressSentinel();
+      // Windows keeps one variable per name whatever its case: stubbing `http_proxy` after `HTTP_PROXY` would record
+      // the first stub as the second's original, and `vi.unstubAllEnvs` would leave the stopped proxy behind for every
+      // later spec in the fork. So each variable is stubbed once there.
+      const stubbedVariables = new Set<string>();
       for (const [name, value] of Object.entries(sentinel.environment)) {
-        vi.stubEnv(name, value);
+        const variable = process.platform === 'win32' ? name.toUpperCase() : name;
+        if (!stubbedVariables.has(variable)) {
+          stubbedVariables.add(variable);
+          vi.stubEnv(name, value);
+        }
       }
       controlAttempts = await runEgressControl(sentinel);
       sentinel.clear();

@@ -136,12 +136,13 @@ describe('the toolchain step of pnpm check (D103 item 10)', () => {
     try {
       vi.stubEnv('PATH', emptyDirectory);
       vi.stubEnv('STAINLEX_TOOLCHAIN_DENO', '');
+      vi.stubEnv('STAINLEX_CACHE_DIR', emptyDirectory);
 
       const advisories = findAdvisoryToolchains(createMachineProbes());
 
       expect(advisories).toHaveLength(1);
       expect(advisories[0]).toMatch(
-        /^Toolchain\/NotFound: Deno was not found\..*`pnpm seed:deno`/u,
+        /^Toolchain\/NotFound: Deno was not found\..*`stainlex monitor setup`/u,
       );
       expect(findMissingToolchains(installedProbes())).toEqual([]);
       expect(findAdvisoryToolchains(installedProbes())).toEqual([]);

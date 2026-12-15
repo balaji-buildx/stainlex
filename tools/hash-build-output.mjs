@@ -11,13 +11,17 @@
 // Types named in the JSDoc (`IFixtureSource`, `ITreeManifest`) live in
 // `test/support/interfaces/i-determinism-manifest.ts`.
 //
-// Needs `pnpm build` first (it runs `apps/cli/dist/main.js`). Each fixture is copied to a scratch
+// Needs `pnpm build` first (it runs `apps/cli/dist/main.js` unless `--cli` names another bin; the
+// bin is run with `node`, so an installed stainlex CLI's `main.js` can be hashed against the
+// repository build's). Each fixture is copied to a scratch
 // directory outside the repository, laid out as `<scratch>/<fixture>/fixtures/<fixture>` so the
 // conformance fixtures' `../../.fixtures/<name>/sdk` output also lands in scratch.
 //
-// Usage: node tools/hash-build-output.mjs [--out <directory>] [--os <label>]
+// Usage: node tools/hash-build-output.mjs [--out <directory>] [--os <label>] [--cli <path>]
 //   --out  where `determinism-<os>.json` is written (default: the current directory)
 //   --os   the label in the file name (default: `process.platform`)
+//   --cli  the CLI entry point to build with, run with `node` (default: `apps/cli/dist/main.js`
+//          in this repository; a relative path is resolved from the current directory)
 
 import { spawnSync } from 'node:child_process';
 import { copyFileSync, cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -33,7 +37,6 @@ import {
 import { buildTreeManifest } from '../test/support/tree-manifest.mts';
 
 const repositoryRoot = fileURLToPath(new URL('..', import.meta.url));
-const cliPath = join(repositoryRoot, 'apps/cli/dist/main.js');
 /** The CLI's JSON document for a fixture is a few KB; this is generous, never silently truncating. */
 const cliOutputLimitBytes = 64 * 1024 * 1024;
 const cliTimeoutMs = 240_000;
@@ -119,6 +122,7 @@ ${init.stdout}${init.stderr}`);
 
 const outDirectory = resolve(readFlag('--out', process.cwd()));
 const osLabel = readFlag('--os', process.platform);
+const cliPath = resolve(readFlag('--cli', join(repositoryRoot, 'apps/cli/dist/main.js')));
 const scratchRoot = mkdtempSync(join(tmpdir(), 'stainlex-determinism-'));
 
 try {

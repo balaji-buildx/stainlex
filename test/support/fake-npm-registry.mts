@@ -1,6 +1,12 @@
+import { createHash } from 'node:crypto';
+import { gunzipSync } from 'node:zlib';
+
 import type {
+  IFakeNpmDist,
   IFakeNpmPackument,
+  IFakeNpmPublishBody,
   IFakeNpmRegistry,
+  IFakeNpmVersion,
   IRegistryReply,
 } from './interfaces/i-registry-fakes.js';
 import { notFoundReply, startRegistryServer, toJsonReply } from './registry-fake-server.mts';
@@ -13,16 +19,99 @@ const distTagsPattern = /^\/-\/package\/(?<name>.+)\/dist-tags(?:\/(?<tag>[^/]+)
 
 type Packuments = Map<string, IFakeNpmPackument>;
 
+/** The kept tarballs, by their path below the origin: `<name>/-/<basename>-<version>.tgz`. */
+type Tarballs = Map<string, Buffer>;
+
+/** Marks the versions of a publish body and keeps their tarballs; {@link acceptVersions} bound to a fake. */
+type VersionAcceptor = (incoming: IFakeNpmPublishBody) => IFakeNpmPackument['versions'];
+
+/** Matches a tarball route, `/<name>/-/<file>.tgz`, the scoped name's `/` decoded or not. */
+const tarballPattern = /^\/(?:@[^/]+\/)?[^/]+\/-\/[^/]+\.tgz$/;
+
+/** The tar entry npm packs a package's shrinkwrap as. */
+const shrinkwrapEntryName = 'package/npm-shrinkwrap.json';
+
+/** The size of a tar block, and of an entry's header. */
+const tarBlockSize = 512;
+
 /**
- * Stores a published packument, refusing any version the registry already holds.
+ * Tells whether a gzipped tar holds the shrinkwrap, by walking its entry headers.
+ *
+ * @param tarball - the `.tgz` bytes `npm publish` attached.
+ * @returns `true` when an entry is named `package/npm-shrinkwrap.json`.
+ */
+function holdsShrinkwrap(tarball: Buffer): boolean {
+  const tar = gunzipSync(tarball);
+  let offset = 0;
+  while (offset + tarBlockSize <= tar.length && tar[offset] !== 0) {
+    const nameField = tar.subarray(offset, offset + 100);
+    const nameEnd = nameField.indexOf(0);
+    const name = nameField.toString('utf8', 0, nameEnd === -1 ? nameField.length : nameEnd);
+    if (name === shrinkwrapEntryName) {
+      return true;
+    }
+    const size = Number.parseInt(tar.toString('ascii', offset + 124, offset + 136), 8);
+    offset += tarBlockSize + Math.ceil(size / tarBlockSize) * tarBlockSize;
+  }
+  return false;
+}
+
+/**
+ * Keeps each published version's tarball and marks the version as registry.npmjs.org does at publish:
+ * `_hasShrinkwrap` from whether the tarball holds `npm-shrinkwrap.json` (npm honours a dependency's
+ * shrinkwrap only when the packument says so), and a `dist` pointing at the kept bytes. The client's own
+ * `dist` names a URL the real registry never serves (`<name>/-/<scope>/<name>-<version>.tgz`), so it is
+ * replaced by `<origin>/<name>/-/<basename>-<version>.tgz` with the kept bytes' integrity and shasum.
+ *
+ * @param incoming - the PUT body, with its attached tarballs.
+ * @param tarballs - where the tarballs are kept.
+ * @param origin - the fake's origin, which `dist.tarball` points at.
+ * @returns the versions, each flagged and, when its tarball was attached, with its `dist`.
+ */
+function acceptVersions(
+  incoming: IFakeNpmPublishBody,
+  tarballs: Tarballs,
+  origin: string,
+): IFakeNpmPackument['versions'] {
+  const basename = incoming.name.slice(incoming.name.lastIndexOf('/') + 1);
+  return Object.fromEntries(
+    Object.entries(incoming.versions).map(([version, manifest]): [string, IFakeNpmVersion] => {
+      // `npm publish` always attaches; a body without attachments keeps the versions unflagged.
+      const attachment = Object.entries(incoming._attachments ?? {}).find(([fileName]) =>
+        fileName.endsWith(`-${version}.tgz`),
+      )?.[1];
+      if (attachment === undefined) {
+        return [version, { ...manifest, _hasShrinkwrap: false }];
+      }
+      const tarball = Buffer.from(attachment.data, 'base64');
+      const path = `${incoming.name}/-/${basename}-${version}.tgz`;
+      tarballs.set(path, tarball);
+      const dist: IFakeNpmDist = {
+        tarball: `${origin}/${path}`,
+        integrity: `sha512-${createHash('sha512').update(tarball).digest('base64')}`,
+        shasum: createHash('sha1').update(tarball).digest('hex'),
+      };
+      return [version, { ...manifest, _hasShrinkwrap: holdsShrinkwrap(tarball), dist }];
+    }),
+  );
+}
+
+/**
+ * Stores a published packument and its tarballs, refusing any version the registry already holds.
  *
  * @param packuments - what the registry holds.
  * @param name - the package name.
  * @param body - the published packument as JSON.
+ * @param accept - marks the incoming versions and keeps their tarballs; called only when none is refused.
  * @returns `200`, or `403` naming the repeated versions with nothing changed.
  */
-function publish(packuments: Packuments, name: string, body: Buffer): IRegistryReply {
-  const incoming = JSON.parse(body.toString('utf8')) as IFakeNpmPackument;
+function publish(
+  packuments: Packuments,
+  name: string,
+  body: Buffer,
+  accept: VersionAcceptor,
+): IRegistryReply {
+  const incoming = JSON.parse(body.toString('utf8')) as IFakeNpmPublishBody;
   const held = packuments.get(name);
   const repeated = Object.keys(incoming.versions).filter(
     (version) => held?.versions[version] !== undefined,
@@ -34,7 +123,7 @@ function publish(packuments: Packuments, name: string, body: Buffer): IRegistryR
   }
   packuments.set(name, {
     name,
-    versions: { ...held?.versions, ...incoming.versions },
+    versions: { ...held?.versions, ...accept(incoming) },
     'dist-tags': { ...held?.['dist-tags'], ...incoming['dist-tags'] },
   });
   return toJsonReply(200, { ok: true });
@@ -83,14 +172,37 @@ function answerDistTags(
 }
 
 /**
+ * Answers a `GET` outside the dist-tags routes: a kept tarball, or a packument.
+ *
+ * @param packuments - what the registry holds.
+ * @param tarballs - the kept tarballs.
+ * @param path - the decoded request path.
+ * @returns the tarball or the packument, or `404` when the registry holds neither.
+ */
+function answerGet(packuments: Packuments, tarballs: Tarballs, path: string): IRegistryReply {
+  if (tarballPattern.test(path)) {
+    const tarball = tarballs.get(path.slice(1));
+    return tarball === undefined
+      ? notFoundReply
+      : { status: 200, contentType: 'application/octet-stream', body: tarball };
+  }
+  const held = packuments.get(path.slice(1));
+  return held === undefined ? notFoundReply : toJsonReply(200, held);
+}
+
+/**
  * Starts the fake npm registry: the subset `npm publish`, `npm dist-tag` and `npm view` call.
  *
  * @returns the started fake.
  * @remarks
  * Served routes, as spike 554 settled them against npm 11.19.1:
- * - `PUT /<name>` publishes the packument in the body, tarball attachments dropped. A version the
- *   registry already holds is refused with `403` and nothing changes, as the real registry does;
- * - `GET /<name>` is the packument, `404` before any publish;
+ * - `PUT /<name>` publishes the packument in the body and keeps each attached tarball; each version is
+ *   marked `_hasShrinkwrap` from whether its tarball holds `npm-shrinkwrap.json`, and its `dist` points at
+ *   the kept bytes, as npmjs does. A version the registry already holds is refused with `403` and nothing
+ *   changes, as the real registry does;
+ * - `GET /<name>` is the packument, `404` before any publish. The full and the abbreviated
+ *   (`application/vnd.npm.install-v1+json`) requests get the same document, flag and `dist` included;
+ * - `GET /<name>/-/<basename>-<version>.tgz` is a kept tarball, `404` for any other file;
  * - `GET /-/package/<name>/dist-tags` lists the tags; `PUT .../dist-tags/<tag>` points one at a
  *   published version (`404` for an unpublished one).
  *
@@ -98,18 +210,19 @@ function answerDistTags(
  */
 export async function startFakeNpmRegistry(): Promise<IFakeNpmRegistry> {
   const packuments: Packuments = new Map();
+  const tarballs: Tarballs = new Map();
   const registry = await startRegistryServer((method, target, body) => {
     const path = decodeURIComponent(target.split('?')[0] ?? '');
     const tagRoute = distTagsPattern.exec(path)?.groups;
     if (tagRoute !== undefined) {
       return answerDistTags(packuments, tagRoute, method, body);
     }
-    const name = path.slice(1);
     if (method === 'PUT') {
-      return publish(packuments, name, body);
+      return publish(packuments, path.slice(1), body, (incoming) =>
+        acceptVersions(incoming, tarballs, registry.origin),
+      );
     }
-    const held = packuments.get(name);
-    return held === undefined ? notFoundReply : toJsonReply(200, held);
+    return answerGet(packuments, tarballs, path);
   });
   return { ...registry, readPackument: (name) => packuments.get(name) };
 }

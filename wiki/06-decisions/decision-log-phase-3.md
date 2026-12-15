@@ -253,3 +253,16 @@ runners on 2026-12-12.
 
 **Cost if wrong.** Low. The runners are optional deploy targets over the same check files; removing one removes its
 files and adapters and changes nothing else.
+
+### D140 — The name `stainlex` is clear to release
+
+Dated 2026-12-14; reported by the maintainer on 2026-12-14. Closes D10 (R-7) for release 0.1.
+
+- The quick trademark search found no conflicting mark for `stainlex` at the USPTO or the EUIPO.
+- The Indian IP office search was not run: the maintainer ruled it unnecessary.
+
+**Why.** R0.1 of the [release 0.1 tasks](../07-implementation/release-0.1/release-0.1-tasks-v1.md) asks for a quick
+search before publishing; it blocks only on a conflict, and none was found.
+
+**Cost if wrong.** Medium. A later claim would mean renaming the npm package, the image and the site; nothing is
+published under the name until R8 1174.

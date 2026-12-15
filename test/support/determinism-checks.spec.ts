@@ -1,3 +1,9 @@
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -123,4 +129,41 @@ describe('parseDeterminismManifest', () => {
   ])('rejects %s with the file name in the message', (_name, text) => {
     expect(() => parseDeterminismManifest('m.json', text)).toThrow(/^m\.json: /);
   });
+});
+
+describe('hash-build-output --cli', () => {
+  /**
+   * A stand-in CLI: for every command it writes `out/marker.txt` in the working directory and prints
+   * the JSON report of one written target, so the tool hashes exactly what this bin produced.
+   */
+  const fakeCliSource = `import { mkdirSync, writeFileSync } from 'node:fs';
+mkdirSync('out', { recursive: true });
+writeFileSync('out/marker.txt', 'written by the given cli');
+console.log(JSON.stringify({ error: null, writtenTargets: [{ target: 'typescript', outputPath: 'out', fileCount: 1 }], failedTargets: [] }));
+`;
+
+  it('builds the fixtures with the CLI it is given', () => {
+    const scratch = mkdtempSync(join(tmpdir(), 'stainlex-hash-cli-spec-'));
+    try {
+      const cliPath = join(scratch, 'fake-main.mjs');
+      writeFileSync(cliPath, fakeCliSource);
+      const outDirectory = join(scratch, 'manifests');
+      mkdirSync(outDirectory);
+      const tool = fileURLToPath(new URL('../../tools/hash-build-output.mjs', import.meta.url));
+      const run = spawnSync(
+        process.execPath,
+        [tool, '--cli', cliPath, '--out', outDirectory, '--os', 'spec'],
+        { encoding: 'utf8', timeout: 240_000 },
+      );
+      expect(run.status, `${run.stdout}${run.stderr}`).toBe(0);
+      const manifest = parseDeterminismManifest(
+        'determinism-spec.json',
+        readFileSync(join(outDirectory, 'determinism-spec.json'), 'utf8'),
+      );
+      const readme = manifest.fixtures.readme;
+      expect(Object.keys(readme?.files ?? {})).toEqual(['marker.txt']);
+    } finally {
+      rmSync(scratch, { recursive: true, force: true });
+    }
+  }, 300_000);
 });

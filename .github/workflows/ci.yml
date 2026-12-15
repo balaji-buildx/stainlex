@@ -16,10 +16,13 @@ name: CI
 on:
   # Run the whole pipeline against any branch on demand.
   workflow_dispatch:
+  # The release workflow's `gate` job runs the whole pipeline on the release tag (release 0.1, R5).
+  workflow_call:
 
-# A newer manual run on the same ref cancels the older one.
+# A newer manual run on the same ref cancels the older one. A called workflow sees its caller's `github` context,
+# so the release's gate is grouped under "Release" and a manual run on the same tag never cancels it.
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 # Least privilege at the workflow level; no job here writes anything back to the repository.
@@ -92,6 +95,11 @@ jobs:
     # 45, not 30: a cold run installs the toolchains and downloads the Go module cache and every pinned
     # reference SDK (the caches are empty on the first run and after any pin changes) before the build.
     timeout-minutes: 45
+    # The Deno seed and the specs that run it read `STAINLEX_DENO_DIR`, which defaults to a folder under the
+    # user cache directory. Naming the checkout's `.cache/deno-dir` keeps the cache step, its key and the specs
+    # on the one folder.
+    env:
+      STAINLEX_DENO_DIR: ${{ github.workspace }}/.cache/deno-dir
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -105,17 +113,17 @@ jobs:
           python-wheelhouse: 'true'
       - run: pnpm build
       # The monitor's script sandbox specs (F48, task 957) run the seeded Deno offline. `tools/seed-deno.mjs`
-      # imports `@stainlex/core` from its build, so the key is read and the seed run after `pnpm build`. As
+      # imports `@stainlex/core` and `@stainlex/monitor` from their builds, so the key is read and the seed run after `pnpm build`. As
       # for the seeds in `setup-toolchains`, the key is the one the tool computes and records in its
-      # `.seed-key` marker (the pin file `tools/seeds/deno.json`, this platform's zip hash and the
-      # libraries), and the cache is saved by its own step right after the seed, so a later failing spec
+      # `.seed-key` marker (the Deno pins `denoPins` in `@stainlex/monitor`, this platform's zip hash, the
+      # libraries and the lock), and the cache is saved by its own step right after the seed, so a later failing spec
       # cannot throw a good seed away. A miss seeds once, online; the specs then run offline.
       - name: Compute the Deno seed cache key
         id: deno-seed-key
         run: |
           node --input-type=module -e "
           import { computeDenoCacheKey } from './tools/seed-deno.mjs';
-          console.log('deno=' + computeDenoCacheKey(process.cwd()));
+          console.log('deno=' + computeDenoCacheKey());
           " >> "$GITHUB_OUTPUT"
       - name: Restore the Deno seed
         id: deno-seed-cache
@@ -150,11 +158,15 @@ jobs:
   #   1. `m2-typescript-target`: the heaviest file, and the one that holds the runtime matrix.
   #   2. `m2a-conformance`: every conformance scenario against the TypeScript target.
   #   3. The other files that need no Python or Go (M0, M1a, M1b, README scaffolding, F41 on TypeScript).
-  #   4. `python-go`: the Python and Go walking skeletons (M4) and F41 on the Python and Go pinned bases
-  #      (M6), which run offline from the seeded wheelhouse, Go module cache and reference cache and need
-  #      uv, Python and Go on the runner (D97, D103).
+  #      F48's script specs run the seeded Deno, so this shard seeds it as `build-and-unit` does.
+  #   4. `python-go`: the Python and Go walking skeletons (M4), F41 on the Python and Go pinned bases
+  #      (M6) and success criterion 7, whose Python and Go cases build and publish those SDKs; they run
+  #      offline from the seeded wheelhouse, Go module cache and reference cache and need uv, Python and
+  #      Go on the runner (D97, D103).
   #   5. `go-checks`: the Go vet, build and gofmt gate and the Go 1.22.12 conformance matrix (M5b task 468),
   #      alone because it runs ~13 minutes beside the other Go files; it has its own `timeoutMinutes`.
+  #   6. `release-tarball`: the packed CLI installed offline with npm from the release-install seed and run
+  #      from its install (release 0.1, R3, task 1122); `release.yml` runs the same shard.
   # Every file under `test/e2e` belongs to exactly one shard: `tools/ci-e2e-shards.spec.ts` fails otherwise.
   e2e:
     name: E2E ${{ matrix.shard.name }}
@@ -168,12 +180,14 @@ jobs:
           - name: conformance
             files: m2a-conformance
           - name: rest
-            files: m0-walking-skeleton m1a-pipeline m1b-real-apis m2-readme-scaffolding m6-f41-breaking m6-action-preview-ts-pack m6-f39-publishing m6-f37 m6-f38-release m6-success-criterion-7 m6-f40-action m7-wire-header m13-monitor f48-acceptance monitor-agent-guide monitor-off-production-cloud
+            files: m0-walking-skeleton m1a-pipeline m1b-real-apis m2-readme-scaffolding m6-f41-breaking m6-action-preview-ts-pack m6-f39-publishing m6-f37 m6-f38-release m6-f40-action m7-wire-header m13-monitor f48-acceptance monitor-agent-guide monitor-off-production-cloud cli-closed-reader
           - name: python-go
-            files: m4-python-skeleton m4-go-skeleton m6-f41-readers m6-action-preview-python-pack m5-python-conformance m5-python-generated-tests m5-go-conformance m5-go-generated-tests m5-python-typecheck m7-releases-flow
+            files: m4-python-skeleton m4-go-skeleton m6-f41-readers m6-action-preview-python-pack m5-python-conformance m5-python-generated-tests m5-go-conformance m5-go-generated-tests m5-python-typecheck m7-releases-flow m6-success-criterion-7
           - name: go-checks
             files: m5-go-checks
             timeoutMinutes: 90
+          - name: release-tarball
+            files: release-tarball
     runs-on: ubuntu-latest
     timeout-minutes: ${{ matrix.shard.timeoutMinutes || 60 }}
     steps:
@@ -201,6 +215,79 @@ jobs:
         env:
           pnpm_config_store_dir: ${{ runner.temp }}/sdk-seed/store
           pnpm_config_cache_dir: ${{ runner.temp }}/sdk-seed/cache
+      # `f48-acceptance-7` (in the `rest` shard) runs its check scripts with the seeded Deno, which it reads
+      # from `.cache/deno` and `.cache/deno-dir`. The key, cache and seed are `build-and-unit`'s, so the
+      # seed that job saved is restored here; `STAINLEX_DENO_DIR` names the checkout's folder, as there.
+      - name: Compute the Deno seed cache key
+        if: matrix.shard.name == 'rest'
+        id: deno-seed-key
+        run: |
+          node --input-type=module -e "
+          import { computeDenoCacheKey } from './tools/seed-deno.mjs';
+          console.log('deno=' + computeDenoCacheKey());
+          " >> "$GITHUB_OUTPUT"
+      - name: Restore the Deno seed
+        if: matrix.shard.name == 'rest'
+        id: deno-seed-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            .cache/deno
+            .cache/deno-dir
+          key: deno-${{ steps.deno-seed-key.outputs.deno }}
+      - name: Seed Deno
+        if: matrix.shard.name == 'rest' && steps.deno-seed-cache.outputs.cache-hit != 'true'
+        run: pnpm seed:deno
+        env:
+          STAINLEX_DENO_DIR: ${{ github.workspace }}/.cache/deno-dir
+      # `m6-f38-release` (in the `rest` shard) reads pinned reference SDK files (knock-go's CHANGELOG.md) from
+      # `test/reference/.cache`. `setup-toolchains` restores that cache for the other jobs; `rest` does not use
+      # the action, so it restores the same key here (saved by `build-and-unit`) and fetches on a miss.
+      - name: Restore the pinned reference SDKs
+        if: matrix.shard.name == 'rest'
+        id: rest-reference-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: test/reference/.cache
+          key: reference-sdks-${{ hashFiles('test/reference/*/reference.json') }}
+      - name: Fetch the pinned reference SDKs
+        if: matrix.shard.name == 'rest' && steps.rest-reference-cache.outputs.cache-hit != 'true'
+        run: pnpm reference:fetch
+      # The `release-tarball` shard installs the packed CLI offline from the npm cache `pnpm seed:release-install`
+      # fills. As for the Deno seed in `build-and-unit`, the key is the one the tool computes and records in
+      # its `.seed-key` marker (the shrinkwrap's integrity list, the Deno pins and the lock), read after
+      # `pnpm build` because the tool imports `@stainlex/monitor`, and saved right after the seed. A miss
+      # seeds once, online; the suite then runs offline.
+      - name: Compute the release-install seed cache key
+        if: matrix.shard.name == 'release-tarball'
+        id: release-install-seed-key
+        run: |
+          node --input-type=module -e "
+          import { planReleaseInstallSeed } from './tools/seed-release-install.mjs';
+          console.log('key=' + planReleaseInstallSeed(process.cwd()).cacheKey);
+          " >> "$GITHUB_OUTPUT"
+      - name: Restore the release-install seed
+        if: matrix.shard.name == 'release-tarball'
+        id: release-install-seed-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            .cache/npm-release
+            .cache/deno-archive
+            .cache/deno-registry
+          key: release-install-${{ steps.release-install-seed-key.outputs.key }}
+      - name: Seed the release install
+        if: matrix.shard.name == 'release-tarball' && steps.release-install-seed-cache.outputs.cache-hit != 'true'
+        run: pnpm seed:release-install
+      - name: Save the release-install seed
+        if: matrix.shard.name == 'release-tarball' && steps.release-install-seed-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            .cache/npm-release
+            .cache/deno-archive
+            .cache/deno-registry
+          key: ${{ steps.release-install-seed-cache.outputs.cache-primary-key }}
       # The `python-go` shard's toolchains and offline caches (the Pythons, Go, wheelhouse, Go modules and
       # reference SDKs), the same action `build-and-unit` uses.
       - name: Set up the toolchains and seeds
@@ -295,10 +382,13 @@ jobs:
       - run: pnpm parity:fetch
       # The TypeScript suite route installs each baseline's test toolchain offline from the seeded store
       # (D106); the action also fetches the pinned reference trees the TypeScript baselines come from.
+      # The Python parity proofs (M7, task 634) build venvs from the seeded interpreters and type-check with the
+      # seeded pyright, both of which come with the wheelhouse.
       - uses: ./.github/actions/setup-toolchains
         id: toolchains
         with:
           baseline-tests: 'true'
+          python-wheelhouse: 'true'
       - run: pnpm test:parity
         env:
           pnpm_config_store_dir: ${{ steps.toolchains.outputs.baseline-store-dir }}

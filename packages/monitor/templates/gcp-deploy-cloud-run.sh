@@ -3,8 +3,9 @@
 # gcp-cloud-run` (stainlex __STAINLEX_VERSION__) to `deploy-cloud-run.sh`; edit it freely, `init` never overwrites it.
 #
 # Run it from the directory that holds `monitors/`, `service.yaml` and `Dockerfile.cloud-run`, signed in with
-# `gcloud auth login`, with docker running and the `stainlex-monitor` image built (see Dockerfile.cloud-run). The
-# project needs the Cloud Run, Cloud Scheduler, Secret Manager, Artifact Registry and Cloud Storage APIs enabled.
+# `gcloud auth login`, with docker running. It pulls the published `stainlex-monitor` image that Dockerfile.cloud-run
+# names, never building it from source, adds your checks on top and pushes the result. The project needs the Cloud
+# Run, Cloud Scheduler, Secret Manager, Artifact Registry and Cloud Storage APIs enabled.
 # You run it with your own credentials; stainlex never runs it, holds a credential or hosts a runner.
 #
 # Each environment name the checks read is a Secret Manager secret of the same name (a secret id may hold letters,
@@ -85,7 +86,7 @@ retry gcloud secrets add-iam-policy-binding __ENVIRONMENT_NAME__ --project="${ST
   --member="serviceAccount:${STAINLEX_MONITOR_DEPLOY_RUN_ACCOUNT_EMAIL}" --role=roles/secretmanager.secretAccessor
 # __ENVIRONMENT_NAMES_END__
 
-# Build and push the image.
+# Pull the published image, add the checks and push the result.
 if ! gcloud artifacts repositories describe "${STAINLEX_MONITOR_DEPLOY_REPOSITORY}" --project="${STAINLEX_MONITOR_DEPLOY_PROJECT_ID}" --location="${STAINLEX_MONITOR_DEPLOY_REGION}" >/dev/null 2>&1; then
   gcloud artifacts repositories create "${STAINLEX_MONITOR_DEPLOY_REPOSITORY}" --project="${STAINLEX_MONITOR_DEPLOY_PROJECT_ID}" --location="${STAINLEX_MONITOR_DEPLOY_REGION}" --repository-format=docker
 fi

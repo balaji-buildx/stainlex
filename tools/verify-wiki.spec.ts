@@ -47,6 +47,22 @@ describe('verify-wiki: which markdown is a wiki page', () => {
     ).toEqual(['skipped', 'skipped', 'skipped', 'skipped', 'skipped', 'skipped']);
   });
 
+  it('skips the CLI npm README, which ships to npmjs.com as written, and no other README under apps/', () => {
+    expect(
+      classify(['apps/cli/README.md', 'apps/action/README.md', 'apps/cli/docs/README.md']),
+    ).toEqual(['skipped', 'checked', 'checked']);
+  });
+
+  it('skips the packed CLI output under apps/cli/release/, and no other markdown beside it', () => {
+    expect(
+      classify([
+        'apps/cli/release/README.md',
+        'apps/cli/release/dist/tree/packages/targets/typescript/runtime/src/internal/qs/README.md',
+        'apps/cli/docs/release/notes.md',
+      ]),
+    ).toEqual(['skipped', 'skipped', 'checked']);
+  });
+
   it('checks markdown under any other dist/ or runtime/ directory: only the runtime trees and the action bundle are skipped', () => {
     expect(
       classify([
@@ -60,7 +76,9 @@ describe('verify-wiki: which markdown is a wiki page', () => {
 
   it('checks every tracked markdown file outside test/ and the runtime trees, wiki pages included', () => {
     const tracked = listTrackedMarkdown().filter(
-      (path) => !(path.startsWith('packages/targets/') && path.split('/')[3] === 'runtime'),
+      (path) =>
+        path !== 'apps/cli/README.md' &&
+        !(path.startsWith('packages/targets/') && path.split('/')[3] === 'runtime'),
     );
 
     expect(tracked).toContain('wiki/README.md');

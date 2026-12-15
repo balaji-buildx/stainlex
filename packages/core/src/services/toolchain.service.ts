@@ -1,6 +1,7 @@
 import { accessSync, constants, statSync } from 'node:fs';
 import { delimiter, dirname, isAbsolute, join, resolve } from 'node:path';
 
+import { denoCacheLayout, denoLambdaPlatform, denoPins } from '@stainlex/monitor';
 import {
   executableSuffix,
   type IToolchain,
@@ -52,6 +53,9 @@ const wslLauncherPattern = /[\\/]System32[\\/]bash(\.exe)?$/i;
  *   other bash, Git for Windows' own bash beside the `git` on `PATH` is used; without either, bash
  *   is `Toolchain/NotFound` naming `STAINLEX_TOOLCHAIN_BASH`. The variable still wins, whatever it
  *   names.
+ * - Deno is looked for after its variable and before `PATH` where `stainlex monitor setup` writes it, under the
+ *   cache directory for the pinned version and this host's platform and architecture
+ *   (`denoCacheLayout`); only a file that is there counts.
  * - Nothing is spawned and the network is never read. A missing program is a
  *   `ToolchainNotFoundException`, never an `ENOENT` from a later spawn.
  */
@@ -72,6 +76,41 @@ export class ToolchainService implements IToolchain {
   resolveModulesDirectory(): string | null {
     const named = this.envService.resolveChildEnvironment({})[toolchainModulesVariable];
     return named === undefined || named === '' ? null : resolve(named);
+  }
+
+  /**
+   * Builds the toolchain `monitor bundle` reads: this one, except that Deno is the one the `aws-lambda` layer ships,
+   * which runs on Linux x86-64 whatever machine builds the bundle.
+   *
+   * @returns a toolchain whose `deno` is {@link resolveLambdaLayerDeno}.
+   */
+  createLambdaLayerToolchain(): IToolchain {
+    return {
+      resolve: (kind) =>
+        kind === ToolchainKind.deno ? this.resolveLambdaLayerDeno() : this.resolve(kind),
+    };
+  }
+
+  /**
+   * Resolves the Deno the `aws-lambda` layer ships.
+   *
+   * @returns `STAINLEX_TOOLCHAIN_DENO` when set (resolved as {@link resolve} does); otherwise where
+   *   `stainlex monitor setup --platform linux-x64` puts it, `<cache>/<toolDirectory>/<version>/linux-x64/deno`,
+   *   whether or not it exists: the bundle refuses a missing one and names the command.
+   */
+  private resolveLambdaLayerDeno(): string {
+    const override = this.envService.resolveChildEnvironment({})[
+      externalToolchains[ToolchainKind.deno].environmentVariable
+    ];
+    return override === undefined || override === ''
+      ? join(
+          this.envService.resolveCacheDirectory(),
+          denoCacheLayout.toolDirectory,
+          denoPins.version,
+          denoLambdaPlatform,
+          denoCacheLayout.executableName,
+        )
+      : this.resolve(ToolchainKind.deno);
   }
 
   /** {@inheritDoc IToolchain.resolve} */
@@ -112,6 +151,12 @@ export class ToolchainService implements IToolchain {
     toolchain: IExternalToolchain,
     pathValue: string,
   ): string | null {
+    if (kind === ToolchainKind.deno) {
+      const setupDeno = this.toExecutablePath(this.resolveSetupDenoPath());
+      if (setupDeno !== null) {
+        return setupDeno;
+      }
+    }
     const found = this.findOnPath(toolchain.executableNames ?? [], pathValue);
     if (found !== null || kind !== ToolchainKind.bash) {
       return found;
@@ -120,6 +165,21 @@ export class ToolchainService implements IToolchain {
     return git === null
       ? null
       : this.toExecutablePath(resolve(dirname(git), `${gitForWindowsBashPath}${executableSuffix}`));
+  }
+
+  /**
+   * Names where `stainlex monitor setup` puts the pinned Deno for this host.
+   *
+   * @returns `<cache>/<toolDirectory>/<version>/<platform>-<arch>/<executableName>[.exe]`, whether or not it exists.
+   */
+  private resolveSetupDenoPath(): string {
+    return join(
+      this.envService.resolveCacheDirectory(),
+      denoCacheLayout.toolDirectory,
+      denoPins.version,
+      `${process.platform}-${process.arch}`,
+      `${denoCacheLayout.executableName}${executableSuffix}`,
+    );
   }
 
   /**

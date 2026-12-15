@@ -18,11 +18,6 @@ import { join } from 'node:path';
 
 import { parse } from 'yaml';
 
-import { checkToolchainPackages } from './check-toolchain.mjs';
-
-/** The toolchain project's name in its `package.json`. */
-const toolchainProjectName = 'stainlex-check-toolchain';
-
 /** A resolved version, with no peer suffix and no protocol: anything else fails the build. */
 const plainVersion = /^\d+\.\d+\.\d+(?:-[\w.]+)?$/;
 
@@ -146,20 +141,26 @@ function checkEdges(placed, snapshots, rootPaths) {
 }
 
 /**
- * Builds the toolchain project: its `package.json` and its npm lockfile.
+ * Builds a project's `package.json` and npm lockfile from `pnpm-lock.yaml`: the action's check
+ * toolchain, and the published CLI's shrinkwrap (release 0.1, D-4).
  *
  * @param {string} repositoryRoot the repository root
- * @returns {{ packageJson: object, packageLock: object }} both files' contents
+ * @param {import('./toolchain-lockfile.mjs').IToolchainProjectOptions} options the project's name,
+ *   version, privacy and the root importer packages it installs
+ * @returns {import('./toolchain-lockfile.mjs').IToolchainProject} both files' contents
  * @throws {Error} when the root importer lacks a toolchain package, a version cannot be pinned, a
  *   package has no integrity, or the tree would load a wrong version
  */
-export function buildToolchainProject(repositoryRoot) {
+export function buildToolchainProject(repositoryRoot, options) {
+  const { name, version, isPrivate, packageNames } = options;
   const lockfile = parse(readFileSync(join(repositoryRoot, 'pnpm-lock.yaml'), 'utf8'));
   const importer = lockfile.importers['.'];
-  const roots = checkToolchainPackages.map((name) => {
+  const roots = packageNames.map((name) => {
     const entry = importer.devDependencies?.[name] ?? importer.dependencies?.[name];
     if (entry === undefined) {
-      throw new Error(`pnpm-lock.yaml's root importer has no ${name}, a check toolchain package.`);
+      throw new Error(
+        `pnpm-lock.yaml's root importer has no ${name}, a package this project installs.`,
+      );
     }
     return readSnapshotRef(name, String(entry.version));
   });
@@ -170,7 +171,7 @@ export function buildToolchainProject(repositoryRoot) {
     roots.map(({ name }) => `node_modules/${name}`),
   );
   const dependencies = Object.fromEntries(roots.map(({ name, version }) => [name, version]));
-  const packages = { '': { name: toolchainProjectName, version: '0.0.0', dependencies } };
+  const packages = { '': { name, version, dependencies } };
   for (const path of [...placed.keys()].sort()) {
     const ref = placed.get(path);
     const metadata = lockfile.packages[`${ref.name}@${ref.version}`];
@@ -194,10 +195,10 @@ export function buildToolchainProject(repositoryRoot) {
     };
   }
   return {
-    packageJson: { name: toolchainProjectName, version: '0.0.0', private: true, dependencies },
+    packageJson: { name, version, ...(isPrivate ? { private: true } : {}), dependencies },
     packageLock: {
-      name: toolchainProjectName,
-      version: '0.0.0',
+      name,
+      version,
       lockfileVersion: 3,
       requires: true,
       packages,

@@ -401,6 +401,8 @@ export default tseslint.config(
       'tools/**/*.{js,mjs}',
       // The action's bundle and metadata scripts, run by its `pnpm build`.
       'apps/action/tools/*.mjs',
+      // The CLI's bundle script, run by its `pnpm bundle`.
+      'apps/cli/tools/*.mjs',
       // The monitor runners' runtime build, run by its `pnpm build`.
       'packages/monitor-runners/tools/*.mjs',
       'eslint.config.mjs',

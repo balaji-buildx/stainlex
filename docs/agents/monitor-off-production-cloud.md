@@ -129,8 +129,8 @@ sam deploy --guided --template-file dist/monitor-aws-lambda/template.yaml
 Run `sam validate` before you deploy. `sam deploy --guided` asks for one value per environment name.
 
 - **Scripts need a Linux x64 Deno layer.** `monitor bundle` refuses a Deno that is not Linux x86-64
-  (`Monitor/BundleScriptUnsupported`). Build the bundle on Linux x64, for example in CI, or point
-  `STAINLEX_TOOLCHAIN_DENO` at a Linux Deno. `pnpm seed:deno` in a stainlex checkout seeds one. With no scripts, delete
+  (`Monitor/BundleScriptUnsupported`). Run `stainlex monitor setup --platform linux-x64` first: it fetches the Linux x64 Deno
+  for the layer, so you can bundle from any machine. With no scripts, delete
   the `Layers` block, the `DenoLayer` resource and the `STAINLEX_TOOLCHAIN_DENO` variable from `template.yaml`.
 - **No run lease.** Overlap is guarded three ways instead: reserved concurrency 1, no retries, and dropping late fires.
   Lambda re-queues a throttled asynchronous call for up to 6 hours unless its retries are lowered (raw 12 G2), so the
@@ -185,15 +185,16 @@ reference. Replace `SLACK_WEBHOOK_URL` with your own names.
 
 ## 7. GCP Cloud Run
 
-Cloud Run runs a container, so there is no bundle. Build the stainlex monitor image from a stainlex checkout (run
-`pnpm seed:deno` first), then write the deploy files next to your `monitors/` directory:
+Cloud Run runs a container, so there is no bundle. The stainlex monitor image is published as
+`ghcr.io/stainlexhq/stainlex-monitor:0.1.0`; you do not build it. The generated `Dockerfile.cloud-run` starts from
+that image and adds your `monitors/` directory, and `deploy-cloud-run.sh` builds that small image and pushes it. Write
+the deploy files next to your `monitors/` directory:
 
 ```sh
 stainlex monitor init --target gcp-cloud-run
 ```
 
-This writes `service.yaml`, `deploy-cloud-run.sh` and `Dockerfile.cloud-run`. The Dockerfile starts from your build of
-`docker build -f docker/monitor/Dockerfile -t stainlex-monitor .` and copies your checks in. Its entry point is
+This writes `service.yaml`, `deploy-cloud-run.sh` and `Dockerfile.cloud-run`. The Dockerfile starts from the published image and copies your checks in. Its entry point is
 `stainlex monitor serve`, which answers `POST /run` by running the due checks once (design §8):
 
 ```sh

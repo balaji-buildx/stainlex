@@ -37,7 +37,7 @@ const stringLiteralQuotePattern = /^[\\'"`]$/u;
  * script may reach only the check's own hosts (`IStepContext.allowedHosts`) and runs for at most
  * {@link scriptTimeoutMs}, cut to the step's timeout. Its assertion texts, log lines and failure reason are redacted
  * with the run's redaction set before they leave this service. A missing Deno (or any other `DomainException` the
- * sandbox raises) fails the script with that exception's message, which names `pnpm seed:deno`, and never stops the
+ * sandbox raises) fails the script with that exception's message, which names `stainlex monitor setup`, and never stops the
  * run.
  */
 export class StepScriptService {

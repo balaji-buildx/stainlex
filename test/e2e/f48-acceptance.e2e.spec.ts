@@ -18,7 +18,10 @@ import {
   ScriptedAction,
   type IScriptedServerHandle,
 } from '../../packages/conformance/src/index.js';
-import { SecretSentinelScanner } from '../../packages/monitor/src/test-support/monitor.spec-support.js';
+import {
+  readExpectedImportFile,
+  SecretSentinelScanner,
+} from '../../packages/monitor/src/test-support/monitor.spec-support.js';
 import { repositoryRoot, runCli, testTimeoutMs } from './e2e-support.js';
 
 /**
@@ -157,9 +160,8 @@ describe('f48-acceptance-1', () => {
       const bucket = 'coverage-bucket';
       const { run, outcome, out } = await importBucket(bucket);
       const written = readFileSync(join(out, 'runscope-import-report.md'), 'utf8');
-      const expected = readFileSync(
+      const expected = readExpectedImportFile(
         join(fixturesRoot, bucket, 'expected', 'runscope-import-report.md'),
-        'utf8',
       );
       const reported = new Set(listReportEntries(written));
       const unreported = listReportEntries(expected).filter((entry) => !reported.has(entry));

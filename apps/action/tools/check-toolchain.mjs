@@ -26,19 +26,10 @@ import { parse } from 'yaml';
 
 import { toolchainModulesVariable } from '../../../packages/core/src/constants/external-toolchains.constant.ts';
 import { checkToolchainDirectoryName as toolchainDirectoryName } from '../src/constants/check-toolchain.constant.ts';
+import { checkToolchainPackages } from '../../../tools/lib/toolchain-packages.mjs';
 
-/** The packages, as named in the root `package.json`; their order is the install command's. */
-export const checkToolchainPackages = [
-  'typescript',
-  'jest',
-  'ts-jest',
-  '@types/jest',
-  '@types/node',
-  '@types/ws',
-  'ws',
-  'standardwebhooks',
-  '@stoplight/prism-cli',
-];
+// The packages, declared once in `tools/lib/toolchain-packages.mjs`, which the CLI's release reads too.
+export { checkToolchainPackages };
 
 /**
  * Reads each package's exact version from the root importer of the lockfile.

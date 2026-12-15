@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
@@ -118,6 +118,23 @@ class DeadlineTimer implements ITimer {
     if (this.clock.nowMs() >= this.deadlineMs) {
       this.controller.abort();
     }
+  }
+}
+
+/** A fake timer that reads the health file when the daemon first waits, then aborts it. */
+class HealthReadingTimer implements ITimer {
+  healthText: string | null = null;
+
+  constructor(
+    private readonly inner: FakeTimer,
+    private readonly healthPath: string,
+    private readonly controller: AbortController,
+  ) {}
+
+  async wait(durationMs: number, signal: AbortSignal): Promise<void> {
+    this.healthText = readFileSync(this.healthPath, 'utf8');
+    this.controller.abort();
+    await this.inner.wait(durationMs, signal);
   }
 }
 
@@ -411,5 +428,46 @@ describe('MonitorDaemonService (F48, task 944)', () => {
         )
       ).state.checks[0]?.name,
     ).toBe('heartbeat');
+  });
+
+  it('records health on a pass with nothing due', async () => {
+    const harness = buildHarness();
+    const timer = new HealthReadingTimer(
+      new FakeTimer(harness.clock),
+      join(harness.directory, 'state', 'daemon-health.json'),
+      harness.controller,
+    );
+    await runDaemon(harness, new ScriptedRequester(harness.clock), timer, null);
+
+    expect(JSON.parse(timer.healthText ?? '')).toEqual({
+      writtenAt: '2026-01-01T00:00:00.000Z',
+      staleAfter: '2026-01-01T00:02:00.000Z',
+    });
+  });
+
+  it('refuses a missing check directory before its first pass, never looping on it', async () => {
+    const harness = buildHarness();
+    const missing = { ...harness, directory: join(harness.directory, 'nothere') };
+    const timer = new FakeTimer(harness.clock);
+
+    await expect(
+      runDaemon(missing, new ScriptedRequester(harness.clock), timer, null),
+    ).rejects.toMatchObject({ code: 'checkDirectoryMissing', exitCode: 2 });
+    expect(missing.passFailures).toEqual([]);
+    expect(missing.reports).toEqual([]);
+  });
+
+  it('keeps running when the health file cannot be written', async () => {
+    const harness = buildHarness();
+    mkdirSync(join(harness.directory, 'state', 'daemon-health.json'), { recursive: true });
+    await runDaemon(harness, new ScriptedRequester(harness.clock), new FakeTimer(harness.clock), 2);
+
+    expect(harness.reports).toHaveLength(2);
+    expect(harness.passFailures.length).toBeGreaterThan(0);
+    expect(
+      harness.passFailures.every((message) =>
+        message.includes("The daemon's health file was not written"),
+      ),
+    ).toBe(true);
   });
 });

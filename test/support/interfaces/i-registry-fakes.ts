@@ -21,6 +21,8 @@ export interface IRegistryReply {
   readonly contentType: string;
   /** The body. */
   readonly body: string | Buffer;
+  /** The `Location` header of a redirect; absent on any other reply. */
+  readonly location?: string;
 }
 
 /** A started fake: its origin, its request log and its stop function. */
@@ -41,6 +43,32 @@ export interface IFakeRegistry {
 export interface IFakeNpmVersion {
   readonly name: string;
   readonly version: string;
+  /** Whether the published tarball holds `npm-shrinkwrap.json`; the registry sets it at publish, never the npm client. */
+  readonly _hasShrinkwrap?: boolean;
+  /** Where the version's tarball is served and what it hashes to; the registry sets it at publish. */
+  readonly dist?: IFakeNpmDist;
+}
+
+/** A published version's `dist`, as registry.npmjs.org rewrites it at publish. */
+export interface IFakeNpmDist {
+  /** The tarball's URL on the fake: `<origin>/<name>/-/<basename>-<version>.tgz`. */
+  readonly tarball: string;
+  /** The kept tarball's `sha512-` SRI integrity. */
+  readonly integrity: string;
+  /** The kept tarball's SHA-1, lower-case hex. */
+  readonly shasum: string;
+}
+
+/** One tarball `npm publish` attaches to the packument it PUTs. */
+export interface IFakeNpmAttachment {
+  /** The tarball, base64 encoded. */
+  readonly data: string;
+}
+
+/** The packument `npm publish` PUTs: the packument and the tarballs, named `<basename>-<version>.tgz`. */
+export interface IFakeNpmPublishBody extends IFakeNpmPackument {
+  /** The attached tarballs by file name; `npm publish` always attaches, another client may not. */
+  readonly _attachments?: Readonly<Record<string, IFakeNpmAttachment>>;
 }
 
 /** The slice of an npm packument the fake stores and serves. */

@@ -7,8 +7,7 @@
 # report for 7 days; the Slack card's "View full run" opens the job's artifacts. Set STAINLEX_MONITOR_RUNNER_INTERVAL below to the
 # interval of that schedule; a monitor that runs more often than the schedule fires cannot be honoured.
 #
-# The install line needs the published @stainlex/cli release (task 992); until then replace it with a local
-# install of stainlex.
+# Both stainlex commands run the published @stainlex/cli release the install line names.
 # __ENVIRONMENT_NOTE__
 stainlex-monitor:
   image: node:24-slim
@@ -16,16 +15,17 @@ stainlex-monitor:
     - if: '$CI_PIPELINE_SOURCE == "schedule"'
   variables:
     STAINLEX_MONITOR_RUNNER_INTERVAL: 5m
-    # Scripted checks (Runscope scripts) need Deno and its library cache; stainlex never downloads either at run
-    # time. Until the release bundles them (task 992), run `pnpm seed:deno` in a stainlex checkout and set the
-    # absolute paths it seeded:
-    # STAINLEX_TOOLCHAIN_DENO: /path/to/stainlex/.cache/deno/deno
-    # STAINLEX_DENO_DIR: /path/to/stainlex/.cache/deno-dir
+    # Where `monitor setup` puts Deno and its library cache, and where the monitors look for them; the cache below
+    # keeps this path, so only the first run downloads anything.
+    STAINLEX_CACHE_DIR: .stainlex/cache
   cache:
     key: stainlex-monitor-state
     paths:
       - .stainlex/
   script:
+    # Scripted checks (Runscope scripts) need Deno and its library cache; stainlex never downloads either at run
+    # time. `monitor setup` installs both once, before the monitors run; delete this line if no check has a script.
+    - __INSTALL_COMMAND__ monitor setup
     - __INSTALL_COMMAND__ monitor run --due --runner-interval "$STAINLEX_MONITOR_RUNNER_INTERVAL" --state .stainlex/monitor-state.json
   artifacts:
     when: always

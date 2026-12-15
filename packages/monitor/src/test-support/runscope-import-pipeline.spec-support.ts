@@ -1,8 +1,10 @@
-import { existsSync, readdirSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import type { IClock } from '@stainlex/writer-kit';
 
+import { stainlexVersion } from '../../../core/src/constants/stainlex-version.constant.js';
+import { deployVersionSlot } from '../constants/monitor-workflow.constant.js';
 import type { IRunscopeImportRequest } from '../interfaces/i-runscope-import-request.js';
 import type { IRunscopeImportRun } from '../interfaces/i-runscope-import-run.js';
 import { createRunscopeImportService } from '../runscope-import.wiring.js';
@@ -13,8 +15,33 @@ const refusingRequester: IHttpRequester = {
   send: () => Promise.reject(new Error('a file import sends no HTTP request')),
 };
 
-/** The version the expected trees name; the real command prints the package's. */
-export const pipelineVersion = '0.0.0';
+/** What an expected tree's report carries after `stainlex `, in place of the running version. */
+const expectedVersionText = `stainlex ${deployVersionSlot}`;
+
+/**
+ * Reads a file of a bucket's `expected/` tree as the running stainlex writes it.
+ *
+ * @remarks
+ * The expected report names the version as `stainlex __STAINLEX_VERSION__` (the slot `monitor init` already
+ * fills), so a release bump of `stainlexVersion` leaves the fixtures unchanged. Every other file is returned as read.
+ *
+ * @param path - the expected file's path.
+ * @returns its text with the version slot filled by `stainlexVersion`.
+ */
+export function readExpectedImportFile(path: string): string {
+  return readFileSync(path, 'utf8').replaceAll(expectedVersionText, `stainlex ${stainlexVersion}`);
+}
+
+/**
+ * Turns a planned file's text into the form its `expected/` tree stores, the inverse of
+ * {@link readExpectedImportFile}: the report's running version becomes the version slot.
+ *
+ * @param text - the planned file's text.
+ * @returns the text an `expected/` tree stores.
+ */
+export function toExpectedImportText(text: string): string {
+  return text.replaceAll(`stainlex ${stainlexVersion}`, expectedVersionText);
+}
 
 /**
  * Lists a fixture bucket's export files as a user passes them: `tests.json`, each environment in name order, and
@@ -56,6 +83,6 @@ export function runImportPipeline(directory: string, clock: IClock): Promise<IRu
   return createRunscopeImportService({
     clock,
     httpRequester: refusingRequester,
-    generatorVersion: pipelineVersion,
+    generatorVersion: stainlexVersion,
   }).planImport(request);
 }

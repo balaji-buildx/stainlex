@@ -9,6 +9,7 @@
   },
   "scripts": {
     "build": "pnpm -r --if-present build",
+    "pack:cli": "node apps/cli/tools/pack-cli.mjs",
     "check": "pnpm harness && pnpm lint && pnpm typecheck && pnpm build && pnpm check:toolchains && pnpm test && pnpm test:e2e",
     "check:toolchains": "node tools/check-toolchains.mjs",
     "check:matrix": "pnpm build && node tools/check-matrix.mjs",
@@ -28,6 +29,7 @@
     "seed:python": "node tools/seed-python-wheelhouse.mjs",
     "seed:go": "node tools/seed-go-modules.mjs",
     "seed:deno": "node tools/seed-deno.mjs",
+    "seed:release-install": "node tools/seed-release-install.mjs",
     "seed:pyright": "node tools/seed-pyright.mjs",
     "seed:baseline-tests": "node tools/seed-baseline-tests.mjs",
     "wiki:serve": "node tools/serve-wiki.js",
@@ -51,6 +53,7 @@
     "@stainlex/diagnostics": "workspace:*",
     "@stainlex/migrate": "workspace:*",
     "@stainlex/mock-server": "workspace:*",
+    "@stainlex/monitor": "workspace:*",
     "@stainlex/openapi": "workspace:*",
     "@stainlex/repo": "workspace:*",
     "@stainlex/sdk-model": "workspace:*",

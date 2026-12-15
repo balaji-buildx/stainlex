@@ -3,6 +3,8 @@ import { createSourcePositionsModule } from '@stainlex/source-positions';
 import { Ajv } from 'ajv';
 import { describe, expect, it } from 'vitest';
 
+import { stainlexVersion } from '../../core/src/constants/stainlex-version.constant.js';
+
 import { SpecPointerService } from '@stainlex/openapi';
 
 import { AjvCompilingValidatorSource } from './services/ajv-compiling.validator-source.js';
@@ -39,12 +41,19 @@ describe('createMonitorModule (F48, task 912)', () => {
       slackNotifier: { post: () => Promise.reject(new Error('no Slack post here')) },
       stateStore: new JsonFileMonitorStateStore(new AjvCompilingValidatorSource()),
       reportStore: new FileRunReportStore(),
+      processRunner: { run: () => Promise.reject(new Error('no process runs here')) },
+      denoSetupEnvironment: {
+        cacheDirectory: '/no/cache',
+        denoDirectory: '/no/cache/deno-dir',
+        releaseUrl: 'http://127.0.0.1:9/deno',
+        npmRegistry: null,
+      },
       scriptSandbox: { runScript: () => Promise.reject(new Error('no script runs here')) },
       fileSource: new NodeMonitorFileSource(),
       timer: new GlobalTimer(),
       yamlSourceService: createSourcePositionsModule().yamlSourceService,
       diagnosticsModule: createDiagnosticsModule(),
-      generatorVersion: '0.0.0',
+      generatorVersion: stainlexVersion,
       loadApiModel: { load: () => Promise.resolve(null) },
       specPointerService: new SpecPointerService(),
       validatorSource: new AjvCompilingValidatorSource(),
@@ -101,6 +110,13 @@ describe('createMonitorModule (F48, task 912)', () => {
         write: () => Promise.resolve({ isWritten: true, problem: null, isConflict: false }),
       },
       reportStore: { write: () => Promise.resolve(), prune: () => Promise.resolve() },
+      processRunner: { run: () => Promise.reject(new Error('no process runs here')) },
+      denoSetupEnvironment: {
+        cacheDirectory: '/no/cache',
+        denoDirectory: '/no/cache/deno-dir',
+        releaseUrl: 'http://127.0.0.1:9/deno',
+        npmRegistry: null,
+      },
       scriptSandbox: { runScript: () => Promise.reject(new Error('no script runs here')) },
       fileSource: new InMemoryMonitorFileSource([
         {
@@ -117,7 +133,7 @@ describe('createMonitorModule (F48, task 912)', () => {
       timer: new GlobalTimer(),
       yamlSourceService: createSourcePositionsModule().yamlSourceService,
       diagnosticsModule: createDiagnosticsModule(),
-      generatorVersion: '0.0.0',
+      generatorVersion: stainlexVersion,
       loadApiModel: { load: () => Promise.resolve(null) },
       specPointerService: new SpecPointerService(),
       validatorSource: new AjvCompilingValidatorSource(),

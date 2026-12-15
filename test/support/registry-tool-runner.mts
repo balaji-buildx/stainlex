@@ -1,5 +1,4 @@
-import { existsSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 
 import {
   ChildProcessService,
@@ -74,23 +73,4 @@ export function runGit(
     },
     isIsolated: true,
   });
-}
-
-/**
- * Finds npm's CLI script beside the Node that runs the spec, so npm runs through `process.execPath`
- * with no shell: Windows installs `npm` as a `.cmd` file, which the process runner never starts.
- *
- * @returns the absolute path of `npm-cli.js`.
- */
-export function findNpmCli(): string {
-  const nodeDirectory = dirname(process.execPath);
-  const candidates = [
-    join(nodeDirectory, 'node_modules', 'npm', 'bin', 'npm-cli.js'),
-    join(nodeDirectory, '..', 'lib', 'node_modules', 'npm', 'bin', 'npm-cli.js'),
-  ];
-  const found = candidates.find((candidate) => existsSync(candidate));
-  if (found === undefined) {
-    throw new Error(`npm-cli.js is in none of: ${candidates.join(', ')}`);
-  }
-  return found;
 }

@@ -15,6 +15,10 @@ test/benchmark/.cache/
 test/benchmark/.tmp/
 # The conformance fixtures' SDKs, built by the pipeline on every conformance run (D78).
 packages/conformance/.fixtures/
+# The CLI's publish staging directory, written by its `pnpm bundle` (release 0.1, D-2).
+apps/cli/release/
+# The packed CLI tarball copied into the monitor image's build context (release 0.1, R4).
+docker/monitor/*.tgz
 
 __pycache__/
 

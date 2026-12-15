@@ -1,5 +1,6 @@
 import { DiagnosticSeverity, type IDiagnostic } from '@stainlex/diagnostics';
 
+import { CheckDirectoryMissingException } from '../exceptions/check-directory-missing.exception.js';
 import type { ICheckFileLoad } from '../interfaces/i-check-file-load.js';
 import type { ILoadedCheck } from '../interfaces/i-loaded-check.js';
 import type { IMonitorEnvironmentsFile } from '../interfaces/i-monitor-environments-file.js';
@@ -10,6 +11,9 @@ import type { LoadedCheckBuilderService } from './loaded-check-builder.service.j
 
 const checkFileSuffix = '.monitor.yml';
 const environmentsFileName = 'environments.yml';
+
+/** The file-system codes that mean the check directory is not there to list: missing, or a file. */
+const absentDirectoryCodes: readonly string[] = ['ENOENT', 'ENOTDIR'];
 
 /**
  * Reads the monitors directory: every `*.monitor.yml` and `environments.yml` (design §5 step 1).
@@ -35,7 +39,8 @@ export class CheckFileLoaderService {
   /**
    * Loads and validates every check file under a directory.
    *
-   * @param directory - the monitors directory. A directory that cannot be read throws the file system's error.
+   * @param directory - the monitors directory. A missing one, or a file, throws `CheckDirectoryMissingException`
+   *   (exit `2`); a directory that cannot be read for another reason throws the file system's error.
    * @returns the valid checks sorted by path, the environments (or `null`), and every diagnostic raised. A file
    *   with an Error is left out of `checks`; a second file with a name already taken raises
    *   `Monitor/CheckNameDuplicate` and is left out. Each `use` step is replaced by the steps it names; a check whose
@@ -65,9 +70,24 @@ export class CheckFileLoaderService {
     };
   }
 
-  /** The `*.monitor.yml` files under the directory, as `<directory>/<relative path>` with `/`, in the source's sorted order. */
+  /**
+   * The `*.monitor.yml` files under the directory, as `<directory>/<relative path>` with `/`, in the source's sorted
+   * order.
+   *
+   * @throws CheckDirectoryMissingException when the directory is missing or is a file.
+   */
   private listCheckPaths(root: string): string[] {
-    return this.checkFileReaderService.list(root).filter((path) => path.endsWith(checkFileSuffix));
+    let paths: readonly string[];
+    try {
+      paths = this.checkFileReaderService.list(root);
+    } catch (error) {
+      const isAbsent =
+        error instanceof Error &&
+        'code' in error &&
+        absentDirectoryCodes.includes(String(error.code));
+      throw isAbsent ? new CheckDirectoryMissingException(root) : error;
+    }
+    return paths.filter((path) => path.endsWith(checkFileSuffix));
   }
 
   private isNameTaken(

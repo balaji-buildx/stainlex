@@ -5,6 +5,7 @@ import {
   monitorDefaultImportDirectory,
   monitorDefaultTokenVariable,
 } from '../constants/monitor-command-defaults.constant.js';
+import { ExitCode } from '../enums/exit-code.enum.js';
 import type { ICliOptions } from '../interfaces/i-cli-options.js';
 import type { ICommandRun } from '../interfaces/i-command-run.js';
 import type { IMonitorCommandInputs } from '../interfaces/i-monitor-command-inputs.js';
@@ -27,7 +28,7 @@ export class MonitorImportCommandService {
 
   /**
    * Adds `import runscope [files...]`: converts Runscope exports, or a pulled bucket, to check files, never over a
-   * file.
+   * file. With neither a file nor `--bucket` it is a usage error (exit `2`), raised before anything is written.
    *
    * @param monitor - the `monitor` command.
    * @param commandRun - the run the command calls the monitor for and records its exit code on.
@@ -55,6 +56,12 @@ export class MonitorImportCommandService {
       .option('--dry-run', 'list the files that would be written and write none', false)
       .action(async (files: string[], options: IMonitorImportCommandOptions, command: Command) => {
         const { format } = command.optsWithGlobals<ICliOptions>();
+        if (files.length === 0 && options.bucket === undefined) {
+          command.error(
+            'error: Name the Runscope export files to read, or a bucket to pull with --bucket <key>.',
+            { exitCode: ExitCode.usage, code: 'stainlex.importInput' },
+          );
+        }
         const outcome = await commandRun.stainlexCore.monitor.importRunscope({
           filePaths: files,
           bucketKey: options.bucket ?? null,

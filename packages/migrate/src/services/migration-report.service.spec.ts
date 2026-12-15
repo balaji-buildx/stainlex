@@ -171,6 +171,15 @@ describe('MigrationReportService', () => {
     expect(migrationReportService.renderMarkdown(unread)).toContain('Not available');
   });
 
+  it('points a passing report at stainlex adopt, which exists, as its last next step', () => {
+    const passing = reportOver([]);
+
+    expect(passing.result.isFailing).toBe(false);
+    expect(passing.nextSteps.at(-1)).toBe(
+      'Then run `stainlex adopt <repo> --frozen-at <time>` for each SDK repository; `stainlex adopt --help` lists its steps and flags.',
+    );
+  });
+
   it('lists the export items no file can show as manual next steps, and none without them', () => {
     const base = { inputs: null, classification: null, diagnostics: [] };
     const withManual = migrationReportService.build({

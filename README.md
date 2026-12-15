@@ -13,7 +13,7 @@
 [![License: AGPL-3.0-or-later](https://img.shields.io/badge/license-AGPL--3.0--or--later-blue.svg)](LICENSE)
 ![Node 24](https://img.shields.io/badge/node-24-339933.svg)
 ![pnpm 11](https://img.shields.io/badge/pnpm-11-F69220.svg)
-![Status: phase 2 complete](https://img.shields.io/badge/status-phase%202%20complete-brightgreen.svg)
+[![npm: @stainlex/cli](https://img.shields.io/npm/v/@stainlex/cli.svg)](https://www.npmjs.com/package/@stainlex/cli)
 
 Stainless wound down its hosted SDK generator on 2026-05-18. Stainlex lets its customers keep generating,
 regenerating and releasing their SDKs with no breaking change for their users. It runs locally and in
@@ -37,12 +37,14 @@ your own CI. It needs no account and sends no telemetry.
 - [Compared with alternatives](#compared-with-alternatives)
 - [Targets](#targets)
 - [Quick start](#quick-start)
+- [Docker](#docker)
 - [Commands](#commands)
 - [Migrating from Stainless](#migrating-from-stainless)
 - [Migrating from Runscope](#migrating-from-runscope)
 - [What every SDK includes](#what-every-sdk-includes)
 - [Principles](#principles)
 - [Project status](#project-status)
+- [Verify a release](#verify-a-release)
 - [Contributing](#contributing)
 - [Licence](#licence)
 
@@ -123,17 +125,15 @@ Stainlex closes the first three in phases 3 to 5.
 
 ## Quick start
 
-Stainlex is not published to npm yet, so build it from source.
-
-**Requirements:** Node 24 and pnpm 11. Building the Python or Go targets also needs Python with
-[uv](https://docs.astral.sh/uv/), or Go.
+Install the CLI from npm, or run it without installing:
 
 ```sh
-git clone https://github.com/balaji-buildx/stainlex.git
-cd stainlex
-pnpm install
-pnpm build
+npm i -g @stainlex/cli
+npx @stainlex/cli --version
 ```
+
+**Requirements:** Node 24. Building the Python or Go targets also needs Python with
+[uv](https://docs.astral.sh/uv/), or Go. To work on stainlex itself, see [Contributing](#contributing).
 
 A project is a directory with a `.stainless/workspace.json`. That file names the spec, the config and where
 each target is written:
@@ -167,8 +167,8 @@ targets:
 Then, from that directory:
 
 ```sh
-node path/to/stainlex/apps/cli/dist/main.js lint    # check the spec and config, write nothing
-node path/to/stainlex/apps/cli/dist/main.js build   # generate every enabled target and run its checks
+stainlex lint    # check the spec and config, write nothing
+stainlex build   # generate every enabled target and run its checks
 ```
 
 [`test/fixtures/acme/m0`](test/fixtures/acme/m0) is this example, ready to run. With no config yet,
@@ -177,6 +177,20 @@ node path/to/stainlex/apps/cli/dist/main.js build   # generate every enabled tar
 `build` writes only to an `output_path` that holds nothing else ([F42](wiki/02-spec/f42-stainlex-cli.md)).
 To regenerate into an SDK repository that has custom code in it, use `build --integrate`
 ([F37](wiki/02-spec/f37-custom-code-preservation.md)).
+
+## Docker
+
+The API monitor also ships as a container image that runs `stainlex monitor daemon`, with Deno for imported scripts
+already inside:
+
+```sh
+docker pull ghcr.io/stainlexhq/stainlex-monitor:0.1.0
+docker run -d --env-file .env -v "$PWD/monitors:/work/monitors:ro" -v monitor-state:/state   ghcr.io/stainlexhq/stainlex-monitor:0.1.0
+```
+
+The `.env` file holds the Slack webhook URL and the tokens your checks name. Never commit it. The
+[monitor guide](docs/agents/monitor.md) covers the checks, and `docker/monitor/compose.example.yml` is the same run as
+a Compose file. Check the image signature first with [Verify a release](#verify-a-release).
 
 ## Commands
 
@@ -249,6 +263,34 @@ signed 2026-12-09).
 Items moved to phase 3 are listed on each feature page. The [roadmap](wiki/05-roadmap/build-order.md) gives
 the build order.
 
+## Verify a release
+
+Every release is built by the `release.yml` workflow in GitHub Actions. Check what you download before you run it.
+
+**The npm package.** In a project that has installed `@stainlex/cli`, check the registry signatures and the
+provenance attestation:
+
+```sh
+npm audit signatures
+```
+
+**The monitor image.** It is signed keyless with cosign. Verify the signature of the release you pulled:
+
+```sh
+cosign verify ghcr.io/stainlexhq/stainlex-monitor:<version> \
+  --certificate-identity "https://github.com/stainlexhq/stainlex/.github/workflows/release.yml@refs/tags/v<version>" \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+```
+
+**The release files.** Download `SHA256SUMS` and the files it lists from the GitHub Release, then check them:
+
+```sh
+sha256sum -c SHA256SUMS        # Linux
+shasum -a 256 -c SHA256SUMS    # macOS
+```
+
+To report a vulnerability, see the [security policy](SECURITY.md).
+
 ## Contributing
 
 Everything about the project lives in the [wiki](wiki/README.md): the specification, the Stainless reference
@@ -264,6 +306,7 @@ material, the decisions, and the implementation plans. Read these first:
 | Command | What it runs |
 |---|---|
 | `pnpm check` | The full local gate: harness, lint, typecheck, build, toolchain check, unit and end-to-end tests |
+| `pnpm seed:release-install` | Once per machine, online, before `pnpm check`: fetches the tarball install tests' npm packages and the pinned Deno archives, each by pinned hash |
 | `pnpm test:parity` | The parity suite against pinned Stainless-generated SDKs |
 | `pnpm check:matrix` | The runtime matrices (Node, Python × Pydantic, Go versions) |
 | `pnpm wiki:serve` | The wiki as a browsable site at http://localhost:3100 |

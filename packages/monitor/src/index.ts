@@ -128,6 +128,7 @@ export { ScheduleInvalidException } from './exceptions/schedule-invalid.exceptio
 export { ScheduleService } from './services/schedule.service.js';
 export { monitorRunReportSchema } from './schemas/monitor-run-report.schema.js';
 export { NodeHttpRequester } from './services/node.http-requester.js';
+export { describeAssertionFailure } from './services/assertion-failure-text.function.js';
 export { isJsonValueEqual } from './services/json-value-equality.function.js';
 export { githubRunVariables, gitlabRunVariables } from './constants/monitor-run-links.constant.js';
 export { DenoScriptSandbox } from './services/deno.script-sandbox.js';
@@ -257,6 +258,7 @@ export { SlackTextService } from './services/slack-text.service.js';
 export { WebhookSlackNotifier } from './services/webhook.slack-notifier.js';
 export { NotificationService } from './services/notification.service.js';
 export { MonitorCheckUnknownException } from './exceptions/monitor-check-unknown.exception.js';
+export { CheckDirectoryMissingException } from './exceptions/check-directory-missing.exception.js';
 export type { IRunCompletionScope } from './interfaces/i-run-completion-scope.js';
 export { HtmlRunReportService } from './services/html-run-report.service.js';
 export { runnerLabels } from './constants/monitor-run-links.constant.js';
@@ -266,3 +268,31 @@ export { JunitReportService } from './services/junit-report.service.js';
 export { MonitorExplainService } from './services/monitor-explain.service.js';
 export type { IDaemonPassMemory } from './interfaces/i-daemon-pass-memory.js';
 export type { IDaemonPassScope } from './interfaces/i-daemon-pass-scope.js';
+export {
+  denoCacheArguments,
+  denoCacheLayout,
+  denoCacheLockFileName,
+  denoCacheModuleFileName,
+  denoChildEnvironment,
+  denoLambdaPlatform,
+  denoRegistryRecordName,
+} from './constants/deno-setup.constant.js';
+export { extractDenoExecutable } from './services/deno-archive.function.js';
+export {
+  findRegistryRefusal,
+  toNpmRegistryUrl,
+  toRegistryRecord,
+} from './services/deno-setup.function.js';
+export type { IDenoSetupEnvironment } from './interfaces/i-deno-setup-environment.js';
+export type { IDenoSetupListener } from './interfaces/i-deno-setup-listener.js';
+export type { IDenoSetupOutcome } from './interfaces/i-deno-setup-outcome.js';
+export type { IDenoSetupRequest } from './interfaces/i-deno-setup-request.js';
+export { denoPins } from './constants/deno-pins.constant.js';
+export type { IDenoCacheLayout } from './interfaces/i-deno-cache-layout.js';
+export type { IDenoLibrary } from './interfaces/i-deno-library.js';
+export type { IDenoLock, IDenoLockPackage } from './interfaces/i-deno-lock.js';
+export type { IDenoPins } from './interfaces/i-deno-pins.js';
+export type { IDenoPlatform } from './interfaces/i-deno-platform.js';
+export { daemonHealthCeilingMs, daemonHealthFileName } from './constants/daemon-health.constant.js';
+export type { IDaemonHealth } from './interfaces/i-daemon-health.js';
+export { DaemonHealthService } from './services/daemon-health.service.js';

@@ -10,7 +10,7 @@ import type { IToolchainLockfile } from '../interfaces/i-toolchain-lockfile.js';
 
 const bundler = fileURLToPath(new URL('../../tools/bundle-action.mjs', import.meta.url));
 const shipAssets = pathToFileURL(
-  fileURLToPath(new URL('../../tools/ship-assets.mjs', import.meta.url)),
+  fileURLToPath(new URL('../../../../tools/lib/ship-assets.mjs', import.meta.url)),
 ).href;
 
 function runNode(...args: string[]): SpawnSyncReturns<string> {
@@ -38,7 +38,6 @@ describe('bundle-action', () => {
       'tree/merge-grammars/tree-sitter-typescript.wasm',
       'tree/merge-grammars/tree-sitter-python.wasm',
       'tree/merge-grammars/tree-sitter-go.wasm',
-      'tree/packages/core/package.json',
       'tree/packages/conformance/scenarios',
       'tree/packages/conformance/fixtures',
       'tree/packages/surface/readers/read_surface.py',

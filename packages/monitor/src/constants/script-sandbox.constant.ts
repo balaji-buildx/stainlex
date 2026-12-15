@@ -1,3 +1,5 @@
+import { denoPins } from './deno-pins.constant.js';
+
 /** The most characters kept of a script's stdout and of its stderr (design §10). */
 export const scriptOutputLimitChars = 65_536;
 
@@ -21,8 +23,8 @@ export const denoHeapLimitSignals: readonly string[] = ['SIGTRAP', 'SIGILL', 'SI
 /** The line V8 prints on stderr when it reaches its heap limit (spike 904 finding 4). */
 export const denoHeapLimitMarker = 'Fatal JavaScript out of memory';
 
-/** The command that seeds Deno and its script libraries offline (task 911), named when the cache misses. */
-export const denoSeedCommand = 'pnpm seed:deno';
+/** The command that downloads Deno and seeds its script libraries (R2), named when the cache misses. */
+export const denoSetupCommand = 'stainlex monitor setup';
 
 /**
  * A host Deno's `--allow-net` may name: a DNS name or an IPv4 address, or a bracketed IPv6 address, with an optional
@@ -44,3 +46,24 @@ export const scriptTimeoutMs = 5_000;
  * time, which the check's deadline still cuts.
  */
 export const denoStartupAllowanceMs = 15_000;
+
+/** The prefix of the temporary directory each script run writes its copy of the pinned lock into (R-18). */
+export const scriptLockDirectoryPrefix = 'stainlex-deno-run-';
+
+/**
+ * What a script's `import()` of a package outside the pinned lock rejects with over the cache a frozen setup writes,
+ * where Deno cannot re-resolve the graph offline (task 1132 review, observed on Deno 2.9.8):
+ * `TypeError: Failed loading https://registry.npmjs.org/left-pad for package "left-pad"`. Anchored to that whole shape,
+ * so a script's own error that merely mentions "Failed loading" keeps its message. Over a cache holding every
+ * package's metadata the same import rejects with `denoLockOutOfDateMarker` instead.
+ */
+export const denoPackageLoadFailurePattern =
+  /^TypeError: Failed loading https?:\/\/\S+ for package "[^"]+"/u;
+
+/**
+ * The fixed reason of a script that imports a package the pinned lock lacks (R-18, task 1132 review). Deno's own line
+ * names `--frozen=false`, a remedy the user must not apply, and setup cannot add a package the pins lack.
+ */
+export const outOfLockImportReason = `the script imports a package outside the pinned script libraries (${denoPins.libraries
+  .map(({ specifier }) => specifier)
+  .join(', ')})`;

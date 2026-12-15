@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { dirname, join, relative } from 'node:path';
 
-import { createStainlexCore, type IStainlexCore } from '@stainlex/core';
+import { createStainlexCore, type IStainlexCore, stainlexVersion } from '@stainlex/core';
 import {
   type IMonitorRunReport,
   type IMonitorState,
@@ -42,6 +42,48 @@ interface IRunWorkspace {
   reportPath: string;
 }
 
+/** A `stainless.yml` for the invoice API, its production environment at `__ORIGIN__`. */
+const invoiceStainless = [
+  'edition: 2026-01-30',
+  'organization: { name: monitor-invoice }',
+  'environments:',
+  '  production: __ORIGIN__',
+  'resources:',
+  '  invoices:',
+  '    models: { invoice: Invoice }',
+  '    methods:',
+  '      retrieve: get /invoices/{invoice_id}',
+  'targets:',
+  '  typescript: { package_name: monitor-invoice }',
+  '',
+].join('\n');
+
+/** An OpenAPI document with one `GET /invoices/{invoice_id}` whose `Invoice.total` is a number. */
+const invoiceOpenApi = [
+  'openapi: 3.0.3',
+  'info: { title: Invoices, version: 1.0.0 }',
+  'paths:',
+  '  /invoices/{invoice_id}:',
+  '    get:',
+  '      operationId: getInvoice',
+  '      parameters:',
+  '        - { name: invoice_id, in: path, required: true, schema: { type: string } }',
+  '      responses:',
+  "        '200':",
+  '          description: The invoice.',
+  '          content:',
+  '            application/json:',
+  "              schema: { $ref: '#/components/schemas/Invoice' }",
+  'components:',
+  '  schemas:',
+  '    Invoice:',
+  '      type: object',
+  '      required: [total]',
+  '      properties:',
+  '        total: { type: number }',
+  '',
+].join('\n');
+
 /** The run's time, from the fake clock. */
 const now = new Date('2026-12-11T10:00:00.000Z');
 const directories: string[] = [];
@@ -67,7 +109,7 @@ function buildCore(): IStainlexCore {
       monotonicClock: new FakeClock(),
       timer: new FakeTimer(clock),
       httpRequester: new LoopbackOnlyHttpRequester(new NodeHttpRequester(new FakeClock())),
-      generatorVersion: '0.0.0',
+      generatorVersion: stainlexVersion,
     },
   });
 }
@@ -145,6 +187,47 @@ function checkText(name: string, url: string, extra: readonly string[] = []): st
     '        value: 200',
     '',
   ].join('\n');
+}
+
+/** Starts an invoice API whose `total` is a string, and writes a `matchesSchema` check, `stainless.yml` and OpenAPI document for it; returns the `monitor run` arguments. */
+async function startInvoiceSchemaRun(): Promise<string[]> {
+  const target = await startTarget([
+    {
+      method: 'GET',
+      path: '/invoices/i1',
+      responses: [{ action: ScriptedAction.respond, status: 200, body: { total: '84.00' } }],
+    },
+  ]);
+  const workspace = writeWorkspace({
+    'invoice.monitor.yml': [
+      'name: invoice',
+      'environment: production',
+      'steps:',
+      '  - request:',
+      '      method: GET',
+      '      path: /invoices/i1',
+      '    assert:',
+      '      - matchesSchema: true',
+      '',
+    ].join('\n'),
+  });
+  const root = dirname(workspace.directory);
+  writeFileSync(join(root, 'stainless.yml'), invoiceStainless.replace('__ORIGIN__', target.origin));
+  writeFileSync(join(root, 'openapi.yml'), invoiceOpenApi);
+  return [
+    'monitor',
+    'run',
+    '--dir',
+    workspace.directory,
+    '--state',
+    workspace.statePath,
+    '--config',
+    join(root, 'stainless.yml'),
+    '--spec',
+    join(root, 'openapi.yml'),
+    '--no-report-file',
+    '--no-notify',
+  ];
 }
 
 /** Starts a scripted server: `/ok` answers 200 and `/broken` 500, as often as asked; `extra` adds routes. */
@@ -599,6 +682,12 @@ describe('stainlex monitor run (F48, task 941)', () => {
     expect(existsSync(workspace.reportPath)).toBe(false);
   });
 
+  it('prints a failed matchesSchema as its schema error alone', async () => {
+    const { stdout } = await runCli(await startInvoiceSchemaRun());
+    expect(stdout).toContain('  • matchesSchema: at /total: expected number, got "84.00"');
+    expect(stdout).not.toContain('expected matchesSchema');
+  });
+
   it('prints the JUnit XML under --format junit', async () => {
     const target = await startTarget();
     const workspace = writeWorkspace({
@@ -623,5 +712,21 @@ describe('stainlex monitor run (F48, task 941)', () => {
     expect(stdout).toContain('<testsuite name="ok" tests="1" failures="0"');
     expect(stdout).toContain('type="assertion"');
     expect(stdout.endsWith('</testsuites>\n')).toBe(true);
+  });
+});
+
+describe('stainlex monitor with a missing --dir (release 0.1)', () => {
+  it.each([
+    [['run', '--no-notify']],
+    [['init', '--target', 'github']],
+    [['bundle', '--target', 'cloudflare-workers']],
+  ])('monitor %j with a missing --dir exits 2 naming the directory', async (command) => {
+    const missing = join(writeWorkspace({}).directory, 'nothere');
+    const { exitCode, stdout, stderr } = await runCli(['monitor', ...command, '--dir', missing]);
+    expect(exitCode).toBe(ExitCode.usage);
+    expect(stdout).toBe('');
+    expect(stderr).toBe(
+      `error: No checks directory at ${missing}. Create it, or name another with --dir.\n`,
+    );
   });
 });

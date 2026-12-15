@@ -12,6 +12,7 @@ Stainless and native `stainless.yml` migration, is built. Pages are **versioned*
 |---|---|
 | [Phase 3 plan v1](phase-3-plan-v1.md) | **Current, a draft awaiting approval.** Phase 3, MCP servers and the generated CLI (D129): the recon, five milestones (M8 evidence and seams, M9 MCP server, M10 CLI target, M11 stainlex MCP server, M12 proof and close), standards, the acceptance coverage table, the decisions to bring the user, and risks. |
 | [Phase 3 milestone pages](phase-3/index.md) | The phase 3 milestone designs and task plans. |
+| [Release 0.1](release-0.1/index.md) | The first public release, 0.1.0: the plan, the task plans (tasks 1100-1180) and the release names, ruled by the maintainer 2026-12-14. |
 | [Phase 2 plan v1](phase-2-plan-v1.md) | Closed (D127). Phase 2, Python, Go and migration: the recon, four milestones (M4 evidence and seams, M5 targets, M6 workflow, M7 migration and close), standards, the acceptance coverage table, the decisions each design settles, and risks. Approved (D101). Closed and signed off by the user on 2026-12-09 ([D127](../06-decisions/decision-log-phase-2-close.md)). |
 | [Phase 2 milestone pages](phase-2/index.md) | The phase 2 milestone designs and task plans. |
 | [Phase 1 plan v1](phase-1-plan-v1.md) | Closed (D96). Milestones M0–M3 (walking skeleton, pipeline to spec, runtime contract plus the TypeScript target, close the phase), engineering standards, verification, risks, names awaiting confirmation, and the spec corrections made alongside it. |

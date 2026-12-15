@@ -1,3 +1,7 @@
+import type { IDenoPins } from '@stainlex/monitor';
+
+import type { IToolchainPackageLock } from '../../apps/action/tools/toolchain-lockfile.mjs';
+import type { IPackedCli } from '../../apps/cli/tools/pack-cli.mjs';
 import type { IPackageManifest } from './package-manifest.interface.ts';
 
 /** One command of the seed: what runs, with which arguments, and where. */
@@ -230,38 +234,6 @@ export interface IBaselineTestInstallPlan {
   readonly installCommand: ISeedCommand;
 }
 
-/** One Deno release zip, as `tools/seeds/deno.json` pins it per platform. */
-export interface IDenoPlatform {
-  /** The Node `process.platform` it runs on, such as `win32`. */
-  readonly platform: string;
-  /** The Node `process.arch` it runs on, such as `x64`. */
-  readonly arch: string;
-  /** The release asset's file name, under the pinned release URL. */
-  readonly asset: string;
-  /** The SHA-256 of the zip, lower-case hex. */
-  readonly sha256: string;
-}
-
-/** One `npm:` script library, as `tools/seeds/deno.json` pins it. */
-export interface IDenoLibrary {
-  /** The specifier Deno resolves, such as `npm:chai@4.3.8`. */
-  readonly specifier: string;
-  /** The registry's `dist.integrity` (SHA-512, SRI) of the package tarball. */
-  readonly integrity: string;
-}
-
-/** `tools/seeds/deno.json`: the pinned Deno release and the four vendored script libraries. */
-export interface IDenoPins {
-  /** The Deno version, such as `2.9.8`. */
-  readonly version: string;
-  /** The release's download URL, without a trailing slash. */
-  readonly releaseUrl: string;
-  /** One zip per supported platform. */
-  readonly platforms: readonly IDenoPlatform[];
-  /** The libraries cached into `DENO_DIR`. */
-  readonly libraries: readonly IDenoLibrary[];
-}
-
 /** What `tools/seed-deno.mjs` will do, decided without running anything. */
 export interface IDenoSeedPlan {
   /** The pinned Deno version. */
@@ -282,20 +254,64 @@ export interface IDenoSeedPlan {
   readonly moduleSource: string;
 }
 
-/** The one entry of a Deno release zip, read from its central directory. */
-export interface IDenoZipEntry {
-  /** The entry's file name. */
+/** One Deno release zip the release-install seed keeps, as `.cache/deno-archive/<asset>`. */
+export interface IReleaseInstallArchive {
+  /** The zip's file name, such as `deno-x86_64-unknown-linux-gnu.zip`. */
+  readonly asset: string;
+  /** Where it is downloaded from. */
+  readonly url: string;
+  /** The SHA-256 it must have. */
+  readonly sha256: string;
+  /** Where it is kept. */
+  readonly path: string;
+}
+
+/** One package of the pinned Deno lock, as the fake registry of the tarball test serves it (spike 1110). */
+export interface IReleaseInstallRegistryPackage {
+  /** The package name, such as `chai`. */
   readonly name: string;
-  /** Whether the zip marks it encrypted. */
-  readonly encrypted: boolean;
-  /** The compression method: 0 stored, 8 deflate. */
-  readonly method: number;
-  /** The declared CRC-32 of the uncompressed bytes. */
-  readonly crc: number;
-  /** The declared compressed size. */
-  readonly compressedSize: number;
-  /** The declared uncompressed size. */
-  readonly size: number;
-  /** Where its local header starts. */
-  readonly localOffset: number;
+  /** The locked version. */
+  readonly version: string;
+  /** The lock's tarball integrity (`sha512-` SRI) the tarball must have. */
+  readonly integrity: string;
+  /** The registry URL of the packument, `GET /<name>`. */
+  readonly packumentUrl: string;
+  /** Where the packument is kept, `.cache/deno-registry/<name>/packument.json`. */
+  readonly packumentPath: string;
+  /** The registry URL of the tarball, `GET /<name>/-/<basename>-<version>.tgz`, the URL Deno builds. */
+  readonly tarballUrl: string;
+  /** Where the tarball is kept, `.cache/deno-registry/<name>/-/<basename>-<version>.tgz`. */
+  readonly tarballPath: string;
+}
+
+/** What `tools/seed-release-install.mjs` will do, decided without running anything. */
+export interface IReleaseInstallSeedPlan {
+  /** The npm cache the tarball's install fills, `.cache/npm-release/`. */
+  readonly npmCacheDirectory: string;
+  /** The Deno zips, `.cache/deno-archive/`. */
+  readonly denoArchiveDirectory: string;
+  /** The Deno script packages' packuments and tarballs, `.cache/deno-registry/`. */
+  readonly denoRegistryDirectory: string;
+  /** The zips kept: this host's and linux-x64's, once each. */
+  readonly archives: readonly IReleaseInstallArchive[];
+  /** Every package of the pinned lock. */
+  readonly registryPackages: readonly IReleaseInstallRegistryPackage[];
+  /** The hash of the shrinkwrap's integrity list, the Deno pins and the lock; all three directories are current when their markers hold it. */
+  readonly cacheKey: string;
+}
+
+/** What `seedReleaseInstall` reaches outside this process for; the spec replaces each with a fake. */
+export interface IReleaseInstallSeedDependencies {
+  /** Downloads a URL's bytes. */
+  readonly download: (url: string) => Promise<Buffer>;
+  /** Packs the CLI into a directory, as `packCli` does. */
+  readonly packCli: (outDirectory: string) => Promise<Pick<IPackedCli, 'packageDirectory'>>;
+  /** Runs `npm ci` online in the packed package, filling the npm cache with exactly the shrinkwrapped tree. */
+  readonly runInstall: (step: ISeedCommand) => void;
+  /** The machine. */
+  readonly host: ISeedHost;
+  /** The Deno pins and lock. */
+  readonly pins: IDenoPins;
+  /** The shrinkwrap the published package ships, whose integrities the install is checked against. */
+  readonly shrinkwrap: IToolchainPackageLock;
 }

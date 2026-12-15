@@ -1,3 +1,5 @@
+import type { IHttpRedirectListener } from './i-http-redirect-listener.js';
+
 /**
  * One resolved HTTP request a check step sends (F48, appendix D.1).
  */
@@ -17,4 +19,6 @@ export interface IMonitorHttpRequest {
    * redirect to any other host is refused, so the step's headers never reach a host the check does not name.
    */
   allowedHosts: readonly string[];
+  /** Hears each allowed redirect target before it is fetched; absent when no one needs to (only setup listens). */
+  redirectListener?: IHttpRedirectListener;
 }

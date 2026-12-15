@@ -1,0 +1,15 @@
+{
+  "$schema": "https://raw.githubusercontent.com/googleapis/release-please/main/schemas/config.json",
+  "packages": {
+    ".": {
+      "release-type": "simple",
+      "package-name": "@stainlex/cli",
+      "include-component-in-tag": false,
+      "draft": true,
+      "force-tag-creation": true,
+      "bump-minor-pre-major": true,
+      "release-as": "0.1.0",
+      "extra-files": ["packages/core/src/constants/stainlex-version.constant.ts"]
+    }
+  }
+}

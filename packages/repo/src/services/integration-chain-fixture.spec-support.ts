@@ -11,6 +11,7 @@ import type { ICustomCodeInvariantOutcome } from '../interfaces/i-custom-code-in
 import type { IIntegratedTreeCheckOutcome } from '../interfaces/i-integrated-tree-check-outcome.js';
 import type { IIntegrationChainRequest } from '../interfaces/i-integration-chain-request.js';
 import type { IIntegratedTreeCheck } from '../ports/integrated-tree-check.port.js';
+import { gitIdentityEnvironment } from '../constants/git-identity.constant.js';
 import { mergeGrammarSources } from '../constants/merge-grammar-sources.constant.js';
 import { ConflictResolutionService } from './conflict-resolution.service.js';
 import { ConflictReviewService } from './conflict-review.service.js';
@@ -271,6 +272,7 @@ export function resolveOnForge(
   git(human, ['checkout', '--quiet', 'integrated--merge-conflict']);
   spawnSync(gitExecutable, ['merge', '--quiet', 'origin/generated--merge-conflict'], {
     cwd: human,
+    env: { ...gitIdentityEnvironment },
     encoding: 'utf8',
   });
   for (const [path, content] of resolution) {
