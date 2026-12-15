@@ -293,3 +293,11 @@ Dated 2026-12-15; ruled by the maintainer on 2026-12-15. Replaces the manual, CI
 
 **Cost if wrong.** Low. The branch rules are repository settings and the workflows are small; reverting means
 restoring `gate` and the manual run. A hotfix skips `develop`, so it must be merged back into `develop` after release.
+
+**Amended 2026-12-15.** release-please runs with the built-in `GITHUB_TOKEN`, and GitHub starts no workflow from an
+event that token creates. Its release PR would never get the required `CI` and `Source branch` runs, and its `v`
+tag would never start `release.yml`. Since `workflow_dispatch` is the one trigger that token may fire,
+`release-please.yml` dispatches `ci.yml` and `pr-source-branch.yml` on the release PR's branch, so its head
+commit carries the required checks. When it creates a release, it dispatches `release.yml` on the new tag with
+`dry-run=false`, and the npm job still waits for the Environment approval. No personal token or GitHub App is
+needed.
