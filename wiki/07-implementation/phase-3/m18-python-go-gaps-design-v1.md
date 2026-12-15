@@ -1,7 +1,7 @@
 ---
 title: M18 Python and Go gaps design (v1) — decisions, evidence, hotfix, skip-and-warn, messages, support matrix
 version: 1
-status: draft 2026-12-15, every choice pending the maintainer's decisions H-1 to H-26 (§0)
+status: approved 2026-12-15 (decisions H-1 to H-26 ruled)
 milestone: M18
 ---
 
@@ -38,7 +38,16 @@ note quoted where used). Paths are relative to the repository root.
 Each row: the question, the options (detail in the section named), the recommendation, and what it changes. Tasks
 that wait on a decision say "Waits on H-n".
 
-| # | Question | Options | Recommended (pending maintainer decision) | What it changes |
+**Ruled by the maintainer on 2026-12-15.** Every decision H-1 to H-26 takes the recommended option, with these readings:
+- **H-1:** all six hotfix items ship now, in the open 0.1.4.
+- **H-26:** M18 ships as each part lands rather than as one milestone release. A `feat` bumps the minor (0.2.0) and a
+  `fix` bumps the patch (0.1.x), as `release-please-config.json` is set.
+- **Release notes:** no stability notice anywhere. A release that breaks something lists its breaking changes in its
+  notes, taken from `feat!:` / `fix!:` commits or a `BREAKING CHANGE:` footer. A release with none says nothing about
+  breaking changes.
+D147 to D154 are approved.
+
+| # | Question | Options | Ruled 2026-12-15 (the recommendation; H-26 see note) | What it changes |
 |---|---|---|---|---|
 | H-1 | Which items ship as a 0.1.x hotfix (§3) | (a) U1, U2, U3 (honest refusal), U4, B1, B2; (b) the evaluation's three: U1, U2, U3; (c) none, all in M18 | (a): each is S, user-blocking, touches no shared seam, and has a failing case to test; B1 and B2 make `go build` and `gofmt -l` fail on every Go SDK | the hotfix task list, the 0.1.4 notes |
 | H-2 | How U2 (no-op `diff --breaking` exits 1) is fixed (§3.2) | (a) run the baseline check against the base output too and report only errors new in the head; (b) require the pinned pyright 1.1.399; (c) change `tests/utils.py`'s annotation; (d) (a) and a version warning | (d): (a) removes every environment-made false break; the warning tells the user why pyright drifted. (c) moves stainlex's bytes off Stainless's, which ship the same code | `baseline-compile-check.service.ts`, one new Warning |

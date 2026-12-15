@@ -1,7 +1,7 @@
 ---
 title: M18 Python and Go gaps plan (v1) — the 0.1.4 hotfix (1300–1306), the task index, order and estimate
 version: 1
-status: draft 2026-12-15, awaiting the maintainer's decisions H-1 to H-26 (design §0)
+status: approved 2026-12-15 (decisions H-1 to H-26 ruled, design §0); the hotfix (1300–1306) ships first, then each part ships as it lands
 milestone: M18
 ---
 
