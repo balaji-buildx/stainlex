@@ -179,7 +179,8 @@ silent" finding did not reproduce: 0.1.3 raises `Endpoint/NotFound` (appendix §
 ### 2.4 Order (H-25, H-26)
 
 Recommended (pending maintainer decision), and where it differs from the evaluation's suggested order (§E there):
-1. **Hotfix 0.1.4** (1300–1306): U1, U2, U3's honest refusal, U4, B1, B2. The evaluation put B1/B2 fourth and U2/U3
+1. **Hotfix 0.1.4** (1300–1307): U1, U2, U3's honest refusal, U4, B1, B2, and the automatic `main` → `develop`
+   back-merge the maintainer asked for (1307). The evaluation put B1/B2 fourth and U2/U3
    seventh; they are each an S fix that unblocks a user today, so they go first.
 2. **Seams** (1310–1315): the evidence spike, user-facing messages, the refusal registry, skip-and-warn, exit codes,
    Note grouping. The evaluation put path parameters first; skip-and-warn helps every spec at once, and the registry is

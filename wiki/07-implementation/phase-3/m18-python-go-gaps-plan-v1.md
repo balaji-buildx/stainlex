@@ -1,7 +1,7 @@
 ---
-title: M18 Python and Go gaps plan (v1) — the 0.1.4 hotfix (1300–1306), the task index, order and estimate
+title: M18 Python and Go gaps plan (v1) — the 0.1.4 hotfix (1300–1307), the task index, order and estimate
 version: 1
-status: approved 2026-12-15 (decisions H-1 to H-26 ruled, design §0); the hotfix (1300–1306) ships first, then each part ships as it lands
+status: approved 2026-12-15 (decisions H-1 to H-26 ruled, design §0); the hotfix (1300–1307) ships first, then each part ships as it lands
 milestone: M18
 ---
 
@@ -122,10 +122,26 @@ makes generated output fail its own compiler or formatter.
 - **Tests.** A `|` description in a gofmt-checked process spec fixture; the Go goldens updated for field comments.
 - **Commit:** `fix(go): end doc comments without an empty line`. **Depends on:** —. **Waits on:** H-1.
 
+### Task 1307: merge `main` back into `develop` after every release (S)
+- **Files.** `.github/workflows/back-merge.yml` (on push to `main`: when `main` has commits `develop` lacks and no
+  `main` → `develop` PR is open, open one, then dispatch `ci.yml` on `main`, because a PR opened with the built-in
+  `GITHUB_TOKEN` starts no workflow; the same pattern as `release-please.yml`, D141 amendment);
+  `tools/back-merge-workflow.spec.ts`; the "After 0.1.3" runbook section (step 7 becomes automatic).
+- **Settings (the controller, after merge).** The `develop` ruleset keeps `CI` required but drops "require branches to
+  be up to date": a `main` → `develop` PR can never contain `develop`'s newer commits, and `main` must never take
+  them. `main`'s ruleset is unchanged.
+- **Behaviour.** One open back-merge PR at a time (an open one is reused, not duplicated). Values reach the scripts only
+  through `env`. A merge conflict is left to a person, with the PR open and its conflict shown.
+- **Tests.** The spec asserts: the trigger is push to `main`; the permissions are `contents: read`,
+  `pull-requests: write` and `actions: write`; it opens the PR only when `main` is ahead; it dispatches `ci.yml` on
+  `main`; no `${{ }}` inside a `run:` script. actionlint is clean.
+- **Commit:** `ci: open a main to develop back-merge PR after each release`. **Depends on:** —. Requested by the
+  maintainer on 2026-12-15.
+
 ### Task 1306: release 0.1.4 (S)
-- **Do.** Merge 1300–1305 into `hotfix/0.1.4`; the full CI; open the PR into `main`; after the maintainer merges and
-  the tag publishes, merge `main` back into `develop`. The release notes name each fix and its user effect.
-- **Depends on:** 1300–1305. **On the maintainer:** merging the PR.
+- **Do.** Merge 1300–1305 and 1307 into `hotfix/0.1.4`; the full CI; open the PR into `main`; after the maintainer merges and
+  the tag publishes, the back-merge PR (1307) brings `main` into `develop`. The release notes name each fix and its user effect.
+- **Depends on:** 1300–1305, 1307. **On the maintainer:** merging the PR.
 
 ---
 
@@ -142,7 +158,7 @@ makes generated output fail its own compiler or formatter.
 | 1370–1373 | close | 3 M, gate | Support matrix, fidelity report, names and proof, the gate ([tasks 3](m18-python-go-gaps-plan-tasks-3-v1.md)) | H-11, H-24 |
 
 **Order (H-25, recommended, pending the maintainer's decision; design §2.4).**
-- **Hotfix first**, one lane: 1300–1305 in parallel worktrees if slots allow, then 1306.
+- **Hotfix first**, one lane: 1300–1305 and 1307 in parallel worktrees if slots allow, then 1306.
 - **Seams**, one lane: 1310 ∥ 1311; then 1312; then 1313 → 1314 → 1315 beside the lanes (they touch `core`'s
   build and reporter, which the lanes do not).
 - **Six lanes from 1312's tip**, one worktree each: python (1320 → 1321 → 1322 → 1323 → 1324 → 1325 → 1326 → 1327 →
