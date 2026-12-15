@@ -240,6 +240,19 @@ jobs:
         run: pnpm seed:deno
         env:
           STAINLEX_DENO_DIR: ${{ github.workspace }}/.cache/deno-dir
+      # `m6-f38-release` (in the `rest` shard) reads pinned reference SDK files (knock-go's CHANGELOG.md) from
+      # `test/reference/.cache`. `setup-toolchains` restores that cache for the other jobs; `rest` does not use
+      # the action, so it restores the same key here (saved by `build-and-unit`) and fetches on a miss.
+      - name: Restore the pinned reference SDKs
+        if: matrix.shard.name == 'rest'
+        id: rest-reference-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: test/reference/.cache
+          key: reference-sdks-${{ hashFiles('test/reference/*/reference.json') }}
+      - name: Fetch the pinned reference SDKs
+        if: matrix.shard.name == 'rest' && steps.rest-reference-cache.outputs.cache-hit != 'true'
+        run: pnpm reference:fetch
       # The `release-tarball` shard installs the packed CLI offline from the npm cache `pnpm seed:release-install`
       # fills. As for the Deno seed in `build-and-unit`, the key is the one the tool computes and records in
       # its `.seed-key` marker (the shrinkwrap's integrity list, the Deno pins and the lock), read after
