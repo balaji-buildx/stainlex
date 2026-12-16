@@ -12,21 +12,22 @@ name: CI
 # manifest). All on ubuntu: no Windows runners (user, 2026-11-10).
 
 # Branch model (D141): feature and fix branches open PRs into `develop`; `release/x.y` is cut from `develop` at code
-# freeze and opens a PR into `main`; `hotfix/*` opens a PR into `main`. This workflow runs on every one of those PRs
-# and on pushes to `release/**` and `hotfix/**`, and by hand with `gh workflow run CI --ref <branch>`. The aggregate
+# freeze and opens a PR into `main`; `hotfix/*` opens a PR into `main`. This workflow runs on every one of those PRs,
+# and by hand with `gh workflow run CI --ref <branch>` (a branch with no PR yet, or the release PR, which
+# release-please updates with a token whose pushes start no workflow, so `release-please.yml` dispatches it). There is
+# no `push` trigger: a push to a branch with a PR would otherwise run the whole pipeline twice. The aggregate
 # job `CI` is the one required status check, and it is what makes a release safe: the tag release-please creates
 # on `main` is a commit that passed it. `release.yml` therefore runs no CI of its own.
 on:
   pull_request:
     branches: [main, develop]
-  push:
-    branches: ['release/**', 'hotfix/**']
   # Run the whole pipeline against any branch on demand.
   workflow_dispatch:
 
-# A newer run on the same ref cancels the older one.
+# A newer run on the same branch cancels the older one, whichever event started each: a PR's run
+# (`refs/pull/<n>/merge`) and a dispatched run on its head branch share the group.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: true
 
 # Least privilege at the workflow level; no job here writes anything back to the repository.
@@ -34,6 +35,30 @@ permissions:
   contents: read
 
 jobs:
+  # ---------------------------------------------------------------------------
+  # Stage 0 - the change scope.
+  # ---------------------------------------------------------------------------
+
+  # A release-please release PR only bumps the version and writes the changelog on top of a `main` that already
+  # passed every gate, so on one that changes release files only (`tools/ci-change-scope.mjs`) the expensive
+  # stages are skipped and the cheap stage alone decides `CI`. Every other change runs the whole pipeline.
+  changes:
+    name: Change scope
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      release-only: ${{ steps.scope.outputs.release-only }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - id: scope
+        run: node tools/ci-change-scope.mjs
+        env:
+          HEAD_REF: ${{ github.head_ref || github.ref_name }}
+          BASE_REF: ${{ github.base_ref || 'main' }}
+
   # ---------------------------------------------------------------------------
   # Stage 1 - the cheap checks, in parallel.
   # ---------------------------------------------------------------------------
@@ -92,7 +117,8 @@ jobs:
   # (the specs that start real processes and race a clock), exactly as `pnpm check` runs it.
   build-and-unit:
     name: Build and unit
-    needs: [precheck, lint, typecheck]
+    needs: [changes, precheck, lint, typecheck]
+    if: needs.changes.outputs.release-only != 'true'
     # Ubuntu only, to keep CI cost down (user, 2026-11-10): Windows minutes cost twice as much, and the
     # local pre-push hook already runs the unit suite on Windows.
     runs-on: ubuntu-latest
@@ -370,7 +396,8 @@ jobs:
   # `pnpm test:parity` builds first (`package.json`).
   parity:
     name: Parity
-    needs: [precheck, lint, typecheck]
+    needs: [changes, precheck, lint, typecheck]
+    if: needs.changes.outputs.release-only != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -410,7 +437,8 @@ jobs:
   # describe of the typescript-target e2e file runs (`-t`).
   runtime-matrix:
     name: Runtime matrix (non-gating)
-    needs: [precheck, lint, typecheck]
+    needs: [changes, precheck, lint, typecheck]
+    if: needs.changes.outputs.release-only != 'true'
     runs-on: ubuntu-latest
     continue-on-error: true
     timeout-minutes: 60
@@ -459,7 +487,7 @@ jobs:
   # events); `failure` and `cancelled` do not, so a run killed part-way cannot be mistaken for a pass.
   ci:
     name: CI
-    needs: [precheck, lint, typecheck, build-and-unit, e2e, determinism, parity]
+    needs: [changes, precheck, lint, typecheck, build-and-unit, e2e, determinism, parity]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
