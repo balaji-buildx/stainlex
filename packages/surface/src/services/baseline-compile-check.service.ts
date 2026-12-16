@@ -362,7 +362,8 @@ export class BaselineCompileCheckService {
   }
 
   /**
-   * Runs each command in order in a directory; every one runs whatever the earlier ones did.
+   * Runs each command in order in a directory, with its own variables (`IToolCommand.env`) under the
+   * scope's; every one runs whatever the earlier ones did.
    *
    * @param commands - the commands.
    * @param directory - where they run.
@@ -379,12 +380,13 @@ export class BaselineCompileCheckService {
     const outcomes: IChildProcessOutcome[] = [];
     for (const command of commands) {
       const invocation = resolveToolInvocation(this.toolchain, command);
+      const variables = (command.env ?? []).map(({ name, value }) => [name, value] as const);
       outcomes.push(
         await this.runner.run({
           command: invocation.executable,
           args: [...invocation.args, ...scope.extraArgs],
           cwd: directory,
-          environment: scope.environment,
+          environment: { ...Object.fromEntries(variables), ...scope.environment },
           timeoutMs: this.limits.timeoutMs,
           outputLimitChars: this.limits.outputLimitChars,
           isEnvironmentIsolated: false,
