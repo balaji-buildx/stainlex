@@ -518,6 +518,8 @@ describe('BaselineCompileCheckService', () => {
     const directories = setUpCase(
       {
         ...typeScriptFiles('create'),
+        'src/index.ts': `${sdkSource('create')}export type Gone = string;
+`,
         'tests/models.test.ts':
           "import type * as sdk from '../src/index.js';\nexport type Gone = sdk.Gone;\n",
       },

@@ -141,12 +141,7 @@ async function listCompileFailures(
   checkRequest: IBaselineCheckRequest,
   baselineDirectory: string,
 ): Promise<readonly IBaselineTestFailure[]> {
-  const outcome = await parts.baselineCompileCheckService.checkDirectory(
-    checkRequest,
-    baselineDirectory,
-    parts.createCollector(),
-  );
-  return outcome.failures;
+  return parts.baselineCompileCheckService.listTestFailures(checkRequest, baselineDirectory);
 }
 
 /**
