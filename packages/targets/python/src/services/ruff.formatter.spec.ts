@@ -54,7 +54,7 @@ const generatorVersion = '0.0.0-spec';
 const clientCoreClientSha256 = 'd6d8cb218525972020884156ebb10ef8693cbd1ad29e867efc49de6a9e547198';
 
 /** The pinned WASM build. A bump is deliberate and re-pins `windowsResultSha256` below. */
-const pinnedRuffVersion = '0.17.6';
+const pinnedRuffVersion = '0.17.3';
 
 /**
  * SHA-256 of the formatted `messyCrlf` on Windows with ruff-wasm-nodejs 0.17.3 (folded in from the
