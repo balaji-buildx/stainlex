@@ -13,7 +13,7 @@ import type { GoScriptsService } from './go-scripts.service.js';
  *
  * @remarks
  * `go.sum` is a constant (`goModuleSums`), the lines the pinned SDKs commit for the same requirements,
- * so `go build` works with no network and no `go mod tidy` (M18 design �3.5, H-21); `scripts/bootstrap`
+ * so `go build` works with no network and no `go mod tidy` (M18 design §3.5, H-21); `scripts/bootstrap`
  * still runs `go mod tidy -e`, as every pinned SDK's bootstrap does (`O scripts/bootstrap:24@f279718`).
  */
 export class GoPackageFilesService {
