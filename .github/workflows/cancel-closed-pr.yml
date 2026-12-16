@@ -1,8 +1,9 @@
 name: Cancel runs of a closed PR
 
 # A merged or closed pull request's checks prove nothing any more, but a run already started keeps going to the end
-# (CI is ~45 minutes). When a PR closes, this cancels every run still queued or in progress on its head branch.
-# Only for a branch in this repository: a fork's PR gets a read-only token, and its runs are the fork's.
+# (CI is ~45 minutes). When a PR closes, this cancels the CI runs still queued or in progress on its head branch.
+# Only CI's runs, and never on `main` or `develop`: the back-merge PR's head is `main`, whose other runs (CodeQL, a
+# release) must finish. Only for a branch in this repository: a fork's PR gets a read-only token.
 on:
   pull_request:
     types: [closed]
@@ -13,11 +14,13 @@ permissions:
 jobs:
   cancel:
     name: Cancel the closed PR's runs
-    if: github.event.pull_request.head.repo.full_name == github.repository
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.head_ref != 'main' && github.head_ref != 'develop'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Cancel queued and in-progress runs on the head branch
+      - name: Cancel queued and in-progress CI runs on the head branch
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -25,7 +28,7 @@ jobs:
         run: |
           set -euo pipefail
           for status in queued in_progress; do
-            gh run list --repo "${GITHUB_REPOSITORY}" --branch "${HEAD_REF}" --status "${status}" \
+            gh run list --repo "${GITHUB_REPOSITORY}" --workflow ci.yml --branch "${HEAD_REF}" --status "${status}" \
               --json databaseId --jq '.[].databaseId' |
               while read -r run; do
                 if [ "${run}" != "${GITHUB_RUN_ID}" ]; then
