@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.1.4](https://github.com/stainlexhq/stainlex/compare/v0.1.3...v0.1.4) (2026-12-16)
+
+
+### Bug Fixes
+
+* **adopt:** read bounded git output so adoption works on mature repositories ([0a46c2b](https://github.com/stainlexhq/stainlex/commit/0a46c2b998428dbf5d959e822532b872b5baabb1))
+* **ci:** release-please dispatches the required checks and the release ([3d06321](https://github.com/stainlexhq/stainlex/commit/3d06321211a99a1c69606019ca68a0feedffa0a1))
+* **conformance:** Python and Go conformance refuse cleanly from the npm package ([0a46c2b](https://github.com/stainlexhq/stainlex/commit/0a46c2b998428dbf5d959e822532b872b5baabb1))
+* **diff:** diff --breaking reports only errors the baseline does not have ([0a46c2b](https://github.com/stainlexhq/stainlex/commit/0a46c2b998428dbf5d959e822532b872b5baabb1))
+* **go:** end doc comments without an empty line ([0a46c2b](https://github.com/stainlexhq/stainlex/commit/0a46c2b998428dbf5d959e822532b872b5baabb1))
+* **go:** write go.sum so go build works out of the box ([0a46c2b](https://github.com/stainlexhq/stainlex/commit/0a46c2b998428dbf5d959e822532b872b5baabb1))
+* **typescript:** import the page item model from another resource ([0a46c2b](https://github.com/stainlexhq/stainlex/commit/0a46c2b998428dbf5d959e822532b872b5baabb1))
+
+
 ## [0.1.3](https://github.com/stainlexhq/stainlex/compare/v0.1.2...v0.1.3) (2026-12-15)
 
 
