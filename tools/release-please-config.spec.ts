@@ -104,11 +104,13 @@ describe('the release-please configuration', () => {
     });
   });
 
-  it('dispatches the required checks on the release PR branch, from the environment only', () => {
+  it('dispatches the required checks on the release PR branch, never after a release, from the environment only', () => {
     const step = workflowSteps.find(
       (candidate) => candidate.name === 'Run the required checks on the release PR',
     );
-    expect(step?.if).toMatch(/^\$\{\{ steps\.release\.outputs\.pr != '' \}\}$/u);
+    expect(step?.if).toMatch(
+      /^\$\{\{ steps\.release\.outputs\.pr != '' && steps\.release\.outputs\.release_created != 'true' \}\}$/u,
+    );
     expect(step?.env?.RELEASE_PR).toMatch(/^\$\{\{ steps\.release\.outputs\.pr \}\}$/u);
     expect(step?.run).toContain('gh workflow run ci.yml');
     expect(step?.run).toContain('gh workflow run pr-source-branch.yml');

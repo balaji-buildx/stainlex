@@ -34,8 +34,9 @@ jobs:
           manifest-file: .release-please-manifest.json
 
       # Values reach the scripts only through the environment, never spliced into their text.
+      # Not after a release: then `pr` names the PR that just merged, and its checks would run on `main` for nothing.
       - name: Run the required checks on the release PR
-        if: ${{ steps.release.outputs.pr != '' }}
+        if: ${{ steps.release.outputs.pr != '' && steps.release.outputs.release_created != 'true' }}
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}

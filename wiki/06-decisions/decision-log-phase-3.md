@@ -278,6 +278,11 @@ Dated 2026-12-15; ruled by the maintainer on 2026-12-15. Replaces the manual, CI
   `hotfix/*` and release-please's own `release-please--*` branch.
 - **CI.** `ci.yml` runs on pull requests into `main` and `develop`, on pushes to `release/**` and `hotfix/**`, and by
   hand. It is no longer a reusable workflow. The aggregate job `CI` is the required status check.
+  *Amended 2026-12-16 by the maintainer, after the 0.1.4 release spawned duplicate runs:* no `push` trigger (a
+  push to a branch with a PR ran the pipeline twice); one run per branch, a newer one cancelling the older whatever
+  started it; a release-please PR that changes release files only (`tools/ci-change-scope.mjs`) runs the cheap stage
+  alone, since `main` already passed every gate; release-please dispatches no CI after creating a release; and
+  `cancel-closed-pr.yml` cancels a closed PR's runs.
 - **Source branch.** Rulesets cannot restrict a pull request's source branch, so a small required check, `Source
   branch` (`pr-source-branch.yml`), fails a PR into `main` from any other branch.
 - **Release.** `release.yml` keeps its name, its job that publishes in the Environment `npm-first-publish` with
