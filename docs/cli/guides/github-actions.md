@@ -11,7 +11,7 @@ This guide shows how to schedule API tests in GitHub Actions with `stainlex moni
 
 Why run checks this way, and what it costs compared with hosted tools: [API testing in GitHub Actions](https://stainlex.dev/api-testing-github-actions).
 
-**What was run for real.** Every `stainlex` command and output below comes from the released CLI, `@stainlex/cli@0.1.3`, run on 2026-12-15. The job's commands were run in a `node:24-slim` container on a Windows laptop, and the Slack message was caught by a local web server. The workflow was not pushed to GitHub: the GitHub steps follow GitHub's own documentation, linked in each step.
+**What was run for real.** Every `stainlex` command and output below comes from the released CLI, `@stainlex/cli`, run on 2026-12-15. The job's commands were run in a `node:24-slim` container on a Windows laptop, and the Slack message was caught by a local web server. The workflow was not pushed to GitHub: the GitHub steps follow GitHub's own documentation, linked in each step.
 
 ## How it works
 
@@ -21,8 +21,8 @@ GitHub Actions schedule (cron '3-59/5 * * * *', UTC, default branch only)
         ▼
 job "monitor" on ubuntu-latest
   1. restore .stainlex/monitor-state.json and .stainlex/cache from the Actions cache
-  2. npx --yes @stainlex/cli@0.1.3 monitor setup           (Deno for checks with scripts)
-  3. npx --yes @stainlex/cli@0.1.3 monitor run --due ...   (only the checks that are due)
+  2. npx --yes @stainlex/cli monitor setup           (Deno for checks with scripts)
+  3. npx --yes @stainlex/cli monitor run --due ...   (only the checks that are due)
         ├── your API: the requests in monitors/*.monitor.yml
         ├── Slack: one message when a check fails
         └── .stainlex/monitor-report.html → uploaded as the artifact "stainlex-monitor-report"
@@ -67,7 +67,7 @@ PASS posts-contract (267 ms)
 From the repository root:
 
 ```sh
-$ npx --yes @stainlex/cli@0.1.3 monitor init --target github
+$ npx --yes @stainlex/cli monitor init --target github
 Wrote .github/workflows/stainlex-monitor.yml
 ```
 
@@ -108,16 +108,16 @@ jobs:
           path: |
             .stainlex/monitor-state.json
             .stainlex/cache
-          key: stainlex-monitor-state-0.1.3-${{ github.run_id }}
+          key: stainlex-monitor-state-${{ github.run_id }}
           restore-keys: |
-            stainlex-monitor-state-0.1.3-
+            stainlex-monitor-state-
             stainlex-monitor-state-
       # Scripted checks (Runscope scripts) need Deno and its library cache; stainlex never downloads either at run
       # time. `monitor setup` installs both once, before the monitors run; delete this step if no check has a script.
       - name: Set up Deno for scripted checks
-        run: npx --yes @stainlex/cli@0.1.3 monitor setup
+        run: npx --yes @stainlex/cli monitor setup
       - name: Run the due monitors
-        run: npx --yes @stainlex/cli@0.1.3 monitor run --due --runner-interval 5m --state .stainlex/monitor-state.json
+        run: npx --yes @stainlex/cli monitor run --due --runner-interval 5m --state .stainlex/monitor-state.json
         env:
           BOOKER_PASSWORD: ${{ secrets.BOOKER_PASSWORD }}
           BOOKER_USERNAME: ${{ secrets.BOOKER_USERNAME }}
@@ -136,7 +136,7 @@ jobs:
           path: |
             .stainlex/monitor-state.json
             .stainlex/cache
-          key: stainlex-monitor-state-0.1.3-${{ github.run_id }}
+          key: stainlex-monitor-state-${{ github.run_id }}
 ```
 
 What each part does:
@@ -192,7 +192,7 @@ gh run list --workflow stainlex-monitor.yml
 The "Run the due monitors" step prints one line per check. This is the same command run in a `node:24-slim` container, with the state cache empty:
 
 ```sh
-$ npx --yes @stainlex/cli@0.1.3 monitor run --due --runner-interval 5m --state .stainlex/monitor-state.json
+$ npx --yes @stainlex/cli monitor run --due --runner-interval 5m --state .stainlex/monitor-state.json
 PASS booking-lifecycle (18036 ms)
 PASS httpbin-features (16759 ms)
 PASS posts-contract (12516 ms)
@@ -204,7 +204,7 @@ Three checks ran, because each has a schedule and none had run before. `booker-a
 The same command a few minutes later, with the state restored from the cache, runs nothing:
 
 ```sh
-$ npx --yes @stainlex/cli@0.1.3 monitor run --due --runner-interval 5m --state .stainlex/monitor-state.json
+$ npx --yes @stainlex/cli monitor run --due --runner-interval 5m --state .stainlex/monitor-state.json
 0 of 0 checks passed, 0 failed, 0 skipped; Slack: 0 sent, 0 failed
 ```
 

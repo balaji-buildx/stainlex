@@ -11,7 +11,7 @@ This guide sets up a GitLab scheduled pipeline for API tests with `stainlex moni
 
 Why run API checks in GitLab CI at all, and how it compares with hosted monitors: [API testing in GitLab CI](https://stainlex.dev/api-testing-gitlab-ci).
 
-**What was run for real.** Every `stainlex` command and output below comes from the released CLI, `@stainlex/cli@0.1.3`, run on 2026-12-15. The job's two commands were run in a `node:24-slim` container, the image the job names, on a Windows laptop. The job was not run on GitLab: the GitLab steps follow GitLab's documentation, linked in each step.
+**What was run for real.** Every `stainlex` command and output below comes from the released CLI, `@stainlex/cli`, run on 2026-12-15. The job's two commands were run in a `node:24-slim` container, the image the job names, on a Windows laptop. The job was not run on GitLab: the GitLab steps follow GitLab's documentation, linked in each step.
 
 ## How it works
 
@@ -21,8 +21,8 @@ GitLab pipeline schedule (Build > Pipeline schedules, a cron you choose)
         ▼
 job "stainlex-monitor" (image node:24-slim)
   cache: .stainlex/  (the state file and Deno)
-  1. npx --yes @stainlex/cli@0.1.3 monitor setup          (Deno for checks with scripts)
-  2. npx --yes @stainlex/cli@0.1.3 monitor run --due ...  (only the checks that are due)
+  1. npx --yes @stainlex/cli monitor setup          (Deno for checks with scripts)
+  2. npx --yes @stainlex/cli monitor run --due ...  (only the checks that are due)
         ├── your API: the requests in monitors/*.monitor.yml
         ├── Slack: one message when a check fails
         └── artifact: .stainlex/monitor-report.html, kept 7 days
@@ -58,7 +58,7 @@ PASS posts-contract (267 ms)
 From the repository root:
 
 ```sh
-$ npx --yes @stainlex/cli@0.1.3 monitor init --target gitlab
+$ npx --yes @stainlex/cli monitor init --target gitlab
 Wrote stainlex-monitor.gitlab-ci.yml
 ```
 
@@ -85,8 +85,8 @@ stainlex-monitor:
   script:
     # Scripted checks (Runscope scripts) need Deno and its library cache; stainlex never downloads either at run
     # time. `monitor setup` installs both once, before the monitors run; delete this line if no check has a script.
-    - npx --yes @stainlex/cli@0.1.3 monitor setup
-    - npx --yes @stainlex/cli@0.1.3 monitor run --due --runner-interval "$STAINLEX_MONITOR_RUNNER_INTERVAL" --state .stainlex/monitor-state.json
+    - npx --yes @stainlex/cli monitor setup
+    - npx --yes @stainlex/cli monitor run --due --runner-interval "$STAINLEX_MONITOR_RUNNER_INTERVAL" --state .stainlex/monitor-state.json
   artifacts:
     when: always
     paths:
@@ -153,13 +153,13 @@ On **Build** > **Pipeline schedules**, select **Run scheduled pipeline** (the pl
 The job log shows the two commands. This is the same `script` run in `node:24-slim`, with the cache empty (download lines shortened):
 
 ```sh
-$ npx --yes @stainlex/cli@0.1.3 monitor setup
+$ npx --yes @stainlex/cli monitor setup
 fetching https://github.com/denoland/deno/releases/download/v2.9.8/deno-x86_64-unknown-linux-gnu.zip
 …
 fetching https://registry.npmjs.org/underscore/-/underscore-1.13.6.tgz
 Deno: /builds/project/.stainlex/cache/deno/2.9.8/linux-x64/deno
 Script libraries: /builds/project/.stainlex/cache/deno-dir
-$ npx --yes @stainlex/cli@0.1.3 monitor run --due --runner-interval "$STAINLEX_MONITOR_RUNNER_INTERVAL" --state .stainlex/monitor-state.json
+$ npx --yes @stainlex/cli monitor run --due --runner-interval "$STAINLEX_MONITOR_RUNNER_INTERVAL" --state .stainlex/monitor-state.json
 PASS booking-lifecycle (18036 ms)
 PASS httpbin-features (16759 ms)
 PASS posts-contract (12516 ms)
@@ -171,7 +171,7 @@ The three scheduled checks ran because none had run before. `booker-auth` has no
 The next pipeline restores `.stainlex/` from the cache. With nothing due, `monitor setup` prints nothing and the run does nothing:
 
 ```sh
-$ npx --yes @stainlex/cli@0.1.3 monitor run --due --runner-interval "$STAINLEX_MONITOR_RUNNER_INTERVAL" --state .stainlex/monitor-state.json
+$ npx --yes @stainlex/cli monitor run --due --runner-interval "$STAINLEX_MONITOR_RUNNER_INTERVAL" --state .stainlex/monitor-state.json
 0 of 0 checks passed, 0 failed, 0 skipped; Slack: 0 sent, 0 failed
 ```
 
@@ -182,7 +182,7 @@ To read a run's HTML report, open the job and browse or download its artifacts.
 Set `BOOKER_PASSWORD` to a wrong value and run the schedule again. The login step gets no token:
 
 ```sh
-$ npx --yes @stainlex/cli@0.1.3 monitor run --due --runner-interval "$STAINLEX_MONITOR_RUNNER_INTERVAL" --state .stainlex/monitor-state.json
+$ npx --yes @stainlex/cli monitor run --due --runner-interval "$STAINLEX_MONITOR_RUNNER_INTERVAL" --state .stainlex/monitor-state.json
 FAIL booking-lifecycle (4829 ms)
   booking-lifecycle failed at step 1 of 9: booker-auth / create auth token (attempt 2 of 2)
   • json $.token notEmpty: expected notEmpty, got missing

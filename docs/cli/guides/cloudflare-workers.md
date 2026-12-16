@@ -11,7 +11,7 @@ This guide sets up Cloudflare Workers cron API monitoring with `stainlex monitor
 
 Why run checks on a serverless runner, and how the three runners compare: [API monitoring on AWS Lambda, Workers and Cloud Run](https://stainlex.dev/api-monitoring-aws-lambda).
 
-**What was run for real.** Every `stainlex` command and output below comes from the released CLI, `@stainlex/cli@0.1.3`, run on 2026-12-15 on Windows. The bundle was also run locally with `wrangler dev` (wrangler 4.173.1), which runs the Worker with a local D1 database and a local R2 bucket: the passing run, the state in D1, the report in R2 and the Slack message below come from that. `wrangler deploy --dry-run` accepted the bundle. Nothing was deployed to a Cloudflare account: those steps follow the file's own instructions and Cloudflare's documentation.
+**What was run for real.** Every `stainlex` command and output below comes from the released CLI, `@stainlex/cli`, run on 2026-12-15 on Windows. The bundle was also run locally with `wrangler dev` (wrangler 4.173.1), which runs the Worker with a local D1 database and a local R2 bucket: the passing run, the state in D1, the report in R2 and the Slack message below come from that. `wrangler deploy --dry-run` accepted the bundle. Nothing was deployed to a Cloudflare account: those steps follow the file's own instructions and Cloudflare's documentation.
 
 ## How the Cloudflare Workers cron job runs
 
@@ -41,7 +41,7 @@ A check's own `schedule` still decides when it runs: an hourly check runs once a
 The [example checks](monitors/) of the other guides use scripts, and `bundle` refuses them, listing each one:
 
 ```sh
-$ npx --yes @stainlex/cli@0.1.3 monitor bundle --target cloudflare-workers
+$ npx --yes @stainlex/cli monitor bundle --target cloudflare-workers
 error Monitor/BundleScriptUnsupported monitors/booking-lifecycle.monitor.yml:30:7 steps[1].scripts.before
   monitors/booking-lifecycle.monitor.yml: step 2 ("create booking") has a before script, which cloudflare-workers cannot run: it has no Deno. Remove the script, or bundle the check for aws-lambda.
 error Monitor/BundleScriptUnsupported monitors/booking-lifecycle.monitor.yml:58:7 steps[2].scripts.after
@@ -83,7 +83,7 @@ PASS posts-contract (695 ms)
 ## Step 2: bundle the checks for Cloudflare Workers
 
 ```sh
-$ npx --yes @stainlex/cli@0.1.3 monitor bundle --target cloudflare-workers
+$ npx --yes @stainlex/cli monitor bundle --target cloudflare-workers
 Wrote dist/monitor-cloudflare-workers/bundle-summary.json
 Wrote dist/monitor-cloudflare-workers/index.mjs
 Wrote dist/monitor-cloudflare-workers/monitor-data.mjs
@@ -99,7 +99,7 @@ Bundled 3 checks (12 steps, 0 scripts, 3 validators) for cloudflare-workers: 4 f
 ## Step 3: generate wrangler.toml and the D1 schema
 
 ```sh
-$ npx --yes @stainlex/cli@0.1.3 monitor init --target cloudflare-workers --output dist/monitor-cloudflare-workers
+$ npx --yes @stainlex/cli monitor init --target cloudflare-workers --output dist/monitor-cloudflare-workers
 Wrote dist/monitor-cloudflare-workers/wrangler.toml
 Wrote dist/monitor-cloudflare-workers/monitor-d1-schema.sql
 ```

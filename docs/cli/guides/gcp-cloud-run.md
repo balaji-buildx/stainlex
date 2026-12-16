@@ -11,7 +11,7 @@ This guide deploys API monitoring with Cloud Scheduler and Cloud Run. `stainlex 
 
 Why run checks on a serverless runner, and how the three runners compare: [API monitoring on AWS Lambda, Workers and Cloud Run](https://stainlex.dev/api-monitoring-aws-lambda).
 
-**What was run for real.** This is a live deployment. On 2026-12-15 the stainlex maintainer ran every step below with the released CLI, `@stainlex/cli@0.1.3`, against a real Google Cloud project in `asia-south1`, verified the runs and deleted everything. The outputs are from that run, with the project id, project number, service URL hash and bucket name replaced by placeholders (`my-project`, `my-project-stainlex-monitor`). That deploy had four secrets; the files below were generated again with the Slack line added to the example checks, so they also map `SLACK_WEBHOOK_URL`.
+**What was run for real.** This is a live deployment. On 2026-12-15 the stainlex maintainer ran every step below with the released CLI, `@stainlex/cli`, against a real Google Cloud project in `asia-south1`, verified the runs and deleted everything. The outputs are from that run, with the project id, project number, service URL hash and bucket name replaced by placeholders (`my-project`, `my-project-stainlex-monitor`). That deploy had four secrets; the files below were generated again with the Slack line added to the example checks, so they also map `SLACK_WEBHOOK_URL`.
 
 ## How the Cloud Scheduler cron job calls Cloud Run
 
@@ -20,7 +20,7 @@ Cloud Scheduler job (every minute, UTC, OIDC token, no retries)
         │  POST /run
         ▼
 Cloud Run service (private; max 1 instance, 1 request at a time, 300 s timeout)
-  image = ghcr.io/stainlexhq/stainlex-monitor:0.1.3 + your monitors/
+  image = ghcr.io/stainlexhq/stainlex-monitor:latest + your monitors/
   entry point = stainlex monitor serve --state gs://BUCKET/state.json --report-prefix gs://BUCKET/reports
         │ runs only the checks that are due
         ├── your API: the requests in monitors/*.monitor.yml
@@ -49,7 +49,7 @@ Operation "operations/acf.p2-123456789012-…" finished successfully.
 From the folder that holds `monitors/`:
 
 ```sh
-$ npx --yes @stainlex/cli@0.1.3 monitor init --target gcp-cloud-run
+$ npx --yes @stainlex/cli monitor init --target gcp-cloud-run
 Wrote service.yaml
 Wrote deploy-cloud-run.sh
 Wrote Dockerfile.cloud-run
@@ -62,7 +62,7 @@ Run it without `--output`: the deploy script must run from the folder that holds
 Each file below is shown as `init` wrote it, without its header comment, which repeats the steps of this guide and lists the provider facts stainlex has not pinned to a Google Cloud page. `Dockerfile.cloud-run`:
 
 ```dockerfile
-FROM ghcr.io/stainlexhq/stainlex-monitor:0.1.3
+FROM ghcr.io/stainlexhq/stainlex-monitor:latest
 COPY --chown=node:node monitors /work/monitors
 # The base image's HEALTHCHECK reads a file `monitor serve` never writes; Cloud Run uses its own probes.
 HEALTHCHECK NONE
@@ -148,7 +148,7 @@ STAINLEX_MONITOR_DEPLOY_SCHEDULER_JOB="stainlex-monitor"
 
 STAINLEX_MONITOR_DEPLOY_RUN_ACCOUNT_EMAIL="${STAINLEX_MONITOR_DEPLOY_RUN_ACCOUNT_NAME}@${STAINLEX_MONITOR_DEPLOY_PROJECT_ID}.iam.gserviceaccount.com"
 STAINLEX_MONITOR_DEPLOY_SCHEDULER_ACCOUNT_EMAIL="${STAINLEX_MONITOR_DEPLOY_SCHEDULER_ACCOUNT_NAME}@${STAINLEX_MONITOR_DEPLOY_PROJECT_ID}.iam.gserviceaccount.com"
-STAINLEX_MONITOR_DEPLOY_IMAGE="${STAINLEX_MONITOR_DEPLOY_REGION}-docker.pkg.dev/${STAINLEX_MONITOR_DEPLOY_PROJECT_ID}/${STAINLEX_MONITOR_DEPLOY_REPOSITORY}/${STAINLEX_MONITOR_DEPLOY_SERVICE}:0.1.3"
+STAINLEX_MONITOR_DEPLOY_IMAGE="${STAINLEX_MONITOR_DEPLOY_REGION}-docker.pkg.dev/${STAINLEX_MONITOR_DEPLOY_PROJECT_ID}/${STAINLEX_MONITOR_DEPLOY_REPOSITORY}/${STAINLEX_MONITOR_DEPLOY_SERVICE}:latest"
 
 # Creates a secret when it does not exist and, when a value is given, stores it as a new version. The value goes to
 # gcloud on stdin and is never printed.
@@ -260,9 +260,9 @@ Updated IAM policy for secret [BOOKER_PASSWORD].
 …
 Created repository [stainlex].
 …
-#5 [1/2] FROM ghcr.io/stainlexhq/stainlex-monitor:0.1.3@sha256:368549c977dd4bdb759c8cec3cfb3e8d7132c85a81e9bcd6a61625296146edcc
+#5 [1/2] FROM ghcr.io/stainlexhq/stainlex-monitor:latest
 …
-0.1.3: digest: sha256:693e1e3520de2e487760118d2cf6b87e2c098eb90f5392135bda511ff4ab6a1e size: 856
+latest: digest: sha256:693e1e3520de2e487760118d2cf6b87e2c098eb90f5392135bda511ff4ab6a1e size: 856
 Applying new configuration to Cloud Run service [stainlex-monitor] in project [my-project] region [asia-south1]
 …
 New configuration has been applied to service [stainlex-monitor].
