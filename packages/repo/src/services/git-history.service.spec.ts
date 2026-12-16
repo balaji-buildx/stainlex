@@ -145,6 +145,7 @@ describe('GitHistoryService reads for adoption preconditions', () => {
   const authorName = 'some-bot[bot]';
   const afterMs = Date.parse('2026-01-01T00:00:10Z');
   let repositoryPath: string;
+  let sameSecondCommit: string;
   let lateCommit: string;
 
   /** Commits an empty change authored and committed by `name` at `isoTime` on the current branch. */
@@ -160,7 +161,7 @@ describe('GitHistoryService reads for adoption preconditions', () => {
   beforeAll(() => {
     repositoryPath = createRepository(adoptionScratch, 'authors', 'generated', [['a.txt', 'a\n']]);
     commitAuthoredBy(authorName, '2026-01-01T00:00:09Z');
-    commitAuthoredBy(authorName, '2026-01-01T00:00:10Z');
+    sameSecondCommit = commitAuthoredBy(authorName, '2026-01-01T00:00:10Z');
     git(repositoryPath, ['checkout', '--quiet', '-b', 'other']);
     lateCommit = commitAuthoredBy(authorName, '2026-01-01T00:00:11Z');
     commitAuthoredBy('someone-else', '2026-01-01T00:05:00Z');
@@ -170,13 +171,48 @@ describe('GitHistoryService reads for adoption preconditions', () => {
     rmSync(adoptionScratch, { recursive: true, force: true });
   });
 
-  it('finds the newest commit one author wrote strictly after a time, on any branch', async () => {
+  it('finds the commits one author wrote strictly after a time, on any branch', async () => {
     await expect(
       history.listAuthoredCommitsAfter(repositoryPath, authorName, afterMs),
     ).resolves.toEqual([lateCommit]);
     await expect(
       history.listAuthoredCommitsAfter(repositoryPath, authorName, afterMs - 1000),
-    ).resolves.toEqual([lateCommit]);
+    ).resolves.toEqual([lateCommit, sameSecondCommit]);
+  });
+
+  it('leaves out a commit authored in the freeze second itself', async () => {
+    await expect(
+      history.listAuthoredCommitsAfter(
+        repositoryPath,
+        authorName,
+        Date.parse('2026-01-01T00:00:11Z'),
+      ),
+    ).resolves.toEqual([]);
+  });
+
+  it('still finds the genuine commit when a re-committed old one is listed ahead of it', async () => {
+    const edgePath = createRepository(adoptionScratch, 'recommitted', 'generated', [
+      ['a.txt', 'a\n'],
+    ]);
+    const commitAt = (authorDate: string, committerDate: string): string => {
+      git(
+        edgePath,
+        ['commit', '--quiet', '--allow-empty', '-m', `${authorDate} ${committerDate}`],
+        {
+          GIT_AUTHOR_NAME: authorName,
+          GIT_AUTHOR_DATE: authorDate,
+          GIT_COMMITTER_DATE: committerDate,
+        },
+      );
+      return git(edgePath, ['rev-parse', 'HEAD']);
+    };
+    const genuine = commitAt('2026-01-01T00:00:20Z', '2026-01-01T00:00:20Z');
+    // Authored before the freeze, re-committed after it and newer than the genuine commit.
+    commitAt('2026-01-01T00:00:05Z', '2026-01-01T00:00:30Z');
+
+    await expect(history.listAuthoredCommitsAfter(edgePath, authorName, afterMs)).resolves.toEqual([
+      genuine,
+    ]);
   });
 
   it('matches the author name exactly, not as a substring', async () => {
@@ -353,14 +389,14 @@ describe('GitHistoryService bounds the output of a mature repository', () => {
     ).resolves.toEqual([]);
   });
 
-  it('probes for one bot commit after the freeze', async () => {
+  it('bounds the bot probe by the freeze without a count limit', async () => {
     const runner = new LimitingProcessRunner();
     const { history } = new GitRepositoryService(runner, gitExecutable);
 
     await history.listAuthoredCommitsAfter(repositoryPath, botName, freezeMs);
 
     const probe = runner.requests.find(({ args }) => args.includes('--fixed-strings'));
-    expect(probe?.args).toEqual(expect.arrayContaining(['--max-count=1']));
+    expect(probe?.args).not.toContain('--max-count=1');
     expect(probe?.args).toContain(`--since=${String(freezeMs / 1000)}`);
   });
 

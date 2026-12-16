@@ -307,19 +307,22 @@ export class GitHistoryService {
    * @param authorName - the author's exact name; a name that only contains it does not match.
    * @param afterMs - the instant in milliseconds since the epoch; a commit authored at that second or
    *   earlier is left out.
-   * @returns the full hash of the newest commit git finds after the instant that passes the checks
-   *   below, as a list of one; empty when there is none.
-   * @throws GitCommandFailedException when git cannot run.
+   * @returns the full hash of every commit that passes the checks below, newest first by committer
+   *   date; empty when there is none.
+   * @throws GitCommandFailedException when git cannot run or the list is longer than the list limit.
    * @remarks
-   * - The caller needs to know whether the author wrote anything after the time, not every commit,
-   *   so git is asked for one: `--since` bounds the log by committer date and `--max-count=1` stops
-   *   it at the first match, so a mature repository's thousands of bot commits are never listed.
+   * - `--since` bounds the log by committer date to what came after the freeze, so the output is
+   *   only the commits written since, never a mature repository's whole bot history. It is read as a
+   *   list, so a list longer than the limit fails instead of being cut short.
+   * - No count limit is set: a commit authored before the time but re-committed after it (a rebase
+   *   or cherry-pick) can be listed ahead of a genuine one, and stopping at the first line would
+   *   then miss the genuine one.
    * - The author date is read, not the committer date, because a cherry-pick keeps the first and
    *   moves the second: an old bot commit copied onto another branch after the freeze is not the bot
    *   writing. The committer date is never earlier than the author date, so `--since` never drops a
    *   commit the author date would keep; the exact name and the author date are checked here on
-   *   the line git returns. Git's own `--author` filter only narrows the log (as a fixed string).
-   *   Git records whole seconds.
+   *   each line. Git's own `--author` filter only narrows the log (as a fixed string). Git records
+   *   whole seconds.
    */
   async listAuthoredCommitsAfter(
     repositoryPath: string,
@@ -332,7 +335,6 @@ export class GitHistoryService {
       '--remotes',
       '--fixed-strings',
       `--since=${String(Math.floor(afterMs / 1000))}`,
-      '--max-count=1',
       `--author=${authorName}`,
       '--format=%H%x09%an%x09%at',
     ];
@@ -521,7 +523,6 @@ export class GitHistoryService {
     return this.commands.readSucceeding(repositoryPath, [
       'log',
       '--first-parent',
-      '--max-count=1',
       `--grep=^${trailerKey}: `,
       `--format=${format}`,
       tip,
