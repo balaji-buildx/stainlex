@@ -429,7 +429,7 @@ describe('BaselineCompileCheckService', () => {
   });
 
   it(
-    'runs go vet and a no-match go test over a baseline test whose method was renamed',
+    'runs go vet and a no-match go test offline over a baseline test whose method was renamed',
     async () => {
       requireGo();
       const goFiles = (method: string): Record<string, string> => ({
@@ -442,7 +442,7 @@ describe('BaselineCompileCheckService', () => {
         { ...goFiles('Make'), 'client_test.go': goTest },
         goFiles('Send'),
       );
-      const { service, collector } = createService();
+      const { service, runner, collector } = createService();
 
       const outcome = await service.check(
         {
@@ -463,6 +463,10 @@ describe('BaselineCompileCheckService', () => {
           message: 'client.Messages.Make undefined (type *Messages has no field or method Make)',
         },
       ]);
+      // A module the machine's cache lacks must fail, never be downloaded (P8, task 1304's go.sum).
+      const goRuns = runner.requests.filter(({ args }) => args[0] === 'vet' || args[0] === 'test');
+      expect(goRuns).not.toEqual([]);
+      expect(goRuns.filter(({ environment }) => environment.GOPROXY !== 'off')).toEqual([]);
     },
     goColdBuildTimeoutMs,
   );
