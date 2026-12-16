@@ -397,6 +397,7 @@ describe('GitHistoryService bounds the output of a mature repository', () => {
 
     const probe = runner.requests.find(({ args }) => args.includes('--fixed-strings'));
     expect(probe?.args).not.toContain('--max-count=1');
+    expect(probe?.outputLimitChars).toBe(gitListLimitChars);
     expect(probe?.args).toContain(`--since=${String(freezeMs / 1000)}`);
   });
 

@@ -338,12 +338,13 @@ export class GitHistoryService {
       `--author=${authorName}`,
       '--format=%H%x09%an%x09%at',
     ];
-    const outcome = await this.commands.runGit(
+    const outcome = await this.commands.runGitList(
       repositoryPath,
       gitArguments,
       this.commands.pinDiscovery(repositoryPath),
     );
     this.commands.assertSucceeded(repositoryPath, gitArguments, outcome);
+    this.assertListComplete(repositoryPath, gitArguments, outcome.isOutputCut);
     return outcome.stdout
       .split(/\r?\n/)
       .map((line) => line.split('\t'))
@@ -523,6 +524,7 @@ export class GitHistoryService {
     return this.commands.readSucceeding(repositoryPath, [
       'log',
       '--first-parent',
+      '--max-count=1',
       `--grep=^${trailerKey}: `,
       `--format=${format}`,
       tip,
