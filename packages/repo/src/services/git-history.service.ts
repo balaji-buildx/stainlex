@@ -186,7 +186,7 @@ export class GitHistoryService {
       this.resolveRevision(repositoryPath, head),
     ]);
     const gitArguments = ['cherry', ...commits];
-    const outcome = await this.commands.runGit(repositoryPath, gitArguments, {});
+    const outcome = await this.commands.runGitList(repositoryPath, gitArguments, {});
     this.commands.assertSucceeded(repositoryPath, gitArguments, outcome);
     this.assertListComplete(repositoryPath, gitArguments, outcome.isOutputCut);
     return outcome.stdout
@@ -285,12 +285,13 @@ export class GitHistoryService {
    */
   async listBranchRefs(repositoryPath: string): Promise<readonly string[]> {
     const gitArguments = ['for-each-ref', '--format=%(refname)', 'refs/heads', 'refs/remotes'];
-    const outcome = await this.commands.runGit(
+    const outcome = await this.commands.runGitList(
       repositoryPath,
       gitArguments,
       this.commands.pinDiscovery(repositoryPath),
     );
     this.commands.assertSucceeded(repositoryPath, gitArguments, outcome);
+    this.assertListComplete(repositoryPath, gitArguments, outcome.isOutputCut);
     return outcome.stdout
       .trim()
       .split(/\r?\n/)
@@ -306,14 +307,19 @@ export class GitHistoryService {
    * @param authorName - the author's exact name; a name that only contains it does not match.
    * @param afterMs - the instant in milliseconds since the epoch; a commit authored at that second or
    *   earlier is left out.
-   * @returns the full hashes, in git's order; empty when there is none.
-   * @throws GitCommandFailedException when git cannot run, or the list is longer than the kept
-   *   output.
+   * @returns the full hash of the newest commit git finds after the instant that passes the checks
+   *   below, as a list of one; empty when there is none.
+   * @throws GitCommandFailedException when git cannot run.
    * @remarks
-   * The author date is read, not the committer date, because a cherry-pick keeps the first and
-   * moves the second: an old bot commit copied onto another branch after the freeze is not the bot
-   * writing. Git's own `--author` filter only narrows the log (as a fixed string); the exact name
-   * and the time are checked here. Git records whole seconds.
+   * - The caller needs to know whether the author wrote anything after the time, not every commit,
+   *   so git is asked for one: `--since` bounds the log by committer date and `--max-count=1` stops
+   *   it at the first match, so a mature repository's thousands of bot commits are never listed.
+   * - The author date is read, not the committer date, because a cherry-pick keeps the first and
+   *   moves the second: an old bot commit copied onto another branch after the freeze is not the bot
+   *   writing. The committer date is never earlier than the author date, so `--since` never drops a
+   *   commit the author date would keep; the exact name and the author date are checked here on
+   *   the line git returns. Git's own `--author` filter only narrows the log (as a fixed string).
+   *   Git records whole seconds.
    */
   async listAuthoredCommitsAfter(
     repositoryPath: string,
@@ -325,6 +331,8 @@ export class GitHistoryService {
       '--branches',
       '--remotes',
       '--fixed-strings',
+      `--since=${String(Math.floor(afterMs / 1000))}`,
+      '--max-count=1',
       `--author=${authorName}`,
       '--format=%H%x09%an%x09%at',
     ];
@@ -334,7 +342,6 @@ export class GitHistoryService {
       this.commands.pinDiscovery(repositoryPath),
     );
     this.commands.assertSucceeded(repositoryPath, gitArguments, outcome);
-    this.assertListComplete(repositoryPath, gitArguments, outcome.isOutputCut);
     return outcome.stdout
       .split(/\r?\n/)
       .map((line) => line.split('\t'))
@@ -371,7 +378,7 @@ export class GitHistoryService {
     const noLocks = { ...pinned, ...noOptionalWritesEnvironment };
     const hasChanges = await this.hasTrackedChanges(repositoryPath, noLocks);
     const untrackedArguments = ['ls-files', '--others', '--exclude-standard'];
-    const untrackedOutcome = await this.commands.runGit(
+    const untrackedOutcome = await this.commands.runGitList(
       repositoryPath,
       untrackedArguments,
       noLocks,

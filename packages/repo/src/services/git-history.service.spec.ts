@@ -10,7 +10,8 @@ import type {
 } from '@stainlex/writer-kit';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { gitFileLimitChars } from '../constants/git-command-limits.constant.js';
+import { gitFileLimitChars, gitListLimitChars } from '../constants/git-command-limits.constant.js';
+import { gitIdentityEnvironment } from '../constants/git-identity.constant.js';
 import { GitCommandFailedException } from '../exceptions/git-command-failed.exception.js';
 import { GitFileTooLongException } from '../exceptions/git-file-too-long.exception.js';
 import { RevisionNotFoundException } from '../exceptions/revision-not-found.exception.js';
@@ -145,13 +146,13 @@ describe('GitHistoryService reads for adoption preconditions', () => {
   const afterMs = Date.parse('2026-01-01T00:00:10Z');
   let repositoryPath: string;
   let lateCommit: string;
-  let sameSecondCommit: string;
 
-  /** Commits an empty change authored by `name` at `isoTime` on the current branch. */
+  /** Commits an empty change authored and committed by `name` at `isoTime` on the current branch. */
   function commitAuthoredBy(name: string, isoTime: string): string {
     git(repositoryPath, ['commit', '--quiet', '--allow-empty', '-m', `${name} ${isoTime}`], {
       GIT_AUTHOR_NAME: name,
       GIT_AUTHOR_DATE: isoTime,
+      GIT_COMMITTER_DATE: isoTime,
     });
     return git(repositoryPath, ['rev-parse', 'HEAD']);
   }
@@ -159,7 +160,7 @@ describe('GitHistoryService reads for adoption preconditions', () => {
   beforeAll(() => {
     repositoryPath = createRepository(adoptionScratch, 'authors', 'generated', [['a.txt', 'a\n']]);
     commitAuthoredBy(authorName, '2026-01-01T00:00:09Z');
-    sameSecondCommit = commitAuthoredBy(authorName, '2026-01-01T00:00:10Z');
+    commitAuthoredBy(authorName, '2026-01-01T00:00:10Z');
     git(repositoryPath, ['checkout', '--quiet', '-b', 'other']);
     lateCommit = commitAuthoredBy(authorName, '2026-01-01T00:00:11Z');
     commitAuthoredBy('someone-else', '2026-01-01T00:05:00Z');
@@ -169,13 +170,13 @@ describe('GitHistoryService reads for adoption preconditions', () => {
     rmSync(adoptionScratch, { recursive: true, force: true });
   });
 
-  it('lists the commits one author wrote strictly after a time, on any branch', async () => {
+  it('finds the newest commit one author wrote strictly after a time, on any branch', async () => {
     await expect(
       history.listAuthoredCommitsAfter(repositoryPath, authorName, afterMs),
     ).resolves.toEqual([lateCommit]);
     await expect(
       history.listAuthoredCommitsAfter(repositoryPath, authorName, afterMs - 1000),
-    ).resolves.toEqual(expect.arrayContaining([sameSecondCommit, lateCommit]));
+    ).resolves.toEqual([lateCommit]);
   });
 
   it('matches the author name exactly, not as a substring', async () => {
@@ -287,5 +288,90 @@ describe('GitHistoryService.readFileAt reads whole files', () => {
     await expect(history.readFileAt(repositoryPath, 'main', 'huge.txt')).rejects.toThrow(
       'main:huge.txt',
     );
+  });
+});
+
+/**
+ * Passes every command to a real git, except `git cherry`, whose output it reports as cut, as the
+ * runner does for a list longer than the limit it was given.
+ */
+class CherryCutProcessRunner implements IProcessRunner {
+  readonly requests: IChildProcessRequest[] = [];
+  private readonly real = new LimitingProcessRunner();
+
+  async run(request: IChildProcessRequest): Promise<IChildProcessOutcome> {
+    this.requests.push(request);
+    const outcome = await this.real.run(request);
+    return request.args.includes('cherry') ? { ...outcome, isOutputCut: true } : outcome;
+  }
+}
+
+describe('GitHistoryService bounds the output of a mature repository', () => {
+  const matureScratch = mkdtempSync(join(tmpdir(), 'stainlex-git-mature-'));
+  const botName = 'some-bot[bot]';
+  const freezeMs = Date.parse('2026-01-01T00:00:00Z');
+  const botCommitCount = 1_000;
+  let repositoryPath: string;
+
+  /** Writes `botCommitCount` empty commits authored by the bot, all before the freeze, with one `git fast-import`. */
+  function importBotCommits(): void {
+    const stream = Array.from({ length: botCommitCount }, (_, index) => {
+      const seconds = Math.floor(freezeMs / 1000) - 10_000 + index;
+      const message = `chore: regenerate the generated sources of the client library ${String(index)}`;
+      return [
+        'commit refs/heads/generated',
+        `author ${botName} <bot@example.com> ${String(seconds)} +0000`,
+        `committer ${botName} <bot@example.com> ${String(seconds)} +0000`,
+        `data ${String(message.length)}`,
+        message,
+        '',
+      ].join('\n');
+    }).join('\n');
+    spawnSync(gitExecutable, ['fast-import', '--quiet'], {
+      cwd: repositoryPath,
+      env: gitIdentityEnvironment,
+      input: stream,
+    });
+  }
+
+  beforeAll(() => {
+    repositoryPath = createRepository(matureScratch, 'mature', 'main', [['a.txt', 'a\n']]);
+    importBotCommits();
+  });
+
+  afterAll(() => {
+    rmSync(matureScratch, { recursive: true, force: true });
+  });
+
+  it('adopts a repository whose bot history is longer than the list limit', async () => {
+    const runner = new LimitingProcessRunner();
+    const { history } = new GitRepositoryService(runner, gitExecutable);
+    expect(git(repositoryPath, ['rev-list', '--count', 'generated'])).toBe(String(botCommitCount));
+
+    await expect(
+      history.listAuthoredCommitsAfter(repositoryPath, botName, freezeMs),
+    ).resolves.toEqual([]);
+  });
+
+  it('probes for one bot commit after the freeze', async () => {
+    const runner = new LimitingProcessRunner();
+    const { history } = new GitRepositoryService(runner, gitExecutable);
+
+    await history.listAuthoredCommitsAfter(repositoryPath, botName, freezeMs);
+
+    const probe = runner.requests.find(({ args }) => args.includes('--fixed-strings'));
+    expect(probe?.args).toEqual(expect.arrayContaining(['--max-count=1']));
+    expect(probe?.args).toContain(`--since=${String(freezeMs / 1000)}`);
+  });
+
+  it('fails honestly above the list limit', async () => {
+    const runner = new CherryCutProcessRunner();
+    const { history } = new GitRepositoryService(runner, gitExecutable);
+
+    await expect(
+      history.listUnintegratedCommits(repositoryPath, 'main', 'generated'),
+    ).rejects.toThrow('its output was too long');
+    const cherry = runner.requests.find(({ args }) => args.includes('cherry'));
+    expect(cherry?.outputLimitChars).toBe(gitListLimitChars);
   });
 });
