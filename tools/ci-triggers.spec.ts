@@ -44,12 +44,16 @@ describe('cancel-closed-pr.yml', () => {
     readFileSync(join(repositoryRoot, '.github/workflows/cancel-closed-pr.yml'), 'utf8'),
   ) as IWorkflowTriggers;
 
-  it('runs only when a PR closes, may cancel runs, and skips a fork', () => {
+  it('runs only when a PR closes, may cancel runs, and skips a fork, main and develop', () => {
     expect(cancel.on).toEqual({ pull_request: { types: ['closed'] } });
     expect(cancel.permissions).toEqual({ actions: 'write' });
     expect(cancel.jobs.cancel?.if).toBe(
-      'github.event.pull_request.head.repo.full_name == github.repository',
+      "github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != 'main' && github.head_ref != 'develop'",
     );
+  });
+
+  it('cancels only CI runs', () => {
+    expect(cancel.jobs.cancel?.steps?.[0]?.run).toContain('--workflow ci.yml');
   });
 
   it('never cancels its own run', () => {
