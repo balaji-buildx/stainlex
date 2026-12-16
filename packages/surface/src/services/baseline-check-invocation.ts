@@ -8,10 +8,10 @@ import {
   type IProcessRunner,
   type IToolchain,
   type IToolCommand,
+  pyrightGoldenToolchainVersion,
   ToolchainKind,
 } from '@stainlex/writer-kit';
 
-import { pinnedPyrightVersion } from '../constants/pyright-toolchain.constant.js';
 import { BaselineCheckUnavailableException } from '../exceptions/baseline-check-unavailable.exception.js';
 import type { IBaselineCheckLimits } from '../interfaces/i-baseline-check-limits.js';
 import type { IToolInvocation } from '../interfaces/i-tool-invocation.js';
@@ -135,7 +135,7 @@ export function buildPyrightMismatchDiagnostic(
   target: string,
   foundVersion: string | null,
 ): IDiagnostic | null {
-  if (foundVersion === pinnedPyrightVersion) {
+  if (foundVersion === pyrightGoldenToolchainVersion) {
     return null;
   }
   const found =
@@ -145,7 +145,7 @@ export function buildPyrightMismatchDiagnostic(
   return {
     code: 'Toolchain/VersionMismatch',
     severity: DiagnosticSeverity.warning,
-    message: `The baseline check runs ${found}, not the pinned pyright ${pinnedPyrightVersion}, so its errors may differ from the pinned version's; only the errors the base output does not have are reported.`,
+    message: `The baseline check runs ${found}, not the pinned pyright ${pyrightGoldenToolchainVersion}, so its errors may differ from the pinned version's; only the errors the baseline does not have are reported.`,
     location: { spec: null, config: null, surface: null },
     target,
     fix: null,

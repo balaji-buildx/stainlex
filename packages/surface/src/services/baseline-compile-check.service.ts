@@ -117,10 +117,11 @@ function hideScratchDirectories(output: string, directories: readonly string[]):
  *   including a failed check.
  * - An error outside the baseline's test files, such as one in the new SDK's own code, is not a
  *   baseline failure and is not reported here; the build's own check step reports it.
- * - A test error the base output has too, under the same file, symbol and message, is no break
- *   (M18 decision H-2 (d)): the toolchain made it, not the change, as a newer pyright flagging the
+ * - A test error the baseline has too, under the same file, symbol and message, is no break (M18
+ *   decision H-2 (d)): the toolchain made it, not the change, as a newer pyright flagging the
  *   baseline's `contextlib.contextmanager` did for `diff --breaking HEAD HEAD`. So when the new
- *   output fails a test, the same commands run on the base output with its own tests too.
+ *   output fails a test, the same commands run on the baseline with its own tests too, unless the
+ *   request builds check-only configs (TypeScript).
  */
 export class BaselineCompileCheckService {
   /**
@@ -185,8 +186,9 @@ export class BaselineCompileCheckService {
    * may be an earlier build's output, so no repository is needed.
    *
    * @param request - the target, its reader, the new output and the commands.
-   * @param baselineDirectory - the directory holding the baseline's tree: the base output with its
-   *   tests, which the same commands check when the new output fails a test.
+   * @param baselineDirectory - the directory holding the baseline's tree with its tests (the base
+   *   output, or the SDK repository's baseline), which the same commands check when the new output
+   *   fails a test and the request builds no check-only configs.
    * @param collector - receives one `Toolchain/VersionMismatch` (a Warning) when the check's pyright
    *   is not the pinned one, and one `Breaking/BaselineTestFailed` (an Error) per test failing on the
    *   new output alone.
@@ -319,15 +321,27 @@ export class BaselineCompileCheckService {
   }
 
   /**
-   * Drops the new output's failures that the base output has too, under the same file, symbol and
-   * message. The base check runs only when the new output fails a test, so a clean check costs no
-   * second run. A failure with no file (a crash, a config error) is never dropped.
+   * Drops the new output's failures that the baseline has too, under the same file, symbol and
+   * message. The baseline check runs only when the new output fails a test, so a clean check costs
+   * no second run. A failure with no file (a crash, a config error) is never dropped.
    *
-   * @param request - the reader, the commands and how they are scoped.
-   * @param baselineDirectory - the base output, with its tests.
+   * @remarks
+   * - A request with check-only configs (TypeScript) is never compared: its configs are built from
+   *   the new SDK's model, so laid over the baseline they would fail it the way they fail the new
+   *   output (a renamed package) and excuse a real break. `adopt`'s parity check 1 skips the
+   *   baseline's own compile for the same reason. Its type checker is stainlex's own, so it has no
+   *   pyright-style drift to excuse.
+   * - A baseline run that cannot start, runs past its limit or prints output the reader cannot read
+   *   aborts the target with the exception below; it never falls back to reporting the new output's
+   *   failures unfiltered, so a broken comparison is never mistaken for a clean one.
+   *
+   * @param request - the reader, the commands, how they are scoped and whether it builds configs.
+   * @param baselineDirectory - the baseline's tree, with its tests.
    * @param files - the baseline's test files.
    * @param headFailures - what the new output fails.
-   * @returns the failures the base output does not have, in their order.
+   * @returns the failures the baseline does not have, in their order.
+   * @throws BaselineCheckUnavailableException when the baseline run cannot start or runs past its limit.
+   * @throws BaselineCheckOutputUnreadableException when the reader cannot read the baseline run's output.
    */
   private async dropBaseFailures(
     request: IBaselineCheckRequest,
@@ -335,7 +349,9 @@ export class BaselineCompileCheckService {
     files: readonly IScratchFile[],
     headFailures: readonly IBaselineTestFailure[],
   ): Promise<IBaselineTestFailure[]> {
-    if (!headFailures.some(({ testFile }) => testFile !== null)) {
+    const isComparable =
+      request.buildConfigFiles === null && headFailures.some(({ testFile }) => testFile !== null);
+    if (!isComparable) {
       return [...headFailures];
     }
     const baseFailures = await this.listFailuresOver(request, baselineDirectory, files);

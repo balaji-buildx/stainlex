@@ -13,6 +13,7 @@ export {
   goGoldenToolchainVersion,
   goOfflineEnvironment,
 } from './constants/go-toolchain.constant.js';
+export { pyrightGoldenToolchainVersion } from './constants/pyright-toolchain.constant.js';
 export { isStreamRead } from './constants/mock-unserved-operation.constant.js';
 export {
   observedCheckoutActionReference,
