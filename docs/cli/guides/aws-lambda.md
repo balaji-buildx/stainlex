@@ -11,7 +11,7 @@ This guide deploys API monitoring with EventBridge Scheduler and AWS Lambda. `st
 
 Why monitor from Lambda, and when another runner fits better: [API monitoring on AWS Lambda](https://stainlex.dev/api-monitoring-aws-lambda).
 
-**What was run for real.** Every `stainlex` command and output below comes from the released CLI, `@stainlex/cli@0.1.3`, run on 2026-12-15 on Windows. The generated template passed `sam validate --lint` (SAM CLI 1.175.0) and `cfn-lint` 1.63.0. Nothing was deployed to AWS: the `sam` and `aws` steps follow AWS's documentation, and their output is not shown.
+**What was run for real.** Every `stainlex` command and output below comes from the released CLI, `@stainlex/cli`, run on 2026-12-15 on Windows. The generated template passed `sam validate --lint` (SAM CLI 1.175.0) and `cfn-lint` 1.63.0. Nothing was deployed to AWS: the `sam` and `aws` steps follow AWS's documentation, and their output is not shown.
 
 ## How EventBridge Scheduler triggers the Lambda
 
@@ -55,13 +55,13 @@ PASS posts-contract (267 ms)
 Lambda runs Linux on x86-64, so a bundle with scripts needs that Deno, whatever machine you bundle on. Without it, `bundle` stops and says what to run:
 
 ```sh
-$ npx --yes @stainlex/cli@0.1.3 monitor bundle --target aws-lambda
+$ npx --yes @stainlex/cli monitor bundle --target aws-lambda
 error Monitor/BundleScriptUnsupported
   No Deno is at C:\Users\me\AppData\Local\stainlex\deno\2.9.8\linux-x64\deno, and the aws-lambda layer runs the checks' scripts with it. Run `stainlex monitor setup --platform linux-x64`, or set STAINLEX_TOOLCHAIN_DENO to a Linux x64 Deno.
 ```
 
 ```sh
-$ npx --yes @stainlex/cli@0.1.3 monitor setup --platform linux-x64
+$ npx --yes @stainlex/cli monitor setup --platform linux-x64
 fetching https://github.com/denoland/deno/releases/download/v2.9.8/deno-x86_64-unknown-linux-gnu.zip
 …
 Deno: C:\Users\me\AppData\Local\stainlex\deno\2.9.8\linux-x64\deno
@@ -73,7 +73,7 @@ If none of your checks has a script, skip this step.
 ## Step 2: bundle the checks for AWS Lambda
 
 ```sh
-$ npx --yes @stainlex/cli@0.1.3 monitor bundle --target aws-lambda
+$ npx --yes @stainlex/cli monitor bundle --target aws-lambda
 Wrote dist/monitor-aws-lambda/bundle-summary.json
 Wrote dist/monitor-aws-lambda/function/index.mjs
 Wrote dist/monitor-aws-lambda/function/monitor-data.mjs
@@ -94,7 +94,7 @@ Script fetches are not bounded and are not included in that count.
 ## Step 3: generate the SAM template next to the bundle
 
 ```sh
-$ npx --yes @stainlex/cli@0.1.3 monitor init --target aws-lambda --output dist/monitor-aws-lambda
+$ npx --yes @stainlex/cli monitor init --target aws-lambda --output dist/monitor-aws-lambda
 Wrote dist/monitor-aws-lambda/template.yaml
 ```
 
