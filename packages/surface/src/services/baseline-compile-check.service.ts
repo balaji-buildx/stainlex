@@ -4,11 +4,12 @@ import { basename, dirname, join, resolve } from 'node:path';
 
 import { type DiagnosticCollector, DiagnosticSeverity } from '@stainlex/diagnostics';
 import type { GitRepositoryService } from '@stainlex/repo';
-import type {
-  IChildProcessOutcome,
-  IProcessRunner,
-  IToolchain,
-  IToolCommand,
+import {
+  type IChildProcessOutcome,
+  type IProcessRunner,
+  type IToolchain,
+  type IToolCommand,
+  ToolchainKind,
 } from '@stainlex/writer-kit';
 
 import { scratchSeedExclusions } from '../constants/scratch-seed.constant.js';
@@ -24,7 +25,11 @@ import type { IScratchCheckRun } from '../interfaces/i-scratch-check-run.js';
 import type { IUnblamedFailureSource } from '../interfaces/i-unblamed-failure-source.js';
 import type { IScratchFile } from '../interfaces/i-scratch-file.js';
 import type { ISurfaceReader } from '../ports/surface-reader.port.js';
-import { resolveToolInvocation } from './baseline-check-invocation.js';
+import {
+  buildPyrightMismatchDiagnostic,
+  readPyrightVersion,
+  resolveToolInvocation,
+} from './baseline-check-invocation.js';
 import {
   readBaselineTestFiles,
   toForwardSlashes,
@@ -53,6 +58,18 @@ function compareFailures(left: IBaselineTestFailure, right: IBaselineTestFailure
   ];
   const decided = keys.map(([a, b]) => compareOrdinal(a, b)).find((order) => order !== 0);
   return decided ?? 0;
+}
+
+/**
+ * Keys a failure by its file, symbol and message, the identity under which a failure is kept once
+ * and under which a head failure matches a base one. The symbol stands in for the rule: each reader
+ * derives it from the rule and the message.
+ *
+ * @param failure - the failure.
+ * @returns the key.
+ */
+function toFailureKey({ testFile, symbol, message }: IBaselineTestFailure): string {
+  return JSON.stringify([testFile, symbol, message]);
 }
 
 /**
@@ -100,6 +117,11 @@ function hideScratchDirectories(output: string, directories: readonly string[]):
  *   including a failed check.
  * - An error outside the baseline's test files, such as one in the new SDK's own code, is not a
  *   baseline failure and is not reported here; the build's own check step reports it.
+ * - A test error the baseline has too, under the same file, symbol and message, is no break (M18
+ *   decision H-2 (d)): the toolchain made it, not the change, as a newer pyright flagging the
+ *   baseline's `contextlib.contextmanager` did for `diff --breaking HEAD HEAD`. So when the new
+ *   output fails a test, the same commands run on the baseline with its own tests too, unless the
+ *   request builds check-only configs (TypeScript).
  */
 export class BaselineCompileCheckService {
   /**
@@ -120,7 +142,9 @@ export class BaselineCompileCheckService {
    *
    * @param request - the target, its reader, the repository, the new output and the commands.
    * @param collector - receives `Breaking/BaselineMissing` (a Note) when the repository has no
-   *   baseline, and one `Breaking/BaselineTestFailed` (an Error) per failing test.
+   *   baseline, one `Toolchain/VersionMismatch` (a Warning) when the check's pyright is not the
+   *   pinned one, and one `Breaking/BaselineTestFailed` (an Error) per test failing on the new output
+   *   alone.
    * @returns what was checked and what failed.
    * @throws BaselineCheckUnavailableException when a command cannot start or runs past its limit.
    * @throws ToolchainNotFoundException when a command's toolchain is not on the machine.
@@ -157,13 +181,18 @@ export class BaselineCompileCheckService {
   }
 
   /**
-   * Checks a target's baseline tests, read from a directory, against a new build's output. The
-   * directory is only read: it may be an earlier build's output, so no repository is needed.
+   * Checks a target's baseline tests, read from a directory, against a new build's output, and
+   * reports only the failures the baseline's own tree does not have. The directory is only read: it
+   * may be an earlier build's output, so no repository is needed.
    *
    * @param request - the target, its reader, the new output and the commands.
-   * @param baselineDirectory - the directory holding the baseline's tree.
-   * @param collector - receives one `Breaking/BaselineTestFailed` (an Error) per failing test.
-   * @returns what was checked and what failed; `baselineRevision` is `null`.
+   * @param baselineDirectory - the directory holding the baseline's tree with its tests (the base
+   *   output, or the SDK repository's baseline), which the same commands check when the new output
+   *   fails a test and the request builds no check-only configs.
+   * @param collector - receives one `Toolchain/VersionMismatch` (a Warning) when the check's pyright
+   *   is not the pinned one, and one `Breaking/BaselineTestFailed` (an Error) per test failing on the
+   *   new output alone.
+   * @returns what was checked and what failed on the new output alone; `baselineRevision` is `null`.
    * @throws BaselineCheckUnavailableException when a command cannot start or runs past its limit.
    * @throws ToolchainNotFoundException when a command's toolchain is not on the machine.
    * @throws BaselineCheckOutputUnreadableException when the reader cannot read a tool's output.
@@ -174,15 +203,9 @@ export class BaselineCompileCheckService {
     collector: DiagnosticCollector,
   ): Promise<IBaselineCompileOutcome> {
     const files = await readBaselineTestFiles(baselineDirectory, request.reader.baselineTests);
-    const checkedFiles = files.map((file) => file.path);
-    const run = await this.runInScratch({
-      seedDirectory: request.newOutputDirectory,
-      files,
-      buildConfigFiles: request.buildConfigFiles,
-      commands: request.checkCommands,
-      commandScope: request.commandScope,
-    });
-    const failures = this.listFailures(request, run, new Set(checkedFiles));
+    await this.warnOnUnpinnedPyright(request, collector);
+    const headFailures = await this.listFailuresOver(request, request.newOutputDirectory, files);
+    const failures = await this.dropBaseFailures(request, baselineDirectory, files, headFailures);
     for (const failure of failures) {
       collector.add({
         code: 'Breaking/BaselineTestFailed',
@@ -193,7 +216,27 @@ export class BaselineCompileCheckService {
         fix: null,
       });
     }
-    return { baselineRevision: null, checkedFiles, failures };
+    return { baselineRevision: null, checkedFiles: files.map((file) => file.path), failures };
+  }
+
+  /**
+   * Lists a target's baseline tests, read from a directory, that fail against a new build's output,
+   * whether or not the baseline's own tree fails them too, and raises nothing: for a caller that
+   * compares against the baseline itself, as `adopt`'s parity check 1 does.
+   *
+   * @param request - the target, its reader, the new output and the commands.
+   * @param baselineDirectory - the directory holding the baseline's tree.
+   * @returns the failing tests, each once, sorted by file, symbol and message.
+   * @throws BaselineCheckUnavailableException when a command cannot start or runs past its limit.
+   * @throws ToolchainNotFoundException when a command's toolchain is not on the machine.
+   * @throws BaselineCheckOutputUnreadableException when the reader cannot read a tool's output.
+   */
+  async listTestFailures(
+    request: IBaselineCheckRequest,
+    baselineDirectory: string,
+  ): Promise<IBaselineTestFailure[]> {
+    const files = await readBaselineTestFiles(baselineDirectory, request.reader.baselineTests);
+    return this.listFailuresOver(request, request.newOutputDirectory, files);
   }
 
   /**
@@ -228,6 +271,94 @@ export class BaselineCompileCheckService {
       await rm(scratchDirectory, { recursive: true, force: true });
       await rm(configDirectory, { recursive: true, force: true });
     }
+  }
+
+  /**
+   * Raises one `Toolchain/VersionMismatch` Warning when the request checks with pyright and the
+   * pyright found is not the pinned one (M18 decision H-2 (d)): the check still runs on it, and the
+   * Warning says why its errors may differ from the pinned version's.
+   *
+   * @param request - the target the Warning names, and the commands, read for a pyright one.
+   * @param collector - receives the Warning.
+   * @throws ToolchainNotFoundException when pyright is not on the machine.
+   */
+  private async warnOnUnpinnedPyright(
+    request: IBaselineCheckRequest,
+    collector: DiagnosticCollector,
+  ): Promise<void> {
+    if (!request.checkCommands.some(({ toolchain }) => toolchain === ToolchainKind.pyright)) {
+      return;
+    }
+    const foundVersion = await readPyrightVersion(this.toolchain, this.runner, this.limits);
+    const warning = buildPyrightMismatchDiagnostic(request.target, foundVersion);
+    if (warning !== null) {
+      collector.add(warning);
+    }
+  }
+
+  /**
+   * Lays test files over a seed in a scratch directory, runs the request's commands there and lists
+   * the failures in those files.
+   *
+   * @param request - the reader, the commands and how they are scoped.
+   * @param seedDirectory - the SDK the tests are checked against: the new output or the base's.
+   * @param files - the baseline's test files.
+   * @returns the failing tests, each once, sorted by file, symbol and message.
+   */
+  private async listFailuresOver(
+    request: IBaselineCheckRequest,
+    seedDirectory: string,
+    files: readonly IScratchFile[],
+  ): Promise<IBaselineTestFailure[]> {
+    const run = await this.runInScratch({
+      seedDirectory,
+      files,
+      buildConfigFiles: request.buildConfigFiles,
+      commands: request.checkCommands,
+      commandScope: request.commandScope,
+    });
+    return this.listFailures(request, run, new Set(files.map((file) => file.path)));
+  }
+
+  /**
+   * Drops the new output's failures that the baseline has too, under the same file, symbol and
+   * message. The baseline check runs only when the new output fails a test, so a clean check costs
+   * no second run. A failure with no file (a crash, a config error) is never dropped.
+   *
+   * @remarks
+   * - A request with check-only configs (TypeScript) is never compared: its configs are built from
+   *   the new SDK's model, so laid over the baseline they would fail it the way they fail the new
+   *   output (a renamed package) and excuse a real break. `adopt`'s parity check 1 skips the
+   *   baseline's own compile for the same reason. Its type checker is stainlex's own, so it has no
+   *   pyright-style drift to excuse.
+   * - A baseline run that cannot start, runs past its limit or prints output the reader cannot read
+   *   aborts the target with the exception below; it never falls back to reporting the new output's
+   *   failures unfiltered, so a broken comparison is never mistaken for a clean one.
+   *
+   * @param request - the reader, the commands, how they are scoped and whether it builds configs.
+   * @param baselineDirectory - the baseline's tree, with its tests.
+   * @param files - the baseline's test files.
+   * @param headFailures - what the new output fails.
+   * @returns the failures the baseline does not have, in their order.
+   * @throws BaselineCheckUnavailableException when the baseline run cannot start or runs past its limit.
+   * @throws BaselineCheckOutputUnreadableException when the reader cannot read the baseline run's output.
+   */
+  private async dropBaseFailures(
+    request: IBaselineCheckRequest,
+    baselineDirectory: string,
+    files: readonly IScratchFile[],
+    headFailures: readonly IBaselineTestFailure[],
+  ): Promise<IBaselineTestFailure[]> {
+    const isComparable =
+      request.buildConfigFiles === null && headFailures.some(({ testFile }) => testFile !== null);
+    if (!isComparable) {
+      return [...headFailures];
+    }
+    const baseFailures = await this.listFailuresOver(request, baselineDirectory, files);
+    const baseKeys = new Set(baseFailures.map(toFailureKey));
+    return headFailures.filter(
+      (failure) => failure.testFile === null || !baseKeys.has(toFailureKey(failure)),
+    );
   }
 
   /**
@@ -284,10 +415,7 @@ export class BaselineCompileCheckService {
         failures.push(this.describeUnblamedFailure(executable, outcome, { run, parsed }));
       }
       for (const failure of failures) {
-        failureByKey.set(
-          JSON.stringify([failure.testFile, failure.symbol, failure.message]),
-          failure,
-        );
+        failureByKey.set(toFailureKey(failure), failure);
       }
     });
     return [...failureByKey.values()].sort(compareFailures);
