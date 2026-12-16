@@ -66,6 +66,8 @@ import { TypesModuleService } from './services/types-module.service.js';
  *   names the writer, its profile and its driver share.
  * @param runtimeLeg - the Python and the Pydantic major the conformance driver's venv gets (M5 task
  *   426); {@link defaultPythonRuntimeLeg}, 3.14 with Pydantic v2, by default.
+ * @param repositoryDirectory - where the conformance driver looks for its seeds; its own repository
+ *   root by default.
  * @returns the Python writer, its formatter and its conformance driver. Every service is stateless
  *   apart from the formatter's ruff workspace, which holds only its settings, so one instance serves
  *   the whole run.
@@ -73,6 +75,7 @@ import { TypesModuleService } from './services/types-module.service.js';
 export function createPythonModule(
   modelNamingService: ModelNamingService,
   runtimeLeg: IPythonRuntimeLeg = defaultPythonRuntimeLeg,
+  repositoryDirectory?: string,
 ): IPythonModule {
   const pythonNamingService = new PythonNamingService(modelNamingService);
   const pythonLayoutService = new PythonLayoutService(pythonNamingService);
@@ -127,6 +130,7 @@ export function createPythonModule(
       pythonLayoutService,
       clientServices.clientEnvironmentService,
       runtimeLeg,
+      repositoryDirectory,
     ),
   };
 }
