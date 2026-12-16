@@ -75,8 +75,8 @@ importers:
         specifier: ^9.18.0
         version: 9.39.5(supports-color@8.1.1)
       eslint-config-prettier:
-        specifier: ^10.1.8
-        version: 10.1.8(eslint@9.39.5(supports-color@8.1.1))
+        specifier: ^10.2.0
+        version: 10.2.0(eslint@9.39.5(supports-color@8.1.1))
       eslint-plugin-sonarjs:
         specifier: ^3.0.1
         version: 3.0.7(eslint@9.39.5(supports-color@8.1.1))
@@ -178,8 +178,8 @@ importers:
         specifier: ^8.20.0
         version: 8.20.0
       commander:
-        specifier: 13.1.0
-        version: 13.1.0
+        specifier: 15.1.0
+        version: 15.1.0
       yaml:
         specifier: ^2.9.1
         version: 2.9.1
@@ -422,8 +422,8 @@ importers:
         specifier: ^8.20.0
         version: 8.20.0
       croner:
-        specifier: 11.0.1
-        version: 11.0.1
+        specifier: 11.1.0
+        version: 11.1.0
       typescript:
         specifier: ^5.7.3
         version: 5.9.3
@@ -480,8 +480,8 @@ importers:
         specifier: ^8.20.0
         version: 8.20.0
       jsonpath-plus:
-        specifier: ^10.3.0
-        version: 10.4.0
+        specifier: ^11.3.0
+        version: 11.3.0
       swagger2openapi:
         specifier: ^7.0.8
         version: 7.0.8
@@ -600,8 +600,8 @@ importers:
   packages/targets/python:
     dependencies:
       '@astral-sh/ruff-wasm-nodejs':
-        specifier: 0.17.3
-        version: 0.17.3
+        specifier: 0.17.6
+        version: 0.17.6
       '@stainlex/sdk-model':
         specifier: workspace:*
         version: link:../../sdk-model
@@ -680,8 +680,8 @@ packages:
       zod:
         optional: true
 
-  '@astral-sh/ruff-wasm-nodejs@0.17.3':
-    resolution: {integrity: sha512-HDPHxflh9jFmBoOn/2SBP/6lkIMJH70zuzKBBdaaK0czXfR2a1izYsIR2UjR9nETl8clZc1Q6Av8WwariGvlVA==}
+  '@astral-sh/ruff-wasm-nodejs@0.17.6':
+    resolution: {integrity: sha512-gnDU+2SCeO86bgtpn0Hk2xegQS8xztuF7TbLI2obGimoJ/GK5gKfaFbseEFga+Dn+SNf4yLCB2+Plvhj8/o8iA==}
 
   '@aws-sdk/checksums@3.1002.8':
     resolution: {integrity: sha512-ZyhZXsDqSDjJaOeg5w22mjeJK0bb9W2zWURxyDBCBxO1IoaAmKfZtbldEsjZn4TdCYojcfTP2Ei/4gBmma9RzA==}
@@ -1977,6 +1977,10 @@ packages:
     resolution: {integrity: sha512-/rFeCpNJQbhSZjGVwO9RFV3xPqbnERS8MmIQzCtD/zl6gpJuV/bMLuN92oG3F7d8oDEHHRrujSXNUr8fpjntKw==}
     engines: {node: '>=18'}
 
+  commander@15.1.0:
+    resolution: {integrity: sha512-cgnQ88TRrWcC7pVq46RzJVRMktu3W2RcbnoidnfBsl1bmDCBwJS/udcIZpKoCrbAYYaCqsz1yZCVIgbIaU3ddQ==}
+    engines: {node: '>=22.12.0'}
+
   compute-gcd@1.2.1:
     resolution: {integrity: sha512-TwMbxBNz0l71+8Sc4czv13h4kEqnchV9igQZBi6QUaz09dnz13juGnnaWWJTRsP3brxOoxeB4SA2WELLw1hCtg==}
 
@@ -2001,8 +2005,8 @@ packages:
   create-require@1.1.1:
     resolution: {integrity: sha512-dcKFX3jn0MpIaXjisoRvexIJVEKzaq7z2rZKxf+MSr9TkdmHmsU4m2lcLojrj/FHl8mk5VxMmYA+ftRkP/3oKQ==}
 
-  croner@11.0.1:
-    resolution: {integrity: sha512-/fmHcoczPy5cMcmJ6ex7J7LAwb545V1dNmRrdDGP3hwStg/06IYP56YgBySCSdWGDz2PJYQyDukaR8b8R5o2HA==}
+  croner@11.1.0:
+    resolution: {integrity: sha512-M22AqGQpnUb35pzV2lu0VNH4M0DzUrcqzkI71K8u6OtbVmkIWH4Jkb+2jwqi1kAooaNezm5AbErJizspj6k4qw==}
     engines: {node: '>=18.0'}
 
   cross-fetch@3.2.0:
@@ -2115,8 +2119,8 @@ packages:
     resolution: {integrity: sha512-TtpcNJ3XAzx3Gq8sWRzJaVajRs0uVxA2YAkdb1jm2YkPz4G6egUFAyA3n5vtEIZefPk5Wa4UXbKuS5fKkJWdgA==}
     engines: {node: '>=10'}
 
-  eslint-config-prettier@10.1.8:
-    resolution: {integrity: sha512-82GZUjRS0p/jganf6q1rEO25VSoHH0hKPCTrgillPjdI/3bgBhAE1QzHrHTizjpRvy6pGAvKjDJtk2pF9NDq8w==}
+  eslint-config-prettier@10.2.0:
+    resolution: {integrity: sha512-cHIX3FC55lfB6ZTW6Gim/z4/y5kXu+GMGvlU8TJ6QzZFMs3M4SPiUvTx1jp8F7lE/hPv0pXAB3J7AcBo/DINvA==}
     hasBin: true
     peerDependencies:
       eslint: '>=7.0.0'
@@ -2742,6 +2746,11 @@ packages:
   jsonpath-plus@10.4.0:
     resolution: {integrity: sha512-T92WWatJXmhBbKsgH/0hl+jxjdXrifi5IKeMY02DWggRxX0UElcbVzPlmgLTbvsPeW1PasQ6xE2Q75stkhGbsA==}
     engines: {node: '>=18.0.0'}
+    hasBin: true
+
+  jsonpath-plus@11.3.0:
+    resolution: {integrity: sha512-l7zpg7itqXMNbyVXrPWvR0976Rx2cirJ1Stqt3Xf/2VYPlMMefgnAGJ7WQNMkvO5nxhTspZdlGE/p5SH3cW8mw==}
+    engines: {node: '>=22.0.0'}
     hasBin: true
 
   jsonrepair@3.15.0:
@@ -3862,7 +3871,7 @@ snapshots:
     dependencies:
       json-schema-to-ts: 3.1.1
 
-  '@astral-sh/ruff-wasm-nodejs@0.17.3': {}
+  '@astral-sh/ruff-wasm-nodejs@0.17.6': {}
 
   '@aws-sdk/checksums@3.1002.8':
     dependencies:
@@ -5396,6 +5405,8 @@ snapshots:
 
   commander@13.1.0: {}
 
+  commander@15.1.0: {}
+
   compute-gcd@1.2.1:
     dependencies:
       validate.io-array: 1.0.6
@@ -5432,7 +5443,7 @@ snapshots:
 
   create-require@1.1.1: {}
 
-  croner@11.0.1: {}
+  croner@11.1.0: {}
 
   cross-fetch@3.2.0:
     dependencies:
@@ -5535,7 +5546,7 @@ snapshots:
 
   escape-string-regexp@4.0.0: {}
 
-  eslint-config-prettier@10.1.8(eslint@9.39.5(supports-color@8.1.1)):
+  eslint-config-prettier@10.2.0(eslint@9.39.5(supports-color@8.1.1)):
     dependencies:
       eslint: 9.39.5(supports-color@8.1.1)
 
@@ -6345,6 +6356,12 @@ snapshots:
   jsonc-parser@2.2.1: {}
 
   jsonpath-plus@10.4.0:
+    dependencies:
+      '@jsep-plugin/assignment': 1.4.0(jsep@1.6.0)
+      '@jsep-plugin/regex': 1.1.0(jsep@1.6.0)
+      jsep: 1.6.0
+
+  jsonpath-plus@11.3.0:
     dependencies:
       '@jsep-plugin/assignment': 1.4.0(jsep@1.6.0)
       '@jsep-plugin/regex': 1.1.0(jsep@1.6.0)
