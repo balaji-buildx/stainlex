@@ -103,20 +103,13 @@ export function createPythonModule(
         webhookScopeService: webhookServices.webhookScopeService,
       }),
       clientFileService: createClientFileService(typesFileParts, clientServices),
-      packageFileService: new PackageFileService(
-        pythonLayoutService,
-        clientServices.clientEnvironmentService,
-      ),
       ...createPyprojectFileParts(pythonLayoutService),
+      ...createPackageIndexFileParts(pythonLayoutService, clientServices, typesFileParts),
       resourceFileService: createResourceFileService(typesFileParts, resourceMethodService),
       modelFileService,
       paramsFileService,
       paginationFileService: new PaginationFileService(paginationSchemeService, typesFileParts),
       webhookFileService: webhookServices.webhookFileService,
-      typesIndexService: new TypesIndexService(
-        pythonLayoutService,
-        typesFileParts.typesModuleService,
-      ),
       clientSecurityService: clientServices.clientSecurityService,
       ...createRuntimeParts(typesFileParts, modelFileService, modelNamingService),
     },
@@ -311,6 +304,31 @@ function createClientFileService(
     clientEnvironmentService,
     clientWrapperService: new ClientWrapperService(parts.pythonNamingService),
   });
+}
+
+/**
+ * Wires the writer of the package's files and the writer of the types index.
+ *
+ * @param pythonLayoutService - names the package.
+ * @param clientServices - the client's writers, whose environment service the package file reads.
+ * @param typesFileParts - the types file's services, whose module service the index reads.
+ * @returns the two writers.
+ */
+function createPackageIndexFileParts(
+  pythonLayoutService: PythonLayoutService,
+  clientServices: IClientServices,
+  typesFileParts: ITypesFileParts,
+): Pick<IPythonWriterParts, 'packageFileService' | 'typesIndexService'> {
+  return {
+    packageFileService: new PackageFileService(
+      pythonLayoutService,
+      clientServices.clientEnvironmentService,
+    ),
+    typesIndexService: new TypesIndexService(
+      pythonLayoutService,
+      typesFileParts.typesModuleService,
+    ),
+  };
 }
 
 /**
