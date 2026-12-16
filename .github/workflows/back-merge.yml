@@ -16,6 +16,12 @@ on:
   push:
     branches: [main]
 
+# Two quick pushes to `main` would both find no open PR and both create one; the second `gh pr create` would fail.
+# Serialised, the second run finds the first's PR and reuses it. Never cancelled: a run may be mid-dispatch.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
 permissions:
   contents: read
   pull-requests: write

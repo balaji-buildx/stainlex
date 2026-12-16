@@ -17,6 +17,7 @@ interface IWorkflowStep {
 interface IBackMergeWorkflow {
   readonly on: { readonly push: { readonly branches: readonly string[] } };
   readonly permissions: Readonly<Record<string, string>>;
+  readonly concurrency: { readonly group: string; readonly 'cancel-in-progress': boolean };
   readonly jobs: Readonly<Record<string, { readonly steps: readonly IWorkflowStep[] }>>;
 }
 
@@ -29,6 +30,11 @@ const backMergeStep = workflowSteps.find(
 );
 
 describe('the back-merge workflow', () => {
+  it('serialises runs per ref without cancelling one in flight', () => {
+    expect(workflow.concurrency.group).toMatch(/github\.workflow.*github\.ref/);
+    expect(workflow.concurrency['cancel-in-progress']).toBe(false);
+  });
+
   it('runs on push to main with only the permissions it needs', () => {
     expect(workflow.on.push.branches).toEqual(['main']);
     expect(workflow.permissions).toEqual({
