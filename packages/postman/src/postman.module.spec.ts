@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 import { createDiagnosticsModule } from '@stainlex/diagnostics';
+import { NodeFileSystem } from '@stainlex/writer-kit';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -39,7 +40,11 @@ describe('createPostmanModule (F49, task 1401)', () => {
       httpRequester: { send: () => Promise.reject(new Error('unused')) },
       timer: { wait: () => Promise.resolve() },
       diagnosticsModule: createDiagnosticsModule(),
-      loadApiModel: { load: () => Promise.resolve(null) },
+      loadApiModel: {
+        load: () => Promise.resolve({ apiModel: null, diagnostics: [], enabledTargets: [] }),
+      },
+      converter: { convert: () => Promise.reject(new Error('unused')) },
+      fileSystem: new NodeFileSystem(),
       processRunner: { run: () => Promise.reject(new Error('unused')) },
       toolchain: { resolve: () => 'unused' },
       converterSetupEnvironment: { converterDirectory: 'unused', npmRegistry: null },

@@ -25,3 +25,7 @@ export type { ICollectionConverter } from './ports/collection-converter.port.js'
 export { OpenApiToPostmanCollectionConverter } from './services/openapi-to-postman.collection-converter.js';
 export { PostmanConversionFailedException } from './exceptions/postman-conversion-failed.exception.js';
 export { PostmanConverterMissingException } from './exceptions/postman-converter-missing.exception.js';
+export type { IPostmanApiModelLoad } from './interfaces/i-postman-api-model-load.js';
+export type { IPostmanApiModelLoader } from './interfaces/i-postman-api-model-loader.js';
+export type { IPostmanGenerateOutcome } from './interfaces/i-postman-generate-outcome.js';
+export type { IPostmanGenerateRequest } from './interfaces/i-postman-generate-request.js';

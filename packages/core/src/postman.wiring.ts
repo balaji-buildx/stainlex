@@ -1,43 +1,109 @@
 import { resolve } from 'node:path';
 
-import { GlobalMonotonicClock, GlobalTimer, NodeHttpRequester } from '@stainlex/monitor';
-import { createPostmanModule, type IPostmanModuleParts } from '@stainlex/postman';
+import type { ISkippableTargetConfig, IStainlessConfig } from '@stainlex/config';
+import {
+  GlobalMonotonicClock,
+  GlobalTimer,
+  type IMonitorBuildSource,
+  NodeHttpRequester,
+} from '@stainlex/monitor';
+import {
+  createPostmanModule,
+  type IPostmanApiModelLoad,
+  type IPostmanModuleParts,
+  OpenApiToPostmanCollectionConverter,
+} from '@stainlex/postman';
+import { NodeFileSystem } from '@stainlex/writer-kit';
 
+import type { ICoreOptions } from './interfaces/i-core-options.js';
 import type { IPipelineParts } from './interfaces/i-pipeline-parts.js';
 import type { IStainlexCore } from './interfaces/i-stainlex-core.js';
-import { loadApiModel } from './monitor.wiring.js';
+import { toBuildRequest } from './monitor.wiring.js';
 import type { BuildService } from './services/build.service.js';
 import { EnvService } from './services/env.service.js';
 import { ToolchainService } from './services/toolchain.service.js';
 
 /**
- * Binds `postman` (F49, design §2.4): the Postman module over its ports, the shared services and the SDK-model loader
- * the monitor uses.
+ * Binds `postman` (F49, design §2.4): the Postman module over its ports, the shared services and the SDK-model loader.
  *
  * @param pipelineParts - the one child-process service and diagnostics module.
  * @param buildService - builds the SDK model `generate` reads.
+ * @param options - the spec-only `postmanPartOverrides`.
  * @returns the pipeline field.
  * @remarks
  * `postman setup` runs `npm ci` through the one `ChildProcessService`, so `stop` and `kill` reach it, with stainlex's
  * Node and the npm the toolchain resolves (`STAINLEX_TOOLCHAIN_NPM`); the converter directory and the registry come
- * from `EnvService` once, so setup writes where `generate` reads.
+ * from `EnvService` once, so setup writes where `generate`'s converter reads. `generate` loads the model through
+ * `BuildService.inspectModel`, as the monitor does, keeping the build's findings. `postmanPartOverrides` is spread
+ * over the bound parts, so a spec's part wins.
  */
 export function createPostmanMethods(
   pipelineParts: IPipelineParts,
   buildService: BuildService,
+  options: ICoreOptions,
 ): Pick<IStainlexCore, 'postman'> {
   const envService = new EnvService();
+  const converterDirectory = resolve(envService.resolvePostmanConverterDirectory());
   const parts: IPostmanModuleParts = {
     httpRequester: new NodeHttpRequester(new GlobalMonotonicClock()),
     timer: new GlobalTimer(),
     diagnosticsModule: pipelineParts.diagnosticsModule,
-    loadApiModel: { load: (source) => loadApiModel(buildService, source) },
+    loadApiModel: { load: (source) => loadPostmanApiModel(buildService, source) },
+    converter: new OpenApiToPostmanCollectionConverter(converterDirectory),
+    fileSystem: new NodeFileSystem(),
     processRunner: pipelineParts.childProcessService,
     toolchain: new ToolchainService(envService),
     converterSetupEnvironment: {
-      converterDirectory: resolve(envService.resolvePostmanConverterDirectory()),
+      converterDirectory,
       npmRegistry: envService.resolveNpmRegistry(),
     },
+    ...options.postmanPartOverrides,
   };
   return { postman: createPostmanModule(parts) };
+}
+
+/**
+ * Builds the SDK model for `postman generate`, writing nothing: `BuildService.inspectModel` with the source's inputs.
+ *
+ * @param buildService - runs the stages up to the SDK model.
+ * @param source - where to start, and the `--config` and `--spec` overrides.
+ * @returns the model and the loaded spec, or `null` when the run stopped before either, with the run's findings and
+ *   the config's enabled targets.
+ * @throws DomainException the run's deliberate failure, such as a missing config, as `lint` reports it.
+ */
+export async function loadPostmanApiModel(
+  buildService: BuildService,
+  source: IMonitorBuildSource,
+): Promise<IPostmanApiModelLoad> {
+  const { loaded, model, diagnostics, error } = await buildService.inspectModel(
+    toBuildRequest(source),
+  );
+  if (error !== null) {
+    throw error;
+  }
+  const spec = loaded?.spec ?? null;
+  return {
+    apiModel: model === null || spec === null ? null : { model, spec },
+    diagnostics,
+    enabledTargets: listEnabledTargets(loaded?.config ?? null),
+  };
+}
+
+/**
+ * The targets listed under `targets` without `skip: true` (D21), in source order.
+ *
+ * @param config - the validated config, or `null` when it did not validate.
+ * @returns the target names; none without a config.
+ * @remarks
+ * The rule of `BuildSourceService.listEnabledTargets`; task 1404 makes that one reusable, and this copy gives way to
+ * it at merge.
+ */
+function listEnabledTargets(config: IStainlessConfig | null): readonly string[] {
+  // `Object.entries` types an interface's values as `any`; every value is a skippable block.
+  const targetBlocks = Object.entries(config?.targets ?? {}) as Array<
+    [string, ISkippableTargetConfig | undefined]
+  >;
+  return targetBlocks
+    .filter(([, targetConfig]) => targetConfig?.skip !== true)
+    .map(([target]) => target);
 }

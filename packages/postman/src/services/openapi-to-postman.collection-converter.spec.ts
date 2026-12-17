@@ -107,6 +107,24 @@ describe('OpenApiToPostmanCollectionConverter (F49, task 1403)', () => {
     expect(failure).toMatchObject({ code: 'Postman/ConversionFailed', exitCode: 1 });
   });
 
+  it('silences the converter console output, then puts the console back', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const consoleWarn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const adapter = new OpenApiToPostmanCollectionConverter(requireSeeded());
+
+    const failure = await adapter
+      .convert({ not: 'an openapi document' })
+      .catch((error: unknown) => error);
+
+    expect(failure).toBeInstanceOf(PostmanConversionFailedException);
+    expect(consoleError).not.toHaveBeenCalled();
+    expect(consoleWarn).not.toHaveBeenCalled();
+    globalThis.console.error('after');
+    globalThis.console.warn('after');
+    expect(consoleError).toHaveBeenCalledWith('after');
+    expect(consoleWarn).toHaveBeenCalledWith('after');
+  });
+
   it('does not report a converter fault as Postman/ConversionFailed', async () => {
     const root = mkdtempSync(join(tmpdir(), 'stainlex-postman-fake-'));
     emptyDirectories.push(root);
