@@ -43,6 +43,12 @@ export const actionWorkspacePaths = [
 export const postmanConverterWorkspacePath = 'packages/postman/converter';
 
 /**
+ * The vendored Postman collection v2.1 schema and its NOTICE (F49, D160): shipped in the CLI's tree because
+ * `PostmanCollectionSchemaService` reads the JSON at run time. Specs and the tarball check name the same path.
+ */
+export const postmanSchemasWorkspacePath = 'packages/postman/schemas';
+
+/**
  * The bundle's banner lines. A CommonJS dependency (TypeScript's compiler among them) calls `require`
  * and reads `__filename` and `__dirname`, none of which an ES module has, so the banner defines them.
  * The imports are aliased, because a bundled module may import `createRequire` or `fileURLToPath`
