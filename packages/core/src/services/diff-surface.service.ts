@@ -139,6 +139,7 @@ export class DiffSurfaceService {
       reader,
       newOutputDirectory: join(head.outputRoot, target),
       buildConfigFiles: this.parts.createConfigBuilder(target, head.model),
+      baseConfigFiles: this.parts.createConfigBuilder(target, base.model),
       checkCommands: this.parts.checkCommandsByTarget.get(target) ?? [],
     };
     const { baselineCompileCheckService } = this.parts;

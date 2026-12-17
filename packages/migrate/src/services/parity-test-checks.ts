@@ -172,6 +172,7 @@ async function compileTests(
     reader,
     newOutputDirectory,
     ...plan,
+    baseConfigFiles: null,
   });
   const { baselineDirectory, headDirectory } = request;
   const headFailures = await listCompileFailures(
