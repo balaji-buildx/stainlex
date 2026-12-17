@@ -8,41 +8,25 @@
 //
 // The directory is exactly what `stainlex postman setup` makes: the two files, `node_modules`, and the `.seed-key`
 // marker holding the SHA-256 of the lock's bytes (no newline), so setup and the loader trust it as installed. The key is
-// that hash, not `computeCacheKey` of pin lines, because setup compares the marker to it.
+// `computePinnedSetupKey` from `@stainlex/postman`, the one function setup and the loader compare the marker with.
 //
 // Usage: node tools/seed-postman-converter.mjs      (or `pnpm seed:postman`)
 
-import { createHash } from 'node:crypto';
-import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import process from 'node:process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import {
+  computePinnedSetupKey,
   npmCiArguments,
   pinnedConverterDirectory,
   pinnedConverterFileNames,
-  pinnedConverterLockFileName,
   postmanConverterMarkerName,
   seededConverterCachePath,
 } from '@stainlex/postman';
 
-import { requireSeeded, runStep } from './lib/seed-cache.mjs';
-
-/** The pnpm script that seeds this cache, named in the failure on a miss. */
-export const seedCommand = 'pnpm seed:postman';
-
-/**
- * Hashes the pinned lock's bytes into the cache key, the value `stainlex postman setup` records as its marker.
- *
- * @param {string} [pinnedDirectory] - the directory holding the lock; defaults to the pinned one.
- * @returns {string} the 64-character hex key.
- */
-export function computePostmanCacheKey(pinnedDirectory = pinnedConverterDirectory) {
-  return createHash('sha256')
-    .update(readFileSync(join(pinnedDirectory, pinnedConverterLockFileName)))
-    .digest('hex');
-}
+import { runStep } from './lib/seed-cache.mjs';
 
 /**
  * Plans the seed without running it.
@@ -56,7 +40,7 @@ export function planPostmanSeed(repositoryRoot, pinnedDirectory = pinnedConverte
   return {
     pinnedDirectory,
     converterDirectory,
-    cacheKey: computePostmanCacheKey(pinnedDirectory),
+    cacheKey: computePinnedSetupKey(pinnedDirectory),
     installCommand: {
       command: 'npm',
       args: [...npmCiArguments],
@@ -64,18 +48,6 @@ export function planPostmanSeed(repositoryRoot, pinnedDirectory = pinnedConverte
       shell: process.platform === 'win32',
     },
   };
-}
-
-/**
- * Fails, naming `pnpm seed:postman`, unless the converter was seeded for the pinned lock.
- *
- * @param {string} repositoryRoot - the stainlex checkout.
- * @param {string} [pinnedDirectory] - the directory holding the pinned files; defaults to the pinned one.
- * @throws {Error} when the directory is missing or was seeded for another lock.
- */
-export function requirePostmanSeed(repositoryRoot, pinnedDirectory = pinnedConverterDirectory) {
-  const { converterDirectory, cacheKey } = planPostmanSeed(repositoryRoot, pinnedDirectory);
-  requireSeeded(converterDirectory, cacheKey, seedCommand, postmanConverterMarkerName);
 }
 
 /**

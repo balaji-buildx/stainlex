@@ -1,8 +1,10 @@
 import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import {
+  pinnedConverterDirectory,
   pinnedConverterLockFileName,
   postmanConverterMarkerName,
 } from '../constants/postman-converter-setup.constant.js';
@@ -11,11 +13,13 @@ import {
  * Computes the setup key: the SHA-256 of the pinned lock's bytes, which `stainlex postman setup` writes into the
  * marker and every loader compares against it.
  *
- * @param pinnedDirectory - the directory holding the pinned `package-lock.json`.
+ * It is the one place the key is computed: setup, the adapter, the seed tool, CI's cache key and the specs call it.
+ *
+ * @param pinnedDirectory - the directory holding the pinned `package-lock.json`; the pinned one unless a spec passes its own.
  * @returns the key, as lowercase hex.
  */
-export async function readPinnedSetupKey(pinnedDirectory: string): Promise<string> {
-  const lock = await readFile(join(pinnedDirectory, pinnedConverterLockFileName));
+export function computePinnedSetupKey(pinnedDirectory: string = pinnedConverterDirectory): string {
+  const lock = readFileSync(join(pinnedDirectory, pinnedConverterLockFileName));
   return createHash('sha256').update(lock).digest('hex');
 }
 

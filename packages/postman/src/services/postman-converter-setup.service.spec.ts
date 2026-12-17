@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import {
   existsSync,
   mkdirSync,
@@ -24,11 +23,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   npmCiArguments,
   npmRegistryQueryArguments,
-  pinnedConverterDirectory,
   postmanConverterMarkerName,
 } from '../constants/postman-converter-setup.constant.js';
 import { PostmanConverterSetupFailedException } from '../exceptions/postman-converter-setup-failed.exception.js';
 import type { IPostmanConverterSetupEnvironment } from '../interfaces/i-postman-converter-setup-environment.js';
+import { computePinnedSetupKey } from './postman-converter-marker.function.js';
 import { PostmanConverterSetupService } from './postman-converter-setup.service.js';
 
 /** What the file-system recorder notes, and the fault it injects. */
@@ -47,6 +46,10 @@ interface IFakeNpmBehaviour {
   ciStderr: string;
   /** The converter version `npm ci` installs on success. */
   installedVersion: string;
+  /** The text `npm ci` writes as the installed `package.json`, in place of one naming `installedVersion`. */
+  installedManifestText: string | null;
+  /** `npm config get registry`'s exit code. */
+  registryExitCode: number;
   /** What `npm config get registry` prints when `NPM_CONFIG_REGISTRY` is not passed (an `.npmrc` registry). */
   configuredRegistry: string;
 }
@@ -76,6 +79,7 @@ vi.mock('node:fs/promises', async (importOriginal) => {
         return Promise.reject(
           Object.assign(new Error(`${recorder.renameFailureCode}: rename ${from}`), {
             code: recorder.renameFailureCode,
+            syscall: 'rename',
           }),
         );
       }
@@ -85,9 +89,7 @@ vi.mock('node:fs/promises', async (importOriginal) => {
 });
 
 /** The lock's SHA-256: what a finished setup's marker holds. */
-const lockKey = createHash('sha256')
-  .update(readFileSync(join(pinnedConverterDirectory, 'package-lock.json')))
-  .digest('hex');
+const lockKey = computePinnedSetupKey();
 
 /** The toolchain the specs resolve: a fake Node and npm script, never run. */
 const fakeToolchain: IToolchain = {
@@ -99,6 +101,8 @@ const defaultBehaviour: IFakeNpmBehaviour = {
   ciExitCode: 0,
   ciStderr: '',
   installedVersion: '6.4.6',
+  installedManifestText: null,
+  registryExitCode: 0,
   configuredRegistry: 'https://registry.npmjs.org/',
 };
 
@@ -137,6 +141,11 @@ class RecordingNpmRunner implements IProcessRunner {
     if (request.args.includes('config')) {
       this.registryQueries.push(request);
       const registry = request.environment.NPM_CONFIG_REGISTRY ?? this.behaviour.configuredRegistry;
+      if (this.behaviour.registryExitCode !== 0) {
+        return Promise.resolve(
+          this.toOutcome(this.behaviour.registryExitCode, '', `npm error registry ${registry}`),
+        );
+      }
       return Promise.resolve(this.toOutcome(0, `${registry}\n`, ''));
     }
     this.ciRequests.push(request);
@@ -148,7 +157,8 @@ class RecordingNpmRunner implements IProcessRunner {
       mkdirSync(packageDirectory, { recursive: true });
       writeFileSync(
         join(packageDirectory, 'package.json'),
-        JSON.stringify({ name: 'openapi-to-postmanv2', version: this.behaviour.installedVersion }),
+        this.behaviour.installedManifestText ??
+          JSON.stringify({ name: 'openapi-to-postmanv2', version: this.behaviour.installedVersion }),
       );
     }
     return Promise.resolve(this.toOutcome(this.behaviour.ciExitCode, '', this.behaviour.ciStderr));
@@ -300,6 +310,36 @@ describe('PostmanConverterSetupService (F49, task 1418)', () => {
     );
     expect(existsSync(converterDirectory)).toBe(false);
     expect(readdirSync(join(cacheDirectory, 'postman-converter'))).toEqual([]);
+  });
+
+  it('refuses a malformed installed manifest as not the pin', async () => {
+    const runner = new RecordingNpmRunner(converterDirectory, { installedManifestText: '{not json' });
+
+    await expect(createService(runner).setUp(listener)).rejects.toThrow(
+      'npm ci installed no readable version of openapi-to-postmanv2, not the pinned 6.4.6.',
+    );
+    expect(existsSync(converterDirectory)).toBe(false);
+  });
+
+  it('refuses when npm cannot print its registry, without echoing the values', async () => {
+    const registry = 'https://user:s3cret@mirror.example/npm/?token=t0ken';
+    const runner = new RecordingNpmRunner(converterDirectory, { registryExitCode: 1 });
+
+    const message = await readRejection(createService(runner, registry).setUp(listener));
+
+    expect(message).toContain('npm config get registry exited with 1');
+    expect(message).not.toMatch(/s3cret|t0ken|user:/u);
+    expect([runner.ciRequests, announced]).toEqual([[], []]);
+  });
+
+  it('redacts the whole user info of a URL whose password holds an @', async () => {
+    const ciStderr = 'npm error 404 Not Found - GET https://user:p@ss@mirror.example/npm/x.tgz';
+    const runner = new RecordingNpmRunner(converterDirectory, { ciExitCode: 1, ciStderr });
+
+    const message = await readRejection(createService(runner).setUp(listener));
+
+    expect(message).toContain('https://mirror.example/npm/x.tgz');
+    expect(message).not.toMatch(/p@ss|ss@|user:/u);
   });
 
   it('never prints a token from the registry URL', async () => {

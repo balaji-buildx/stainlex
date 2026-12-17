@@ -1,6 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
+import type { JsonValue } from '@stainlex/config';
 import { describe, expect, it } from 'vitest';
 
 import { requireSeeded, withoutIds } from './postman-converter.spec-support.js';
@@ -25,7 +26,8 @@ function convertInFreshProcess(converterDirectory: string): string {
   });
   expect(outcome.stderr).toBe('');
   expect(outcome.status).toBe(0);
-  return withoutIds(JSON.parse(outcome.stdout) as object);
+  const collection = JSON.parse(outcome.stdout) as JsonValue;
+  return withoutIds(collection);
 }
 
 describe('OpenApiToPostmanCollectionConverter across processes (F49, task 1403)', () => {

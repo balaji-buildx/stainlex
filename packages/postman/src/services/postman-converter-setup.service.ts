@@ -26,10 +26,10 @@ import { PostmanConverterSetupFailedException } from '../exceptions/postman-conv
 import type { IPostmanConverterSetupEnvironment } from '../interfaces/i-postman-converter-setup-environment.js';
 import type { IPostmanConverterSetupListener } from '../interfaces/i-postman-converter-setup-listener.js';
 import type { IPostmanConverterSetupOutcome } from '../interfaces/i-postman-converter-setup-outcome.js';
-import { readPinnedSetupKey, readSetupMarker } from './postman-converter-marker.js';
+import { computePinnedSetupKey, readSetupMarker } from './postman-converter-marker.function.js';
 
 /** A URL's user name and password (`//user:secret@`), which no message may carry. */
-const urlCredentialsPattern = /(?<scheme>[a-z][\w+.-]*:\/\/)[^\s/@]+@/giu;
+const urlCredentialsPattern = /(?<scheme>[a-z][\w+.-]*:\/\/)[^\s/]+@/giu;
 
 /** A URL's query and fragment, which may carry a token, up to the next space or quote. */
 const urlQueryPattern = /(?<base>[a-z][\w+.-]*:\/\/[^\s?#"']*)[?#][^\s"']*/giu;
@@ -76,7 +76,7 @@ export class PostmanConverterSetupService {
    */
   async setUp(listener: IPostmanConverterSetupListener): Promise<IPostmanConverterSetupOutcome> {
     const { converterDirectory } = this.environment;
-    const setupKey = await readPinnedSetupKey(this.pinnedDirectory);
+    const setupKey = computePinnedSetupKey(this.pinnedDirectory);
     if ((await readSetupMarker(converterDirectory)) === setupKey) {
       return { converterDirectory, registryUrl: null, isAlreadySetUp: true };
     }
@@ -252,7 +252,7 @@ export class PostmanConverterSetupService {
 
   /**
    * Throws what setup throws for what the install threw: a `DomainException` unchanged, a file-system fault
-   * (`EACCES`, `ENOSPC`, `EPERM`, `EBUSY` and the like) as `Postman/ConverterSetupFailed` naming only the directory and
+   * (a system error, carrying a `syscall`: `EACCES`, `ENOSPC`, `EPERM`, `EBUSY` and the like) as `Postman/ConverterSetupFailed` naming only the directory and
    * the code, anything else unchanged as an internal fault.
    *
    * @param error - what the install threw.
@@ -262,6 +262,7 @@ export class PostmanConverterSetupService {
     const isFileSystemFault =
       !(error instanceof DomainException) &&
       error instanceof Error &&
+      'syscall' in error &&
       'code' in error &&
       typeof error.code === 'string';
     if (!isFileSystemFault) {

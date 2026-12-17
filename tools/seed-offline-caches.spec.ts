@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { crc32, deflateRawSync } from 'node:zlib';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -10,6 +10,7 @@ import {
   extractDenoExecutable,
   type IDenoPins,
 } from '@stainlex/monitor';
+import { computePinnedSetupKey } from '@stainlex/postman';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { ISeedCommand } from './interfaces/seed-plan.interface.ts';
@@ -33,13 +34,7 @@ import {
   seedCommand as denoSeedCommand,
   seedDeno,
 } from './seed-deno.mjs';
-import {
-  computePostmanCacheKey,
-  planPostmanSeed,
-  requirePostmanSeed,
-  seedCommand as postmanSeedCommand,
-  seedPostman,
-} from './seed-postman-converter.mjs';
+import { planPostmanSeed, seedPostman } from './seed-postman-converter.mjs';
 import {
   computePythonCacheKey,
   describePrereleaseInterpreter,
@@ -363,10 +358,10 @@ describe('the Postman converter seed', () => {
     const pinned = writePinned('{"lockfileVersion":3}');
     const relocked = writePinned('{"lockfileVersion":3,"packages":{}}');
     try {
-      const key = computePostmanCacheKey(pinned);
+      const key = computePinnedSetupKey(pinned);
       expect(key).toBe(createHash('sha256').update('{"lockfileVersion":3}').digest('hex'));
       expect(planPostmanSeed(repositoryRoot, pinned).cacheKey).toBe(key);
-      expect(computePostmanCacheKey(relocked)).not.toBe(key);
+      expect(computePinnedSetupKey(relocked)).not.toBe(key);
     } finally {
       rmSync(pinned, { recursive: true, force: true });
       rmSync(relocked, { recursive: true, force: true });
@@ -387,16 +382,6 @@ describe('the Postman converter seed', () => {
     expect(plan.installCommand.cwd).toBe(plan.converterDirectory);
   });
 
-  it('fails offline with the seed command named', () => {
-    const root = mkdtempSync(join(tmpdir(), 'stainlex-seed-postman-spec-'));
-    try {
-      expect(() => requirePostmanSeed(root)).toThrow(postmanSeedCommand);
-      expect(postmanSeedCommand).toBe('pnpm seed:postman');
-    } finally {
-      rmSync(root, { recursive: true, force: true });
-    }
-  });
-
   it('copies the pinned files, installs, then writes the lock hash as the marker without a newline', () => {
     const root = mkdtempSync(join(tmpdir(), 'stainlex-seed-postman-spec-'));
     const pinned = writePinned('{"lockfileVersion":3}');
@@ -407,7 +392,7 @@ describe('the Postman converter seed', () => {
       expect(ran).toHaveLength(1);
       expect(readFileSync(join(directory, 'package-lock.json'), 'utf8')).toBe('{"lockfileVersion":3}');
       expect(readFileSync(join(directory, '.seed-key'), 'utf8')).toBe(key);
-      expect(() => requirePostmanSeed(root, pinned)).not.toThrow();
+      expect(key).toBe(computePinnedSetupKey(pinned));
     } finally {
       rmSync(root, { recursive: true, force: true });
       rmSync(pinned, { recursive: true, force: true });
@@ -427,7 +412,7 @@ describe('the Postman converter seed', () => {
           pinned,
         ),
       ).toThrow('npm ci failed');
-      expect(() => requirePostmanSeed(root, pinned)).toThrow(postmanSeedCommand);
+      expect(existsSync(join(root, '.cache/postman-converter/.seed-key'))).toBe(false);
     } finally {
       rmSync(root, { recursive: true, force: true });
       rmSync(pinned, { recursive: true, force: true });

@@ -175,14 +175,14 @@ jobs:
             .cache/deno-dir
           key: ${{ steps.deno-seed-cache.outputs.cache-primary-key }}
       # The Postman converter specs (F49, task 1419) load the pinned converter offline from `.cache/postman-converter`.
-      # `tools/seed-postman-converter.mjs` imports `@stainlex/postman` from its build, so as for Deno the key is read
-      # after `pnpm build`; it is the SHA-256 of the pinned lock, and a miss seeds once, online.
+      # The key is `computePinnedSetupKey` from `@stainlex/postman`'s build, so as for Deno it is read after
+      # `pnpm build`; it is the SHA-256 of the pinned lock, and a miss seeds once, online.
       - name: Compute the Postman converter seed cache key
         id: postman-seed-key
         run: |
           node --input-type=module -e "
-          import { computePostmanCacheKey } from './tools/seed-postman-converter.mjs';
-          console.log('postman=' + computePostmanCacheKey());
+          import { computePinnedSetupKey } from '@stainlex/postman';
+          console.log('postman=' + computePinnedSetupKey());
           " >> "$GITHUB_OUTPUT"
       - name: Restore the Postman converter seed
         id: postman-seed-cache

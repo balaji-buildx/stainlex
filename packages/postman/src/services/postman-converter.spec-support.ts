@@ -1,14 +1,16 @@
-import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import type { JsonValue } from '@stainlex/config';
+
 import {
   pinnedConverterDirectory,
-  pinnedConverterLockFileName,
   postmanConverterMarkerName,
   seededConverterCachePath,
 } from '../constants/postman-converter-setup.constant.js';
+import type { IPostmanCollection } from '../interfaces/i-postman-collection.js';
+import { computePinnedSetupKey } from './postman-converter-marker.function.js';
 
 /** The pnpm script that seeds the converter, named in the failure on a miss. */
 export const postmanSeedCommand = 'pnpm seed:postman';
@@ -30,9 +32,7 @@ export function requireSeeded(
   pinnedDirectory: string = pinnedConverterDirectory,
 ): string {
   const converterDirectory = join(repositoryRoot, seededConverterCachePath);
-  const expectedKey = createHash('sha256')
-    .update(readFileSync(join(pinnedDirectory, pinnedConverterLockFileName)))
-    .digest('hex');
+  const expectedKey = computePinnedSetupKey(pinnedDirectory);
   let seededKey: string | null = null;
   try {
     seededKey = readFileSync(join(converterDirectory, postmanConverterMarkerName), 'utf8');
@@ -48,7 +48,7 @@ export function requireSeeded(
 }
 
 /** One conversion's collection as text with every UUID replaced, which is all the converter randomises besides the faker. */
-export function withoutIds(collection: object): string {
+export function withoutIds(collection: IPostmanCollection | JsonValue): string {
   return JSON.stringify(collection).replace(
     /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gu,
     '<ID>',

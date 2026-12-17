@@ -16,12 +16,13 @@ import { PostmanConversionFailedException } from '../exceptions/postman-conversi
 import { PostmanConverterMissingException } from '../exceptions/postman-converter-missing.exception.js';
 import type {
   IConverterFaker,
+  ILoadedConverter,
   IConverterModule,
   IConverterResult,
 } from '../interfaces/i-converter-module.js';
 import type { IPostmanCollection } from '../interfaces/i-postman-collection.js';
 import type { ICollectionConverter } from '../ports/collection-converter.port.js';
-import { readPinnedSetupKey, readSetupMarker } from './postman-converter-marker.js';
+import { computePinnedSetupKey, readSetupMarker } from './postman-converter-marker.function.js';
 import { SeededRandom } from './seeded.random.js';
 
 /**
@@ -51,12 +52,6 @@ function isConverterFaker(value: unknown): value is IConverterFaker {
   return typeof value === 'function' && 'option' in value && typeof value.option === 'function';
 }
 
-/** The converter and the faker it requires, loaded from one directory. */
-interface ILoadedConverter {
-  converter: IConverterModule;
-  faker: IConverterFaker;
-}
-
 /**
  * Converts OpenAPI to a Postman collection with `openapi-to-postmanv2`, loaded from the stainlex cache (F49, design
  * §2.4, D161): never bundled, never a dependency.
@@ -69,9 +64,9 @@ interface ILoadedConverter {
  *   sets its `random` to a fresh {@link SeededRandom} first, and conversions run one at a time across every adapter in
  *   the process (a module-level queue), so the seed is never shared by two conversions in flight. At the pinned 6.4.6 the
  *   seed and the conversion also run in one synchronous block.
- * - A document the converter refuses (`result: false`, or an error naming why, as for a document that is not OpenAPI)
- *   is `Postman/ConversionFailed` (only an error the converter names `UserError` or `ParseError`); any other error, and a throw,
- *   is an internal fault, passed on.
+ * - A document the converter refuses (`result: false`, or an error it names `UserError` or `ParseError`, as for a
+ *   document that is not OpenAPI) is `Postman/ConversionFailed`; any other error, and a throw, is an internal fault,
+ *   passed on with the converter's error as its cause.
  */
 export class OpenApiToPostmanCollectionConverter implements ICollectionConverter {
   private loaded: Promise<ILoadedConverter> | null = null;
@@ -117,7 +112,7 @@ export class OpenApiToPostmanCollectionConverter implements ICollectionConverter
             reject(
               documentFaultErrorNames.includes(error.name)
                 ? new PostmanConversionFailedException(error.message)
-                : new Error(error.message),
+                : new Error(error.message, { cause: error }),
             );
             return;
           }
@@ -158,11 +153,8 @@ export class OpenApiToPostmanCollectionConverter implements ICollectionConverter
    */
   private async loadChecked(): Promise<ILoadedConverter> {
     const { converterDirectory } = this;
-    const [setupKey, marker] = await Promise.all([
-      readPinnedSetupKey(this.pinnedDirectory),
-      readSetupMarker(converterDirectory),
-    ]);
-    if (marker !== setupKey) {
+    const marker = await readSetupMarker(converterDirectory);
+    if (marker !== computePinnedSetupKey(this.pinnedDirectory)) {
       throw new PostmanConverterMissingException(
         converterDirectory,
         'the converter directory has no marker for the pinned version.',

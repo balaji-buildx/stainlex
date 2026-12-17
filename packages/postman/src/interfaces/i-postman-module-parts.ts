@@ -10,7 +10,7 @@ import type { IPostmanConverterSetupEnvironment } from './i-postman-converter-se
  *
  * @remarks
  * Core's `postman.wiring.ts` binds every part and reuses the one `NodeHttpRequester` the monitor builds; a spec
- * replaces any of them through `ICoreOptions.postmanPartOverrides`. The converter part joins when its port lands.
+ * replaces any of them through `ICoreOptions.postmanPartOverrides`. The converter part joins with `postman generate` (task 1408).
  */
 export interface IPostmanModuleParts {
   /** Makes every exchange with the Postman API. */

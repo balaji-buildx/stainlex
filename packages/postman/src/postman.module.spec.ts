@@ -19,6 +19,7 @@ interface IManifestDependencies {
 /** One package entry of an npm lockfile. */
 interface ILockPackage {
   integrity: string;
+  version: string;
 }
 
 /** The part of a v3 `package-lock.json` the specs read. */
@@ -62,6 +63,7 @@ describe('createPostmanModule (F49, task 1401)', () => {
     expect(converter.dependencies).toEqual({
       [postmanConverterPackageName]: postmanConverterVersion,
     });
+    expect(lock.packages['node_modules/openapi-to-postmanv2']?.version).toBe('6.4.6');
     expect(lock.packages['node_modules/openapi-to-postmanv2']?.integrity).toMatch(/^sha512-/);
   });
 });

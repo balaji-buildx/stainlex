@@ -259,6 +259,7 @@ code, except at Fatal severity.
 | `Postman/ConverterMissing` | Error | `postman generate`: the pinned converter is not set up (no marker matching the pinned lock in the converter directory); names `stainlex postman setup`; exit 2 | [F49](f49-postman-collection.md) |
 | `Postman/ConversionFailed` | Error | `postman generate`: the converter refused the OpenAPI document (`result: false`, or an error naming a document fault); names the converter's reason; exit 1 | [F49](f49-postman-collection.md) |
 | `Postman/ConverterSetupFailed` | Error | `postman setup`: `npm ci` did not start, timed out or failed (an integrity that differs from the lock among them), the installed converter is not the pin, `NPM_CONFIG_REGISTRY` is not an http or https URL, or the target exists and setup did not create it (left untouched); names npm's exit and first error line, never a credential; exit 1 | [F49](f49-postman-collection.md) |
+| `Postman/CollectionFileInvalid` | Error | `postman push`: the collection file fails the Postman collection v2.1 schema (or is not JSON); names the JSON Pointer of the first error, never the value found there; exit 1 | [F49](f49-postman-collection.md) |
 
 2026-12-12: five serverless-runner codes added (M16, task 1003).
 
@@ -269,7 +270,7 @@ code, except at Fatal severity.
 
 2026-12-13 (release 0.1, task 1112): four `monitor setup` codes added, `Monitor/DenoPlatformUnsupported`, `Monitor/DenoDownloadMismatch`, `Monitor/DenoLibraryMismatch` and `Monitor/DenoSetupFailed`, specified on F48; names to confirm (1153).
 
-2026-12-17 (F49, task 1418): `Postman/ConverterMissing` and `Postman/ConverterSetupFailed` added, the first two `Postman/*` codes (design §2.5, D163), specified on F49.
+2026-12-17 (F49, task 1418): `Postman/ConverterMissing`, `Postman/ConverterSetupFailed`, `Postman/ConversionFailed` and `Postman/CollectionFileInvalid` added, the first `Postman/*` codes (design §2.5, D163), specified on F49.
 
 **Dated 2026-12-11 (F48).** The Monitor/* family: the 16 rows at the end of the table above, from the M13 design appendix §E; **dated 2026-12-11 (task 951)** `Monitor/RunscopeRequestFailed` and `Monitor/RunscopeTokenMissing` follow them, raised by the Runscope bucket pull; **dated 2026-12-11 (task 970)** `Monitor/GenerateMethodSkipped` follows, raised by `monitor generate` (the name is provisional, on the names page, task 990). **Dated 2026-12-11 (task 941)** `Monitor/ReportFileUnwritable` follows, raised by `monitor run` when the `--report-file` cannot be written (name provisional, task 990). **Dated 2026-12-11 (final review)** `Monitor/EnvironmentUnknown` follows, raised by `monitor run` pre-flight when a named environment resolves nowhere, instead of falling back to the spec's first server (name provisional, task 990).
 

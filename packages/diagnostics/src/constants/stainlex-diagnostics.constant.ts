@@ -163,4 +163,5 @@ export const stainlexDiagnostics: readonly IDiagnosticDefinition[] = [
   { code: 'Postman/ConverterMissing', allowedSeverities: [DiagnosticSeverity.error], owner: 'F49' },
   { code: 'Postman/ConversionFailed', allowedSeverities: [DiagnosticSeverity.error], owner: 'F49' },
   { code: 'Postman/ConverterSetupFailed', allowedSeverities: [DiagnosticSeverity.error], owner: 'F49' },
+  { code: 'Postman/CollectionFileInvalid', allowedSeverities: [DiagnosticSeverity.error], owner: 'F49' },
 ];

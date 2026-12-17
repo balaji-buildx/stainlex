@@ -89,3 +89,11 @@ export interface IConverterFakerOptions {
   /** The random source, a function returning a number in `[0, 1)`; the faker's default is `Math.random`. */
   random?: () => number;
 }
+
+/** The converter and the faker it requires, loaded from one directory. */
+export interface ILoadedConverter {
+  /** The converter, with the member stainlex calls. */
+  converter: IConverterModule;
+  /** The converter's faker, whose `random` stainlex seeds. */
+  faker: IConverterFaker;
+}

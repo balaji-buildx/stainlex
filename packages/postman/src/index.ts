@@ -19,6 +19,7 @@ export {
   postmanConverterVersion,
   seededConverterCachePath,
 } from './constants/postman-converter-setup.constant.js';
+export { computePinnedSetupKey } from './services/postman-converter-marker.function.js';
 export { PostmanConverterSetupFailedException } from './exceptions/postman-converter-setup-failed.exception.js';
 export type { ICollectionConverter } from './ports/collection-converter.port.js';
 export { OpenApiToPostmanCollectionConverter } from './services/openapi-to-postman.collection-converter.js';
