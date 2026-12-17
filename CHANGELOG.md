@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.1.5](https://github.com/stainlexhq/stainlex/compare/v0.1.4...v0.1.5) (2026-12-17)
+
+
+### Features
+
+* **readme:** link stainlex's site in the generated README attribution line ([db7c297](https://github.com/stainlexhq/stainlex/commit/db7c297e9d28a94eb580bd0b9d680295b3c50882))
+
+
+### Bug Fixes
+
+* **deps:** update commander to 15, jsonpath-plus to 11, croner to 11.1 and the monitor image to Node 26 ([4090673](https://github.com/stainlexhq/stainlex/commit/40906736e36c7be764ce9ceacd6b0c178dc9da67))
+* **diff:** diff --breaking with no changes exits 0 on Python and Go ([4090673](https://github.com/stainlexhq/stainlex/commit/40906736e36c7be764ce9ceacd6b0c178dc9da67))
+
 ## [0.1.4](https://github.com/stainlexhq/stainlex/compare/v0.1.3...v0.1.4) (2026-12-16)
 
 
