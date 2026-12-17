@@ -24,12 +24,12 @@ spec change to flow everywhere: the SDKs, and the collection their clients impor
 **The pitch.** The collection your clients use, named the way your SDK is named, regenerated from the spec on every
 release and pushed to Postman by your own CI with your own key.
 
-The maintainer's rulings of 2026-12-17 are D155 to D162 in the
+The maintainer's rulings of 2026-12-17 are D155 to D163 in the
 [decision log — phase 3, F49](../06-decisions/decision-log-phase-3-f49.md). The design is
 [F49 design](../07-implementation/phase-3/f49-postman-design-v1.md) and
 [part 2](../07-implementation/phase-3/f49-postman-design-2-v1.md); the tasks (1400–1419) are on the
 [F49 plan](../07-implementation/phase-3/f49-postman-plan-v1.md) (tasks 1400–1419). Design §0 records the rulings on
-PC-1 to PC-17 and the three questions still open (PC-18 to PC-20); the public names are confirmed on the
+PC-1 to PC-17 and PC-18 to PC-20 (D163); the public names are confirmed on the
 [names page](../07-implementation/phase-3/f49-postman-names-to-confirm-v1.md) (2026-12-17).
 
 **Must do**
@@ -43,7 +43,7 @@ PC-1 to PC-17 and the three questions still open (PC-18 to PC-20); the public na
   converter, from a lock holding every package's integrity, into the stainlex cache (`STAINLEX_POSTMAN_CONVERTER_DIR`,
   default `<cache>/postman-converter/6.4.6`), honouring `NPM_CONFIG_REGISTRY`, as `monitor setup` installs Deno. After
   that, `generate` is offline; without it, `generate` refuses with `Postman/ConverterMissing` (exit `2`) naming the
-  command (PC-18, open). `push` never needs the converter.
+  command (PC-18, D163). `push` never needs the converter.
 - **A thin layer matches the collection to the SDK model** ([F6](f06-resources-and-methods.md)):
   - **one folder per resource**, nested for sub-resources, in the config's order;
   - **one request per SDK method**, named by its dotted path, such as `pets.retrieve` (the name a monitor `call`

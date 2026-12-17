@@ -1,7 +1,7 @@
 ---
 title: F49 Postman collection design (v1) — decisions, evidence, architecture, the generate pipeline
 version: 1
-status: ruled 2026-12-17 (PC-1 to PC-17; PC-11, PC-13 and PC-16 changed by the maintainer); PC-18 to PC-20 open
+status: ruled 2026-12-17 (PC-1 to PC-17; PC-11, PC-13 and PC-16 changed by the maintainer); PC-18 to PC-20 as recommended (D163)
 milestone: F49
 ---
 
@@ -19,8 +19,7 @@ with no `stainless.yml` key; push is built in, as a ruling on P8; and it has its
 ruled on PC-1 to PC-17 the same day** (D159–D162): the recommendation stands for fourteen; PC-11 (push may create a
 missing collection with `--create --workspace`), PC-13 (push uploads the file `generate` wrote) and PC-16 (the
 converter is an optional install into the stainlex cache, not bundled) changed. Three questions those changes raise
-are open, PC-18 to PC-20, each with a recommendation marked "Recommended (pending maintainer decision)"; the design is
-written as if those were taken.
+PC-18 to PC-20, were ruled the same day as recommended (D163).
 
 The pages: this one (§0–§3: decisions, evidence, architecture, the generate pipeline);
 [design 2](f49-postman-design-2-v1.md) (§4–§10: auth and environments, push, the merge rule, CI, tests, risks, the
@@ -59,7 +58,7 @@ is confirmed the same day.
 
 **Still open** (raised by the changed rulings; tasks that wait on one say "Waits on PC-n"):
 
-| # | Question | Options | Recommended (pending maintainer decision) | What it changes |
+| # | Question | Options | Ruled (2026-12-17, D163): the recommendation | What it changes |
 |---|---|---|---|---|
 | PC-18 | When the converter is installed (§2.5) | (a) an explicit `stainlex postman setup`, and `generate` without it refuses with `Postman/ConverterMissing` naming the command (exit 2); (b) automatically on the first `generate`; (c) both: automatic, with `setup` for CI caches | (a): `generate` stays offline and predictable (F49 says so), CI caches the directory after one `setup`, and it is exactly `monitor setup`'s contract | setup, `generate`, docs |
 | PC-19 | How it is installed (§2.5) | (a) `npm ci --ignore-scripts` with a pinned `package-lock.json` (integrity for the whole 85-package closure), run through the npm toolchain stainlex already resolves (`STAINLEX_TOOLCHAIN_NPM`); (b) stainlex downloads and unpacks each tarball itself, checking each integrity | (a): npm checks every integrity from the lock and honours `NPM_CONFIG_REGISTRY` natively; (b) reimplements npm's resolution and extraction | the setup service |

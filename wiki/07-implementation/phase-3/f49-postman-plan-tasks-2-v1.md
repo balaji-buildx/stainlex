@@ -1,7 +1,7 @@
 ---
 title: F49 Postman collection plan, tasks 2 (v1) — the generate lane (1404–1409), the push lane (1410–1413), the close (1414–1417)
 version: 1
-status: ruled 2026-12-17 (PC-1 to PC-17 and the names; PC-11, PC-13 and PC-16 changed); PC-18 to PC-20 open
+status: ruled 2026-12-17 (PC-1 to PC-17 and the names; PC-11, PC-13 and PC-16 changed); PC-18 to PC-20 as recommended (D163)
 milestone: F49
 ---
 
@@ -133,7 +133,7 @@ option of the open PC-rows it waits on. Paths are under `packages/postman/src` u
   POSTMAN_COLLECTION_UID')`; `it('exits 1 with Postman/CollectionNotFound naming both fixes')`; `it('creates a missing
   collection with --create and prints its UID')`; `it('sends one GET and no PUT or POST with --dry-run')`; `it('never
   loads the converter')`; `it('prints the change report as JSON')`.
-- **Commit:** `feat(cli): stainlex postman push (F49)`. **Depends on:** 1411. **Waits on:** PC-20.
+- **Commit:** `feat(cli): stainlex postman push (F49)`. **Depends on:** 1411. **Waits on:** — (PC-20 ruled, D163).
 
 ### Task 1413: the fake Postman API and the end-to-end spec (M)
 - **Files.** `src/test-support/fake-postman-api.spec-support.ts` (design 2 §8: a loopback server storing

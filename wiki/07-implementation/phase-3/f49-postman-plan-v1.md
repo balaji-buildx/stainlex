@@ -1,7 +1,7 @@
 ---
 title: F49 Postman collection plan (v1) — constraints, review focus, the task index, order and estimate, the seams (1400–1403, 1418, 1419)
 version: 1
-status: ruled 2026-12-17 (PC-1 to PC-17 and the names; PC-11, PC-13 and PC-16 changed); PC-18 to PC-20 open
+status: ruled 2026-12-17 (PC-1 to PC-17 and the names; PC-11, PC-13 and PC-16 changed); PC-18 to PC-20 as recommended (D163)
 milestone: F49
 ---
 
@@ -21,10 +21,9 @@ cache by `stainlex postman setup`, never bundled. Stainlex is the open-source SD
 
 **Spec.** [F49](../../02-spec/f49-postman-collection.md), [F42](../../02-spec/f42-stainlex-cli.md),
 [F4](../../02-spec/f04-diagnostics.md), [F6](../../02-spec/f06-resources-and-methods.md),
-[F11](../../02-spec/f11-authentication.md); the rulings D155–D162 in the
+[F11](../../02-spec/f11-authentication.md); the rulings D155–D163 in the
 [decision log — phase 3, F49](../../06-decisions/decision-log-phase-3-f49.md). **Every task is written for the rulings
-of 2026-12-17 and for the recommended option of the open PC-18 to PC-20.** A ruling against one of those changes the
-briefs that list it under "Waits on" before dispatch.
+of 2026-12-17, including PC-18 to PC-20, ruled as recommended (D163).**
 
 **Branches.** An integration branch from `develop`, named by the controller; lanes stack on it in
 `C:/AtoaWorkspace/stainlex/worktrees/<lane>` (check a lane is free first). Merged into `develop` by PR (D141).
@@ -102,7 +101,7 @@ each with review and a fix round).
 - **Longest chain:** 1400 → 1401 → 1418 → 1419 → 1403 → 1404 → 1405 → 1406 → 1407 → 1408 → 1413 → 1414 → 1415 →
   1416 → 1417 ≈ 13.25 h (the push lane, 1404 → 1411 → 1412, finishes inside it); with the 25% buffer, **about 14–17
   agent hours wall clock**.
-- **Human steps, separate:** ruling on PC-18 to PC-20 (about 10 min); creating a Postman API key, a test workspace and
+- **Human steps, separate:** creating a Postman API key, a test workspace and
   a fork for 1416 (about 20 min); approving the PR.
 
 ---
@@ -125,7 +124,7 @@ each with review and a fix round).
   `packages/postman/converter/package-lock.json` beside its `package.json`. **Fallback.** If `npm ci` does not honour
   `NPM_CONFIG_REGISTRY` or the integrity, PC-19 falls to (b) and the note says so.
 - **Files.** `packages/postman/converter/{package.json,package-lock.json}`; the F49 note. **Commit:** `docs(wiki): F49
-  converter spike and the pinned lock`. **Depends on:** —. **Waits on:** PC-19.
+  converter spike and the pinned lock`. **Depends on:** —. **Waits on:** — (PC-19 ruled, D163).
 
 ### Task 1401: the `@stainlex/postman` package (S)
 - **Files.** `packages/postman/{package.json,tsconfig.json,tsconfig.build.json,src/index.ts,src/postman.module.ts}`
@@ -187,7 +186,7 @@ each with review and a fix round).
   cache when npm ci fails')`; `it('runs nothing when the marker matches')`; `it('passes NPM_CONFIG_REGISTRY to npm')`;
   `it('refuses an installed version that is not the pin')`; `it('never prints a token from the registry URL')`.
 - **Commit:** `feat(postman): stainlex postman setup installs the pinned converter (F49)`. **Depends on:** 1401.
-  **Waits on:** PC-18, PC-19.
+  **Waits on:** — (PC-18, PC-19 ruled, D163).
 
 ### Task 1419: the seeded converter cache (S)
 - **Files.** `tools/seed-postman-converter.mjs` (the same install into `.cache/postman-converter/`, keyed by the

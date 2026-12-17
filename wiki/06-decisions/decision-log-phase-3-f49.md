@@ -16,8 +16,7 @@ and the M17 branch appends to it.
 
 D155 to D158 record the maintainer's first rulings of 2026-12-17. D159 to D162 record the rulings on the design's
 PC-1 to PC-17 the same day: three changed (D159–D161), the rest as recommended (D162). The questions those changes
-raise, PC-18 to PC-20, stay open in design §0 and are not recorded here until the maintainer rules. Each entry says
-what it costs if wrong.
+raise, PC-18 to PC-20, were ruled as recommended the same day (D163). Each entry says what it costs if wrong.
 
 ### D155 — F49, Postman collection generation and sync, has its own F-page
 
@@ -111,7 +110,7 @@ every package's integrity, into a stainlex cache directory (`STAINLEX_POSTMAN_CO
 `<cache>/postman-converter/6.4.6`), honouring `NPM_CONFIG_REGISTRY`, and is offline after that. This follows the
 monitor's Deno (`monitor setup`, `tools/seed-deno.mjs`, `STAINLEX_DENO_DIR`). Specs and CI use a seeded cache
 (`pnpm seed:postman`); no spec reaches the network (P8). Whether the install is an explicit `stainlex postman setup` or
-automatic on the first `generate`, and how it is performed, are open (PC-18, PC-19). `setup` reaching the npm registry
+automatic on the first `generate`, and how it is performed, are ruled in D163 (PC-18, PC-19). `setup` reaching the npm registry
 is the same kind of opt-in, pinned fetch as `monitor setup`.
 
 **Why.** Users who never run `postman` pay nothing: the CLI tarball and its install stay the size they are.
@@ -131,3 +130,20 @@ environment; the merge rule that keeps the team's edits and remote IDs, with `--
 `POSTMAN_API_KEY` and the file names approved explicitly.
 
 **Cost if wrong.** Low. Each is local to one task of the plan.
+
+### D163 — The converter is installed by an explicit `postman setup` with `npm ci`; several collection files are an error
+
+The maintainer's decision (2026-12-17), taking the recommended option of each of PC-18 to PC-20 in
+[design §0](../07-implementation/phase-3/f49-postman-design-v1.md):
+
+- **PC-18.** The converter is installed by an explicit `stainlex postman setup`. Until it has run, `generate` refuses
+  with `Postman/ConverterMissing` (exit `2`) naming the command, so `generate` never reaches the network, as with
+  `monitor setup`.
+- **PC-19.** `setup` runs `npm ci --ignore-scripts` from the pinned `package-lock.json` (integrity for every package of
+  the closure), through the npm toolchain stainlex already resolves (`STAINLEX_TOOLCHAIN_NPM`), honouring
+  `NPM_CONFIG_REGISTRY`. No install script runs, and npm refuses a tarball whose integrity differs.
+- **PC-20.** `push` finding more than one `*.postman_collection.json` under `--out` is a usage error naming them
+  (`stainlex.postmanCollectionFile`, exit `2`); each API gets its own `--out`.
+
+**Cost if wrong.** Low. Each is local to one task (1418, 1400 and 1412), and an automatic install or pushing several
+files can be added later without changing these behaviours.

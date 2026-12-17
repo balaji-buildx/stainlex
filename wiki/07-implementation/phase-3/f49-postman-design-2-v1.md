@@ -1,7 +1,7 @@
 ---
 title: F49 Postman collection design, part 2 (v1) — auth, environments, push, the merge rule, CI, tests, risks
 version: 1
-status: ruled 2026-12-17 (PC-1 to PC-17; PC-11, PC-13 and PC-16 changed by the maintainer); PC-18 to PC-20 open
+status: ruled 2026-12-17 (PC-1 to PC-17; PC-11, PC-13 and PC-16 changed by the maintainer); PC-18 to PC-20 as recommended (D163)
 milestone: F49
 ---
 
@@ -9,8 +9,8 @@ milestone: F49
 
 Sections §4–§10 of the [F49 design](f49-postman-design-v1.md) for **stainlex**, the open-source SDK generator with the
 full functionality of Stainless and native `stainless.yml` migration. The decisions are in design §0: PC-1 to PC-17
-are ruled (2026-12-17; PC-11, PC-13 and PC-16 changed), and this page is written as if the open PC-18 to PC-20 took
-their recommendations. Feature: [F49](../../02-spec/f49-postman-collection.md).
+are ruled (2026-12-17; PC-11, PC-13 and PC-16 changed), and PC-18 to PC-20 took
+their recommendations (D163). Feature: [F49](../../02-spec/f49-postman-collection.md).
 
 ---
 
