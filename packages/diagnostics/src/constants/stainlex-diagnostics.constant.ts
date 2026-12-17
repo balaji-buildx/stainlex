@@ -173,4 +173,5 @@ export const stainlexDiagnostics: readonly IDiagnosticDefinition[] = [
   { code: 'Postman/CollectionNotFound', allowedSeverities: [DiagnosticSeverity.error], owner: 'F49' },
   { code: 'Postman/RateLimited', allowedSeverities: [DiagnosticSeverity.error], owner: 'F49' },
   { code: 'Postman/RequestFailed', allowedSeverities: [DiagnosticSeverity.error], owner: 'F49' },
+  { code: 'Postman/RequestKept', allowedSeverities: [DiagnosticSeverity.warning], owner: 'F49' },
 ];
