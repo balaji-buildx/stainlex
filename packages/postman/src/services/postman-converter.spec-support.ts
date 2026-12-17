@@ -46,3 +46,11 @@ export function requireSeeded(
   }
   return converterDirectory;
 }
+
+/** One conversion's collection as text with every UUID replaced, which is all the converter randomises besides the faker. */
+export function withoutIds(collection: object): string {
+  return JSON.stringify(collection).replace(
+    /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gu,
+    '<ID>',
+  );
+}

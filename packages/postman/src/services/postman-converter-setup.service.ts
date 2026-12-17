@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
@@ -19,7 +18,6 @@ import {
   npmRegistryQueryArguments,
   pinnedConverterDirectory,
   pinnedConverterFileNames,
-  pinnedConverterLockFileName,
   postmanConverterMarkerName,
   postmanConverterPackageName,
   postmanConverterVersion,
@@ -28,6 +26,7 @@ import { PostmanConverterSetupFailedException } from '../exceptions/postman-conv
 import type { IPostmanConverterSetupEnvironment } from '../interfaces/i-postman-converter-setup-environment.js';
 import type { IPostmanConverterSetupListener } from '../interfaces/i-postman-converter-setup-listener.js';
 import type { IPostmanConverterSetupOutcome } from '../interfaces/i-postman-converter-setup-outcome.js';
+import { readPinnedSetupKey, readSetupMarker } from './postman-converter-marker.js';
 
 /** A URL's user name and password (`//user:secret@`), which no message may carry. */
 const urlCredentialsPattern = /(?<scheme>[a-z][\w+.-]*:\/\/)[^\s/@]+@/giu;
@@ -77,13 +76,8 @@ export class PostmanConverterSetupService {
    */
   async setUp(listener: IPostmanConverterSetupListener): Promise<IPostmanConverterSetupOutcome> {
     const { converterDirectory } = this.environment;
-    const lock = await readFile(join(this.pinnedDirectory, pinnedConverterLockFileName));
-    const setupKey = createHash('sha256').update(lock).digest('hex');
-    const marker = await readFile(
-      join(converterDirectory, postmanConverterMarkerName),
-      'utf8',
-    ).catch(() => null);
-    if (marker === setupKey) {
+    const setupKey = await readPinnedSetupKey(this.pinnedDirectory);
+    if ((await readSetupMarker(converterDirectory)) === setupKey) {
       return { converterDirectory, registryUrl: null, isAlreadySetUp: true };
     }
     const ownEntries = [...pinnedConverterFileNames, npmInstallDirectoryName];

@@ -20,3 +20,7 @@ export {
   seededConverterCachePath,
 } from './constants/postman-converter-setup.constant.js';
 export { PostmanConverterSetupFailedException } from './exceptions/postman-converter-setup-failed.exception.js';
+export type { ICollectionConverter } from './ports/collection-converter.port.js';
+export { OpenApiToPostmanCollectionConverter } from './services/openapi-to-postman.collection-converter.js';
+export { PostmanConversionFailedException } from './exceptions/postman-conversion-failed.exception.js';
+export { PostmanConverterMissingException } from './exceptions/postman-converter-missing.exception.js';
