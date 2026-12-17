@@ -37,6 +37,7 @@ const remoteItemSchema: JSONSchemaType<IPostmanRemoteItem> = {
     name: { type: 'string', nullable: true },
     item: {
       type: 'array',
+      // `type` and `required` repeat the item schema only so the `$ref` satisfies `JSONSchemaType`, which wants them.
       items: { type: 'object', required: ['id'], $ref: remoteItemPointer },
       nullable: true,
     },

@@ -24,7 +24,9 @@ export class PostmanCollectionSchemaService {
    * @param text - the file's text.
    * @returns the parsed collection.
    * @throws PostmanCollectionFileInvalidException `Postman/CollectionFileInvalid` when the text is not JSON or breaks
-   *   the schema; the message names the first error's JSON Pointer and never the value found there.
+   *   the schema; the message names the first error's JSON Pointer and never the value found there. Where the
+   *   schema has `oneOf` (an item is a folder or a request), the pointer is real but the reason may come from the
+   *   first branch Ajv tried, not the one the author meant.
    */
   requireValidCollection(text: string): IPostmanCollection {
     const validate = this.compile();
@@ -44,6 +46,8 @@ export class PostmanCollectionSchemaService {
       // ajv-draft-04 is CommonJS with `module.exports = Ajv`: under NodeNext its default import is typed as the
       // module, so the class is `.default`.
       const ajv = new Ajv04.default({ strict: false });
+      // The cast is the one the vendored file needs: `JSON.parse` is untyped and the file is Postman's own draft-04
+      // schema, which no TypeScript type of ours describes.
       const schema = JSON.parse(readFileSync(postmanCollectionSchemaPath, 'utf8')) as SchemaObject;
       this.validator = ajv.compile<IPostmanCollection>(schema);
     }
@@ -51,9 +55,10 @@ export class PostmanCollectionSchemaService {
   }
 
   /** Parses the text; a `SyntaxError`'s own message can quote the file, so only a fixed reason is raised. */
-  private parse(text: string): IPostmanCollection {
+  private parse(text: string): unknown {
     try {
-      return JSON.parse(text) as IPostmanCollection;
+      const parsed: unknown = JSON.parse(text);
+      return parsed;
     } catch {
       throw new PostmanCollectionFileInvalidException('', 'the file is not valid JSON');
     }
