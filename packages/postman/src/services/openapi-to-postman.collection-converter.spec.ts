@@ -1,4 +1,5 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -104,5 +105,38 @@ describe('OpenApiToPostmanCollectionConverter (F49, task 1403)', () => {
 
     expect(failure).toBeInstanceOf(PostmanConversionFailedException);
     expect(failure).toMatchObject({ code: 'Postman/ConversionFailed', exitCode: 1 });
+  });
+
+  it('does not report a converter fault as Postman/ConversionFailed', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'stainlex-postman-fake-'));
+    emptyDirectories.push(root);
+    const lock = '{"lockfileVersion":3}';
+    const pinned = join(root, 'pinned');
+    const installed = join(root, 'installed');
+    const packageDirectory = join(installed, 'node_modules', 'openapi-to-postmanv2');
+    mkdirSync(pinned);
+    mkdirSync(join(packageDirectory, 'assets'), { recursive: true });
+    writeFileSync(join(pinned, 'package-lock.json'), lock);
+    writeFileSync(join(installed, 'package.json'), '{}');
+    writeFileSync(join(installed, '.seed-key'), createHash('sha256').update(lock).digest('hex'));
+    writeFileSync(
+      join(packageDirectory, 'index.js'),
+      "exports.convertV2 = (input, options, callback) => callback({ name: 'Error', message: 'boom' });",
+    );
+    writeFileSync(
+      join(packageDirectory, 'assets', 'json-schema-faker.js'),
+      'module.exports = Object.assign(() => undefined, { option: () => undefined });',
+    );
+    writeFileSync(
+      join(packageDirectory, 'package.json'),
+      '{"name":"openapi-to-postmanv2","main":"index.js"}',
+    );
+
+    const failure = await new OpenApiToPostmanCollectionConverter(installed, pinned)
+      .convert({})
+      .catch((error: unknown) => error);
+
+    expect(failure).toBeInstanceOf(Error);
+    expect(failure).not.toBeInstanceOf(PostmanConversionFailedException);
   });
 });

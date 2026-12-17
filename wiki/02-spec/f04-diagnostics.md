@@ -257,6 +257,7 @@ code, except at Fatal severity.
 | `Monitor/DenoLibraryMismatch` | Error | `monitor setup`: a package's integrity differs from the pinned lock, or the frozen cache refused it | [F48](f48-stainlex-monitor.md) |
 | `Monitor/DenoSetupFailed` | Error | `monitor setup`: a download or `deno cache` failed, or a target path exists that setup did not create (not a directory, or a directory without its marker) and was left untouched; names the URL, the exit or the path | [F48](f48-stainlex-monitor.md) |
 | `Postman/ConverterMissing` | Error | `postman generate`: the pinned converter is not set up (no marker matching the pinned lock in the converter directory); names `stainlex postman setup`; exit 2 | [F49](f49-postman-collection.md) |
+| `Postman/ConversionFailed` | Error | `postman generate`: the converter refused the OpenAPI document (`result: false`, or an error naming a document fault); names the converter's reason; exit 1 | [F49](f49-postman-collection.md) |
 | `Postman/ConverterSetupFailed` | Error | `postman setup`: `npm ci` did not start, timed out or failed (an integrity that differs from the lock among them), the installed converter is not the pin, `NPM_CONFIG_REGISTRY` is not an http or https URL, or the target exists and setup did not create it (left untouched); names npm's exit and first error line, never a credential; exit 1 | [F49](f49-postman-collection.md) |
 
 2026-12-12: five serverless-runner codes added (M16, task 1003).

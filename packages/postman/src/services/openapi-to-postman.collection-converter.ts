@@ -24,6 +24,18 @@ import type { ICollectionConverter } from '../ports/collection-converter.port.js
 import { readPinnedSetupKey, readSetupMarker } from './postman-converter-marker.js';
 import { SeededRandom } from './seeded.random.js';
 
+/**
+ * The names the converter gives an error caused by the document (`generateError`, lib/common/generateValidationError.js):
+ * any other name is a fault in the converter.
+ */
+const documentFaultErrorNames: readonly string[] = ['UserError', 'ParseError'];
+
+/**
+ * Conversions run one at a time: the faker's options are process-wide state shared by every adapter that loaded the same
+ * converter, so the queue is module state too.
+ */
+let queue: Promise<void> = Promise.resolve();
+
 /** Whether a loaded package is the converter stainlex calls. */
 function isConverterModule(value: unknown): value is IConverterModule {
   return (
@@ -54,15 +66,15 @@ interface ILoadedConverter {
  *   package is loaded once, with `createRequire`, from that directory. A directory with no matching marker, or one whose
  *   package cannot be loaded, is `Postman/ConverterMissing`.
  * - The converter's faker seeds from `Math.random` unless told otherwise, and its options are process-wide: each call
- *   sets its `random` to a fresh {@link SeededRandom} first, and conversions run one at a time per adapter (a queue),
- *   so the seed is never shared by two conversions in flight.
+ *   sets its `random` to a fresh {@link SeededRandom} first, and conversions run one at a time across every adapter in
+ *   the process (a module-level queue), so the seed is never shared by two conversions in flight. At the pinned 6.4.6 the
+ *   seed and the conversion also run in one synchronous block.
  * - A document the converter refuses (`result: false`, or an error naming why, as for a document that is not OpenAPI)
- *   is `Postman/ConversionFailed`; the converter throwing is an internal fault, passed on.
+ *   is `Postman/ConversionFailed` (only an error the converter names `UserError` or `ParseError`); any other error, and a throw,
+ *   is an internal fault, passed on.
  */
 export class OpenApiToPostmanCollectionConverter implements ICollectionConverter {
   private loaded: Promise<ILoadedConverter> | null = null;
-
-  private queue: Promise<unknown> = Promise.resolve();
 
   /**
    * @param converterDirectory - the directory `stainlex postman setup` installed into.
@@ -76,8 +88,11 @@ export class OpenApiToPostmanCollectionConverter implements ICollectionConverter
 
   /** @inheritdoc */
   convert(document: JsonValue): Promise<IPostmanCollection> {
-    const conversion = this.queue.then(() => this.convertSeeded(document));
-    this.queue = conversion.catch(() => undefined);
+    const conversion = queue.then(() => this.convertSeeded(document));
+    queue = conversion.then(
+      () => undefined,
+      () => undefined,
+    );
     return conversion;
   }
 
@@ -99,7 +114,11 @@ export class OpenApiToPostmanCollectionConverter implements ICollectionConverter
         postmanConverterOptions,
         (error, converted) => {
           if (error !== null) {
-            reject(new PostmanConversionFailedException(error.message));
+            reject(
+              documentFaultErrorNames.includes(error.name)
+                ? new PostmanConversionFailedException(error.message)
+                : new Error(error.message),
+            );
             return;
           }
           if (converted === undefined) {

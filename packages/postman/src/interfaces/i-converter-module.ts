@@ -55,6 +55,8 @@ export interface IConverterResult {
 
 /** What `convertV2` hands its callback as an error (the converter's `Callback` error). */
 export interface IConverterError {
+  /** `UserError` or `ParseError` for a fault in the document; `Error` (or another) for a fault in the converter. */
+  name: string;
   /** What went wrong. */
   message: string;
 }
