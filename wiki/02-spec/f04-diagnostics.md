@@ -264,6 +264,7 @@ code, except at Fatal severity.
 | `Postman/MethodNotConverted` | Warning, Note | `postman generate`: a kept SDK method has no request. Warning: no converter request matches its key (a key fault). Note: a resource's WebSocket method, which Postman collections v2.1 cannot hold; names the method | [F49](f49-postman-collection.md) |
 | `Postman/AuthVariableUnbound` | Note | `postman generate`: a security scheme no client option supplies keeps the converter's auth placeholder (`{{bearerToken}}`, `{{apiKey}}`), one per variable; or a bound Basic or digest scheme has no option for its username or password, one per role; names the variable or the role, never a value | [F49](f49-postman-collection.md) |
 | `Postman/AuthKeywordUnsupported` | Note | `postman generate`: a Basic scheme sends a custom `Authorization` keyword with base64 on, which Postman's `basic` auth cannot write; the collection sends `Basic` (name provisional) | [F49](f49-postman-collection.md) |
+| `Postman/RequestKept` | Warning | `postman push`: a request in the remote collection matches no generated request by its verb and path (a request the team added by hand, or one whose operation left the spec); it is kept at its place and sent back unchanged. Names the request and its key; `--prune` removes it instead, with no diagnostic (design 2 §6, PC-12) | [F49](f49-postman-collection.md) |
 
 2026-12-12: five serverless-runner codes added (M16, task 1003).
 
@@ -280,6 +281,8 @@ code, except at Fatal severity.
 2026-12-17 (F49, task 1407): `Postman/AuthVariableUnbound` added, raised by the collection auth step (design 2 §4.1).
 
 2026-12-17 (F49, task 1407 review): `Postman/AuthVariableUnbound` widened to a Basic or digest role no option supplies; `Postman/AuthKeywordUnsupported` added (name provisional).
+
+2026-12-17 (F49, task 1411): `Postman/RequestKept` (Warning) added, raised by push's merge (design 2 §6).
 
 **Dated 2026-12-11 (F48).** The Monitor/* family: the 16 rows at the end of the table above, from the M13 design appendix §E; **dated 2026-12-11 (task 951)** `Monitor/RunscopeRequestFailed` and `Monitor/RunscopeTokenMissing` follow them, raised by the Runscope bucket pull; **dated 2026-12-11 (task 970)** `Monitor/GenerateMethodSkipped` follows, raised by `monitor generate` (the name is provisional, on the names page, task 990). **Dated 2026-12-11 (task 941)** `Monitor/ReportFileUnwritable` follows, raised by `monitor run` when the `--report-file` cannot be written (name provisional, task 990). **Dated 2026-12-11 (final review)** `Monitor/EnvironmentUnknown` follows, raised by `monitor run` pre-flight when a named environment resolves nowhere, instead of falling back to the spec's first server (name provisional, task 990).
 
