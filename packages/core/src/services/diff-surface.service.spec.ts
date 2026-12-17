@@ -245,16 +245,26 @@ describe('DiffSurfaceService: whose baseline each target is checked against (M6 
     ]);
   });
 
-  it("builds the head's check configs from the head model and the baseline's from the base model, with or without --sdk-repo (U2)", async () => {
-    const { configSides } = await compare({
-      sdkRepository: null,
-      sdkRepositoryByTarget: new Map([['python', '/repos/acme-python']]),
-    });
+  it("builds the head's check configs from the head model and the base build's from the base model (U2)", async () => {
+    const { configSides } = await compare({ sdkRepository: null });
 
     expect(configSides).toEqual([
       { target: 'go', source: 'head model then base model' },
       { target: 'python', source: 'head model then base model' },
       { target: 'typescript', source: 'head model then base model' },
+    ]);
+  });
+
+  it("checks an SDK repository's baseline with no check configs, as its released tree may name another package than the base model (U2)", async () => {
+    const { configSides } = await compare({
+      sdkRepository: null,
+      sdkRepositoryByTarget: new Map([['typescript', '/repos/acme-node']]),
+    });
+
+    expect(configSides).toEqual([
+      { target: 'go', source: 'head model then base model' },
+      { target: 'python', source: 'head model then base model' },
+      { target: 'typescript', source: 'head model then none' },
     ]);
   });
 });

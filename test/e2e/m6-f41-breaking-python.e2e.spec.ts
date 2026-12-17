@@ -1,11 +1,12 @@
 import { readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { delimiter, dirname, join } from 'node:path';
 
 import { EnvService } from '@stainlex/core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { ExitCode } from '../../apps/cli/src/enums/exit-code.enum.js';
 import type { IDiffJsonReport } from '../../packages/core/src/index.js';
+import { PYTHON_VERSION } from '../../tools/seed-python-wheelhouse.mjs';
 import { planPyrightSeed } from '../../tools/seed-pyright.mjs';
 import { replaceOnce } from '../support/replace-once.mjs';
 import {
@@ -17,6 +18,7 @@ import {
 } from './e2e-support.js';
 import type { IF38DiffRun } from './interfaces/i-f38-diff-run.js';
 import { git } from './m6-f38-release-support.js';
+import { createBareVenv } from './python-typecheck-support.js';
 
 /**
  * `stainlex diff --breaking HEAD HEAD` on a Python SDK, through the built CLI and its real wiring
@@ -25,8 +27,10 @@ import { git } from './m6-f38-release-support.js';
  * - The spec and config repository is `test/fixtures/acme/m0` with its one target made Python and
  *   committed to `main`. No `--sdk-repo`: the baseline is the base build's own generated tests.
  * - pyright is the seeded one (`pnpm seed:pyright`) unless the caller set `STAINLEX_TOOLCHAIN_PYRIGHT`.
- *   No checker venv is put on `PATH`, so whatever the machine's Python lacks (pytest, on a bare one)
- *   fails the generated tests on base and head alike; those shared failures are no break.
+ *   A bare venv of the seeded Python (`pnpm seed:python`), with no package installed, is put first
+ *   on `PATH`, so pyright resolves none of the generated tests' third-party imports (pytest, respx)
+ *   on any machine: the head always fails those tests, the base fails them alike, and the shared
+ *   failures are no break. Before the U2 fix the base was never checked, so the run exited 1.
  * - The CLI's wiring builds a check-config builder for every target with a writer, Python's included
  *   (it builds no files), which is why the unit specs' `null` builders never showed the case.
  *
@@ -61,14 +65,18 @@ describe('F41 diff --breaking HEAD HEAD on Python (U2)', () => {
     git(specRepository, ['init', '--quiet', '--initial-branch=main']);
     git(specRepository, ['add', '--all']);
     git(specRepository, ['commit', '--quiet', '-m', 'baseline']);
+    const environment = new EnvService().resolveProcessEnvironment();
     const pyright =
-      new EnvService().resolveProcessEnvironment().STAINLEX_TOOLCHAIN_PYRIGHT ??
-      planPyrightSeed(repositoryRoot).entryPath;
+      environment.STAINLEX_TOOLCHAIN_PYRIGHT ?? planPyrightSeed(repositoryRoot).entryPath;
+    const bareChecker = await createBareVenv(scratchRoot, PYTHON_VERSION);
     const outcome = await runCli(
       specRepository,
       ['diff', 'HEAD', 'HEAD', '--breaking', '--format', 'json'],
       testTimeoutMs,
-      { STAINLEX_TOOLCHAIN_PYRIGHT: pyright },
+      {
+        STAINLEX_TOOLCHAIN_PYRIGHT: pyright,
+        PATH: `${dirname(bareChecker)}${delimiter}${environment.PATH ?? ''}`,
+      },
     );
     run = { exitCode: outcome.exitCode, report: JSON.parse(outcome.stdout) as IDiffJsonReport };
   }, testTimeoutMs);

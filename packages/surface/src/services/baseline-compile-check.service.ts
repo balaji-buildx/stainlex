@@ -333,6 +333,9 @@ export class BaselineCompileCheckService {
    *   With the base's configs a renamed package fails the baseline differently or not at all, so the
    *   new output's failure stays. Every target is compared: Python's and Go's builders build no
    *   files, so their runs are the plain scratch-directory runs.
+   * - The cost: a target whose new output fails any baseline test runs its commands a second time
+   *   (TypeScript a second full `tsc`), each under the same per-command time and output limits. A
+   *   clean new output costs no second run.
    * - A baseline run that cannot start, runs past its limit or prints output the reader cannot read
    *   aborts the target with the exception below; it never falls back to reporting the new output's
    *   failures unfiltered, so a broken comparison is never mistaken for a clean one.
