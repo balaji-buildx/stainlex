@@ -3,6 +3,7 @@ import { join, resolve } from 'node:path';
 
 import { denoCacheLayout, denoPins } from '@stainlex/monitor';
 import { runnerEnvironmentVariables } from '@stainlex/monitor-runners';
+import { postmanConverterCacheFolder, postmanConverterVersion } from '@stainlex/postman';
 
 import { isolatedEnvironmentKeys } from '../constants/isolated-environment-keys.constant.js';
 
@@ -34,6 +35,20 @@ export class EnvService {
     return configured === undefined || configured === ''
       ? join(this.resolveCacheDirectory(), denoCacheLayout.denoDirectory)
       : configured;
+  }
+
+  /**
+   * Reads the directory `stainlex postman setup` installs the pinned converter into and `postman generate` loads it
+   * from (`STAINLEX_POSTMAN_CONVERTER_DIR`, F49 design §2.5, D161).
+   *
+   * @returns the variable's value, or `postman-converter/<pinned version>` under the cache directory when it is unset
+   *   or empty.
+   */
+  resolvePostmanConverterDirectory(): string {
+    return (
+      this.readSetVariable('STAINLEX_POSTMAN_CONVERTER_DIR') ??
+      join(this.resolveCacheDirectory(), postmanConverterCacheFolder, postmanConverterVersion)
+    );
   }
 
   /**

@@ -4,6 +4,10 @@ import { fileURLToPath } from 'node:url';
 import { createDiagnosticsModule } from '@stainlex/diagnostics';
 import { describe, expect, it } from 'vitest';
 
+import {
+  postmanConverterPackageName,
+  postmanConverterVersion,
+} from './constants/postman-converter-setup.constant.js';
 import type { IPostmanModuleParts } from './interfaces/i-postman-module-parts.js';
 import { createPostmanModule } from './postman.module.js';
 
@@ -29,15 +33,18 @@ function readJson<T>(relativePath: string): T {
 }
 
 describe('createPostmanModule (F49, task 1401)', () => {
-  it('builds a module with no services yet', () => {
+  it('builds a module that sets the converter up', () => {
     const parts: IPostmanModuleParts = {
       httpRequester: { send: () => Promise.reject(new Error('unused')) },
       timer: { wait: () => Promise.resolve() },
       diagnosticsModule: createDiagnosticsModule(),
       loadApiModel: { load: () => Promise.resolve(null) },
+      processRunner: { run: () => Promise.reject(new Error('unused')) },
+      toolchain: { resolve: () => 'unused' },
+      converterSetupEnvironment: { converterDirectory: 'unused', npmRegistry: null },
     };
 
-    expect(createPostmanModule(parts).services).toEqual([]);
+    expect(typeof createPostmanModule(parts).setUpConverter).toBe('function');
   });
 
   it('does not depend on openapi-to-postmanv2', () => {
@@ -52,6 +59,9 @@ describe('createPostmanModule (F49, task 1401)', () => {
     const lock = readJson<IConverterLock>('converter/package-lock.json');
 
     expect(converter.dependencies).toEqual({ 'openapi-to-postmanv2': '6.4.6' });
+    expect(converter.dependencies).toEqual({
+      [postmanConverterPackageName]: postmanConverterVersion,
+    });
     expect(lock.packages['node_modules/openapi-to-postmanv2']?.integrity).toMatch(/^sha512-/);
   });
 });

@@ -1,10 +1,21 @@
+import type { IPostmanConverterSetupListener } from './i-postman-converter-setup-listener.js';
+import type { IPostmanConverterSetupOutcome } from './i-postman-converter-setup-outcome.js';
+
 /**
  * What `IStainlexCore.postman` exposes (F49, design §2.4).
  *
  * @remarks
- * It carries no member yet: the `generate`, `push` and `setup` services join it task by task.
+ * `setUpConverter` is the first member; `generate` and `push` join it task by task.
  */
 export interface IPostmanModule {
-  /** The module's version marker; services replace it as they land. */
-  readonly services: readonly never[];
+  /**
+   * Installs the pinned converter into the stainlex cache (`postman setup`, design §2.5): the one Postman method that
+   * fetches from the npm registry.
+   *
+   * @param listener - hears the registry before `npm ci` starts, so the CLI prints it first.
+   * @returns the directory, the registry announced and whether it was already set up.
+   * @throws PostmanConverterSetupFailedException (`Postman/ConverterSetupFailed`, exit 1) when it cannot; nothing is
+   *   trusted after it.
+   */
+  setUpConverter(listener: IPostmanConverterSetupListener): Promise<IPostmanConverterSetupOutcome>;
 }

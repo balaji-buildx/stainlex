@@ -6,3 +6,11 @@
 export { createPostmanModule } from './postman.module.js';
 export type { IPostmanModule } from './interfaces/i-postman-module.js';
 export type { IPostmanModuleParts } from './interfaces/i-postman-module-parts.js';
+export type { IPostmanConverterSetupEnvironment } from './interfaces/i-postman-converter-setup-environment.js';
+export type { IPostmanConverterSetupListener } from './interfaces/i-postman-converter-setup-listener.js';
+export type { IPostmanConverterSetupOutcome } from './interfaces/i-postman-converter-setup-outcome.js';
+export {
+  postmanConverterCacheFolder,
+  postmanConverterVersion,
+} from './constants/postman-converter-setup.constant.js';
+export { PostmanConverterSetupFailedException } from './exceptions/postman-converter-setup-failed.exception.js';
