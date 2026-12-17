@@ -29,3 +29,14 @@ export type { IPostmanApiModelLoad } from './interfaces/i-postman-api-model-load
 export type { IPostmanApiModelLoader } from './interfaces/i-postman-api-model-loader.js';
 export type { IPostmanGenerateOutcome } from './interfaces/i-postman-generate-outcome.js';
 export type { IPostmanGenerateRequest } from './interfaces/i-postman-generate-request.js';
+export { PostmanIdentityService } from './services/postman-identity.service.js';
+export { postmanIdNamespace } from './constants/postman-identity.constant.js';
+export type { IPostmanCollectionFilesInput } from './interfaces/i-postman-collection-files-input.js';
+export type { IPostmanMethodEntry } from './interfaces/i-postman-method-entry.js';
+export type {
+  IPostmanPairingScope,
+  IPostmanRequestPairing,
+  IPostmanRequestPairingResult,
+} from './interfaces/i-postman-request-pairing.js';
+export { PostmanMethodIndexService } from './services/postman-method-index.service.js';
+export { PostmanRequestMatchService } from './services/postman-request-match.service.js';

@@ -11,16 +11,32 @@ export interface IPostmanRequestPairing {
   entries: readonly IPostmanMethodEntry[];
 }
 
+/** The keys `pairRequests` sorts left-over converter requests by (F49 design �3.4, PC-4). */
+export interface IPostmanPairingScope {
+  /** The key of every method the model binds, before the drop rules (`PostmanMethodIndexService.listBoundKeys`). */
+  boundKeys: ReadonlySet<string>;
+  /** The key of every operation of the transformed spec (`PostmanRequestMatchService.listSpecKeys`). */
+  specKeys: ReadonlySet<string>;
+}
+
 /** What matching the converter's requests to the SDK's methods found. */
 export interface IPostmanRequestPairingResult {
   /** The pairings, in the SDK's walk order of each pairing's first entry. */
   pairings: readonly IPostmanRequestPairing[];
-  /** The converter requests no method matches: endpoints the SDK does not configure, or a key fault. */
+  /** The converter requests that match no method and no spec operation: a fault in the key on one side. */
   unmatchedRequests: readonly IPostmanRequestItem[];
+  /** The count of converter requests for spec operations no method binds (PC-4): dropped, no diagnostic. */
+  requestsNotInSdk: number;
   /** The kept methods no converter request matches, in walk order. */
   unconvertedMethods: readonly IPostmanMethodEntry[];
-  /** How many spec endpoints the SDK does not configure: counted, raising no finding (`endpointsNotInSdk`). */
-  requestsNotInSdk: number;
-  /** `Postman/RequestUnmatched` and `Postman/MethodNotConverted` findings, one per item above. */
+  /** `Postman/RequestUnmatched` and `Postman/MethodNotConverted` findings, one per request in `unmatchedRequests` and per method in `unconvertedMethods`. */
   diagnostics: readonly IDiagnostic[];
+}
+
+/** A converter request no method or spec operation matches, with the key it was looked up by. */
+export interface IPostmanUnmatchedRequest {
+  /** The converter's request item. */
+  request: IPostmanRequestItem;
+  /** The request's key, `<VERB> <path>`. */
+  key: string;
 }
