@@ -31,6 +31,8 @@ The maintainer's rulings of 2026-12-17 are D155 to D163 in the
 [F49 plan](../07-implementation/phase-3/f49-postman-plan-v1.md) (tasks 1400–1419). Design §0 records the rulings on
 PC-1 to PC-17 and PC-18 to PC-20 (D163); the public names are confirmed on the
 [names page](../07-implementation/phase-3/f49-postman-names-to-confirm-v1.md) (2026-12-17).
+The converter spike and the pinned lock (task 1400, 2026-12-17) are on the
+[spike note](../07-implementation/phase-3/f49-converter-spike-v1.md).
 
 **Must do**
 
