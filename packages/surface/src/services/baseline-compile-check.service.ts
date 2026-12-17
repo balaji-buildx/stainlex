@@ -120,8 +120,8 @@ function hideScratchDirectories(output: string, directories: readonly string[]):
  * - A test error the baseline has too, under the same file, symbol and message, is no break (M18
  *   decision H-2 (d)): the toolchain made it, not the change, as a newer pyright flagging the
  *   baseline's `contextlib.contextmanager` did for `diff --breaking HEAD HEAD`. So when the new
- *   output fails a test, the same commands run on the baseline with its own tests too, unless the
- *   request builds check-only configs (TypeScript).
+ *   output fails a test, the same commands run on the baseline with its own tests too, with the
+ *   check-only configs built from the baseline's model (`baseConfigFiles`), never the new one's.
  */
 export class BaselineCompileCheckService {
   /**
@@ -187,8 +187,8 @@ export class BaselineCompileCheckService {
    *
    * @param request - the target, its reader, the new output and the commands.
    * @param baselineDirectory - the directory holding the baseline's tree with its tests (the base
-   *   output, or the SDK repository's baseline), which the same commands check when the new output
-   *   fails a test and the request builds no check-only configs.
+   *   output, or the SDK repository's baseline), which the same commands check, with the request's
+   *   `baseConfigFiles`, when the new output fails a test.
    * @param collector - receives one `Toolchain/VersionMismatch` (a Warning) when the check's pyright
    *   is not the pinned one, and one `Breaking/BaselineTestFailed` (an Error) per test failing on the
    *   new output alone.
@@ -300,7 +300,8 @@ export class BaselineCompileCheckService {
    * Lays test files over a seed in a scratch directory, runs the request's commands there and lists
    * the failures in those files.
    *
-   * @param request - the reader, the commands and how they are scoped.
+   * @param request - the reader, the commands, how they are scoped and the check-only configs built
+   *   for the seed's model (the base run passes its `baseConfigFiles` here).
    * @param seedDirectory - the SDK the tests are checked against: the new output or the base's.
    * @param files - the baseline's test files.
    * @returns the failing tests, each once, sorted by file, symbol and message.
@@ -326,16 +327,20 @@ export class BaselineCompileCheckService {
    * no second run. A failure with no file (a crash, a config error) is never dropped.
    *
    * @remarks
-   * - A request with check-only configs (TypeScript) is never compared: its configs are built from
-   *   the new SDK's model, so laid over the baseline they would fail it the way they fail the new
-   *   output (a renamed package) and excuse a real break. `adopt`'s parity check 1 skips the
-   *   baseline's own compile for the same reason. Its type checker is stainlex's own, so it has no
-   *   pyright-style drift to excuse.
+   * - The baseline runs with the check-only configs built from its own model (`baseConfigFiles`),
+   *   never the new output's: those name the new package, so laid over the baseline they would fail
+   *   it the way they fail the new output (a renamed TypeScript package) and excuse a real break.
+   *   With the base's configs a renamed package fails the baseline differently or not at all, so the
+   *   new output's failure stays. Every target is compared: Python's and Go's builders build no
+   *   files, so their runs are the plain scratch-directory runs.
+   * - The cost: a target whose new output fails any baseline test runs its commands a second time
+   *   (TypeScript a second full `tsc`), each under the same per-command time and output limits. A
+   *   clean new output costs no second run.
    * - A baseline run that cannot start, runs past its limit or prints output the reader cannot read
    *   aborts the target with the exception below; it never falls back to reporting the new output's
    *   failures unfiltered, so a broken comparison is never mistaken for a clean one.
    *
-   * @param request - the reader, the commands, how they are scoped and whether it builds configs.
+   * @param request - the reader, the commands, how they are scoped and the base's check-only configs.
    * @param baselineDirectory - the baseline's tree, with its tests.
    * @param files - the baseline's test files.
    * @param headFailures - what the new output fails.
@@ -349,12 +354,11 @@ export class BaselineCompileCheckService {
     files: readonly IScratchFile[],
     headFailures: readonly IBaselineTestFailure[],
   ): Promise<IBaselineTestFailure[]> {
-    const isComparable =
-      request.buildConfigFiles === null && headFailures.some(({ testFile }) => testFile !== null);
-    if (!isComparable) {
+    if (!headFailures.some(({ testFile }) => testFile !== null)) {
       return [...headFailures];
     }
-    const baseFailures = await this.listFailuresOver(request, baselineDirectory, files);
+    const baseRequest = { ...request, buildConfigFiles: request.baseConfigFiles };
+    const baseFailures = await this.listFailuresOver(baseRequest, baselineDirectory, files);
     const baseKeys = new Set(baseFailures.map(toFailureKey));
     return headFailures.filter(
       (failure) => failure.testFile === null || !baseKeys.has(toFailureKey(failure)),
