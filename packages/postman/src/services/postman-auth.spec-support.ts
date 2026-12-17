@@ -253,7 +253,14 @@ export function buildConvertedAuthCollection(): IPostmanCollection {
       name: 'Conformance auth',
       schema: 'https://schema.postman.com/json/collection/v2.1.0/collection.json',
     },
-    auth: apiKeyHeader,
+    auth: {
+      type: 'apikey',
+      apikey: [
+        { type: 'any', key: 'key', value: 'X-Api-Key' },
+        { type: 'any', key: 'value', value: '{{apiKey}}' },
+        { type: 'any', key: 'in', value: 'header' },
+      ],
+    },
     variable: [
       { key: 'region', value: 'eu' },
       { key: 'baseUrl', value: 'https://{{region}}.conformance.invalid' },

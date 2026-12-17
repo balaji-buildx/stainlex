@@ -260,7 +260,8 @@ code, except at Fatal severity.
 | `Postman/ConversionFailed` | Error | `postman generate`: the converter refused the OpenAPI document (`result: false`, or an error naming a document fault); names the converter's reason; exit 1 | [F49](f49-postman-collection.md) |
 | `Postman/ConverterSetupFailed` | Error | `postman setup`: `npm ci` did not start, timed out or failed (an integrity that differs from the lock among them), the installed converter is not the pin, `NPM_CONFIG_REGISTRY` is not an http or https URL, or the target exists and setup did not create it (left untouched); names npm's exit and first error line, never a credential; exit 1 | [F49](f49-postman-collection.md) |
 | `Postman/CollectionFileInvalid` | Error | `postman push`: the collection file fails the Postman collection v2.1 schema (or is not JSON); names the JSON Pointer of the first error, never the value found there; exit 1 | [F49](f49-postman-collection.md) |
-| `Postman/AuthVariableUnbound` | Note | `postman generate`: a security scheme no client option supplies keeps the converter's auth placeholder (`{{bearerToken}}`, `{{apiKey}}`); names the variable, never a value; one per variable | [F49](f49-postman-collection.md) |
+| `Postman/AuthVariableUnbound` | Note | `postman generate`: a security scheme no client option supplies keeps the converter's auth placeholder (`{{bearerToken}}`, `{{apiKey}}`), one per variable; or a bound Basic or digest scheme has no option for its username or password, one per role; names the variable or the role, never a value | [F49](f49-postman-collection.md) |
+| `Postman/AuthKeywordUnsupported` | Note | `postman generate`: a Basic scheme sends a custom `Authorization` keyword with base64 on, which Postman's `basic` auth cannot write; the collection sends `Basic` (name provisional) | [F49](f49-postman-collection.md) |
 
 2026-12-12: five serverless-runner codes added (M16, task 1003).
 
@@ -274,6 +275,8 @@ code, except at Fatal severity.
 2026-12-17 (F49, task 1418): `Postman/ConverterMissing`, `Postman/ConverterSetupFailed`, `Postman/ConversionFailed` and `Postman/CollectionFileInvalid` added, the first `Postman/*` codes (design §2.5, D163), specified on F49.
 
 2026-12-17 (F49, task 1407): `Postman/AuthVariableUnbound` added, raised by the collection auth step (design 2 §4.1).
+
+2026-12-17 (F49, task 1407 review): `Postman/AuthVariableUnbound` widened to a Basic or digest role no option supplies; `Postman/AuthKeywordUnsupported` added (name provisional).
 
 **Dated 2026-12-11 (F48).** The Monitor/* family: the 16 rows at the end of the table above, from the M13 design appendix §E; **dated 2026-12-11 (task 951)** `Monitor/RunscopeRequestFailed` and `Monitor/RunscopeTokenMissing` follow them, raised by the Runscope bucket pull; **dated 2026-12-11 (task 970)** `Monitor/GenerateMethodSkipped` follows, raised by `monitor generate` (the name is provisional, on the names page, task 990). **Dated 2026-12-11 (task 941)** `Monitor/ReportFileUnwritable` follows, raised by `monitor run` when the `--report-file` cannot be written (name provisional, task 990). **Dated 2026-12-11 (final review)** `Monitor/EnvironmentUnknown` follows, raised by `monitor run` pre-flight when a named environment resolves nowhere, instead of falling back to the spec's first server (name provisional, task 990).
 

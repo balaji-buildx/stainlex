@@ -12,6 +12,8 @@ import {
   queryKeyScheme,
 } from './postman-auth.spec-support.js';
 import { PostmanEnvironmentService } from './postman-environment.service.js';
+import { PostmanIdentityService } from './postman-identity.service.js';
+import { PostmanSchemeAuthService } from './postman-scheme-auth.service.js';
 
 /** A version 5 UUID. */
 const uuidV5Pattern = /^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
@@ -20,8 +22,11 @@ const uuidV5Pattern = /^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[
 const sentinel = 'sk-live-SENTINEL-7f3a9c';
 
 describe('PostmanEnvironmentService (F49, task 1407)', () => {
-  const authService = new PostmanAuthService(new ModelNamingService());
-  const service = new PostmanEnvironmentService(authService);
+  const authService = new PostmanAuthService(
+    new ModelNamingService(),
+    new PostmanSchemeAuthService(),
+  );
+  const service = new PostmanEnvironmentService(authService, new PostmanIdentityService());
   const schemes = [apiKeyScheme, bearerScheme, queryKeyScheme];
 
   afterEach(() => {
@@ -118,5 +123,42 @@ describe('PostmanEnvironmentService (F49, task 1407)', () => {
     const outputBytes = JSON.stringify([collection, environments, notes]);
     expect(outputBytes).not.toContain(sentinel);
     expect(outputBytes).toContain('{{apiKey}}');
+  });
+
+  it('keys environment IDs by the API as well as the environment name', () => {
+    const model = buildAuthModel(schemes, fixtureOptions, [
+      { name: 'production', baseUrl: 'https://api.conformance.invalid' },
+    ]);
+    const otherApi = buildConvertedAuthCollection();
+    otherApi.info.name = 'Another API';
+
+    const [first] = service.buildEnvironments(buildConvertedAuthCollection(), model);
+    const [second] = service.buildEnvironments(otherApi, model);
+
+    expect(first?.id).toBe(
+      new PostmanIdentityService().deriveId('environment', 'Conformance auth/production'),
+    );
+    expect(second?.id).not.toBe(first?.id);
+  });
+
+  it('writes F10 URL templates as Postman variables and non-string values as text', () => {
+    const collection = buildConvertedAuthCollection();
+    collection.variable = [...(collection.variable ?? []), { key: 'port', value: 8443 }];
+    const model = buildAuthModel(schemes, fixtureOptions, [
+      { name: 'regional', baseUrl: 'https://{region}.conformance.invalid:{port}/{{kept}}' },
+    ]);
+
+    const [environment] = service.buildEnvironments(collection, model);
+
+    expect(environment?.values.slice(0, 3)).toEqual([
+      {
+        key: 'baseUrl',
+        value: 'https://{{region}}.conformance.invalid:{{port}}/{{kept}}',
+        type: 'default',
+        enabled: true,
+      },
+      { key: 'region', value: 'eu', type: 'default', enabled: true },
+      { key: 'port', value: '8443', type: 'default', enabled: true },
+    ]);
   });
 });

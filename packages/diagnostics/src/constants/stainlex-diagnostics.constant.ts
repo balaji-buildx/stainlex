@@ -165,4 +165,5 @@ export const stainlexDiagnostics: readonly IDiagnosticDefinition[] = [
   { code: 'Postman/ConverterSetupFailed', allowedSeverities: [DiagnosticSeverity.error], owner: 'F49' },
   { code: 'Postman/CollectionFileInvalid', allowedSeverities: [DiagnosticSeverity.error], owner: 'F49' },
   { code: 'Postman/AuthVariableUnbound', allowedSeverities: [DiagnosticSeverity.note], owner: 'F49' },
+  { code: 'Postman/AuthKeywordUnsupported', allowedSeverities: [DiagnosticSeverity.note], owner: 'F49' },
 ];

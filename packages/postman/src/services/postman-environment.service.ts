@@ -1,17 +1,19 @@
-import { createHash } from 'node:crypto';
-
+import type { JsonValue } from '@stainlex/config';
 import type { IEnvironmentModel, ISdkModel } from '@stainlex/sdk-model';
 
 import {
   postmanBaseUrlVariable,
   postmanDefaultEnvironmentName,
 } from '../constants/postman-environment.constant.js';
-import { postmanIdNamespace } from '../constants/postman-identity.constant.js';
 import type { IPostmanCollection } from '../interfaces/i-postman-collection.js';
 import type { IPostmanEnvironment } from '../interfaces/i-postman-environment.js';
 import type { IPostmanEnvironmentValue } from '../interfaces/i-postman-environment-value.js';
 import type { IPostmanVariable } from '../interfaces/i-postman-variable.js';
 import type { PostmanAuthService } from './postman-auth.service.js';
+import type { PostmanIdentityService } from './postman-identity.service.js';
+
+/** An F10 URL template variable, `{name}`, that is not already a Postman `{{name}}`. */
+const urlTemplateVariablePattern = /(?<!\{)\{([^{}]+)\}(?!\})/gu;
 
 /**
  * Builds the Postman environment files of a collection (F49, design 2 §4.3, PC-10).
@@ -26,23 +28,31 @@ import type { PostmanAuthService } from './postman-auth.service.js';
 export class PostmanEnvironmentService {
   /**
    * @param postmanAuthService - names the auth variables.
+   * @param postmanIdentityService - derives each environment's stable ID.
    */
-  constructor(private readonly postmanAuthService: PostmanAuthService) {}
+  constructor(
+    private readonly postmanAuthService: PostmanAuthService,
+    private readonly postmanIdentityService: PostmanIdentityService,
+  ) {}
 
   /**
    * Builds one environment per SDK environment.
    *
-   * @param collection - the collection, whose variables hold the spec's first server URL and its server variables.
+   * @param collection - the collection, whose name keys the environment IDs and whose variables hold the spec's first
+   *   server URL and its server variables.
    * @param model - the SDK model, whose client names the environments and the credential options.
-   * @returns the environments, in model order; one named `default` when the SDK declares none.
+   * @returns the environments, in model order; one named `default` when the SDK declares none. An environment's
+   *   `{var}` URL templates (F10) are written as Postman's `{{var}}`, whether or not a variable of that name exists, so
+   *   an unset one shows as unresolved in Postman. Its `id` is the UUID v5 of `<info.name>/<environment name>`, since
+   *   Postman's environments are workspace-wide and two APIs may both have a `production`.
    */
   buildEnvironments(collection: IPostmanCollection, model: ISdkModel): IPostmanEnvironment[] {
     const collectionVariables = collection.variable ?? [];
     const serverValues = collectionVariables
       .filter(({ key }) => key !== undefined && key !== postmanBaseUrlVariable)
-      .map(({ key = '', value }) => this.toValue(key, typeof value === 'string' ? value : ''));
+      .map(({ key = '', value }) => this.toValue(key, this.toText(value)));
     const authValues = this.postmanAuthService
-      .listAuthVariables(model)
+      .listAuthVariables(model, collection)
       .map<IPostmanEnvironmentValue>(({ key }) => ({
         key,
         value: '',
@@ -54,9 +64,13 @@ export class PostmanEnvironmentService {
         ? model.client.environments
         : [this.toDefaultEnvironment(collectionVariables)];
     return environments.map(({ name, baseUrl }) => ({
-      id: this.toStableId(name),
+      id: this.postmanIdentityService.deriveId('environment', `${collection.info.name}/${name}`),
       name,
-      values: [this.toValue(postmanBaseUrlVariable, baseUrl), ...serverValues, ...authValues],
+      values: [
+        this.toValue(postmanBaseUrlVariable, baseUrl.replace(urlTemplateVariablePattern, '{{$1}}')),
+        ...serverValues,
+        ...authValues,
+      ],
       _postman_variable_scope: 'environment',
     }));
   }
@@ -70,28 +84,20 @@ export class PostmanEnvironmentService {
     )?.value;
     return {
       name: postmanDefaultEnvironmentName,
-      baseUrl: typeof firstServerUrl === 'string' ? firstServerUrl : '',
+      baseUrl: this.toText(firstServerUrl),
     };
+  }
+
+  /** A collection variable's value as text: a string as it is, another JSON value as its JSON, none as empty. */
+  private toText(value: JsonValue | undefined): string {
+    if (value === undefined || value === null) {
+      return '';
+    }
+    return typeof value === 'string' ? value : JSON.stringify(value);
   }
 
   /** A configuration value: not a secret, so written as it is. */
   private toValue(key: string, value: string): IPostmanEnvironmentValue {
     return { key, value, type: 'default', enabled: true };
-  }
-
-  /**
-   * The UUID version 5 (RFC 9562, SHA-1) of a name in the stainlex namespace, so one name always gives one ID.
-   *
-   * @remarks
-   * Stand-in until task 1406's identity service, which owns UUID v5 derivation, is merged; the controller replaces this
-   * with that one.
-   */
-  private toStableId(name: string): string {
-    const namespaceBytes = Buffer.from(postmanIdNamespace.replace(/-/gu, ''), 'hex');
-    const digest = createHash('sha1').update(namespaceBytes).update(name, 'utf8').digest();
-    digest[6] = ((digest[6] ?? 0) & 0x0f) | 0x50;
-    digest[8] = ((digest[8] ?? 0) & 0x3f) | 0x80;
-    const hex = digest.subarray(0, 16).toString('hex');
-    return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
   }
 }

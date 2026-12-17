@@ -10,6 +10,7 @@ import type { IPostmanCollection } from '../interfaces/i-postman-collection.js';
 import type { IPostmanRequest } from '../interfaces/i-postman-request.js';
 import type { TPostmanItem } from '../interfaces/i-postman-folder.js';
 import { PostmanAuthService } from './postman-auth.service.js';
+import { PostmanSchemeAuthService } from './postman-scheme-auth.service.js';
 import {
   apiKeyScheme,
   bearerScheme,
@@ -35,7 +36,7 @@ function findRequest(collection: IPostmanCollection, methodPath: string): IPostm
 }
 
 describe('PostmanAuthService (F49, task 1407)', () => {
-  const service = new PostmanAuthService(new ModelNamingService());
+  const service = new PostmanAuthService(new ModelNamingService(), new PostmanSchemeAuthService());
   const fixtureModel = buildAuthModel([apiKeyScheme, bearerScheme, queryKeyScheme], fixtureOptions);
 
   it('puts the first credential scheme on the collection', () => {
@@ -98,15 +99,14 @@ describe('PostmanAuthService (F49, task 1407)', () => {
       [buildCredentialOption('api_key', 'ApiKeyAuth'), buildCredentialOption('apiKey', 'admin')],
     );
 
-    expect(service.listAuthVariables(fixtureModel).map(({ key }) => key)).toEqual([
-      'apiKey',
-      'bearerToken',
-      'queryKey',
-    ]);
-    expect(service.listAuthVariables(sameCamelCase).map(({ key }) => key)).toEqual([
-      'apiKeyApiKeyAuth',
-      'apiKeyAdmin',
-    ]);
+    expect(
+      service.listAuthVariables(fixtureModel, buildConvertedAuthCollection()).map(({ key }) => key),
+    ).toEqual(['apiKey', 'bearerToken', 'queryKey']);
+    expect(
+      service
+        .listAuthVariables(sameCamelCase, buildConvertedAuthCollection())
+        .map(({ key }) => key),
+    ).toEqual(['apiKeyApiKeyAuth', 'apiKeyAdmin']);
   });
 
   it('keeps the converter placeholder of a scheme no option supplies and raises one Note per variable', () => {
@@ -119,6 +119,7 @@ describe('PostmanAuthService (F49, task 1407)', () => {
       type: 'bearer',
       bearer: [{ key: 'token', value: '{{bearerToken}}' }],
     });
+    expect(findRequest(collection, 'records.create')).not.toHaveProperty('auth');
     expect(notes.map(({ code, severity, message }) => ({ code, severity, message }))).toEqual([
       expect.objectContaining({ code: 'Postman/AuthVariableUnbound', severity: 'note' }),
       expect.objectContaining({ code: 'Postman/AuthVariableUnbound', severity: 'note' }),
@@ -179,5 +180,104 @@ describe('PostmanAuthService (F49, task 1407)', () => {
         { key: 'clientSecret', value: '{{clientSecret}}', type: 'string' },
       ],
     });
+  });
+
+  it('names an auth variable apart from a collection variable', () => {
+    const regionModel = buildAuthModel(
+      [apiKeyScheme],
+      [
+        buildCredentialOption('region', 'ApiKeyAuth'),
+        buildCredentialOption('region_2', 'ApiKeyAuth'),
+      ],
+    );
+
+    expect(
+      service.listAuthVariables(regionModel, buildConvertedAuthCollection()).map(({ key }) => key),
+    ).toEqual(['region2', 'region22']);
+  });
+
+  it('gives an oauth2 request its own auth when its scopes differ from the collection', () => {
+    const collection = buildConvertedAuthCollection();
+    const oauthScheme: ISecuritySchemeModel = {
+      ...bearerScheme,
+      name: 'OAuth',
+      kind: SecuritySchemeKind.oauth2,
+      rootScopes: ['read'],
+    };
+    const oauthModel = buildAuthModel([oauthScheme], [buildCredentialOption('token', 'OAuth')]);
+    const methods = [
+      buildMethodEntry('records.list', [[{ schemeName: 'OAuth', scopes: ['read'] }]]),
+      buildMethodEntry('records.search', [[{ schemeName: 'OAuth', scopes: ['read', 'admin'] }]]),
+    ];
+
+    service.applyAuth(collection, methods, oauthModel);
+
+    expect(findRequest(collection, 'records.list')).not.toHaveProperty('auth');
+    expect(findRequest(collection, 'records.search').auth).toEqual({
+      type: 'oauth2',
+      oauth2: [
+        { key: 'scope', value: 'read admin', type: 'string' },
+        { key: 'accessToken', value: '{{token}}', type: 'string' },
+      ],
+    });
+  });
+
+  it('notes a Basic role no option supplies and a Basic keyword Postman cannot send', () => {
+    const basicScheme: ISecuritySchemeModel = {
+      ...bearerScheme,
+      name: 'Basic',
+      kind: SecuritySchemeKind.basic,
+      authKeyword: 'Credentials',
+    };
+    const basicModel = buildAuthModel(
+      [basicScheme],
+      [buildCredentialOption('username', 'Basic', CredentialRole.username)],
+    );
+    const collection = buildConvertedAuthCollection();
+
+    const notes = service.applyAuth(collection, fixtureMethods, basicModel);
+
+    expect(collection.auth).toEqual({
+      type: 'basic',
+      basic: [{ key: 'username', value: '{{username}}', type: 'string' }],
+    });
+    expect(notes.map(({ code, message }) => [code, message])).toEqual([
+      ['Postman/AuthVariableUnbound', expect.stringContaining('{{apiKey}}') as string],
+      ['Postman/AuthVariableUnbound', expect.stringContaining('{{bearerToken}}') as string],
+      [
+        'Postman/AuthVariableUnbound',
+        expect.stringContaining('no client option for its password') as string,
+      ],
+      ['Postman/AuthKeywordUnsupported', expect.stringContaining('Credentials') as string],
+    ]);
+  });
+
+  it('writes unencoded Basic credentials as an apikey Authorization header', () => {
+    const basicScheme: ISecuritySchemeModel = {
+      ...bearerScheme,
+      name: 'Basic',
+      kind: SecuritySchemeKind.basic,
+      isBase64Disabled: true,
+    };
+    const basicModel = buildAuthModel(
+      [basicScheme],
+      [
+        buildCredentialOption('username', 'Basic', CredentialRole.username),
+        buildCredentialOption('password', 'Basic', CredentialRole.password),
+      ],
+    );
+    const collection = buildConvertedAuthCollection();
+
+    const notes = service.applyAuth(collection, fixtureMethods, basicModel);
+
+    expect(collection.auth).toEqual({
+      type: 'apikey',
+      apikey: [
+        { key: 'key', value: 'Authorization', type: 'string' },
+        { key: 'value', value: 'Basic {{username}}:{{password}}', type: 'string' },
+        { key: 'in', value: 'header', type: 'string' },
+      ],
+    });
+    expect(notes.map(({ code }) => code)).not.toContain('Postman/AuthKeywordUnsupported');
   });
 });
