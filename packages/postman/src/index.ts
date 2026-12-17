@@ -25,3 +25,6 @@ export type { ICollectionConverter } from './ports/collection-converter.port.js'
 export { OpenApiToPostmanCollectionConverter } from './services/openapi-to-postman.collection-converter.js';
 export { PostmanConversionFailedException } from './exceptions/postman-conversion-failed.exception.js';
 export { PostmanConverterMissingException } from './exceptions/postman-converter-missing.exception.js';
+export { PostmanIdentityService } from './services/postman-identity.service.js';
+export { postmanIdNamespace } from './constants/postman-identity.constant.js';
+export type { IPostmanCollectionFilesInput } from './interfaces/i-postman-collection-files-input.js';
