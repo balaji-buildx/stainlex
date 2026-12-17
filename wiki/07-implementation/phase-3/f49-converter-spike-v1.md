@@ -80,4 +80,8 @@ shown. Cells are the count of differing lines between the two runs.
 2. The install is one-off (about 12 s cold, 49 MB); the load and the conversion need no network.
 3. A seeded faker with `Schema` makes the converter's output byte-stable once IDs are normalised.
 
-Scratch scripts and outputs stay outside the repo; the commands above reproduce them.
+4. The lock's deprecated entries (for example `uuid` 8.3.2, flagged by npm as no longer supported) are accepted as the
+   converter pins them; the lock is not edited to replace them.
+
+The logging proxy and the probe scripts that produced these numbers were throwaway and were not kept; the commands above
+describe what they did, but nothing in the repo reproduces the measurements.
