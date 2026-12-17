@@ -25,3 +25,10 @@ export type { ICollectionConverter } from './ports/collection-converter.port.js'
 export { OpenApiToPostmanCollectionConverter } from './services/openapi-to-postman.collection-converter.js';
 export { PostmanConversionFailedException } from './exceptions/postman-conversion-failed.exception.js';
 export { PostmanConverterMissingException } from './exceptions/postman-converter-missing.exception.js';
+export type { IPostmanMethodEntry } from './interfaces/i-postman-method-entry.js';
+export type {
+  IPostmanRequestPairing,
+  IPostmanRequestPairingResult,
+} from './interfaces/i-postman-request-pairing.js';
+export { PostmanMethodIndexService } from './services/postman-method-index.service.js';
+export { PostmanRequestMatchService } from './services/postman-request-match.service.js';
