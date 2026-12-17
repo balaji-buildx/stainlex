@@ -32,8 +32,11 @@ import {
   pythonBaselineTests,
 } from '../constants/baseline-test-layouts.constant.js';
 import { BaselineCheckUnavailableException } from '../exceptions/baseline-check-unavailable.exception.js';
+import type { IBaselineCheckRequest } from '../interfaces/i-baseline-check-request.js';
 import type { IBaselineCompileRequest } from '../interfaces/i-baseline-compile-request.js';
 import type { IBaselineTestFailure } from '../interfaces/i-baseline-test-failure.js';
+import type { IScratchConfigBuilder } from '../interfaces/i-scratch-config-builder.js';
+import type { IScratchFile } from '../interfaces/i-scratch-file.js';
 import type { ISurfaceReader } from '../ports/surface-reader.port.js';
 import {
   commitBaseline,
@@ -48,6 +51,20 @@ import { TypeScriptSurfaceReader } from './typescript.surface-reader.js';
 import { goColdBuildTimeoutMs } from '../../../../test/support/go-build-limit.mjs';
 
 const limits = { timeoutMs: 120_000, outputLimitChars: 100_000 };
+
+/** A check-only `tsconfig.json` that extends the checked tree's own, as the TypeScript writer's does. */
+const buildExtendingTsconfig: IScratchConfigBuilder = (sdkPath) => [
+  {
+    path: 'tsconfig.json',
+    bytes: Buffer.from(JSON.stringify({ extends: join(sdkPath, 'tsconfig.json') })),
+  },
+];
+
+/** A request's two config builders when neither side builds check-only configs. */
+const noConfigBuilders: Pick<IBaselineCheckRequest, 'buildConfigFiles' | 'baseConfigFiles'> = {
+  buildConfigFiles: null,
+  baseConfigFiles: null,
+};
 
 /** The command the TypeScript writer declares for its type check (`tsc --noEmit -p tsconfig.json`). */
 const tscCommand: IToolCommand = {
@@ -186,7 +203,7 @@ describe('BaselineCompileCheckService', () => {
         target: 'typescript',
         reader: new TypeScriptSurfaceReader(),
         releaseBranch: 'main',
-        buildConfigFiles: null,
+        ...noConfigBuilders,
         checkCommands: [tscCommand],
       },
       collector,
@@ -228,7 +245,7 @@ describe('BaselineCompileCheckService', () => {
         target: 'typescript',
         reader: new TypeScriptSurfaceReader(),
         releaseBranch: 'main',
-        buildConfigFiles: null,
+        ...noConfigBuilders,
         checkCommands: [tscCommand],
       },
       collector,
@@ -251,7 +268,7 @@ describe('BaselineCompileCheckService', () => {
         target: 'typescript',
         reader: new TypeScriptSurfaceReader(),
         releaseBranch: 'main',
-        buildConfigFiles: null,
+        ...noConfigBuilders,
         checkCommands: [tscCommand],
       },
       collector,
@@ -279,7 +296,7 @@ describe('BaselineCompileCheckService', () => {
           target: 'typescript',
           reader: new TypeScriptSurfaceReader(),
           releaseBranch: 'main',
-          buildConfigFiles: null,
+          ...noConfigBuilders,
           checkCommands: [tscCommand],
         },
         collector,
@@ -308,7 +325,7 @@ describe('BaselineCompileCheckService', () => {
         target: 'typescript',
         reader: new TypeScriptSurfaceReader(),
         releaseBranch: 'main',
-        buildConfigFiles: null,
+        ...noConfigBuilders,
         checkCommands: [{ ...tscCommand, args: ['--noEmit', '-p', 'missing.json'] }],
       },
       collector,
@@ -328,7 +345,7 @@ describe('BaselineCompileCheckService', () => {
         target: 'typescript',
         reader: new TypeScriptSurfaceReader(),
         releaseBranch: 'main',
-        buildConfigFiles: null,
+        ...noConfigBuilders,
         checkCommands: [tscCommand],
       },
       collector,
@@ -358,7 +375,7 @@ describe('BaselineCompileCheckService', () => {
           target: 'typescript',
           reader: new TypeScriptSurfaceReader(),
           releaseBranch: 'main',
-          buildConfigFiles: null,
+          ...noConfigBuilders,
           checkCommands: [tscCommand],
         },
         collector,
@@ -383,7 +400,7 @@ describe('BaselineCompileCheckService', () => {
           target: 'typescript',
           reader: new TypeScriptSurfaceReader(),
           releaseBranch: 'main',
-          buildConfigFiles: null,
+          ...noConfigBuilders,
           checkCommands: [tscCommand],
           commandScope: (treeDirectory) => {
             treeDirectories.push(treeDirectory);
@@ -418,7 +435,7 @@ describe('BaselineCompileCheckService', () => {
           target: 'typescript',
           reader: new TypeScriptSurfaceReader(),
           releaseBranch: 'main',
-          buildConfigFiles: null,
+          ...noConfigBuilders,
           checkCommands: [{ ...tscCommand, command: 'not-a-package/bin/nothing' }],
         },
         collector,
@@ -450,7 +467,7 @@ describe('BaselineCompileCheckService', () => {
           target: 'go',
           reader: goReader,
           releaseBranch: 'main',
-          buildConfigFiles: null,
+          ...noConfigBuilders,
           checkCommands: goBaselineCheckCommands,
         },
         collector,
@@ -484,7 +501,7 @@ describe('BaselineCompileCheckService', () => {
         newOutputDirectory: directories.newOutputDirectory,
         target: 'typescript',
         reader: new TypeScriptSurfaceReader(),
-        buildConfigFiles: null,
+        ...noConfigBuilders,
         checkCommands: [tscCommand],
       },
       baselineDirectory,
@@ -512,12 +529,8 @@ describe('BaselineCompileCheckService', () => {
         newOutputDirectory: directories.newOutputDirectory,
         target: 'typescript',
         reader: new TypeScriptSurfaceReader(),
-        buildConfigFiles: (sdkPath) => [
-          {
-            path: 'tsconfig.json',
-            bytes: Buffer.from(JSON.stringify({ extends: join(sdkPath, 'tsconfig.json') })),
-          },
-        ],
+        buildConfigFiles: buildExtendingTsconfig,
+        baseConfigFiles: buildExtendingTsconfig,
         checkCommands: [tscCommand],
       },
       baselineDirectory,
@@ -553,7 +566,7 @@ describe('BaselineCompileCheckService', () => {
         target: 'typescript',
         reader: new TypeScriptSurfaceReader(),
         releaseBranch: 'main',
-        buildConfigFiles: null,
+        ...noConfigBuilders,
         checkCommands: [tscCommand],
       },
       collector,
@@ -579,19 +592,21 @@ const pythonReader: ISurfaceReader = {
  * `tests/utils.py` (SC `10a-diff-breaking-noop.txt`), and an unknown attribute in
  * `tests/test_client.py` only over a tree holding `renamed.txt`. Over a tree holding `clean.txt` it
  * reports nothing; given `--outside`, it reports only an error in the SDK's own code, which no
- * baseline test is to blame for.
+ * baseline test is to blame for. Run in a check-only config directory, it names files under the tree
+ * its `sdk-root.txt` holds, as a `tsconfig.json` that extends the SDK's points at the SDK's files.
  *
  * @param version - what `--version` prints after `pyright `.
  * @returns the script's text.
  */
 function buildStubPyright(version: string): string {
-  return `const { existsSync } = require('node:fs');
+  return `const { existsSync, readFileSync } = require('node:fs');
 const { join } = require('node:path');
 if (process.argv.includes('--version')) {
   console.log('pyright ${version}');
   process.exit(0);
 }
-const at = (file) => join(process.cwd(), file).replaceAll('\\\\', '/');
+const root = existsSync('sdk-root.txt') ? readFileSync('sdk-root.txt', 'utf8') : process.cwd();
+const at = (file) => join(root, file).replaceAll('\\\\', '/');
 const report = (generalDiagnostics) => {
   console.log(JSON.stringify({ generalDiagnostics }));
   process.exit(generalDiagnostics.length === 0 ? 0 : 1);
@@ -692,7 +707,7 @@ describe('BaselineCompileCheckService against the baseline too (H-2 (d), task 13
         newOutputDirectory,
         target: 'python',
         reader: pythonReader,
-        buildConfigFiles: null,
+        ...noConfigBuilders,
         checkCommands: pythonBaselineCheckCommands,
       },
       baseOutputDirectory,
@@ -713,7 +728,7 @@ describe('BaselineCompileCheckService against the baseline too (H-2 (d), task 13
         target: 'python',
         reader: pythonReader,
         releaseBranch: 'main',
-        buildConfigFiles: null,
+        ...noConfigBuilders,
         checkCommands: pythonBaselineCheckCommands,
       },
       collector,
@@ -750,7 +765,7 @@ describe('BaselineCompileCheckService against the baseline too (H-2 (d), task 13
         newOutputDirectory,
         target: 'python',
         reader: pythonReader,
-        buildConfigFiles: null,
+        ...noConfigBuilders,
         checkCommands: [
           ...pythonBaselineCheckCommands,
           {
@@ -780,7 +795,7 @@ describe('BaselineCompileCheckService against the baseline too (H-2 (d), task 13
         newOutputDirectory,
         target: 'python',
         reader: pythonReader,
-        buildConfigFiles: null,
+        ...noConfigBuilders,
         checkCommands: pythonBaselineCheckCommands,
       },
       baseOutputDirectory,
@@ -791,7 +806,28 @@ describe('BaselineCompileCheckService against the baseline too (H-2 (d), task 13
     expect(countCheckRuns(runner)).toBe(1);
   });
 
-  it('keeps a failure the baseline shares, and never runs the baseline, when the request builds check-only configs', async () => {
+  /**
+   * Builds a check-only config builder that records each tree it is called for and writes
+   * `sdk-root.txt` (so the stand-in names the tree's files) and the given extra files.
+   *
+   * @param calls - receives the SDK path of each call.
+   * @param extraPaths - empty files written next to `sdk-root.txt`, such as `renamed.txt`.
+   * @returns the builder.
+   */
+  function recordConfigBuilder(
+    calls: string[],
+    extraPaths: readonly string[],
+  ): IScratchConfigBuilder {
+    return (sdkPath): readonly IScratchFile[] => {
+      calls.push(sdkPath);
+      return [
+        { path: 'sdk-root.txt', bytes: Buffer.from(sdkPath) },
+        ...extraPaths.map((path) => ({ path, bytes: Buffer.alloc(0) })),
+      ];
+    };
+  }
+
+  it('drops a failure the baseline shares when the request builds check-only configs for both sides (U2)', async () => {
     const { newOutputDirectory } = setUpCase(null, pythonFiles);
     const baseOutputDirectory = join(root, `base-output-${String(caseNumber)}`);
     writeTextFiles(baseOutputDirectory, pythonFiles);
@@ -803,15 +839,72 @@ describe('BaselineCompileCheckService against the baseline too (H-2 (d), task 13
         target: 'python',
         reader: pythonReader,
         buildConfigFiles: () => [],
+        baseConfigFiles: () => [],
         checkCommands: pythonBaselineCheckCommands,
       },
       baseOutputDirectory,
       collector,
     );
 
-    expect(outcome.failures.map(({ testFile }) => testFile)).toEqual(['tests/utils.py']);
+    expect(outcome.failures).toEqual([]);
+    expect(collector.list()).toEqual([]);
+    expect(countCheckRuns(runner)).toBe(2);
+  });
+
+  it("runs the baseline with the base builder's config files, and the new output with the head's (U2)", async () => {
+    const { newOutputDirectory } = setUpCase(null, pythonFiles);
+    const baseOutputDirectory = join(root, `base-output-${String(caseNumber)}`);
+    writeTextFiles(baseOutputDirectory, pythonFiles);
+    const { service, collector } = createPythonService(pyrightGoldenToolchainVersion);
+    const headCalls: string[] = [];
+    const baseCalls: string[] = [];
+
+    await service.checkDirectory(
+      {
+        newOutputDirectory,
+        target: 'python',
+        reader: pythonReader,
+        buildConfigFiles: recordConfigBuilder(headCalls, []),
+        baseConfigFiles: recordConfigBuilder(baseCalls, []),
+        checkCommands: pythonBaselineCheckCommands,
+      },
+      baseOutputDirectory,
+      collector,
+    );
+
+    expect(headCalls).toHaveLength(1);
+    expect(baseCalls).toHaveLength(1);
+    expect(baseCalls[0]).not.toBe(headCalls[0]);
+  });
+
+  it('still reports a head failure when the head and base configs differ, as a renamed TypeScript package makes them (U2)', async () => {
+    const { newOutputDirectory } = setUpCase(null, pythonFiles);
+    const baseOutputDirectory = join(root, `base-output-${String(caseNumber)}`);
+    writeTextFiles(baseOutputDirectory, pythonFiles);
+    const { service, runner, collector } = createPythonService(pyrightGoldenToolchainVersion);
+
+    const outcome = await service.checkDirectory(
+      {
+        newOutputDirectory,
+        target: 'python',
+        reader: pythonReader,
+        buildConfigFiles: recordConfigBuilder([], ['renamed.txt']),
+        baseConfigFiles: recordConfigBuilder([], []),
+        checkCommands: pythonBaselineCheckCommands,
+      },
+      baseOutputDirectory,
+      collector,
+    );
+
+    expect(outcome.failures).toEqual([
+      {
+        testFile: 'tests/test_client.py',
+        symbol: 'create',
+        message: 'Cannot access attribute "create" for class "Messages"',
+      },
+    ]);
     expect(collector.list().map(({ code }) => code)).toEqual(['Breaking/BaselineTestFailed']);
-    expect(countCheckRuns(runner)).toBe(1);
+    expect(countCheckRuns(runner)).toBe(2);
   });
 
   it('warns once when pyright is not the pinned version', async () => {
@@ -825,7 +918,7 @@ describe('BaselineCompileCheckService against the baseline too (H-2 (d), task 13
         newOutputDirectory,
         target: 'python',
         reader: pythonReader,
-        buildConfigFiles: null,
+        ...noConfigBuilders,
         checkCommands: pythonBaselineCheckCommands,
       },
       baseOutputDirectory,
