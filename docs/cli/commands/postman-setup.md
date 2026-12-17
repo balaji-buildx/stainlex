@@ -24,7 +24,7 @@ Every command also takes the [global flags](../global-flags.md): `--spec`, `--al
 ## Rules
 
 - Runs `npm ci --ignore-scripts` from a lock that pins every package and its integrity. npm refuses any package whose integrity differs. No install script runs.
-- Prints the registry before it fetches anything, without any user name, password or token. With `--format json` it prints it to stderr, so stdout stays one JSON document.
+- Prints the registry npm will fetch from (`NPM_CONFIG_REGISTRY`, else your `.npmrc`, else npm's own) before it fetches anything, without any user name, password or token. With `--format json` it prints it to stderr, so stdout stays one JSON document.
 - Checks that the installed converter is the pinned version. Only then does it mark the directory as set up, so a failed install is never used.
 - Running it again does nothing when the converter is already in place.
 - Refuses to replace a directory it did not create, and leaves it as it is.

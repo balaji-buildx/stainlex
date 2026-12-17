@@ -1,5 +1,7 @@
 import { fileURLToPath } from 'node:url';
 
+import { denoSetupMarkerName } from '@stainlex/monitor';
+
 /** The npm package `stainlex postman setup` installs: Postman's OpenAPI converter (F49, D161). */
 export const postmanConverterPackageName = 'openapi-to-postmanv2';
 
@@ -31,9 +33,10 @@ export const pinnedConverterLockFileName = 'package-lock.json';
 
 /**
  * The marker setup writes last into the converter directory, holding the SHA-256 of the pinned lock; a matching one
- * means set up. The same name the offline seeds write (`tools/lib/seed-cache.mjs`'s `KEY_MARKER`).
+ * means set up. It is monitor's setup marker, the name the offline seeds write too (`tools/lib/seed-cache.mjs`'s
+ * `KEY_MARKER`), because setup reuses monitor's `isForeignDirectory`, which looks for exactly that name.
  */
-export const postmanConverterMarkerName = '.seed-key';
+export const postmanConverterMarkerName = denoSetupMarkerName;
 
 /** What `npm ci` puts in the install directory besides the two pinned files, before the marker. */
 export const npmInstallDirectoryName = 'node_modules';
@@ -51,8 +54,17 @@ export const npmCiArguments: readonly string[] = [
   '--update-notifier=false',
 ];
 
-/** The registry npm fetches from when `NPM_CONFIG_REGISTRY` is not set, the one setup announces then. */
-export const defaultNpmRegistry = 'https://registry.npmjs.org/';
+/**
+ * The npm arguments that print the registry `npm ci` will fetch from, read before it runs so setup announces it (design
+ * §2.5): local, no request. npm resolves it as `npm ci` does, from `NPM_CONFIG_REGISTRY` in any case, the user's and
+ * global `.npmrc`, then its default.
+ */
+export const npmRegistryQueryArguments: readonly string[] = [
+  'config',
+  'get',
+  'registry',
+  '--update-notifier=false',
+];
 
 /** How long `npm ci` may take, in milliseconds: about 12 s cold for 85 tarballs (spike 1400). */
 export const npmCiTimeoutMs = 600_000;
