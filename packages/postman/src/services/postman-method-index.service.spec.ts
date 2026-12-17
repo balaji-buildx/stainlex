@@ -1,73 +1,11 @@
-import type {
-  IMethodModel,
-  IResourceModel,
-  ISdkModel,
-  IWebSocketMethodModel,
-} from '@stainlex/sdk-model';
 import { describe, expect, it } from 'vitest';
 
-import { loadAcmeFixture } from '../../../artefacts/src/services/acme-fixture.spec-support.js';
+import { aMethod, aModel, aResource, aWebSocketMethod } from './postman-method.spec-support.js';
 import { PostmanMethodIndexService } from './postman-method-index.service.js';
 import { PostmanRequestMatchService } from './postman-request-match.service.js';
 
-const acme = await loadAcmeFixture();
-const [acmeResource] = acme.model.resources;
-const acmeMethod = acmeResource?.methods[0];
-if (acmeResource === undefined || acmeMethod === undefined) {
-  throw new Error('the acme fixture lost its first resource');
-}
-
-const methodTemplate: IMethodModel = acmeMethod;
-const resourceTemplate: IResourceModel = acmeResource;
-
 const service = new PostmanMethodIndexService(new PostmanRequestMatchService());
-
-/** A method on the acme template. */
-function aMethod(
-  name: string,
-  overrides: Partial<Pick<IMethodModel, 'isDocumented' | 'excludedTargets'>> = {},
-): IMethodModel {
-  return {
-    ...methodTemplate,
-    name,
-    path: `/${name}`,
-    isDocumented: true,
-    excludedTargets: [],
-    ...overrides,
-  };
-}
-
-/** A resource on the acme template, with no sub-resources unless given. */
-function aResource(name: string, overrides: Partial<IResourceModel> = {}): IResourceModel {
-  return {
-    ...resourceTemplate,
-    name,
-    methods: [],
-    subresources: [],
-    webSocketMethod: null,
-    isDocumented: true,
-    isCustom: false,
-    excludedTargets: [],
-    ...overrides,
-  };
-}
-
-/** A model of the given resources and client methods, with typescript and python enabled. */
-function aModel(
-  resources: readonly IResourceModel[],
-  clientMethods: readonly IMethodModel[] = [],
-): ISdkModel {
-  return {
-    ...acme.model,
-    resources,
-    client: { ...acme.model.client, methods: clientMethods },
-    targetPackages: [
-      { target: 'typescript', packageName: 'a', registries: [] },
-      { target: 'python', packageName: 'b', registries: [] },
-    ],
-    pythonTarget: {} as ISdkModel['pythonTarget'],
-  };
-}
+const enabledTargets = ['typescript', 'python'];
 
 describe('PostmanMethodIndexService', () => {
   it('drops a method with document: false', () => {
@@ -75,9 +13,9 @@ describe('PostmanMethodIndexService', () => {
       aResource('pets', { methods: [aMethod('get', { isDocumented: false }), aMethod('list')] }),
     ]);
 
-    expect(service.listKeptMethods(model).map(({ methodPath }) => methodPath)).toStrictEqual([
-      'pets.list',
-    ]);
+    expect(
+      service.listKeptMethods(model, enabledTargets).map(({ methodPath }) => methodPath),
+    ).toStrictEqual(['pets.list']);
   });
 
   it('drops a method under a resource with document: false', () => {
@@ -89,7 +27,7 @@ describe('PostmanMethodIndexService', () => {
       }),
     ]);
 
-    expect(service.listKeptMethods(model)).toStrictEqual([]);
+    expect(service.listKeptMethods(model, enabledTargets)).toStrictEqual([]);
   });
 
   it('drops a method skipped for every enabled target', () => {
@@ -99,7 +37,7 @@ describe('PostmanMethodIndexService', () => {
       }),
     ]);
 
-    expect(service.listKeptMethods(model)).toStrictEqual([]);
+    expect(service.listKeptMethods(model, enabledTargets)).toStrictEqual([]);
   });
 
   it('keeps a method skipped for one target', () => {
@@ -107,13 +45,13 @@ describe('PostmanMethodIndexService', () => {
       aResource('pets', { methods: [aMethod('list', { excludedTargets: ['python'] })] }),
     ]);
 
-    expect(service.listKeptMethods(model)).toHaveLength(1);
+    expect(service.listKeptMethods(model, enabledTargets)).toHaveLength(1);
   });
 
   it('keeps a method of a custom resource', () => {
     const model = aModel([aResource('pets', { isCustom: true, methods: [aMethod('list')] })]);
 
-    expect(service.listKeptMethods(model)).toHaveLength(1);
+    expect(service.listKeptMethods(model, enabledTargets)).toHaveLength(1);
   });
 
   it('lists a client method at the root', () => {
@@ -127,7 +65,7 @@ describe('PostmanMethodIndexService', () => {
       [aMethod('health')],
     );
 
-    const entries = service.listKeptMethods(model);
+    const entries = service.listKeptMethods(model, enabledTargets);
 
     expect(entries.map(({ methodPath }) => methodPath)).toStrictEqual([
       'pets.list',
@@ -142,13 +80,29 @@ describe('PostmanMethodIndexService', () => {
     expect(entries[2]?.key).toBe('GET /health');
   });
 
+  it('lists the key of a method the drop rules remove', () => {
+    const model = aModel([
+      aResource('pets', { methods: [aMethod('get', { isDocumented: false })] }),
+    ]);
+
+    expect([...service.listBoundKeys(model)]).toStrictEqual(['GET /get']);
+  });
+
   it('raises a Note for a WebSocket method', () => {
-    const webSocketMethod = { name: 'listen' } as IWebSocketMethodModel;
-    const model = aModel([aResource('pets', { webSocketMethod })]);
+    const model = aModel([aResource('pets', { webSocketMethod: aWebSocketMethod('listen') })]);
 
     const [note] = service.listWebSocketDiagnostics(model);
 
     expect(note).toMatchObject({ code: 'Postman/MethodNotConverted', severity: 'note' });
     expect(note?.message).toContain('pets.listen');
+  });
+
+  it('raises no Note for a WebSocket method under a hidden resource', () => {
+    const hidden = aResource('pets', {
+      isDocumented: false,
+      subresources: [aResource('toys', { webSocketMethod: aWebSocketMethod('listen') })],
+    });
+
+    expect(service.listWebSocketDiagnostics(aModel([hidden]))).toStrictEqual([]);
   });
 });

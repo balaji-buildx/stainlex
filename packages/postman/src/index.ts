@@ -27,6 +27,7 @@ export { PostmanConversionFailedException } from './exceptions/postman-conversio
 export { PostmanConverterMissingException } from './exceptions/postman-converter-missing.exception.js';
 export type { IPostmanMethodEntry } from './interfaces/i-postman-method-entry.js';
 export type {
+  IPostmanPairingScope,
   IPostmanRequestPairing,
   IPostmanRequestPairingResult,
 } from './interfaces/i-postman-request-pairing.js';

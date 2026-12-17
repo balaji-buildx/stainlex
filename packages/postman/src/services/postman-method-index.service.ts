@@ -1,5 +1,5 @@
 import { DiagnosticSeverity, type IDiagnostic } from '@stainlex/diagnostics';
-import type { IResourceModel, ISdkModel } from '@stainlex/sdk-model';
+import type { IMethodModel, IResourceModel, ISdkModel } from '@stainlex/sdk-model';
 
 import type { IPostmanMethodEntry } from '../interfaces/i-postman-method-entry.js';
 import type { PostmanRequestMatchService } from './postman-request-match.service.js';
@@ -18,11 +18,11 @@ export class PostmanMethodIndexService {
    * client's own methods at the root.
    *
    * @param model - the SDK model.
+   * @param enabledTargets - the targets the config enables (`config.targets` without `skip: true`).
    * @returns the entries in that order; a method with `document: false` or under a resource with it is dropped, and so
    *   is a method excluded from every enabled target. A resource marked `custom` is kept.
    */
-  listKeptMethods(model: ISdkModel): IPostmanMethodEntry[] {
-    const enabledTargets = this.listEnabledTargets(model);
+  listKeptMethods(model: ISdkModel, enabledTargets: readonly string[]): IPostmanMethodEntry[] {
     return [
       ...this.listResourceEntries(model.resources, [], enabledTargets),
       ...model.client.methods.flatMap((method) =>
@@ -50,19 +50,43 @@ export class PostmanMethodIndexService {
     }));
   }
 
+  /**
+   * Lists the key of every method the model binds, before any drop rule, so a request for a hidden method is told from
+   * one for an unconfigured endpoint.
+   *
+   * @param model - the SDK model.
+   * @returns the keys of all resource and client methods.
+   */
+  listBoundKeys(model: ISdkModel): Set<string> {
+    return new Set(
+      [...this.listAllMethods(model.resources), ...model.client.methods].map((method) =>
+        this.requestMatchService.toMethodKey(method),
+      ),
+    );
+  }
+
+  private listAllMethods(resources: readonly IResourceModel[]): IMethodModel[] {
+    return resources.flatMap((resource) => [
+      ...resource.methods,
+      ...this.listAllMethods(resource.subresources),
+    ]);
+  }
+
   private listWebSocketPaths(
     resources: readonly IResourceModel[],
     parents: readonly string[],
   ): string[] {
-    return resources.flatMap((resource) => {
-      const path = [...parents, resource.name];
-      return [
-        ...(resource.webSocketMethod === null || !resource.isDocumented
-          ? []
-          : [`${path.join('.')}.${resource.webSocketMethod.name}`]),
-        ...this.listWebSocketPaths(resource.subresources, path),
-      ];
-    });
+    return resources
+      .filter((resource) => resource.isDocumented)
+      .flatMap((resource) => {
+        const path = [...parents, resource.name];
+        return [
+          ...(resource.webSocketMethod === null
+            ? []
+            : [`${path.join('.')}.${resource.webSocketMethod.name}`]),
+          ...this.listWebSocketPaths(resource.subresources, path),
+        ];
+      });
   }
 
   private listResourceEntries(
@@ -104,19 +128,5 @@ export class PostmanMethodIndexService {
       enabledTargets.length > 0 &&
       enabledTargets.every((target) => excludedTargets.includes(target));
     return isDocumented && !isExcludedEverywhere;
-  }
-
-  /**
-   * Lists the targets the config enables, as far as the model records them: those with a package name, less a Python
-   * or Go target the model leaves out because the config skips it. TypeScript is listed by its package name alone.
-   */
-  private listEnabledTargets(model: ISdkModel): string[] {
-    return model.targetPackages
-      .map(({ target }) => target)
-      .filter(
-        (target) =>
-          (target !== 'python' || model.pythonTarget !== null) &&
-          (target !== 'go' || model.goTarget !== null),
-      );
   }
 }

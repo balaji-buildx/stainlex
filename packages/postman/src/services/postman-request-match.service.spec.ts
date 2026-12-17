@@ -1,12 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-import type { IMethodModel } from '@stainlex/sdk-model';
+import { HttpMethod } from '@stainlex/sdk-model';
 import { describe, expect, it } from 'vitest';
 
 import type { IPostmanCollection } from '../interfaces/i-postman-collection.js';
 import type { IPostmanMethodEntry } from '../interfaces/i-postman-method-entry.js';
 import type { IPostmanRequest } from '../interfaces/i-postman-request.js';
+import { aMethod } from './postman-method.spec-support.js';
 import { PostmanRequestMatchService } from './postman-request-match.service.js';
 
 const cards = JSON.parse(
@@ -28,8 +29,8 @@ function aRequest(
 }
 
 /** A method entry keyed as the index keys it. */
-function anEntry(methodPath: string, httpMethod: string, path: string): IPostmanMethodEntry {
-  const method = { name: methodPath, httpMethod, path } as IMethodModel;
+function anEntry(methodPath: string, httpMethod: HttpMethod, path: string): IPostmanMethodEntry {
+  const method = aMethod(methodPath, { httpMethod, path });
   return { methodPath, method, key: service.toMethodKey(method), folderPath: [] };
 }
 
@@ -45,7 +46,9 @@ describe('PostmanRequestMatchService', () => {
 
     expect(service.toRequestKey(request)).toBe('GET /cards/{card_id}');
     expect(service.toRequestKey(request)).toBe(
-      service.toMethodKey({ httpMethod: 'get', path: '/cards/{card_id}' } as IMethodModel),
+      service.toMethodKey(
+        aMethod('retrieve', { httpMethod: HttpMethod.get, path: '/cards/{card_id}' }),
+      ),
     );
   });
 
@@ -65,16 +68,19 @@ describe('PostmanRequestMatchService', () => {
 
   it('pairs the cards collection, an alias under the first method', () => {
     const entries = [
-      anEntry('cards.list', 'get', '/cards'),
-      anEntry('cards.create', 'post', '/cards'),
-      anEntry('cards.retrieve', 'get', '/cards/{card_id}'),
-      anEntry('cards.get', 'get', '/cards/{card_id}'),
-      anEntry('cards.delete', 'delete', '/cards/{card_id}'),
-      anEntry('cards.freeze', 'post', '/cards/{card_id}/freeze'),
-      anEntry('accounts.cards.list', 'get', '/accounts/{account_id}/cards'),
+      anEntry('cards.list', HttpMethod.get, '/cards'),
+      anEntry('cards.create', HttpMethod.post, '/cards'),
+      anEntry('cards.retrieve', HttpMethod.get, '/cards/{card_id}'),
+      anEntry('cards.get', HttpMethod.get, '/cards/{card_id}'),
+      anEntry('cards.delete', HttpMethod.delete, '/cards/{card_id}'),
+      anEntry('cards.freeze', HttpMethod.post, '/cards/{card_id}/freeze'),
+      anEntry('accounts.cards.list', HttpMethod.get, '/accounts/{account_id}/cards'),
     ];
 
-    const result = service.pairRequests(cards, entries);
+    const result = service.pairRequests(cards, entries, {
+      boundKeys: new Set(entries.map(({ key }) => key)),
+      specKeys: new Set(entries.map(({ key }) => key)),
+    });
 
     expect(result.pairings.map(({ entries: owned }) => owned[0]?.methodPath)).toStrictEqual([
       'cards.list',
@@ -93,18 +99,63 @@ describe('PostmanRequestMatchService', () => {
     expect(result.diagnostics).toStrictEqual([]);
   });
 
+  it('gives a hidden method request no diagnostic', () => {
+    const list = anEntry('cards.list', HttpMethod.get, '/cards');
+    const hidden = anEntry('cards.hidden', HttpMethod.post, '/cards');
+
+    const result = service.pairRequests(cards, [list], {
+      boundKeys: new Set([list.key, hidden.key]),
+      specKeys: new Set(),
+    });
+
+    expect(result.unmatchedRequests.map(({ name }) => name)).not.toContain('create Card');
+    expect(result.diagnostics.map(({ message }) => message).join('\n')).not.toContain(
+      'POST /cards ',
+    );
+  });
+
+  it('counts an unbound spec endpoint with no diagnostic', () => {
+    const list = anEntry('cards.list', HttpMethod.get, '/cards');
+    const specKeys = service.listSpecKeys({
+      '/cards': { get: {}, post: {} },
+      '/cards/{card_id}': { get: {}, delete: {}, parameters: [] },
+      '/cards/{card_id}/freeze': { post: {} },
+      '/accounts/{account_id}/cards': { get: {} },
+    });
+
+    const result = service.pairRequests(cards, [list], {
+      boundKeys: new Set([list.key]),
+      specKeys,
+    });
+
+    expect(result.requestsNotInSdk).toBe(5);
+    expect(result.diagnostics).toStrictEqual([]);
+  });
+
   it('warns on a converter request that matches no method', () => {
-    const result = service.pairRequests(cards, [anEntry('cards.list', 'get', '/cards')]);
+    const list = anEntry('cards.list', HttpMethod.get, '/cards');
+
+    const result = service.pairRequests(cards, [list], {
+      boundKeys: new Set([list.key]),
+      specKeys: new Set([list.key]),
+    });
 
     expect(result.unmatchedRequests).toHaveLength(5);
+    expect(result.requestsNotInSdk).toBe(0);
     expect(result.diagnostics[0]).toMatchObject({
       code: 'Postman/RequestUnmatched',
       severity: 'warning',
     });
+    expect(result.diagnostics[0]?.message).toContain('POST /cards');
   });
 
   it('warns on a kept method with no converter request', () => {
-    const result = service.pairRequests(cards, [anEntry('cards.ghost', 'get', '/ghost')]);
+    const ghost = anEntry('cards.ghost', HttpMethod.get, '/ghost');
+
+    const result = service.pairRequests(cards, [ghost], {
+      boundKeys: new Set([ghost.key]),
+      specKeys: new Set(),
+    });
 
     expect(result.unconvertedMethods.map(({ methodPath }) => methodPath)).toStrictEqual([
       'cards.ghost',
@@ -113,5 +164,11 @@ describe('PostmanRequestMatchService', () => {
       code: 'Postman/MethodNotConverted',
       severity: 'warning',
     });
+  });
+
+  it('keys a trailing slash the same for text and parts, and a missing verb as GET', () => {
+    expect(service.toRequestKey({ method: 'GET', url: '{{baseUrl}}/cards/' })).toBe('GET /cards/');
+    expect(service.toRequestKey(aRequest('GET', ['cards', '']))).toBe('GET /cards/');
+    expect(service.toRequestKey({ url: { path: ['cards'] } })).toBe('GET /cards');
   });
 });
