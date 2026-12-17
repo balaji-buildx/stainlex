@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { stainlexVersion } from '@stainlex/core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { postmanConverterWorkspacePath } from '../../../../tools/lib/ship-assets.mjs';
 import { findNpmCli } from '../../../../tools/lib/npm-cli.mjs';
 import { runTool } from '../../../../test/support/registry-tool-runner.mts';
 import { startFakeNpmRegistry } from '../../../../test/support/fake-npm-registry.mts';
@@ -221,6 +222,15 @@ describe('pack-cli', () => {
       'package/README.md',
       'package/npm-shrinkwrap.json',
       'package/package.json',
+    ]);
+  });
+
+  it('ships the pinned Postman converter manifest and lock', () => {
+    const converterDirectory = `package/dist/tree/${postmanConverterWorkspacePath}`;
+
+    expect(paths.filter((path) => path.startsWith(`${converterDirectory}/`)).sort()).toEqual([
+      `${converterDirectory}/package-lock.json`,
+      `${converterDirectory}/package.json`,
     ]);
   });
 
