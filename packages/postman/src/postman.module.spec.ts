@@ -1,4 +1,6 @@
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { createDiagnosticsModule } from '@stainlex/diagnostics';
@@ -46,6 +48,59 @@ describe('createPostmanModule (F49, task 1401)', () => {
     };
 
     expect(typeof createPostmanModule(parts).setUpConverter).toBe('function');
+  });
+
+  it('never loads the converter', async () => {
+    const outputDirectory = mkdtempSync(join(tmpdir(), 'stainlex-push-module-'));
+    const untouched: string[] = [];
+    const refuse = (part: string): Promise<never> => {
+      untouched.push(part);
+      return Promise.reject(new Error(`push used ${part}`));
+    };
+    writeFileSync(
+      join(outputDirectory, 'acme.postman_collection.json'),
+      JSON.stringify({
+        info: {
+          name: 'Acme',
+          schema: 'https://schema.getpostman.com/json/collection/v2.1.0/collection.json',
+        },
+        item: [],
+      }),
+    );
+    const created = new TextEncoder().encode(
+      JSON.stringify({ collection: { id: 'new-id', uid: '12-new-id' } }),
+    );
+    const parts: IPostmanModuleParts = {
+      httpRequester: {
+        send: () =>
+          Promise.resolve({ status: 200, headers: {}, body: created, timeMs: 1, failure: null }),
+      },
+      timer: { wait: () => Promise.resolve() },
+      diagnosticsModule: createDiagnosticsModule(),
+      loadApiModel: { load: () => refuse('loadApiModel') },
+      processRunner: { run: () => refuse('processRunner') },
+      toolchain: { resolve: () => 'unused' },
+      converterSetupEnvironment: { converterDirectory: 'unused', npmRegistry: null },
+    };
+
+    try {
+      const outcome = await createPostmanModule(parts).push({
+        startDirectory: outputDirectory,
+        outputDirectory: '.',
+        collectionUid: null,
+        workspaceId: 'ws-1',
+        apiUrl: 'https://api.postman.test',
+        apiKeyVariable: 'POSTMAN_API_KEY',
+        apiKey: 'PMAK-module-sentinel',
+        isPruning: false,
+        isDryRun: false,
+      });
+
+      expect(outcome.created?.uid).toBe('12-new-id');
+      expect(untouched).toEqual([]);
+    } finally {
+      rmSync(outputDirectory, { recursive: true, force: true });
+    }
   });
 
   it('does not depend on openapi-to-postmanv2', () => {

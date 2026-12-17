@@ -1,0 +1,109 @@
+import { cliResultSchemaVersion } from '@stainlex/core';
+import type { IPostmanPushOutcome } from '@stainlex/postman';
+
+import { OutputFormat } from '../enums/output-format.enum.js';
+import type { IPostmanPushJsonReport } from '../interfaces/i-postman-push-json-report.js';
+import type { DiagnosticsReporterService } from './diagnostics-reporter.service.js';
+
+/**
+ * Prints what `postman push` did (F49, design 2 §5.1, §6), through the one reporter that writes to stdout and stderr.
+ *
+ * @remarks
+ * A reporter of its own, like `MonitorRunReporterService`: it writes only through `DiagnosticsReporterService.writeOut`.
+ * It is handed the outcome only, which never holds the API key.
+ */
+export class PostmanPushReporterService {
+  /**
+   * @param diagnosticsReporterService - the only writer to stdout and stderr.
+   */
+  constructor(private readonly diagnosticsReporterService: DiagnosticsReporterService) {}
+
+  /**
+   * Prints the change report.
+   *
+   * @param outcome - what push did.
+   * @param format - `--format`: under `json`, {@link IPostmanPushJsonReport}; under `pretty`, a line per request
+   *   added, changed or removed, a summary line, then a `Postman/RequestKept` Warning per request kept; a create
+   *   prints the new UID and how to keep it.
+   * @param isDryRun - whether `--dry-run` is on.
+   */
+  reportPush(outcome: IPostmanPushOutcome, format: OutputFormat, isDryRun: boolean): void {
+    if (format === OutputFormat.json) {
+      this.diagnosticsReporterService.writeOut(
+        `${JSON.stringify(this.toJsonReport(outcome), null, 2)}\n`,
+      );
+      return;
+    }
+    const lines =
+      outcome.workspaceId === null
+        ? this.toUpdateLines(outcome, isDryRun)
+        : this.toCreateLines(outcome, outcome.workspaceId);
+    this.diagnosticsReporterService.writeOut(`${lines.join('\n')}\n`);
+  }
+
+  /**
+   * The lines of a push to an existing collection.
+   *
+   * @param outcome - what push did.
+   * @param isDryRun - whether `--dry-run` is on.
+   * @returns a line per request added, changed or removed, the summary, then the findings; one line when nothing
+   *   changed.
+   */
+  private toUpdateLines(outcome: IPostmanPushOutcome, isDryRun: boolean): string[] {
+    if (!outcome.isChanged) {
+      return [`${outcome.collectionUid ?? ''} is already up to date.`];
+    }
+    const counts = [
+      `${String(outcome.added.length)} added`,
+      `${String(outcome.changed.length)} changed`,
+      `${String(outcome.removed.length)} removed`,
+      `${String(outcome.kept.length)} kept`,
+      `${String(outcome.unchangedCount)} unchanged`,
+    ].join(', ');
+    return [
+      ...outcome.added.map((name) => `added ${name}`),
+      ...outcome.changed.map((name) => `changed ${name}`),
+      ...outcome.removed.map((name) => `removed ${name}`),
+      `${isDryRun ? 'Would push' : 'Pushed'} to ${outcome.collectionUid ?? ''}: ${counts}.`,
+      ...outcome.diagnostics.map((diagnostic) =>
+        this.diagnosticsReporterService.renderDiagnostic(diagnostic),
+      ),
+    ];
+  }
+
+  /**
+   * The lines of a create, or of one `--dry-run` would make.
+   *
+   * @param outcome - what push did.
+   * @param workspaceId - the workspace created in.
+   * @returns the new UID and the variable to keep it in; under `--dry-run`, the workspace it would create in.
+   */
+  private toCreateLines(outcome: IPostmanPushOutcome, workspaceId: string): string[] {
+    const requestCount = String(outcome.added.length);
+    if (outcome.created === null) {
+      return [`would create in workspace ${workspaceId} with ${requestCount} requests.`];
+    }
+    return [
+      `Created ${outcome.created.uid} in workspace ${workspaceId} with ${requestCount} requests.`,
+      `Set POSTMAN_COLLECTION_UID to ${outcome.created.uid} for the next push.`,
+    ];
+  }
+
+  /**
+   * The `push` document.
+   *
+   * @param outcome - what push did.
+   * @returns the change report with the result schema's version, and the created collection's UID.
+   */
+  private toJsonReport(outcome: IPostmanPushOutcome): IPostmanPushJsonReport {
+    return {
+      schemaVersion: cliResultSchemaVersion,
+      added: [...outcome.added],
+      changed: [...outcome.changed],
+      removed: [...outcome.removed],
+      kept: [...outcome.kept],
+      unchangedCount: outcome.unchangedCount,
+      created: outcome.created === null ? null : { uid: outcome.created.uid },
+    };
+  }
+}

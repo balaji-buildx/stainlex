@@ -96,6 +96,7 @@ export const uncalledWorkspaceWatchAndConformanceMethods: Pick<
   },
   postman: {
     setUpConverter: failUncalled,
+    push: failUncalled,
   },
 };
 

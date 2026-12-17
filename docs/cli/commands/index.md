@@ -65,6 +65,7 @@ order: 1
 |---|---|
 | [`stainlex postman`](postman.md) | Generate a Postman collection from your SDK and push it to Postman. |
 | [`stainlex postman setup`](postman-setup.md) | Install the pinned Postman converter into the stainlex cache, so postman generate works offline. |
+| [`stainlex postman push`](postman-push.md) | Upload the collection postman generate wrote into your Postman collection, keeping your team's edits. |
 <!-- generated:end -->
 
 

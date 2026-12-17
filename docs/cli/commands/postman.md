@@ -19,6 +19,7 @@ stainlex postman <command>
 **Subcommands**
 
 - [`stainlex postman setup`](postman-setup.md): Install the pinned Postman converter into the stainlex cache, so postman generate works offline.
+- [`stainlex postman push`](postman-push.md): Upload the collection postman generate wrote into your Postman collection, keeping your team's edits.
 
 **Global flags**
 
@@ -49,4 +50,5 @@ $ stainlex postman setup
 ## See also
 
 - [`stainlex postman setup`](postman-setup.md)
+- [`stainlex postman push`](postman-push.md)
 - [Environment variables](../environment.md)

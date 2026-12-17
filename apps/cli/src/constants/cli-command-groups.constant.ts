@@ -41,5 +41,5 @@ export const cliCommandGroups: readonly ICliCommandGroup[] = [
       'monitor schema',
     ],
   },
-  { name: 'Postman', order: 6, commands: ['postman', 'postman setup'] },
+  { name: 'Postman', order: 6, commands: ['postman', 'postman setup', 'postman push'] },
 ];

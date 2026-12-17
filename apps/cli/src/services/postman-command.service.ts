@@ -5,6 +5,7 @@ import { OutputFormat } from '../enums/output-format.enum.js';
 import type { ICliOptions } from '../interfaces/i-cli-options.js';
 import type { ICommandRun } from '../interfaces/i-command-run.js';
 import type { DiagnosticsReporterService } from './diagnostics-reporter.service.js';
+import { PostmanPushCommandService } from './postman-push-command.service.js';
 
 /**
  * Adds the `stainlex postman` command group to the program (F49, design §2.4): `setup` so far.
@@ -42,6 +43,7 @@ export class PostmanCommandService {
         });
         this.reportSetup(outcome, format);
       });
+    new PostmanPushCommandService(this.diagnosticsReporterService).register(postman, commandRun);
   }
 
   /**

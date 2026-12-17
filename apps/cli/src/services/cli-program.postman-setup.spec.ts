@@ -56,7 +56,7 @@ async function runSetup(
     configSchema: {},
     stop: () => Promise.resolve(),
     kill: () => undefined,
-    postman: { setUpConverter },
+    postman: { ...uncalledWorkspaceWatchAndConformanceMethods.postman, setUpConverter },
   };
   const reporter = new CapturingReporter();
   const exitCode = await new CliProgramService(
