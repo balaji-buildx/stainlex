@@ -1,7 +1,7 @@
 ---
 title: F49 Postman collection design (v1) — decisions, evidence, architecture, the generate pipeline
 version: 1
-status: draft 2026-12-17, awaiting the maintainer's decisions PC-1 to PC-17
+status: ruled 2026-12-17 (PC-1 to PC-17; PC-11, PC-13 and PC-16 changed by the maintainer); PC-18 to PC-20 open
 milestone: F49
 ---
 
@@ -15,10 +15,12 @@ the SDK is named, and pushes it to an existing collection in the user's Postman 
 **Four things are ruled** (the maintainer, 2026-12-17; D155–D158 in the
 [decision log — phase 3, F49](../../06-decisions/decision-log-phase-3-f49.md)): Postman's `openapi-to-postmanv2` does
 the conversion, pinned to one exact version, under a thin stainlex layer; it is its own command, `stainlex postman`,
-with no `stainless.yml` key; push is built in, as a ruling on P8; and it has its own F-page. **Everything else is
-open.** Each choice with more than one reasonable option is in §0 with its options and a recommendation marked
-"Recommended (pending maintainer decision)". The rest of the design is written as if the recommendations were taken,
-so each section reads whole; a ruling against one changes the sections and task briefs it names.
+with no `stainless.yml` key; push is built in, as a ruling on P8; and it has its own F-page. **The maintainer then
+ruled on PC-1 to PC-17 the same day** (D159–D162): the recommendation stands for fourteen; PC-11 (push may create a
+missing collection with `--create --workspace`), PC-13 (push uploads the file `generate` wrote) and PC-16 (the
+converter is an optional install into the stainlex cache, not bundled) changed. Three questions those changes raise
+are open, PC-18 to PC-20, each with a recommendation marked "Recommended (pending maintainer decision)"; the design is
+written as if those were taken.
 
 The pages: this one (§0–§3: decisions, evidence, architecture, the generate pipeline);
 [design 2](f49-postman-design-2-v1.md) (§4–§10: auth and environments, push, the merge rule, CI, tests, risks, the
@@ -31,10 +33,11 @@ The design argues from `develop` at `8eeae138`, read on 2026-12-17. Paths are re
 
 ## 0. Decisions for the maintainer
 
-Each row: the question, the options (detail in the section named), the recommendation, and what it changes. Tasks
-that wait on a decision say "Waits on PC-n".
+**Ruled by the maintainer on 2026-12-17.** PC-1 to PC-10, PC-12, PC-14, PC-15 and PC-17 take the recommended option
+(D162). PC-11, PC-13 and PC-16 are **changed** (D159, D160, D161); their rows below say what was ruled. The names page
+is confirmed the same day.
 
-| # | Question | Options | Recommended (pending maintainer decision) | What it changes |
+| # | Question | Options | Ruled 2026-12-17 (the recommendation unless marked changed) | What it changes |
 |---|---|---|---|---|
 | PC-1 | Request name (§3.3) | (a) the full dotted path, `pets.retrieve`; (b) the method name alone, `retrieve`, inside folder `pets`; (c) the operation summary, with the dotted path in the description | (a): the ruling's own example; unique across the collection, searchable, and the name F48's `call` steps use | the assembler, goldens |
 | PC-2 | Folder shape for sub-resources (§3.3) | (a) nested folders (`accounts` › `cards`); (b) one flat folder per resource path (`accounts.cards`) | (a): mirrors the SDK's `client.accounts.cards`; Postman folders nest | the assembler |
@@ -46,13 +49,21 @@ that wait on a decision say "Waits on PC-n".
 | PC-8 | Auth variable names (design 2 §4.1) | (a) the SDK client option's name, camelCased (`apiKey`); (b) the converter's names (`bearerToken`, `apiKey`, `basicAuthUsername`); (c) the SDK's environment variable (`PETSTORE_API_KEY`) | (a): the name an SDK user writes; unique per option, where (b) gives two API-key schemes the same `{{apiKey}}` | the auth service, goldens |
 | PC-9 | Where auth sits (design 2 §4.2) | (a) collection-level auth from the client's first credential scheme, requests inheriting it, per-request auth only where a method's first security alternative differs, `noauth` where it needs none; (b) per-request auth on every request (the converter's output) | (a): one place to set a key in Postman; a fork inherits it | the auth service |
 | PC-10 | Environment files (design 2 §4.3) | (a) one per SDK environment (`client.environments`), else one from the spec's first server; (b) one file, the first environment; (c) none, `baseUrl` as a collection variable only | (a): Postman's environment switch mirrors the SDK's `environment` option | the environment service, files |
-| PC-11 | A collection that is not there (design 2 §5.3) | (a) `Postman/CollectionNotFound`, exit 1, with the fix "import the generated file once and set its UID"; (b) a `--create --workspace <id>` path that `POST`s it; (c) create it silently | (a): the user owns where it lives; Postman's create puts a collection with no workspace "in the oldest personal Internal workspace" (§1.4). (b) can be added later without breaking (a) | push, docs |
+| PC-11 | A collection that is not there (design 2 §5.3) | (a) `Postman/CollectionNotFound`, exit 1, with the fix "import the generated file once and set its UID"; (b) a `--create --workspace <id>` path that `POST`s it; (c) create it silently | **Changed (D159):** (a) by default, plus (b): with `--create`, push creates a missing collection in the workspace `--workspace <id>` names (`POST /collections?workspace={id}`, §1.4) and prints the new UID; `--create` without `--workspace` is a usage error (exit 2) | push, the client, docs |
 | PC-12 | **The merge rule:** what push keeps of what the team edited (design 2 §6) | (a) field ownership: stainlex owns the folders and the requests it generates; the team owns the collection description, collection scripts, collection variables other than `baseUrl`, each request's scripts and the examples they saved; remote IDs are kept; a remote request stainlex did not generate is kept and warned, removed only with `--prune`; (b) replace everything; (c) a three-way merge against the last pushed collection | (a): what Postman's own sync does by default (it never deletes unless asked, §1.4) and the P5 spirit: hand work is never silently lost. (c) needs state stainlex would have to store somewhere | the merge service, push |
-| PC-13 | What push sends (design 2 §5.1) | (a) a collection built in memory from the same inputs as `generate`; (b) the file `generate` wrote (`--file`); (c) both | (a): nothing stale can be pushed; output is deterministic, so it equals the committed file | push |
+| PC-13 | What push sends (design 2 §5.1) | (a) a collection built in memory from the same inputs as `generate`; (b) the file `generate` wrote (`--file`); (c) both | **Changed (D160):** (b): push reads `<out>/<slug>.postman_collection.json` (default `postman/`), validates it against the v2.1 schema, and never rebuilds; a missing file tells the user to run `generate` first | push, the CI guide |
 | PC-14 | Sync or async PUT (design 2 §5.4) | (a) synchronous, 300 s timeout; (b) `Prefer: respond-async` and polling `GET /collection-updates-tasks/{taskId}` | (a): one request and no polling; a 2.2 MB collection was reported to take about 3 minutes, inside the timeout. Async can follow if a user hits it | the client |
 | PC-15 | Where the code lives (§2.1) | (a) a new package `@stainlex/postman`, typed against `@stainlex/monitor`'s `IHttpRequester` and `ITimer` ports; (b) lift those ports into a shared package first; (c) a module inside `monitor` | (a): a downward edge to the one HTTP door the repo has (redirect and loopback guards included); (b) is a refactor of 0.1's monitor for one consumer; (c) mixes two features | packages, wiring |
-| PC-16 | Shipping the converter (§2.4) | (a) bundled into the CLI, loaded on first use of `postman`; (b) a release dependency installed beside the bundle; (c) an optional install on first use | (a): the bundle takes only the modules reached, about 4.9 MB unminified (§1.5); (b) installs the 19.8 MB tarball and the 13 MB faker for every user | the CLI bundle |
-| PC-17 | The pinned version (§1.1) | (a) 6.4.6 (2026-12-02, the latest); (b) 6.4.5 | (a): past the seven-day `minimumReleaseAge`; both carry the same stray files (§1.1), which the bundle never reaches | `packages/postman/package.json` |
+| PC-16 | Shipping the converter (§2.5) | (a) bundled into the CLI, loaded on first use of `postman`; (b) a release dependency installed beside the bundle; (c) an optional install on first use | **Changed (D161):** (c): an optional install of the pinned converter, with its integrity, into the stainlex cache, offline after that, on the precedent of the monitor's Deno (§2.5) | the cache, setup, seeds |
+| PC-17 | The pinned version (§1.1) | (a) 6.4.6 (2026-12-02, the latest); (b) 6.4.5 | (a): published more than seven days before the pinned lock is cut | the pinned lock (§2.5) |
+
+**Still open** (raised by the changed rulings; tasks that wait on one say "Waits on PC-n"):
+
+| # | Question | Options | Recommended (pending maintainer decision) | What it changes |
+|---|---|---|---|---|
+| PC-18 | When the converter is installed (§2.5) | (a) an explicit `stainlex postman setup`, and `generate` without it refuses with `Postman/ConverterMissing` naming the command (exit 2); (b) automatically on the first `generate`; (c) both: automatic, with `setup` for CI caches | (a): `generate` stays offline and predictable (F49 says so), CI caches the directory after one `setup`, and it is exactly `monitor setup`'s contract | setup, `generate`, docs |
+| PC-19 | How it is installed (§2.5) | (a) `npm ci --ignore-scripts` with a pinned `package-lock.json` (integrity for the whole 85-package closure), run through the npm toolchain stainlex already resolves (`STAINLEX_TOOLCHAIN_NPM`); (b) stainlex downloads and unpacks each tarball itself, checking each integrity | (a): npm checks every integrity from the lock and honours `NPM_CONFIG_REGISTRY` natively; (b) reimplements npm's resolution and extraction | the setup service |
+| PC-20 | `push` finds more than one `*.postman_collection.json` under `--out` (design 2 §5.1) | (a) a usage error naming them (exit 2), one API per `--out`; (b) push every one of them; (c) a `--file <path>` flag | (a): one collection UID per push; a repo with two APIs runs `generate` and `push` once per API, each with its own `--out` | push |
 
 ---
 
@@ -68,7 +79,7 @@ that wait on a decision say "Waits on PC-n".
 | Entry points | `convertV2(input, options, callback)`; input `{ type: 'string' \| 'json' \| 'file', data }` | `dist/index.d.ts`, README |
 | Direct dependencies | 18, among them `postman-collection ^5.0.0`, `ajv ^8.11.0`, `swagger2openapi 7.0.8`, `lodash 4.18.1` | npm registry |
 | Install footprint | 85 packages, 49 MB in `node_modules`; the package 19.8 MB unpacked, 605 files | local install, `--ignore-scripts` |
-| Stray files | 6.4.5 and 6.4.6 both ship three copies of the package under `.claude/worktrees/agent-*/` (a packaging slip upstream); they are never `require`d | the tarball |
+| Stray files | 6.4.5 and 6.4.6 both ship three copies of the package under `.claude/worktrees/agent-*/` (a packaging slip upstream); never `require`d, so they cost only disk in the cache (part of the 49 MB) | the tarball |
 | Provenance | none on 6.4.4–6.4.6 or `postman-collection` 5.3.1, so `trustPolicy: no-downgrade` sees no drop | `npm view … dist.attestations` |
 
 ### 1.2 Options (from the tarball's `OPTIONS.md`)
@@ -140,8 +151,9 @@ A new package, `packages/postman` (`@stainlex/postman`), between `sdk-model` and
 | `monitor` (types only) | `IHttpRequester`, `ITimer` and their request and exchange shapes; specs use its `test-support` `LoopbackOnlyHttpRequester` |
 | `writer-kit` | `IRandom` (the seeded generator implements it), `IOutputFile` for the written files |
 
-All edges run downwards; nothing depends on `postman` but `core`. Runtime dependency: `openapi-to-postmanv2` at exactly
-`6.4.6` (no range). Dev: `ajv-draft-04`, for the v2.1 schema check in specs.
+All edges run downwards; nothing depends on `postman` but `core`. The converter is **not** a dependency of the
+package (D161): it is loaded from the stainlex cache (§2.5). Runtime dependency: `ajv-draft-04` at exactly `1.0.0`, for
+push's v2.1 schema check of the file (D160) and the specs' check of the goldens.
 
 ### 2.2 Ports and adapters
 
@@ -166,7 +178,8 @@ The placement table gains one suffix, `*.collection-converter.ts`; `.random.ts` 
 | `PostmanCollectionService` | The `generate` use case: model and spec in, `IOutputFile[]` and findings out |
 | `PostmanApiClient` | The only door to the Postman API: GET and PUT, the key header, error and rate-limit mapping (design 2 §5) |
 | `PostmanCollectionMergeService` | The merge rule (design 2 §6) |
-| `PostmanPushService` | The `push` use case: build, read remote, merge, PUT or report |
+| `PostmanPushService` | The `push` use case: read and validate the file, read remote, merge, PUT, POST under `--create`, or report |
+| `PostmanConverterSetupService` | `postman setup`: installs the pinned converter into the cache (§2.5) |
 
 ### 2.4 Composition root and CLI
 
@@ -176,12 +189,39 @@ The placement table gains one suffix, `*.collection-converter.ts`; `.random.ts` 
   adapters, reuses the one `NodeHttpRequester` monitor builds and loads the model through
   `BuildService.inspectModel` (the stages up to the SDK model; `loaded.spec.bundledDocument` is the transformed spec).
   `IStainlexCore` gains `postman`; `ICoreOptions` gains `postmanPartOverrides` for specs.
-- `apps/cli` gains a `postman` group (`cli-command-groups.constant.ts`) and `postman-command.service.ts`; the
-  converter module is loaded with a dynamic `import()` inside the adapter, so no other command parses its 4.9 MB.
-- The CLI bundle (`apps/cli/tools/bundle-cli.mjs`) bundles it (PC-16); the probe bundled the converter with esbuild
-  0.28.2 to 4,947,296 bytes unminified, the largest parts the converter (1.87 MB), `@faker-js/faker` (0.63 MB) and
-  `iconv-lite` (0.55 MB), and the bundled copy converted `cards` correctly. The faker deep import resolves to the same
-  module inside the bundle (task 1400 confirms in the real bundle).
+- `apps/cli` gains a `postman` group (`cli-command-groups.constant.ts`) and `postman-command.service.ts`.
+- The CLI bundle is unchanged (D161): the converter is neither bundled nor a release dependency. The pinned
+  `packages/postman/converter/package.json` and `package-lock.json` are shipped in the CLI's asset tree
+  (`tools/lib/ship-assets.mjs`), as the monitor's sandbox files are, so `setup` installs exactly them.
+
+### 2.5 The converter in the cache (D161, PC-18, PC-19)
+
+The precedent is the monitor's Deno: `monitor setup` downloads pinned bytes once into the stainlex cache, refuses
+any that differ, and every later run is offline; `tools/seed-deno.mjs` seeds the same layout for specs and CI.
+
+- **Pins.** `packages/postman/converter/package.json` depends on `openapi-to-postmanv2` at exactly `6.4.6`;
+  `package-lock.json` (lockfile v3) holds the version and `integrity` of each of the 85 packages in the closure,
+  `openapi-to-postmanv2-6.4.6.tgz` being `sha512-6GjS/5nh+SErvNbZacauRHm4n9y38YNuxTMtEmRCb9O+YazsqulEZ15E2m4BcfIrbHzeYGQsYd7kiW1DW6j5TA==`.
+  Task 1400 cuts the lock once with the repo's supply-chain settings in force; a bump is its own task.
+- **Where.** `<cache>/postman-converter/6.4.6/` (`<cache>` is `STAINLEX_CACHE_DIR`'s directory), or the directory
+  `STAINLEX_POSTMAN_CONVERTER_DIR` names (as `STAINLEX_DENO_DIR` does for Deno).
+- **Install** (`stainlex postman setup`, PC-18 (a)). Copies the two pinned files into a fresh directory beside the
+  target, runs `npm ci --ignore-scripts --no-audit --no-fund --omit=dev` there through the npm toolchain
+  (`STAINLEX_TOOLCHAIN_NPM`, PC-19 (a)), with `NPM_CONFIG_REGISTRY` passed through when set; npm refuses any tarball
+  whose integrity differs from the lock. Then it checks the installed `openapi-to-postmanv2/package.json` names 6.4.6,
+  renames the directory into place and writes a marker holding the lock's SHA-256 last, so a failure never leaves a
+  trusted cache. Every URL npm will fetch from (the registry) is printed first. A cache whose marker matches makes no
+  request at all. Failures: `Postman/ConverterSetupFailed` (exit 1), with npm's exit code and the first line of its
+  error, never a token from an `.npmrc`.
+- **Use.** The adapter loads the converter with `createRequire(<dir>/package.json)`, so the main entry and the faker's
+  deep import (`openapi-to-postmanv2/assets/json-schema-faker.js`) are one module instance. A directory with no
+  matching marker is `Postman/ConverterMissing` (exit 2): "run `stainlex postman setup` once". Only `generate` needs
+  it; `push` never loads the converter.
+- **Specs and CI.** `tools/seed-postman-converter.mjs` (`pnpm seed:postman`) runs the same install into
+  `.cache/postman-converter/`, keyed by the lock's hash through `tools/lib/seed-cache.mjs`; a spec that needs the
+  converter calls `requireSeeded` and fails naming `pnpm seed:postman`. No spec reaches the network (P8); the setup
+  service's specs use a fake process runner.
+- **Cost.** 49 MB on disk once per machine (85 packages, the stray copies included); the CLI tarball does not grow.
 
 ---
 
@@ -191,7 +231,7 @@ The placement table gains one suffix, `*.collection-converter.ts`; `.random.ts` 
 
 1. **Model.** `inspectModel` builds `ISdkModel` and the transformed spec. A run that stops before them fails as
    `lint` does (exit 1, its diagnostics).
-2. **Convert.** The adapter seeds the faker, calls `convertV2({ type: 'json', data: bundledDocument }, fixedOptions)`
+2. **Convert.** The adapter loads the converter from the cache (§2.5), seeds the faker, calls `convertV2({ type: 'json', data: bundledDocument }, fixedOptions)`
    and wraps the callback in a promise. `result: false` is `Postman/ConversionFailed` (exit 1) with the converter's
    `reason`; a throw inside the converter is an internal fault (exit 3).
 3. **Index and match** (§3.2, §3.4). **Assemble** (§3.3). **Auth and environments** (design 2 §4).
@@ -240,6 +280,8 @@ The placement table gains one suffix, `*.collection-converter.ts`; `.random.ts` 
 - **IDs.** Every `id` and `info._postman_id` is a UUID version 5 (RFC 9562, SHA-1, a fixed stainlex namespace
   constant) of a stable key: the collection's `info.name`; a folder's resource path; a request's method path; a saved
   response's method path plus its index. Postman sees a well-formed UUID; the same SDK name always gives the same ID.
+- **Schema URL.** `info.schema` is written as `https://schema.postman.com/json/collection/v2.1.0/collection.json`, the
+  value the create and replace endpoints document (the converter writes the older `schema.getpostman.com` form).
 - **Bytes.** Two-space JSON, keys in the converter's insertion order (deterministic, §1.3 item 5), LF, a final
   newline. File names: `<slug>.postman_collection.json` and `<slug>.<environment>.postman_environment.json`, the
   slug from `info.name` (names page §3).

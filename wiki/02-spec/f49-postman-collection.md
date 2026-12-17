@@ -24,22 +24,26 @@ spec change to flow everywhere: the SDKs, and the collection their clients impor
 **The pitch.** The collection your clients use, named the way your SDK is named, regenerated from the spec on every
 release and pushed to Postman by your own CI with your own key.
 
-The maintainer's rulings of 2026-12-17 are D155 to D158 in the
+The maintainer's rulings of 2026-12-17 are D155 to D162 in the
 [decision log — phase 3, F49](../06-decisions/decision-log-phase-3-f49.md). The design is
 [F49 design](../07-implementation/phase-3/f49-postman-design-v1.md) and
-[part 2](../07-implementation/phase-3/f49-postman-design-2-v1.md); the tasks (1400–1417) are on the
-[F49 plan](../07-implementation/phase-3/f49-postman-plan-v1.md). Every choice still open is listed in design §0
-(PC-1 to PC-17), and every new public name on the
-[names to confirm](../07-implementation/phase-3/f49-postman-names-to-confirm-v1.md). Names below are the
-recommended ones and may change.
+[part 2](../07-implementation/phase-3/f49-postman-design-2-v1.md); the tasks (1400–1419) are on the
+[F49 plan](../07-implementation/phase-3/f49-postman-plan-v1.md) (tasks 1400–1419). Design §0 records the rulings on
+PC-1 to PC-17 and the three questions still open (PC-18 to PC-20); the public names are confirmed on the
+[names page](../07-implementation/phase-3/f49-postman-names-to-confirm-v1.md) (2026-12-17).
 
 **Must do**
 
 - **Postman's converter does the conversion (D156).** Postman's open-source
-  [`openapi-to-postmanv2`](https://github.com/postmanlabs/openapi-to-postman) (Apache-2.0), pinned to one exact
-  version (6.4.6 recommended, PC-17), turns the transformed spec ([F5](f05-openapi-transforms.md), the document
+  [`openapi-to-postmanv2`](https://github.com/postmanlabs/openapi-to-postman) (Apache-2.0), pinned to exactly 6.4.6,
+  turns the transformed spec ([F5](f05-openapi-transforms.md), the document
   `stainlex spec --transformed` prints) into a Postman collection v2.1. Postman maintains the conversion; stainlex
   never reimplements it.
+- **The converter is an optional install, not bundled (D161).** `stainlex postman setup` installs the pinned
+  converter, from a lock holding every package's integrity, into the stainlex cache (`STAINLEX_POSTMAN_CONVERTER_DIR`,
+  default `<cache>/postman-converter/6.4.6`), honouring `NPM_CONFIG_REGISTRY`, as `monitor setup` installs Deno. After
+  that, `generate` is offline; without it, `generate` refuses with `Postman/ConverterMissing` (exit `2`) naming the
+  command (PC-18, open). `push` never needs the converter.
 - **A thin layer matches the collection to the SDK model** ([F6](f06-resources-and-methods.md)):
   - **one folder per resource**, nested for sub-resources, in the config's order;
   - **one request per SDK method**, named by its dotted path, such as `pets.retrieve` (the name a monitor `call`
@@ -60,14 +64,19 @@ recommended ones and may change.
 
 | Command | What it does |
 |---|---|
+| `stainlex postman setup` | Installs the pinned converter into the cache once; makes no request when it is already there |
 | `stainlex postman generate [--out <dir>] [--dry-run]` | Writes the collection and its environment files under `--out` (default `postman/`). Offline. `--dry-run` lists the files and writes none |
-| `stainlex postman push [--collection <uid>] [--api-key-env <NAME>] [--api-url <url>] [--prune] [--dry-run]` | Builds the same collection in memory and replaces the content of an **existing** collection in the user's workspace through the Postman API, keeping what the team edited by hand (PC-12). `--dry-run` reads the remote collection, prints what would change and sends nothing |
+| `stainlex postman push [--out <dir>] [--collection <uid>] [--create --workspace <id>] [--api-key-env <NAME>] [--api-url <url>] [--prune] [--dry-run]` | Uploads **the file `generate` wrote** (`<out>/<slug>.postman_collection.json`) into an existing collection in the user's workspace through the Postman API, keeping what the team edited by hand (PC-12); with `--create`, creates the collection when it is missing. `--dry-run` reads the remote collection, prints what would change and sends nothing |
 
 - **No `stainless.yml` key.** Stainlex reads `stainless.yml` unchanged and Stainless has no Postman key
   ([P1](../01-principles/principles.md)), so everything is a flag or an environment variable.
 - **Push (D158).** Opt-in, run only when the user types `postman push`:
-  - **Target.** The collection's UID from `--collection`, else the `POSTMAN_COLLECTION_UID` variable. Neither is
-    a usage error (exit `2`).
+  - **Source (D160).** The one `*.postman_collection.json` under `--out`, validated against the collection v2.1
+    schema before any request. No file is `Postman/CollectionFileMissing` (exit `2`), telling the user to run
+    `stainlex postman generate` first; an invalid one is `Postman/CollectionFileInvalid` (exit `1`). Push never
+    rebuilds the collection.
+  - **Target.** The collection's UID from `--collection`, else the `POSTMAN_COLLECTION_UID` variable. Neither,
+    without `--create`, is a usage error (exit `2`).
   - **Credentials.** The user's own Postman API key, read from `POSTMAN_API_KEY` (or the variable
     `--api-key-env` names), sent only in Postman's `X-API-Key` header, never logged, written or put in a message.
     A missing key is `Postman/ApiKeyMissing` (exit `2`), raised before any request.
@@ -75,8 +84,12 @@ recommended ones and may change.
     ([Postman API](https://learning.postman.com/api-docs/api-reference/collections/put-collection), retrieved
     2026-12-17). The PUT replaces the collection's content, and Postman recreates any item sent without its ID, so
     push keeps the remote ID of every request it matches.
-  - **A missing collection** is `Postman/CollectionNotFound` (exit `1`), with the fix: import the generated file
-    once in Postman and set its UID. Push never creates a collection (PC-11).
+  - **A missing collection** is `Postman/CollectionNotFound` (exit `1`) by default, naming two fixes: import the
+    generated file once in Postman and set its UID, or rerun with `--create`. **With `--create` (D159)**, push
+    creates it with `POST /collections?workspace={id}` in the workspace `--workspace <id>` names and prints the new
+    UID ([create a collection](https://learning.postman.com/api-docs/api-reference/collections/create-collection),
+    retrieved 2026-12-17). `--create` without `--workspace` is a usage error (exit `2`), because Postman otherwise
+    picks "the oldest personal Internal workspace you own".
   - **Rate limits.** A `429` is waited out from `Retry-After`, at most twice, then `Postman/RateLimited` (exit
     `1`); a monthly quota (`serviceLimitExhausted`) is never retried
     ([rate limits](https://learning.postman.com/api-docs/api-reference), retrieved 2026-12-17).
@@ -87,10 +100,12 @@ recommended ones and may change.
   ([forking](https://learning.postman.com/docs/collaborating-in-postman/using-version-control/forking-elements),
   retrieved 2026-12-17). Whether an update made through the API shows as pullable is UNCONFIRMED; task 1416 checks
   it on a real workspace.
-- **CI.** A documented GitHub Actions job runs `stainlex postman push` after the SDK release, with
+- **CI.** A documented GitHub Actions job runs `stainlex postman setup` (cached), `generate`, then `push` after the
+  SDK release, with
   `POSTMAN_API_KEY` from a repository secret ([design 2](../07-implementation/phase-3/f49-postman-design-2-v1.md)
   §7).
-- **P8 compliance (D158).** `generate` is offline. `push` is the maintainer's ruling on P8: an opt-in call to a
+- **P8 compliance (D158, D161).** `generate` is offline. `setup` fetches the pinned packages from the npm registry
+  once, as `monitor setup` does. `push` is the maintainer's ruling on P8: an opt-in call to a
   third-party API, made with the user's own credentials, is allowed, as the registry publishing of
   [F39](f39-publishing.md) and the Runscope bucket pull of F48 are. There is no account, no hosted service and no
   telemetry: no request goes anywhere but the Postman API base URL the user runs against.
@@ -116,7 +131,12 @@ recommended ones and may change.
    collection description and scripts, and reports added, changed and removed requests; `--dry-run` sends no PUT.
 6. A missing key exits `2`; a missing collection, a `401` and an exhausted rate limit each exit `1` with their
    `Postman/*` code.
-7. The documented GitHub Actions job runs `push` after a release with the key from a secret.
+7. The documented GitHub Actions job runs `setup`, `generate` and `push` after a release with the key from a secret.
+8. `push` with no collection file under `--out` exits `2` with `Postman/CollectionFileMissing`; with `--create
+   --workspace <id>` against the fake API it creates the missing collection and prints its UID; `--create` without
+   `--workspace` exits `2`.
+9. `postman setup` against a seeded registry installs exactly the pinned lock and refuses an altered integrity; a
+   second run makes no request; `generate` without it exits `2` with `Postman/ConverterMissing`, offline.
 
 ---
 

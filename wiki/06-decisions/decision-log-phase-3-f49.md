@@ -1,6 +1,6 @@
 ---
 title: Decision log — phase 3, F49
-count: 4
+count: 8
 date: 2026-12-17
 ---
 
@@ -14,13 +14,15 @@ plans (D142–D154, approved 2026-12-15) sit on the `docs/m17-monitor-gaps-plan`
 D155 so the numbers never collide. F49 has its own page, as M18 does, because the phase 3 log is near the page budget
 and the M17 branch appends to it.
 
-D155 to D158 record the maintainer's rulings of 2026-12-17. The choices still open are PC-1 to PC-17 in the design's
-§0; none of them is recorded here until the maintainer rules. Each entry says what it costs if wrong.
+D155 to D158 record the maintainer's first rulings of 2026-12-17. D159 to D162 record the rulings on the design's
+PC-1 to PC-17 the same day: three changed (D159–D161), the rest as recommended (D162). The questions those changes
+raise, PC-18 to PC-20, stay open in design §0 and are not recorded here until the maintainer rules. Each entry says
+what it costs if wrong.
 
 ### D155 — F49, Postman collection generation and sync, has its own F-page
 
 The maintainer's decision (2026-12-17). [F49](../02-spec/f49-postman-collection.md) is added in phase 3, area
-`platform`, with no Stainless parity: Stainless had no Postman output. It is built from tasks 1400–1417
+`platform`, with no Stainless parity: Stainless had no Postman output. It is built from tasks 1400–1419
 ([F49 plan](../07-implementation/phase-3/f49-postman-plan-v1.md)).
 
 **Why.** API teams share a Postman collection with each new client and update it by hand on every API change; one spec
@@ -45,8 +47,8 @@ The layer also makes the output deterministic (P3), because the converter's IDs 
 **Why.** Converting OpenAPI to Postman is Postman's own domain, with many edge cases it already handles and maintains;
 stainlex's value is the SDK model's names and the sync.
 
-**Cost if wrong.** Medium. The converter is about 4.9 MB of bundled code and its output can change between versions;
-the exact pin and the goldens make every upgrade a reviewed task.
+**Cost if wrong.** Medium. The converter's output can change between versions; the exact pin and the goldens make
+every upgrade a reviewed task. How it ships is D161.
 
 ### D157 — Its own command, `stainlex postman`, with no `stainless.yml` key
 
@@ -74,3 +76,58 @@ the Postman API base URL the user runs against. `generate` stays offline. [F42](
 leave the manual step in place.
 
 **Cost if wrong.** Low. The command can be removed and `generate`'s file imported by hand; nothing else calls the API.
+
+### D159 — Push may create a missing collection, only with `--create --workspace` (PC-11, changed)
+
+The maintainer's decision (2026-12-17), changing PC-11's recommendation. By default a missing collection is still
+`Postman/CollectionNotFound` (exit 1). A new flag `--create` makes push create it with Postman's
+`POST /collections?workspace={workspaceId}` and print the new UID
+([create a collection](https://learning.postman.com/api-docs/api-reference/collections/create-collection), retrieved
+2026-12-17). `--create` requires `--workspace <id>`, because the API otherwise creates the collection "in the oldest
+personal Internal workspace you own"; `--create` without it is a usage error (exit 2).
+
+**Why.** A first push from CI should not need a manual import, but where the collection lives is the user's choice.
+
+**Cost if wrong.** Low. One flag pair and one endpoint; removing it restores the default.
+
+### D160 — Push uploads the file `generate` wrote (PC-13, changed)
+
+The maintainer's decision (2026-12-17), changing PC-13's recommendation. `push` reads
+`<out>/<slug>.postman_collection.json` (default `postman/`), never rebuilds it in memory, and validates it against the
+Postman collection v2.1 schema before any request. A missing file is `Postman/CollectionFileMissing` (exit 2), telling
+the user to run `stainlex postman generate` first; an invalid one is `Postman/CollectionFileInvalid` (exit 1). The merge
+rule (PC-12) still applies: remote IDs and the team's edits are kept. The CI guide runs `generate`, then `push`.
+
+**Why.** What is pushed is exactly the file a reviewer saw committed beside the spec change, and push needs neither the
+spec, the config nor the converter.
+
+**Cost if wrong.** Low. A stale file can be pushed if `generate` is skipped; the CI guide runs both, in order.
+
+### D161 — The converter is an optional install into the stainlex cache, not bundled (PC-16, changed)
+
+The maintainer's decision (2026-12-17), changing PC-16's recommendation. Postman's converter is neither bundled into
+the CLI nor a dependency of a stainlex package. The pinned `openapi-to-postmanv2@6.4.6` is installed, from a lock holding
+every package's integrity, into a stainlex cache directory (`STAINLEX_POSTMAN_CONVERTER_DIR`, default
+`<cache>/postman-converter/6.4.6`), honouring `NPM_CONFIG_REGISTRY`, and is offline after that. This follows the
+monitor's Deno (`monitor setup`, `tools/seed-deno.mjs`, `STAINLEX_DENO_DIR`). Specs and CI use a seeded cache
+(`pnpm seed:postman`); no spec reaches the network (P8). Whether the install is an explicit `stainlex postman setup` or
+automatic on the first `generate`, and how it is performed, are open (PC-18, PC-19). `setup` reaching the npm registry
+is the same kind of opt-in, pinned fetch as `monitor setup`.
+
+**Why.** Users who never run `postman` pay nothing: the CLI tarball and its install stay the size they are.
+
+**Cost if wrong.** Low. Each user installs 49 MB once; the lock pins exactly what they get.
+
+### D162 — The other F49 decisions take their recommendation; the names are confirmed
+
+The maintainer's decision (2026-12-17). PC-1 to PC-10, PC-12, PC-14, PC-15 and PC-17 take the recommended option of
+[design §0](../07-implementation/phase-3/f49-postman-design-v1.md): dotted request names (`pets.retrieve`) in nested
+resource folders; members dropped for `document: false` or a skip on every enabled target; unconfigured endpoints
+dropped; one request per endpoint, aliases named in its description; `parametersResolution: Schema`; the converter's
+own faker seeded; auth variables named by the SDK client option, at collection level; one environment file per SDK
+environment; the merge rule that keeps the team's edits and remote IDs, with `--prune`; a synchronous PUT; the
+`@stainlex/postman` package; version 6.4.6. Every name on the
+[names page](../07-implementation/phase-3/f49-postman-names-to-confirm-v1.md) is confirmed, with the commands, flags,
+`POSTMAN_API_KEY` and the file names approved explicitly.
+
+**Cost if wrong.** Low. Each is local to one task of the plan.
