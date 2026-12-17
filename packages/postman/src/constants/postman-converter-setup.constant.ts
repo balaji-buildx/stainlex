@@ -25,6 +25,12 @@ export const postmanConverterCacheFolder = 'postman-converter';
  */
 export const pinnedConverterDirectory = fileURLToPath(new URL('../../converter/', import.meta.url));
 
+/**
+ * The seeded converter's directory, relative to the repository root: `pnpm seed:postman` installs the pinned
+ * converter there for specs and CI, in the layout and with the marker `stainlex postman setup` writes.
+ */
+export const seededConverterCachePath = '.cache/postman-converter';
+
 /** The two pinned files setup copies into the fresh install directory, in that order. */
 export const pinnedConverterFileNames: readonly string[] = ['package.json', 'package-lock.json'];
 

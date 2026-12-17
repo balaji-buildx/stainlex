@@ -10,7 +10,13 @@ export type { IPostmanConverterSetupEnvironment } from './interfaces/i-postman-c
 export type { IPostmanConverterSetupListener } from './interfaces/i-postman-converter-setup-listener.js';
 export type { IPostmanConverterSetupOutcome } from './interfaces/i-postman-converter-setup-outcome.js';
 export {
+  npmCiArguments,
+  pinnedConverterDirectory,
+  pinnedConverterFileNames,
+  pinnedConverterLockFileName,
   postmanConverterCacheFolder,
+  postmanConverterMarkerName,
   postmanConverterVersion,
+  seededConverterCachePath,
 } from './constants/postman-converter-setup.constant.js';
 export { PostmanConverterSetupFailedException } from './exceptions/postman-converter-setup-failed.exception.js';

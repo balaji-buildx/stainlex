@@ -38,6 +38,9 @@ importers:
       '@stainlex/openapi':
         specifier: workspace:*
         version: link:packages/openapi
+      '@stainlex/postman':
+        specifier: workspace:*
+        version: link:packages/postman
       '@stainlex/repo':
         specifier: workspace:*
         version: link:packages/repo
