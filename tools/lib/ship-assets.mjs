@@ -37,6 +37,12 @@ export const actionWorkspacePaths = [
 ];
 
 /**
+ * The pinned Postman converter's manifest and lock (F49, D161): shipped in the CLI's tree, never bundled, so
+ * `postman setup` installs exactly them. Specs and the tarball check name the same path.
+ */
+export const postmanConverterWorkspacePath = 'packages/postman/converter';
+
+/**
  * The bundle's banner lines. A CommonJS dependency (TypeScript's compiler among them) calls `require`
  * and reads `__filename` and `__dirname`, none of which an ES module has, so the banner defines them.
  * The imports are aliased, because a bundled module may import `createRequire` or `fileURLToPath`
