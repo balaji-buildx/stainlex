@@ -107,7 +107,7 @@ export function createMonitorMethods(
  * @param source - where to start, and the `--config` and `--spec` overrides.
  * @returns the model and the loaded spec, or `null` when the run stopped before either (`Monitor/ApiModelUnavailable`).
  */
-async function loadApiModel(
+export async function loadApiModel(
   buildService: BuildService,
   source: IMonitorBuildSource,
 ): Promise<IMonitorApiModel | null> {

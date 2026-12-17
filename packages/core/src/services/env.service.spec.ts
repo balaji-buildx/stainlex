@@ -143,6 +143,17 @@ describe('EnvService', () => {
     expect(new EnvService().resolveDenoDirectory()).toBe('/custom/deno');
   });
 
+  it('defaults the Postman converter directory to the cache (F49, task 1418)', () => {
+    vi.stubEnv('STAINLEX_POSTMAN_CONVERTER_DIR', '');
+    vi.stubEnv('STAINLEX_CACHE_DIR', '/custom/cache');
+    expect(new EnvService().resolvePostmanConverterDirectory()).toBe(
+      join(resolve('/custom/cache'), 'postman-converter', '6.4.6'),
+    );
+
+    vi.stubEnv('STAINLEX_POSTMAN_CONVERTER_DIR', '/custom/converter');
+    expect(new EnvService().resolvePostmanConverterDirectory()).toBe('/custom/converter');
+  });
+
   it('reads STAINLEX_DENO_RELEASE_URL before the pinned release URL (task 1114)', () => {
     vi.stubEnv('STAINLEX_DENO_RELEASE_URL', '');
     expect(new EnvService().resolveDenoReleaseUrl()).toBe(denoPins.releaseUrl);

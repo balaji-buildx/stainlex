@@ -160,4 +160,6 @@ export const stainlexDiagnostics: readonly IDiagnosticDefinition[] = [
   { code: 'Monitor/DenoDownloadMismatch', allowedSeverities: [DiagnosticSeverity.error], owner: 'F48' },
   { code: 'Monitor/DenoLibraryMismatch', allowedSeverities: [DiagnosticSeverity.error], owner: 'F48' },
   { code: 'Monitor/DenoSetupFailed', allowedSeverities: [DiagnosticSeverity.error], owner: 'F48' },
+  { code: 'Postman/ConverterMissing', allowedSeverities: [DiagnosticSeverity.error], owner: 'F49' },
+  { code: 'Postman/ConverterSetupFailed', allowedSeverities: [DiagnosticSeverity.error], owner: 'F49' },
 ];
