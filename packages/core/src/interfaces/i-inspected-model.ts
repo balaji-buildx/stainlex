@@ -18,4 +18,6 @@ export interface IInspectedModel {
   diagnostics: readonly IDiagnostic[];
   /** The deliberate failure that ended the run, such as a missing config, as `lint` reports it; else `null`. */
   error: DomainException | null;
+  /** The config's targets without `skip: true` (`BuildSourceService.listEnabledTargets`); none when it did not validate. */
+  enabledTargets: readonly string[];
 }

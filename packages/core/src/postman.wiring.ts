@@ -1,6 +1,5 @@
 import { resolve } from 'node:path';
 
-import type { ISkippableTargetConfig, IStainlessConfig } from '@stainlex/config';
 import {
   GlobalMonotonicClock,
   GlobalTimer,
@@ -75,7 +74,7 @@ export async function loadPostmanApiModel(
   buildService: BuildService,
   source: IMonitorBuildSource,
 ): Promise<IPostmanApiModelLoad> {
-  const { loaded, model, diagnostics, error } = await buildService.inspectModel(
+  const { loaded, model, diagnostics, error, enabledTargets } = await buildService.inspectModel(
     toBuildRequest(source),
   );
   if (error !== null) {
@@ -85,25 +84,6 @@ export async function loadPostmanApiModel(
   return {
     apiModel: model === null || spec === null ? null : { model, spec },
     diagnostics,
-    enabledTargets: listEnabledTargets(loaded?.config ?? null),
+    enabledTargets,
   };
-}
-
-/**
- * The targets listed under `targets` without `skip: true` (D21), in source order.
- *
- * @param config - the validated config, or `null` when it did not validate.
- * @returns the target names; none without a config.
- * @remarks
- * The rule of `BuildSourceService.listEnabledTargets`; task 1404 makes that one reusable, and this copy gives way to
- * it at merge.
- */
-function listEnabledTargets(config: IStainlessConfig | null): readonly string[] {
-  // `Object.entries` types an interface's values as `any`; every value is a skippable block.
-  const targetBlocks = Object.entries(config?.targets ?? {}) as Array<
-    [string, ISkippableTargetConfig | undefined]
-  >;
-  return targetBlocks
-    .filter(([, targetConfig]) => targetConfig?.skip !== true)
-    .map(([target]) => target);
 }

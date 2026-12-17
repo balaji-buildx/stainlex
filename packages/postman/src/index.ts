@@ -40,3 +40,4 @@ export type {
 } from './interfaces/i-postman-request-pairing.js';
 export { PostmanMethodIndexService } from './services/postman-method-index.service.js';
 export { PostmanRequestMatchService } from './services/postman-request-match.service.js';
+export { PostmanEnvironmentNamesCollideException } from './exceptions/postman-environment-names-collide.exception.js';

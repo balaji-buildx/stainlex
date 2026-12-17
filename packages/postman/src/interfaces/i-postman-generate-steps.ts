@@ -11,15 +11,18 @@ import type { PostmanRequestMatchService } from '../services/postman-request-mat
  */
 export interface IPostmanGenerateSteps {
   /** Lists the SDK's kept methods and the WebSocket Notes (§3.2). */
-  methodIndex: Pick<PostmanMethodIndexService, 'listKeptMethods' | 'listWebSocketDiagnostics'>;
-  /** Pairs each converter request with its methods (§3.4). */
-  requestMatch: Pick<PostmanRequestMatchService, 'pairRequests'>;
+  methodIndex: Pick<
+    PostmanMethodIndexService,
+    'listKeptMethods' | 'listBoundKeys' | 'listWebSocketDiagnostics'
+  >;
+  /** Lists the spec's operation keys and pairs each converter request with its methods (§3.4). */
+  requestMatch: Pick<PostmanRequestMatchService, 'listSpecKeys' | 'pairRequests'>;
   /** Shapes the collection like the SDK (§3.3). */
   assembler: Pick<PostmanCollectionAssemblerService, 'assemble'>;
   /** Sets the collection's auth (design 2 §4.1–§4.2). */
   auth: Pick<PostmanAuthService, 'applyAuth'>;
   /** Builds the environment files (design 2 §4.3). */
-  environment: Pick<PostmanEnvironmentService, 'listEnvironments'>;
+  environment: Pick<PostmanEnvironmentService, 'buildEnvironments'>;
   /** Sets the stable IDs and serialises the files (§3.5). */
   identity: Pick<PostmanIdentityService, 'applyStableIds' | 'toCollectionFiles'>;
 }

@@ -13,19 +13,25 @@ import type { IPostmanRequestPairing } from '../interfaces/i-postman-request-pai
  * Only the grouping, the names and the descriptions change: each request's URL, headers, body and saved responses
  * are the converter's, and the collection's `info`, variables and scripts are kept as the converter wrote them. IDs
  * are not touched here; the identity step derives them from the names this writes.
+ *
+ * The result is a shallow reshaping: each request item is a new object, but its nested objects (URL, headers, body,
+ * saved responses) and the collection's `info` and `variable` are the converter's own, shared with the converter's
+ * output. The steps after this one, auth and `applyStableIds`, change them in place, so the converter's collection is
+ * not reused once assembled.
  */
 export class PostmanCollectionAssemblerService {
   /**
    * Builds the collection: one folder per resource in config order, sub-resources nested, each holding its methods'
    * requests in walk order; the client's methods at the root after the folders. A resource with no request below it
-   * has no folder. A converter request bound to no method is dropped and counted (PC-4).
+   * has no folder. A converter request bound to no method is not passed in (PC-4): the pairing counts it.
    *
    * @param converted - the converter's collection.
    * @param pairings - each kept converter request with the methods on its endpoint, in walk order of the first; the
    *   first method owns the request, the others are named in its description (PC-5).
    * @param model - the SDK model, for the resource tree's order, names and descriptions.
-   * @returns the reshaped collection and the counts `generate`'s summary prints.
-   * @throws Error when a pairing holds no method, which is a fault in the match step rather than a finding.
+   * @returns the reshaped collection and the counts `generate`'s summary prints, counted in the built tree.
+   * @throws Error when a pairing holds no method, or when the tree places a different number of requests than there
+   *   are pairings (a pairing whose folder path names no resource): faults in stainlex, not findings.
    */
   assemble(
     converted: IPostmanCollection,
@@ -37,11 +43,17 @@ export class PostmanCollectionAssemblerService {
       this.buildFolder(resource, [], requestsByFolder),
     );
     const clientRequests = requestsByFolder.get(this.toFolderKey([])) ?? [];
+    const item = [...folders, ...clientRequests];
+    const requestCount = this.countRequests(item);
+    if (requestCount !== pairings.length) {
+      throw new Error(
+        `The Postman collection places ${String(requestCount)} requests for ${String(pairings.length)} pairings.`,
+      );
+    }
     return {
-      collection: { ...converted, item: [...folders, ...clientRequests] },
-      requestCount: pairings.length,
+      collection: { ...converted, item },
+      requestCount,
       folderCount: this.countFolders(folders),
-      endpointsNotInSdk: this.countRequests(converted.item) - pairings.length,
     };
   }
 

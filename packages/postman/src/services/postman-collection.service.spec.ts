@@ -60,8 +60,13 @@ function aBuildSource(startDirectory: string): IMonitorBuildSource {
 /** Fake steps: each returns a fixed value, the identity step two files. */
 function fakeSteps(): IPostmanGenerateSteps {
   return {
-    methodIndex: { listKeptMethods: () => [], listWebSocketDiagnostics: () => [] },
+    methodIndex: {
+      listKeptMethods: () => [],
+      listBoundKeys: () => new Set<string>(),
+      listWebSocketDiagnostics: () => [],
+    },
     requestMatch: {
+      listSpecKeys: () => new Set<string>(),
       pairRequests: () => ({
         pairings: [],
         unmatchedRequests: [],
@@ -75,11 +80,10 @@ function fakeSteps(): IPostmanGenerateSteps {
         collection: assembled,
         requestCount: 7,
         folderCount: 3,
-        endpointsNotInSdk: 9,
       }),
     },
-    auth: { applyAuth: () => [{ key: 'apiKey' }] },
-    environment: { listEnvironments: () => [{ name: 'production', values: [] }] },
+    auth: { applyAuth: () => [] },
+    environment: { buildEnvironments: () => [{ name: 'production', values: [] }] },
     identity: {
       applyStableIds: () => undefined,
       toCollectionFiles: () => [
@@ -115,7 +119,7 @@ describe('PostmanCollectionService (F49, task 1408)', () => {
     const steps = fakeSteps();
     const convert = vi.fn(() => Promise.resolve(converted));
     const assemble = vi.spyOn(steps.assembler, 'assemble');
-    const listEnvironments = vi.spyOn(steps.environment, 'listEnvironments');
+    const buildEnvironments = vi.spyOn(steps.environment, 'buildEnvironments');
     const listKeptMethods = vi.spyOn(steps.methodIndex, 'listKeptMethods');
 
     const outcome = await new PostmanCollectionService(
@@ -130,7 +134,7 @@ describe('PostmanCollectionService (F49, task 1408)', () => {
     expect(convert).toHaveBeenCalledWith(acme.spec.bundledDocument);
     expect(listKeptMethods).toHaveBeenCalledWith(acme.model, ['typescript']);
     expect(assemble.mock.calls[0]?.[0]).toBe(converted);
-    expect(listEnvironments).toHaveBeenCalledWith(assembled, acme.model, [{ key: 'apiKey' }]);
+    expect(buildEnvironments).toHaveBeenCalledWith(assembled, acme.model);
     expect(outcome).toEqual({
       files: [
         'postman/acme.postman_collection.json',

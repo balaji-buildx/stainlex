@@ -134,18 +134,21 @@ export class BuildService {
    *
    * @param request - the run's inputs.
    * @returns what was loaded, the model (`null` when the run stopped before it), the rules, the findings and the
-   *   deliberate failure that ended the run, if any.
+   *   deliberate failure that ended the run, if any, and the config's enabled targets.
    * @throws DomainException for a deliberate failure, such as a missing spec.
    */
   async inspectModel(request: IBuildRequest): Promise<IInspectedModel> {
     const run = this.createRun(request, BuildStage.buildSdkModel);
     const { diagnostics, error } = await this.run(request, run);
+    const config = run.loaded?.config ?? null;
     return {
       loaded: run.loaded,
       model: run.model,
       suppressionRules: run.suppressionRules,
       diagnostics,
       error,
+      enabledTargets:
+        config === null ? [] : this.parts.buildSourceService.listEnabledTargets(config),
     };
   }
 

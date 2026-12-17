@@ -1,3 +1,5 @@
+import { ModelNamingService } from '@stainlex/sdk-model';
+
 import type { IPostmanModule } from './interfaces/i-postman-module.js';
 import type { IPostmanModuleParts } from './interfaces/i-postman-module-parts.js';
 import { PostmanAuthService } from './services/postman-auth.service.js';
@@ -8,6 +10,7 @@ import { PostmanEnvironmentService } from './services/postman-environment.servic
 import { PostmanIdentityService } from './services/postman-identity.service.js';
 import { PostmanMethodIndexService } from './services/postman-method-index.service.js';
 import { PostmanRequestMatchService } from './services/postman-request-match.service.js';
+import { PostmanSchemeAuthService } from './services/postman-scheme-auth.service.js';
 
 /**
  * Builds the Postman module from its parts (F49, design §2.4): the one entry core's `postman.wiring.ts` calls.
@@ -22,13 +25,18 @@ export function createPostmanModule(parts: IPostmanModuleParts): IPostmanModule 
     parts.converterSetupEnvironment,
   );
   const requestMatchService = new PostmanRequestMatchService();
+  const identityService = new PostmanIdentityService();
+  const authService = new PostmanAuthService(
+    new ModelNamingService(),
+    new PostmanSchemeAuthService(),
+  );
   const collectionService = new PostmanCollectionService(parts, {
     methodIndex: new PostmanMethodIndexService(requestMatchService),
     requestMatch: requestMatchService,
     assembler: new PostmanCollectionAssemblerService(),
-    auth: new PostmanAuthService(),
-    environment: new PostmanEnvironmentService(),
-    identity: new PostmanIdentityService(),
+    auth: authService,
+    environment: new PostmanEnvironmentService(authService, identityService),
+    identity: identityService,
   });
   return {
     setUpConverter: (listener) => converterSetupService.setUp(listener),

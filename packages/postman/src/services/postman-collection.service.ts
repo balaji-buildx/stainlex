@@ -16,7 +16,8 @@ import type { IPostmanModuleParts } from '../interfaces/i-postman-module-parts.j
  *
  * @remarks
  * - Steps: load the model; convert the transformed spec; index the kept methods and pair each converter request with
- *   them; assemble the folders and requests; set the auth and build the environments; set the stable IDs and
+ *   them, telling a hidden method's request and an unconfigured endpoint's (counted as `endpointsNotInSdk`) from a key
+ *   fault by the bound keys and the transformed spec's own operation keys; assemble the folders and requests; set the auth and build the environments; set the stable IDs and
  *   serialise; then write, or only list under `--dry-run`.
  * - A run that stops before the model fails as `lint` does: `isFailing`, the build's own diagnostics, nothing written.
  * - The converter's refusals are thrown, not returned: `Postman/ConverterMissing` (exit 2) and
@@ -100,17 +101,22 @@ export class PostmanCollectionService {
     const { methodIndex, requestMatch, assembler, auth, environment, identity } = this.steps;
     const converted = await this.parts.converter.convert(spec.bundledDocument);
     const entries = methodIndex.listKeptMethods(model, enabledTargets);
-    const pairings = requestMatch.pairRequests(converted, entries);
-    [...methodIndex.listWebSocketDiagnostics(model), ...pairings.diagnostics].forEach(
-      (diagnostic) => collector.add(diagnostic),
-    );
-    const assembly = assembler.assemble(converted, pairings, model);
-    const authVariables = auth.applyAuth(assembly.collection, model, collector);
-    const environments = environment.listEnvironments(assembly.collection, model, authVariables);
+    const pairingResult = requestMatch.pairRequests(converted, entries, {
+      boundKeys: methodIndex.listBoundKeys(model),
+      specKeys: requestMatch.listSpecKeys(spec.bundledDocument.paths),
+    });
+    const assembly = assembler.assemble(converted, pairingResult.pairings, model);
+    const authDiagnostics = auth.applyAuth(assembly.collection, entries, model);
+    [
+      ...methodIndex.listWebSocketDiagnostics(model),
+      ...pairingResult.diagnostics,
+      ...authDiagnostics,
+    ].forEach((diagnostic) => collector.add(diagnostic));
+    const environments = environment.buildEnvironments(assembly.collection, model);
     identity.applyStableIds(assembly.collection);
     return {
       assembly,
-      endpointsNotInSdk: pairings.requestsNotInSdk,
+      endpointsNotInSdk: pairingResult.requestsNotInSdk,
       files: identity.toCollectionFiles({ collection: assembly.collection, environments }),
     };
   }
