@@ -262,6 +262,8 @@ code, except at Fatal severity.
 | `Postman/CollectionFileInvalid` | Error | `postman push`: the collection file fails the Postman collection v2.1 schema (or is not JSON); names the JSON Pointer of the first error, never the value found there; exit 1 | [F49](f49-postman-collection.md) |
 | `Postman/RequestUnmatched` | Warning | `postman generate`: a converter request matches no SDK method and no spec operation (a fault in the verb-and-path key on one side); names the request and its key. A request for an operation no method binds is dropped and counted, with no diagnostic (PC-4). | [F49](f49-postman-collection.md) |
 | `Postman/MethodNotConverted` | Warning, Note | `postman generate`: a kept SDK method has no request. Warning: no converter request matches its key (a key fault). Note: a resource's WebSocket method, which Postman collections v2.1 cannot hold; names the method | [F49](f49-postman-collection.md) |
+| `Postman/AuthVariableUnbound` | Note | `postman generate`: a security scheme no client option supplies keeps the converter's auth placeholder (`{{bearerToken}}`, `{{apiKey}}`), one per variable; or a bound Basic or digest scheme has no option for its username or password, one per role; names the variable or the role, never a value | [F49](f49-postman-collection.md) |
+| `Postman/AuthKeywordUnsupported` | Note | `postman generate`: a Basic scheme sends a custom `Authorization` keyword with base64 on, which Postman's `basic` auth cannot write; the collection sends `Basic` (name provisional) | [F49](f49-postman-collection.md) |
 
 2026-12-12: five serverless-runner codes added (M16, task 1003).
 
@@ -275,6 +277,9 @@ code, except at Fatal severity.
 2026-12-17 (F49, task 1418): `Postman/ConverterMissing`, `Postman/ConverterSetupFailed`, `Postman/ConversionFailed` and `Postman/CollectionFileInvalid` added, the first `Postman/*` codes (design §2.5, D163), specified on F49.
 
 2026-12-17 (F49, task 1404): `Postman/RequestUnmatched` (Warning) and `Postman/MethodNotConverted` (Warning, Note) added, raised by the method index and the request match (design §3.2, §3.4).
+2026-12-17 (F49, task 1407): `Postman/AuthVariableUnbound` added, raised by the collection auth step (design 2 §4.1).
+
+2026-12-17 (F49, task 1407 review): `Postman/AuthVariableUnbound` widened to a Basic or digest role no option supplies; `Postman/AuthKeywordUnsupported` added (name provisional).
 
 **Dated 2026-12-11 (F48).** The Monitor/* family: the 16 rows at the end of the table above, from the M13 design appendix §E; **dated 2026-12-11 (task 951)** `Monitor/RunscopeRequestFailed` and `Monitor/RunscopeTokenMissing` follow them, raised by the Runscope bucket pull; **dated 2026-12-11 (task 970)** `Monitor/GenerateMethodSkipped` follows, raised by `monitor generate` (the name is provisional, on the names page, task 990). **Dated 2026-12-11 (task 941)** `Monitor/ReportFileUnwritable` follows, raised by `monitor run` when the `--report-file` cannot be written (name provisional, task 990). **Dated 2026-12-11 (final review)** `Monitor/EnvironmentUnknown` follows, raised by `monitor run` pre-flight when a named environment resolves nowhere, instead of falling back to the spec's first server (name provisional, task 990).
 

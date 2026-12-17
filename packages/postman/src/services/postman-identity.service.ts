@@ -89,8 +89,15 @@ export class PostmanIdentityService {
     });
   }
 
-  /** UUID v5 of `<kind>:<key>` under the fixed namespace (RFC 9562 §5.5). */
-  private deriveId(kind: string, key: string): string {
+  /**
+   * Derives the stable ID of one key: the one UUID v5 derivation of the package, also used for environment IDs.
+   *
+   * @param kind - what the key names (`collection`, `folder`, `request`, `response`, `environment`), so keys of two
+   *   kinds never share an ID.
+   * @param key - the stable key.
+   * @returns the UUID v5 of `<kind>:<key>` under the fixed namespace (RFC 9562 §5.5).
+   */
+  deriveId(kind: string, key: string): string {
     const digest = createHash('sha1').update(namespaceBytes).update(`${kind}:${key}`, 'utf8').digest();
     const bytes = digest.subarray(0, 16);
     bytes.writeUInt8((bytes.readUInt8(6) & 0x0f) | 0x50, 6);

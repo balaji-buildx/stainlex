@@ -51,6 +51,11 @@ writes only `Bearer`, UNCONFIRMED register R-6).
 - **No secret is written.** No service of the package reads the process environment; only push reads one variable,
   the API key, and never writes it. A spec example that holds a credential-shaped string is the spec's own published
   content and is copied as the converter writes it.
+- **Amended 2026-12-17 (task 1407 review, controller ruling):** an environment's `id` is the UUID v5 of
+  `<info.name>/<environment name>` (1406's derivation, kind `environment`), not of the name alone: Postman's
+  environments are workspace-wide, so every API's `production` would otherwise share one ID and an import would offer
+  to replace another API's environment. An environment URL's F10 `{var}` templates are written as Postman's `{{var}}`,
+  whether or not a variable of that name exists (an unset one shows as unresolved in Postman).
 
 ---
 
@@ -236,6 +241,9 @@ generated files so reviewers see the collection change beside the spec change; p
 | Postman changes the API's error shapes | Errors are mapped by status first, the `name` only refines; R-1 to R-5 are checked in task 1416 |
 | A large spec converts slowly | Measured in task 1400 on the largest fixture; the converter's `optimizeConversion` is a v1 option only |
 | Hand edits lost on push | §6, its specs, and `--dry-run` documented for the first push |
+| A Basic scheme with a custom keyword and base64 on (dated 2026-12-17, task 1407) | Postman's `basic` always writes `Basic`, so the collection sends `Basic` and one `Postman/AuthKeywordUnsupported` Note says so; with `disable_base64` the credentials go as an `apikey` `Authorization` header `<keyword> {{username}}:{{password}}`, as for a bearer keyword |
+| A security alternative of several schemes (AND) (dated 2026-12-17, task 1407) | Postman holds one auth per request: only the first scheme of the first alternative is written, as the converter does; the others are set in Postman by hand |
+| Userinfo in an environment URL (dated 2026-12-17, task 1407) | `baseUrl` is configuration and is copied as written, so a `user:pass@` in a `stainless.yml` environment URL lands in the environment file; credentials belong in client options, which are written empty and secret |
 
 ---
 
