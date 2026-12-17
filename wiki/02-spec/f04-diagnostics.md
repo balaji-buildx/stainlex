@@ -264,6 +264,11 @@ code, except at Fatal severity.
 | `Postman/MethodNotConverted` | Warning, Note | `postman generate`: a kept SDK method has no request. Warning: no converter request matches its key (a key fault). Note: a resource's WebSocket method, which Postman collections v2.1 cannot hold; names the method | [F49](f49-postman-collection.md) |
 | `Postman/AuthVariableUnbound` | Note | `postman generate`: a security scheme no client option supplies keeps the converter's auth placeholder (`{{bearerToken}}`, `{{apiKey}}`), one per variable; or a bound Basic or digest scheme has no option for its username or password, one per role; names the variable or the role, never a value | [F49](f49-postman-collection.md) |
 | `Postman/AuthKeywordUnsupported` | Note | `postman generate`: a Basic scheme sends a custom `Authorization` keyword with base64 on, which Postman's `basic` auth cannot write; the collection sends `Basic` (name provisional) | [F49](f49-postman-collection.md) |
+| `Postman/ApiKeyMissing` | Error | `postman push`: the environment variable that holds the Postman API key (`POSTMAN_API_KEY`, or the one `--api-key-env` names) is unset or empty; names the variable, never a value; checked before any request; exit 2 | [F49](f49-postman-collection.md) |
+| `Postman/AccessDenied` | Error | `postman push`: Postman answered 401 or 403; the key is wrong or revoked, or lacks Editor access to the collection; names the route and the status, never the key; exit 1 | [F49](f49-postman-collection.md) |
+| `Postman/CollectionNotFound` | Error | `postman push`: Postman has no collection with the UID (a 404, or a 400 whose error says not found), without `--create`; names the UID and both fixes (import the file once, or `--create --workspace <id>`); exit 1 | [F49](f49-postman-collection.md) |
+| `Postman/RateLimited` | Error | `postman push`: Postman answered 429 after two retries, asked for a wait over 60 s, or the monthly quota is spent (`serviceLimitExhausted`, `RateLimit-Remaining-Month: 0`); names the route and the wait or the quota; exit 1 | [F49](f49-postman-collection.md) |
+| `Postman/RequestFailed` | Error | `postman push`: a Postman API request got no answer (refused, timed out), an error status other than the above, a body that is not the expected shape, or a collection over Postman's 100 MB (refused before sending); names the route, the status and Postman's error name, never the key or a body; exit 1 | [F49](f49-postman-collection.md) |
 
 2026-12-12: five serverless-runner codes added (M16, task 1003).
 
@@ -280,6 +285,8 @@ code, except at Fatal severity.
 2026-12-17 (F49, task 1407): `Postman/AuthVariableUnbound` added, raised by the collection auth step (design 2 §4.1).
 
 2026-12-17 (F49, task 1407 review): `Postman/AuthVariableUnbound` widened to a Basic or digest role no option supplies; `Postman/AuthKeywordUnsupported` added (name provisional).
+
+2026-12-17 (F49, task 1410): `Postman/ApiKeyMissing`, `Postman/AccessDenied`, `Postman/CollectionNotFound`, `Postman/RateLimited` and `Postman/RequestFailed` added, raised by the Postman API client and push (design 2 section 5.3).
 
 **Dated 2026-12-11 (F48).** The Monitor/* family: the 16 rows at the end of the table above, from the M13 design appendix §E; **dated 2026-12-11 (task 951)** `Monitor/RunscopeRequestFailed` and `Monitor/RunscopeTokenMissing` follow them, raised by the Runscope bucket pull; **dated 2026-12-11 (task 970)** `Monitor/GenerateMethodSkipped` follows, raised by `monitor generate` (the name is provisional, on the names page, task 990). **Dated 2026-12-11 (task 941)** `Monitor/ReportFileUnwritable` follows, raised by `monitor run` when the `--report-file` cannot be written (name provisional, task 990). **Dated 2026-12-11 (final review)** `Monitor/EnvironmentUnknown` follows, raised by `monitor run` pre-flight when a named environment resolves nowhere, instead of falling back to the spec's first server (name provisional, task 990).
 

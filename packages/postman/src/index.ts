@@ -36,3 +36,12 @@ export type {
 } from './interfaces/i-postman-request-pairing.js';
 export { PostmanMethodIndexService } from './services/postman-method-index.service.js';
 export { PostmanRequestMatchService } from './services/postman-request-match.service.js';
+export { PostmanApiClient } from './services/postman-api-client.service.js';
+export { postmanApiBaseUrl } from './constants/postman-api.constant.js';
+export type { IPostmanApiSettings } from './interfaces/i-postman-api-settings.js';
+export type { IPostmanCreatedCollection } from './interfaces/i-postman-created-collection.js';
+export { PostmanApiKeyMissingException } from './exceptions/postman-api-key-missing.exception.js';
+export { PostmanAccessDeniedException } from './exceptions/postman-access-denied.exception.js';
+export { PostmanCollectionNotFoundException } from './exceptions/postman-collection-not-found.exception.js';
+export { PostmanRateLimitedException } from './exceptions/postman-rate-limited.exception.js';
+export { PostmanRequestFailedException } from './exceptions/postman-request-failed.exception.js';
