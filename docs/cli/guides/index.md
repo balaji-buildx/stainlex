@@ -1,11 +1,13 @@
 ---
-title: Deploy stainlex monitor
-description: "Five step-by-step guides: run stainlex monitor checks on a schedule in GitHub Actions, GitLab CI, AWS Lambda, Cloudflare Workers or Google Cloud Run."
+title: Guides
+description: "Step-by-step guides: run stainlex monitor checks on a schedule on five platforms, and keep a Postman collection up to date from GitHub Actions."
 order: 1
-group: Deploy monitors
+group: Guides
 ---
 
-# Deploy stainlex monitor
+# Guides
+
+## Deploy stainlex monitor
 
 Each guide takes the same example checks from your machine to a schedule on one platform: the files `stainlex monitor init` writes, the deploy, a check that it runs, what a failure looks like, the limits and the tear-down.
 
@@ -18,5 +20,11 @@ Each guide takes the same example checks from your machine to a schedule on one 
 | [API monitoring with Cloud Scheduler and Cloud Run](gcp-cloud-run.md) | a private Cloud Run service | 1 minute | yes |
 
 The example checks are in [`monitors/`](monitors/), and the script-free set for Workers in [`monitors-workers/`](monitors-workers/).
+
+## Postman
+
+| Guide | What it does |
+|---|---|
+| [Keep a Postman collection up to date from GitHub Actions](postman.md) | generates the collection from your spec and pushes it to Postman when a release is published |
 
 For every command and flag, see the [CLI reference](../index.md).
