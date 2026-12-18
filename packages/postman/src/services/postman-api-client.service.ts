@@ -5,6 +5,7 @@ import type { IHttpRequester, IMonitorHttpExchange, ITimer } from '@stainlex/mon
 import {
   postmanApiDefaultRetryWaitSeconds,
   postmanApiMaxCollectionBytes,
+  postmanApiMaxErrorNameLength,
   postmanApiMaxRetries,
   postmanApiMaxRetryWaitSeconds,
   postmanApiTimeoutMs,
@@ -264,12 +265,16 @@ export class PostmanApiClient {
 
   /**
    * @param exchange - a 429 answer.
-   * @returns the seconds its `Retry-After` (else `X-RateLimit-RetryAfter`) names, else the default wait.
+   * @returns the seconds its `Retry-After` (else `X-RateLimit-RetryAfter`) names, else the default wait. A blank
+   *   header counts as absent, not as `0` (which `Number('')` reads it as); an HTTP date is not parsed (ruling R17:
+   *   Postman sends seconds).
    */
   private readRetryAfterSeconds(exchange: IMonitorHttpExchange): number {
-    const header = exchange.headers['retry-after'] ?? exchange.headers['x-ratelimit-retryafter'];
+    const header = (
+      exchange.headers['retry-after'] ?? exchange.headers['x-ratelimit-retryafter']
+    )?.trim();
     const parsed = Number(header);
-    return header !== undefined && Number.isFinite(parsed) && parsed >= 0
+    return header !== undefined && header !== '' && Number.isFinite(parsed) && parsed >= 0
       ? parsed
       : postmanApiDefaultRetryWaitSeconds;
   }
@@ -311,7 +316,8 @@ export class PostmanApiClient {
 
   /**
    * @param body - an error answer's body, any bytes.
-   * @returns the error's `name`, else its `title`, or `null` when the body has neither.
+   * @returns the error's `name`, else its `title`, cut to {@link postmanApiMaxErrorNameLength} characters so a long
+   *   one cannot flood a message; `null` when the body has neither.
    */
   private readErrorName(body: Uint8Array): string | null {
     let parsed: unknown;
@@ -323,7 +329,8 @@ export class PostmanApiClient {
     if (!this.validateErrorBody(parsed)) {
       return null;
     }
-    return parsed.error?.name ?? parsed.error?.title ?? null;
+    const errorName = parsed.error?.name ?? parsed.error?.title ?? null;
+    return errorName === null ? null : errorName.slice(0, postmanApiMaxErrorNameLength);
   }
 
   /**

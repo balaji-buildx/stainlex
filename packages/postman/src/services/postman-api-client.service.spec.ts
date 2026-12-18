@@ -146,6 +146,10 @@ describe('PostmanApiClient', () => {
     await noHeader.client.readCollection(collectionUid);
     expect(noHeader.timer.waits).toEqual([60_000]);
 
+    const blank = build([{ status: 429, headers: { 'retry-after': '  ' } }, ok]);
+    await blank.client.readCollection(collectionUid);
+    expect(blank.timer.waits).toEqual([60_000]);
+
     const tooLong = build([{ status: 429, headers: { 'retry-after': '61' } }]);
     await rejection(tooLong.client.readCollection(collectionUid));
     expect(tooLong.requester.requests).toHaveLength(1);
@@ -241,5 +245,17 @@ describe('PostmanApiClient', () => {
     expect(failed.message).toBe(
       `The Postman request GET /collections/${collectionUid} failed: status 500.`,
     );
+  });
+
+  it("cuts Postman's error name to 80 characters in a message (fix round 1)", async () => {
+    const longName = `x${'y'.repeat(200)}`;
+    const failure = await rejection(
+      build([{ status: 500, json: { error: { name: longName } } }]).client.readCollection(
+        collectionUid,
+      ),
+    );
+
+    expect(failure.message).toContain(longName.slice(0, 80));
+    expect(failure.message).not.toContain(longName.slice(0, 81));
   });
 });

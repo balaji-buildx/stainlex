@@ -30,3 +30,6 @@ export const postmanApiMaxCollectionBytes = 100 * 1024 * 1024;
 
 /** The `error.name` of a 429 that means the monthly quota is spent, which no wait cures. */
 export const postmanServiceLimitExhaustedName = 'serviceLimitExhausted';
+
+/** The most characters of Postman's error `name` or `title` a message quotes (fix round 1). */
+export const postmanApiMaxErrorNameLength = 80;
