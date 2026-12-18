@@ -2,7 +2,7 @@
 title: Guides
 description: "Step-by-step guides: run stainlex monitor checks on a schedule on five platforms, and keep a Postman collection up to date from GitHub Actions."
 order: 1
-group: Deploy monitors
+group: Guides
 ---
 
 # Guides

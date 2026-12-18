@@ -87,7 +87,7 @@ Pushed to 12345678-9abc-def0-1234-56789abcdef0: 1 added, 0 changed, 0 removed, 0
 |---|---|
 | `0` | The collection was pushed, created, already up to date, or the change was printed with `--dry-run`. |
 | `1` | `Postman/CollectionFileInvalid`: the file is not JSON or fails the v2.1 schema. `Postman/CollectionNotFound`: no collection has the UID; import the file once in Postman, or rerun with `--create --workspace <id>`. `Postman/AccessDenied`, `Postman/RateLimited` or `Postman/RequestFailed`: the Postman API refused or failed. |
-| `2` | Invalid usage: no collection UID, `--create` without `--workspace`, or several collection files under `--out`. `Postman/ApiKeyMissing`: the key variable is unset. `Postman/CollectionFileMissing`: run `stainlex postman generate` first. |
+| `2` | Invalid usage: no collection UID, `--create` without `--workspace`, or several collection files under `--out` (`stainlex.postmanCollectionFile`). `Postman/ApiKeyMissing`: the key variable is unset. `Postman/CollectionFileMissing`: run `stainlex postman generate` first. |
 | `3` | An internal error in stainlex. |
 
 ## See also

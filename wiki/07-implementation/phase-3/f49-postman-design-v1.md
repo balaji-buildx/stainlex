@@ -281,6 +281,9 @@ any that differ, and every later run is offline; `tools/seed-deno.mjs` seeds the
   response's method path plus its index. Postman sees a well-formed UUID; the same SDK name always gives the same ID.
 - **Schema URL.** `info.schema` is written as `https://schema.postman.com/json/collection/v2.1.0/collection.json`, the
   value the create and replace endpoints document (the converter writes the older `schema.getpostman.com` form).
+- **Slug and name rulings (R12, dated 2026-12-18).** A name that slugs to nothing falls back to `collection` (the
+  collection file) or `environment` (an environment file). Two environments that slug to the same file name stop
+  `generate` with `Postman/EnvironmentNamesCollide` (exit 2). An item with no name is an internal fault, not a user error.
 - **Bytes.** Two-space JSON, keys in the converter's insertion order (deterministic, §1.3 item 5), LF, a final
   newline. File names: `<slug>.postman_collection.json` and `<slug>.<environment>.postman_environment.json`, the
   slug from `info.name` (names page §3).
