@@ -89,7 +89,7 @@ export class PostmanPushCommandService {
   }
 
   /**
-   * Reads the collection UID: `--collection`, else `POSTMAN_COLLECTION_UID`.
+   * Reads the collection UID: `--collection`, else `POSTMAN_COLLECTION_UID`; either one empty counts as unset.
    *
    * @param command - the command, which reports the usage error.
    * @param options - the flags.
@@ -101,7 +101,9 @@ export class PostmanPushCommandService {
     command: Command,
     options: IPostmanPushCommandOptions,
   ): string | null {
-    const collectionUid = options.collection ?? this.envService.resolvePostmanCollectionUid();
+    // An empty `--collection ""` counts as unset, as `EnvService` treats an empty variable.
+    const flagUid = options.collection === '' ? undefined : options.collection;
+    const collectionUid = flagUid ?? this.envService.resolvePostmanCollectionUid();
     if (collectionUid === null && !options.create) {
       command.error(
         'error: Name the collection to update with --collection <uid> or POSTMAN_COLLECTION_UID, or create one with --create --workspace <id>.',

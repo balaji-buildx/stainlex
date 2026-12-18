@@ -3,7 +3,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { cliResultSchemaVersion, type IStainlexCore } from '@stainlex/core';
-import { createDiagnosticsModule } from '@stainlex/diagnostics';
+import {
+  createDiagnosticsModule,
+  DiagnosticSeverity,
+  type IDiagnostic,
+} from '@stainlex/diagnostics';
 import type { IMonitorHttpRequest } from '@stainlex/monitor';
 import {
   createPostmanModule,
@@ -177,6 +181,16 @@ describe('stainlex postman push (F49, task 1412)', () => {
     expect(requests).toEqual([]);
   });
 
+  it('treats an empty --collection as unset (fix round 1, m6)', async () => {
+    const { requests, push } = recordingPush(updatedOutcome);
+
+    const { exitCode, stderr } = await runPush(['--collection', ''], push);
+
+    expect(exitCode).toBe(ExitCode.usage);
+    expect(stderr).toContain('--collection <uid> or POSTMAN_COLLECTION_UID');
+    expect(requests).toEqual([]);
+  });
+
   it('exits 2 for --create without --workspace', async () => {
     const { requests, push } = recordingPush(createdOutcome);
 
@@ -193,10 +207,12 @@ describe('stainlex postman push (F49, task 1412)', () => {
 
     await runPush([], push);
     await runPush(['--collection', '12-from-flag'], push);
+    await runPush(['--collection', ''], push);
 
     expect(requests.map((request) => request.collectionUid)).toEqual([
       '12-from-env',
       '12-from-flag',
+      '12-from-env',
     ]);
     expect(requests[0]).toMatchObject({
       outputDirectory: 'postman/',
@@ -322,8 +338,31 @@ describe('stainlex postman push (F49, task 1412)', () => {
       Promise.resolve({ ...updatedOutcome, isChanged: false }),
     );
 
-    expect(wouldCreate.stdout).toBe('would create in workspace ws-1 with 2 requests.\n');
+    expect(wouldCreate.stdout).toBe('Would create in workspace ws-1 with 2 requests.\n');
     expect(upToDate.stdout).toBe('12-abc is already up to date.\n');
+  });
+
+  it('keeps the RequestKept Warnings under --format json, on stderr (fix round 1, I1)', async () => {
+    const keptWarning: IDiagnostic = {
+      code: 'Postman/RequestKept',
+      severity: DiagnosticSeverity.warning,
+      message:
+        'The remote request "legacy.ping" (GET /ping) matches no generated request; it is kept.',
+      location: { spec: null, config: null, surface: null },
+      target: null,
+      fix: null,
+    };
+
+    const { exitCode, stdout, stderr } = await runPush(
+      ['--collection', '12-abc', '--format', 'json'],
+      recordingPush({ ...updatedOutcome, diagnostics: [keptWarning] }).push,
+    );
+
+    expect(exitCode).toBe(ExitCode.success);
+    expect(JSON.parse(stdout)).toMatchObject({ kept: ['legacy.ping'] });
+    expect(JSON.parse(stderr)).toEqual([
+      expect.objectContaining({ code: 'Postman/RequestKept', severity: 'warning' }),
+    ]);
   });
 
   it('prints the change report as JSON', async () => {

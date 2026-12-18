@@ -4,8 +4,9 @@ import { join } from 'node:path';
 
 import type { JsonValue } from '@stainlex/config';
 import type { IHttpRequester, IMonitorHttpExchange, IMonitorHttpRequest } from '@stainlex/monitor';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import type * as postmanApiConstants from '../constants/postman-api.constant.js';
 import type { IPostmanCollection } from '../interfaces/i-postman-collection.js';
 import type { IPostmanMergeOutcome } from '../interfaces/i-postman-merge-outcome.js';
 import type { IPostmanPushRequest } from '../interfaces/i-postman-push-request.js';
@@ -293,5 +294,48 @@ describe('PostmanPushService (F49, task 1412)', () => {
     expect(api.methods).toEqual(['POST']);
     expect(merge.calls).toBe(0);
     expect(outcome.created?.uid).toBe('12-new-id');
+  });
+
+  it('reads a nonexistent --out, or one that is a file, as no collection file (fix round 1, m4)', async () => {
+    await writeCollection('not-a-directory', '{}');
+    const api = foundApi();
+
+    for (const out of ['missing/deeper', 'not-a-directory']) {
+      await expect(
+        serviceOver(api).push(requestOf({ outputDirectory: out })),
+      ).rejects.toMatchObject({ code: 'Postman/CollectionFileMissing', exitCode: 2 });
+    }
+    expect(api.requests).toEqual([]);
+  });
+
+  it('refuses a collection file over the 100 MB cap before any request (fix round 1, m4)', async () => {
+    await writeCollection('acme.postman_collection.json');
+    const api = foundApi();
+    vi.resetModules();
+    vi.doMock('../constants/postman-api.constant.js', async (importOriginal) => ({
+      ...(await importOriginal<typeof postmanApiConstants>()),
+      postmanApiMaxCollectionBytes: 16,
+    }));
+    try {
+      const { PostmanPushService: CappedPushService } = await import('./postman-push.service.js');
+      const capped = new CappedPushService(
+        api,
+        { wait: (): Promise<void> => Promise.resolve() },
+        new PostmanCollectionSchemaService(),
+        new FakeMerge(true),
+      );
+
+      const refusal = capped.push(requestOf());
+
+      await expect(refusal).rejects.toMatchObject({
+        code: 'Postman/CollectionFileInvalid',
+        exitCode: 1,
+      });
+      await expect(refusal).rejects.toThrow("over Postman's limit of 16 bytes");
+      expect(api.requests).toEqual([]);
+    } finally {
+      vi.doUnmock('../constants/postman-api.constant.js');
+      vi.resetModules();
+    }
   });
 });

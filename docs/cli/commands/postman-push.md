@@ -62,10 +62,10 @@ Every command also takes the [global flags](../global-flags.md): `--spec`, `--al
 - The collection UID is `--collection`, else `POSTMAN_COLLECTION_UID`.
 - The API key is read from the variable `--api-key-env` names, `POSTMAN_API_KEY` by default. It is sent only in the `X-API-Key` header. It is never printed, logged or written.
 - Reads the collection, merges the file into it, and replaces it with one `PUT`. When nothing changed it sends no `PUT` and prints "already up to date".
-- Requests in Postman that stainlex did not generate are kept. With `--prune` they are removed.
+- Requests in Postman that stainlex did not generate are kept, each with a `Postman/RequestKept` warning. With `--prune` they are removed.
 - With `--dry-run` it reads the collection, prints the change and sends nothing else.
 - With `--create --workspace <id>`, a missing collection is created in that workspace. Push prints its UID: set `POSTMAN_COLLECTION_UID` to it for the next push.
-- With `--format json` it prints one document with `added`, `changed`, `removed`, `kept`, `unchangedCount` and `created`. Its schema is part of `stainlex schema --result`.
+- With `--format json` it prints one document with `added`, `changed`, `removed`, `kept`, `unchangedCount` and `created`. Its schema is part of `stainlex schema --result`. The `Postman/RequestKept` warnings go to stderr as a JSON array, so stdout stays one document.
 - EU teams pass `--api-url https://api.eu.postman.com`.
 
 ## Examples

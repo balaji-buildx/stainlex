@@ -1,4 +1,5 @@
 import { cliResultSchemaVersion } from '@stainlex/core';
+import { DiagnosticJsonService } from '@stainlex/diagnostics';
 import type { IPostmanPushOutcome } from '@stainlex/postman';
 
 import { OutputFormat } from '../enums/output-format.enum.js';
@@ -9,10 +10,12 @@ import type { DiagnosticsReporterService } from './diagnostics-reporter.service.
  * Prints what `postman push` did (F49, design 2 §5.1, §6), through the one reporter that writes to stdout and stderr.
  *
  * @remarks
- * A reporter of its own, like `MonitorRunReporterService`: it writes only through `DiagnosticsReporterService.writeOut`.
+ * A reporter of its own, like `MonitorRunReporterService`: it writes only through `DiagnosticsReporterService`.
  * It is handed the outcome only, which never holds the API key.
  */
 export class PostmanPushReporterService {
+  private readonly diagnosticJsonService = new DiagnosticJsonService();
+
   /**
    * @param diagnosticsReporterService - the only writer to stdout and stderr.
    */
@@ -22,7 +25,8 @@ export class PostmanPushReporterService {
    * Prints the change report.
    *
    * @param outcome - what push did.
-   * @param format - `--format`: under `json`, {@link IPostmanPushJsonReport}; under `pretty`, a line per request
+   * @param format - `--format`: under `json`, {@link IPostmanPushJsonReport} on stdout and the findings (the
+   *   `Postman/RequestKept` Warnings) as F4's JSON array on stderr, as `spec --transformed` does; under `pretty`, a line per request
    *   added, changed or removed, a summary line, then a `Postman/RequestKept` Warning per request kept; a create
    *   prints the new UID and how to keep it.
    * @param isDryRun - whether `--dry-run` is on.
@@ -31,6 +35,9 @@ export class PostmanPushReporterService {
     if (format === OutputFormat.json) {
       this.diagnosticsReporterService.writeOut(
         `${JSON.stringify(this.toJsonReport(outcome), null, 2)}\n`,
+      );
+      this.diagnosticsReporterService.writeErr(
+        this.diagnosticJsonService.toJson(outcome.diagnostics),
       );
       return;
     }
@@ -81,7 +88,7 @@ export class PostmanPushReporterService {
   private toCreateLines(outcome: IPostmanPushOutcome, workspaceId: string): string[] {
     const requestCount = String(outcome.added.length);
     if (outcome.created === null) {
-      return [`would create in workspace ${workspaceId} with ${requestCount} requests.`];
+      return [`Would create in workspace ${workspaceId} with ${requestCount} requests.`];
     }
     return [
       `Created ${outcome.created.uid} in workspace ${workspaceId} with ${requestCount} requests.`,
