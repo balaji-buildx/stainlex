@@ -76,6 +76,7 @@ async function runGenerate(
     kill: () => undefined,
     postman: {
       setUpConverter: failUncalled,
+      push: failUncalled,
       generate: (request) => {
         requests.push(request);
         return generate(request);

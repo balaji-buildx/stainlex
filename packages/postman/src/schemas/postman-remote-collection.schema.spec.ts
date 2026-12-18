@@ -38,4 +38,19 @@ describe('postmanRemoteCollectionSchema (F49, task 1402)', () => {
     expect(validate(remote)).toBe(false);
     expect(validate.errors?.[0]?.instancePath).toBe('/item/0/item/0');
   });
+
+  it('checks the fields the merge reads: variable keys, response names, the auth shape (fix round 1, m3)', () => {
+    const remoteWith = (item: object): object => ({
+      info: { _postman_id: 'c1', name: 'API' },
+      item: [{ id: 'r1', request: { method: 'GET' }, ...item }],
+    });
+
+    expect(validate(remoteWith({ auth: null, response: [{ id: 'e1', name: 'ok' }] }))).toBe(true);
+    expect(validate(remoteWith({ auth: { type: 'bearer', bearer: [{ key: 'token' }] } }))).toBe(true);
+    expect(validate(remoteWith({ auth: { type: 'magic' } }))).toBe(false);
+    expect(validate(remoteWith({ auth: { bearer: [] } }))).toBe(false);
+    expect(validate(remoteWith({ response: [{ name: 3 }] }))).toBe(false);
+    expect(validate(remoteWith({ variable: [{ key: 1 }] }))).toBe(false);
+    expect(validate(remoteWith({ request: 'https://api.example.test/cards' }))).toBe(false);
+  });
 });

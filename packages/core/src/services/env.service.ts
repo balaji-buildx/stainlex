@@ -52,6 +52,27 @@ export class EnvService {
   }
 
   /**
+   * Reads the Postman collection `stainlex postman push` updates when `--collection` is not given
+   * (`POSTMAN_COLLECTION_UID`, F49 design 2 §5.1, names page §2).
+   *
+   * @returns the variable's value, or `null` when it is unset or empty.
+   */
+  resolvePostmanCollectionUid(): string | null {
+    return this.readSetVariable('POSTMAN_COLLECTION_UID');
+  }
+
+  /**
+   * Reads the Postman API key `stainlex postman push` sends, from the variable `--api-key-env` names (default
+   * `POSTMAN_API_KEY`, F49 design 2 §5.2).
+   *
+   * @param variableName - the variable that holds the key.
+   * @returns the key, or `null` when the variable is unset or empty. The caller never prints, logs or writes it.
+   */
+  resolvePostmanApiKey(variableName: string): string | null {
+    return this.readSetVariable(variableName);
+  }
+
+  /**
    * Reads the URL `stainlex monitor setup` downloads the pinned Deno zip from (`STAINLEX_DENO_RELEASE_URL`, D-7), a
    * mirror of the release for a network that cannot reach GitHub.
    *

@@ -10,6 +10,7 @@ import type { DiagnosticsReporterService } from './diagnostics-reporter.service.
 import type { ExitCodeService } from './exit-code.service.js';
 import { MonitorCommandService } from './monitor-command.service.js';
 import { PostmanReporterService } from './postman-reporter.service.js';
+import { PostmanPushCommandService } from './postman-push-command.service.js';
 
 /**
  * Adds the `stainlex postman` command group to the program (F49, design §2.4): `setup` and `generate` so far.
@@ -56,6 +57,7 @@ export class PostmanCommandService {
         this.reportSetup(outcome, format);
       });
     this.addGenerateCommand(postman, commandRun);
+    new PostmanPushCommandService(this.diagnosticsReporterService).register(postman, commandRun);
   }
 
   /**
