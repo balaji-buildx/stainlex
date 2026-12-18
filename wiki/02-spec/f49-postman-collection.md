@@ -1,7 +1,7 @@
 ---
 id: F49
 title: Postman collection generation and sync
-status: in-progress
+status: built
 area: platform
 phase: 3
 depends_on: [F1, F4, F5, F6, F10, F11, F42]
@@ -141,6 +141,8 @@ The converter spike and the pinned lock (task 1400, 2026-12-17) are on the
    second run makes no request; `generate` without it exits `2` with `Postman/ConverterMissing`, offline.
 *Note 2026-12-18, built on `feat/f49-postman`:* tasks 1400–1415, 1418 and 1419 are done. Pending: 1416 (the real-workspace proof, which needs the maintainer's Postman key) and 1417 (the gate). The commands are `stainlex postman setup`, `generate` and `push`; `generate` is offline, `push` reaches only `--api-url` (D158) and `setup` only the npm registry (D161). The maintainer confirmed every public name on 2026-12-17 and 2026-12-18, and each is applied in code (see the [names page](../07-implementation/phase-3/f49-postman-names-to-confirm-v1.md)). Controller rulings made during the build are dated amendments in [design 2](../07-implementation/phase-3/f49-postman-design-2-v1.md) (§4.3 environment IDs, §6 folder `event` and `description`, risks R-9 and R-10).
 
+
+*Note 2026-12-18, built:* all tasks 1400–1419 are done. The real-workspace proof ([proof page](../07-implementation/phase-3/f49-postman-proof-v1.md)) passed on the maintainer's Postman account after two fixes (`5e31057e9`, false changes on an unchanged push; `15a929bf3`, `request.description` not compared). The gate: build, typecheck, lint, `format:check`, `pnpm harness`, `verify-wiki`, the F49 end-to-end spec (3/3) and `pack:cli` pass. The remaining local failures are only the unseeded Deno, Go, Python and reference caches and `registry-fakes`, which fails identically on `develop`.
 ---
 
 **Depends on:** [F1](f01-openapi-ingestion.md), [F4](f04-diagnostics.md), [F5](f05-openapi-transforms.md),

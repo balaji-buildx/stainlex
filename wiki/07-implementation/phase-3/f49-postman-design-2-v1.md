@@ -252,16 +252,16 @@ generated files so reviewers see the collection change beside the spec change; p
 
 ## 10. UNCONFIRMED register
 
-| # | Claim | Checked by |
-|---|---|---|
-| R-1 | The older host `api.getpostman.com` answers as `api.postman.com` does. Dated 2026-12-18 (task 1416, real API): `GET` answers a collection in Postman's normalised form, not as sent: descriptions as strings, `request.name` and empty lists, bodies and `disabled: false` dropped, `type: "string"` on auth entries, `url.raw`, null example bodies and response times, an `id` on each path variable, `schema.getpostman.com`. The change test normalises both sides the same way (§6), and the fake API answers `GET` in that form | 1416 |
-| R-2 | An update made with `PUT` is offered to forks through **Pull changes** like an app edit | 1416 |
-| R-3 | An environment file without `_postman_exported_at` and `_postman_exported_using` imports | 1416 |
-| R-4 | `PUT` accepts a client-chosen UUID for a new item (the docs mark item `id` required and also say omitted IDs are recreated) | 1416; fallback: send a new item without `id` |
-| R-5 | A missing collection answers 400 "Collection Not Found" (GET's page) or 404 (PUT's page) | 1416; both are mapped |
-| R-6 | Postman's `bearer` auth cannot carry a custom keyword | 1416 |
-| R-7 | The `collectionId` path parameter takes the UID form (`<owner>-<id>`) as well as the ID | 1416; the docs name it "collection's ID" |
-| R-8 | `POST /collections` accepts a collection with every `id` removed and answers with its `uid` | 1416 |
-| R-9 | Postman never returns a request or a URL as a plain string; the remote schema refuses one (dated 2026-12-18) | 1416 |
-| R-10 | `PUT` accepts a kept remote request or folder sent back as it was read, without its `uid`s (dated 2026-12-18). Dated 2026-12-18 (task 1416): a push after `--create` must read Postman's normalised copy as unchanged; the recorded `GET` is the merge spec's `petstore.remote-real` fixture | 1416 |
-| R-11 | `GET` returns `info.schema` as sent (dated 2026-12-18; push leaves `info.schema` out of its collection-change comparison, so the older `getpostman.com` form reads as no change) | 1416 |
+| # | Claim | Checked by | Outcome |
+|---|---|---|---|
+| R-1 | The older host `api.getpostman.com` answers as `api.postman.com` does. Dated 2026-12-18 (task 1416, real API): `GET` answers a collection in Postman's normalised form, not as sent: descriptions as strings, `request.name` and empty lists, bodies and `disabled: false` dropped, `type: "string"` on auth entries, `url.raw`, null example bodies and response times, an `id` on each path variable, `schema.getpostman.com`. The change test normalises both sides the same way (§6), and the fake API answers `GET` in that form | 1416 | **Answered on [f49-postman-proof-v1](f49-postman-proof-v1.md) (2026-12-18):** Not checked; stays UNCONFIRMED. |
+| R-2 | An update made with `PUT` is offered to forks through **Pull changes** like an app edit | 1416 | **Answered on [f49-postman-proof-v1](f49-postman-proof-v1.md) (2026-12-18):** Confirmed (Pull changes offered, pull worked). |
+| R-3 | An environment file without `_postman_exported_at` and `_postman_exported_using` imports | 1416 | **Answered on [f49-postman-proof-v1](f49-postman-proof-v1.md) (2026-12-18):** Not checked; stays UNCONFIRMED. |
+| R-4 | `PUT` accepts a client-chosen UUID for a new item (the docs mark item `id` required and also say omitted IDs are recreated) | 1416; fallback: send a new item without `id` | **Answered on [f49-postman-proof-v1](f49-postman-proof-v1.md) (2026-12-18):** Not checked; stays UNCONFIRMED. |
+| R-5 | A missing collection answers 400 "Collection Not Found" (GET's page) or 404 (PUT's page) | 1416; both are mapped | **Answered on [f49-postman-proof-v1](f49-postman-proof-v1.md) (2026-12-18):** Not checked; stays UNCONFIRMED. |
+| R-6 | Postman's `bearer` auth cannot carry a custom keyword | 1416 | **Answered on [f49-postman-proof-v1](f49-postman-proof-v1.md) (2026-12-18):** Not checked; stays UNCONFIRMED. |
+| R-7 | The `collectionId` path parameter takes the UID form (`<owner>-<id>`) as well as the ID | 1416; the docs name it "collection's ID" | **Answered on [f49-postman-proof-v1](f49-postman-proof-v1.md) (2026-12-18):** Not checked; stays UNCONFIRMED. |
+| R-8 | `POST /collections` accepts a collection with every `id` removed and answers with its `uid` | 1416 | **Answered on [f49-postman-proof-v1](f49-postman-proof-v1.md) (2026-12-18):** Confirmed (`--create` created the collection and printed its UID). |
+| R-9 | Postman never returns a request or a URL as a plain string; the remote schema refuses one (dated 2026-12-18) | 1416 | **Answered on [f49-postman-proof-v1](f49-postman-proof-v1.md) (2026-12-18):** Confirmed (no real `GET` was refused by the remote schema). |
+| R-10 | `PUT` accepts a kept remote request or folder sent back as it was read, without its `uid`s (dated 2026-12-18). Dated 2026-12-18 (task 1416): a push after `--create` must read Postman's normalised copy as unchanged; the recorded `GET` is the merge spec's `petstore.remote-real` fixture | 1416 | **Answered on [f49-postman-proof-v1](f49-postman-proof-v1.md) (2026-12-18):** Confirmed (kept items without `uid`s accepted; unchanged pushes made no `PUT`). |
+| R-11 | `GET` returns `info.schema` as sent (dated 2026-12-18; push leaves `info.schema` out of its collection-change comparison, so the older `getpostman.com` form reads as no change) | 1416 | **Answered on [f49-postman-proof-v1](f49-postman-proof-v1.md) (2026-12-18):** Refuted (`info.schema` came back in the `schema.getpostman.com` form). |

@@ -1,7 +1,7 @@
 ---
 title: F49 Postman collection names to confirm (v1)
 version: 1
-status: confirmed 2026-12-17 and 2026-12-18 (D162); applied in code 2026-12-18, except the proof page (task 1416)
+status: confirmed 2026-12-17 and 2026-12-18 (D162); applied 2026-12-18
 milestone: F49
 ---
 
@@ -100,4 +100,4 @@ None is a Stainless diagnostic; each is added to [F4](../../02-spec/f04-diagnost
 | `seeded.random.ts` (`SeededRandom`) | the fixed-seed `IRandom` | `fixed-seed.random.ts` | **Confirmed.** Keep. Applied 2026-12-18. |
 | `postmanFakerSeed`, `postmanIdNamespace`, `postmanConverterOptions` | constants | `postmanSeed`, `postmanUuidNamespace` | **Confirmed.** Keep. Applied 2026-12-18. |
 | `docs/cli/guides/postman.md` | the CI guide | `docs/cli/guides/github-actions-postman.md` | **Confirmed.** Keep: covers more than GitHub. Applied 2026-12-18. |
-| `f49-postman-proof-v1.md` | task 1416's page | — | **Confirmed.** Keep, as `m15-monitor-proof-v1.md` |
+| `f49-postman-proof-v1.md` | task 1416's page | — | **Confirmed.** Keep, as `m15-monitor-proof-v1.md`. Applied 2026-12-18. |
