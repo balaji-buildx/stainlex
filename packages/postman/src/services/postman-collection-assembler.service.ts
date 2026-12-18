@@ -5,6 +5,7 @@ import type { IPostmanCollection } from '../interfaces/i-postman-collection.js';
 import type { IPostmanFolder, TPostmanItem } from '../interfaces/i-postman-folder.js';
 import type { IPostmanRequestItem } from '../interfaces/i-postman-request-item.js';
 import type { IPostmanRequestPairing } from '../interfaces/i-postman-request-pairing.js';
+import { listRequestItems } from './postman-request-items.function.js';
 
 /**
  * Reshapes the converter's collection into one shaped like the SDK (F49 design §3.3, §3.4).
@@ -44,7 +45,7 @@ export class PostmanCollectionAssemblerService {
     );
     const clientRequests = requestsByFolder.get(this.toFolderKey([])) ?? [];
     const item = [...folders, ...clientRequests];
-    const requestCount = this.countRequests(item);
+    const requestCount = listRequestItems(item).length;
     if (requestCount !== pairings.length) {
       throw new Error(
         `The Postman collection places ${String(requestCount)} requests for ${String(pairings.length)} pairings.`,
@@ -156,20 +157,6 @@ export class PostmanCollectionAssemblerService {
       if ('item' in item) {
         count += 1 + this.countFolders(item.item);
       }
-    }
-    return count;
-  }
-
-  /**
-   * Counts the requests in a list of items, nested ones included.
-   *
-   * @param items - the items.
-   * @returns how many of them, and of their descendants, are requests.
-   */
-  private countRequests(items: readonly TPostmanItem[]): number {
-    let count = 0;
-    for (const item of items) {
-      count += 'item' in item ? this.countRequests(item.item) : 1;
     }
     return count;
   }

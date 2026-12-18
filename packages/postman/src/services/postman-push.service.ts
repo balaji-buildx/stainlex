@@ -12,7 +12,6 @@ import { PostmanCollectionFileInvalidException } from '../exceptions/postman-col
 import { PostmanCollectionFileMissingException } from '../exceptions/postman-collection-file-missing.exception.js';
 import { PostmanCollectionNotFoundException } from '../exceptions/postman-collection-not-found.exception.js';
 import type { IPostmanCollection } from '../interfaces/i-postman-collection.js';
-import type { TPostmanItem } from '../interfaces/i-postman-folder.js';
 import type { IPostmanMergeOutcome } from '../interfaces/i-postman-merge-outcome.js';
 import type { IPostmanPushOutcome } from '../interfaces/i-postman-push-outcome.js';
 import type { IPostmanPushRequest } from '../interfaces/i-postman-push-request.js';
@@ -20,6 +19,7 @@ import type { IPostmanRemoteCollection } from '../interfaces/i-postman-remote-co
 import { PostmanApiClient } from './postman-api-client.service.js';
 import type { PostmanCollectionMergeService } from './postman-collection-merge.service.js';
 import type { PostmanCollectionSchemaService } from './postman-collection-schema.service.js';
+import { listRequestItems } from './postman-request-items.function.js';
 
 /** The `readdir` failures that mean `--out` is not there, which reads as "no collection file". */
 const absentDirectoryCodes: readonly string[] = ['ENOENT', 'ENOTDIR'];
@@ -214,7 +214,7 @@ export class PostmanPushService {
     const created = isDryRun ? null : await client.createCollection(workspaceId, collection);
     return {
       collectionUid: created?.uid ?? null,
-      added: this.listRequestNames(collection.item),
+      added: listRequestItems(collection.item).map(({ name }) => name ?? ''),
       changed: [],
       removed: [],
       kept: [],
@@ -225,17 +225,5 @@ export class PostmanPushService {
       workspaceId,
       diagnostics: [],
     };
-  }
-
-  /**
-   * Lists the names of the requests in a tree of items, depth first.
-   *
-   * @param items - a collection's or folder's items.
-   * @returns each request's name, in order; an unnamed request is listed by an empty name.
-   */
-  private listRequestNames(items: readonly TPostmanItem[]): string[] {
-    return items.flatMap((item) =>
-      'item' in item ? this.listRequestNames(item.item) : [item.name ?? ''],
-    );
   }
 }

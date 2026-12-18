@@ -11,7 +11,7 @@ import type { IPostmanConverterSetupEnvironment } from './i-postman-converter-se
  * shared services core passes in.
  *
  * @remarks
- * Core's `postman.wiring.ts` binds every part and reuses the one `NodeHttpRequester` the monitor builds; a spec
+ * Core's `postman.wiring.ts` binds every part, building its own `NodeHttpRequester` over the monitor's adapter; a spec
  * replaces any of them through `ICoreOptions.postmanPartOverrides`.
  */
 export interface IPostmanModuleParts {

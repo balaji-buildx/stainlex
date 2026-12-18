@@ -23,7 +23,7 @@ const namespaceBytes = Buffer.from(postmanIdNamespace.replaceAll('-', ''), 'hex'
  *
  * @remarks
  * Every ID is a UUID version 5 (RFC 9562: SHA-1 over the namespace bytes then the key) of a key read from the
- * collection itself, so the same SDK always gets the same IDs and `push` can match items by ID. The assembler (1405)
+ * collection itself, so the same SDK always gets the same IDs. The IDs are what Postman shows and what a re-import keeps; `push` does not match by ID, it matches requests by their key (method and path). The assembler (1405)
  * must produce the collection in this shape:
  *
  * - the collection's key is `info.name`;

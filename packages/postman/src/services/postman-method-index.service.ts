@@ -2,6 +2,7 @@ import { DiagnosticSeverity, type IDiagnostic } from '@stainlex/diagnostics';
 import type { IMethodModel, IResourceModel, ISdkModel } from '@stainlex/sdk-model';
 
 import type { IPostmanMethodEntry } from '../interfaces/i-postman-method-entry.js';
+import { buildPostmanDiagnostic } from './postman-diagnostic.function.js';
 import type { PostmanRequestMatchService } from './postman-request-match.service.js';
 
 /**
@@ -40,14 +41,13 @@ export class PostmanMethodIndexService {
    * @returns the `Postman/MethodNotConverted` Notes, in walk order.
    */
   listWebSocketDiagnostics(model: ISdkModel): IDiagnostic[] {
-    return this.listWebSocketPaths(model.resources, []).map((methodPath) => ({
-      code: 'Postman/MethodNotConverted',
-      severity: DiagnosticSeverity.note,
-      message: `The WebSocket method ${methodPath} has no Postman request: Postman collections v2.1 hold none.`,
-      location: { spec: null, config: null, surface: null },
-      target: null,
-      fix: null,
-    }));
+    return this.listWebSocketPaths(model.resources, []).map((methodPath) =>
+      buildPostmanDiagnostic(
+        'Postman/MethodNotConverted',
+        DiagnosticSeverity.note,
+        `The WebSocket method ${methodPath} has no Postman request: Postman collections v2.1 hold none.`,
+      ),
+    );
   }
 
   /**

@@ -15,8 +15,8 @@ import type { IPostmanAuthVariable } from '../interfaces/i-postman-auth-variable
 import type { IPostmanMethodEntry } from '../interfaces/i-postman-method-entry.js';
 import type { IPostmanCollection } from '../interfaces/i-postman-collection.js';
 import type { IPostmanRequest } from '../interfaces/i-postman-request.js';
-import type { IPostmanRequestItem } from '../interfaces/i-postman-request-item.js';
-import type { TPostmanItem } from '../interfaces/i-postman-folder.js';
+import { buildPostmanDiagnostic } from './postman-diagnostic.function.js';
+import { listRequestItems } from './postman-request-items.function.js';
 import type { PostmanSchemeAuthService } from './postman-scheme-auth.service.js';
 
 /** A `{{name}}` placeholder in an auth parameter's value. */
@@ -106,7 +106,7 @@ export class PostmanAuthService {
         ? [scope.collectionAuth]
         : [];
     const methodsByPath = new Map(methods.map(({ methodPath, method }) => [methodPath, method]));
-    for (const { name = '', request } of this.listRequestItems(collection.item)) {
+    for (const { name = '', request } of listRequestItems(collection.item)) {
       const method = methodsByPath.get(name);
       if (method !== undefined && typeof request !== 'string') {
         keptConverterAuths.push(...this.applyRequestAuth(request, method, scope));
@@ -205,11 +205,6 @@ export class PostmanAuthService {
     return [keptAuth];
   }
 
-  /** Every request item under the items, depth first. */
-  private listRequestItems(items: readonly TPostmanItem[]): IPostmanRequestItem[] {
-    return items.flatMap((item) => ('item' in item ? this.listRequestItems(item.item) : [item]));
-  }
-
   /**
    * Whether two auths send the same thing: one type and the same parameter keys and values in order. The converter
    * types the collection's parameters (`type: any`) and not a request's, so the type field is not compared.
@@ -285,13 +280,6 @@ export class PostmanAuthService {
 
   /** A Note with no location. */
   private toNote(code: string, message: string, fix: string | null): IDiagnostic {
-    return {
-      code,
-      severity: DiagnosticSeverity.note,
-      message,
-      location: { spec: null, config: null, surface: null },
-      target: null,
-      fix,
-    };
+    return buildPostmanDiagnostic(code, DiagnosticSeverity.note, message, fix);
   }
 }

@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
@@ -16,6 +15,7 @@ import { PostmanConversionFailedException } from '../exceptions/postman-conversi
 import { PostmanConverterMissingException } from '../exceptions/postman-converter-missing.exception.js';
 import type { IConverterFaker } from '../interfaces/i-converter-module.js';
 import { OpenApiToPostmanCollectionConverter } from './openapi-to-postman.collection-converter.js';
+import { computePinnedSetupKey } from './postman-converter-marker.function.js';
 import { requireSeeded, withoutIds } from './postman-converter.spec-support.js';
 import { SeededRandom } from './seeded.random.js';
 
@@ -62,7 +62,7 @@ describe('OpenApiToPostmanCollectionConverter (F49, task 1403)', () => {
     mkdirSync(join(packageDirectory, 'assets'), { recursive: true });
     writeFileSync(join(pinned, 'package-lock.json'), lock);
     writeFileSync(join(directory, 'package.json'), '{}');
-    writeFileSync(join(directory, '.seed-key'), createHash('sha256').update(lock).digest('hex'));
+    writeFileSync(join(directory, '.seed-key'), computePinnedSetupKey(pinned));
     writeFileSync(join(packageDirectory, 'index.js'), indexSource);
     writeFileSync(
       join(packageDirectory, 'assets', 'json-schema-faker.js'),

@@ -1,10 +1,10 @@
-import { createHash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { computePinnedSetupKey } from './postman-converter-marker.function.js';
 import { postmanSeedCommand, requireSeeded } from './postman-converter.spec-support.js';
 
 describe('requireSeeded', () => {
@@ -38,7 +38,7 @@ describe('requireSeeded', () => {
   it('returns the directory when the marker holds the SHA-256 of the lock', () => {
     const directory = join(root, '.cache', 'postman-converter');
     mkdirSync(directory, { recursive: true });
-    writeFileSync(join(directory, '.seed-key'), createHash('sha256').update(lock).digest('hex'));
+    writeFileSync(join(directory, '.seed-key'), computePinnedSetupKey(pinned));
     expect(requireSeeded(root, pinned)).toBe(directory);
   });
 });

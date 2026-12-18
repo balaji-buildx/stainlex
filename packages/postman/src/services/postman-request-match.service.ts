@@ -1,9 +1,8 @@
-import { DiagnosticSeverity, type IDiagnostic } from '@stainlex/diagnostics';
+import { DiagnosticSeverity } from '@stainlex/diagnostics';
 import type { JsonValue } from '@stainlex/config';
 import { HttpMethod, type IMethodModel } from '@stainlex/sdk-model';
 
 import type { IPostmanCollection } from '../interfaces/i-postman-collection.js';
-import type { TPostmanItem } from '../interfaces/i-postman-folder.js';
 import type { IPostmanMethodEntry } from '../interfaces/i-postman-method-entry.js';
 import type { IPostmanRequest } from '../interfaces/i-postman-request.js';
 import type { IPostmanRequestItem } from '../interfaces/i-postman-request-item.js';
@@ -13,6 +12,8 @@ import type {
   IPostmanRequestPairingResult,
   IPostmanUnmatchedRequest,
 } from '../interfaces/i-postman-request-pairing.js';
+import { buildPostmanDiagnostic } from './postman-diagnostic.function.js';
+import { listRequestItems } from './postman-request-items.function.js';
 
 /** What becomes of a converter request: see `classifyRequest`. */
 type TRequestFate = 'paired' | 'notInSdk' | 'hidden' | 'unmatched';
@@ -80,7 +81,7 @@ export class PostmanRequestMatchService {
 
   /**
    * Pairs each converter request with the kept methods on its endpoint, and sorts the rest by why it is left over (F49
-   * design �3.4, PC-4): a request the model binds to a method the config hides is dropped silently; a request for an
+   * design §3.4, PC-4): a request the model binds to a method the config hides is dropped silently; a request for an
    * operation no method binds is counted in `requestsNotInSdk`, with no diagnostic; only a request in neither case
    * is a key fault and warns.
    *
@@ -98,7 +99,7 @@ export class PostmanRequestMatchService {
     const requestsByKey = new Map<string, IPostmanRequestItem>();
     const unmatched: IPostmanUnmatchedRequest[] = [];
     let requestsNotInSdk = 0;
-    for (const request of this.listRequestItems(converted.item)) {
+    for (const request of listRequestItems(converted.item)) {
       const key = this.toItemKey(request);
       const fate = this.classifyRequest(
         key,
@@ -124,14 +125,16 @@ export class PostmanRequestMatchService {
       requestsNotInSdk,
       diagnostics: [
         ...unmatched.map(({ request, key }) =>
-          this.buildWarning(
+          buildPostmanDiagnostic(
             'Postman/RequestUnmatched',
+            DiagnosticSeverity.warning,
             `The converter request "${request.name ?? ''}" (${key}) matches no SDK method and no spec operation.`,
           ),
         ),
         ...unconvertedMethods.map(({ methodPath, key }) =>
-          this.buildWarning(
+          buildPostmanDiagnostic(
             'Postman/MethodNotConverted',
+            DiagnosticSeverity.warning,
             `The SDK method ${methodPath} (${key}) has no converter request.`,
           ),
         ),
@@ -174,21 +177,6 @@ export class PostmanRequestMatchService {
       return 'hidden';
     }
     return scope.specKeys.has(key) ? 'notInSdk' : 'unmatched';
-  }
-
-  private buildWarning(code: string, message: string): IDiagnostic {
-    return {
-      code,
-      severity: DiagnosticSeverity.warning,
-      message,
-      location: { spec: null, config: null, surface: null },
-      target: null,
-      fix: null,
-    };
-  }
-
-  private listRequestItems(items: readonly TPostmanItem[]): IPostmanRequestItem[] {
-    return items.flatMap((item) => ('item' in item ? this.listRequestItems(item.item) : [item]));
   }
 
   private listPathSegments(request: IPostmanRequest): string[] {

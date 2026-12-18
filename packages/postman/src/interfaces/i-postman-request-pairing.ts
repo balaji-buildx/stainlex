@@ -11,7 +11,7 @@ export interface IPostmanRequestPairing {
   entries: readonly IPostmanMethodEntry[];
 }
 
-/** The keys `pairRequests` sorts left-over converter requests by (F49 design �3.4, PC-4). */
+/** The keys `pairRequests` sorts left-over converter requests by (F49 design §3.4, PC-4). */
 export interface IPostmanPairingScope {
   /** The key of every method the model binds, before the drop rules (`PostmanMethodIndexService.listBoundKeys`). */
   boundKeys: ReadonlySet<string>;
