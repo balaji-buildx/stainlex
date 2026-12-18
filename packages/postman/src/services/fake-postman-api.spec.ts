@@ -148,6 +148,18 @@ describe('the fake Postman API', () => {
     await other.stop();
   });
 
+  it('answers 400 for a body whose info is null', async () => {
+    // A body the typed collection cannot express: the fake must reject it, not hang the request.
+    const malformed = JSON.parse('{"info":null,"item":[]}') as IPostmanCollection;
+    const created = await call<IFakePostmanErrorAnswer>(
+      'POST',
+      '/collections?workspace=w1',
+      malformed,
+    );
+    expect(created.status).toBe(400);
+    expect(created.json.error.name).toBe('malformedRequestError');
+  });
+
   it('answers 401 for a wrong key and never records the key', async () => {
     const denied = await call<IFakePostmanErrorAnswer>('GET', '/collections/x', null, 'wrong-key');
     expect(denied.status).toBe(401);

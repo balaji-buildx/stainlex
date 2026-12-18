@@ -411,9 +411,11 @@ function parseCollectionBody(body: string): IPostmanCollection | null {
   try {
     // `JSON.parse` is untyped; the checks below are the validation the cast relies on.
     const { collection } = JSON.parse(body) as IFakePostmanCollectionBody;
-    return Array.isArray(collection?.item) && typeof collection.info === 'object'
-      ? collection
-      : null;
+    if (!Array.isArray(collection?.item) || typeof collection.info !== 'object') {
+      return null;
+    }
+    const { info } = collection;
+    return info === null ? null : { ...collection, info };
   } catch {
     return null;
   }
