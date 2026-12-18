@@ -9,6 +9,7 @@ import type { IPostmanGenerateRequest } from '../interfaces/i-postman-generate-r
 import type { IPostmanGenerateSteps } from '../interfaces/i-postman-generate-steps.js';
 import type { IPostmanGeneratedFiles } from '../interfaces/i-postman-generated-files.js';
 import type { IPostmanModuleParts } from '../interfaces/i-postman-module-parts.js';
+import { removeTrailingSeparators } from './trailing-separators.function.js';
 
 /**
  * The `postman generate` use case (F49, design §3.1): the SDK model and the transformed spec in, the collection and its
@@ -72,7 +73,7 @@ export class PostmanCollectionService {
         files,
       );
     }
-    const directory = request.outputDirectory.replace(/[\\/]+$/, '');
+    const directory = removeTrailingSeparators(request.outputDirectory, '\\/');
     return {
       files: files.map(({ path }) => `${directory}/${path}`),
       requestCount: assembly.requestCount,

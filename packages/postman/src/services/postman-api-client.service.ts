@@ -27,6 +27,7 @@ import type { IPostmanRemoteCollection } from '../interfaces/i-postman-remote-co
 import { postmanApiErrorBodySchema } from '../schemas/postman-api-error-body.schema.js';
 import { postmanCreateAnswerSchema } from '../schemas/postman-create-answer.schema.js';
 import { postmanRemoteCollectionSchema } from '../schemas/postman-remote-collection.schema.js';
+import { removeTrailingSeparators } from './trailing-separators.function.js';
 
 /** The lowest status code that is not a success. */
 const firstNonSuccessStatus = 300;
@@ -200,7 +201,7 @@ export class PostmanApiClient {
       const exchange = await this.requester.send(
         {
           method: request.method,
-          url: `${this.settings.baseUrl.replace(/\/+$/, '')}${request.route}`,
+          url: `${removeTrailingSeparators(this.settings.baseUrl, '/')}${request.route}`,
           headers: {
             'x-api-key': this.settings.apiKey,
             accept: 'application/json',
