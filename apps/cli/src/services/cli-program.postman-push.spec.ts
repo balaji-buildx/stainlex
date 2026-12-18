@@ -50,6 +50,7 @@ const updatedOutcome: IPostmanPushOutcome = {
   kept: ['legacy.ping'],
   unchangedCount: 3,
   isChanged: true,
+  isCollectionChanged: false,
   created: null,
   workspaceId: null,
   diagnostics: [],
@@ -327,6 +328,27 @@ describe('stainlex postman push (F49, task 1412)', () => {
     expect(requests[0]).toMatchObject({ collectionUid: null, workspaceId: 'ws-1' });
     expect(stdout).toBe(
       'Created 12-new-id in workspace ws-1 with 2 requests.\nSet POSTMAN_COLLECTION_UID to 12-new-id for the next push.\n',
+    );
+  });
+
+  it('says when only collection settings or folders changed (fix round 2)', async () => {
+    const { stdout } = await runPush(['--collection', '12-abc'], () =>
+      Promise.resolve({
+        ...updatedOutcome,
+        added: [],
+        changed: [],
+        kept: [],
+        unchangedCount: 6,
+        isCollectionChanged: true,
+      }),
+    );
+
+    expect(stdout).toBe(
+      [
+        'Collection settings or folders changed.',
+        'Pushed to 12-abc: 0 added, 0 changed, 0 removed, 0 kept, 6 unchanged.',
+        '',
+      ].join('\n'),
     );
   });
 

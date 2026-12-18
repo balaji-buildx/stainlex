@@ -2,7 +2,7 @@ import type { SchemaObject } from 'ajv';
 
 import type { TPostmanAuthType } from '../interfaces/i-postman-auth.js';
 
-/** The auth types of the Postman collection v2.1 schema, which `IPostmanAuth.type` lists. */
+/** The auth types of the Postman collection v2.1 schema, which `IPostmanAuth.type` lists: their settings are checked. */
 const authTypes: readonly TPostmanAuthType[] = [
   'apikey',
   'awsv4',
@@ -35,12 +35,18 @@ const eventListSchema: SchemaObject = {
   items: { type: 'object', required: ['listen'], properties: { listen: { type: 'string' } } },
 };
 
-/** An auth block in the `IPostmanAuth` shape (a known `type`, each type's settings a variable list), or `null`. */
+/**
+ * An auth block in the `IPostmanAuth` shape, or `null`: a `type`, and a known type's settings as a variable list.
+ *
+ * @remarks
+ * `type` is any string, not the v2.1 list: a team's own request or folder may use an auth the app offers beyond it
+ * (JWT Bearer, ASAP), and push carries it over as it is rather than failing every push (fix round 2).
+ */
 const authSchema: SchemaObject = {
   type: ['object', 'null'],
   required: ['type'],
   properties: {
-    type: { type: 'string', enum: authTypes },
+    type: { type: 'string' },
     ...Object.fromEntries(authTypes.map((authType) => [authType, variableListSchema])),
   },
 };
@@ -97,8 +103,9 @@ const remoteInfoSchema: SchemaObject = {
  * Typed `SchemaObject`, not `JSONSchemaType`, which cannot type the `JsonValue` fields (descriptions, headers,
  * bodies) the merge carries over, as in the `monitor` package. The fields the merge reads are checked for their kind:
  * IDs and names, the verb and path, each variable's `key`, each response's `id` and `name`, each script's `listen`,
- * and the auth in the `IPostmanAuth` shape. A description, a header or a body is any JSON value. A request or URL
- * Postman returns as a plain string is refused (UNCONFIRMED whether Postman ever does; checked at task 1416).
+ * and the auth in the `IPostmanAuth` shape (any `type` string). A description, a header or a body is any JSON
+ * value. A request or URL Postman returns as a plain string is refused (UNCONFIRMED whether Postman ever does;
+ * checked at task 1416).
  */
 export const postmanRemoteCollectionSchema: SchemaObject = {
   type: 'object',

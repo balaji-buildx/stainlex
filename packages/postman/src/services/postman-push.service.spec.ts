@@ -79,6 +79,7 @@ class FakeMerge {
       kept: ['legacy.ping'],
       unchangedCount: this.isChanged ? 1 : 2,
       isChanged: this.isChanged,
+      isCollectionChanged: false,
       diagnostics: [],
     };
   }

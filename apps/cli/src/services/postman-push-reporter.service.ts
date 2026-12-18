@@ -53,8 +53,8 @@ export class PostmanPushReporterService {
    *
    * @param outcome - what push did.
    * @param isDryRun - whether `--dry-run` is on.
-   * @returns a line per request added, changed or removed, the summary, then the findings; one line when nothing
-   *   changed.
+   * @returns a line per request added, changed or removed, `Collection settings or folders changed.` when the push
+   *   changes them, the summary, then the findings; one line when nothing changed.
    */
   private toUpdateLines(outcome: IPostmanPushOutcome, isDryRun: boolean): string[] {
     if (!outcome.isChanged) {
@@ -71,6 +71,7 @@ export class PostmanPushReporterService {
       ...outcome.added.map((name) => `added ${name}`),
       ...outcome.changed.map((name) => `changed ${name}`),
       ...outcome.removed.map((name) => `removed ${name}`),
+      ...(outcome.isCollectionChanged ? ['Collection settings or folders changed.'] : []),
       `${isDryRun ? 'Would push' : 'Pushed'} to ${outcome.collectionUid ?? ''}: ${counts}.`,
       ...outcome.diagnostics.map((diagnostic) =>
         this.diagnosticsReporterService.renderDiagnostic(diagnostic),

@@ -73,44 +73,38 @@ export class PostmanCollectionMergeService {
       event: remote.event,
       variable: this.mergeVariables(local.variable, remote.variable),
     };
+    const isCollectionChanged = this.isCollectionChanged(body, remote);
+    const removed = isPruning ? leftovers.map(({ item: request }) => request.name ?? '') : [];
+    const isRequestChanged =
+      state.added.length > 0 || state.changed.length > 0 || removed.length > 0;
     return {
       body,
       added: state.added,
       changed: state.changed,
-      removed: isPruning ? leftovers.map(({ item: request }) => request.name ?? '') : [],
+      removed,
       kept: kept.map(({ item: request }) => request.name ?? ''),
       unchangedCount: state.unchangedCount,
-      isChanged: this.isChanged(body, remote, state, isPruning && leftovers.length > 0),
+      isChanged: isRequestChanged || isCollectionChanged,
+      isCollectionChanged,
       diagnostics: kept.map((place) => this.buildKeptWarning(place)),
     };
   }
 
   /**
-   * Tells whether the body changes the remote: a request added, changed or removed, or anything else stainlex owns
-   * that the remote does not hold (a folder renamed or moved, the auth, a generated variable).
+   * Tells whether the body changes what stainlex owns outside the requests: a folder renamed or moved, the auth, a
+   * generated variable, the collection's name.
    *
    * Both sides are compared through `toComparableJson`, and the tree only by its outline ({@link toItemOutline}), so
    * what the Postman API adds or drops on its own, and what the per-request test already decided, is no change.
    *
    * @param body - the `PUT` body.
    * @param remote - the remote collection.
-   * @param state - the requests added and changed.
-   * @param isRemoving - whether `--prune` removes a request.
-   * @returns `true` when push must send the body.
+   * @returns `true` when the remote does not already hold everything the body sets there.
    */
-  private isChanged(
-    body: IPostmanCollection,
-    remote: IPostmanRemoteCollection,
-    state: IPostmanMergeState,
-    isRemoving: boolean,
-  ): boolean {
-    const isRequestChanged = state.added.length > 0 || state.changed.length > 0 || isRemoving;
-    return (
-      isRequestChanged ||
-      !isContainedIn(
-        toComparableJson({ ...body, item: this.toItemOutline(body.item) }),
-        toComparableJson({ ...remote, item: this.toItemOutline(remote.item) }),
-      )
+  private isCollectionChanged(body: IPostmanCollection, remote: IPostmanRemoteCollection): boolean {
+    return !isContainedIn(
+      toComparableJson({ ...body, item: this.toItemOutline(body.item) }),
+      toComparableJson({ ...remote, item: this.toItemOutline(remote.item) }),
     );
   }
 
