@@ -101,9 +101,10 @@ export class PostmanRequestMergeService {
   }
 
   /**
-   * Projects a request onto the fields stainlex owns (design 2, §6): the method; the URL's host, path, query and
-   * variables (without the `id` Postman gives each variable); the headers, without the `type` Postman adds to each; the body, without the editor `options` Postman
-   * rewrites (the converter writes `headerFamily`, Postman may drop it); the auth.
+   * Projects a request onto the fields stainlex owns (design 2, §6): the method; the request's description, where the
+   * converter writes the operation's summary and description; the URL's host, path, query and variables (without the
+   * `id` Postman gives each variable); the headers, without the `type` Postman adds to each; the body, without the
+   * editor `options` Postman rewrites (the converter writes `headerFamily`, Postman may drop it); the auth.
    *
    * @param request - a request, a bare URL, or none.
    * @returns the projection through `toComparableJson`; a bare URL as it is.
@@ -128,6 +129,7 @@ export class PostmanRequestMergeService {
       : request.header;
     return toComparableJson({
       method: request.method,
+      description: request.description,
       url: ownedUrl,
       header,
       body: request.body === undefined ? undefined : this.withoutField(request.body, 'options'),

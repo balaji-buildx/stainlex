@@ -11,6 +11,7 @@ import type { IPostmanFolder, TPostmanItem } from '../interfaces/i-postman-folde
 import type {
   IPostmanRemoteCollection,
   IPostmanRemoteItem,
+  IPostmanRemoteRequest,
 } from '../interfaces/i-postman-remote-collection.js';
 import type { IPostmanRequestItem } from '../interfaces/i-postman-request-item.js';
 import { postmanRemoteCollectionSchema } from '../schemas/postman-remote-collection.schema.js';
@@ -94,6 +95,21 @@ function requireRequest(body: IPostmanCollection, key: string): IPostmanRequestI
 /** The root folder of a name in a merged body. */
 function requireFolder(body: IPostmanCollection, name: string): IPostmanFolder | undefined {
   return body.item.find((item): item is IPostmanFolder => 'item' in item && item.name === name);
+}
+
+/** One edit made to Postman's copy of a request, which the merge must report. */
+interface IRealChange {
+  /** The request's name. */
+  name: string;
+  /** Changes the remote request in place. */
+  edit: (request: IPostmanRemoteRequest) => void;
+}
+
+/** Reads a petstore collection `generate` wrote, from the repo's goldens or this package's fixtures. */
+function readPetstoreFile(url: URL): IPostmanCollection {
+  return new PostmanCollectionSchemaService().requireValidCollection(
+    readFileSync(fileURLToPath(url), 'utf8'),
+  );
 }
 
 describe('PostmanCollectionMergeService (F49, design 2 §6)', () => {
@@ -329,15 +345,10 @@ describe('PostmanCollectionMergeService (F49, design 2 §6)', () => {
     // (recorded 2026-12-18 in task 1416; IDs, UIDs and timestamps replaced). Postman turns descriptions into strings,
     // drops `request.name` and the empties, adds `type: "string"` to auth entries, `url.raw`, null bodies and response
     // times, and writes `schema.getpostman.com`.
-    const generated = new PostmanCollectionSchemaService().requireValidCollection(
-      readFileSync(
-        fileURLToPath(
-          new URL(
-            '../../../../test/fixtures/postman/petstore-swagger2/expected/swagger-petstore.postman_collection.json',
-            import.meta.url,
-          ),
-        ),
-        'utf8',
+    const generated = readPetstoreFile(
+      new URL(
+        '../../../../test/fixtures/postman/petstore-swagger2/expected/swagger-petstore.postman_collection.json',
+        import.meta.url,
       ),
     );
     const realRemote = parseRemote(readFixture('petstore.remote-real.postman_collection.json'));
@@ -352,31 +363,93 @@ describe('PostmanCollectionMergeService (F49, design 2 §6)', () => {
       unchangedCount: 18,
     });
 
-    // A change stainlex owns, made to Postman's copy, is still one: a method's header, its auth value, its body
-    // content and its description text.
-    const remoteRequest = (name: string): IPostmanRemoteItem => {
-      const found = listRemoteRequests(realRemote.item).find((item) => item.name === name);
-      if (found?.request === undefined) {
+    // A change stainlex owns, made to Postman's copy, is still one, each on its own: a header added, an auth value,
+    // an auth scheme, a body's content, the request description's text, the method, the path.
+    const realChanges: readonly IRealChange[] = [
+      {
+        name: 'pets.delete',
+        edit: (request): void => {
+          const headers: readonly JsonValue[] = Array.isArray(request.header) ? request.header : [];
+          request.header = [...headers, { key: 'X-Hand', value: '1' }];
+        },
+      },
+      {
+        name: 'pets.create',
+        edit: (request): void => {
+          request.auth = {
+            type: 'oauth2',
+            oauth2: (request.auth?.oauth2 ?? []).map((entry) =>
+              entry.key === 'scope' ? { ...entry, value: 'read:pets' } : entry,
+            ),
+          };
+        },
+      },
+      {
+        name: 'users.login',
+        edit: (request): void => {
+          request.auth = { type: 'bearer', bearer: [{ key: 'token', value: '{{other}}' }] };
+        },
+      },
+      {
+        name: 'pets.update',
+        edit: (request): void => {
+          request.body = { mode: 'raw', raw: '{"edited": true}' };
+        },
+      },
+      {
+        name: 'pets.retrieve',
+        edit: (request): void => {
+          request.description = 'Edited in Postman.';
+        },
+      },
+      {
+        name: 'store.delete_order',
+        edit: (request): void => {
+          request.method = 'POST';
+        },
+      },
+      {
+        name: 'users.retrieve',
+        edit: (request): void => {
+          request.url = { ...request.url, path: ['user', 'renamed'] };
+        },
+      },
+    ];
+    for (const { name, edit } of realChanges) {
+      const editedRemote = parseRemote(readFixture('petstore.remote-real.postman_collection.json'));
+      const target = listRemoteRequests(editedRemote.item).find((item) => item.name === name);
+      if (target?.request === undefined) {
         throw new Error(`no remote request ${name}`);
       }
-      return found;
-    };
-    const deleteRequest = remoteRequest('pets.delete').request ?? {};
-    const headers: readonly JsonValue[] = Array.isArray(deleteRequest.header)
-      ? deleteRequest.header
-      : [];
-    deleteRequest.header = [...headers, { key: 'X-Hand', value: '1' }];
-    const retrieve = remoteRequest('pets.retrieve');
-    retrieve.description = 'Edited by hand.';
-    const createRequest = remoteRequest('pets.create').request ?? {};
-    createRequest.body = { mode: 'raw', raw: '{"edited": true}' };
-    const loginRequest = remoteRequest('users.login').request ?? {};
-    loginRequest.auth = { type: 'bearer', bearer: [{ key: 'token', value: '{{other}}' }] };
+      edit(target.request);
 
-    const edited = service.merge(generated, realRemote, false);
+      const edited = service.merge(generated, editedRemote, false);
 
-    expect([...edited.changed].sort()).toEqual(
-      ['pets.create', 'pets.delete', 'pets.retrieve', 'users.login'].sort(),
+      expect(edited.isChanged, name).toBe(true);
+      expect(edited.changed.length + edited.added.length, name).toBeGreaterThan(0);
+      if (edited.added.length === 0) {
+        expect(edited.changed, name).toEqual([name]);
+      }
+    }
+  });
+
+  it('reports a changed request description against the real copy after a push (task 1416 re-run)', () => {
+    // The summary of `getPetById` edited in the spec and regenerated, against what the real Postman API's GET answered
+    // after the previous push (recorded 2026-12-18; IDs, UIDs and timestamps replaced). Before the fix the change
+    // read as "already up to date": the request's own `description` was not compared.
+    const regenerated = readPetstoreFile(
+      new URL('../../test/fixtures/petstore.proof-edit.postman_collection.json', import.meta.url),
     );
+    const afterPut = parseRemote(readFixture('petstore.remote-after-put.postman_collection.json'));
+
+    const outcome = service.merge(regenerated, afterPut, false);
+
+    expect(outcome).toMatchObject({
+      isChanged: true,
+      isCollectionChanged: false,
+      added: [],
+      changed: ['pets.retrieve'],
+      unchangedCount: 17,
+    });
   });
 });
