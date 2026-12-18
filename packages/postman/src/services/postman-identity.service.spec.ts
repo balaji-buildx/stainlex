@@ -25,9 +25,15 @@ function requestItem(name: string): IPostmanRequestItem {
 
 /** A collection with a root method, a folder and a nested folder. */
 function sampleCollection(): IPostmanCollection {
-  const transactions: IPostmanFolder = { name: 'transactions', item: [requestItem('cards.transactions.list')] };
+  const transactions: IPostmanFolder = {
+    name: 'transactions',
+    item: [requestItem('cards.transactions.list')],
+  };
   return {
-    info: { name: 'Cards API', schema: 'https://schema.getpostman.com/json/collection/v2.1.0/collection.json' },
+    info: {
+      name: 'Cards API',
+      schema: 'https://schema.getpostman.com/json/collection/v2.1.0/collection.json',
+    },
     item: [
       requestItem('ping'),
       { name: 'cards', item: [requestItem('cards.retrieve'), transactions] },
@@ -35,11 +41,16 @@ function sampleCollection(): IPostmanCollection {
   };
 }
 
-const environment: IPostmanEnvironment = { name: 'Production (EU)', values: [{ key: 'baseUrl', value: 'https://x' }] };
+const environment: IPostmanEnvironment = {
+  name: 'Production (EU)',
+  values: [{ key: 'baseUrl', value: 'https://x' }],
+};
 
 /** The folder named `name` among a collection's top-level items. */
 function folderOf(collection: IPostmanCollection, name: string): IPostmanFolder {
-  const found = collection.item.find((item): item is IPostmanFolder => 'item' in item && item.name === name);
+  const found = collection.item.find(
+    (item): item is IPostmanFolder => 'item' in item && item.name === name,
+  );
   if (found === undefined) {
     throw new Error(`no folder ${name}`);
   }
@@ -97,7 +108,10 @@ describe('PostmanIdentityService (F49, task 1406)', () => {
     const run = (): string => {
       const collection = sampleCollection();
       service.applyStableIds(collection);
-      return service.toCollectionFiles({ collection, environments: [environment] }).map((f) => f.content).join('|');
+      return service
+        .toCollectionFiles({ collection, environments: [environment] })
+        .map((f) => f.content)
+        .join('|');
     };
     expect(run()).toBe(run());
   });
@@ -128,7 +142,9 @@ describe('PostmanIdentityService (F49, task 1406)', () => {
     const files = service.toCollectionFiles({ collection, environments: [] });
     expect(files).toHaveLength(1);
     for (const file of files) {
-      expect(() => new PostmanCollectionSchemaService().requireValidCollection(file.content)).not.toThrow();
+      expect(() =>
+        new PostmanCollectionSchemaService().requireValidCollection(file.content),
+      ).not.toThrow();
     }
   });
 

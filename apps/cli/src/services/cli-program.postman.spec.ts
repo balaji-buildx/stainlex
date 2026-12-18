@@ -126,7 +126,12 @@ describe('stainlex postman generate (F49, task 1408)', () => {
 
   it('counts one request, folder and endpoint in the singular', async () => {
     const { stdout } = await runGenerate([], () =>
-      Promise.resolve({ ...generatedOutcome, requestCount: 1, folderCount: 1, endpointsNotInSdk: 1 }),
+      Promise.resolve({
+        ...generatedOutcome,
+        requestCount: 1,
+        folderCount: 1,
+        endpointsNotInSdk: 1,
+      }),
     );
 
     expect(stdout).toContain('1 request in 1 folder; 1 endpoint not in the SDK.\n');

@@ -158,7 +158,10 @@ class RecordingNpmRunner implements IProcessRunner {
       writeFileSync(
         join(packageDirectory, 'package.json'),
         this.behaviour.installedManifestText ??
-          JSON.stringify({ name: 'openapi-to-postmanv2', version: this.behaviour.installedVersion }),
+          JSON.stringify({
+            name: 'openapi-to-postmanv2',
+            version: this.behaviour.installedVersion,
+          }),
       );
     }
     return Promise.resolve(this.toOutcome(this.behaviour.ciExitCode, '', this.behaviour.ciStderr));
@@ -313,7 +316,9 @@ describe('PostmanConverterSetupService (F49, task 1418)', () => {
   });
 
   it('refuses a malformed installed manifest as not the pin', async () => {
-    const runner = new RecordingNpmRunner(converterDirectory, { installedManifestText: '{not json' });
+    const runner = new RecordingNpmRunner(converterDirectory, {
+      installedManifestText: '{not json',
+    });
 
     await expect(createService(runner).setUp(listener)).rejects.toThrow(
       'npm ci installed no readable version of openapi-to-postmanv2, not the pinned 6.4.6.',

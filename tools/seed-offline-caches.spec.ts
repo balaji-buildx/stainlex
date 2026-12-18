@@ -390,7 +390,9 @@ describe('the Postman converter seed', () => {
       const key = seedPostman(root, (step) => ran.push(step), pinned);
       const directory = join(root, '.cache/postman-converter');
       expect(ran).toHaveLength(1);
-      expect(readFileSync(join(directory, 'package-lock.json'), 'utf8')).toBe('{"lockfileVersion":3}');
+      expect(readFileSync(join(directory, 'package-lock.json'), 'utf8')).toBe(
+        '{"lockfileVersion":3}',
+      );
       expect(readFileSync(join(directory, '.seed-key'), 'utf8')).toBe(key);
       expect(key).toBe(computePinnedSetupKey(pinned));
     } finally {
