@@ -96,6 +96,7 @@ describe('requireExpectedFixtures', () => {
     'determinism/python',
     'determinism/go',
     'init/petstore-swagger2',
+    'postman/petstore-swagger2',
   ];
 
   it('accepts the fixed list plus a conformance fixture', () => {
@@ -104,7 +105,7 @@ describe('requireExpectedFixtures', () => {
 
   it('fails when a fixed fixture is missing', () => {
     expect(() => requireExpectedFixtures(['acme/m0', 'conformance/basic'])).toThrow(
-      'missing: acme/m1, readme, endpoints-30, determinism/python, determinism/go, init/petstore-swagger2',
+      'missing: acme/m1, readme, endpoints-30, determinism/python, determinism/go, init/petstore-swagger2, postman/petstore-swagger2',
     );
   });
 

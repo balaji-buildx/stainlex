@@ -174,31 +174,11 @@ jobs:
             .cache/deno
             .cache/deno-dir
           key: ${{ steps.deno-seed-cache.outputs.cache-primary-key }}
-      # The Postman converter specs (F49, task 1419) load the pinned converter offline from `.cache/postman-converter`.
-      # The key is `computePinnedSetupKey` from `@stainlex/postman`'s build, so as for Deno it is read after
-      # `pnpm build`; it is the SHA-256 of the pinned lock, and a miss seeds once, online.
-      - name: Compute the Postman converter seed cache key
-        id: postman-seed-key
-        run: |
-          node --input-type=module -e "
-          import { computePinnedSetupKey } from '@stainlex/postman';
-          console.log('postman=' + computePinnedSetupKey());
-          " >> "$GITHUB_OUTPUT"
-      - name: Restore the Postman converter seed
-        id: postman-seed-cache
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      # The Postman converter specs (F49, task 1419) load the pinned converter offline from `.cache/postman-converter`;
+      # this job saves the seed, the others restore it.
+      - uses: ./.github/actions/setup-postman-converter
         with:
-          path: .cache/postman-converter
-          key: postman-converter-${{ steps.postman-seed-key.outputs.postman }}
-      - name: Seed the Postman converter
-        if: steps.postman-seed-cache.outputs.cache-hit != 'true'
-        run: pnpm seed:postman
-      - name: Save the Postman converter seed
-        if: steps.postman-seed-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: .cache/postman-converter
-          key: ${{ steps.postman-seed-cache.outputs.cache-primary-key }}
+          save: 'true'
       - run: pnpm check:toolchains
       - run: pnpm test
 
@@ -298,24 +278,9 @@ jobs:
       # `f49-postman` (in the `rest` shard) generates with the seeded Postman converter from
       # `.cache/postman-converter`. The key, cache and seed are `build-and-unit`'s, so the seed that job saved is
       # restored here.
-      - name: Compute the Postman converter seed cache key
+      - name: Set up the Postman converter
         if: matrix.shard.name == 'rest'
-        id: postman-seed-key
-        run: |
-          node --input-type=module -e "
-          import { computePinnedSetupKey } from '@stainlex/postman';
-          console.log('postman=' + computePinnedSetupKey());
-          " >> "$GITHUB_OUTPUT"
-      - name: Restore the Postman converter seed
-        if: matrix.shard.name == 'rest'
-        id: postman-seed-cache
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: .cache/postman-converter
-          key: postman-converter-${{ steps.postman-seed-key.outputs.postman }}
-      - name: Seed the Postman converter
-        if: matrix.shard.name == 'rest' && steps.postman-seed-cache.outputs.cache-hit != 'true'
-        run: pnpm seed:postman
+        uses: ./.github/actions/setup-postman-converter
       # `m6-f38-release` (in the `rest` shard) reads pinned reference SDK files (knock-go's CHANGELOG.md) from
       # `test/reference/.cache`. `setup-toolchains` restores that cache for the other jobs; `rest` does not use
       # the action, so it restores the same key here (saved by `build-and-unit`) and fetches on a miss.
@@ -423,28 +388,7 @@ jobs:
       - uses: ./.github/actions/setup-workspace
       - run: pnpm build
       # The `postman/*` fixtures generate offline against the seeded converter (F49, task 1409).
-      - name: Compute the Postman converter seed cache key
-        id: postman-seed-key
-        run: |
-          node --input-type=module -e "
-          import { computePinnedSetupKey } from '@stainlex/postman';
-          console.log('postman=' + computePinnedSetupKey());
-          " >> "$GITHUB_OUTPUT"
-      - name: Restore the Postman converter seed
-        id: postman-seed-cache
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: .cache/postman-converter
-          key: postman-converter-${{ steps.postman-seed-key.outputs.postman }}
-      - name: Seed the Postman converter
-        if: steps.postman-seed-cache.outputs.cache-hit != 'true'
-        run: pnpm seed:postman
-      - name: Save the Postman converter seed
-        if: steps.postman-seed-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: .cache/postman-converter
-          key: ${{ steps.postman-seed-cache.outputs.cache-primary-key }}
+      - uses: ./.github/actions/setup-postman-converter
       - name: Write the determinism manifest
         shell: bash
         run: node tools/hash-build-output.mjs --out determinism --os ${{ runner.os }}
