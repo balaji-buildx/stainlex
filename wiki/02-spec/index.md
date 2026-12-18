@@ -148,7 +148,7 @@ documented key at exactly one owning feature.
 | **F46** | [Stainless migration](f46-stainless-migration.md) | platform | 2 | in-progress |
 | **F47** | [stainlex MCP server](f47-stainlex-mcp.md) | platform | 3 | specified |
 | **F48** | [stainlex monitor](f48-stainlex-monitor.md) | platform | 3 | specified |
-| **F49** | [Postman collection generation and sync](f49-postman-collection.md) | platform | 3 | specified |
+| **F49** | [Postman collection generation and sync](f49-postman-collection.md) | platform | 3 | in-progress |
 
 ---
 
