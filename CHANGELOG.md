@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.0](https://github.com/stainlexhq/stainlex/compare/v0.1.5...v0.2.0) (2026-12-18)
+
+
+### Features
+
+* **postman:** stainlex postman setup, generate and push keep a Postman collection in step with the spec ([3972576](https://github.com/stainlexhq/stainlex/commit/39725763033da35eac16552475b97576a9f46816))
+
 ## [0.1.5](https://github.com/stainlexhq/stainlex/compare/v0.1.4...v0.1.5) (2026-12-17)
 
 
