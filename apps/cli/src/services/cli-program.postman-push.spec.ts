@@ -138,6 +138,7 @@ function moduleOverRecordingRequester(sent: IMonitorHttpRequest[]): Push {
       },
     },
     timer: { wait: () => Promise.resolve() },
+    modelNamingService: { toPascalCase: (name) => name, toCamelCase: (name) => name },
     diagnosticsModule: createDiagnosticsModule(),
     loadApiModel: { load: refuse },
     converter: { convert: refuse },
@@ -362,6 +363,29 @@ describe('stainlex postman push (F49, task 1412)', () => {
 
     expect(wouldCreate.stdout).toBe('Would create in workspace ws-1 with 2 requests.\n');
     expect(upToDate.stdout).toBe('12-abc is already up to date.\n');
+  });
+
+  it('prints the kept-request warning when nothing else changed, and counts one request in the singular (final review)', async () => {
+    const keptWarning: IDiagnostic = {
+      code: 'Postman/RequestKept',
+      severity: DiagnosticSeverity.warning,
+      message:
+        'The remote request "legacy.ping" (GET /ping) matches no generated request; it is kept.',
+      location: { spec: null, config: null, surface: null },
+      target: null,
+      fix: null,
+    };
+
+    const upToDate = await runPush(['--collection', '12-abc'], () =>
+      Promise.resolve({ ...updatedOutcome, isChanged: false, diagnostics: [keptWarning] }),
+    );
+    const created = await runPush(['--create', '--workspace', 'ws-1'], () =>
+      Promise.resolve({ ...createdOutcome, added: ['pets.list'] }),
+    );
+
+    expect(upToDate.stdout).toContain('12-abc is already up to date.');
+    expect(upToDate.stdout).toContain('Postman/RequestKept');
+    expect(created.stdout).toContain('in workspace ws-1 with 1 request.');
   });
 
   it('keeps the RequestKept Warnings under --format json, on stderr (fix round 1, I1)', async () => {

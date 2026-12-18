@@ -5,6 +5,7 @@ import type { IPostmanPushOutcome } from '@stainlex/postman';
 import { OutputFormat } from '../enums/output-format.enum.js';
 import type { IPostmanPushJsonReport } from '../interfaces/i-postman-push-json-report.js';
 import type { DiagnosticsReporterService } from './diagnostics-reporter.service.js';
+import { formatCount } from './format-count.function.js';
 
 /**
  * Prints what `postman push` did (F49, design 2 §5.1, §6), through the one reporter that writes to stdout and stderr.
@@ -54,11 +55,15 @@ export class PostmanPushReporterService {
    * @param outcome - what push did.
    * @param isDryRun - whether `--dry-run` is on.
    * @returns a line per request added, changed or removed, `Collection settings or folders changed.` when the push
-   *   changes them, the summary, then the findings; one line when nothing changed.
+   *   changes them, the summary, then the findings; when nothing changed, the up-to-date line then the findings (a kept
+   *   request warns even when nothing else changed).
    */
   private toUpdateLines(outcome: IPostmanPushOutcome, isDryRun: boolean): string[] {
+    const findings = outcome.diagnostics.map((diagnostic) =>
+      this.diagnosticsReporterService.renderDiagnostic(diagnostic),
+    );
     if (!outcome.isChanged) {
-      return [`${outcome.collectionUid ?? ''} is already up to date.`];
+      return [`${outcome.collectionUid ?? ''} is already up to date.`, ...findings];
     }
     const counts = [
       `${String(outcome.added.length)} added`,
@@ -73,9 +78,7 @@ export class PostmanPushReporterService {
       ...outcome.removed.map((name) => `removed ${name}`),
       ...(outcome.isCollectionChanged ? ['Collection settings or folders changed.'] : []),
       `${isDryRun ? 'Would push' : 'Pushed'} to ${outcome.collectionUid ?? ''}: ${counts}.`,
-      ...outcome.diagnostics.map((diagnostic) =>
-        this.diagnosticsReporterService.renderDiagnostic(diagnostic),
-      ),
+      ...findings,
     ];
   }
 
@@ -87,12 +90,12 @@ export class PostmanPushReporterService {
    * @returns the new UID and the variable to keep it in; under `--dry-run`, the workspace it would create in.
    */
   private toCreateLines(outcome: IPostmanPushOutcome, workspaceId: string): string[] {
-    const requestCount = String(outcome.added.length);
+    const requestCount = formatCount(outcome.added.length, 'request');
     if (outcome.created === null) {
-      return [`Would create in workspace ${workspaceId} with ${requestCount} requests.`];
+      return [`Would create in workspace ${workspaceId} with ${requestCount}.`];
     }
     return [
-      `Created ${outcome.created.uid} in workspace ${workspaceId} with ${requestCount} requests.`,
+      `Created ${outcome.created.uid} in workspace ${workspaceId} with ${requestCount}.`,
       `Set POSTMAN_COLLECTION_UID to ${outcome.created.uid} for the next push.`,
     ];
   }

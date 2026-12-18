@@ -13,7 +13,7 @@ import { PostmanReporterService } from './postman-reporter.service.js';
 import { PostmanPushCommandService } from './postman-push-command.service.js';
 
 /**
- * Adds the `stainlex postman` command group to the program (F49, design §2.4): `setup` and `generate` so far.
+ * Adds the `stainlex postman` command group to the program (F49, design §2.4): `setup`, `generate` and `push`.
  *
  * @remarks
  * Every subcommand calls `IStainlexCore.postman`. A refusal is a `DomainException` (`Postman/ConverterSetupFailed`

@@ -5,6 +5,7 @@ import type { IPostmanGenerateOutcome } from '@stainlex/postman';
 import { OutputFormat } from '../enums/output-format.enum.js';
 import type { IPostmanGenerateJsonReport } from '../interfaces/i-postman-generate-json-report.js';
 import type { DiagnosticsReporterService } from './diagnostics-reporter.service.js';
+import { formatCount } from './format-count.function.js';
 
 /**
  * Prints what `postman generate` did (F49), through the one reporter that writes to stdout and stderr.
@@ -39,7 +40,7 @@ export class PostmanReporterService {
     const summary = outcome.isFailing
       ? []
       : [
-          `${this.countOf(outcome.requestCount, 'request')} in ${this.countOf(outcome.folderCount, 'folder')}; ${this.countOf(outcome.endpointsNotInSdk, 'endpoint')} not in the SDK.`,
+          `${formatCount(outcome.requestCount, 'request')} in ${formatCount(outcome.folderCount, 'folder')}; ${formatCount(outcome.endpointsNotInSdk, 'endpoint')} not in the SDK.`,
         ];
     const lines = [
       ...outcome.files.map((path) => `${verb} ${path}`),
@@ -49,17 +50,6 @@ export class PostmanReporterService {
     if (lines.length > 0) {
       reporter.writeOut(`${lines.join('\n')}\n`);
     }
-  }
-
-  /**
-   * A count with its noun, singular for one.
-   *
-   * @param count - the count.
-   * @param noun - the singular noun.
-   * @returns such as `1 request` or `4 requests`.
-   */
-  private countOf(count: number, noun: string): string {
-    return `${String(count)} ${noun}${count === 1 ? '' : 's'}`;
   }
 
   /**
