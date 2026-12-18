@@ -5,44 +5,7 @@
 
 ### Features
 
-* **cli:** stainlex postman generate (F49) ([6abb10d](https://github.com/stainlexhq/stainlex/commit/6abb10d16e0d5f351a590855b31e8a218a5a8200))
-* **cli:** stainlex postman push (F49) ([7a8c408](https://github.com/stainlexhq/stainlex/commit/7a8c408067bc3f11707652fae20ec6c217f087a0))
-* **postman:** add the @stainlex/postman package (F49) ([dfe02fa](https://github.com/stainlexhq/stainlex/commit/dfe02fafd730182563434f7a6619a7f18eb77b8c))
-* **postman:** collection auth and environment files (F49) ([a3af2b1](https://github.com/stainlexhq/stainlex/commit/a3af2b1d5fdfbbbb889e98f4b621beef5864834b))
-* **postman:** collection v2.1 types and schema (F49) ([c8808bc](https://github.com/stainlexhq/stainlex/commit/c8808bce888f1470f032e7d072b930c5da038545))
-* **postman:** convert with openapi-to-postmanv2, seeded (F49) ([7b40fa1](https://github.com/stainlexhq/stainlex/commit/7b40fa1a45da36d50e03c464170694a10159ff1f))
-* **postman:** index the SDK's methods and match requests (F49) ([878d850](https://github.com/stainlexhq/stainlex/commit/878d850e94164f1499609a362368ec4a3c4eb20d))
-* **postman:** merge a push into the remote collection (F49) ([d0f11b5](https://github.com/stainlexhq/stainlex/commit/d0f11b5608066bee1646402543583eedec1f4139))
-* **postman:** shape the collection like the SDK (F49) ([c438cd5](https://github.com/stainlexhq/stainlex/commit/c438cd54e4942d2c817dbdc421599dce61bc7d23))
-* **postman:** stable IDs and bytes (F49) ([7d648f2](https://github.com/stainlexhq/stainlex/commit/7d648f283258aeb665b25a847553b384016e3a7c))
-* **postman:** stainlex postman setup installs the pinned converter (F49) ([3863373](https://github.com/stainlexhq/stainlex/commit/38633734c0385a3b67f8c898325780d5b1fdceb3))
 * **postman:** stainlex postman setup, generate and push keep a Postman collection in step with the spec ([3972576](https://github.com/stainlexhq/stainlex/commit/39725763033da35eac16552475b97576a9f46816))
-* **postman:** stainlex postman setup, generate and push keep a Postman collection in step with the spec ([d6e7511](https://github.com/stainlexhq/stainlex/commit/d6e751120e9cf914a5ea8feb27243975b31234a2))
-* **postman:** the Postman API client (F49) ([09fb289](https://github.com/stainlexhq/stainlex/commit/09fb289dc5ee95932547a89b01abf35530cf3133))
-* **postman:** wire generate to the real pipeline (F49) ([33d838f](https://github.com/stainlexhq/stainlex/commit/33d838f989fe4c1adf808f959bb06e6c10a485b0))
-
-
-### Bug Fixes
-
-* **cli:** keep RequestKept warnings under --format json, empty --collection unset (F49) ([654e120](https://github.com/stainlexhq/stainlex/commit/654e1202f9055b37ef11f56ccbb564e96cec230c))
-* **cli:** say when only collection settings or folders changed (F49) ([fc2d4a1](https://github.com/stainlexhq/stainlex/commit/fc2d4a1524e5ecc3b02ddfa13986bc66125a3b67))
-* **cli:** show kept-request warnings when push finds nothing to change (F49) ([3886ac7](https://github.com/stainlexhq/stainlex/commit/3886ac73037fcf582ff84b3ebe405ed11691e1af))
-* **core:** share one ModelNamingService and one HTTP requester with the Postman module (F49) ([b22c44f](https://github.com/stainlexhq/stainlex/commit/b22c44f2a34b6f42771a90fbc33ce5a43b1720a7))
-* **postman:** accept any auth type on team-owned remote items (F49) ([7ffd29f](https://github.com/stainlexhq/stainlex/commit/7ffd29fb9ff72ddf303b438f13b59127c22c06f1))
-* **postman:** announce the registry npm will use, typed setup failures (F49) ([806d0c3](https://github.com/stainlexhq/stainlex/commit/806d0c37b59cb1051e5b84ae9c3acbc4599b9a6f))
-* **postman:** blank Retry-After and long error names (F49) ([ee3ca98](https://github.com/stainlexhq/stainlex/commit/ee3ca98316d30737e7cdc2465661a187fceafba5))
-* **postman:** compare against Postman's normalised collection (F49) ([5e31057](https://github.com/stainlexhq/stainlex/commit/5e31057e9c5455e2fd0b499f67ecece3c3658874))
-* **postman:** compare only stainlex-owned fields when merging, keep folder scripts, strip uids (F49) ([46ddb51](https://github.com/stainlexhq/stainlex/commit/46ddb51b205c2ad4b182f78d55a6a664783d1fd7))
-* **postman:** detect a changed request description (F49) ([15a929b](https://github.com/stainlexhq/stainlex/commit/15a929bf3bae63270b8ed5fd9583cd294eded24f))
-* **postman:** determinism list checks and one converter seed step (F49) ([455bbcc](https://github.com/stainlexhq/stainlex/commit/455bbccd527641ec941a8db721ab040edd7a1d05))
-* **postman:** generate review touch-ups (F49) ([7bc7ba5](https://github.com/stainlexhq/stainlex/commit/7bc7ba5726186cbdf3382371e713a1e947efdf83))
-* **postman:** ignore info.schema when comparing collections (F49) ([384bfcb](https://github.com/stainlexhq/stainlex/commit/384bfcb179215efbb9db7321f43649aef5823b46))
-* **postman:** ignore Postman-owned example IDs on push, load ajv-draft-04 under both resolutions (F49) ([053cae9](https://github.com/stainlexhq/stainlex/commit/053cae9eacde0bf37573cdc59dd092e46f0f2ff2))
-* **postman:** inherit the kept root auth, environment IDs per API, auth variable edge cases (F49) ([a240cfe](https://github.com/stainlexhq/stainlex/commit/a240cfe2908ae6a2146f7b101104646f17970550))
-* **postman:** register ConversionFailed, tell document faults from converter faults (F49) ([b6a8662](https://github.com/stainlexhq/stainlex/commit/b6a8662b60eb2729ea6ff9fe865b2df55cd6a024))
-* **postman:** seed the converter for the e2e shard (F49) ([74fe2e3](https://github.com/stainlexhq/stainlex/commit/74fe2e3bc3f47479f348e9a6e07eb38597da7912))
-* **postman:** ship the v2.1 schema in the CLI (F49) ([b072dab](https://github.com/stainlexhq/stainlex/commit/b072dab9e0d85f02bd93e9af437637b0171e2cb3))
-* **postman:** tell hidden methods, unconfigured endpoints and key faults apart (F49) ([2aa6b69](https://github.com/stainlexhq/stainlex/commit/2aa6b69555ce6f8050af604fa78d69c41497b6bd))
 
 ## [0.1.5](https://github.com/stainlexhq/stainlex/compare/v0.1.4...v0.1.5) (2026-12-17)
 
