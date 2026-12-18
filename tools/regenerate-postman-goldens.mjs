@@ -11,12 +11,14 @@ import { cpSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { listDeterminismFixtures } from '../test/support/determinism-fixtures.mts';
+import {
+  listDeterminismFixtures,
+  resolvePostmanGoldenDirectory,
+} from '../test/support/determinism-fixtures.mts';
 import { generatePostmanFixture } from './lib/postman-fixture-generation.mjs';
 
 const repositoryRoot = fileURLToPath(new URL('..', import.meta.url));
 const cliPath = join(repositoryRoot, 'apps/cli/dist/main.js');
-const postmanPrefix = 'postman/';
 const scratchRoot = mkdtempSync(join(tmpdir(), 'stainlex-postman-goldens-'));
 
 try {
@@ -27,12 +29,7 @@ try {
     const workingDirectory = join(scratchRoot, fixture.name.replaceAll('/', '-'));
     cpSync(fixture.directory, workingDirectory, { recursive: true });
     const generated = generatePostmanFixture(cliPath, fixture, workingDirectory);
-    const expected = join(
-      repositoryRoot,
-      'test/fixtures/postman',
-      fixture.name.slice(postmanPrefix.length),
-      'expected',
-    );
+    const expected = resolvePostmanGoldenDirectory(repositoryRoot, fixture);
     rmSync(expected, { recursive: true, force: true });
     mkdirSync(expected, { recursive: true });
     cpSync(generated, expected, { recursive: true });

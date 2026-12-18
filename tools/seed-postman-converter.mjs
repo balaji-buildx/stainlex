@@ -10,6 +10,8 @@
 // marker holding the SHA-256 of the lock's bytes (no newline), so setup and the loader trust it as installed. The key is
 // `computePinnedSetupKey` from `@stainlex/postman`, the one function setup and the loader compare the marker with.
 //
+// Needs `pnpm build` first.
+//
 // Usage: node tools/seed-postman-converter.mjs      (or `pnpm seed:postman`)
 
 import { copyFileSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';

@@ -1,6 +1,6 @@
 import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { basename, join } from 'node:path';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import type { IMonitorBuildSource } from '@stainlex/monitor';
@@ -8,7 +8,10 @@ import { afterAll, describe, expect, it } from 'vitest';
 
 import { createStainlexCore } from '../../../core/src/core.module.js';
 import type { ICoreOptions } from '../../../core/src/interfaces/i-core-options.js';
-import { listDeterminismFixtures } from '../../../../test/support/determinism-fixtures.mjs';
+import {
+  listDeterminismFixtures,
+  resolvePostmanGoldenDirectory,
+} from '../../../../test/support/determinism-fixtures.mjs';
 import type { IFixtureSource } from '../../../../test/support/interfaces/i-determinism-manifest.js';
 import { OpenApiToPostmanCollectionConverter } from './openapi-to-postman.collection-converter.js';
 import { PostmanCollectionSchemaService } from './postman-collection-schema.service.js';
@@ -30,16 +33,6 @@ const fixedOptions: ICoreOptions = {
   clock: { now: () => new Date(0) },
   random: { nextFloat: () => 0.5 },
 };
-
-/**
- * Returns the directory holding a fixture's goldens.
- *
- * @param fixture - the fixture.
- * @returns `test/fixtures/postman/<fixture>/expected`.
- */
-function resolveGoldenDirectory(fixture: IFixtureSource): string {
-  return join(repositoryRoot, 'test/fixtures/postman', basename(fixture.name), 'expected');
-}
 
 /**
  * Generates a fixture's collection and environments through the real pipeline and the seeded converter.
@@ -103,7 +96,7 @@ describe('postman goldens (F49, task 1409)', () => {
     'matches the golden for %s',
     async (_name, fixture) => {
       const generated = await generate(fixture, scratchRoot);
-      const expected = resolveGoldenDirectory(fixture);
+      const expected = resolvePostmanGoldenDirectory(repositoryRoot, fixture);
 
       expect(listFileNames(generated)).toEqual(listFileNames(expected));
       for (const fileName of listFileNames(expected)) {
@@ -118,7 +111,7 @@ describe('postman goldens (F49, task 1409)', () => {
   it('validates every golden against the v2.1 schema', () => {
     const schema = new PostmanCollectionSchemaService();
     for (const fixture of fixtures) {
-      const expected = resolveGoldenDirectory(fixture);
+      const expected = resolvePostmanGoldenDirectory(repositoryRoot, fixture);
       const collections = listFileNames(expected).filter((name) =>
         name.endsWith('.postman_collection.json'),
       );

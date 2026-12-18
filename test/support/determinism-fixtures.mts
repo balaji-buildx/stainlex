@@ -1,5 +1,5 @@
 import { readdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 
 import type { IFixtureSource } from './interfaces/i-determinism-manifest.ts';
 
@@ -71,4 +71,19 @@ export function listDeterminismFixtures(repositoryRoot: string): IFixtureSource[
     },
     ...postmanFixtures,
   ];
+}
+
+/**
+ * Returns the directory holding a `postman/*` fixture's goldens: the one place the path is derived, for the golden
+ * spec and `tools/regenerate-postman-goldens.mjs`.
+ *
+ * @param repositoryRoot - the repository's absolute path.
+ * @param fixture - a fixture of the `postman` target.
+ * @returns `test/fixtures/postman/<fixture>/expected`.
+ */
+export function resolvePostmanGoldenDirectory(
+  repositoryRoot: string,
+  fixture: IFixtureSource,
+): string {
+  return join(repositoryRoot, 'test/fixtures/postman', basename(fixture.name), 'expected');
 }

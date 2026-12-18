@@ -8,11 +8,13 @@ import { join } from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 
+import { seededConverterCachePath } from '@stainlex/postman';
+
 /** The repository root, from `tools/lib/`. */
 const repositoryRoot = fileURLToPath(new URL('../..', import.meta.url));
 
 /** The converter `pnpm seed:postman` installs. */
-const seededConverterDirectory = join(repositoryRoot, '.cache/postman-converter');
+const seededConverterDirectory = join(repositoryRoot, seededConverterCachePath);
 
 /** Generating a collection is a few seconds; this is generous. */
 const generateTimeoutMs = 240_000;

@@ -1,4 +1,4 @@
-import { mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -61,6 +61,15 @@ function runPush(args: readonly string[], key: string = apiKey): ReturnType<type
   );
 }
 
+/**
+ * Asserts the API key is in nothing a run printed.
+ *
+ * @param run - how a CLI run ended.
+ */
+function expectNoApiKey(run: Awaited<ReturnType<typeof runCli>>): void {
+  expect(`${run.stdout}${run.stderr}`).not.toContain(apiKey);
+}
+
 describe('stainlex postman generate and push, against a fake Postman API (F49, task 1413)', () => {
   beforeAll(async () => {
     converterEnvironment = { STAINLEX_POSTMAN_CONVERTER_DIR: requireSeeded() };
@@ -96,6 +105,7 @@ describe('stainlex postman generate and push, against a fake Postman API (F49, t
 
       const created = await runPush(['--create', '--workspace', workspaceId]);
       expect(created.exitCode).toBe(0);
+      expectNoApiKey(created);
       const [createdUid] = api.listCollectionUids(workspaceId);
       expect(createdUid).toBeDefined();
       collectionUid = createdUid ?? '';
@@ -109,9 +119,16 @@ describe('stainlex postman generate and push, against a fake Postman API (F49, t
       for (const attempt of [1, 2]) {
         const pushed = await runPush(['--collection', collectionUid]);
         expect(pushed.exitCode, `push ${attempt}`).toBe(0);
+        expectNoApiKey(pushed);
         expect(JSON.parse(pushed.stdout)).toMatchObject({ added: [], changed: [], removed: [] });
       }
       expect(api.requests.map(({ method }) => method)).toEqual(['POST', 'GET', 'GET']);
+      for (const fileName of readdirSync(join(projectDirectory, collectionDirectory))) {
+        expect(
+          readFileSync(join(projectDirectory, collectionDirectory, fileName), 'utf8'),
+          fileName,
+        ).not.toContain(apiKey);
+      }
     },
     testTimeoutMs,
   );
@@ -123,6 +140,7 @@ describe('stainlex postman generate and push, against a fake Postman API (F49, t
       api.scriptFailures('GET', rateLimitedFailure(1));
       const pushed = await runPush(['--collection', collectionUid]);
       expect(pushed.exitCode).toBe(0);
+      expectNoApiKey(pushed);
       expect(api.requests.slice(requestsBefore).map(({ method }) => method)).toEqual([
         'GET',
         'GET',
@@ -142,6 +160,7 @@ describe('stainlex postman generate and push, against a fake Postman API (F49, t
       );
       expect(denied.stderr).toContain('the API key is wrong or revoked');
       expect(`${denied.stdout}${denied.stderr}`).not.toContain('a-wrong-key');
+      expectNoApiKey(denied);
     },
     testTimeoutMs,
   );
