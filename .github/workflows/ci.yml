@@ -422,6 +422,29 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup-workspace
       - run: pnpm build
+      # The `postman/*` fixtures generate offline against the seeded converter (F49, task 1409).
+      - name: Compute the Postman converter seed cache key
+        id: postman-seed-key
+        run: |
+          node --input-type=module -e "
+          import { computePinnedSetupKey } from '@stainlex/postman';
+          console.log('postman=' + computePinnedSetupKey());
+          " >> "$GITHUB_OUTPUT"
+      - name: Restore the Postman converter seed
+        id: postman-seed-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .cache/postman-converter
+          key: postman-converter-${{ steps.postman-seed-key.outputs.postman }}
+      - name: Seed the Postman converter
+        if: steps.postman-seed-cache.outputs.cache-hit != 'true'
+        run: pnpm seed:postman
+      - name: Save the Postman converter seed
+        if: steps.postman-seed-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .cache/postman-converter
+          key: ${{ steps.postman-seed-cache.outputs.cache-primary-key }}
       - name: Write the determinism manifest
         shell: bash
         run: node tools/hash-build-output.mjs --out determinism --os ${{ runner.os }}

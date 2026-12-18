@@ -133,12 +133,15 @@ describe('parseDeterminismManifest', () => {
 
 describe('hash-build-output --cli', () => {
   /**
-   * A stand-in CLI: for every command it writes `out/marker.txt` in the working directory and prints
-   * the JSON report of one written target, so the tool hashes exactly what this bin produced.
+   * A stand-in CLI: for every command it writes `out/marker.txt` (and `postman/marker.txt`, where
+   * `postman generate` writes) in the working directory and prints the JSON report of one written
+   * target, so the tool hashes exactly what this bin produced.
    */
   const fakeCliSource = `import { mkdirSync, writeFileSync } from 'node:fs';
 mkdirSync('out', { recursive: true });
 writeFileSync('out/marker.txt', 'written by the given cli');
+mkdirSync('postman', { recursive: true });
+writeFileSync('postman/marker.txt', 'written by the given cli');
 console.log(JSON.stringify({ error: null, writtenTargets: [{ target: 'typescript', outputPath: 'out', fileCount: 1 }], failedTargets: [] }));
 `;
 
