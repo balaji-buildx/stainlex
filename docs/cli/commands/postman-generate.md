@@ -47,9 +47,18 @@ Write the collection into `postman/`:
 
 ```sh
 $ stainlex postman generate
-Wrote postman/acme.postman_collection.json
-Wrote postman/acme.production.postman_environment.json
-12 requests in 4 folders; 2 endpoints not in the SDK.
+Wrote postman/monitor-cards-api.postman_collection.json
+Wrote postman/monitor-cards-api.production.postman_environment.json
+4 requests in 3 folders; 2 endpoints not in the SDK.
+```
+
+List the files without writing them:
+
+```sh
+$ stainlex postman generate --dry-run
+Would write postman/monitor-cards-api.postman_collection.json
+Would write postman/monitor-cards-api.production.postman_environment.json
+4 requests in 3 folders; 2 endpoints not in the SDK.
 ```
 
 ## Exit codes

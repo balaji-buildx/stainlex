@@ -25,9 +25,6 @@ The CLI reads its environment in one place. An empty value counts as unset, exce
 | `STAINLEX_DENO_DIR` | `<cache>/deno-dir` | Deno's module cache, seeded by `monitor setup`. | `monitor run`, `monitor daemon`, `monitor serve` with script steps; `monitor bundle` |
 | `STAINLEX_DENO_RELEASE_URL` | The pinned release URL. | A mirror to download the Deno zip from. The zip is still checked against its pinned SHA-256. | `monitor setup` |
 | `NPM_CONFIG_REGISTRY` | Unset: npm's own registry. | The registry that `deno cache` fetches the script libraries from, and that npm installs the Postman converter from. | `monitor setup`, `postman setup` |
-| `STAINLEX_POSTMAN_CONVERTER_DIR` | `<cache>/postman-converter/<pinned version>` | Where `postman setup` installs the pinned Postman converter, and where `postman generate` loads it from. | `postman setup`, `postman generate` |
-| `POSTMAN_API_KEY` | Set by `--api-key-env`. | The Postman API key, sent only in the `X-API-Key` header and never printed. If it is missing, the command exits 2 with `Postman/ApiKeyMissing` before any request. | `postman push` |
-| `POSTMAN_COLLECTION_UID` | Unset. | The collection `postman push` updates when `--collection` is absent. | `postman push` |
 | `STAINLEX_TOOLCHAIN_DENO` | `<cache>/deno/<pinned version>/<platform>/deno`, then `PATH`. | The Deno executable. | `monitor run` with scripts, `monitor bundle` |
 | `PORT` | `8080` | The port `monitor serve` listens on when `--port` is absent. A value that is not an integer from 0 to 65535 falls back to 8080. | `monitor serve` |
 | `STAINLEX_MONITOR_ENVIRONMENT` | Unset: each check uses its own. | The one named environment `monitor serve` runs every check against. | `monitor serve` |
@@ -48,6 +45,15 @@ The CLI does not read these.
 
 - `STAINLEX_MONITOR_STATE` and `STAINLEX_MONITOR_REPORTS`: the Cloud Run Dockerfile that `monitor init --target gcp-cloud-run` writes expands them into the flags of `monitor serve`.
 - `STAINLEX_MONITOR_BUCKET`, `STAINLEX_MONITOR_DB`, `STAINLEX_MONITOR_REPORT_BUCKET` and `STAINLEX_MONITOR_REPORT_BUCKET_NAME`: read by the generated Lambda and Workers entries.
+
+## Postman
+
+| Variable | Default | Meaning | Commands |
+|---|---|---|---|
+| `STAINLEX_POSTMAN_CONVERTER_DIR` | `<cache>/postman-converter/<pinned version>` | Where `postman setup` installs the pinned Postman converter, and where `postman generate` loads it from. | `postman setup`, `postman generate` |
+| `NPM_CONFIG_REGISTRY` | Unset: npm's own registry. | The registry npm installs the converter from. Also listed under Monitor. | `postman setup` |
+| `POSTMAN_API_KEY` | Set by `--api-key-env`. | The Postman API key, sent only in the `X-API-Key` header and never printed. If it is missing, the command exits 2 with `Postman/ApiKeyMissing` before any request. | `postman push` |
+| `POSTMAN_COLLECTION_UID` | Unset. | The collection `postman push` updates when `--collection` is absent. | `postman push` |
 
 ## See also
 

@@ -19,4 +19,10 @@ Each guide takes the same example checks from your machine to a schedule on one 
 
 The example checks are in [`monitors/`](monitors/), and the script-free set for Workers in [`monitors-workers/`](monitors-workers/).
 
+## Postman
+
+| Guide | What it does |
+|---|---|
+| [Keep a Postman collection up to date from GitHub Actions](postman.md) | generates the collection from your spec and pushes it to Postman when a release is published |
+
 For every command and flag, see the [CLI reference](../index.md).
