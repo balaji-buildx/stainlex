@@ -1,11 +1,6 @@
 import { resolve } from 'node:path';
 
-import {
-  GlobalMonotonicClock,
-  GlobalTimer,
-  type IMonitorBuildSource,
-  NodeHttpRequester,
-} from '@stainlex/monitor';
+import { GlobalTimer, type IMonitorBuildSource } from '@stainlex/monitor';
 import {
   createPostmanModule,
   type IPostmanApiModelLoad,
@@ -25,7 +20,7 @@ import { ToolchainService } from './services/toolchain.service.js';
 /**
  * Binds `postman` (F49, design §2.4): the Postman module over its ports, the shared services and the SDK-model loader.
  *
- * @param pipelineParts - the one child-process service and diagnostics module.
+ * @param pipelineParts - the one child-process service, diagnostics module, naming service and HTTP requester.
  * @param buildService - builds the SDK model `generate` reads.
  * @param options - the spec-only `postmanPartOverrides`.
  * @returns the pipeline field.
@@ -44,7 +39,8 @@ export function createPostmanMethods(
   const envService = new EnvService();
   const converterDirectory = resolve(envService.resolvePostmanConverterDirectory());
   const parts: IPostmanModuleParts = {
-    httpRequester: new NodeHttpRequester(new GlobalMonotonicClock()),
+    httpRequester: pipelineParts.httpRequester,
+    modelNamingService: pipelineParts.modelNamingService,
     timer: new GlobalTimer(),
     diagnosticsModule: pipelineParts.diagnosticsModule,
     loadApiModel: { load: (source) => loadPostmanApiModel(buildService, source) },

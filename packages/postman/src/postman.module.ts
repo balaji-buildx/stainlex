@@ -1,5 +1,3 @@
-import { ModelNamingService } from '@stainlex/sdk-model';
-
 import type { IPostmanModule } from './interfaces/i-postman-module.js';
 import type { IPostmanModuleParts } from './interfaces/i-postman-module-parts.js';
 import { PostmanAuthService } from './services/postman-auth.service.js';
@@ -31,7 +29,7 @@ export function createPostmanModule(parts: IPostmanModuleParts): IPostmanModule 
   const requestMatchService = new PostmanRequestMatchService();
   const identityService = new PostmanIdentityService();
   const authService = new PostmanAuthService(
-    new ModelNamingService(),
+    parts.modelNamingService,
     new PostmanSchemeAuthService(),
   );
   const collectionService = new PostmanCollectionService(parts, {

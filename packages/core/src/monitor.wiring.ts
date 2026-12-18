@@ -11,7 +11,6 @@ import {
   type IMonitorApiModel,
   type IMonitorBuildSource,
   type IMonitorModuleParts,
-  NodeHttpRequester,
   NodeMonitorFileSource,
   JsonFileMonitorStateStore,
   WebhookSlackNotifier,
@@ -55,7 +54,7 @@ export function createMonitorMethods(
 ): Pick<IStainlexCore, 'monitor'> {
   const overrides = options.monitorPartOverrides ?? {};
   const monotonicClock = new GlobalMonotonicClock();
-  const httpRequester = overrides.httpRequester ?? new NodeHttpRequester(monotonicClock);
+  const httpRequester = overrides.httpRequester ?? pipelineParts.httpRequester;
   const validatorSource = new AjvCompilingValidatorSource();
   const gcsClient = new JsonApiGcsObjectClient(
     httpRequester,

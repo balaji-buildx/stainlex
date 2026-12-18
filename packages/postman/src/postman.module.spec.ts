@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { createDiagnosticsModule } from '@stainlex/diagnostics';
+import { ModelNamingService } from '@stainlex/sdk-model';
 import { NodeFileSystem } from '@stainlex/writer-kit';
 import { describe, expect, it } from 'vitest';
 
@@ -41,6 +42,7 @@ describe('createPostmanModule (F49, task 1401)', () => {
     const parts: IPostmanModuleParts = {
       httpRequester: { send: () => Promise.reject(new Error('unused')) },
       timer: { wait: () => Promise.resolve() },
+      modelNamingService: new ModelNamingService(),
       diagnosticsModule: createDiagnosticsModule(),
       loadApiModel: {
         load: () => Promise.resolve({ apiModel: null, diagnostics: [], enabledTargets: [] }),
@@ -81,6 +83,7 @@ describe('createPostmanModule (F49, task 1401)', () => {
           Promise.resolve({ status: 200, headers: {}, body: created, timeMs: 1, failure: null }),
       },
       timer: { wait: () => Promise.resolve() },
+      modelNamingService: new ModelNamingService(),
       diagnosticsModule: createDiagnosticsModule(),
       loadApiModel: { load: () => refuse('loadApiModel') },
       converter: { convert: () => refuse('converter') },

@@ -6,12 +6,12 @@ import {
   type ISdkModel,
   type ISecurityRequirementModel,
   type ISecuritySchemeModel,
-  type ModelNamingService,
 } from '@stainlex/sdk-model';
 
 import type { IPostmanAuth } from '../interfaces/i-postman-auth.js';
 import type { IPostmanAuthScope } from '../interfaces/i-postman-auth-scope.js';
 import type { IPostmanAuthVariable } from '../interfaces/i-postman-auth-variable.js';
+import type { IPostmanNamingService } from '../interfaces/i-postman-naming-service.js';
 import type { IPostmanMethodEntry } from '../interfaces/i-postman-method-entry.js';
 import type { IPostmanCollection } from '../interfaces/i-postman-collection.js';
 import type { IPostmanRequest } from '../interfaces/i-postman-request.js';
@@ -43,7 +43,7 @@ export class PostmanAuthService {
    * @param postmanSchemeAuthService - writes one scheme's auth.
    */
   constructor(
-    private readonly modelNamingService: ModelNamingService,
+    private readonly modelNamingService: IPostmanNamingService,
     private readonly postmanSchemeAuthService: PostmanSchemeAuthService,
   ) {}
 

@@ -5,18 +5,21 @@ import type { IFileSystem, IProcessRunner, IToolchain } from '@stainlex/writer-k
 import type { ICollectionConverter } from '../ports/collection-converter.port.js';
 import type { IPostmanApiModelLoader } from './i-postman-api-model-loader.js';
 import type { IPostmanConverterSetupEnvironment } from './i-postman-converter-setup-environment.js';
+import type { IPostmanNamingService } from './i-postman-naming-service.js';
 
 /**
  * Everything `createPostmanModule` is built from (F49, design §2.4): the ports bound to their adapters and the
  * shared services core passes in.
  *
  * @remarks
- * Core's `postman.wiring.ts` binds every part, building its own `NodeHttpRequester` over the monitor's adapter; a spec
+ * Core's `postman.wiring.ts` binds every part and reuses the one `NodeHttpRequester` core builds for the monitor too; a spec
  * replaces any of them through `ICoreOptions.postmanPartOverrides`.
  */
 export interface IPostmanModuleParts {
   /** Makes every exchange with the Postman API. */
   httpRequester: IHttpRequester;
+  /** The one shared naming service, which the collection's auth names its variables with. */
+  modelNamingService: IPostmanNamingService;
   /** The only way to wait, before a rate-limit retry. */
   timer: ITimer;
   /** Collects and formats the `Postman/*` diagnostics. */

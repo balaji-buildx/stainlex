@@ -106,10 +106,7 @@ export class PostmanCollectionMergeService {
    * @returns `true` when the remote does not already hold everything the body sets there.
    */
   private isCollectionChanged(body: IPostmanCollection, remote: IPostmanRemoteCollection): boolean {
-    return !isContainedIn(
-      this.toComparableCollection(body),
-      this.toComparableCollection(remote),
-    );
+    return !isContainedIn(this.toComparableCollection(body), this.toComparableCollection(remote));
   }
 
   /**
