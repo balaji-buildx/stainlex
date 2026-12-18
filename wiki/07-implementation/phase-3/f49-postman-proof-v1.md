@@ -67,7 +67,7 @@ Outcomes: **Confirmed**, **Refuted**, **Not checked** (the proof did not exercis
 | R-4 | `PUT` accepts a client-chosen UUID for a new item | Not checked | No push added a new item; every push changed or kept existing ones |
 | R-5 | A missing collection answers 400 "Collection Not Found" or 404 | Not checked | No push or `GET` targeted a missing collection |
 | R-6 | Postman's `bearer` auth cannot carry a custom keyword | Not checked | No bearer-with-keyword collection was pushed |
-| R-7 | The `collectionId` path parameter takes the UID form as well as the ID | Not checked | The facts record the UID printed by `--create` and `GET /collections/{uid}/forks`, but no statement that the collection routes were called with the UID |
+| R-7 | The `collectionId` path parameter takes the UID form as well as the ID | Confirmed | Every `push` after `--create` called `GET` and `PUT /collections/<owner>-<id>` with the UID that `--create` printed (passed as `--collection`), and `GET /collections/<uid>/forks` answered too; each succeeded. |
 | R-8 | `POST /collections` accepts a collection with every `id` removed and answers with its `uid` | Confirmed | Step 3: created with 18 requests and printed its UID |
 | R-9 | Postman never returns a request or a URL as a plain string | Confirmed | The real `GET`s of steps 4 to 10 were all read through the remote schema, which refuses a string, with no refusal. The recorded `GET` is a fixture |
 | R-10 | `PUT` accepts a kept remote request or folder sent back as read, without its `uid`s; a push after `--create` reads Postman's normalised copy as unchanged | Confirmed | Step 8: kept items sent without `uid`s were accepted and survived; steps 5 and 9: unchanged pushes made no `PUT` |
@@ -75,6 +75,6 @@ Outcomes: **Confirmed**, **Refuted**, **Not checked** (the proof did not exercis
 
 ## 5. Left open
 
-R-1, R-3, R-4, R-5, R-6 and R-7 stay UNCONFIRMED. The design already maps both documented answers for R-5 and falls
+R-1, R-3, R-4, R-5 and R-6 stay UNCONFIRMED. The design already maps both documented answers for R-5 and falls
 back to a new item without `id` for R-4. The `--prune --dry-run` line "Collection settings or folders changed." on an
 unchanged collection (step 10) is wording to revisit.
