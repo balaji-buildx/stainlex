@@ -136,7 +136,11 @@ describe('stainlex postman generate and push, against a fake Postman API (F49, t
     async () => {
       const denied = await runPush(['--collection', collectionUid], 'a-wrong-key');
       expect(denied.exitCode).toBe(1);
-      expect(`${denied.stdout}${denied.stderr}`).toContain('Postman/AccessDenied');
+      // The CLI prints a DomainException as `error: <message>`, never its code, for every command.
+      expect(denied.stderr).toContain(
+        `error: Postman refused GET /collections/${collectionUid} with status 401`,
+      );
+      expect(denied.stderr).toContain('the API key is wrong or revoked');
       expect(`${denied.stdout}${denied.stderr}`).not.toContain('a-wrong-key');
     },
     testTimeoutMs,

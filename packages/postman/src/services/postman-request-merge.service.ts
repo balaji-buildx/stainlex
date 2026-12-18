@@ -69,7 +69,8 @@ export class PostmanRequestMergeService {
    * ({@link toOwnedRequest}), both sides through `toComparableJson`, so a field the Postman API adds or drops on its
    * own (a header's `type`, `url.raw`, `body.options`, an empty `body` or list) is no change, while a header added by
    * hand, which the push removes, still is. The examples are compared by what the merge sends, as the Postman API adds
-   * fields of its own to each.
+   * fields of its own to each, and without their `id`s, which Postman owns (§6): after a create, Postman's copy of an
+   * example need not carry the ID the file gave it, and an ID alone is no change.
    *
    * @param merged - the request push sends.
    * @param remote - its remote match.
@@ -80,8 +81,23 @@ export class PostmanRequestMergeService {
       merged.name === remote.name &&
       isSameJson(toComparableJson(merged.description), toComparableJson(remote.description)) &&
       isSameJson(this.toOwnedRequest(merged.request), this.toOwnedRequest(remote.request)) &&
-      isContainedIn(toComparableJson(merged.response), toComparableJson(remote.response))
+      isContainedIn(
+        this.toComparableExamples(merged.response),
+        this.toComparableExamples(remote.response),
+      )
     );
+  }
+
+  /**
+   * Projects examples onto what the change test compares: each without its `id`, through `toComparableJson`.
+   *
+   * @param examples - a request's saved responses, or none.
+   * @returns the examples as compared; `undefined` when there are none.
+   */
+  private toComparableExamples(
+    examples: readonly IPostmanResponse[] | undefined,
+  ): JsonValue | undefined {
+    return toComparableJson(examples?.map(({ id: _id, ...example }) => example));
   }
 
   /**

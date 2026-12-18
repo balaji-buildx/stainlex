@@ -291,4 +291,27 @@ describe('PostmanCollectionMergeService (F49, design 2 §6)', () => {
       unchangedCount: 6,
     });
   });
+
+  it('reads a created collection whose examples lost their IDs as unchanged, and still sees an edited example (e2e round trip)', () => {
+    const remote = parseRemote(readFixture('cards.remote-imported.postman_collection.json'));
+    const remoteRequests = listRemoteRequests(remote.item);
+    for (const item of remoteRequests) {
+      item.response = item.response?.map(({ id: _id, ...example }) => example);
+    }
+
+    const idsOnly = service.merge(readGenerated(), remote, false);
+
+    expect(idsOnly).toMatchObject({ isChanged: false, changed: [], unchangedCount: 6 });
+
+    const withExamples = remoteRequests.find(({ response }) => (response ?? []).length > 0);
+    const [example] = withExamples?.response ?? [];
+    if (withExamples === undefined || example === undefined) {
+      throw new Error('the fixture has no saved example');
+    }
+    example.code = 599;
+
+    const edited = service.merge(readGenerated(), remote, false);
+
+    expect(edited.changed).toEqual([withExamples.name]);
+  });
 });

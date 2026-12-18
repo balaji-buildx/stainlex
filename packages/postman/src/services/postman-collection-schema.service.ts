@@ -1,11 +1,19 @@
 import { readFileSync } from 'node:fs';
 
 import type { ErrorObject, SchemaObject, ValidateFunction } from 'ajv';
-import Ajv04 from 'ajv-draft-04';
+import { resolveCommonJsDefault } from '@stainlex/monitor';
+import Ajv04Import from 'ajv-draft-04';
 
 import { postmanCollectionSchemaPath } from '../constants/postman-collection-schema-path.constant.js';
 import { PostmanCollectionFileInvalidException } from '../exceptions/postman-collection-file-invalid.exception.js';
 import type { IPostmanCollection } from '../interfaces/i-postman-collection.js';
+
+/**
+ * Ajv for draft-04, which Postman's v2.1 schema is written in. ajv-draft-04 is CommonJS with `module.exports = Ajv`:
+ * under `NodeNext` its default import is typed as the module (the class is `.default`), under the root project's
+ * `Bundler` resolution as the class, so it is read through `resolveCommonJsDefault` as Ajv's other CommonJS modules are.
+ */
+const Ajv04 = resolveCommonJsDefault(Ajv04Import);
 
 /**
  * Checks a collection file against the vendored Postman collection v2.1 schema (D160): push's file check and the
@@ -43,9 +51,7 @@ export class PostmanCollectionSchemaService {
 
   private compile(): ValidateFunction<IPostmanCollection> {
     if (this.validator === null) {
-      // ajv-draft-04 is CommonJS with `module.exports = Ajv`: under NodeNext its default import is typed as the
-      // module, so the class is `.default`.
-      const ajv = new Ajv04.default({ strict: false });
+      const ajv = new Ajv04({ strict: false });
       // The cast is the one the vendored file needs: `JSON.parse` is untyped and the file is Postman's own draft-04
       // schema, which no TypeScript type of ours describes.
       const schema = JSON.parse(readFileSync(postmanCollectionSchemaPath, 'utf8')) as SchemaObject;
