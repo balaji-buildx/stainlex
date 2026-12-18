@@ -292,6 +292,15 @@ describe('PostmanCollectionMergeService (F49, design 2 §6)', () => {
     });
   });
 
+  it("ignores the schema URL in the remote's info: the getpostman.com form is no change (final review)", () => {
+    const remote = parseRemote(readFixture('cards.remote-imported.postman_collection.json'));
+    remote.info.schema = 'https://schema.getpostman.com/json/collection/v2.1.0/collection.json';
+
+    const outcome = service.merge(readGenerated(), remote, false);
+
+    expect(outcome).toMatchObject({ isChanged: false, isCollectionChanged: false });
+  });
+
   it('reads a created collection whose examples lost their IDs as unchanged, and still sees an edited example (e2e round trip)', () => {
     const remote = parseRemote(readFixture('cards.remote-imported.postman_collection.json'));
     const remoteRequests = listRemoteRequests(remote.item);

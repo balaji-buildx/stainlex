@@ -1,3 +1,4 @@
+import type { JsonValue } from '@stainlex/config';
 import { DiagnosticSeverity, type IDiagnostic } from '@stainlex/diagnostics';
 
 import type { IPostmanCollection } from '../interfaces/i-postman-collection.js';
@@ -14,6 +15,7 @@ import type {
 } from '../interfaces/i-postman-remote-collection.js';
 import type { IPostmanRequestItem } from '../interfaces/i-postman-request-item.js';
 import type { IPostmanVariable } from '../interfaces/i-postman-variable.js';
+import { buildPostmanDiagnostic } from './postman-diagnostic.function.js';
 import { isContainedIn, toComparableJson } from './postman-json-comparison.function.js';
 import type { PostmanRequestMatchService } from './postman-request-match.service.js';
 import type { PostmanRequestMergeService } from './postman-request-merge.service.js';
@@ -96,6 +98,8 @@ export class PostmanCollectionMergeService {
    *
    * Both sides are compared through `toComparableJson`, and the tree only by its outline ({@link toItemOutline}), so
    * what the Postman API adds or drops on its own, and what the per-request test already decided, is no change.
+   * `info.schema` is left out: stainlex writes it as a constant, and the Postman API may return it in its older
+   * `getpostman.com` form.
    *
    * @param body - the `PUT` body.
    * @param remote - the remote collection.
@@ -103,9 +107,23 @@ export class PostmanCollectionMergeService {
    */
   private isCollectionChanged(body: IPostmanCollection, remote: IPostmanRemoteCollection): boolean {
     return !isContainedIn(
-      toComparableJson({ ...body, item: this.toItemOutline(body.item) }),
-      toComparableJson({ ...remote, item: this.toItemOutline(remote.item) }),
+      this.toComparableCollection(body),
+      this.toComparableCollection(remote),
     );
+  }
+
+  /**
+   * Reduces a collection to what the collection-change test compares: its tree as an outline and its `info` without
+   * the schema URL.
+   *
+   * @param collection - the body or the remote collection.
+   * @returns the collection as comparable JSON, with an outlined tree and no `info.schema`.
+   */
+  private toComparableCollection(
+    collection: IPostmanCollection | IPostmanRemoteCollection,
+  ): JsonValue | undefined {
+    const { schema: _schema, ...info } = collection.info;
+    return toComparableJson({ ...collection, info, item: this.toItemOutline(collection.item) });
   }
 
   /**
@@ -305,13 +323,10 @@ export class PostmanCollectionMergeService {
    * @returns the Warning, naming the request and its key.
    */
   private buildKeptWarning(place: IPostmanRemoteRequestPlace): IDiagnostic {
-    return {
-      code: 'Postman/RequestKept',
-      severity: DiagnosticSeverity.warning,
-      message: `The remote request "${place.item.name ?? ''}" (${place.key}) matches no generated request; it is kept. Push with --prune to remove it.`,
-      location: { spec: null, config: null, surface: null },
-      target: null,
-      fix: null,
-    };
+    return buildPostmanDiagnostic(
+      'Postman/RequestKept',
+      DiagnosticSeverity.warning,
+      `The remote request "${place.item.name ?? ''}" (${place.key}) matches no generated request; it is kept. Push with --prune to remove it.`,
+    );
   }
 }

@@ -244,6 +244,8 @@ generated files so reviewers see the collection change beside the spec change; p
 | Hand edits lost on push | §6, its specs, and `--dry-run` documented for the first push |
 | A Basic scheme with a custom keyword and base64 on (dated 2026-12-17, task 1407) | Postman's `basic` always writes `Basic`, so the collection sends `Basic` and one `Postman/AuthKeywordUnsupported` Note says so; with `disable_base64` the credentials go as an `apikey` `Authorization` header `<keyword> {{username}}:{{password}}`, as for a bearer keyword |
 | A security alternative of several schemes (AND) (dated 2026-12-17, task 1407) | Postman holds one auth per request: only the first scheme of the first alternative is written, as the converter does; the others are set in Postman by hand |
+| Collection-level containment is one way (dated 2026-12-18, final review) | A collection auth or generated variable the config drops stays on the remote collection until another change makes push `PUT`; push compares what the body sets, so a field the body no longer sets is not a change by itself |
+| Folder auth and variables are not in the outline (dated 2026-12-18, final review) | The collection-change test compares each folder's ID and name only, so a folder-level auth or variable change made by hand or by a newer stainlex is neither detected nor overwritten |
 | Userinfo in an environment URL (dated 2026-12-17, task 1407) | `baseUrl` is configuration and is copied as written, so a `user:pass@` in a `stainless.yml` environment URL lands in the environment file; credentials belong in client options, which are written empty and secret |
 
 ---
@@ -262,3 +264,4 @@ generated files so reviewers see the collection change beside the spec change; p
 | R-8 | `POST /collections` accepts a collection with every `id` removed and answers with its `uid` | 1416 |
 | R-9 | Postman never returns a request or a URL as a plain string; the remote schema refuses one (dated 2026-12-18) | 1416 |
 | R-10 | `PUT` accepts a kept remote request or folder sent back as it was read, without its `uid`s (dated 2026-12-18) | 1416 |
+| R-11 | `GET` returns `info.schema` as sent (dated 2026-12-18; push leaves `info.schema` out of its collection-change comparison, so the older `getpostman.com` form reads as no change) | 1416 |
