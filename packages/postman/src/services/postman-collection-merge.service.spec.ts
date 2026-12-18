@@ -271,4 +271,24 @@ describe('PostmanCollectionMergeService (F49, design 2 §6)', () => {
     expect(JSON.stringify(body)).not.toContain('"uid"');
     expect(requireFolder(body, 'team')?.id).toBe(edited.item[2]?.id);
   });
+
+  it('flags a change to the collection settings alone as a collection change (fix round 2)', () => {
+    const remote = parseRemote(readFixture('cards.remote-imported.postman_collection.json'));
+    // The generated `baseUrl` variable, edited in the app: push sets it back.
+    remote.variable = (remote.variable ?? []).map((variable) =>
+      variable.key === 'baseUrl' ? { ...variable, value: 'https://edited.example.test' } : variable,
+    );
+
+    const unchanged = service.merge(readGenerated(), imported, false);
+    const variableChanged = service.merge(readGenerated(), remote, false);
+
+    expect(unchanged).toMatchObject({ isChanged: false, isCollectionChanged: false });
+    expect(variableChanged).toMatchObject({
+      isChanged: true,
+      isCollectionChanged: true,
+      added: [],
+      changed: [],
+      unchangedCount: 6,
+    });
+  });
 });

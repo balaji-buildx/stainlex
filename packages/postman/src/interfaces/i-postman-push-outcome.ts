@@ -21,6 +21,11 @@ export interface IPostmanPushOutcome {
   unchangedCount: number;
   /** Whether the remote collection differs from what was pushed; `false` sent no `PUT` ("already up to date"). */
   isChanged: boolean;
+  /**
+   * Whether the push changes the collection's settings or folders (the merge's `isCollectionChanged`); `false` when
+   * creating. The pretty report says so; the JSON document has no such key (names page §3).
+   */
+  isCollectionChanged: boolean;
   /** The collection `--create` made; `null` when an existing one was updated, and under `--dry-run`. */
   created: IPostmanCreatedCollection | null;
   /** The workspace `--create` created in, or would under `--dry-run`; `null` when an existing collection was found. */

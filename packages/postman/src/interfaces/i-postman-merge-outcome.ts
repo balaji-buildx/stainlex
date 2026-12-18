@@ -18,6 +18,11 @@ export interface IPostmanMergeOutcome {
   unchangedCount: number;
   /** Whether `body` differs from the remote collection; when `false`, push sends nothing ("already up to date"). */
   isChanged: boolean;
+  /**
+   * Whether the body changes what stainlex owns outside the requests (a folder renamed or moved, the collection auth,
+   * a generated variable), so a push whose requests are all unchanged still says why it sends a `PUT`.
+   */
+  isCollectionChanged: boolean;
   /** One `Postman/RequestKept` Warning per name in `kept`. */
   diagnostics: IDiagnostic[];
 }

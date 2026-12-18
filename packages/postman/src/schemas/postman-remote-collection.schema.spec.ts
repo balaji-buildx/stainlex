@@ -46,7 +46,9 @@ describe('postmanRemoteCollectionSchema (F49, task 1402)', () => {
     });
 
     expect(validate(remoteWith({ auth: null, response: [{ id: 'e1', name: 'ok' }] }))).toBe(true);
-    expect(validate(remoteWith({ auth: { type: 'bearer', bearer: [{ key: 'token' }] } }))).toBe(true);
+    expect(validate(remoteWith({ auth: { type: 'bearer', bearer: [{ key: 'token' }] } }))).toBe(
+      true,
+    );
     expect(validate(remoteWith({ auth: { type: 'jwt', jwt: [{ key: 'secret' }] } }))).toBe(true);
     expect(validate(remoteWith({ auth: { type: 7 } }))).toBe(false);
     expect(validate(remoteWith({ auth: { type: 'bearer', bearer: 'token' } }))).toBe(false);
