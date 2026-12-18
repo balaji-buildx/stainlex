@@ -29,6 +29,12 @@ async function readDocument(): Promise<JsonValue> {
   return JSON.parse(await readFile(fixturePath, 'utf8')) as JsonValue;
 }
 
+/** A fake converter written to disk: the installed directory and the pinned directory its marker matches. */
+interface IFakeConverterInstall {
+  directory: string;
+  pinned: string;
+}
+
 describe('OpenApiToPostmanCollectionConverter (F49, task 1403)', () => {
   const emptyDirectories: string[] = [];
 
@@ -38,6 +44,36 @@ describe('OpenApiToPostmanCollectionConverter (F49, task 1403)', () => {
       rmSync(directory, { recursive: true, force: true });
     }
   });
+
+  /**
+   * Installs a fake converter whose marker matches a fake pinned lock.
+   *
+   * @param indexSource - the package's `index.js`.
+   * @returns the installed directory and the pinned directory its marker matches.
+   */
+  function writeFakeConverter(indexSource: string): IFakeConverterInstall {
+    const root = mkdtempSync(join(tmpdir(), 'stainlex-postman-fake-'));
+    emptyDirectories.push(root);
+    const lock = '{"lockfileVersion":3}';
+    const pinned = join(root, 'pinned');
+    const directory = join(root, 'installed');
+    const packageDirectory = join(directory, 'node_modules', 'openapi-to-postmanv2');
+    mkdirSync(pinned);
+    mkdirSync(join(packageDirectory, 'assets'), { recursive: true });
+    writeFileSync(join(pinned, 'package-lock.json'), lock);
+    writeFileSync(join(directory, 'package.json'), '{}');
+    writeFileSync(join(directory, '.seed-key'), createHash('sha256').update(lock).digest('hex'));
+    writeFileSync(join(packageDirectory, 'index.js'), indexSource);
+    writeFileSync(
+      join(packageDirectory, 'assets', 'json-schema-faker.js'),
+      'module.exports = Object.assign(() => undefined, { option: () => undefined });',
+    );
+    writeFileSync(
+      join(packageDirectory, 'package.json'),
+      '{"name":"openapi-to-postmanv2","main":"index.js"}',
+    );
+    return { directory, pinned };
+  }
 
   it('raises Postman/ConverterMissing when the cache has no marker', async () => {
     const empty = mkdtempSync(join(tmpdir(), 'stainlex-postman-empty-'));
@@ -107,32 +143,52 @@ describe('OpenApiToPostmanCollectionConverter (F49, task 1403)', () => {
     expect(failure).toMatchObject({ code: 'Postman/ConversionFailed', exitCode: 1 });
   });
 
-  it('does not report a converter fault as Postman/ConversionFailed', async () => {
-    const root = mkdtempSync(join(tmpdir(), 'stainlex-postman-fake-'));
-    emptyDirectories.push(root);
-    const lock = '{"lockfileVersion":3}';
-    const pinned = join(root, 'pinned');
-    const installed = join(root, 'installed');
-    const packageDirectory = join(installed, 'node_modules', 'openapi-to-postmanv2');
-    mkdirSync(pinned);
-    mkdirSync(join(packageDirectory, 'assets'), { recursive: true });
-    writeFileSync(join(pinned, 'package-lock.json'), lock);
-    writeFileSync(join(installed, 'package.json'), '{}');
-    writeFileSync(join(installed, '.seed-key'), createHash('sha256').update(lock).digest('hex'));
-    writeFileSync(
-      join(packageDirectory, 'index.js'),
-      "exports.convertV2 = (input, options, callback) => callback({ name: 'Error', message: 'boom' });",
-    );
-    writeFileSync(
-      join(packageDirectory, 'assets', 'json-schema-faker.js'),
-      'module.exports = Object.assign(() => undefined, { option: () => undefined });',
-    );
-    writeFileSync(
-      join(packageDirectory, 'package.json'),
-      '{"name":"openapi-to-postmanv2","main":"index.js"}',
+  it('silences the converter console output, then puts the console back', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const consoleWarn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const adapter = new OpenApiToPostmanCollectionConverter(requireSeeded());
+
+    const failure = await adapter
+      .convert({ not: 'an openapi document' })
+      .catch((error: unknown) => error);
+
+    expect(failure).toBeInstanceOf(PostmanConversionFailedException);
+    expect(consoleError).not.toHaveBeenCalled();
+    expect(consoleWarn).not.toHaveBeenCalled();
+    globalThis.console.error('after');
+    globalThis.console.warn('after');
+    expect(consoleError).toHaveBeenCalledWith('after');
+    expect(consoleWarn).toHaveBeenCalledWith('after');
+  });
+
+  it('puts the console back when the converter throws', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const installed = writeFakeConverter(
+      "exports.convertV2 = () => { console.error('inside'); throw new Error('thrown'); };",
     );
 
-    const failure = await new OpenApiToPostmanCollectionConverter(installed, pinned)
+    const failure = await new OpenApiToPostmanCollectionConverter(
+      installed.directory,
+      installed.pinned,
+    )
+      .convert({})
+      .catch((error: unknown) => error);
+
+    expect(failure).toMatchObject({ message: 'thrown' });
+    expect(consoleError).not.toHaveBeenCalled();
+    globalThis.console.error('after');
+    expect(consoleError).toHaveBeenCalledWith('after');
+  });
+
+  it('does not report a converter fault as Postman/ConversionFailed', async () => {
+    const installed = writeFakeConverter(
+      "exports.convertV2 = (input, options, callback) => callback({ name: 'Error', message: 'boom' });",
+    );
+
+    const failure = await new OpenApiToPostmanCollectionConverter(
+      installed.directory,
+      installed.pinned,
+    )
       .convert({})
       .catch((error: unknown) => error);
 

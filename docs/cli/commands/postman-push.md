@@ -1,13 +1,13 @@
 ---
 title: stainlex postman push
 description: "Upload the collection postman generate wrote into your Postman collection, keeping your team's edits."
-order: 3
+order: 4
 group: Postman
 ---
 
 # stainlex postman push
 
-Upload the collection file `postman generate` wrote into your Postman collection. Push keeps what your team edited in Postman: the collection's description and scripts, each request's scripts and saved examples, and the requests stainlex did not generate. With `--create --workspace <id>` it creates the collection the first time.
+Upload the collection file `stainlex postman generate` wrote into your Postman collection. Push keeps what your team edited in Postman: the collection's description and scripts, each request's scripts and saved examples, and the requests stainlex did not generate. With `--create --workspace <id>` it creates the collection the first time.
 
 <!-- generated:start -->
 **Usage**
@@ -57,7 +57,7 @@ Every command also takes the [global flags](../global-flags.md): `--spec`, `--al
 
 ## Rules
 
-- Uploads the one `*.postman_collection.json` under `--out`. It never reads the spec, the config or the converter, so run `postman generate` first.
+- Uploads the one `*.postman_collection.json` under `--out`. It never reads the spec, the config or the converter, so run `stainlex postman generate` first.
 - Checks everything it can before sending a request: the collection UID, `--create` with `--workspace`, the API key, then the file against the Postman collection v2.1 schema.
 - The collection UID is `--collection`, else `POSTMAN_COLLECTION_UID`.
 - The API key is read from the variable `--api-key-env` names, `POSTMAN_API_KEY` by default. It is sent only in the `X-API-Key` header. It is never printed, logged or written.
@@ -87,7 +87,7 @@ Pushed to 12345678-9abc-def0-1234-56789abcdef0: 1 added, 0 changed, 0 removed, 0
 |---|---|
 | `0` | The collection was pushed, created, already up to date, or the change was printed with `--dry-run`. |
 | `1` | `Postman/CollectionFileInvalid`: the file is not JSON or fails the v2.1 schema. `Postman/CollectionNotFound`: no collection has the UID; import the file once in Postman, or rerun with `--create --workspace <id>`. `Postman/AccessDenied`, `Postman/RateLimited` or `Postman/RequestFailed`: the Postman API refused or failed. |
-| `2` | Invalid usage: no collection UID, `--create` without `--workspace`, or several collection files under `--out`. `Postman/ApiKeyMissing`: the key variable is unset. `Postman/CollectionFileMissing`: run `postman generate` first. |
+| `2` | Invalid usage: no collection UID, `--create` without `--workspace`, or several collection files under `--out`. `Postman/ApiKeyMissing`: the key variable is unset. `Postman/CollectionFileMissing`: run `stainlex postman generate` first. |
 | `3` | An internal error in stainlex. |
 
 ## See also

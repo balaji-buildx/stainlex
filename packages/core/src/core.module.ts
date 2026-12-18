@@ -128,7 +128,7 @@ export function createStainlexCore(options: ICoreOptions): IStainlexCore {
     ...createMigrateMethod(pipelineParts, buildService, [sdkModelModule, yamlSourceService, tools]),
     ...createReleaseStatusMethod(pipelineParts, buildService, yamlSourceService, options.clock),
     ...createMonitorMethods(pipelineParts, buildService, yamlSourceService, options),
-    ...createPostmanMethods(pipelineParts, buildService),
+    ...createPostmanMethods(pipelineParts, buildService, options),
     ...createProcessControls(childProcessService),
   };
 }

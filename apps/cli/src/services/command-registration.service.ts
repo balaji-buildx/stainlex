@@ -111,7 +111,10 @@ export class CommandRegistrationService {
       program,
       commandRun,
     );
-    new PostmanCommandService(this.diagnosticsReporterService).register(program, commandRun);
+    new PostmanCommandService(this.diagnosticsReporterService, this.exitCodeService).register(
+      program,
+      commandRun,
+    );
     this.addLaterPhaseCommands(program);
   }
 

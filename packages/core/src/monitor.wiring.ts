@@ -120,13 +120,13 @@ export async function loadApiModel(
 }
 
 /**
- * Maps the monitor's build source to the pipeline's request.
+ * Maps the monitor's build source to the pipeline's request; `postman generate` reads its model through it too.
  *
  * @param source - the monitor-owned inputs, which name no core type (core depends on the monitor).
  * @returns the request: `--fail-on never`, because the monitor reports the model as available or not and never fails
  *   on its findings, and every build-only flag off.
  */
-function toBuildRequest(source: IMonitorBuildSource): IBuildRequest {
+export function toBuildRequest(source: IMonitorBuildSource): IBuildRequest {
   return {
     startDirectory: source.startDirectory,
     configOverride: source.configOverride,

@@ -1,7 +1,9 @@
 import type { IDiagnosticsModule } from '@stainlex/diagnostics';
-import type { IApiModelLoader, IHttpRequester, ITimer } from '@stainlex/monitor';
-import type { IProcessRunner, IToolchain } from '@stainlex/writer-kit';
+import type { IHttpRequester, ITimer } from '@stainlex/monitor';
+import type { IFileSystem, IProcessRunner, IToolchain } from '@stainlex/writer-kit';
 
+import type { ICollectionConverter } from '../ports/collection-converter.port.js';
+import type { IPostmanApiModelLoader } from './i-postman-api-model-loader.js';
 import type { IPostmanConverterSetupEnvironment } from './i-postman-converter-setup-environment.js';
 
 /**
@@ -10,7 +12,7 @@ import type { IPostmanConverterSetupEnvironment } from './i-postman-converter-se
  *
  * @remarks
  * Core's `postman.wiring.ts` binds every part and reuses the one `NodeHttpRequester` the monitor builds; a spec
- * replaces any of them through `ICoreOptions.postmanPartOverrides`. The converter part joins with `postman generate` (task 1408).
+ * replaces any of them through `ICoreOptions.postmanPartOverrides`.
  */
 export interface IPostmanModuleParts {
   /** Makes every exchange with the Postman API. */
@@ -19,8 +21,12 @@ export interface IPostmanModuleParts {
   timer: ITimer;
   /** Collects and formats the `Postman/*` diagnostics. */
   diagnosticsModule: IDiagnosticsModule;
-  /** Loads the SDK model and the raw spec the collection is built from. */
-  loadApiModel: IApiModelLoader;
+  /** Loads the SDK model and the transformed spec the collection is built from, with the build's findings. */
+  loadApiModel: IPostmanApiModelLoader;
+  /** Converts the transformed spec into the converter's collection (`generate`). */
+  converter: ICollectionConverter;
+  /** Writes `generate`'s files under `--out`. */
+  fileSystem: IFileSystem;
   /** Runs `npm ci` for `postman setup`; core binds its one `ChildProcessService`. */
   processRunner: IProcessRunner;
   /** Resolves stainlex's Node and npm's CLI script (`STAINLEX_TOOLCHAIN_NPM`) for `postman setup`. */
