@@ -35,10 +35,18 @@ export interface IPostmanRemoteRequest extends IPostmanRequest {
   url?: IPostmanRemoteUrl;
 }
 
+/** A saved example as the Postman API returns it. */
+export interface IPostmanRemoteResponse extends IPostmanResponse {
+  /** Postman's own `<ownerId>-<id>`, which push strips before sending the example back. */
+  uid?: string;
+}
+
 /** A remote item: a folder, with its children, or a request, with its request. */
 export interface IPostmanRemoteItem {
   /** The item's Postman ID. */
   id: string;
+  /** Postman's own `<ownerId>-<id>`, which push strips before sending the item back. */
+  uid?: string;
   /** The item's name. */
   name?: string;
   /** The description: a plain string or a `{ content, type }` object. */
@@ -52,7 +60,7 @@ export interface IPostmanRemoteItem {
   /** The request; absent on a folder. */
   request?: IPostmanRemoteRequest;
   /** The saved examples; a name the generated file does not hold is the team's (design 2, §6). */
-  response?: IPostmanResponse[];
+  response?: IPostmanRemoteResponse[];
   /** The auth of the folder or request. */
   auth?: IPostmanAuth | null;
   /** Overrides of how the request is sent. */

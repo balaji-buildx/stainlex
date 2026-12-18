@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { isContainedIn, isSameJson } from './postman-json-comparison.function.js';
+import { isContainedIn, isSameJson, toComparableJson } from './postman-json-comparison.function.js';
 
 describe('isContainedIn and isSameJson (F49, design 2 §6)', () => {
   it('ignores the fields only the remote holds, and the fields set to undefined', () => {
@@ -23,5 +23,18 @@ describe('isContainedIn and isSameJson (F49, design 2 §6)', () => {
 
   it('counts a field only the other side holds as a difference in isSameJson', () => {
     expect(isSameJson({ method: 'DELETE' }, { method: 'DELETE', header: [] })).toBe(false);
+  });
+
+  it('drops undefined, disabled: false and empty objects and lists in toComparableJson (fix round 1)', () => {
+    expect(
+      toComparableJson({
+        method: 'GET',
+        body: {},
+        url: { variable: [], query: [{ key: 'a', disabled: false }] },
+        description: undefined,
+      }),
+    ).toEqual({ method: 'GET', url: { query: [{ key: 'a' }] } });
+    expect(toComparableJson({ disabled: true })).toEqual({ disabled: true });
+    expect(toComparableJson([])).toBeUndefined();
   });
 });

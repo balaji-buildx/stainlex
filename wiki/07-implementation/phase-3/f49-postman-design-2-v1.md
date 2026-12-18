@@ -156,6 +156,7 @@ Push reads the remote collection and builds the PUT body from both sides. "Gener
 | collection `event` (pre-request and test scripts) | team | remote kept |
 | collection `variable` | shared | `baseUrl` and the server variables generated; every other remote variable kept |
 | folders | stainlex | rebuilt from the SDK; a remote folder is matched by name path to reuse its ID |
+| a matched folder's `event` (scripts) and `description` (dated 2026-12-18, ruling R18) | team | remote kept; the generated description only when the remote folder has none; a change to either is no change |
 | a request in the file | stainlex, except below | URL, method, headers, body, `auth`, name, description generated |
 | that request's `event` (its scripts) | team | remote kept |
 | its saved responses | shared | generated responses replaced by name; a remote response with a name the converter did not write is kept |
@@ -259,3 +260,5 @@ generated files so reviewers see the collection change beside the spec change; p
 | R-6 | Postman's `bearer` auth cannot carry a custom keyword | 1416 |
 | R-7 | The `collectionId` path parameter takes the UID form (`<owner>-<id>`) as well as the ID | 1416; the docs name it "collection's ID" |
 | R-8 | `POST /collections` accepts a collection with every `id` removed and answers with its `uid` | 1416 |
+| R-9 | Postman never returns a request or a URL as a plain string; the remote schema refuses one (dated 2026-12-18) | 1416 |
+| R-10 | `PUT` accepts a kept remote request or folder sent back as it was read, without its `uid`s (dated 2026-12-18) | 1416 |

@@ -1,8 +1,14 @@
+import type { JsonValue } from '@stainlex/config';
+
 import type { IPostmanMergeState } from '../interfaces/i-postman-merge-state.js';
-import type { IPostmanRemoteItem } from '../interfaces/i-postman-remote-collection.js';
+import type {
+  IPostmanRemoteItem,
+  IPostmanRemoteResponse,
+} from '../interfaces/i-postman-remote-collection.js';
+import type { IPostmanRequest } from '../interfaces/i-postman-request.js';
 import type { IPostmanRequestItem } from '../interfaces/i-postman-request-item.js';
 import type { IPostmanResponse } from '../interfaces/i-postman-response.js';
-import { isContainedIn, isSameJson } from './postman-json-comparison.function.js';
+import { isContainedIn, isSameJson, toComparableJson } from './postman-json-comparison.function.js';
 import type { PostmanRequestMatchService } from './postman-request-match.service.js';
 
 /**
@@ -18,8 +24,8 @@ export class PostmanRequestMergeService {
   /**
    * Builds the request push sends for a generated request, and records it in the change report.
    *
-   * A generated request matches the first remote request of its key that no other generated request took, never by
-   * name, so a request renamed by hand still matches and gets its generated name back.
+   * A generated request matches the first remote request of its key, when no other generated request took it, never
+   * by name, so a request renamed by hand still matches and gets its generated name back.
    *
    * @param generated - the request from the file `generate` wrote.
    * @param state - the merge's remote index; its `matchedRequests`, `added`, `changed` and `unchangedCount` are
@@ -30,9 +36,10 @@ export class PostmanRequestMergeService {
    */
   mergeRequest(generated: IPostmanRequestItem, state: IPostmanMergeState): IPostmanRequestItem {
     const name = generated.name ?? '';
+    // 1404's rule: a request written as text (a bare URL) has no verb and keys as ``.
     const key =
       typeof generated.request === 'string'
-        ? generated.request
+        ? ''
         : this.requestMatchService.toRequestKey(generated.request);
     const remote = state.remoteRequestsByKey.get(key);
     if (remote === undefined || state.matchedRequests.has(remote)) {
@@ -56,26 +63,83 @@ export class PostmanRequestMergeService {
 
   /**
    * Tells whether a merged request leaves its remote match as it is (design 2, §6: changed when any generated field
-   * differs). The name, the description and the request (URL, method, headers, body, auth) are compared exactly, so a
-   * header added by hand, which the push removes, is a change; the examples are compared by what the merge sends, as
-   * the Postman API adds fields of its own to each.
+   * differs).
+   *
+   * The name is compared exactly. The description and the request are compared by what stainlex owns of them
+   * ({@link toOwnedRequest}), both sides through `toComparableJson`, so a field the Postman API adds or drops on its
+   * own (a header's `type`, `url.raw`, `body.options`, an empty `body` or list) is no change, while a header added by
+   * hand, which the push removes, still is. The examples are compared by what the merge sends, as the Postman API adds
+   * fields of its own to each.
+   *
+   * @param merged - the request push sends.
+   * @param remote - its remote match.
+   * @returns `true` when sending `merged` changes nothing stainlex owns.
    */
   private isUnchanged(merged: IPostmanRequestItem, remote: IPostmanRemoteItem): boolean {
     return (
       merged.name === remote.name &&
-      isSameJson(merged.description, remote.description) &&
-      isSameJson(merged.request, remote.request) &&
-      isContainedIn(merged.response, remote.response)
+      isSameJson(toComparableJson(merged.description), toComparableJson(remote.description)) &&
+      isSameJson(this.toOwnedRequest(merged.request), this.toOwnedRequest(remote.request)) &&
+      isContainedIn(toComparableJson(merged.response), toComparableJson(remote.response))
     );
   }
 
   /**
+   * Projects a request onto the fields stainlex owns (design 2, §6): the method; the URL's host, path, query and
+   * variables; the headers, without the `type` Postman adds to each; the body, without the editor `options` Postman
+   * rewrites (the converter writes `headerFamily`, Postman may drop it); the auth.
+   *
+   * @param request - a request, a bare URL, or none.
+   * @returns the projection through `toComparableJson`; a bare URL as it is.
+   */
+  private toOwnedRequest(request: IPostmanRequest | string | undefined): JsonValue | undefined {
+    if (typeof request !== 'object') {
+      return request;
+    }
+    const { url } = request;
+    const ownedUrl =
+      typeof url === 'object'
+        ? { host: url.host, path: url.path, query: url.query, variable: url.variable }
+        : url;
+    const header = Array.isArray(request.header)
+      ? request.header.map((entry: JsonValue) => this.withoutField(entry, 'type'))
+      : request.header;
+    return toComparableJson({
+      method: request.method,
+      url: ownedUrl,
+      header,
+      body: request.body === undefined ? undefined : this.withoutField(request.body, 'options'),
+      auth: request.auth,
+    });
+  }
+
+  /**
+   * Drops one field the Postman API adds or rewrites on its own: a header entry's `type` (`"text"`), a body's
+   * `options`.
+   *
+   * @param value - one header entry, or a body.
+   * @param field - the field to drop.
+   * @returns the value without the field; anything that is not an object as it is.
+   */
+  private withoutField(value: JsonValue, field: string): JsonValue {
+    if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+      return value;
+    }
+    return Object.fromEntries(Object.entries(value).filter(([key]) => key !== field));
+  }
+
+  /**
    * Replaces the remote examples by name: a generated one takes the ID of the first remote one of its name; a remote
-   * one with a name the converter did not write is the team's, and is kept after the generated ones.
+   * one with a name the converter did not write is the team's, and is kept after the generated ones, without the
+   * `uid` Postman added to it.
+   *
+   * @param generated - the generated request's examples.
+   * @param remote - its remote match's examples.
+   * @returns the examples push sends.
    */
   private mergeResponses(
     generated: readonly IPostmanResponse[],
-    remote: readonly IPostmanResponse[],
+    remote: readonly IPostmanRemoteResponse[],
   ): IPostmanResponse[] {
     const generatedNames = new Set(generated.map(({ name }) => name));
     return [
@@ -83,7 +147,9 @@ export class PostmanRequestMergeService {
         const remoteId = remote.find(({ name }) => name === response.name)?.id;
         return remoteId === undefined ? response : { ...response, id: remoteId };
       }),
-      ...remote.filter(({ name }) => !generatedNames.has(name)),
+      ...remote
+        .filter(({ name }) => !generatedNames.has(name))
+        .map(({ uid: _uid, ...example }) => example),
     ];
   }
 }

@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
+import type { JsonValue } from '@stainlex/config';
 import { DiagnosticSeverity } from '@stainlex/diagnostics';
 import { Ajv } from 'ajv';
 import { describe, expect, it } from 'vitest';
@@ -206,5 +207,68 @@ describe('PostmanCollectionMergeService (F49, design 2 §6)', () => {
     expect(edits.isChanged).toBe(true);
     expect(again).toMatchObject({ isChanged: false, changed: [], unchangedCount: 6 });
     expect(again.kept).toEqual(['Card health (team)', 'Ping (team)']);
+  });
+
+  it('ignores the fields the Postman API adds or drops inside a request (fix round 1, I1)', () => {
+    const remote = parseRemote(readFixture('cards.remote-imported.postman_collection.json'));
+    for (const item of listRemoteRequests(remote.item)) {
+      const request = item.request ?? {};
+      const header = Array.isArray(request.header)
+        ? request.header.map((entry: JsonValue): JsonValue =>
+            typeof entry === 'object' && entry !== null && !Array.isArray(entry)
+              ? { ...entry, type: 'text' }
+              : entry,
+          )
+        : request.header;
+      const { body, ...rest } = request;
+      const hasBody = typeof body === 'object' && body !== null && Object.keys(body).length > 0;
+      item.request = {
+        ...rest,
+        header,
+        url: { ...request.url, raw: '{{baseUrl}}/rewritten-by-postman' },
+        ...(hasBody ? { body: { ...body, options: { raw: { language: 'json' } } } } : {}),
+      };
+    }
+    const local = readGenerated();
+    for (const item of listRequests(local.item)) {
+      if (typeof item.request !== 'string' && typeof item.request.url === 'object') {
+        const { url } = item.request;
+        item.request = {
+          ...item.request,
+          url: { ...url, variable: url.variable ?? [], query: url.query ?? [] },
+          body: item.request.body ?? {},
+        };
+      }
+    }
+
+    const outcome = service.merge(local, remote, false);
+
+    expect(outcome).toMatchObject({ isChanged: false, changed: [], added: [], unchangedCount: 6 });
+  });
+
+  it("keeps a matched folder's scripts and description, and a change to them is no change (R18, I2)", () => {
+    const remote = parseRemote(readFixture('cards.remote-imported.postman_collection.json'));
+    const folderScript = { listen: 'test', script: { exec: ['pm.test("folder", () => {});'] } };
+    const remoteFolder = remote.item[0];
+    if (remoteFolder === undefined) {
+      throw new Error('the fixture has no folder');
+    }
+    remoteFolder.description = 'The team wrote this.';
+    remoteFolder.event = [folderScript];
+
+    const outcome = service.merge(readGenerated(), remote, false);
+
+    expect(requireFolder(outcome.body, 'cards')).toMatchObject({
+      description: 'The team wrote this.',
+      event: [folderScript],
+    });
+    expect(outcome).toMatchObject({ isChanged: false, changed: [], added: [] });
+  });
+
+  it("sends kept requests and folders back without Postman's uid (m8)", () => {
+    const { body } = service.merge(readGenerated(), edited, false);
+
+    expect(JSON.stringify(body)).not.toContain('"uid"');
+    expect(requireFolder(body, 'team')?.id).toBe(edited.item[2]?.id);
   });
 });

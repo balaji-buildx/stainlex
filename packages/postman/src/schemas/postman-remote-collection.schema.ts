@@ -1,7 +1,33 @@
 import type { SchemaObject } from 'ajv';
 
-/** A list of objects: the remote's scripts, variables and saved responses, carried over as they are. */
-const objectListSchema: SchemaObject = { type: 'array', items: { type: 'object' } };
+import type { TPostmanAuthType } from '../interfaces/i-postman-auth.js';
+
+/** The auth types of the Postman collection v2.1 schema, which `IPostmanAuth.type` lists. */
+const authTypes: readonly TPostmanAuthType[] = [
+  'apikey',
+  'awsv4',
+  'basic',
+  'bearer',
+  'digest',
+  'edgegrid',
+  'hawk',
+  'noauth',
+  'oauth1',
+  'oauth2',
+  'ntlm',
+];
+
+/** A list of variables: each is keyed by `key`, which the merge compares. */
+const variableListSchema: SchemaObject = {
+  type: 'array',
+  items: { type: 'object', properties: { key: { type: 'string' } } },
+};
+
+/** A list of saved responses: each is matched by `name` and keeps its `id`. */
+const responseListSchema: SchemaObject = {
+  type: 'array',
+  items: { type: 'object', properties: { id: { type: 'string' }, name: { type: 'string' } } },
+};
 
 /** A list of scripts: each names when it runs. */
 const eventListSchema: SchemaObject = {
@@ -9,8 +35,15 @@ const eventListSchema: SchemaObject = {
   items: { type: 'object', required: ['listen'], properties: { listen: { type: 'string' } } },
 };
 
-/** An auth block, or `null` for none. */
-const authSchema: SchemaObject = { type: ['object', 'null'] };
+/** An auth block in the `IPostmanAuth` shape (a known `type`, each type's settings a variable list), or `null`. */
+const authSchema: SchemaObject = {
+  type: ['object', 'null'],
+  required: ['type'],
+  properties: {
+    type: { type: 'string', enum: authTypes },
+    ...Object.fromEntries(authTypes.map((authType) => [authType, variableListSchema])),
+  },
+};
 
 /** The URL of a remote request: the path the merge keys it by. */
 const remoteUrlSchema: SchemaObject = {
@@ -34,11 +67,11 @@ const remoteItemSchema: SchemaObject = {
   properties: {
     id: { type: 'string', minLength: 1 },
     name: { type: 'string' },
-    variable: objectListSchema,
+    variable: variableListSchema,
     event: eventListSchema,
     item: { type: 'array', items: { $ref: remoteItemPointer } },
     request: remoteRequestSchema,
-    response: objectListSchema,
+    response: responseListSchema,
     auth: authSchema,
   },
 };
@@ -62,8 +95,10 @@ const remoteInfoSchema: SchemaObject = {
  *
  * @remarks
  * Typed `SchemaObject`, not `JSONSchemaType`, which cannot type the `JsonValue` fields (descriptions, headers,
- * bodies) the merge carries over, as in the `monitor` package. The fields the merge reads structurally (IDs, names,
- * the verb and path, the lists) are checked for their kind; a description, a header or a body is any JSON value.
+ * bodies) the merge carries over, as in the `monitor` package. The fields the merge reads are checked for their kind:
+ * IDs and names, the verb and path, each variable's `key`, each response's `id` and `name`, each script's `listen`,
+ * and the auth in the `IPostmanAuth` shape. A description, a header or a body is any JSON value. A request or URL
+ * Postman returns as a plain string is refused (UNCONFIRMED whether Postman ever does; checked at task 1416).
  */
 export const postmanRemoteCollectionSchema: SchemaObject = {
   type: 'object',
@@ -72,7 +107,7 @@ export const postmanRemoteCollectionSchema: SchemaObject = {
     info: remoteInfoSchema,
     item: { type: 'array', items: remoteItemSchema },
     event: eventListSchema,
-    variable: objectListSchema,
+    variable: variableListSchema,
     auth: authSchema,
   },
 };

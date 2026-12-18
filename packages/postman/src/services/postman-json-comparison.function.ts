@@ -51,3 +51,28 @@ export function isContainedIn(value: TJsonNode, remote: TJsonNode): boolean {
 export function isSameJson(value: TJsonNode, other: TJsonNode): boolean {
   return isContainedIn(value, other) && isContainedIn(other, value);
 }
+
+/**
+ * Drops what the Postman API adds or leaves out on its own, so two values are compared by what they mean: a field
+ * set to `undefined`, `disabled: false` (Postman's default), and an empty object or list, at every depth.
+ *
+ * It is applied to both sides before push's change test (design 2, §6, fix round 1): Postman drops an empty
+ * `body: {}` or `variable: []` it is sent, and an empty list in the file must not read as a change on every push.
+ *
+ * @param value - a JSON value, or a typed Postman object.
+ * @returns the value without those fields; `undefined` when nothing is left.
+ */
+export function toComparableJson(value: TJsonNode): JsonValue | undefined {
+  if (typeof value !== 'object' || value === null) {
+    return value;
+  }
+  if (Array.isArray(value)) {
+    const elements = value.map((element: TJsonNode) => toComparableJson(element) ?? null);
+    return elements.length === 0 ? undefined : elements;
+  }
+  const fields = Object.entries(value).flatMap(([key, field]: [string, TJsonNode]) => {
+    const comparable = key === 'disabled' && field === false ? undefined : toComparableJson(field);
+    return comparable === undefined ? [] : [[key, comparable] as const];
+  });
+  return fields.length === 0 ? undefined : Object.fromEntries(fields);
+}

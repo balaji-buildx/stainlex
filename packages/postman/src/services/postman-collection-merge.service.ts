@@ -2,6 +2,7 @@ import { DiagnosticSeverity, type IDiagnostic } from '@stainlex/diagnostics';
 
 import type { IPostmanCollection } from '../interfaces/i-postman-collection.js';
 import type { IPostmanFolder, TPostmanItem } from '../interfaces/i-postman-folder.js';
+import type { IPostmanItemOutline } from '../interfaces/i-postman-item-outline.js';
 import type { IPostmanMergeOutcome } from '../interfaces/i-postman-merge-outcome.js';
 import type {
   IPostmanMergeState,
@@ -11,8 +12,9 @@ import type {
   IPostmanRemoteCollection,
   IPostmanRemoteItem,
 } from '../interfaces/i-postman-remote-collection.js';
+import type { IPostmanRequestItem } from '../interfaces/i-postman-request-item.js';
 import type { IPostmanVariable } from '../interfaces/i-postman-variable.js';
-import { isContainedIn } from './postman-json-comparison.function.js';
+import { isContainedIn, toComparableJson } from './postman-json-comparison.function.js';
 import type { PostmanRequestMatchService } from './postman-request-match.service.js';
 import type { PostmanRequestMergeService } from './postman-request-merge.service.js';
 
@@ -21,9 +23,9 @@ import type { PostmanRequestMergeService } from './postman-request-merge.service
  * (design 2, §6, PC-12, D162).
  *
  * @remarks
- * Stainlex owns `info.name`, `info.schema`, the collection auth, the generated variables, the folders and the
- * generated requests (`PostmanRequestMergeService` merges each one). The team owns the collection description, the
- * collection scripts and every other variable. Every matched element keeps its remote ID, so a fork sees changed
+ * Stainlex owns `info.name`, `info.schema`, the collection auth, the generated variables, the folders' tree and
+ * names, and the generated requests (`PostmanRequestMergeService` merges each one). The team owns the collection
+ * description, the collection scripts, a folder's scripts and description (R18), and every other variable. Every matched element keeps its remote ID, so a fork sees changed
  * requests rather than every request replaced. A remote request no generated one matches is kept at its place, in a
  * folder kept only for it when its folder is gone, with a `Postman/RequestKept` Warning, unless `--prune` removes it.
  */
@@ -84,8 +86,17 @@ export class PostmanCollectionMergeService {
   }
 
   /**
-   * Tells whether the body changes the remote: a request added, changed or removed, or anything else the body sets
+   * Tells whether the body changes the remote: a request added, changed or removed, or anything else stainlex owns
    * that the remote does not hold (a folder renamed or moved, the auth, a generated variable).
+   *
+   * Both sides are compared through `toComparableJson`, and the tree only by its outline ({@link toItemOutline}), so
+   * what the Postman API adds or drops on its own, and what the per-request test already decided, is no change.
+   *
+   * @param body - the `PUT` body.
+   * @param remote - the remote collection.
+   * @param state - the requests added and changed.
+   * @param isRemoving - whether `--prune` removes a request.
+   * @returns `true` when push must send the body.
    */
   private isChanged(
     body: IPostmanCollection,
@@ -94,7 +105,27 @@ export class PostmanCollectionMergeService {
     isRemoving: boolean,
   ): boolean {
     const isRequestChanged = state.added.length > 0 || state.changed.length > 0 || isRemoving;
-    return isRequestChanged || !isContainedIn(body, remote);
+    return (
+      isRequestChanged ||
+      !isContainedIn(
+        toComparableJson({ ...body, item: this.toItemOutline(body.item) }),
+        toComparableJson({ ...remote, item: this.toItemOutline(remote.item) }),
+      )
+    );
+  }
+
+  /**
+   * Reduces a tree to its outline: each item's ID and name, and a folder's children.
+   *
+   * @param items - a collection's or folder's items, generated or remote.
+   * @returns the outline, in order.
+   */
+  private toItemOutline(items: readonly IPostmanItemOutline[]): IPostmanItemOutline[] {
+    return items.map(({ id, name, item }) => ({
+      id,
+      name,
+      item: item === undefined ? undefined : this.toItemOutline(item),
+    }));
   }
 
   /** Lists every remote request and folder, before any generated request takes one. */
@@ -135,7 +166,11 @@ export class PostmanCollectionMergeService {
     });
   }
 
-  /** Rebuilds a generated list: each folder takes the ID of the remote folder of its name path, each request merges. */
+  /**
+   * Rebuilds a generated list: each request merges; each folder takes the ID of the remote folder of its name path,
+   * and that folder's scripts and description, which the team owns (R18); the generated description only when the
+   * remote folder has none.
+   */
   private mergeItems(
     items: readonly TPostmanItem[],
     folderPath: string[],
@@ -147,10 +182,15 @@ export class PostmanCollectionMergeService {
       }
       const path = [...folderPath, item.name ?? ''];
       const remoteFolder = state.remoteFoldersByPath.get(JSON.stringify(path));
+      const folder: IPostmanFolder = { ...item, item: this.mergeItems(item.item, path, state) };
+      if (remoteFolder === undefined) {
+        return folder;
+      }
       return {
-        ...item,
-        id: remoteFolder?.id ?? item.id,
-        item: this.mergeItems(item.item, path, state),
+        ...folder,
+        id: remoteFolder.id,
+        event: remoteFolder.event,
+        description: remoteFolder.description ?? item.description,
       };
     });
   }
@@ -166,7 +206,7 @@ export class PostmanCollectionMergeService {
   ): void {
     const siblings = place.folderPath.reduce(
       (items, _name, depth) =>
-        this.requireFolder(
+        this.findOrInsertFolder(
           items,
           place.folderPath.slice(0, depth + 1),
           place.positions[depth] ?? items.length,
@@ -174,15 +214,51 @@ export class PostmanCollectionMergeService {
         ).item,
       body,
     );
-    const { item: request } = place;
-    this.insertAt(siblings, place.positions.at(-1) ?? siblings.length, {
-      ...request,
-      request: request.request ?? {},
-    });
+    this.insertAt(
+      siblings,
+      place.positions.at(-1) ?? siblings.length,
+      this.toKeptRequest(place.item),
+    );
   }
 
-  /** Finds the folder of a name path's last name in a list, or creates it from the remote folder of that path. */
-  private requireFolder(
+  /**
+   * Copies a kept remote request into the body without Postman's `uid`s (on the item and its examples), which the
+   * `PUT` does not take back; whether Postman accepts the rest of a kept item as it is is checked at task 1416.
+   *
+   * @param remote - the kept remote request.
+   * @returns the request push sends back.
+   */
+  private toKeptRequest(remote: IPostmanRemoteItem): IPostmanRequestItem {
+    const { item: _children, response, ...request } = this.withoutUid(remote);
+    return {
+      ...request,
+      request: request.request ?? {},
+      response: response?.map(({ uid: _responseUid, ...example }) => example),
+    };
+  }
+
+  /**
+   * Drops the `uid` Postman added to a remote item.
+   *
+   * @param remote - a remote request or folder.
+   * @returns the item without its `uid`.
+   */
+  private withoutUid(remote: IPostmanRemoteItem): Omit<IPostmanRemoteItem, 'uid'> {
+    const { uid: _uid, ...item } = remote;
+    return item;
+  }
+
+  /**
+   * Finds the folder of a name path's last name in a list, or inserts the remote folder of that path, emptied and
+   * without its `uid`, kept only for the kept requests.
+   *
+   * @param items - the list to look in, which may grow by the folder.
+   * @param path - the folder's name path.
+   * @param position - where to insert it: its remote index.
+   * @param state - holds the remote folders by name path.
+   * @returns the folder, found or inserted.
+   */
+  private findOrInsertFolder(
     items: TPostmanItem[],
     path: string[],
     position: number,
@@ -195,14 +271,22 @@ export class PostmanCollectionMergeService {
     if (existing !== undefined) {
       return existing;
     }
-    const keptFolder: IPostmanFolder = {
-      ...state.remoteFoldersByPath.get(JSON.stringify(path)),
-      item: [],
-    };
+    const remoteFolder = state.remoteFoldersByPath.get(JSON.stringify(path));
+    const keptFolder: IPostmanFolder =
+      remoteFolder === undefined
+        ? { name, item: [] }
+        : { ...this.withoutUid(remoteFolder), item: [] };
     this.insertAt(items, position, keptFolder);
     return keptFolder;
   }
 
+  /**
+   * Inserts an item at an index, or last when the list is shorter.
+   *
+   * @param items - the list, changed in place.
+   * @param position - the index.
+   * @param item - the item.
+   */
   private insertAt(items: TPostmanItem[], position: number, item: TPostmanItem): void {
     items.splice(Math.min(position, items.length), 0, item);
   }
@@ -220,6 +304,12 @@ export class PostmanCollectionMergeService {
     return [...(generated ?? []), ...teamVariables];
   }
 
+  /**
+   * Builds the `Postman/RequestKept` Warning for a remote request no generated one matches.
+   *
+   * @param place - the kept request, its key and its place.
+   * @returns the Warning, naming the request and its key.
+   */
   private buildKeptWarning(place: IPostmanRemoteRequestPlace): IDiagnostic {
     return {
       code: 'Postman/RequestKept',
