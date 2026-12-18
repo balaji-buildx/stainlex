@@ -323,4 +323,60 @@ describe('PostmanCollectionMergeService (F49, design 2 §6)', () => {
 
     expect(edited.changed).toEqual([withExamples.name]);
   });
+
+  it("reads Postman's normalised copy of a pushed collection as unchanged (task 1416, the real API)", () => {
+    // `generate`'s petstore golden, and what the real Postman API's GET answered after it was created from it
+    // (recorded 2026-12-18 in task 1416; IDs, UIDs and timestamps replaced). Postman turns descriptions into strings,
+    // drops `request.name` and the empties, adds `type: "string"` to auth entries, `url.raw`, null bodies and response
+    // times, and writes `schema.getpostman.com`.
+    const generated = new PostmanCollectionSchemaService().requireValidCollection(
+      readFileSync(
+        fileURLToPath(
+          new URL(
+            '../../../../test/fixtures/postman/petstore-swagger2/expected/swagger-petstore.postman_collection.json',
+            import.meta.url,
+          ),
+        ),
+        'utf8',
+      ),
+    );
+    const realRemote = parseRemote(readFixture('petstore.remote-real.postman_collection.json'));
+
+    const outcome = service.merge(generated, realRemote, false);
+
+    expect(outcome).toMatchObject({
+      isChanged: false,
+      isCollectionChanged: false,
+      added: [],
+      changed: [],
+      unchangedCount: 18,
+    });
+
+    // A change stainlex owns, made to Postman's copy, is still one: a method's header, its auth value, its body
+    // content and its description text.
+    const remoteRequest = (name: string): IPostmanRemoteItem => {
+      const found = listRemoteRequests(realRemote.item).find((item) => item.name === name);
+      if (found?.request === undefined) {
+        throw new Error(`no remote request ${name}`);
+      }
+      return found;
+    };
+    const deleteRequest = remoteRequest('pets.delete').request ?? {};
+    const headers: readonly JsonValue[] = Array.isArray(deleteRequest.header)
+      ? deleteRequest.header
+      : [];
+    deleteRequest.header = [...headers, { key: 'X-Hand', value: '1' }];
+    const retrieve = remoteRequest('pets.retrieve');
+    retrieve.description = 'Edited by hand.';
+    const createRequest = remoteRequest('pets.create').request ?? {};
+    createRequest.body = { mode: 'raw', raw: '{"edited": true}' };
+    const loginRequest = remoteRequest('users.login').request ?? {};
+    loginRequest.auth = { type: 'bearer', bearer: [{ key: 'token', value: '{{other}}' }] };
+
+    const edited = service.merge(generated, realRemote, false);
+
+    expect([...edited.changed].sort()).toEqual(
+      ['pets.create', 'pets.delete', 'pets.retrieve', 'users.login'].sort(),
+    );
+  });
 });

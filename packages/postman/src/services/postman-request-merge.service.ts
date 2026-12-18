@@ -102,7 +102,7 @@ export class PostmanRequestMergeService {
 
   /**
    * Projects a request onto the fields stainlex owns (design 2, §6): the method; the URL's host, path, query and
-   * variables; the headers, without the `type` Postman adds to each; the body, without the editor `options` Postman
+   * variables (without the `id` Postman gives each variable); the headers, without the `type` Postman adds to each; the body, without the editor `options` Postman
    * rewrites (the converter writes `headerFamily`, Postman may drop it); the auth.
    *
    * @param request - a request, a bare URL, or none.
@@ -115,7 +115,13 @@ export class PostmanRequestMergeService {
     const { url } = request;
     const ownedUrl =
       typeof url === 'object'
-        ? { host: url.host, path: url.path, query: url.query, variable: url.variable }
+        ? {
+            host: url.host,
+            path: url.path,
+            query: url.query,
+            // Postman gives each path variable an `id` of its own, which it owns like every other ID (§6).
+            variable: url.variable?.map(({ id: _id, ...variable }) => variable),
+          }
         : url;
     const header = Array.isArray(request.header)
       ? request.header.map((entry: JsonValue) => this.withoutField(entry, 'type'))

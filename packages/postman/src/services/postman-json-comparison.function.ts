@@ -52,27 +52,82 @@ export function isSameJson(value: TJsonNode, other: TJsonNode): boolean {
   return isContainedIn(value, other) && isContainedIn(other, value);
 }
 
+/** The `type` values Postman writes as a key-value entry's default: an auth setting's, a URL variable's, a header's. */
+const defaultEntryTypes: ReadonlySet<JsonValue> = new Set(['string', 'any', 'text']);
+
 /**
- * Drops what the Postman API adds or leaves out on its own, so two values are compared by what they mean: a field
- * set to `undefined`, `disabled: false` (Postman's default), and an empty object or list, at every depth.
+ * Brings a value to the form the Postman API keeps it in, so two values are compared by what they mean (design 2,
+ * §6; fix round 1, and task 1416 against the real API). At every depth:
  *
- * It is applied to both sides before push's change test (design 2, §6, fix round 1): Postman drops an empty
- * `body: {}` or `variable: []` it is sent, and an empty list in the file must not read as a change on every push.
+ * - `undefined`, `null`, an empty object or list, `disabled: false` and an empty `description` are absent;
+ * - a `description` object (`{ content, type }`) is its `content`;
+ * - a key-value entry's default `type` (`string`, `any`, `text`) is absent;
+ * - `url.raw` is absent: Postman derives it from the URL's parts.
+ *
+ * It is applied to both sides before push's change test, so what Postman normalises on its own is no change, while a
+ * change to what stainlex owns (a path, a method, a header, an auth or body value, a description's text) still is.
  *
  * @param value - a JSON value, or a typed Postman object.
- * @returns the value without those fields; `undefined` when nothing is left.
+ * @param key - the key the value sits under, which some rules read; empty for a list element or the root.
+ * @returns the normalised value; `undefined` when nothing is left.
  */
-export function toComparableJson(value: TJsonNode): JsonValue | undefined {
-  if (typeof value !== 'object' || value === null) {
-    return value;
+export function toComparableJson(value: TJsonNode, key = ''): JsonValue | undefined {
+  if (value === null || value === undefined) {
+    return undefined;
+  }
+  if (typeof value !== 'object') {
+    return toComparableLeaf(value, key);
   }
   if (Array.isArray(value)) {
     const elements = value.map((element: TJsonNode) => toComparableJson(element) ?? null);
     return elements.length === 0 ? undefined : elements;
   }
-  const fields = Object.entries(value).flatMap(([key, field]: [string, TJsonNode]) => {
-    const comparable = key === 'disabled' && field === false ? undefined : toComparableJson(field);
-    return comparable === undefined ? [] : [[key, comparable] as const];
+  return toComparableObject(value, key);
+}
+
+/**
+ * Normalises an object: a `description` object becomes its `content`; every other field is normalised under its own
+ * key, and Postman's defaults are dropped.
+ *
+ * @param value - the object.
+ * @param key - the key it sits under.
+ * @returns the normalised object, or the description's text; `undefined` when nothing is left.
+ */
+function toComparableObject(value: object, key: string): JsonValue | undefined {
+  if (key === 'description' && 'content' in value && typeof value.content === 'string') {
+    return toComparableLeaf(value.content, key);
+  }
+  const fields = Object.entries(value).flatMap(([fieldKey, field]: [string, TJsonNode]) => {
+    const comparable = isPostmanDefault(key, fieldKey, field)
+      ? undefined
+      : toComparableJson(field, fieldKey);
+    return comparable === undefined ? [] : [[fieldKey, comparable] as const];
   });
   return fields.length === 0 ? undefined : Object.fromEntries(fields);
+}
+
+/**
+ * Normalises a string, number or boolean.
+ *
+ * @param value - the leaf.
+ * @param key - the key it sits under.
+ * @returns the leaf; an empty description as absent.
+ */
+function toComparableLeaf(value: string | number | boolean, key: string): JsonValue | undefined {
+  return key === 'description' && value === '' ? undefined : value;
+}
+
+/**
+ * Tells whether a field holds what Postman leaves out or derives on its own.
+ *
+ * @param parentKey - the key of the object holding the field.
+ * @param fieldKey - the field's key.
+ * @param field - the field's value.
+ * @returns `true` for `disabled: false`, a default entry `type`, and `url.raw`.
+ */
+function isPostmanDefault(parentKey: string, fieldKey: string, field: TJsonNode): boolean {
+  const isEnabled = fieldKey === 'disabled' && field === false;
+  const isDefaultType =
+    fieldKey === 'type' && typeof field === 'string' && defaultEntryTypes.has(field);
+  return isEnabled || isDefaultType || (parentKey === 'url' && fieldKey === 'raw');
 }

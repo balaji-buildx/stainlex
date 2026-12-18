@@ -37,4 +37,29 @@ describe('isContainedIn and isSameJson (F49, design 2 §6)', () => {
     expect(toComparableJson({ disabled: true })).toEqual({ disabled: true });
     expect(toComparableJson([])).toBeUndefined();
   });
+
+  it("reads Postman's normalised forms as the same (task 1416)", () => {
+    const ours = {
+      description: { content: 'Pets.', type: 'text/plain' },
+      url: {
+        variable: [{ key: 'id', type: 'any', description: { content: '', type: 'text/plain' } }],
+      },
+      auth: { type: 'bearer', bearer: [{ key: 'token', value: '{{token}}' }] },
+      body: null,
+    };
+    const postmans = {
+      description: 'Pets.',
+      url: { raw: '{{baseUrl}}/pets/:id', variable: [{ key: 'id' }] },
+      auth: { type: 'bearer', bearer: [{ key: 'token', value: '{{token}}', type: 'string' }] },
+    };
+
+    expect(isSameJson(toComparableJson(ours), toComparableJson(postmans))).toBe(true);
+    expect(
+      isSameJson(toComparableJson(ours), toComparableJson({ ...postmans, description: 'Dogs.' })),
+    ).toBe(false);
+    expect(toComparableJson({ auth: { type: 'bearer' } })).toEqual({ auth: { type: 'bearer' } });
+    expect(toComparableJson({ body: { mode: 'raw', raw: '{}' } })).toEqual({
+      body: { mode: 'raw', raw: '{}' },
+    });
+  });
 });

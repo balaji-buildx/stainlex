@@ -1,11 +1,17 @@
 import { text } from 'node:stream/consumers';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
+import type { JsonValue } from '@stainlex/config';
+
 import type { IFakePostmanCollectionBody } from '../interfaces/i-fake-postman-collection-body.js';
 import type { IFakePostmanFailure } from '../interfaces/i-fake-postman-failure.js';
 import type { IFakePostmanRequestRecord } from '../interfaces/i-fake-postman-request-record.js';
-import type { TFakePostmanAnswer } from '../interfaces/i-fake-postman-answer.js';
+import type {
+  IFakePostmanReadAnswer,
+  TFakePostmanAnswer,
+} from '../interfaces/i-fake-postman-answer.js';
 import type { IPostmanCollection } from '../interfaces/i-postman-collection.js';
 import type { TPostmanItem } from '../interfaces/i-postman-folder.js';
+import { toPostmanStoredField } from './fake-postman-normalisation.spec-support.js';
 
 /** The workspace a `POST /collections` without `?workspace=` lands in, as Postman's oldest personal workspace does. */
 export const fakePostmanDefaultWorkspace = 'default-personal-workspace';
@@ -78,6 +84,7 @@ export function serverErrorFailure(): IFakePostmanFailure {
  * @remarks
  * Serves `GET` and `PUT /collections/{uid}` and `POST /collections?workspace=` on `127.0.0.1`, keeping the
  * collections per workspace in memory. Every request must carry the configured `X-API-Key` or it is answered 401.
+ * `GET` answers in the form the real API normalises a collection to (task 1416): see `toPostmanStoredField`.
  * `POST` and `PUT` give every folder and request an ID the collection lacks, and `POST` assigns the UID, as Postman
  * does; IDs and UIDs count up, so a run is reproducible. Failures scripted with `scriptFailures` are answered, in
  * order, to the next requests of a method. The key is never recorded.
@@ -255,7 +262,7 @@ export class FakePostmanApi {
         message: 'Collection not found.',
       });
     } else if (method === 'GET') {
-      answerJson(response, 200, {
+      answerStoredCollection(response, {
         collection: { ...collection, info: { ...collection.info, uid } },
       });
     } else {
@@ -437,4 +444,18 @@ function answerJson(
 ): void {
   response.writeHead(status, { 'content-type': 'application/json', ...headers });
   response.end(JSON.stringify(body));
+}
+
+/**
+ * Writes a `GET` answer in the form the real Postman API normalises a stored collection to (task 1416), each field
+ * rewritten by `toPostmanStoredField`.
+ *
+ * @param response - the response to write.
+ * @param body - the collection read.
+ */
+function answerStoredCollection(response: ServerResponse, body: IFakePostmanReadAnswer): void {
+  response.writeHead(200, { 'content-type': 'application/json' });
+  response.end(
+    JSON.stringify(body, (key: string, value: JsonValue) => toPostmanStoredField(key, value)),
+  );
 }
