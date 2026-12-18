@@ -275,11 +275,11 @@ jobs:
         run: pnpm seed:deno
         env:
           STAINLEX_DENO_DIR: ${{ github.workspace }}/.cache/deno-dir
-      # `f49-postman` (in the `rest` shard) generates with the seeded Postman converter from
-      # `.cache/postman-converter`. The key, cache and seed are `build-and-unit`'s, so the seed that job saved is
-      # restored here.
+      # `f49-postman` (in the `rest` shard) and the `release-tarball` shard's determinism compare (its `postman/*`
+      # fixtures, task 1409) generate with the seeded Postman converter from `.cache/postman-converter`. The key,
+      # cache and seed are `build-and-unit`'s, so the seed that job saved is restored here.
       - name: Set up the Postman converter
-        if: matrix.shard.name == 'rest'
+        if: matrix.shard.name == 'rest' || matrix.shard.name == 'release-tarball'
         uses: ./.github/actions/setup-postman-converter
       # `m6-f38-release` (in the `rest` shard) reads pinned reference SDK files (knock-go's CHANGELOG.md) from
       # `test/reference/.cache`. `setup-toolchains` restores that cache for the other jobs; `rest` does not use
