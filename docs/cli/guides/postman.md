@@ -117,6 +117,7 @@ Requests in Postman that stainlex did not generate are kept, each with a `Postma
 | Exit | Diagnostic | What to do |
 |---|---|---|
 | 2 | `Postman/ConverterMissing` | Run `stainlex postman setup` before `generate`. |
+| 2 | `stainlex.postmanCollection` | No collection UID. Set the repository variable `POSTMAN_COLLECTION_UID` or pass `--collection`; an unset `vars.POSTMAN_COLLECTION_UID` expands to empty. |
 | 2 | `Postman/ApiKeyMissing` | The key variable is unset. Check the secret and the `env:` of the step. |
 | 2 | `Postman/CollectionFileMissing` | Run `stainlex postman generate` before `push`. |
 | 1 | `Postman/CollectionNotFound` | No collection has that UID. Create it as described above. |

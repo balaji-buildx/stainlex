@@ -1,11 +1,13 @@
 ---
-title: Deploy stainlex monitor
-description: "Five step-by-step guides: run stainlex monitor checks on a schedule in GitHub Actions, GitLab CI, AWS Lambda, Cloudflare Workers or Google Cloud Run."
+title: Guides
+description: "Step-by-step guides: run stainlex monitor checks on a schedule on five platforms, and keep a Postman collection up to date from GitHub Actions."
 order: 1
 group: Deploy monitors
 ---
 
-# Deploy stainlex monitor
+# Guides
+
+## Deploy stainlex monitor
 
 Each guide takes the same example checks from your machine to a schedule on one platform: the files `stainlex monitor init` writes, the deploy, a check that it runs, what a failure looks like, the limits and the tear-down.
 
