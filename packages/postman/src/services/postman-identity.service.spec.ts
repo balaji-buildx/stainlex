@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 import { postmanCollectionSchemaUrl } from '../constants/postman-identity.constant.js';
+import { PostmanEnvironmentNamesCollideException } from '../exceptions/postman-environment-names-collide.exception.js';
 import type { IPostmanCollection } from '../interfaces/i-postman-collection.js';
 import type { IPostmanEnvironment } from '../interfaces/i-postman-environment.js';
 import type { IPostmanFolder } from '../interfaces/i-postman-folder.js';
@@ -129,5 +130,43 @@ describe('PostmanIdentityService (F49, task 1406)', () => {
     for (const file of files) {
       expect(() => new PostmanCollectionSchemaService().requireValidCollection(file.content)).not.toThrow();
     }
+  });
+
+  it('names a file collection or environment when nothing of the name is left', () => {
+    const collection: IPostmanCollection = { info: { name: '***', schema: 'x' }, item: [] };
+    const files = service.toCollectionFiles({
+      collection,
+      environments: [{ name: '!!', values: [] }],
+    });
+    expect(files.map((file) => file.path)).toEqual([
+      'collection.postman_collection.json',
+      'collection.environment.postman_environment.json',
+    ]);
+  });
+
+  it('refuses two environments that would write one file (Postman/EnvironmentNamesCollide, exit 2)', () => {
+    const collection = sampleCollection();
+    const write = (): unknown =>
+      service.toCollectionFiles({
+        collection,
+        environments: [
+          { name: 'Production', values: [] },
+          { name: 'production!', values: [] },
+        ],
+      });
+    expect(write).toThrow(PostmanEnvironmentNamesCollideException);
+    expect(write).toThrow(
+      'The environments "Production" and "production!" would both be written to cards-api.production.postman_environment.json.',
+    );
+  });
+
+  it('refuses an unnamed item instead of keying it by an empty name', () => {
+    const collection: IPostmanCollection = {
+      info: { name: 'Cards API', schema: 'x' },
+      item: [{ request: { method: 'GET' } }],
+    };
+    expect(() => service.applyStableIds(collection)).toThrow(
+      'A Postman collection item has no name to derive its ID from.',
+    );
   });
 });

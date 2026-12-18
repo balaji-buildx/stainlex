@@ -197,9 +197,13 @@ describe('PostmanCollectionAssemblerService (F49, task 1405)', () => {
     expect(toShape(collection.item).at(-1)).toBe('delete_card');
   });
 
-  it('counts the endpoints not in the SDK', () => {
-    const { endpointsNotInSdk } = service.assemble(recordedCards, cardsPairings, cardsModel);
+  it('throws when a pairing names a folder no resource has, rather than dropping its request', () => {
+    const pairings: IPostmanRequestPairing[] = [
+      { request: recordedRequest('list Cards'), entries: [anEntry('loans.list')] },
+    ];
 
-    expect(endpointsNotInSdk).toBe(2);
+    expect(() => service.assemble(recordedCards, pairings, cardsModel)).toThrow(
+      'The Postman collection places 0 requests for 1 pairings.',
+    );
   });
 });

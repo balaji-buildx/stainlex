@@ -25,7 +25,7 @@ The CLI reads its environment in one place. An empty value counts as unset, exce
 | `STAINLEX_DENO_DIR` | `<cache>/deno-dir` | Deno's module cache, seeded by `monitor setup`. | `monitor run`, `monitor daemon`, `monitor serve` with script steps; `monitor bundle` |
 | `STAINLEX_DENO_RELEASE_URL` | The pinned release URL. | A mirror to download the Deno zip from. The zip is still checked against its pinned SHA-256. | `monitor setup` |
 | `NPM_CONFIG_REGISTRY` | Unset: npm's own registry. | The registry that `deno cache` fetches the script libraries from, and that npm installs the Postman converter from. | `monitor setup`, `postman setup` |
-| `STAINLEX_POSTMAN_CONVERTER_DIR` | `<cache>/postman-converter/<pinned version>` | Where `postman setup` installs the pinned Postman converter. | `postman setup` |
+| `STAINLEX_POSTMAN_CONVERTER_DIR` | `<cache>/postman-converter/<pinned version>` | Where `postman setup` installs the pinned Postman converter, and where `postman generate` loads it from. | `postman setup`, `postman generate` |
 | `STAINLEX_TOOLCHAIN_DENO` | `<cache>/deno/<pinned version>/<platform>/deno`, then `PATH`. | The Deno executable. | `monitor run` with scripts, `monitor bundle` |
 | `PORT` | `8080` | The port `monitor serve` listens on when `--port` is absent. A value that is not an integer from 0 to 65535 falls back to 8080. | `monitor serve` |
 | `STAINLEX_MONITOR_ENVIRONMENT` | Unset: each check uses its own. | The one named environment `monitor serve` runs every check against. | `monitor serve` |

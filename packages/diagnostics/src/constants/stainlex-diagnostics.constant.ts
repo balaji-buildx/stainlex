@@ -167,5 +167,6 @@ export const stainlexDiagnostics: readonly IDiagnosticDefinition[] = [
   { code: 'Postman/RequestUnmatched', allowedSeverities: [DiagnosticSeverity.warning], owner: 'F49' },
   { code: 'Postman/MethodNotConverted', allowedSeverities: [DiagnosticSeverity.note, DiagnosticSeverity.warning], owner: 'F49' },
   { code: 'Postman/AuthVariableUnbound', allowedSeverities: [DiagnosticSeverity.note], owner: 'F49' },
+  { code: 'Postman/EnvironmentNamesCollide', allowedSeverities: [DiagnosticSeverity.error], owner: 'F49' },
   { code: 'Postman/AuthKeywordUnsupported', allowedSeverities: [DiagnosticSeverity.note], owner: 'F49' },
 ];
