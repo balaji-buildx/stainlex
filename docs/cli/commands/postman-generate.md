@@ -57,7 +57,7 @@ Wrote postman/acme.production.postman_environment.json
 | Code | Meaning |
 |---|---|
 | `0` | The files were written, or listed with `--dry-run`. |
-| `1` | The config or spec has errors, as `lint` reports them, or `Postman/ConversionFailed`: the converter refused the spec. |
+| `1` | The run stops before the SDK model (for example, the config does not validate or the spec does not load), or `Postman/ConversionFailed`: the converter refused the spec. |
 | `2` | Invalid usage, or `Postman/ConverterMissing`: run `stainlex postman setup` once. |
 | `3` | An internal error in stainlex. |
 

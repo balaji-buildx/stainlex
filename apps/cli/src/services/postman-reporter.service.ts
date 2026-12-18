@@ -39,7 +39,7 @@ export class PostmanReporterService {
     const summary = outcome.isFailing
       ? []
       : [
-          `${String(outcome.requestCount)} requests in ${String(outcome.folderCount)} folders; ${String(outcome.endpointsNotInSdk)} endpoints not in the SDK.`,
+          `${this.countOf(outcome.requestCount, 'request')} in ${this.countOf(outcome.folderCount, 'folder')}; ${this.countOf(outcome.endpointsNotInSdk, 'endpoint')} not in the SDK.`,
         ];
     const lines = [
       ...outcome.files.map((path) => `${verb} ${path}`),
@@ -49,6 +49,17 @@ export class PostmanReporterService {
     if (lines.length > 0) {
       reporter.writeOut(`${lines.join('\n')}\n`);
     }
+  }
+
+  /**
+   * A count with its noun, singular for one.
+   *
+   * @param count - the count.
+   * @param noun - the singular noun.
+   * @returns such as `1 request` or `4 requests`.
+   */
+  private countOf(count: number, noun: string): string {
+    return `${String(count)} ${noun}${count === 1 ? '' : 's'}`;
   }
 
   /**

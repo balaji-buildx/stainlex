@@ -133,9 +133,9 @@ export class BuildService {
    * candidate spec and config without writing anything).
    *
    * @param request - the run's inputs.
-   * @returns what was loaded, the model (`null` when the run stopped before it), the rules, the findings and the
-   *   deliberate failure that ended the run, if any, and the config's enabled targets.
-   * @throws DomainException for a deliberate failure, such as a missing spec.
+   * @returns what was loaded, the model (`null` when the run stopped before it), the rules, the findings, the config's
+   *   enabled targets and, as `error`, the deliberate failure that ended the run (such as a missing spec), which is
+   *   returned, not thrown; else `null`.
    */
   async inspectModel(request: IBuildRequest): Promise<IInspectedModel> {
     const run = this.createRun(request, BuildStage.buildSdkModel);

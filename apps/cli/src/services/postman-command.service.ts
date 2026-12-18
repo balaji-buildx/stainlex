@@ -1,4 +1,3 @@
-import type { IMonitorBuildSource } from '@stainlex/monitor';
 import type { IPostmanConverterSetupOutcome } from '@stainlex/postman';
 import type { Command } from 'commander';
 
@@ -9,6 +8,7 @@ import type { ICommandRun } from '../interfaces/i-command-run.js';
 import type { IPostmanGenerateCommandOptions } from '../interfaces/i-postman-generate-command-options.js';
 import type { DiagnosticsReporterService } from './diagnostics-reporter.service.js';
 import type { ExitCodeService } from './exit-code.service.js';
+import { MonitorCommandService } from './monitor-command.service.js';
 import { PostmanReporterService } from './postman-reporter.service.js';
 
 /**
@@ -80,30 +80,13 @@ export class PostmanCommandService {
       .action(async (options: IPostmanGenerateCommandOptions, command: Command) => {
         const globals = command.optsWithGlobals<ICliOptions>();
         const outcome = await commandRun.stainlexCore.postman.generate({
-          buildSource: this.toBuildSource(globals, commandRun.startDirectory),
+          buildSource: MonitorCommandService.toBuildSource(globals, commandRun.startDirectory),
           outputDirectory: options.out,
           isDryRun: options.dryRun,
         });
         commandRun.exitCode = this.exitCodeService.resolvePostmanGenerateExitCode(outcome);
         this.postmanReporterService.reportGenerate(outcome, globals.format, options.dryRun);
       });
-  }
-
-  /**
-   * Fills the build source from the global `--config` and `--spec` flags, as the `monitor` group does.
-   *
-   * @param globals - the global flags.
-   * @param startDirectory - where stainlex was run.
-   * @returns the source `generate` builds the SDK model from.
-   */
-  private toBuildSource(globals: ICliOptions, startDirectory: string): IMonitorBuildSource {
-    return {
-      startDirectory,
-      configOverride: globals.config ?? null,
-      specOverrides: globals.spec,
-      isVerbose: globals.verbose,
-      allowRemoteRefs: globals.allowRemoteRefs,
-    };
   }
 
   /**

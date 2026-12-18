@@ -164,7 +164,9 @@ export class OpenApiToPostmanCollectionConverter implements ICollectionConverter
    * The converter writes to the console itself: `console.error` on a refused document and on each request it drops,
    * `console.warn` on unresolved references. That output is not stainlex's: it would bypass the reporter, break
    * `--format json` on stdout and repeat what `Postman/ConversionFailed` already says. The console methods are swapped
-   * for no-ops from the call until the callback runs (or the call throws), then put back.
+   * for no-ops from the call until the callback runs, and are put back again when the call returns or throws, so a
+   * converter that never calls back cannot leave the console silenced; restoring twice is harmless. At the pinned 6.4.6
+   * the callback runs inside the call.
    */
   private runConverter(
     converter: IConverterModule,
@@ -189,9 +191,8 @@ export class OpenApiToPostmanCollectionConverter implements ICollectionConverter
             resolve(converted);
           },
         );
-      } catch (error) {
+      } finally {
         restoreConsole();
-        throw error;
       }
     });
   }

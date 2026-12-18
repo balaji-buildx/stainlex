@@ -1,6 +1,5 @@
 import { createHash } from 'node:crypto';
 
-import { PostmanEnvironmentNamesCollideException } from '../exceptions/postman-environment-names-collide.exception.js';
 import type { IOutputFile } from '@stainlex/writer-kit';
 
 import {
@@ -9,6 +8,7 @@ import {
   postmanEnvironmentFileSuffix,
   postmanIdNamespace,
 } from '../constants/postman-identity.constant.js';
+import { PostmanEnvironmentNamesCollideException } from '../exceptions/postman-environment-names-collide.exception.js';
 import type { IPostmanCollection } from '../interfaces/i-postman-collection.js';
 import type { IPostmanCollectionFilesInput } from '../interfaces/i-postman-collection-files-input.js';
 import type { IPostmanEnvironment } from '../interfaces/i-postman-environment.js';
