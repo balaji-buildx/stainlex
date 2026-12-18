@@ -1,7 +1,7 @@
 ---
 id: F49
 title: Postman collection generation and sync
-status: specified
+status: in-progress
 area: platform
 phase: 3
 depends_on: [F1, F4, F5, F6, F10, F11, F42]
@@ -139,6 +139,7 @@ The converter spike and the pinned lock (task 1400, 2026-12-17) are on the
    `--workspace` exits `2`.
 9. `postman setup` against a seeded registry installs exactly the pinned lock and refuses an altered integrity; a
    second run makes no request; `generate` without it exits `2` with `Postman/ConverterMissing`, offline.
+*Note 2026-12-18, built on `feat/f49-postman`:* tasks 1400–1408, 1410–1413, 1418 and 1419 are done. In progress: 1409 (goldens), 1414 (docs) and 1415 (these notes). Pending: 1416 (the real-workspace proof, which needs the maintainer's Postman key) and 1417 (the gate). The commands are `stainlex postman setup`, `generate` and `push`; `generate` is offline, `push` reaches only `--api-url` (D158) and `setup` only the npm registry (D161). The maintainer confirmed every public name on 2026-12-17 and 2026-12-18, and each is applied in code (see the [names page](../07-implementation/phase-3/f49-postman-names-to-confirm-v1.md)). Controller rulings made during the build are dated amendments in [design 2](../07-implementation/phase-3/f49-postman-design-2-v1.md) (§4.3 environment IDs, §6 folder `event` and `description`, risks R-9 and R-10).
 
 ---
 
